@@ -1,0 +1,40 @@
+{
+ "target": "client5",
+ "verdict": "PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check client5 Ariadne/bench/sglib_vst/clients",
+ "inputs_sha256": {
+  "CLIENT_SURVEY.md": "2be3a28ee22febe319a0f9c0fb86a3a8b3d9decb592e0189130ea9b927e291d4",
+  "SPEC.md": "16e0bb54c1665f52888bb0ba88f3809e6e07832b7d870880c9cbc9990f1e6d10",
+  "client5.c": "e45d1615c2407c3caccc5b178072d436861e1d8e089642ec05bd67c00cef48f3",
+  "lib_client5.v": "b023b53b316b8b7c322da110e0df9fc878efafab7a104c99d8aed9b6411a4035",
+  "spec_client5.v": "c5f182626492c10522e6db6a2fba4d1e40b44d0dcc35c7405c428337ea6111aa",
+  "verif_client5.v": "653593bda544692ba8653d2ef7bfb3895f3b696556120f30cb44fac3bba9ebbc"
+ },
+ "proof_files": [
+  "verif_client5.v"
+ ],
+ "target_sha256": "cc8e998d26ab8ee8ad8d5e39bbab3d358bf886872d2b74331d6eefbf6e8d3e93",
+ "policy_sha256": {
+  "bench/sglib_vst/clients/targets.toml": "1ff9fb8d72e86635db52ca7c1b2e332ae9de15d566fbfb3619ae130537658fea",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
+  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
+ },
+ "trusted": [],
+ "axioms_beyond_vst": [
+  "SglibVST.spec_client5.body_add",
+  "SglibVST.spec_client5.body_get_first",
+  "SglibVST.spec_client5.body_get_last",
+  "SglibVST.spec_client5.body_it_init",
+  "SglibVST.spec_client5.body_it_init_on_equal",
+  "SglibVST.spec_client5.body_it_next"
+ ],
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

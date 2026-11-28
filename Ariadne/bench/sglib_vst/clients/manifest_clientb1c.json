@@ -1,0 +1,40 @@
+{
+ "target": "clientb1c",
+ "verdict": "PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check clientb1c Ariadne/bench/sglib_vst/clients",
+ "inputs_sha256": {
+  "CLIENT_SURVEY.md": "2be3a28ee22febe319a0f9c0fb86a3a8b3d9decb592e0189130ea9b927e291d4",
+  "SPEC.md": "16e0bb54c1665f52888bb0ba88f3809e6e07832b7d870880c9cbc9990f1e6d10",
+  "clientb1c.c": "a09e6ceadd10df83eafffe2ac557a6a1b7e36d26acba8eba4e2d17e9c09a2b89",
+  "lib_clientb1c.v": "cceb84a50f76c4a560c155f343f853de8a8c56c9f43f9d31c57fc3d7cc838a2d",
+  "spec_clientb1c.v": "5c248e1ee8f69c27e10492647c7f016dacd1a8a303a6030ae5e50c9693c3bde5",
+  "verif_clientb1c.v": "6d3e4a0172221cc1bc2e5a135874b4dc6c310a259722bd80d90c259f28cadd4c"
+ },
+ "proof_files": [
+  "verif_clientb1c.v"
+ ],
+ "target_sha256": "0766c460f5f9dddb38464b7f08c71a6627a99dc5a6956ac0401e972f75330ae4",
+ "policy_sha256": {
+  "bench/sglib_vst/clients/targets.toml": "1ff9fb8d72e86635db52ca7c1b2e332ae9de15d566fbfb3619ae130537658fea",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
+  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
+ },
+ "trusted": [],
+ "axioms_beyond_vst": [
+  "SglibVST.spec_clientb1c.body_add",
+  "SglibVST.spec_clientb1c.body_get_first",
+  "SglibVST.spec_clientb1c.body_get_last",
+  "SglibVST.spec_clientb1c.body_it_init",
+  "SglibVST.spec_clientb1c.body_it_init_on_equal",
+  "SglibVST.spec_clientb1c.body_it_next"
+ ],
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

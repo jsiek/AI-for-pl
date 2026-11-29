@@ -5,14 +5,28 @@ at commit `102150ac8ca5d5b8aa4a9ddd897a98e6793b8342` (2021-04-24),
 the Unlicense (public domain, `upstream/LICENSE`; pin in
 `upstream/PIN.md`).  Chosen from `../CANDIDATES.md` §3.  `huffman.c`
 (the library: file mode and memory mode) and `huffcode.c` (the CLI,
-`-m` selects memory mode) are the program; nothing is changed yet.
+`-m` selects memory mode) are the program.
+
+The program under verification is `huffman.c`, `huffcode.c`,
+`huffman.h` here: upstream's files plus the approved fixes 1–8 and
+10–12 below (2026-11-29), each change commented with its fix number;
+`upstream/` is unchanged.  `trusted.c` holds `errno_message` (fix 8),
+which gets a trusted spec.  `qsort` comes from Ariadne's verified libc,
+`../../libc/ariadne/qsort.c` (fix 9 dropped).  Diff against upstream:
+`huffman.c` 47 lines removed, 125 added; `huffcode.c` 43 removed, 116
+added; `huffman.h` unchanged.  The fixed sources build with plain
+`gcc -std=c11` (no `-D_POSIX_C_SOURCE`; no warnings with `-Wall
+-Wextra -pedantic`).
 
 ## `run_asan.sh`
 
-`./run_asan.sh [SRC]` (default `upstream`) builds `huffcode` with
-`gcc -fsanitize=address,undefined -fno-omit-frame-pointer -g
--fno-sanitize-recover=all` (LSan on; a sanitizer report exits 23, so it
-is never taken for huffcode's own error status 1), and runs:
+`./run_asan.sh [SRC]` (default `upstream`; `.` is the fixed sources)
+builds `huffcode` with `gcc -fsanitize=address,undefined
+-fno-omit-frame-pointer -g -fno-sanitize-recover=all` (LSan on; a
+sanitizer report exits 23, so it is never taken for huffcode's own
+error status 1).  The fixed build links `trusted.c` and
+`../../libc/ariadne/qsort.c` in place of glibc's `qsort` (checked with
+`nm`).  It runs:
 
 1. upstream's `run_tests.sh` in a temporary copy (9 round trips of
    `test_data/`, then the 15 issue-2 fuzzer files must fail with
@@ -20,9 +34,30 @@ is never taken for huffcode's own error status 1), and runs:
 2. round trips in file mode and in memory mode (`-m`) of an empty file,
    `x`, the 256 byte values, 4096 × `a`, and 1 MiB of seeded random
    bytes;
-3. the reproducers of bugs B4–B8 below.
+3. the reproducers of bugs B4–B8 below, each expecting the fixed
+   behavior: B7 passes if the pipe round-trips or the encoder exits 1
+   (fix 5); B8 passes if `-m` (and `-m -d`) on a directory does what
+   file mode does (fix 6: encode as empty input; decode exits 1);
+4. fixed sources only, "same output as upstream", against upstream
+   built with plain gcc: encode and decode, file and memory mode, of
+   `test_data/`, the edge inputs, 5000 random letters, upstream's
+   `huffman.c`, 1024 random bytes and 2 MiB of `abab…` (byte-identical
+   output and status 0 wherever upstream exits 0; where upstream fails
+   on valid input, B2 or B3, the fixed output must be upstream's
+   file-mode encoding or the original); encode and decode through
+   standard input and output; decoding of the 15 issue-2 files and
+   `leaf_on_path.huf` (same status 1 and same partial output wherever
+   upstream exits 1; upstream crashes on all 16 in memory mode, B4/B5,
+   printed as NOTE lines); and the same standard output, standard
+   error and status as upstream (both run as `./huffcode`, since getopt
+   prints `argv[0]`) for the file-open errors (fix 8: missing input,
+   output in a missing directory, output a directory) and 27 command
+   lines for fix 10 (`-x`, `-v`, `-:`, `-?`, `--foo`, missing
+   arguments of `-i`/`-o`, clusters `-dx`, `-xd`, `-hx`, `-xh`,
+   `-dmi`, `-iFILE`, `-mi FILE`, `-i -x`, `-i ''`, options ended by
+   `--`, `-` or a word).
 
-Result on upstream (2026-11-26, 7.5 s): **7 PASS, 11 FAIL**.
+Result on upstream (2026-11-29, 10 s): **7 PASS, 12 FAIL**.
 
 | Check | Result | Bug |
 |---|---|---|
@@ -37,10 +72,27 @@ Result on upstream (2026-11-26, 7.5 s): **7 PASS, 11 FAIL**.
 | `-m -d` rejects `leaf_on_path.huf` | FAIL (UBSan, `huffman.c:816`) | B4 |
 | `-m -d` rejects the 15 issue-2 files | FAIL, all 15 (`huffman.c:805`, `:816`, `:1084`, SEGV) | B4, B5 |
 | `-m -d` survives a failed `malloc` | FAIL (UBSan, `huffman.c:1086`) | B6 |
-| round trip of `ab` through a pipe | FAIL (decodes to nothing) | B7 |
-| `-m` on a directory (plain gcc build) | FAIL (SIGSEGV in `free`, `huffcode.c:143`) | B8 |
+| `ab` from a pipe round-trips or the encoder exits 1 | FAIL (exits 0, decodes to nothing) | B7 |
+| `-m` on a directory as file mode (plain gcc build) | FAIL (SIGSEGV in `free`, `huffcode.c:143`) | B8 |
+| `-m -d` on a directory as file mode (plain gcc build) | FAIL (SIGSEGV, `huffcode.c:190`) | B8 |
 
-No LSan report in any check that ran to the end.
+No LSan report in any check that ran to the end.  (The 2026-11-26 run
+had 11 FAIL; the `-m -d` directory check is new.)
+
+Result on the fixed sources (2026-11-29, 31 s): **137 PASS, 0 FAIL**,
+no sanitizer report.  Sections 1–3: 20 PASS (the failed `malloc` now
+prints `Out of memory` and exits 1; the pipe encoder exits 1).
+Section 4: 68 encode/decode comparisons (17 inputs) pass: 55
+byte-identical to upstream, and 13 where upstream fails (6 × B2, `-m`
+encode of one symbol aborts; 7 × B3, `-m -d` of an encoding of empty
+or one-symbol input exits 1) give
+upstream's file-mode encoding and the original; stdin/stdout encode
+and decode are identical; the 16 invalid files decode in file mode
+with upstream's status 1 and output (16 NOTE lines for memory mode,
+where upstream crashes); 31 message checks give upstream's exact
+bytes, e.g. `./huffcode: invalid option -- 'x'`, `./huffcode: option
+requires an argument -- 'i'`, `Can't open output file '…/dir': Is a
+directory`.
 
 ## Bugs
 
@@ -131,9 +183,11 @@ and `long curbyte` at `huffman.c:66`, bounded by 32).
 
 ## Fixes to the C (approved by the owner 2026-11-28, HUMAN_STEPS.md)
 
-Smallest change per item; not yet applied.  "Same output" means the bytes
-written for every input on which upstream does not fail; checked later
-by `run_asan.sh` against `upstream/` (to be added, as in picol).
+Smallest change per item.  Fixes 1–8 and 10–12 applied 2026-11-29
+(details below, "As applied"); fix 9 dropped; fix 13 needs no C
+change; fix 14 is pending.  "Same output" means the bytes written for
+every input on which upstream does not fail; checked by `run_asan.sh`
+section 4 against `upstream/`.
 
 1.  **Skip empty code writes** (B1, B2).  Bug.
     ```c
@@ -258,6 +312,101 @@ by `run_asan.sh` against `upstream/` (to be added, as in picol).
     No C change: either a trusted spec of `__assert_fail` like the
     approved `exit` (postcondition `FF`), or verify a build with
     `-DNDEBUG` (fix 1 removes the one assertion that fails).
+14. **Pending the owner's decision: store `NULL` in a loop instead of
+    `memset` on arrays of pointers** (VST; not applied).
+    `init_frequencies` (`huffman.c:193`) zero-fills `SymbolFrequencies`
+    (`huffman_node*[256]`) and `calculate_huffman_codes` (`:454`) the
+    `SymbolEncoder` (`huffman_code*[256]`) with `memset`.  The proof
+    then needs `data_at sh (tarray (tptr t) 256) (repeat nullval 256)`:
+    `qsort_spec` requires every element to be NULL or a pointer
+    (`../../libc/specs/qsort.v`, `Forall is_pointer_or_null l`), and the
+    `if (!pSF[uc])` / `if (p)` tests read the elements as pointers.
+    VST 2.17 cannot get there from a byte-level `memset` postcondition
+    (evidence below), so:
+    ```c
+    memset(pSF, 0, sizeof(SymbolFrequencies));             /* before, :193 */
+    unsigned int k;                                        /* after */
+    for (k = 0; k < MAX_SYMBOLS; ++k)
+        pSF[k] = NULL;
+
+    memset(pSE, 0, sizeof(SymbolEncoder));                 /* before, :454 */
+    for (i = 0; i < MAX_SYMBOLS; ++i)                      /* after (i is free here) */
+        (*pSE)[i] = NULL;
+    ```
+    Same output: `run_asan.sh` on a scratch copy of the fixed sources
+    with this change, 137 PASS, 0 FAIL (2026-11-29).  `memset` is then
+    left only at `:68` (`unsigned char` bytes, which a byte-level spec
+    covers); if that one became a loop too, `memset` would leave the
+    externals.
+
+    Evidence (VST 2.17 sources in the image,
+    `~/.opam/4.14.2/lib/coq/user-contrib/VST/`):
+    - VST has the step from zero bytes to NULL pointers, but only from
+      `mapsto_zeros`: `floyd/field_compat.v:1018`
+      `mapsto_zeros_data_atTarrayTptr_nullval_N`: `mapsto_zeros (N *
+      size_chunk Mptr) sh (Vptr b z) |-- data_at sh (tarray (Tpointer t
+      noattr) N) (repeat nullval N) (Vptr b z)` (readable share,
+      `Mptr`-aligned); in general `floyd/field_at.v:1030`
+      `mapsto_zero_data_at_zero`: `mapsto_zeros (sizeof t) sh p |--
+      data_at sh t (zero_val t) p`, with `zero_val` of an array =
+      `Zrepeat (zero_val t0) n` (`floyd/reptype_lemmas.v:559`) and
+      `zero_val (Tpointer t a) = nullval`
+      (`floyd/data_at_rec_lemmas.v:202`).
+    - Nothing produces `mapsto_zeros` except a zero-initialized global
+      (`floyd/globals_lemmas.v:206`, `Init_space n => mapsto_zeros n sh
+      v`) and splitting a `mapsto_zeros` (`floyd/aggregate_pred.v:1255`,
+      `veric/mapsto_memory_block.v:1497`).  Every lemma that mentions
+      `mapsto_zeros` or `address_mapsto_zeros'` has it on the left of
+      `|--` (grep over `veric/` and `floyd/`).  In particular there is
+      no lemma from `data_at sh (tarray tuchar n) (repeat (Vint
+      Int.zero) n)` (or `tschar`) to `mapsto_zeros n sh`, and
+      `memory_block` is strictly weaker (`veric/SeparationLogic.v:761`
+      `mapsto_zeros_memory_block` goes only from zeros to
+      `memory_block`; it forgets the contents).
+    - The missing step is true in CompCert's memory model (a byte cell
+      whose value decodes to `Vint Int.zero` holds `Byte Byte.zero`),
+      but proving it means a resource-level proof inside `veric`, in
+      the style of `veric/mapsto_memory_block.v:1635`
+      `address_mapsto_address_mapsto_zeros` (which goes the other way,
+      zeros to one `Mptr` `nullval`).  The alternative to this fix:
+      a `memset` spec whose postcondition for `c == 0` is `mapsto_zeros
+      n sh p`, with that one lemma proved once in Ariadne's libc (not
+      in each target's proof).
+
+### As applied (2026-11-29)
+
+Where the applied C differs in detail from the sketches above:
+
+- Fix 2: `read_code_table_from_memory` keeps its initial non-leaf
+  root; a 0-bit code is accepted only if it is the last entry and the
+  root has no child yet (then every entry before it would have given
+  the root a child, so it is the table's one entry), and the leaf
+  becomes the root.  The 0-bit test comes before the `malloc` of the
+  code bytes, so that `malloc` is never of 0 bytes.  It also rejects
+  `count == 0` with data bytes, as `read_code_table` does (`:601`).
+  `count > 256` is still accepted in memory mode (file mode rejects
+  it, `:587`; not a safety issue, and upstream succeeds there).
+- Fix 4: `xmalloc`/`xrealloc` are `static` in `huffman.c`;
+  `init_cache`'s `malloc` (`:222`) and `huffcode.c`'s `realloc` loops
+  were already checked and are unchanged.  `flush_cache` keeps its
+  `int` result (now always 0).  `xmalloc(data_count)` in
+  `huffman_decode_memory` asks for 0 bytes when the encoding has no
+  data (empty input); glibc and musl return a non-NULL pointer, but a
+  libc that returns NULL there would make it print `Out of memory`.
+  `huffman.c` now writes to `stderr`
+  (the `Out of memory` message), so it too reads `stderr` through
+  `huffman_vst.c`.
+- Fix 5: if `fseek` fails nothing is written (not even the header)
+  and the status is 1.
+- Fix 6: also makes `-m -d` on a directory exit 1, as file mode does.
+- Fix 8: one helper `open_error(what, file)` with six `fputs` calls;
+  it calls `errno_message()` before the first `fputs`, as upstream
+  evaluated `strerror(errno)` before printing.
+- Fix 10: a helper `option_error(prog, message, c)` prints glibc's
+  `"%s: %s -- '%c'\n"` with `fputs` and one `fputc`; the parser sets
+  `opt = 0` after a missing argument (getopt's `'?'`, which could also
+  be a real option character) so `default` prints the usage without a
+  second message, and `v` prints only the usage, as upstream.
 
 Not changes to the C, by earlier decisions: `stdin`/`stdout`/`stderr`
 (`huffcode.c:37`, `:38`, `:61`, `:67`, `:79`, `:92`) are read through a
@@ -294,6 +443,20 @@ With `-D_POSIX_C_SOURCE=200809L` (or upstream Makefile's
 `-D_POSIX_C_SOURCE=2`): accepted, no output.  As `../CANDIDATES.md`
 says.  The image's headers are glibc's (`getopt` is `__posix_getopt`).
 
+Fixed sources (2026-11-29), `python3 ../../ariadne/cli.py ready FILE.c`
+(clightgen plus the pre-pass).  `ready` copies only the `.c` file into
+a scratch directory, so `#include "huffman.h"` is not found; it was run
+on copies with `huffman.h` pasted in place of the `#include`.  Both are
+accepted with no extra arguments (fix 10 removed the need for
+`-D_POSIX_C_SOURCE`).  Findings:
+
+- `huffcode.c`: extern globals `stdin`, `stdout`, `stderr` only
+  (`huffman_vst.c`, as planned).
+- `huffman.c`: extern global `stderr` (new: the `Out of memory`
+  message of fix 4), and `SFComp` address taken in
+  `calculate_huffman_codes` (expected: huffman keeps `qsort`, whose
+  proof uses `SFComp` against `qsort_cmp_spec`).
+
 ## External functions
 
 22, from the two Clight files' `External` declarations (`malloc`,
@@ -327,3 +490,11 @@ new.  If fixes 5, 8–11 and 13 (`-DNDEBUG`) are taken then the new
 ones left are `memset` (verify from musl) and trusted specs for
 `fwrite`, `fgetc`, `fputc`, `fseek` and `errno_message`, each for the
 owner's approval.
+
+After the fixes (2026-11-29, from `ready`'s externals): `huffman.c`
+calls `__assert_fail`, `exit`, `fgetc`, `fputc`, `fputs`, `fread`,
+`fseek`, `fwrite`, `memcpy`, `memset`, `qsort`, `realloc` (plus
+`malloc`, `free`); `huffcode.c` calls `__assert_fail`,
+`errno_message`, `fclose`, `fopen`, `fputc` (fix 10's message),
+`fputs`, `fread`, `fwrite`, `realloc`.  New since the survey: `exit`
+(approved spec, picol) and `fputc` in `huffcode.c`.

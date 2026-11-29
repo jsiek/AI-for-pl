@@ -10,9 +10,9 @@
  "proof_files": [
   "verif_isupper.v"
  ],
- "target_sha256": "4a81ad35261eb4f763992ad3d46701b2e078a13eb4ae26db48ef9046abbf78db",
+ "target_sha256": "94cafe9ec450258db9903519ab4fb0fd3813dc049395c451a53f47df130adb76",
  "policy_sha256": {
-  "libc/targets.toml": "5d51d7dd85b80cbe39a49b0323ba52f4ead99e24903a628c02de736af5496ef8",
+  "libc/targets.toml": "754932d0d1807f4207c55076f4c09e70c30b64c11ef39bc082b9d7aee7650d2d",
   "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
   "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
   "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",

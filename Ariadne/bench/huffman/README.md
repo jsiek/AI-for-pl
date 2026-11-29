@@ -129,9 +129,9 @@ Found by reading (not run):
 No signed overflow found (the signed variables are `int c`, `int opt`
 and `long curbyte` at `huffman.c:66`, bounded by 32).
 
-## Proposed fixes to the C (pending the owner's decision)
+## Fixes to the C (approved by the owner 2026-11-28, HUMAN_STEPS.md)
 
-Smallest change per item; none applied.  "Same output" means the bytes
+Smallest change per item; not yet applied.  "Same output" means the bytes
 written for every input on which upstream does not fail; checked later
 by `run_asan.sh` against `upstream/` (to be added, as in picol).
 
@@ -210,13 +210,11 @@ by `run_asan.sh` against `upstream/` (to be added, as in picol).
     `errno_message()` (`return strerror(errno);`) is one trusted
     wrapper in place of `strerror` and `__errno_location`.  Same output
     (`stderr` is unbuffered; the same bytes in more writes).
-9.  **A local sort instead of `qsort`** (VST: a call through the
-    function pointer `SFComp`, `huffman.c:419`, `:449`; musl's
-    `qsort.c` is rejected by clightgen, below).
-    ```c
-    qsort(pSF, n, sizeof(pSF[0]), SFComp);   /* before */
-    sort_nodes(pSF, n);                      /* after: stable insertion sort with SFComp */
-    ```
+9.  **Dropped (owner, 2026-11-28): huffman keeps `qsort`, which comes
+    from Ariadne's verified libc (`../../libc/ariadne/qsort.c`, a stable
+    merge sort); its proof uses `SFComp` against `qsort_cmp_spec`
+    (`../../libc/specs/qsort.v`).**  As proposed: a local sort instead
+    of `qsort` (musl's `qsort.c` is rejected by clightgen, below).
     Ties (equal counts) decide the tree, so the order matters.  A
     scratch build with a stable insertion sort gave byte-identical
     compressed output to glibc's `qsort` on 13 inputs (`test_data/`,

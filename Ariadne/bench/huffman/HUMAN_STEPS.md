@@ -5,3 +5,9 @@ Each question put to the owner, and why a machine could not decide it.
 | Date | Question | Why a human | Decision |
 |---|---|---|---|
 | 2026-11-26 | huffman is the next target, the first on the consolidated tool (`../../EVALUATION.md` §7). | Choice of research target. | Yes. |
+| 2026-11-28 | Fixes 1–7 (`README.md`, "Proposed fixes"): bugs B1–B11. | Changes to the program under verification; fix 5 changes behavior (a pipe now exits 1). | Approved, all 7. |
+| 2026-11-28 | Fix 4: `xmalloc`/`xrealloc` with `exit(1)`, or return errors up the call chain? | Error-handling design of the program. | `xmalloc`/`xrealloc` with `exit(1)`. |
+| 2026-11-28 | Fixes 8–12: changes needed only for VST (no `fprintf`, local sort, local `argv` parsing, byte-array I/O, plain node fields). | Changes to the program under verification. | Approved, all 5 (fix 10 as a local parser, not a trusted `getopt` spec). |
+| 2026-11-28 | Fix 9 again: sorting will recur, so a verified `qsort` in Ariadne's libc instead of a sort local to huffman? Insertion sort or O(n log n)? | Scope of the shared library; algorithm. | Yes, in `libc/ariadne/qsort.c`; a stable merge sort (insertion sort if `malloc` fails). huffman keeps its `qsort` calls; fix 9 is dropped. |
+| 2026-11-29 | `qsort_spec` (`../../libc/specs/qsort.v`) also requires every element to be NULL or a pointer, as the prover run found? | Change to a public spec. | Approved. |
+| 2026-11-28 | Fix 13: the 16 `assert`s: a trusted `__assert_fail` spec, or verify with `-DNDEBUG`? | What is trusted. | A trusted `__assert_fail` spec with postcondition `FF`, like `exit`; the C is unchanged. |

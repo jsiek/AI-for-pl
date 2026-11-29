@@ -1,0 +1,30 @@
+{
+ "target": "libc-qsort",
+ "verdict": "PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check libc-qsort Ariadne/libc/proofs",
+ "inputs_sha256": {
+  "qsort.c": "0600c29409b68f707166315f290fe084647691d13773f4384619fbf97f98d92c",
+  "spec_qsort.v": "2ca726f302750312d7eb4db321bd49dfb1cc82a32f79f8e05096f3b464148a73",
+  "verif_qsort.v": "884ae7122fb678f428326548a9676af36a42440912f80b8c3670e3680a002ef5"
+ },
+ "proof_files": [
+  "verif_qsort.v"
+ ],
+ "target_sha256": "c342869af4f8c48933f24914625289f4d22baf80a270aac1d6d2aba1768ab88e",
+ "policy_sha256": {
+  "libc/targets.toml": "754932d0d1807f4207c55076f4c09e70c30b64c11ef39bc082b9d7aee7650d2d",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
+  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
+ },
+ "trusted": [],
+ "axioms_beyond_vst": [],
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

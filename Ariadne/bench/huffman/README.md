@@ -312,8 +312,8 @@ section 4 against `upstream/`.
     No C change: either a trusted spec of `__assert_fail` like the
     approved `exit` (postcondition `FF`), or verify a build with
     `-DNDEBUG` (fix 1 removes the one assertion that fails).
-14. **Pending the owner's decision: store `NULL` in a loop instead of
-    `memset` on arrays of pointers** (VST; not applied).
+14. **Store `NULL` in a loop instead of `memset` on arrays of pointers**
+    (VST; approved by the owner 2026-11-30, applied).
     `init_frequencies` (`huffman.c:193`) zero-fills `SymbolFrequencies`
     (`huffman_node*[256]`) and `calculate_huffman_codes` (`:454`) the
     `SymbolEncoder` (`huffman_code*[256]`) with `memset`.  The proof

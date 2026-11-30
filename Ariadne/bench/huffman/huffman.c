@@ -221,7 +221,9 @@ static void free_encoder(SymbolEncoder* pSE)
 
 static void init_frequencies(SymbolFrequencies pSF)
 {
-	memset(pSF, 0, sizeof(SymbolFrequencies));
+	unsigned int k;
+	for (k = 0; k < MAX_SYMBOLS; ++k) /* fix 14: NULLs, not zero bytes */
+		pSF[k] = NULL;
 #if 0
 	unsigned int i;
 	for(i = 0; i < MAX_SYMBOLS; ++i)
@@ -478,7 +480,8 @@ static SymbolEncoder* calculate_huffman_codes(SymbolFrequencies pSF)
 
 	/* Build the SymbolEncoder array from the tree. */
 	pSE = (SymbolEncoder*)xmalloc(sizeof(SymbolEncoder)); /* fix 4 */
-	memset(pSE, 0, sizeof(SymbolEncoder));
+	for (i = 0; i < MAX_SYMBOLS; ++i) /* fix 14: NULLs, not zero bytes */
+		(*pSE)[i] = NULL;
 	build_symbol_encoder(pSF[0], pSE);
 	return pSE;
 }

@@ -8,7 +8,8 @@
    list of cells (address, type, contents), held at the readable share
    she (for huffman: [] for NULL, [(x, node)] for a node; for a string,
    its characters).  The comparator is called with pointers to two cells
-   (qsort's locals) holding elements x and y, and with their footprints,
+   of the array (C11 7.22.5p2), readable at shc, holding elements x and
+   y, and with their footprints,
    and gives everything back unchanged; ok is what it may assume of an
    element.  (VST 2.17's funspecs cannot take an mpred as a parameter,
    hence footprints rather than an arbitrary predicate.) *)
@@ -24,15 +25,15 @@ Definition qsort_elem (she : share) (E : val -> list qsort_cell) (x : val)
 
 Definition qsort_cmp_spec (she : share) (E : val -> list qsort_cell)
     (ok : val -> Prop) : funspec :=
-  WITH p : val, q : val, x : val, y : val
+  WITH shc : share, p : val, q : val, x : val, y : val
   PRE [ tptr tvoid, tptr tvoid ]
-    PROP (ok x; ok y)
+    PROP (readable_share shc; ok x; ok y)
     PARAMS (p; q)
-    SEP (data_at Tsh (tptr tvoid) x p; data_at Tsh (tptr tvoid) y q;
+    SEP (data_at shc (tptr tvoid) x p; data_at shc (tptr tvoid) y q;
          qsort_elem she E x; qsort_elem she E y)
   POST [ tint ] EX r : int,
     PROP () RETURN (Vint r)
-    SEP (data_at Tsh (tptr tvoid) x p; data_at Tsh (tptr tvoid) y q;
+    SEP (data_at shc (tptr tvoid) x p; data_at shc (tptr tvoid) y q;
          qsort_elem she E x; qsort_elem she E y).
 
 Definition qsort_spec :=

@@ -8,31 +8,33 @@
    the verified spec excludes (VST cannot read a pointer back from its
    bytes).
 
-   The comparator gets pointers to copies of the two elements (locals),
-   not into the array; C11 7.22.5.2 asks only that it be given pointers
-   to the objects being compared. */
+   The comparator gets pointers to the two elements in the array, as C11
+   7.22.5p2 requires (Codex on PR #243: a comparator may test p == &a[i]).
+
+   Aliasing: the elements are read and written as void *, while the
+   caller's array may be declared as, say, huffman_node *[].  ISO C
+   leaves that undefined (6.5p7); CompCert, whose semantics VST verifies,
+   has no type-based aliasing, and the native builds compile this file
+   with -fno-strict-aliasing.  A byte-wise copy would be portable, but
+   VST cannot read a pointer back from its bytes. */
 #include <stddef.h>
 #include <stdlib.h>
 
 typedef int (*qsort_cmp)(const void *, const void *);
 
-/* Stable insertion sort of a[0..n). */
+/* Stable insertion sort of a[0..n) by adjacent swaps. */
 static void qsort_insertion(void **a, size_t n, qsort_cmp cmp)
 {
   size_t i, j;
-  void *x, *y;
-  for (i = 1; i < n; i++) {
-    x = a[i];
-    j = i;
-    while (j > 0) {
-      y = a[j - 1];
-      if (cmp(&y, &x) <= 0)
+  void *x;
+  for (i = 1; i < n; i++)
+    for (j = i; j > 0; j--) {
+      if (cmp(&a[j - 1], &a[j]) <= 0)
         break;
-      a[j] = y;
-      j--;
+      x = a[j - 1];
+      a[j - 1] = a[j];
+      a[j] = x;
     }
-    a[j] = x;
-  }
 }
 
 /* Merge the sorted runs a[lo..mid) and a[mid..hi) into tmp[lo..hi), then
@@ -41,15 +43,12 @@ static void qsort_merge(void **a, void **tmp, size_t lo, size_t mid,
                         size_t hi, qsort_cmp cmp)
 {
   size_t i = lo, j = mid, k = lo;
-  void *x, *y;
   while (i < mid && j < hi) {
-    x = a[i];
-    y = a[j];
-    if (cmp(&x, &y) > 0) {
-      tmp[k] = y;
+    if (cmp(&a[i], &a[j]) > 0) {
+      tmp[k] = a[j];
       j++;
     } else {
-      tmp[k] = x;
+      tmp[k] = a[i];
       i++;
     }
     k++;

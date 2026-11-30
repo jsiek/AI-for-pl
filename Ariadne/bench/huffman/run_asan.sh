@@ -30,7 +30,8 @@ san="-g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
 if [ -f "$src/trusted.c" ]; then
   fixed=1
   files="$src/huffman.c $src/huffcode.c $src/trusted.c ../../libc/ariadne/qsort.c"
-  cc="gcc -std=c11"
+  # qsort.c reads huffman_node * elements as void * (its header comment)
+  cc="gcc -std=c11 -fno-strict-aliasing"
 else  # upstream's huffcode.c needs getopt from <unistd.h>
   fixed=0
   files="$src/huffman.c $src/huffcode.c"

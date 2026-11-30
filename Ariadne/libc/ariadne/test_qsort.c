@@ -13,10 +13,28 @@ void *test_malloc(size_t n) { return fail_malloc ? NULL : malloc(n); }
 
 typedef struct { int key, id; } item;
 
+/* The array being sorted: the comparator's arguments must point to its
+   elements (C11 7.22.5p2). */
+static item **sorting;
+static size_t sorting_n;
+static int outside;
+static void in_array(const void *p)
+{
+  size_t i;
+  for (i = 0; i < sorting_n; i++)
+    if (p == (const void *)&sorting[i])
+      return;
+  outside++;
+}
+
 /* huffman's SFComp shape: NULLs last, then by key. */
 static int cmp_ptr(const void *p, const void *q)
 {
   const item *a = *(item *const *)p, *b = *(item *const *)q;
+  if (sorting) {
+    in_array(p);
+    in_array(q);
+  }
   if (a == NULL && b == NULL) return 0;
   if (a == NULL) return 1;
   if (b == NULL) return -1;
@@ -49,7 +67,12 @@ static void one(size_t n, int keys, int nulls)
     a[i] = nulls && rand() % 4 == 0 ? NULL : &items[i];
   }
   memcpy(b, a, n * sizeof *a);
+  sorting = a;
+  sorting_n = n;
+  outside = 0;
   ariadne_qsort(a, n, sizeof *a, cmp_ptr);
+  sorting = NULL;
+  expect(outside == 0, "comparator given pointers into the array", n, keys);
   qsort(b, n, sizeof *b, cmp_ptr);
   expect(memcmp(a, b, n * sizeof *a) == 0, "same order as glibc", n, keys);
   for (i = 1; i < n; i++) {

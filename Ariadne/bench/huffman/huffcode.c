@@ -14,20 +14,21 @@
 static int memory_encode_file(FILE* in, FILE* out);
 static int memory_decode_file(FILE* in, FILE* out);
 
-/* fix 8: strerror(errno), in trusted.c */
-const char* errno_message(void);
+/* fix 8: errno and fputs(strerror(e), f), in trusted.c */
+int errno_value(void);
+void fputs_strerror(int e, FILE* f);
 
 /* fix 8: fprintf(stderr, "Can't open %s file '%s': %s\n", what, file,
    strerror(errno)) without a variadic call. */
 static void open_error(const char* what, const char* file)
 {
-	const char* message = errno_message(); /* before fputs can change errno */
+	int e = errno_value(); /* before fputs can change errno */
 	fputs("Can't open ", stderr);
 	fputs(what, stderr);
 	fputs(" file '", stderr);
 	fputs(file, stderr);
 	fputs("': ", stderr);
-	fputs(message, stderr);
+	fputs_strerror(e, stderr);
 	fputs("\n", stderr);
 }
 

@@ -110,6 +110,60 @@ Proof.
   intros. apply Forall_Znth; auto. eapply Permutation_Forall; eauto.
 Qed.
 
+(* Two cells i < j of an array of pointers, split out for the comparator. *)
+Lemma split_cells : forall sh n (v : list val) a i j,
+  0 <= i < j -> j < n -> Zlength v = n ->
+  data_at sh (tarray (tptr tvoid) n) v a = (
+  array_at sh (tarray (tptr tvoid) n) nil 0 i (sublist 0 i v) a *
+  data_at sh (tptr tvoid) (Znth i v) (field_address (tarray (tptr tvoid) n) (ArraySubsc i :: nil) a) *
+  array_at sh (tarray (tptr tvoid) n) nil (i+1) j (sublist (i+1) j v) a *
+  data_at sh (tptr tvoid) (Znth j v) (field_address (tarray (tptr tvoid) n) (ArraySubsc j :: nil) a) *
+  array_at sh (tarray (tptr tvoid) n) nil (j+1) n (sublist (j+1) n v) a)%logic.
+Proof.
+  intros.
+  unfold data_at at 1.
+  erewrite field_at_Tarray; [ | reflexivity | reflexivity | lia | apply JMeq_refl].
+  erewrite (split3_array_at sh (tarray (tptr tvoid) n) nil 0 i n v); [ | lia | | apply JMeq_refl].
+  2: { change (@Zlength val v = n - 0). lia. }
+  rewrite !Z.sub_0_r.
+  erewrite (split3_array_at sh (tarray (tptr tvoid) n) nil (i+1) j n); [ | lia | | apply JMeq_refl].
+  2: { change (@Zlength val (sublist (i + 1) n v) = n - (i+1)). list_solve. }
+  rewrite !field_at_data_at.
+  replace (Znth (j - (i + 1)) (sublist (i + 1) n v)) with (Znth j v) by list_solve.
+  rewrite !sepcon_assoc. f_equal. f_equal. f_equal.
+  { f_equal. change (@sublist val 0 (j - (i + 1)) (sublist (i + 1) n v) = sublist (i+1) j v).
+    list_solve. }
+  f_equal. f_equal.
+  change (@sublist val (j + 1 - (i + 1)) (n - (i + 1)) (sublist (i + 1) n v) = sublist (j+1) n v).
+  list_solve.
+Qed.
+
+Lemma join_cells : forall sh n (v : list val) a i j,
+  0 <= i < j -> j < n -> Zlength v = n ->
+  (array_at sh (tarray (tptr tvoid) n) nil 0 i (sublist 0 i v) a *
+  data_at sh (tptr tvoid) (Znth i v) (field_address (tarray (tptr tvoid) n) (ArraySubsc i :: nil) a) *
+  array_at sh (tarray (tptr tvoid) n) nil (i+1) j (sublist (i+1) j v) a *
+  data_at sh (tptr tvoid) (Znth j v) (field_address (tarray (tptr tvoid) n) (ArraySubsc j :: nil) a) *
+  array_at sh (tarray (tptr tvoid) n) nil (j+1) n (sublist (j+1) n v) a)%logic
+  |-- data_at sh (tarray (tptr tvoid) n) v a.
+Proof.
+  intros. rewrite (split_cells sh n v a i j) by auto. apply derives_refl.
+Qed.
+
+Lemma swap_perm : forall (l : list val) j,
+  0 < j < Zlength l ->
+  Permutation l (upd_Znth j (upd_Znth (j-1) l (Znth j l)) (Znth (j-1) l)).
+Proof.
+  intros.
+  replace (upd_Znth j (upd_Znth (j-1) l (Znth j l)) (Znth (j-1) l))
+    with (sublist 0 (j-1) l ++ Znth j l :: Znth (j-1) l :: sublist (j+1) (Zlength l) l)
+    by list_solve.
+  assert (l = sublist 0 (j-1) l ++ Znth (j-1) l :: Znth j l :: sublist (j+1) (Zlength l) l)
+    by list_solve.
+  rewrite H0 at 1.
+  apply Permutation_app_head. apply perm_swap.
+Qed.
+
 Lemma Vptrofs_repr_long : forall z, Vptrofs (Ptrofs.repr z) = Vlong (Int64.repr z).
 Proof.
   intros. unfold Vptrofs. simpl. rewrite ptrofs_to_int64_repr; auto.
@@ -262,52 +316,32 @@ Proof.
   start_function. contradiction.
 Qed.
 
-Lemma ins_perm : forall (al : list val) i j,
-  0 <= j <= i -> i < Zlength al ->
-  Permutation al
-    (upd_Znth j (sublist 0 (j+1) al ++ sublist j i al ++
-                 sublist (i+1) (Zlength al) al) (Znth i al)).
-Proof.
-  intros.
-  replace (upd_Znth j _ _) with
-     (sublist 0 j al ++ Znth i al :: sublist j i al ++
-      sublist (i+1) (Zlength al) al) by list_solve.
-  assert (al = sublist 0 j al ++ sublist j i al ++ Znth i al ::
-               sublist (i+1) (Zlength al) al) by list_solve.
-  rewrite H1 at 1.
-  apply Permutation_app_head.
-  symmetry. apply Permutation_middle.
-Qed.
-
 Lemma body_qsort_insertion :
   semax_body Vprog Gprog f_qsort_insertion qsort_insertion_spec.
 Proof.
   start_function.
+  assert_PROP (field_compatible (tarray (tptr tvoid) (Zlength l)) nil a) as FC
+    by entailer!.
   forward_loop (EX i : Z, EX al : list val,
     PROP (1 <= i <= Z.max 1 (Zlength l); Permutation l al;
           Zlength al = Zlength l)
     LOCAL (temp _i (Vlong (Int64.repr i)); temp _a a;
-           temp _n (Vlong (Int64.repr (Zlength l))); temp _cmp cmp;
-           lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _n (Vlong (Int64.repr (Zlength l))); temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
          data_at sh (tarray (tptr tvoid) (Zlength l)) al a;
          iter_sepcon (qsort_elem she E) l))
   continue: (EX i : Z, EX al : list val,
     PROP (1 <= i < Zlength l; Permutation l al;
           Zlength al = Zlength l)
     LOCAL (temp _i (Vlong (Int64.repr i)); temp _a a;
-           temp _n (Vlong (Int64.repr (Zlength l))); temp _cmp cmp;
-           lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _n (Vlong (Int64.repr (Zlength l))); temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
          data_at sh (tarray (tptr tvoid) (Zlength l)) al a;
          iter_sepcon (qsort_elem she E) l))
   break: (EX al : list val,
     PROP (Permutation l al)
-    LOCAL (lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+    LOCAL ()
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
          data_at sh (tarray (tptr tvoid) (Zlength l)) al a;
          iter_sepcon (qsort_elem she E) l)).
   { forward. Exists 1 l. entailer!. }
@@ -315,73 +349,55 @@ Proof.
     forward_if.
     2: { forward. Exists al. entailer!. }
     ltu_tac.
-    forward.
-    { entailer!. eapply Forall_perm_Znth; eauto; lia. }
-    forward. forward.
-    forward_loop (EX j : Z,
-      PROP (0 <= j <= i)
+    forward_loop (EX j : Z, EX cur : list val,
+      PROP (0 <= j <= i; Permutation l cur; Zlength cur = Zlength l)
       LOCAL (temp _j (Vlong (Int64.repr j)); temp _i (Vlong (Int64.repr i));
              temp _a a; temp _n (Vlong (Int64.repr (Zlength l)));
-             temp _cmp cmp;
-             lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+             temp _cmp cmp)
       SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-           data_at Tsh (tptr tvoid) (Znth i al) v_x;
-           data_at_ Tsh (tptr tvoid) v_y;
-           data_at sh (tarray (tptr tvoid) (Zlength l))
-             (sublist 0 (j+1) al ++ sublist j i al ++
-              sublist (i+1) (Zlength l) al) a;
+           data_at sh (tarray (tptr tvoid) (Zlength l)) cur a;
            iter_sepcon (qsort_elem she E) l))
-    break: (EX j : Z,
-      PROP (0 <= j <= i)
-      LOCAL (temp _j (Vlong (Int64.repr j)); temp _i (Vlong (Int64.repr i));
+    break: (EX cur : list val,
+      PROP (Permutation l cur; Zlength cur = Zlength l)
+      LOCAL (temp _i (Vlong (Int64.repr i));
              temp _a a; temp _n (Vlong (Int64.repr (Zlength l)));
-             temp _cmp cmp;
-             lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+             temp _cmp cmp)
       SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-           data_at Tsh (tptr tvoid) (Znth i al) v_x;
-           data_at_ Tsh (tptr tvoid) v_y;
-           data_at sh (tarray (tptr tvoid) (Zlength l))
-             (sublist 0 (j+1) al ++ sublist j i al ++
-              sublist (i+1) (Zlength l) al) a;
+           data_at sh (tarray (tptr tvoid) (Zlength l)) cur a;
            iter_sepcon (qsort_elem she E) l)).
-    { Exists i. entailer!.
-      apply derives_refl'. f_equal. list_solve. }
-    { Intros j.
+    { forward. Exists i al. entailer!. }
+    { Intros j cur.
       forward_if.
-      2: { forward. Exists j. entailer!. }
+      2: { forward. Exists cur. entailer!. }
       ltu_tac.
-      assert (Hz : Znth (j-1) (sublist 0 (j+1) al ++ sublist j i al ++
-                 sublist (i+1) (Zlength l) al) = Znth (j-1) al) by list_solve.
-      forward.
-      { entailer!.
-        match goal with |- is_pointer_or_null ?v =>
-          replace v with (Znth (j-1) al) by list_solve end.
-        eapply Forall_perm_Znth; eauto; lia. }
-      match goal with |- context [temp _t'4 ?v] =>
-        replace v with (Znth (j-1) al) by list_solve end.
-      forward.
-      destruct (iter_sepcon_two (qsort_elem she E) l al (j-1) i)
+      rewrite (split_cells sh (Zlength l) cur a (j-1) j) by lia.
+      destruct (iter_sepcon_two (qsort_elem she E) l cur (j-1) j)
         as [rest Hr]; auto; try lia.
       rewrite Hr. Intros.
-      forward_call (v_y, v_x, Znth (j-1) al, Znth i al).
-      { split; eapply Forall_perm_Znth; eauto; lia. }
+      forward_call (sh,
+        field_address (tarray (tptr tvoid) (Zlength l)) (ArraySubsc (j-1) :: nil) a,
+        field_address (tarray (tptr tvoid) (Zlength l)) (ArraySubsc j :: nil) a,
+        Znth (j-1) cur, Znth j cur).
+      { repeat split; auto; try (apply writable_readable_share; auto);
+          eapply Forall_perm_Znth; eauto; lia. }
       Intros r.
+      assert (HJ := join_cells sh (Zlength l) cur a (j-1) j
+                      ltac:(lia) ltac:(lia) ltac:(lia)).
+      sep_apply HJ. clear HJ.
       forward_if.
-      { forward. Exists j. entailer!. rewrite Hr. cancel. }
+      { forward. Exists cur. entailer!. rewrite Hr. cancel. }
+      forward.
+      { entailer!. eapply Forall_perm_Znth; eauto; lia. }
+      forward.
+      { entailer!. eapply Forall_perm_Znth; eauto; lia. }
       forward. forward. forward.
-      Exists (j-1). entailer!.
-      rewrite Hr. cancel.
-      apply derives_refl'. f_equal. list_solve. }
-    Intros j.
-    forward.
-    { entailer!. eapply Forall_perm_Znth; eauto; lia. }
-    forward.
-    Exists i (upd_Znth j (sublist 0 (j+1) al ++ sublist j i al ++
-                 sublist (i+1) (Zlength l) al) (Znth i al)).
-    entailer!.
-    eapply Permutation_trans; [eassumption|].
-    replace (Zlength l) with (Zlength al) by lia.
-    apply ins_perm; lia. }
+      Exists (j-1) (upd_Znth j (upd_Znth (j-1) cur (Znth j cur)) (Znth (j-1) cur)).
+      entailer!.
+      { eapply Permutation_trans; [eassumption|].
+        apply swap_perm; lia. }
+      rewrite Hr. cancel. }
+    Intros cur.
+    Exists i cur. entailer!. }
   { Intros i al. forward. Exists (i+1) al. entailer!. }
   Intros al. finish_void al.
 Qed.
@@ -389,6 +405,8 @@ Qed.
 Lemma body_qsort_merge : semax_body Vprog Gprog f_qsort_merge qsort_merge_spec.
 Proof.
   start_function.
+  assert_PROP (field_compatible (tarray (tptr tvoid) (Zlength al)) nil a) as FC
+    by entailer!.
   forward. forward. forward.
   forward_loop (EX i : Z, EX j : Z, EX T : list val,
     PROP (lo <= i <= mid; mid <= j <= hi; Zlength T = Zlength al;
@@ -398,10 +416,9 @@ Proof.
            temp _k (Vlong (Int64.repr (i + j - mid)));
            temp _a a; temp _tmp tmp; temp _lo (Vlong (Int64.repr lo));
            temp _mid (Vlong (Int64.repr mid)); temp _hi (Vlong (Int64.repr hi));
-           temp _cmp cmp; lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
+                  data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T tmp;
          iter_sepcon (qsort_elem she E) al))
   break: (EX i : Z, EX j : Z, EX T : list val,
@@ -413,10 +430,9 @@ Proof.
            temp _k (Vlong (Int64.repr (i + j - mid)));
            temp _a a; temp _tmp tmp; temp _lo (Vlong (Int64.repr lo));
            temp _mid (Vlong (Int64.repr mid)); temp _hi (Vlong (Int64.repr hi));
-           temp _cmp cmp; lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
+                  data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T tmp;
          iter_sepcon (qsort_elem she E) al)).
   { Exists lo mid tl. entailer!.
@@ -444,18 +460,20 @@ Proof.
       forward_if.
       2: { first [ contradiction | discriminate
                  | (exfalso; apply Int.one_not_zero; auto) ]. }
-      forward.
-      { entailer!. apply Forall_Znth; auto; lia. }
-      forward.
-      forward.
-      { entailer!. apply Forall_Znth; auto; lia. }
-      forward.
+      rewrite (split_cells sh (Zlength al) al a i j) by lia.
       destruct (iter_sepcon_two (qsort_elem she E) al al i j)
         as [rest Hr]; auto; try lia.
       rewrite Hr. Intros.
-      forward_call (v_x, v_y, Znth i al, Znth j al).
-      { split; apply Forall_Znth; auto; lia. }
+      forward_call (sh,
+        field_address (tarray (tptr tvoid) (Zlength al)) (ArraySubsc i :: nil) a,
+        field_address (tarray (tptr tvoid) (Zlength al)) (ArraySubsc j :: nil) a,
+        Znth i al, Znth j al).
+      { repeat split; auto; try (apply writable_readable_share; auto);
+          apply Forall_Znth; auto; lia. }
       Intros r.
+      assert (HJ := join_cells sh (Zlength al) al a i j
+                      ltac:(lia) ltac:(lia) ltac:(lia)).
+      sep_apply HJ. clear HJ.
       forward_if (EX i' : Z, EX j' : Z, EX T' : list val,
         PROP (lo <= i' <= mid; mid <= j' <= hi; Zlength T' = Zlength al;
               Permutation (sublist lo (i' + j' - mid) T')
@@ -465,10 +483,9 @@ Proof.
                temp _k (Vlong (Int64.repr (i + j - mid)));
                temp _a a; temp _tmp tmp; temp _lo (Vlong (Int64.repr lo));
                temp _mid (Vlong (Int64.repr mid)); temp _hi (Vlong (Int64.repr hi));
-               temp _cmp cmp; lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+               temp _cmp cmp)
         SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-             data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-             data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
+                          data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
              data_at sht (tarray (tptr tvoid) (Zlength al)) T' tmp;
              iter_sepcon (qsort_elem she E) al)).
       + fwd_ptr.
@@ -485,7 +502,9 @@ Proof.
         rewrite Hr. cancel.
       + Intros i' j' T'. forward.
         Exists i' j' T'. entailer!.
-        f_equal. f_equal. lia. }
+        { f_equal. f_equal. lia. }
+        rewrite (split_cells sh (Zlength al) al a i j) by lia.
+        rewrite Hr. cancel. }
   Intros i j T.
   forward_while (EX i : Z, EX j : Z, EX T : list val,
     PROP (lo <= i <= mid; mid <= j <= hi; Zlength T = Zlength al;
@@ -496,10 +515,9 @@ Proof.
            temp _k (Vlong (Int64.repr (i + j - mid)));
            temp _a a; temp _tmp tmp; temp _lo (Vlong (Int64.repr lo));
            temp _mid (Vlong (Int64.repr mid)); temp _hi (Vlong (Int64.repr hi));
-           temp _cmp cmp; lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
+                  data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T tmp;
          iter_sepcon (qsort_elem she E) al)).
   { Exists i j T. entailer!. }
@@ -520,10 +538,9 @@ Proof.
            temp _k (Vlong (Int64.repr j));
            temp _a a; temp _tmp tmp; temp _lo (Vlong (Int64.repr lo));
            temp _mid (Vlong (Int64.repr mid)); temp _hi (Vlong (Int64.repr hi));
-           temp _cmp cmp; lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _cmp cmp)
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
+                  data_at sh (tarray (tptr tvoid) (Zlength al)) al a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T tmp;
          iter_sepcon (qsort_elem she E) al)).
   { assert (i0 = mid) by lia. subst i0.
@@ -542,31 +559,26 @@ Proof.
   forward_loop (EX k : Z,
     PROP (lo <= k <= hi)
     LOCAL (temp _k (Vlong (Int64.repr k)); temp _a a; temp _tmp tmp;
-           temp _hi (Vlong (Int64.repr hi));
-           lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _hi (Vlong (Int64.repr hi)))
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al))
+                  data_at sh (tarray (tptr tvoid) (Zlength al))
            (sublist 0 lo al ++ sublist lo k T1 ++ sublist k (Zlength al) al) a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T1 tmp;
          iter_sepcon (qsort_elem she E) al))
   continue: (EX k : Z,
     PROP (lo <= k < hi)
     LOCAL (temp _k (Vlong (Int64.repr k)); temp _a a; temp _tmp tmp;
-           temp _hi (Vlong (Int64.repr hi));
-           lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+           temp _hi (Vlong (Int64.repr hi)))
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al))
+                  data_at sh (tarray (tptr tvoid) (Zlength al))
            (sublist 0 lo al ++ sublist lo (k+1) T1 ++
             sublist (k+1) (Zlength al) al) a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T1 tmp;
          iter_sepcon (qsort_elem she E) al))
   break: (PROP ()
-    LOCAL (lvar _x (tptr tvoid) v_x; lvar _y (tptr tvoid) v_y)
+    LOCAL ()
     SEP (func_ptr' (qsort_cmp_spec she E ok) cmp;
-         data_at_ Tsh (tptr tvoid) v_x; data_at_ Tsh (tptr tvoid) v_y;
-         data_at sh (tarray (tptr tvoid) (Zlength al))
+                  data_at sh (tarray (tptr tvoid) (Zlength al))
            (sublist 0 lo al ++ sublist lo hi T1 ++
             sublist hi (Zlength al) al) a;
          data_at sht (tarray (tptr tvoid) (Zlength al)) T1 tmp;
@@ -723,3 +735,4 @@ Proof.
       rewrite if_false by (intro; subst; contradiction). cancel. }
     finish_void l'.
 Qed.
+

@@ -10,8 +10,8 @@ the Unlicense (public domain, `upstream/LICENSE`; pin in
 The program under verification is `huffman.c`, `huffcode.c`,
 `huffman.h` here: upstream's files plus the approved fixes 1–8 and
 10–12 below (2026-11-29), each change commented with its fix number;
-`upstream/` is unchanged.  `trusted.c` holds `errno_message` (fix 8),
-which gets a trusted spec.  `qsort` comes from Ariadne's verified libc,
+`upstream/` is unchanged.  `trusted.c` holds `errno_value` and `fputs_strerror` (fix 8),
+which get trusted specs.  `qsort` comes from Ariadne's verified libc,
 `../../libc/ariadne/qsort.c` (fix 9 dropped).  Diff against upstream:
 `huffman.c` 47 lines removed, 125 added; `huffcode.c` 43 removed, 116
 added; `huffman.h` unchanged.  The fixed sources build with plain
@@ -259,10 +259,14 @@ section 4 against `upstream/`.
     ```c
     fprintf(stderr, "Can't open input file '%s': %s\n", file_in, strerror(errno));  /* before */
     fputs("Can't open input file '", stderr); fputs(file_in, stderr);              /* after */
-    fputs("': ", stderr); fputs(errno_message(), stderr); fputs("\n", stderr);
+    fputs("': ", stderr); fputs_strerror(e, stderr); fputs("\n", stderr);
     ```
-    `errno_message()` (`return strerror(errno);`) is one trusted
-    wrapper in place of `strerror` and `__errno_location`.  Same output
+    with `int e = errno_value();` first.  Two trusted wrappers in place
+    of `strerror` and `__errno_location`: `errno_value()` (`return
+    errno;`) and `fputs_strerror(e, f)` (`fputs(strerror(e), f);`).  As
+    first applied, one wrapper `errno_message()` returned
+    `strerror(errno)`, but its string could never be given back, so
+    `open_error` would not verify (owner, 2026-11-30).  Same output
     (`stderr` is unbuffered; the same bytes in more writes).
 9.  **Dropped (owner, 2026-11-28): huffman keeps `qsort`, which comes
     from Ariadne's verified libc (`../../libc/ariadne/qsort.c`, a stable
@@ -400,7 +404,7 @@ Where the applied C differs in detail from the sketches above:
   and the status is 1.
 - Fix 6: also makes `-m -d` on a directory exit 1, as file mode does.
 - Fix 8: one helper `open_error(what, file)` with six `fputs` calls;
-  it calls `errno_message()` before the first `fputs`, as upstream
+  it calls `errno_value()` before the first `fputs`, as upstream
   evaluated `strerror(errno)` before printing.
 - Fix 10: a helper `option_error(prog, message, c)` prints glibc's
   `"%s: %s -- '%c'\n"` with `fputs` and one `fputc`; the parser sets
@@ -470,19 +474,19 @@ accepted with no extra arguments (fix 10 removed the need for
 | `realloc` | `huffman.c:109`, `:250`, `:279`; `huffcode.c:139`, `:186` | **approved** trusted spec (`../../libc/TRUSTED_SPECS.md`) |
 | `fopen`, `fclose` | `huffcode.c:75`, `:88`, `:116`, `:121` | **approved** |
 | `fputs` | `huffcode.c:22` (fix 8 adds more) | **approved** |
-| `fread` | `huffman.c:580`, `:594`, `:659`; `huffcode.c:148`, `:195` | **approved** (`char` cells; `:580`, `:594` need fix 11) |
+| `fread` | `huffman.c:580`, `:594`, `:659`; `huffcode.c:148`, `:195` | **approved** (`char` cells; huffman's `unsigned char` buffers convert with VST's `data_at_tarray_tschar_tuchar`) |
 | `memset` | `huffman.c:68`, `:193`, `:454` | new; musl `memset.c` accepted by clightgen: verify from musl |
 | `htonl`, `ntohl` | `huffman.c:485`, `:490`, `:531`, `:537`, `:585`, `:599`, `:753`, `:762` | new; musl accepted; removed by fix 11 |
 | `qsort` | `huffman.c:419`, `:449` | new; musl `qsort.c` rejected (`atomic_arch.h:114`: inline `asm`); removed by fix 9 |
-| `fwrite` | `huffman.c:486`, `:491`, `:507`; `huffcode.c:164`, `:211` | new: trusted spec (stdio) |
-| `fgetc` | `huffman.c:305`, `:612`, `:619`, `:839`, `:978` | new: trusted spec |
-| `fputc` | `huffman.c:502`, `:504`, `:854`, `:868`, `:970`, `:996` | new: trusted spec |
-| `rewind` | `huffman.c:934` | new; fix 5 replaces it by `fseek` (new: trusted spec) |
+| `fwrite` | `huffman.c:486`, `:491`, `:507`; `huffcode.c:164`, `:211` | **approved** 2026-11-30 |
+| `fgetc` | `huffman.c:305`, `:612`, `:619`, `:839`, `:978` | **approved** 2026-11-30 |
+| `fputc` | `huffman.c:502`, `:504`, `:854`, `:868`, `:970`, `:996` | **approved** 2026-11-30 |
+| `rewind` | `huffman.c:934` | new; fix 5 replaces it by `fseek` (**approved** 2026-11-30) |
 | `feof` | `huffcode.c:135`, `:182` | new; removed by fix 6 |
 | `fprintf` | `huffcode.c:78`, `:91` | new, variadic; removed by fix 8 |
-| `strerror`, `__errno_location` | `huffcode.c:79`, `:92` | new; musl rejected (`syscall_arch.h`); fix 8: one trusted wrapper `errno_message` |
+| `strerror`, `__errno_location` | `huffcode.c:79`, `:92` | new; musl rejected (`syscall_arch.h`); fix 8: trusted wrappers `errno_value`, `fputs_strerror` (**approved** 2026-11-30) |
 | `getopt` (`__posix_getopt`) | `huffcode.c:44` | new; musl `getopt.c` rejected (`syscall_arch.h`); removed by fix 10 |
-| `__assert_fail` | the 16 `assert`s | new; trusted spec or `-DNDEBUG` (fix 13) |
+| `__assert_fail` | the 16 `assert`s | trusted spec (fix 13; **approved** 2026-11-30: readable strings, never returns) |
 
 Counts: 1 verified (`memcpy`); 5 with approved trusted specs (`realloc`,
 `fopen`, `fclose`, `fputs`, `fread`) plus VST's `malloc`/`free`; 14
@@ -495,6 +499,6 @@ After the fixes (2026-11-29, from `ready`'s externals): `huffman.c`
 calls `__assert_fail`, `exit`, `fgetc`, `fputc`, `fputs`, `fread`,
 `fseek`, `fwrite`, `memcpy`, `memset`, `qsort`, `realloc` (plus
 `malloc`, `free`); `huffcode.c` calls `__assert_fail`,
-`errno_message`, `fclose`, `fopen`, `fputc` (fix 10's message),
+`errno_value`, `fputs_strerror`, `fclose`, `fopen`, `fputc` (fix 10's message),
 `fputs`, `fread`, `fwrite`, `realloc`.  New since the survey: `exit`
 (approved spec, picol) and `fputc` in `huffcode.c`.

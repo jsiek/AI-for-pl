@@ -10,6 +10,10 @@ proof = "verif_{unit}.v"
 task = "libc/TASK.md"
 cap_usd = 10.0
 lint = ["spec_{unit}"]
+source = "musl libc 1.2.6's source"
+hints = """VST's own `progs64/verif_strlib.v` (in the
+image) proves VST's string functions against specs like these; musl's
+code differs (for example it reads through `unsigned char *` casts)."""
 
 [defaults.files."spec_{unit}.v"]
 text = """(* Frozen specs for musl's {unit} (Ariadne/libc/specs/).  Do not edit. *)
@@ -65,3 +69,23 @@ functions = "`isupper`"
 files."isupper.c" = { preprocess = ["src/ctype/isupper.c"], root = "libc/musl-1.2.6", includes = ["obj/shim", "arch/x86_64", "arch/generic", "obj/src/internal", "src/include", "src/internal", "obj/include", "include"] }
 goals.body_isupper = "semax_body Libc.spec_isupper.Vprog Gprog Libc.isupper.f_isupper Libc.spec_isupper.isupper_spec"
 extra = ["Goal VST.veric.initial_world.find_id Libc.isupper._isupper Gprog = Some (snd Libc.spec_isupper.isupper_spec). Proof. reflexivity. Qed."]
+
+# Ariadne's own qsort (owner, 2026-11-28; README.md), not musl's.
+[[target]]
+unit = "qsort"
+specs = "qsort"
+source = "Ariadne's own source (`libc/ariadne/qsort.c`)"
+hints = """`qsort` calls the comparator through a function
+pointer: VST's `progs64/verif_funcptr.v` (in the image) shows how a
+`func_ptr'` in the precondition gives the call its spec.  The buffer
+comes from `malloc`/`free` with VST's library specs (`VST.floyd.library`,
+`mem_mgr`).  Rearrangement is `Permutation` (Coq's `Sorting.Permutation`);
+`iter_sepcon` is `VST.msl.iter_sepcon`."""
+functions = "`qsort` and its internal `qsort_insertion`, `qsort_merge`, `qsort_merge_sort` and `qsort_bytes` (their specs are yours: what the proof of `qsort` needs; `qsort_bytes` is unreachable under `qsort_spec`)"
+files."qsort.c" = { preprocess = ["ariadne/qsort.c"], root = "libc", includes = ["musl-1.2.6/obj/shim", "musl-1.2.6/arch/x86_64", "musl-1.2.6/arch/generic", "musl-1.2.6/obj/src/internal", "musl-1.2.6/src/include", "musl-1.2.6/src/internal", "musl-1.2.6/obj/include", "musl-1.2.6/include"] }
+goals.body_qsort = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort Libc.spec_qsort.qsort_spec"
+goals.body_qsort_insertion = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_insertion qsort_insertion_spec"
+goals.body_qsort_merge = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_merge qsort_merge_spec"
+goals.body_qsort_merge_sort = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_merge_sort qsort_merge_sort_spec"
+goals.body_qsort_bytes = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_bytes qsort_bytes_spec"
+extra = ["Goal VST.veric.initial_world.find_id Libc.qsort._qsort Gprog = Some (snd Libc.spec_qsort.qsort_spec). Proof. reflexivity. Qed."]

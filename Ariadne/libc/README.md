@@ -63,6 +63,21 @@ so `main` gets no permission to read it.  The verified unit is
 it reads (`bench/picol/picol_vst.c`).
 | `malloc`, `free`, `realloc` | not tried | allocator: VST's `malloc`/`free` specs are axioms on the allow-list | trusted (`realloc`: spec approved 2026-11-22) |
 
+## Ariadne's own functions (`ariadne/`)
+
+Where musl's source cannot be verified and the function will recur,
+Ariadne has its own C, verified like musl's (target `libc-<unit>`).
+
+| Function | Why not musl | Choice |
+|---|---|---|
+| `qsort` | `qsort.c` rejected by clightgen (`atomic_arch.h:114`: inline `asm`) | `ariadne/qsort.c` (owner, 2026-11-28): standard prototype; for an array of pointers a stable bottom-up merge sort through a `malloc`'d buffer, with a stable insertion sort if `malloc` fails; other widths take an unverified byte sort, which the spec excludes. Spec `specs/qsort.v` (approved by the owner 2026-11-28, with one $10 prover run): every element NULL or a pointer (added 2026-11-29, owner, after the run: VST loads a `void*` only if it is one, and a `Vundef` element otherwise passes `data_at`); the array ends up a `Permutation` of its pointers, each element's read-only footprint is given back; sortedness is not claimed. **Proof out of date (2026-11-30):** Codex on PR #243 found that the comparator must get pointers into the array (C11 7.22.5p2), not to copies; the C now compares in place and the draft spec gives the comparator the two array cells at a readable share `shc` (pending the owner's approval and a re-run). Earlier: **verified** (`proofs/verif_qsort.v`, 725 lines; run 2026-11-28: $7.22, 2828 s, 231 turns; the run proved `body_qsort` against the strengthened spec as `body_qsort_ptrs`, folded into `body_qsort` after the change). |
+
+`ariadne/test_qsort.sh OUT_DIR` runs `qsort.c` under ASan and UBSan
+against glibc 2.39's `qsort`: the same order on every case (sizes 0 to
+4097, 1 to 1000 distinct keys, NULL elements as huffman's comparator
+sees them, the fallback with `malloc` failing, and `int` elements
+through the byte sort).
+
 The trusted specs picol uses, all approved by the owner on 2026-11-22:
 `TRUSTED_SPECS.md`; each spec's text, with its body axiom, is in
 `specs/` (one file per function), which a program's spec file names on

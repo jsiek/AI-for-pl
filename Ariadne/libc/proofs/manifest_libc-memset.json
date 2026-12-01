@@ -1,0 +1,30 @@
+{
+ "target": "libc-memset",
+ "verdict": "PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check libc-memset Ariadne/libc/proofs",
+ "inputs_sha256": {
+  "memset.c": "aedb61b527f1ee6a18b1304d6996efde959e62c4c9faccfd46420450220d8df7",
+  "spec_memset.v": "2bc3201a31f6484a2fe6dc5e7396315f7c3b2c9c8a1f233068598f5562ecdfd9",
+  "verif_memset.v": "6580dd365e85be5ac9d47b51db26d52848d374f26a49a6b43f76a85d964a97c5"
+ },
+ "proof_files": [
+  "verif_memset.v"
+ ],
+ "target_sha256": "c2c11ab343f845fd4c3b21a46be76905a10adf89cbcc29d0c589b1fdfab17ccf",
+ "policy_sha256": {
+  "libc/targets.toml": "5760eff5dc89ff993ec20377abb26f3788e17f12b957fce264717240f3228107",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
+  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
+ },
+ "trusted": [],
+ "axioms_beyond_vst": [],
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

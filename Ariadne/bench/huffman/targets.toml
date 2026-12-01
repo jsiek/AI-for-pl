@@ -1,0 +1,61 @@
+# huffman: semax_prog for huffman_vst.c, every internal funspec the
+# agent's; the frozen specs pinned in Gprog.  See ../../ariadne/targets.py.
+
+[[target]]
+name = "huffman"
+lib = "Huffman"
+c = "huffman_full.c"
+proof = "verif_huffman.v"
+task = "bench/huffman/TASK.md"
+cap_usd = 50.0
+lint = ["spec_huffman"]
+preamble = ["#[local] Existing Instance NullExtension.Espec."]
+goals = { prog_correct = "semax_prog Huffman.huffman_full.prog tt Huffman.spec_huffman.Vprog Gprog" }
+extra = [
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._realloc Gprog = Some (snd Huffman.spec_huffman.realloc_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fopen Gprog = Some (snd Huffman.spec_huffman.fopen_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fclose Gprog = Some (snd Huffman.spec_huffman.fclose_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fputs Gprog = Some (snd Huffman.spec_huffman.fputs_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fread Gprog = Some (snd Huffman.spec_huffman.fread_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fwrite Gprog = Some (snd Huffman.spec_huffman.fwrite_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fgetc Gprog = Some (snd Huffman.spec_huffman.fgetc_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fputc Gprog = Some (snd Huffman.spec_huffman.fputc_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fseek Gprog = Some (snd Huffman.spec_huffman.fseek_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._errno_value Gprog = Some (snd Huffman.spec_huffman.errno_value_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._fputs_strerror Gprog = Some (snd Huffman.spec_huffman.fputs_strerror_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full.___assert_fail Gprog = Some (snd Huffman.spec_huffman.assert_fail_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._memcpy Gprog = Some (snd Huffman.spec_huffman.memcpy_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._memset Gprog = Some (snd Huffman.spec_huffman.memset_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._qsort Gprog = Some (snd Huffman.spec_huffman.qsort_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._huffcode_main Gprog = Some (snd Huffman.spec_huffman.huffcode_main_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Huffman.huffman_full._main Gprog = Some (snd Huffman.spec_huffman.main_spec). Proof. reflexivity. Qed.",
+]
+
+[target.files."huffman_full.c"]
+preprocess = ["bench/huffman/huffman_vst.c"]
+includes = ["libc/musl-1.2.6/obj/shim", "libc/musl-1.2.6/arch/x86_64",
+            "libc/musl-1.2.6/arch/generic", "libc/musl-1.2.6/obj/include",
+            "libc/musl-1.2.6/include"]
+
+[target.files."spec_huffman.v"]
+copy = "bench/huffman/spec_huffman.v"
+libc = true
+
+[target.files."huffman.c"]
+copy = "bench/huffman/huffman.c"
+check = false
+
+[target.files."huffcode.c"]
+copy = "bench/huffman/huffcode.c"
+check = false
+
+[target.files."huffman.h"]
+copy = "bench/huffman/huffman.h"
+check = false
+
+[target.files."huffman_vst.c"]
+copy = "bench/huffman/huffman_vst.c"
+check = false
+
+[target.dirs]
+libc_proofs = ["libc/proofs/*.v"]

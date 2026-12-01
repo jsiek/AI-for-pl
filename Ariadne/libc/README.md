@@ -72,6 +72,8 @@ Ariadne has its own C, verified like musl's (target `libc-<unit>`).
 |---|---|---|
 | `qsort` | `qsort.c` rejected by clightgen (`atomic_arch.h:114`: inline `asm`) | `ariadne/qsort.c` (owner, 2026-11-28): standard prototype; for an array of pointers a stable bottom-up merge sort through a `malloc`'d buffer, with a stable insertion sort if `malloc` fails; other widths take an unverified byte sort, which the spec excludes. Spec `specs/qsort.v` (approved by the owner 2026-11-28, with one $10 prover run): every element NULL or a pointer (added 2026-11-29, owner, after the run: VST loads a `void*` only if it is one, and a `Vundef` element otherwise passes `data_at`); the array ends up a `Permutation` of its pointers, each element's read-only footprint is given back; sortedness is not claimed. The comparator gets pointers to two cells of the array (C11 7.22.5p2; Codex on PR #243), readable at a share `shc` (owner, 2026-11-30). **Verified** (`proofs/verif_qsort.v`, 738 lines; run 2026-11-28: $7.22, 2828 s, 231 turns; re-run 2026-11-30 from it after the in-place comparisons: $2.48, 648 s, 83 turns). |
 
+| `memset` | musl's `memset.c` rounds the pointer with `k = -(uintptr_t)s & 3`; negating a pointer cast to an integer is undefined in CompCert | `ariadne/memset.c` (owner, 2026-11-30): the plain byte loop. Spec `specs/memset.v`: `n` writable `unsigned char` cells each end up `(unsigned char)c`; `dest` returned. **Verified** (`proofs/verif_memset.v`, 58 lines; run 2026-11-30: $0.62, 269 s, 44 turns). |
+
 `ariadne/test_qsort.sh OUT_DIR` runs `qsort.c` under ASan and UBSan
 against glibc 2.39's `qsort`: the same order on every case (sizes 0 to
 4097, 1 to 1000 distinct keys, NULL elements as huffman's comparator

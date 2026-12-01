@@ -1,9 +1,9 @@
-# picol: trusted specs
+# Trusted libc specs
 
-Specs of the functions picol calls that are not verified with VST (libc
+Specs of the functions picol and huffman call that are not verified with VST (libc
 functions with trusted specs, `../../libc/README.md`, and `trusted.c`).
 Each is written for memory safety and leak freedom only, and approved by
-the owner (`HUMAN_STEPS.md`).  They enter the trust base (plan §2.2,
+the owner (`../bench/picol/HUMAN_STEPS.md`, `../bench/huffman/HUMAN_STEPS.md`).  They enter the trust base (plan §2.2,
 item 7).
 
 ## `realloc` (approved 2026-11-22)
@@ -265,6 +265,14 @@ bytes (picol: the first 16383 of 16384).  3. A count `k <= nmemb`.
 `char` (a program reading structs needs a typed variant); `errno` not
 mentioned.
 
+A caller with an `unsigned char` buffer (huffman: `unsigned char
+b[4]; fread(b, 1, 4, in)`) converts with VST's lemmas
+`data_at_tarray_tschar_tuchar` (`map Vbyte bytes` as `char` cells is
+`map Vubyte bytes` as `unsigned char` cells) and
+`memory_block_data_at__tarray_t{s,u}char_eq` (unset cells), splitting
+the array between the known and unset cells (owner, 2026-12-01: no
+flag in the spec).
+
 ## `perror` (approved 2026-11-22)
 
 One call site: `if (!fp) { perror("open"); exit(1); }`.
@@ -300,3 +308,63 @@ POST [ tvoid ]
 1. Never returns.  By VST's frame rule the caller may still own memory
 at the call: leak freedom covers `main`'s return only (plan §2.1,
 owner, 2026-11-22).
+
+## huffman's specs (approved 2026-11-30)
+
+Each takes an owned stream (`FILE_handle`) or a standard one, as
+`fputs`; the text of each is in `specs/`.
+
+### `fwrite`
+
+```c
+size_t fwrite(const void *buf, size_t size, size_t nmemb, FILE *f);
+if (fwrite(b, 1, 4, out) != 4) return 1;      /* unsigned char b[4] */
+```
+Reads `size*nmemb` cells of `unsigned char` (any values, initialized or
+not) at a readable share, gives them back, and returns a count `k` with
+`0 <= k <= nmemb`.
+
+### `fgetc`
+
+```c
+int fgetc(FILE *f);
+while ((c = fgetc(in)) != EOF) { unsigned char uc = c; ... }
+```
+Returns `-1` (`EOF`) or a value in `0..255`.
+
+### `fputc`
+
+```c
+int fputc(int c, FILE *f);
+fputc((unsigned char)i, out);
+```
+Any `int`; returns some `int`.
+
+### `fseek`
+
+```c
+int fseek(FILE *f, long off, int whence);
+rc = fseek(in, 0, SEEK_SET) != 0;
+```
+Returns some `int`.
+
+### `errno_value`, `fputs_strerror` (huffman's `trusted.c`, fix 8)
+
+```c
+int errno_value(void);                 /* return errno; */
+void fputs_strerror(int e, FILE *f);   /* fputs(strerror(e), f); */
+int e = errno_value(); fputs("Can't open ", stderr); ... fputs_strerror(e, stderr);
+```
+`errno_value` takes nothing and returns some `int`; `fputs_strerror`
+takes any `int` and a stream and gives the stream back.  They replace
+`const char *errno_message(void)`, whose string the caller could not
+give back (VST cannot discard it, so `open_error` would not verify).
+
+### `__assert_fail` (fix 13)
+
+```c
+void __assert_fail(const char *expr, const char *file, int line, const char *func);
+assert(root != NULL);   /* musl: (root != NULL) || (__assert_fail("root != NULL", __FILE__, __LINE__, __func__), 0) */
+```
+Reads its three strings (readable `cstring`s) and never returns
+(postcondition `FF`, as `exit`).

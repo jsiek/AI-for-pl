@@ -89,3 +89,13 @@ goals.body_qsort_merge = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qs
 goals.body_qsort_merge_sort = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_merge_sort qsort_merge_sort_spec"
 goals.body_qsort_bytes = "semax_body Libc.spec_qsort.Vprog Gprog Libc.qsort.f_qsort_bytes qsort_bytes_spec"
 extra = ["Goal VST.veric.initial_world.find_id Libc.qsort._qsort Gprog = Some (snd Libc.spec_qsort.qsort_spec). Proof. reflexivity. Qed."]
+
+# Ariadne's own memset (owner, 2026-11-30; README.md), not musl's.
+[[target]]
+unit = "memset"
+specs = "memset"
+source = "Ariadne's own source (`libc/ariadne/memset.c`)"
+functions = "`memset`"
+files."memset.c" = { preprocess = ["ariadne/memset.c"], root = "libc", includes = ["musl-1.2.6/obj/shim", "musl-1.2.6/arch/x86_64", "musl-1.2.6/arch/generic", "musl-1.2.6/obj/src/internal", "musl-1.2.6/src/include", "musl-1.2.6/src/internal", "musl-1.2.6/obj/include", "musl-1.2.6/include"] }
+goals.body_memset = "semax_body Libc.spec_memset.Vprog Gprog Libc.memset.f_memset Libc.spec_memset.memset_spec"
+extra = ["Goal VST.veric.initial_world.find_id Libc.memset._memset Gprog = Some (snd Libc.spec_memset.memset_spec). Proof. reflexivity. Qed."]

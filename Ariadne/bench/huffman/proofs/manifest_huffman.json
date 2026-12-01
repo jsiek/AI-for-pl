@@ -1,0 +1,71 @@
+{
+ "target": "huffman",
+ "verdict": "NOT PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/huffman/proofs",
+ "inputs_sha256": {
+  "huff_defs.v": "a1546b21ff81017c9e740b7ec9e456a290cf3dd985a89aac269371240b1a659d",
+  "huff_dfe.v": "a78e87da29a3d19d3c664be81012ec43fd6e8eb791846e67ca23218d81fa00c6",
+  "huff_files.v": "784a4fa54c18d57792be766c50c25bc4e5972313364ef5269d9534c5d17533ef",
+  "huff_globs.v": "b7f1066fb22c7de01267d6dc4a03c1ccc129876c73653c4a5c251eb3ef0b8d0b",
+  "huff_gsfm.v": "6e3718d77efba5d3f43bd846d269446966ed425830c37792ddc34301bdad5128",
+  "huff_lemmas.v": "621cbf9ad19305abe9119a03e2989b46c5ff855e68920ffbe606fe518db75fe0",
+  "huff_libc.v": "ef4c1063a09c0288c138397f6c7383c53f8cb08f6382ff20add6132b78d1c828",
+  "huff_main.v": "60035ff6753ac30b05acd0ba0131ee7dfbc855f3380ac923023715ead47369f4",
+  "huff_rest.v": "5340c070923ab7b67bac1aee8b7878ec9a492080ca68f2f5892d35cb37ee7ffb",
+  "huff_small.v": "b5abfcf79b448e2c760234086401a81de9f97201df6c68b47b365d856d9cb49a",
+  "huffcode.c": "8430ad0415cdd2b709ad4d82451e593e504e89bb582e93ed86a0022b7ed2313d",
+  "huffman.c": "6a88d8331a8058dc79baa5f000d26faf54f4698a7f0ecc1a5bb70c52b5312c65",
+  "huffman.h": "17b95bbb80b955307488f9f69cdc4c191ec9adca49f568c19f7713070b613501",
+  "huffman_full.c": "16a66caaa353d7c901c233935f5419b72c691df721e336f457160dd975772456",
+  "huffman_vst.c": "336cfb041665b8237c06effc234822072dd866e489206c75afd2846079a09a48",
+  "spec_huffman.v": "be4b68f0211040cd16429cf79410b1950f0d85eb4396e89688cea8c1d0430b66",
+  "verif_huffman.v": "5bf8a47c5b62a7ca46970cb5c3220c2e07a9056a3c8976a747fde16d15ca565d"
+ },
+ "proof_files": [
+  "huff_defs.v",
+  "huff_globs.v",
+  "huff_lemmas.v",
+  "huff_libc.v",
+  "huff_small.v",
+  "huff_files.v",
+  "huff_dfe.v",
+  "huff_gsfm.v",
+  "huff_rest.v",
+  "huff_main.v",
+  "verif_huffman.v"
+ ],
+ "target_sha256": "67346f2e0dbcb4f27ba06df256b2bb296f05e5030b713003230421f18cc161bc",
+ "policy_sha256": {
+  "bench/huffman/targets.toml": "6ac7c1900e8bd6cecbf91b8b7261e8ffdf551d7ff6d5e52052642c4ae56bc4d0",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
+  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63",
+  "bench/huffman/proofs/proof_files.txt": "fd93680e6d271b41400183d41fe4467b6d33dc73360487d6cc25efe2995301d7"
+ },
+ "trusted": [
+  "Huffman.spec_huffman.FILE_handle",
+  "Huffman.spec_huffman.FILE_handle_ptr",
+  "Huffman.spec_huffman.FILE_handle_valid",
+  "Huffman.spec_huffman.body_assert_fail",
+  "Huffman.spec_huffman.body_errno_value",
+  "Huffman.spec_huffman.body_fclose",
+  "Huffman.spec_huffman.body_fgetc",
+  "Huffman.spec_huffman.body_fopen",
+  "Huffman.spec_huffman.body_fputc",
+  "Huffman.spec_huffman.body_fputs",
+  "Huffman.spec_huffman.body_fputs_strerror",
+  "Huffman.spec_huffman.body_fread",
+  "Huffman.spec_huffman.body_fseek",
+  "Huffman.spec_huffman.body_fwrite",
+  "Huffman.spec_huffman.body_realloc"
+ ],
+ "axioms_beyond_vst": null,
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

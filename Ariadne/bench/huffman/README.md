@@ -502,3 +502,9 @@ calls `__assert_fail`, `exit`, `fgetc`, `fputc`, `fputs`, `fread`,
 `errno_value`, `fputs_strerror`, `fclose`, `fopen`, `fputc` (fix 10's message),
 `fputs`, `fread`, `fwrite`, `realloc`.  New since the survey: `exit`
 (approved spec, picol) and `fputc` in `huffcode.c`.
+
+## Prover runs (target `huffman`, `targets.toml`; task `TASK.md`)
+
+| Run | Budget | Spent | Time | Result |
+|---|---|---|---|---|
+| 2026-12-01 | $50 | $48.65 | 5.3 h, two sessions | 30 of 48 bodies proved (`Qed`), including the replayed libc proofs (`memcpy`, `memset`, `qsort` and its helpers), `SFComp` (huffman's `qsort` comparator), the tree and cache functions, file encoding and `main`.  Open (18, `Admitted`; 17 are stubs in `huff_rest.v`): `memread`, `reverse_bits`, `new_code`, `build_symbol_encoder`, `calculate_huffman_codes`, `flush_cache`, `write_cache`, `write_code_table`, `write_code_table_to_memory`, `do_memory_encode`, `read_code_table`, `read_code_table_from_memory`, `huffman_decode_file`, `huffman_decode_memory`, `huffman_encode_memory`, `memory_encode_file`, `memory_decode_file`, `huffcode_main`; so `prog_correct` is open.  Run directory `../../runs/huffman/run-20261201-104210`; the proof is kept in `proofs/` (`proof_files.txt` gives the build order; re-check with `python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/huffman/proofs`). |

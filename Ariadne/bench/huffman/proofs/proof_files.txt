@@ -1,0 +1,11 @@
+huff_defs.v
+huff_globs.v
+huff_lemmas.v
+huff_libc.v
+huff_small.v
+huff_files.v
+huff_dfe.v
+huff_gsfm.v
+huff_rest.v
+huff_main.v
+verif_huffman.v

@@ -1,9 +1,9 @@
 {
  "target": "huffman",
- "verdict": "NOT PROVED",
+ "verdict": "PROVED",
  "recheck": "python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/huffman/proofs",
  "inputs_sha256": {
-  "huff_codes.v": "acdae496e34e5da524e202e1981c9281534dbf9b8cc7e38ab8600e54caf1145a",
+  "huff_codes.v": "22f2fdcf13726cbf35779a70335546998ee3f7dcb6884eec5de1615f05d76334",
   "huff_decode.v": "dc0429ebf03022fddec9631599a38794a4b84a59766fc8452b5130d9b8e10450",
   "huff_defs.v": "730611fd7495457cac17858a6104acf9e124efd7d19dfa22ac8517c7c040e6d3",
   "huff_dfe.v": "a78e87da29a3d19d3c664be81012ec43fd6e8eb791846e67ca23218d81fa00c6",
@@ -14,7 +14,7 @@
   "huff_libc.v": "ef4c1063a09c0288c138397f6c7383c53f8cb08f6382ff20add6132b78d1c828",
   "huff_main.v": "60035ff6753ac30b05acd0ba0131ee7dfbc855f3380ac923023715ead47369f4",
   "huff_mem_encode.v": "174bb9d05f9c5fac39f125d3ac5887cff9cd5f07299360447f3c67ab87506895",
-  "huff_rest.v": "c05fa532162f389444e1ded21b0acdb6893622a492824fa0f83a35dd6b6abde8",
+  "huff_rest.v": "a0a9107f9d27cf30c952044513527630bc948ded25e69e1c4b302f2995e2b97f",
   "huff_small.v": "18f379cdade5f94ca6be862ee66c88dccb222af24784681d1efdde812831b140",
   "huff_top.v": "9879c2a88eadfc7e77820ecd09f9c36571eb9e6092f7eca1a6a2261ae8288d24",
   "huffcode.c": "6313133193f4fd5b7a2a6f54e6245b1b205e2c3895698e8ab399fafa6d104003",
@@ -69,7 +69,23 @@
   "Huffman.spec_huffman.body_fwrite",
   "Huffman.spec_huffman.body_realloc"
  ],
- "axioms_beyond_vst": null,
+ "axioms_beyond_vst": [
+  "Huffman.spec_huffman.FILE_handle",
+  "Huffman.spec_huffman.FILE_handle_ptr",
+  "Huffman.spec_huffman.FILE_handle_valid",
+  "Huffman.spec_huffman.body_assert_fail",
+  "Huffman.spec_huffman.body_errno_value",
+  "Huffman.spec_huffman.body_fclose",
+  "Huffman.spec_huffman.body_fgetc",
+  "Huffman.spec_huffman.body_fopen",
+  "Huffman.spec_huffman.body_fputc",
+  "Huffman.spec_huffman.body_fputs",
+  "Huffman.spec_huffman.body_fputs_strerror",
+  "Huffman.spec_huffman.body_fread",
+  "Huffman.spec_huffman.body_fseek",
+  "Huffman.spec_huffman.body_fwrite",
+  "Huffman.spec_huffman.body_realloc"
+ ],
  "tools": {
   "coqc": "The Rocq Prover, version 9.0.1",
   "clightgen": "The CompCert CompCert AST generator, version 3.17",

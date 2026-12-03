@@ -184,6 +184,7 @@ import proof.LR.CastCases
 import proof.LR.CastCases2
 import proof.LR.CastCases3
 import proof.LR.CastInduction
+import proof.LR.CastInductionR
 import proof.LR.GroundAgree
 
 ------------------------------------------------------------------------

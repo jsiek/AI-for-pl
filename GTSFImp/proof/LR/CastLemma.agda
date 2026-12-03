@@ -29,15 +29,23 @@ module proof.LR.CastLemma where
 --     against `!`).
 --   * `flipHyp`: the hypotheses at the flipped environments (for a
 --     function's domain; `sym∼` is involutive up to `≅ᶜ`,
---     `agree-FF`); `CastHyp-↑`: the hypotheses in a future, the casts
---     renamed into it (`agree-renSE`).  Both move `VarI` by `VarI-≅`
---     (equivalent interpretations, environments that agree).
+--     `agree-FLg`, `agree-FFg`); `CastHyp-↑`: the hypotheses in a
+--     future, the casts renamed into it (`agree-ren`).  Both move `VarI`
+--     by `VarI-≅` (equivalent interpretations, environments that agree).
+--     Both sides' casts in `var`/`varF` are read in any environment
+--     that keeps the store's modes (a `gen` body's environment gives
+--     its new variable the mode `★∼X`).
 --   * Moving `VarI` between interpretations: `ℰ-conv`, `CastRel-map`,
 --     `CastRel-resp`; `VarI-ext`, `VarI` under one more left-only
 --     variable (case 6), from `VarI` before it and agreeing
 --     environments (`Agree`).
 --   * The statement is `CastLemma`; `CastCase c c′` is its instance at
 --     two given casts, the shape of an induction hypothesis.
+--     `CastCaseL c`: the left cast alone, the right value unmoved
+--     (`proof.LR.CastInductionL`); `dropIdR` gives from it the row of c
+--     against a right `id ★`.  Its base cases at variables are the
+--     left-alone fields of `VarI` (`selfPL`, `selfO`, `toO`, `fromO`),
+--     `caseVarL`.
 --   * Cases proved: `id` against `id` at `★` and at base types, and at
 --     variables (from `VarI` at the reflexive extension).  The other
 --     cases without world change are in `proof.LR.CastCases`, and the
@@ -66,8 +74,9 @@ module proof.LR.CastLemma where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc)
-open import Data.List using ([]; _∷_; map)
+open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just)
+open import Data.Vec using () renaming (_∷_ to _∷ᵛ_)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _≤?_; s≤s; z≤n;
   _<_; _≤′_; ≤′-refl)
 open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans; <⇒≤; ≤′⇒≤;
@@ -107,15 +116,17 @@ open import proof.TermRename using (cast-id; renameEnv∼-id; renameEnv∼-∘;
   toRenameᵗ-∘′)
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
-  acto; acfrom; _≅ᶜ_; hrefl; ≅ᶜ-⟨⟩; ≅-sym; agree-FL; agree-FF; flip-flip;
+  acto; acfrom; _≅ᶜ_; hrefl; ≅ᶜ-⟨⟩; ≅-sym; flip-flip;
+  agree-FLg; agree-FFg;
   renameEnv-flip; agree-ren; agree-flip; irr)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI; 𝒱≤-cast;
-  onlyLeafS-good; G≤→G; G→G≤; peelSL-map; 𝒱-down)
-open import proof.LR.Expression using (stepExt; ℰ-value; ℰ-anti-≺;
-  ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-bind₂ᵀ)
+  onlyLeafS-good; G≤→G; G→G≤; peelSL-map; peelS-map; 𝒱-down)
+open import proof.LR.Expression using (runs-prefix; stepExt; ℰ-value;
+  ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-bind₂ᵀ)
 open import LR.Frame using (cast)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; ℰL; PreB;
+  leafBelow-bound;
   pre-typed; ∀-inj; stᴬ; _↑ˢ_; FreshP-↑; FreshO-↑)
 open import proof.LR.ConvMain using (allOnly-from; 𝒱-∀⊑⇒; 𝒱-∀⊑∀;
   nv⊑var; ⊑ι-closed)
@@ -143,56 +154,82 @@ fromW : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
 fromW s X eq from★-dynamic = SubstEnv∼.from-★ s X eq
 fromW s X eq from★-cross = SubstEnv∼.cross-from-★ s X eq
 
--- the casts at hand take values related at p to expressions related at
--- r, at every stage
-CastRel : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
-  → Φ ⊢ A ⊑ A′ → Φ ⊢ B ⊑ B′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
+-- the casts at hand take values related at p (source: Φs, δs) to
+-- expressions related at r (target: Φt, δt), at every stage
+CastRel : Dir → ℕ → ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B′}
+  → Φs ⊢ A ⊑ A′ → Φt ⊢ B ⊑ B′ → (w : World)
+  → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
   → (Term (ΔL w) → Term (ΔL w)) → (Term (storeR w) → Term (storeR w))
   → Set
-CastRel d k p r w δ fl fr = ∀ {Vl Vr} → Value Vl → Value Vr
-  → 𝒱 d k p w δ Vl Vr → ℰ d k r w δ (fl Vl) (fr Vr)
+CastRel d k p r w δs δt fl fr = ∀ {Vl Vr} → Value Vl → Value Vr
+  → 𝒱 d k p w δs Vl Vr → ℰ d k r w δt (fl Vl) (fr Vr)
+
+-- the source interpretation: the target's types, with other leaves
+-- (notes/logrel-dgg.md, "The cast lemma over two correspondences")
+_⟪_⟫ : ∀ {Δ Δ′ ΘL ΘR} → Interp Δ Δ′ ΘL ΘR → (TyVar Δ → Leaf ΘL ΘR)
+  → Interp Δ Δ′ ΘL ΘR
+δ ⟪ ls ⟫ = interp (δl δ) (δr δ) ls
 
 ------------------------------------------------------------------------
 -- The hypotheses
 ------------------------------------------------------------------------
 
-module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
-    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) where
+module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
+    (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)) where
 
   -- The cast lemma at the variables, at every stage: the casts that
   -- `subst∼` puts at a variable's positions, against the right's cast
-  -- there.  These are its base cases, and only the caller knows the
-  -- leaves well enough to prove them.
+  -- there, from the source's reading of the variable to the target's.
+  -- These are its base cases, and only the caller knows the leaves
+  -- well enough to prove them.
   record VarI {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {νL : Env∼ (ΔL w)}
-      {νR : Env∼ (storeR w)} {σR : Δ′ ⇒ˢ storeR w}
-      (sL : SubstEnv∼ ν νL (δl δ)) (sR : SubstEnv∼ ν′ νR σR) : Set where
+      {νR : Env∼ (storeR w)} {σL : Δ ⇒ˢ ΔL w} {σR : Δ′ ⇒ˢ storeR w}
+      (sL : SubstEnv∼ ν νL σL) (sR : SubstEnv∼ ν′ νR σR) : Set where
     field
-      -- `id` at X ⊑ Y, and at X ⊑ ★ (the right cast is `id ★`)
-      selfP : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) k
-        → CastRel d k (X⊑Y x) (X⊑Y x) w δ
+      -- `id` at X ⊑ Y against `id Y′`; and the left alone (the right
+      -- value does not move, notes/logrel-dgg.md, "The left cast
+      -- alone") at X ⊑ Y and at X ⊑ ★
+      selfP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (x′ : Φt ∋ Z ↔ Y′) k
+        → CastRel d k (X⊑Y x) (X⊑Y x′) w δs δt
             (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
             (λ V → V ⟨ SubstEnv∼.self sR Y′ ⟩)
-      selfO : ∀ {Z} (o : Φ ∋ Z only) k
-        → CastRel d k (X⊑★ o) (X⊑★ o) w δ
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩) (λ V → V ⟨ id {μ = νR} ★ ⟩)
-      -- `Z!` against `Y′!`, and against `id ★`
-      toP : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) {v v′}
+      selfPL : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (x′ : Φt ∋ Z ↔ Y′) k
+        → CastRel d k (X⊑Y x) (X⊑Y x′) w δs δt
+            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩) (λ V → V)
+      selfO : ∀ {Z} (o : Φs ∋ Z only) (o′ : Φt ∋ Z only) k
+        → CastRel d k (X⊑★ o) (X⊑★ o′) w δs δt
+            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩) (λ V → V)
+      -- `Z!` against `Y′!`, and alone
+      toP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {v v′}
         (eq : ν ‼ Z ≡ v) (t : VarTo★ v) (eq′ : ν′ ‼ Y′ ≡ v′)
         (t′ : VarTo★ v′) k
-        → CastRel d k (X⊑Y x) ★⊑★ w δ
+        → CastRel d k (X⊑Y x) (★⊑★ {Φ = Φt}) w δs δt
             (λ V → V ⟨ toW sL Z eq t ⟩) (λ V → V ⟨ toW sR Y′ eq′ t′ ⟩)
-      toO : ∀ {Z} (o : Φ ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : VarTo★ v) k
-        → CastRel d k (X⊑★ o) ★⊑★ w δ
-            (λ V → V ⟨ toW sL Z eq t ⟩) (λ V → V ⟨ id {μ = νR} ★ ⟩)
-      -- `？Z` against `？Y′`, and against `id ★`
-      fromP : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) {v v′}
+      toO : ∀ {Z} (o : Φs ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : VarTo★ v) k
+        → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
+            (λ V → V ⟨ toW sL Z eq t ⟩) (λ V → V)
+      -- `？Z` against `？Y′`, and alone
+      fromP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {v v′}
         (eq : ν ‼ Z ≡ v) (t : ★ToVar v) (eq′ : ν′ ‼ Y′ ≡ v′)
         (t′ : ★ToVar v′) k
-        → CastRel d k ★⊑★ (X⊑Y x) w δ
+        → CastRel d k (★⊑★ {Φ = Φs}) (X⊑Y x) w δs δt
             (λ V → V ⟨ fromW sL Z eq t ⟩) (λ V → V ⟨ fromW sR Y′ eq′ t′ ⟩)
-      fromO : ∀ {Z} (o : Φ ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : ★ToVar v) k
-        → CastRel d k ★⊑★ (X⊑★ o) w δ
-            (λ V → V ⟨ fromW sL Z eq t ⟩) (λ V → V ⟨ id {μ = νR} ★ ⟩)
+      fromO : ∀ {Z} (o : Φt ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : ★ToVar v) k
+        → CastRel d k (★⊑★ {Φ = Φs}) (X⊑★ o) w δs δt
+            (λ V → V ⟨ fromW sL Z eq t ⟩) (λ V → V)
+      -- `id Z` against `Y′!`, Z paired in the source and left-only in
+      -- the target, and against `？Y′`, the other way (case 7: Y′ is
+      -- bound by the right's `gen`)
+      genTo : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (o : Φt ∋ Z only) {v′}
+        (eq′ : ν′ ‼ Y′ ≡ v′) (t′ : VarTo★ v′) k
+        → CastRel d k (X⊑Y x) (X⊑★ o) w δs δt
+            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
+            (λ V → V ⟨ toW sR Y′ eq′ t′ ⟩)
+      genFrom : ∀ {Z Y′} (o : Φs ∋ Z only) (x : Φt ∋ Z ↔ Y′) {v′}
+        (eq′ : ν′ ‼ Y′ ≡ v′) (t′ : ★ToVar v′) k
+        → CastRel d k (X⊑★ o) (X⊑Y x) w δs δt
+            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
+            (λ V → V ⟨ fromW sR Y′ eq′ t′ ⟩)
 
 -- an environment renamed along an embedding (into a future world)
 renSE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (ρ : Θ ↪ᵗ Θ′)
@@ -201,10 +238,12 @@ renSE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (
 renSE {ν = ν} ρ s =
   renAfter {ν′ = renameEnv∼ ρ ν} (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s
 
-module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
+module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) where
 
-  -- how the casts are read at w, and what the cases need of δ
+  -- how the casts are read at w, and what the cases need of the two
+  -- interpretations: the target δ, and the source `δ ⟪ ls ⟫`, which
+  -- reads the same types with other leaves
   record CastHyp (ν : Env∼ Δ) (ν′ : Env∼ Δ′) : Set₁ where
     field
       {νL} : Env∼ (ΔL w)
@@ -212,30 +251,67 @@ module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
       {νR} : Env∼ (storeR w)
       σR : Δ′ ⇒ˢ storeR w
       sR : SubstEnv∼ ν′ νR σR
+      -- the source's leaves
+      ls : TyVar Δ → Leaf (ΔL w) (ΔR w)
       -- the leaves are good, and closed under later conversions: the
       -- left's and both sides' (`FreshP`, `FreshO`), and the right's
-      -- alone (`FreshR`)
+      -- alone (`FreshR`); for the target's leaves at Φt, and for the
+      -- source's at Φs
       good : GoodI δ
-      freshP : ∀ {Z Y′} → Φ ∋ Z ↔ Y′
+      goodS : GoodI (δ ⟪ ls ⟫)
+      freshP : ∀ {Z Y′} → Φt ∋ Z ↔ Y′
         → FreshP d both w (leaf δ Z) (δl δ Z) (σR Y′)
-      freshO : ∀ {Z} → Φ ∋ Z only → FreshO d w (leaf δ Z) (δl δ Z)
-      freshR : ∀ {Z Y′} → Φ ∋ Z ↔ Y′ → FreshR d w (leaf δ Z) (σR Y′)
+      freshO : ∀ {Z} → Φt ∋ Z only → FreshO d w (leaf δ Z) (δl δ Z)
+      freshR : ∀ {Z Y′} → Φt ∋ Z ↔ Y′ → FreshR d w (leaf δ Z) (σR Y′)
+      freshPS : ∀ {Z Y′} → Φs ∋ Z ↔ Y′
+        → FreshP d both w (ls Z) (δl δ Z) (σR Y′)
+      freshOS : ∀ {Z} → Φs ∋ Z only → FreshO d w (ls Z) (δl δ Z)
+      freshRS : ∀ {Z Y′} → Φs ∋ Z ↔ Y′ → FreshR d w (ls Z) (σR Y′)
       -- a variable at which `Z!` or `？Z` can occur is not read as `★`
       -- (notes/logrel-dgg.md, "The ★ field of VarI")
       starFree : ∀ Z → ν ‼ Z ≢ X∼X → δl δ Z ≢ ★
       -- the same on the right (notes/logrel-dgg.md, "Right starFree")
       starFreeR : ∀ Y → ν′ ‼ Y ≢ X∼X → σR Y ≢ ★
       -- the lemma at the variables, in every future (the casts renamed
-      -- into it): a leaf may relate values that exist only there
-      var : ∀ {w″} (e″ : w″ ⊒ w)
-        → VarI Φ d w″ (δ ↑ᴵ e″) (renSE (ρL e″) sL) (renSE (ρS e″) sR)
-      -- the same at the flipped environments, for a function's domain
-      -- (notes/logrel-dgg.md, "The cast lemma: the case table")
-      varF : ∀ {w″} (e″ : w″ ⊒ w)
-        → VarI Φ d w″ (δ ↑ᴵ e″) (flip-SubstEnv∼ (renSE (ρL e″) sL))
-            (flip-SubstEnv∼ (renSE (ρS e″) sR))
+      -- into it): a leaf may relate values that exist only there.  Both
+      -- sides' casts are read in any environment that keeps the modes
+      -- of the store's variables: a `gen` body's casts give its new
+      -- variable the mode `★∼X` (notes/logrel-dgg.md, "Case 7: the
+      -- right's environment", "The left environment in `CastHyp.var`")
+      var : ∀ {w″} (e″ : w″ ⊒ w) {νL′ : Env∼ (ΔL w″)}
+          (eνL : ∀ X → νL′ ‼ toRenameᵗ (ρL e″) X ≡ νL ‼ X)
+          {νR′ : Env∼ (storeR w″)}
+          (eν : ∀ Y → νR′ ‼ toRenameᵗ (ρS e″) Y ≡ νR ‼ Y)
+        → VarI Φs Φt d w″ ((δ ⟪ ls ⟫) ↑ᴵ e″) (δ ↑ᴵ e″)
+            (renAfter {ν′ = νL′} (toRenameᵗ (ρL e″)) eνL sL)
+            (renAfter {ν′ = νR′} (toRenameᵗ (ρS e″)) eν sR)
+      -- the same at the flipped environments, from the target to the
+      -- source, for a function's domain (notes/logrel-dgg.md, "The cast
+      -- lemma: the case table")
+      varF : ∀ {w″} (e″ : w″ ⊒ w) {νL′ : Env∼ (ΔL w″)}
+          (eνL : ∀ X → νL′ ‼ toRenameᵗ (ρL e″) X ≡ νL ‼ X)
+          {νR′ : Env∼ (storeR w″)}
+          (eν : ∀ Y → νR′ ‼ toRenameᵗ (ρS e″) Y ≡ νR ‼ Y)
+        → VarI Φt Φs d w″ (δ ↑ᴵ e″) ((δ ⟪ ls ⟫) ↑ᴵ e″)
+            (flip-SubstEnv∼
+              (renAfter {ν′ = νL′} (toRenameᵗ (ρL e″)) eνL sL))
+            (flip-SubstEnv∼
+              (renAfter {ν′ = νR′} (toRenameᵗ (ρS e″)) eν sR))
 
   open CastHyp public
+
+-- the source interpretation of the hypotheses
+srcI : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {ν ν′} → CastHyp Φs Φt d w δ ν ν′ → Interp Δ Δ′ (ΔL w) (ΔR w)
+srcI {δ = δ} h = δ ⟪ ls h ⟫
+
+-- the lemma at the variables, at the store's own environment
+varR : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {ν ν′} (h : CastHyp Φs Φt d w δ ν ν′) {w″} (e″ : w″ ⊒ w)
+  → VarI Φs Φt d w″ (srcI h ↑ᴵ e″) (δ ↑ᴵ e″)
+      (renSE (ρL e″) (sL h)) (renSE (ρS e″) (sR h))
+varR h e″ = var h e″ (renameEnv∼-preserves (ρL e″) (νL h))
+  (renameEnv∼-preserves (ρS e″) (νR h))
 
 ------------------------------------------------------------------------
 -- Moving the casts at the variables between interpretations
@@ -265,28 +341,29 @@ private
 
 -- the casts at hand, moved to other derivations, interpretations and
 -- equal casts
-CastRel-map : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′}
-    {Φ₂ : Corr Δ₂ Δ₂′} {A₁ A₁′ B₁ B₁′ A₂ A₂′ B₂ B₂′}
-    {p₁ : Φ₁ ⊢ A₁ ⊑ A₁′} {r₁ : Φ₁ ⊢ B₁ ⊑ B₁′} {p₂ : Φ₂ ⊢ A₂ ⊑ A₂′}
-    {r₂ : Φ₂ ⊢ B₂ ⊑ B₂′} w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
-    {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
+CastRel-map : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁s Φ₁t : Corr Δ₁ Δ₁′}
+    {Φ₂s Φ₂t : Corr Δ₂ Δ₂′} {A₁ A₁′ B₁ B₁′ A₂ A₂′ B₂ B₂′}
+    {p₁ : Φ₁s ⊢ A₁ ⊑ A₁′} {r₁ : Φ₁t ⊢ B₁ ⊑ B₁′} {p₂ : Φ₂s ⊢ A₂ ⊑ A₂′}
+    {r₂ : Φ₂t ⊢ B₂ ⊑ B₂′} w {δ₁s δ₁t : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+    {δ₂s δ₂t : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
     {fl₁ fl₂ : Term (ΔL w) → Term (ΔL w)}
     {fr₁ fr₂ : Term (storeR w) → Term (storeR w)}
-  → (∀ {V V′} → 𝒱 d k p₂ w δ₂ V V′ → 𝒱 d k p₁ w δ₁ V V′)
-  → (∀ {m} w′ (e : w′ ⊒ w) {V V′} → 𝒱 d m r₁ w′ (δ₁ ↑ᴵ e) V V′
-       → 𝒱 d m r₂ w′ (δ₂ ↑ᴵ e) V V′)
+  → (∀ {V V′} → 𝒱 d k p₂ w δ₂s V V′ → 𝒱 d k p₁ w δ₁s V V′)
+  → (∀ {m} w′ (e : w′ ⊒ w) {V V′} → 𝒱 d m r₁ w′ (δ₁t ↑ᴵ e) V V′
+       → 𝒱 d m r₂ w′ (δ₂t ↑ᴵ e) V V′)
   → (∀ V → fl₁ V ≡ fl₂ V) → (∀ V → fr₁ V ≡ fr₂ V)
-  → CastRel d k p₁ r₁ w δ₁ fl₁ fr₁ → CastRel d k p₂ r₂ w δ₂ fl₂ fr₂
+  → CastRel d k p₁ r₁ w δ₁s δ₁t fl₁ fr₁ → CastRel d k p₂ r₂ w δ₂s δ₂t fl₂ fr₂
 CastRel-map d k {r₁ = r₁} {r₂ = r₂} w fv fe el er c vl vr a =
   ℰᵍ-≡ (el _) (er _) (ℰ-conv d k r₁ r₂ w fe (c vl vr (fv a)))
 
--- the casts at hand, at an equivalent interpretation
-CastRel-resp : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
-    (p : Φ ⊢ A ⊑ A′) (r : Φ ⊢ B ⊑ B′) w
-    {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {fl fr}
-  → δ ≈ᴵ δ′ → CastRel d k p r w δ fl fr → CastRel d k p r w δ′ fl fr
-CastRel-resp d k p r w h c vl vr a =
-  ℰ-resp d k r w h (c vl vr (𝒱-resp d k p w (≈ᴵ-sym h) a))
+-- the casts at hand, at equivalent interpretations
+CastRel-resp : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B′}
+    (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′) w
+    {δs δs′ δt δt′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {fl fr}
+  → δs ≈ᴵ δs′ → δt ≈ᴵ δt′ → CastRel d k p r w δs δt fl fr
+  → CastRel d k p r w δs′ δt′ fl fr
+CastRel-resp d k p r w hs ht c vl vr a =
+  ℰ-resp d k r w ht (c vl vr (𝒱-resp d k p w (≈ᴵ-sym hs) a))
 
 -- the casts a substitution gives a variable, in agreeing environments
 toW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}
@@ -305,146 +382,174 @@ fromW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ 
 fromW-≅ a X eq′ eq from★-dynamic = afrom a X eq′ eq
 fromW-≅ a X eq′ eq from★-cross = acfrom a X eq′ eq
 
--- VarI under one more left-only variable (case 6): at the old
--- variables it is VarI before the variable, through agreeing
--- environments and equivalent leaves; at the new one it is `new`
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (w : World)
-    {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {δ₂ : Interp (suc Δ) Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
-    {νL₁ νL₂ : Env∼ (ΔL w)} {νR₁ νR₂ : Env∼ (storeR w)}
-    {σR₁ σR₂ : Δ′ ⇒ˢ storeR w}
-    {sL₁ : SubstEnv∼ ν νL₁ (δl δ₁)} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
-    {sL₂ : SubstEnv∼ (extᵐ ν) νL₂ (δl δ₂)} {sR₂ : SubstEnv∼ ν′ νR₂ σR₂}
-    (lv : ∀ Z → leaf δ₁ Z ≈ˡ leaf δ₂ (suc Z))
+-- VarI under one more left-only variable on both sides, of any mode v
+-- (case 6: `X∼X`; a left `gen`: `★∼X`): at the old variables it is
+-- VarI before the variable, through agreeing environments and
+-- equivalent leaves; at the new one it is `new`, `newTo`, `newFrom`
+module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
+    {δ₁s δ₁t : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {δ₂s δ₂t : Interp (suc Δ) Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {v : Var∼}
+    {ν′ : Env∼ Δ′} {νL₁ νL₂ : Env∼ (ΔL w)} {νR₁ νR₂ : Env∼ (storeR w)}
+    {σL₁ : Δ ⇒ˢ ΔL w} {σL₂ : suc Δ ⇒ˢ ΔL w} {σR₁ σR₂ : Δ′ ⇒ˢ storeR w}
+    {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
+    {sL₂ : SubstEnv∼ (v ∷ᵛ ν) νL₂ σL₂} {sR₂ : SubstEnv∼ ν′ νR₂ σR₂}
+    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
+    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree (λ Y → Y) sR₁ sR₂)
-    (eR : νR₁ ≡ νR₂)
   where
 
   private
     up : ∀ Z {m} w′ (e : w′ ⊒ w) {V V′}
-      → leafRel d m w′ (leaf (δ₁ ↑ᴵ e) Z) V V′
-      → leafRel d m w′ (leaf (δ₂ ↑ᴵ e) (suc Z)) V V′
+      → leafRel d m w′ (leaf (δ₁t ↑ᴵ e) Z) V V′
+      → leafRel d m w′ (leaf (δ₂t ↑ᴵ e) (suc Z)) V V′
     up Z w′ e =
-      leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lv Z))
+      leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lvt Z))
 
-    down : ∀ Z {m} {V V′} → leafRel d m w (leaf δ₂ (suc Z)) V V′
-      → leafRel d m w (leaf δ₁ Z) V V′
-    down Z = leafRel-resp d _ w (≈ˡ-sym (lv Z))
+    down : ∀ Z {m} {V V′} → leafRel d m w (leaf δ₂s (suc Z)) V V′
+      → leafRel d m w (leaf δ₁s Z) V V′
+    down Z = leafRel-resp d _ w (≈ˡ-sym (lvs Z))
 
-    vP : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) {m V V′}
-      → 𝒱 d m (X⊑Y (↔-only x)) w δ₂ V V′ → 𝒱 d m (X⊑Y x) w δ₁ V V′
-    vP x a = to (𝒱-XY d _ x w) (down _ (from (𝒱-XY d _ (↔-only x) w) a))
+    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
+      → 𝒱 d m (X⊑Y (↔-only x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
+    vP x a =
+      to (𝒱-XY d _ x w) (down _ (from (𝒱-XY d _ (↔-only x) w) a))
 
-    uP : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (X⊑Y x) w′ (δ₁ ↑ᴵ e) V V′
-      → 𝒱 d m (X⊑Y (↔-only x)) w′ (δ₂ ↑ᴵ e) V V′
+    uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
+      → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
+      → 𝒱 d m (X⊑Y (↔-only x)) w′ (δ₂t ↑ᴵ e) V V′
     uP x w′ e a =
       to (𝒱-XY d _ (↔-only x) w′) (up _ w′ e (from (𝒱-XY d _ x w′) a))
 
-    vO : ∀ {Z} (o : Φ ∋ Z only) {m V V′}
-      → 𝒱 d m (X⊑★ (only-only o)) w δ₂ V V′ → 𝒱 d m (X⊑★ o) w δ₁ V V′
-    vO o a = to (𝒱-X★ d _ o w) (down _ (from (𝒱-X★ d _ (only-only o) w) a))
+    vO : ∀ {Z} (o : Φs ∋ Z only) {m V V′}
+      → 𝒱 d m (X⊑★ (only-only o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
+    vO o a =
+      to (𝒱-X★ d _ o w) (down _ (from (𝒱-X★ d _ (only-only o) w) a))
 
-    uO : ∀ {Z} (o : Φ ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (X⊑★ o) w′ (δ₁ ↑ᴵ e) V V′
-      → 𝒱 d m (X⊑★ (only-only o)) w′ (δ₂ ↑ᴵ e) V V′
+    uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
+      → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
+      → 𝒱 d m (X⊑★ (only-only o)) w′ (δ₂t ↑ᴵ e) V V′
     uO o w′ e a =
-      to (𝒱-X★ d _ (only-only o) w′) (up _ w′ e (from (𝒱-X★ d _ o w′) a))
+      to (𝒱-X★ d _ (only-only o) w′)
+        (up _ w′ e (from (𝒱-X★ d _ o w′) a))
 
-    id★ : ∀ V → V ⟨ id {μ = νR₁} ★ ⟩ ≡ V ⟨ id {μ = νR₂} ★ ⟩
-    id★ V = cong (λ μ → V ⟨ id {μ = μ} ★ ⟩) eR
+    selfL : ∀ Z V → V ⟨ SubstEnv∼.self sL₁ Z ⟩
+      ≡ V ⟨ SubstEnv∼.self sL₂ (suc Z) ⟩
+    selfL Z V = ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))
 
-  VarI-ext : VarI Φ d w δ₁ sL₁ sR₁
-    → (∀ k → CastRel d k (X⊑★ (only-here {Φ = Φ})) (X⊑★ only-here) w δ₂
-         (λ V → V ⟨ SubstEnv∼.self sL₂ zero ⟩)
-         (λ V → V ⟨ id {μ = νR₂} ★ ⟩))
-    → VarI (only Φ) d w δ₂ sL₂ sR₂
-  VarI.selfP (VarI-ext v new) (↔-only {X = Z} {Y = Y′} x) k =
-    CastRel-map d k w
-      (vP x)
-      (uP x)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z)))
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y′)))
-      (VarI.selfP v x k)
-  VarI.selfO (VarI-ext v new) only-here k = new k
-  VarI.selfO (VarI-ext v new) (only-only {X = Z} o) k =
-    CastRel-map d k w
-      (vO o)
-      (uO o)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))) id★
-      (VarI.selfO v o k)
-  VarI.toP (VarI-ext v new) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′ k =
+    selfR : ∀ Y′ V → V ⟨ SubstEnv∼.self sR₁ Y′ ⟩
+      ≡ V ⟨ SubstEnv∼.self sR₂ Y′ ⟩
+    selfR Y′ V = ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y′))
+
+  VarI-ext : VarI Φs Φt d w δ₁s δ₁t sL₁ sR₁
+    → (∀ k → CastRel d k (X⊑★ (only-here {Φ = Φs})) (X⊑★ (only-here {Φ = Φt}))
+         w δ₂s δ₂t
+         (λ V → V ⟨ SubstEnv∼.self sL₂ zero ⟩) (λ V → V))
+    → (∀ k {u} (eq : v ≡ u) (t : VarTo★ u)
+         → CastRel d k (X⊑★ (only-here {Φ = Φs})) (★⊑★ {Φ = only Φt})
+             w δ₂s δ₂t (λ V → V ⟨ toW sL₂ zero eq t ⟩) (λ V → V))
+    → (∀ k {u} (eq : v ≡ u) (t : ★ToVar u)
+         → CastRel d k (★⊑★ {Φ = only Φs}) (X⊑★ (only-here {Φ = Φt}))
+             w δ₂s δ₂t (λ V → V ⟨ fromW sL₂ zero eq t ⟩) (λ V → V))
+    → VarI (only Φs) (only Φt) d w δ₂s δ₂t sL₂ sR₂
+  VarI.selfP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) (↔-only x′)
+      k =
+    CastRel-map d k w (vP x) (uP x′) (selfL Z) (selfR Y′)
+      (VarI.selfP v x x′ k)
+  VarI.selfPL (VarI-ext v new nT nF) (↔-only {X = Z} x) (↔-only x′) k =
+    CastRel-map d k w (vP x) (uP x′) (selfL Z) (λ V → refl)
+      (VarI.selfPL v x x′ k)
+  VarI.selfO (VarI-ext v new nT nF) only-here only-here k = new k
+  VarI.selfO (VarI-ext v new nT nF) (only-only {X = Z} o) (only-only o′) k =
+    CastRel-map d k w (vO o) (uO o′) (selfL Z) (λ V → refl)
+      (VarI.selfO v o o′ k)
+  VarI.toP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′
+      k =
     CastRel-map d k w
       (vP x)
       (λ w′ e a → ★⊑★-at d _ w′ a)
       (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq eq t)))
       (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aR Y′ eq′ eq′ t′)))
       (VarI.toP v x eq t eq′ t′ k)
-  VarI.toO (VarI-ext v new) only-here refl ()
-  VarI.toO (VarI-ext v new) (only-only {X = Z} o) eq t k =
+  VarI.toO (VarI-ext v new nT nF) only-here eq t k = nT k eq t
+  VarI.toO (VarI-ext v new nT nF) (only-only {X = Z} o) eq t k =
     CastRel-map d k w
       (vO o)
       (λ w′ e a → ★⊑★-at d _ w′ a)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq eq t))) id★
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq eq t)))
+      (λ V → refl)
       (VarI.toO v o eq t k)
-  VarI.fromP (VarI-ext v new) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′ k =
+  VarI.fromP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′
+      k =
     CastRel-map d k w
       (λ a → ★⊑★-at d k w a)
       (uP x)
       (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aL Z eq eq t)))
       (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aR Y′ eq′ eq′ t′)))
       (VarI.fromP v x eq t eq′ t′ k)
-  VarI.fromO (VarI-ext v new) only-here refl ()
-  VarI.fromO (VarI-ext v new) (only-only {X = Z} o) eq t k =
+  VarI.fromO (VarI-ext v new nT nF) only-here eq t k = nF k eq t
+  VarI.fromO (VarI-ext v new nT nF) (only-only {X = Z} o) eq t k =
     CastRel-map d k w
       (λ a → ★⊑★-at d k w a)
       (uO o)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aL Z eq eq t))) id★
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aL Z eq eq t)))
+      (λ V → refl)
       (VarI.fromO v o eq t k)
+  VarI.genTo (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x)
+      (only-only o)
+      eq′ t′ k =
+    CastRel-map d k w (vP x) (uO o) (selfL Z)
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aR Y′ eq′ eq′ t′)))
+      (VarI.genTo v x o eq′ t′ k)
+  VarI.genFrom (VarI-ext v new nT nF) (only-only {X = Z} o)
+      (↔-only {Y = Y′} x)
+      eq′ t′ k =
+    CastRel-map d k w (vO o) (uP x) (selfL Z)
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aR Y′ eq′ eq′ t′)))
+      (VarI.genFrom v o x eq′ t′ k)
 
 -- VarI at equivalent interpretations and environments with the same
 -- modes and the same casts
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (w : World)
-    {δ₁ δ₂ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν₁ ν₂ : Env∼ Δ}
+module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
+    {δ₁s δ₁t δ₂s δ₂t : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν₁ ν₂ : Env∼ Δ}
     {ν₁′ ν₂′ : Env∼ Δ′} {νL₁ νL₂ : Env∼ (ΔL w)}
-    {νR₁ νR₂ : Env∼ (storeR w)} {σR₁ σR₂ : Δ′ ⇒ˢ storeR w}
-    {sL₁ : SubstEnv∼ ν₁ νL₁ (δl δ₁)} {sR₁ : SubstEnv∼ ν₁′ νR₁ σR₁}
-    {sL₂ : SubstEnv∼ ν₂ νL₂ (δl δ₂)} {sR₂ : SubstEnv∼ ν₂′ νR₂ σR₂}
-    (hδ : δ₁ ≈ᴵ δ₂)
+    {νR₁ νR₂ : Env∼ (storeR w)} {σL₁ σL₂ : Δ ⇒ˢ ΔL w}
+    {σR₁ σR₂ : Δ′ ⇒ˢ storeR w}
+    {sL₁ : SubstEnv∼ ν₁ νL₁ σL₁} {sR₁ : SubstEnv∼ ν₁′ νR₁ σR₁}
+    {sL₂ : SubstEnv∼ ν₂ νL₂ σL₂} {sR₂ : SubstEnv∼ ν₂′ νR₂ σR₂}
+    (hs : δ₁s ≈ᴵ δ₂s) (ht : δ₁t ≈ᴵ δ₂t)
     (eL : ∀ Z → ν₂ ‼ Z ≡ ν₁ ‼ Z) (eR : ∀ Y → ν₂′ ‼ Y ≡ ν₁′ ‼ Y)
     (aL : Agree (λ X → X) sL₁ sL₂) (aR : Agree (λ Y → Y) sR₁ sR₂)
-    (eνR : νR₁ ≡ νR₂)
   where
 
   private
-    id★ : ∀ V → V ⟨ id {μ = νR₁} ★ ⟩ ≡ V ⟨ id {μ = νR₂} ★ ⟩
-    id★ V = cong (λ μ → V ⟨ id {μ = μ} ★ ⟩) eνR
-
     e₁ : ∀ Z {v} → ν₂ ‼ Z ≡ v → ν₁ ‼ Z ≡ v
     e₁ Z eq = trans (sym (eL Z)) eq
 
     e₁′ : ∀ Y {v} → ν₂′ ‼ Y ≡ v → ν₁′ ‼ Y ≡ v
     e₁′ Y eq = trans (sym (eR Y)) eq
 
-    mv : ∀ {k} {A A′ B B′} (p : Φ ⊢ A ⊑ A′) (r : Φ ⊢ B ⊑ B′)
+    mv : ∀ {k} {A A′ B B′} (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′)
         {fl₁ fl₂ : Term (ΔL w) → Term (ΔL w)}
         {fr₁ fr₂ : Term (storeR w) → Term (storeR w)}
       → (∀ V → fl₁ V ≡ fl₂ V) → (∀ V → fr₁ V ≡ fr₂ V)
-      → CastRel d k p r w δ₁ fl₁ fr₁ → CastRel d k p r w δ₂ fl₂ fr₂
+      → CastRel d k p r w δ₁s δ₁t fl₁ fr₁ → CastRel d k p r w δ₂s δ₂t fl₂ fr₂
     mv {k} p r el er c =
-      CastRel-resp d k p r w hδ
+      CastRel-resp d k p r w hs ht
         (CastRel-map d k w (λ a → a) (λ w′ e a → a) el er c)
 
-  VarI-≅ : VarI Φ d w δ₁ sL₁ sR₁ → VarI Φ d w δ₂ sL₂ sR₂
-  VarI.selfP (VarI-≅ v) {Z} {Y′} x k =
-    mv (X⊑Y x) (X⊑Y x)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z)))
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y′)))
-      (VarI.selfP v x k)
-  VarI.selfO (VarI-≅ v) {Z} o k =
-    mv (X⊑★ o) (X⊑★ o)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))) id★
-      (VarI.selfO v o k)
+    sl : ∀ Z V → V ⟨ SubstEnv∼.self sL₁ Z ⟩ ≡ V ⟨ SubstEnv∼.self sL₂ Z ⟩
+    sl Z V = ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))
+
+    sr : ∀ Y V → V ⟨ SubstEnv∼.self sR₁ Y ⟩ ≡ V ⟨ SubstEnv∼.self sR₂ Y ⟩
+    sr Y V = ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y))
+
+  VarI-≅ : VarI Φs Φt d w δ₁s δ₁t sL₁ sR₁ → VarI Φs Φt d w δ₂s δ₂t sL₂ sR₂
+  VarI.selfP (VarI-≅ v) {Z} {Y′} x x′ k =
+    mv (X⊑Y x) (X⊑Y x′) (sl Z) (sr Y′) (VarI.selfP v x x′ k)
+  VarI.selfPL (VarI-≅ v) {Z} x x′ k =
+    mv (X⊑Y x) (X⊑Y x′) (sl Z) (λ V → refl) (VarI.selfPL v x x′ k)
+  VarI.selfO (VarI-≅ v) {Z} o o′ k =
+    mv (X⊑★ o) (X⊑★ o′) (sl Z) (λ V → refl) (VarI.selfO v o o′ k)
   VarI.toP (VarI-≅ v) {Z} {Y′} x eq t eq′ t′ k =
     mv (X⊑Y x) ★⊑★
       (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq (e₁ Z eq) t)))
@@ -452,7 +557,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (w : World)
       (VarI.toP v x (e₁ Z eq) t (e₁′ Y′ eq′) t′ k)
   VarI.toO (VarI-≅ v) {Z} o eq t k =
     mv (X⊑★ o) ★⊑★
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq (e₁ Z eq) t))) id★
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aL Z eq (e₁ Z eq) t)))
+      (λ V → refl)
       (VarI.toO v o (e₁ Z eq) t k)
   VarI.fromP (VarI-≅ v) {Z} {Y′} x eq t eq′ t′ k =
     mv ★⊑★ (X⊑Y x)
@@ -461,8 +567,17 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (w : World)
       (VarI.fromP v x (e₁ Z eq) t (e₁′ Y′ eq′) t′ k)
   VarI.fromO (VarI-≅ v) {Z} o eq t k =
     mv ★⊑★ (X⊑★ o)
-      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aL Z eq (e₁ Z eq) t))) id★
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aL Z eq (e₁ Z eq) t)))
+      (λ V → refl)
       (VarI.fromO v o (e₁ Z eq) t k)
+  VarI.genTo (VarI-≅ v) {Z} {Y′} x o eq′ t′ k =
+    mv (X⊑Y x) (X⊑★ o) (sl Z)
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (toW-≅ aR Y′ eq′ (e₁′ Y′ eq′) t′)))
+      (VarI.genTo v x o (e₁′ Y′ eq′) t′ k)
+  VarI.genFrom (VarI-≅ v) {Z} {Y′} o x eq′ t′ k =
+    mv (X⊑★ o) (X⊑Y x) (sl Z)
+      (λ V → ≅ᶜ-⟨⟩ V (≅-sym (fromW-≅ aR Y′ eq′ (e₁′ Y′ eq′) t′)))
+      (VarI.genFrom v o x (e₁′ Y′ eq′) t′ k)
 
 -- an environment agrees with itself
 agree-refl : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
@@ -473,17 +588,6 @@ afrom (agree-refl s) X e e′ = irr (SubstEnv∼.from-★ s X) e e′
 acto (agree-refl s) X e e′ = irr (SubstEnv∼.cross-to-★ s X) e e′
 acfrom (agree-refl s) X e e′ = irr (SubstEnv∼.cross-from-★ s X) e e′
 
--- renaming twice is renaming along the composite
-agree-renSE : ∀ {Δ Θ₀ Θ₁ Θ₂} {μ : Env∼ Δ} {ν : Env∼ Θ₀} {σ : Δ ⇒ˢ Θ₀}
-    (π : Θ₁ ↪ᵗ Θ₂) (η : Θ₀ ↪ᵗ Θ₁) (s : SubstEnv∼ μ ν σ)
-  → Agree (λ X → X) (renSE (π ∘↪ η) s) (renSE π (renSE η s))
-agree-renSE {ν = ν} π η s =
-  agree-ren (toRenameᵗ η) (toRenameᵗ π) (toRenameᵗ (π ∘↪ η))
-    (renameEnv∼-preserves η ν)
-    (renameEnv∼-preserves π (renameEnv∼ η ν))
-    (renameEnv∼-preserves (π ∘↪ η) ν)
-    (renameEnv∼-∘ π η ν) (toRenameᵗ-∘′ π η) (agree-refl (renSE η s))
-
 -- a renamed type is `★` only if it was
 ren≡★ : ∀ {Θ Θ′} (ρ : Θ ⇒ʳ Θ′) {T : Ty Θ} → renameᵗ ρ T ≡ ★ → T ≡ ★
 ren≡★ ρ {★} eq = refl
@@ -492,77 +596,131 @@ ren≡★ ρ {‵ ι} ()
 ren≡★ ρ {A ⇒ B} ()
 ren≡★ ρ {`∀ A} ()
 
--- the hypotheses at a function's domain: the environments flipped
-flipHyp : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
-  → CastHyp Φ d w δ ν ν′ → CastHyp Φ d w δ (flipᵐ ν) (flipᵐ ν′)
-flipHyp {d = d} {ν = ν} {ν′} h = record
+-- the hypotheses at a function's domain: the environments flipped, and
+-- the source and the target swapped
+flipHyp : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
+  → (h : CastHyp Φs Φt d w δ ν ν′)
+  → CastHyp Φt Φs d w (srcI h) (flipᵐ ν) (flipᵐ ν′)
+flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
   { sL = flip-SubstEnv∼ (sL h)
   ; σR = σR h
   ; sR = flip-SubstEnv∼ (sR h)
-  ; good = good h
-  ; freshP = freshP h
-  ; freshO = freshO h
-  ; freshR = freshR h
+  ; ls = leaf δ
+  ; good = goodS h
+  ; goodS = good h
+  ; freshP = freshPS h
+  ; freshO = freshOS h
+  ; freshR = freshRS h
+  ; freshPS = freshP h
+  ; freshOS = freshO h
+  ; freshRS = freshR h
   ; starFree = λ Z ne → starFree h Z (λ eq →
       ne (trans (flipᵐ-‼ ν Z) (cong flipVar∼ eq)))
   ; starFreeR = λ Y ne → starFreeR h Y (λ eq →
       ne (trans (flipᵐ-‼ ν′ Y) (cong flipVar∼ eq)))
-  ; var = λ {w″} e″ → VarI-≅ d w″ ≈ᴵ-refl (λ Z → refl) (λ Y → refl)
-      (agree-FL (ρL e″) (sL h)) (agree-FL (ρS e″) (sR h))
-      (sym (renameEnv-flip (ρS e″) (νR h))) (varF h e″)
-  ; varF = λ {w″} e″ → VarI-≅ d w″ ≈ᴵ-refl
+  ; var = λ {w″} e″ {νL′} eνL {νR′} eν → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
+      (λ Z → refl) (λ Y → refl)
+      (agree-FLg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ νL′} {νL′}
+        (eF (toRenameᵗ (ρL e″)) (νL h) νL′ eνL) eνL (flip-flip νL′))
+      (agree-FLg (toRenameᵗ (ρS e″)) (sR h) {ν₀ = flipᵐ νR′} {νR′}
+        (eF (toRenameᵗ (ρS e″)) (νR h) νR′ eν) eν (flip-flip νR′))
+      (varF h e″ {flipᵐ νL′} (eF (toRenameᵗ (ρL e″)) (νL h) νL′ eνL)
+        {flipᵐ νR′} (eF (toRenameᵗ (ρS e″)) (νR h) νR′ eν))
+  ; varF = λ {w″} e″ {νL′} eνL {νR′} eν → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
       (λ Z → cong (_‼ Z) (flip-flip ν))
       (λ Y → cong (_‼ Y) (flip-flip ν′))
-      (agree-FF (ρL e″) (sL h)) (agree-FF (ρS e″) (sR h))
-      (trans (cong (renameEnv∼ (ρS e″)) (sym (flip-flip (νR h))))
-        (renameEnv-flip (ρS e″) (flipᵐ (νR h))))
-      (var h e″)
+      (agree-FFg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ νL′} {νL′}
+        (eF (toRenameᵗ (ρL e″)) (νL h) νL′ eνL) eνL (flip-flip νL′))
+      (agree-FFg (toRenameᵗ (ρS e″)) (sR h) {ν₀ = flipᵐ νR′} {νR′}
+        (eF (toRenameᵗ (ρS e″)) (νR h) νR′ eν) eν (flip-flip νR′))
+      (var h e″ {flipᵐ νL′} (eF (toRenameᵗ (ρL e″)) (νL h) νL′ eνL)
+        {flipᵐ νR′} (eF (toRenameᵗ (ρS e″)) (νR h) νR′ eν))
   }
+  where
+  -- the flipped environment keeps the unflipped modes
+  eF : ∀ {Θ Θ′} (ρ : Θ ⇒ʳ Θ′) (ν₀ : Env∼ Θ) (ν₁ : Env∼ Θ′)
+    → (∀ Y → ν₁ ‼ ρ Y ≡ flipᵐ ν₀ ‼ Y) → ∀ Y → flipᵐ ν₁ ‼ ρ Y ≡ ν₀ ‼ Y
+  eF ρ ν₀ ν₁ eν Y =
+    trans (flip-rename-env {μ = flipᵐ ν₀} {ν₁} ρ eν Y)
+      (cong (_‼ Y) (flip-flip ν₀))
 
 -- the hypotheses in a future, the casts renamed into it
-CastHyp-↑ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {d w w′}
+CastHyp-↑ : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w w′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
-  → CastHyp Φ d w δ ν ν′ → (e : w′ ⊒ w)
-  → CastHyp Φ d w′ (δ ↑ᴵ e) ν ν′
-CastHyp-↑ {d = d} {δ = δ} h e = record
+  → (h : CastHyp Φs Φt d w δ ν ν′) → (e : w′ ⊒ w)
+  → CastHyp Φs Φt d w′ (δ ↑ᴵ e) ν ν′
+CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
   { sL = renSE (ρL e) (sL h)
   ; σR = σR h ↑ˢ e
   ; sR = renSE (ρS e) (sR h)
+  ; ls = λ Z → transportLeaf (ρL e) (ρR e) (ls h Z)
   ; good = GoodI-↑ {δ = δ} (good h) e
+  ; goodS = GoodI-↑ {δ = srcI h} (goodS h) e
   ; freshP = λ {Z} x →
       FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)
   ; freshO = λ {Z} o → FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)
   ; freshR = λ {Z} x → FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x)
+  ; freshPS = λ {Z} x →
+      FreshP-↑ {d = d} e {L = ls h Z} {rk = both} (freshPS h x)
+  ; freshOS = λ {Z} o → FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o)
+  ; freshRS = λ {Z} x → FreshR-↑ {d = d} e {L = ls h Z} (freshRS h x)
   ; starFree = λ Z ne eq → starFree h Z ne (ren≡★ (toRenameᵗ (ρL e)) eq)
   ; starFreeR = λ Y ne eq →
       starFreeR h Y ne (ren≡★ (toRenameᵗ (ρS e)) eq)
-  ; var = λ {w″} e″ → VarI-≅ d w″ (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
+  ; var = λ {w″} e″ {νL′} eνL {νR′} eν → VarI-≅ d w″
+      (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
+      (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
       (λ Z → refl) (λ Y → refl)
-      (agree-renSE (ρL e″) (ρL e) (sL h))
-      (agree-renSE (ρS e″) (ρS e) (sR h))
-      (sym (renameEnv∼-∘ (ρS e″) (ρS e) (νR h)))
-      (var h (⊒-trans e″ e))
-  ; varF = λ {w″} e″ → VarI-≅ d w″ (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
+      (aT (ρL e″) (ρL e) (sL h) νL′ eνL)
+      (aT (ρS e″) (ρS e) (sR h) νR′ eν)
+      (var h (⊒-trans e″ e) (eT (ρL e″) (ρL e) (νL h) νL′ eνL)
+        (eT (ρS e″) (ρS e) (νR h) νR′ eν))
+  ; varF = λ {w″} e″ {νL′} eνL {νR′} eν → VarI-≅ d w″
+      (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
+      (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
       (λ Z → refl) (λ Y → refl)
-      (agree-flip (agree-renSE (ρL e″) (ρL e) (sL h)))
-      (agree-flip (agree-renSE (ρS e″) (ρS e) (sR h)))
-      (cong flipᵐ (sym (renameEnv∼-∘ (ρS e″) (ρS e) (νR h))))
-      (varF h (⊒-trans e″ e))
+      (agree-flip (aT (ρL e″) (ρL e) (sL h) νL′ eνL))
+      (agree-flip (aT (ρS e″) (ρS e) (sR h) νR′ eν))
+      (varF h (⊒-trans e″ e) (eT (ρL e″) (ρL e) (νL h) νL′ eνL)
+        (eT (ρS e″) (ρS e) (νR h) νR′ eν))
   }
+  where
+  -- the composite renaming keeps the store's modes
+  eT : ∀ {Θ₀ Θ₁ Θ₂} (π₂ : Θ₁ ↪ᵗ Θ₂) (π₁ : Θ₀ ↪ᵗ Θ₁) (ν₀ : Env∼ Θ₀)
+      (ν₂ : Env∼ Θ₂)
+    → (∀ Y → ν₂ ‼ toRenameᵗ π₂ Y ≡ renameEnv∼ π₁ ν₀ ‼ Y)
+    → ∀ Y → ν₂ ‼ toRenameᵗ (π₂ ∘↪ π₁) Y ≡ ν₀ ‼ Y
+  eT π₂ π₁ ν₀ ν₂ eν Y =
+    trans (cong (ν₂ ‼_) (sym (toRenameᵗ-∘′ π₂ π₁ Y)))
+      (trans (eν (toRenameᵗ π₁ Y)) (renameEnv∼-preserves π₁ ν₀ Y))
+
+  aT : ∀ {Δ₀ Θ₀ Θ₁ Θ₂} {μ₀ : Env∼ Δ₀} {ν₀ : Env∼ Θ₀} {σ₀ : Δ₀ ⇒ˢ Θ₀}
+      (π₂ : Θ₁ ↪ᵗ Θ₂) (π₁ : Θ₀ ↪ᵗ Θ₁) (s : SubstEnv∼ μ₀ ν₀ σ₀)
+      (ν₂ : Env∼ Θ₂)
+    → (eν : ∀ Y → ν₂ ‼ toRenameᵗ π₂ Y ≡ renameEnv∼ π₁ ν₀ ‼ Y)
+    → Agree (λ Y → Y)
+        (renAfter {ν′ = ν₂} (toRenameᵗ (π₂ ∘↪ π₁)) (eT π₂ π₁ ν₀ ν₂ eν) s)
+        (renAfter {ν′ = ν₂} (toRenameᵗ π₂) eν (renSE π₁ s))
+  aT {ν₀ = ν₀} π₂ π₁ s ν₂ eν =
+    agree-ren {ν₂ = ν₂} {ν₂} (toRenameᵗ π₁) (toRenameᵗ π₂)
+      (toRenameᵗ (π₂ ∘↪ π₁))
+      (renameEnv∼-preserves π₁ ν₀) eν (eT π₂ π₁ ν₀ ν₂ eν) refl
+      (toRenameᵗ-∘′ π₂ π₁) (agree-refl (renSE π₁ s))
 
 ------------------------------------------------------------------------
 -- The statement
 ------------------------------------------------------------------------
 
--- the lemma at two given casts
+-- the lemma at two given casts: from the source (Φs, `srcI h`) to the
+-- target (Φt, δ)
 CastCase : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
     {C′ A′ : Ty Δ′} → ν ⊢ C ∼ A → ν′ ⊢ C′ ∼ A′ → Set₁
 CastCase {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ =
-  ∀ d n {Φ : Corr Δ Δ′} (p : Φ ⊢ C ⊑ C′) (r : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φ d w δ ν ν′)
+  ∀ d n {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) A′
-  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w δ Vl Vr
+  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) c ⟩) (Vr ⟨ subst∼ (sR h) c′ ⟩)
 
 CastLemma : Set₁
@@ -570,6 +728,28 @@ CastLemma =
   ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ} {C′ A′ : Ty Δ′}
     (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′) → Eager c → Eager c′
   → CastCase c c′
+
+-- the lemma with the left cast alone: the right value does not move
+-- (notes/logrel-dgg.md, "The left cast alone")
+CastCaseL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} → ν ⊢ C ∼ A → Set₁
+CastCaseL {Δ} {ν} {C} {A} c =
+  ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ : Ty Δ′} d n {Φs Φt : Corr Δ Δ′}
+    (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ C′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
+  → PreB w (δr δ) (σR h) C′
+  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
+  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) c ⟩) Vr
+
+-- a right `id ★`: its one step is added in front (the cheap direction;
+-- dropping it is not free, `proof.LR.DropId`)
+dropIdR : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    (c : ν ⊢ C ∼ A) → CastCaseL c → CastCase c (id {μ = ν′} ★)
+dropIdR c L ≺ n p r w h pC pA vl vr hyp =
+  ℰ-stepR ≺ n r w (β-id vr) (L ≺ n p r w h pC vl vr hyp)
+dropIdR c L ≻ zero p r w h pC pA vl vr hyp = ℰ-zero ≻ r w
+dropIdR c L ≻ (suc m) p r w h pC pA vl vr (t , a) =
+  ℰ-stepR ≻ m r w (β-id vr)
+    (L ≻ m p r w h pC vl vr (t , 𝒱-down ≻ (n≤1+n m) p w (goodS h) a))
 
 ------------------------------------------------------------------------
 -- Identity casts at `★` and at base types
@@ -592,17 +772,29 @@ CastLemma =
     (ℰ-stepL ≻ m p w (β-id vl)
       (ℰ-value ≻ m p w vl vr (𝒱-down ≻ (n≤1+n m) p w g r)))
 
+-- `ι ⊑ ★` does not read the correspondence or the interpretation
+ι★-at : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′}
+    {Φ₂ : Corr Δ₂ Δ₂′} {ι} w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+    {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {V V′}
+  → 𝒱 d k (ι⊑★ {Φ = Φ₁} {ι = ι}) w δ₁ V V′
+  → 𝒱 d k (ι⊑★ {Φ = Φ₂} {ι = ι}) w δ₂ V V′
+ι★-at ≺ k w r = r
+ι★-at ≻ zero w r = r
+ι★-at ≻ (suc k) w r = r
+
 -- `id ★` against `id ★`
 caseId★ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
   → CastCase (id {μ = ν} ★) (id {μ = ν′} ★)
 caseId★ d n ★⊑★ ★⊑★ w h pC pA vl vr (t , r) =
-  ℰ-ids d n ★⊑★ w ★ ★ (good h) vl vr r
+  ℰ-ids d n ★⊑★ w ★ ★ (good h) vl vr (★⊑★-at d n w r)
 
 -- `id ι` against `id ι`
 caseIdι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
   → CastCase (id {μ = ν} (‵ ι)) (id {μ = ν′} (‵ ι))
-caseIdι {ι = ι} d n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
-  ℰ-ids d n ι⊑ι w (‵ ι) (‵ ι) (good h) vl vr r
+caseIdι {ι = ι} ≺ n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
+  ℰ-ids ≺ n ι⊑ι w (‵ ι) (‵ ι) (good h) vl vr r
+caseIdι {ι = ι} ≻ n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
+  ℰ-ids ≻ n ι⊑ι w (‵ ι) (‵ ι) (good h) vl vr r
 
 -- a cast renamed along the identity embedding
 ren-refl : ∀ {Θ} {μ : Env∼ Θ} {A B} (c : μ ⊢ A ∼ B) (M : Term Θ)
@@ -613,43 +805,51 @@ ren-refl {μ = μ} c M =
   cast-id (toRenameᵗ id↪ᵗ) (renameEnv∼-preserves id↪ᵗ μ) refl
     (renameEnv∼-id μ) toRename-id-eq c
 
+-- the base cases at the reflexive extension
+module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′) where
+
+  -- VarI at w itself, the casts unrenamed
+  varAt : ∀ {k} {A A′ B B′} (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′)
+      {fl : Term (ΔL w) → Term (ΔL w)}
+      {fr : Term (storeR w) → Term (storeR w)} {gl gr}
+    → (∀ V → gl V ≡ fl V) → (∀ V → gr V ≡ fr V)
+    → CastRel d k p r w (srcI h ↑ᴵ ⊒-refl w) (δ ↑ᴵ ⊒-refl w) gl gr
+    → CastRel d k p r w (srcI h) δ fl fr
+  varAt {k} p r el er c =
+    CastRel-map d k w (λ a → a) (λ w′ e a → a) el er
+      (CastRel-resp d k p r w (↑ᴵ-refl {w = w} (srcI h))
+        (↑ᴵ-refl {w = w} δ) c)
+
 -- `id Z` against `id Y′` at a paired variable: a base case (`VarI`)
 caseVarP : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Z Y′}
   → CastCase (id {μ = ν} (＇ Z)) (id {μ = ν′} (＇ Y′))
-caseVarP d n (X⊑Y x) (X⊑Y x′) w h pC pA vl vr (t , r)
-    with ↔-unique x x′
 caseVarP d n (X⊑Y {X = Z} {Y = Y′} x) (X⊑Y x′) w {δ} h pC pA vl vr
-    (t , r) | refl =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) Z) _)
-    (ren-refl {μ = νR h} (SubstEnv∼.self (sR h) Y′) _)
-    (ℰ-resp d n (X⊑Y x) w (↑ᴵ-refl {w = w} δ)
-      (VarI.selfP (var h (⊒-refl w)) x n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
+    (t , r) =
+  varAt h (X⊑Y x) (X⊑Y x′)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) Z))
+    (ren-refl {μ = νR h} (SubstEnv∼.self (sR h) Y′))
+    (VarI.selfP (varR h (⊒-refl w)) x x′ n) vl vr r
 
--- `id Z` against `id ★` at a left-only variable: a base case
+-- `id Z` alone, at a paired or a left-only variable: base cases
+caseVarL : ∀ {Δ} {ν : Env∼ Δ} {Z} → CastCaseL (id {μ = ν} (＇ Z))
+caseVarL d n (X⊑Y {X = Z} x) (X⊑Y x′) w {δ} h pC vl vr (t , r) =
+  varAt h (X⊑Y x) (X⊑Y x′)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) Z)) (λ V → refl)
+    (VarI.selfPL (varR h (⊒-refl w)) x x′ n) vl vr r
+caseVarL d n (X⊑★ {X = Z} o) (X⊑★ o′) w {δ} h pC vl vr (t , r) =
+  varAt h (X⊑★ o) (X⊑★ o′)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) Z)) (λ V → refl)
+    (VarI.selfO (varR h (⊒-refl w)) o o′ n) vl vr r
+
+-- `id Z` against `id ★` at a left-only variable
 caseVarO : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Z}
   → CastCase (id {μ = ν} (＇ Z)) (id {μ = ν′} ★)
-caseVarO d n (X⊑★ o) (X⊑★ o′) w h pC pA vl vr (t , r)
-    with only-unique o o′
-caseVarO d n (X⊑★ {X = Z} o) (X⊑★ o′) w {δ} h pC pA {Vr = Vr} vl vr
-    (t , r) | refl =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) Z) _)
-    (cong (λ μ → Vr ⟨ id {μ = μ} ★ ⟩) (renameEnv∼-id (νR h)))
-    (ℰ-resp d n (X⊑★ o) w (↑ᴵ-refl {w = w} δ)
-      (VarI.selfO (var h (⊒-refl w)) o n vl vr
-        (𝒱-resp d n (X⊑★ o) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
+caseVarO = dropIdR (id (＇ _)) caseVarL
 
 ------------------------------------------------------------------------
 -- Runs on the right
 ------------------------------------------------------------------------
-
--- a run of k steps can take any s ≤ k steps
-runs-prefix : ∀ {Δ Δ′ k s} {M : Term Δ} {χs : StoreChanges Δ Δ′} {N}
-  → M —→^ k [ χs ] N → s ≤ k → Runs M s
-runs-prefix ss z≤n = _ , [] , _ , none
-runs-prefix (more st ss) (s≤s le) with runs-prefix ss le
-runs-prefix (more st ss) (s≤s le) | Δ″ , χs , N , ss′ =
-  Δ″ , _ , N , more st ss′
 
 -- the world a right run from w arrives at, the left unchanged
 arrTags : (w : World) {Δ₁ : TyCtx} → ΔR w ↪ᵗ Δ₁ → TyVar (ΔL w)
@@ -889,12 +1089,20 @@ leafG-lower la lb c ka kb w τL τR r | yes l₁ | no ¬l₂ = ⊥-elim (¬l₂ 
 leafG-lower la lb c ka kb w τL τR () | no ¬l₁ | yes l₂
 leafG-lower la lb c ka kb w τL τR () | no ¬l₁ | no ¬l₂
 
+onlyLeaf-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
+    (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) {k} → k ≤ a → k ≤ b
+  → ∀ w τL τR {V V′}
+  → onlyLeaf ≻ la Ys c k w τL τR V V′ → onlyLeaf ≻ lb Ys c k w τL τR V V′
+onlyLeaf-lower la lb [] c ka kb w τL τR = leafG-lower la lb c ka kb w τL τR
+onlyLeaf-lower la lb (W ∷ Ys) c {zero} ka kb w τL τR r = r
+onlyLeaf-lower la lb (W ∷ Ys) c {suc j} ka kb w τL τR r =
+  leafBelow-bound ≻ la lb c kb w τL τR r
+
 onlyLeafS-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
     (c : SDesc ΘL ΘR) {k} → k ≤ a → k ≤ b → ∀ w τL τR {V V′}
   → onlyLeafS ≻ la c k w τL τR V V′ → onlyLeafS ≻ lb c k w τL τR V V′
-onlyLeafS-lower la lb (sdesc Xs Ys c) ka kb w τL τR =
-  peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-    (leafG-lower la lb c ka kb w τL τR)
+onlyLeafS-lower la lb c ka kb w τL τR =
+  peelS-map c (onlyLeaf-lower la lb (sealsR c) (core c) ka kb w τL τR)
 
 -- the clause's interpretation at a bound a and at a lower bound b
 -- agree at the stages up to b
@@ -977,10 +1185,10 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
     ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
     (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
-    (d : Dir) (n : ℕ) {Φ : Corr Δ Δ′}
-    (p₁ : pair Φ ⊢ C₁ ⊑ C₁′) (Anv : NonVar A₁) (z : zero ∈ᵗ A₁)
-    (r₁ : only Φ ⊢ A₁ ⊑ B′) (w : World)
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φ d w δ ν ν′)
+    (d : Dir) (n : ℕ) {Φs Φt : Corr Δ Δ′}
+    (p₁ : pair Φs ⊢ C₁ ⊑ C₁′) (Anv : NonVar A₁) (z : zero ∈ᵗ A₁)
+    (r₁ : only Φt ⊢ A₁ ⊑ B′) (w : World)
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
     (preC : PreB w (δr δ) (σR h) (`∀ C₁′))
     {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
     (vr : Value Vr)
@@ -1048,7 +1256,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
   -- is an obligation (`Case6Ob`, below).
   Core6R : Set
   Core6R =
-    𝒱ᵀ d n (∀⊑∀ p₁) w δ Vl Vr
+    𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
     → ∀ {Θ₂ k₀} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {U : Term Θ₂}
     → Mr₁ —→^ k₀ [ χs₀ ] U → Value U
     → ∀ {Δ₂} {p₂ : Prefix Θ₂ Δ₂} {ρ₂} (st : Steps (pre w₁) χs₀ p₂ ρ₂)
@@ -1073,7 +1281,8 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
   low6 st e c rs e″ pos le =
     lowOnly d rs r₁ (leftTyS c) c (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e) e″ pos le
 
-  module _ (low : Low6) (core : Core6R) (hyp : 𝒱ᵀ d n (∀⊑∀ p₁) w δ Vl Vr)
+  module _ (low : Low6) (core : Core6R)
+      (hyp : 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr)
     where
 
     -- a clause of the `∀⊑` value the right's run arrives at
@@ -1166,7 +1375,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
   -- that reads X paired at right type `★` as X left-only.  The casts
   -- are then related by the induction hypothesis, at casts read at the
   -- world through the extended interpretation.
-  module AtReplay (hyp : 𝒱ᵀ d n (∀⊑∀ p₁) w δ Vl Vr)
+  module AtReplay (hyp : 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr)
       {Θ₂ k₀} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {U : Term Θ₂}
       (run : Mr₁ —→^ k₀ [ χs₀ ] U) (vU : Value U)
       {Δ₂} {pr₂ : Prefix Θ₂ Δ₂} {ρ₂} (st : Steps (pre w₁) χs₀ pr₂ ρ₂)
@@ -1187,6 +1396,11 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     δ₃ : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
     δ₃ = δᵇ st e c (suc s)
 
+    -- the source's: the same new leaf, the old leaves the source's
+    δ₃s : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
+    δ₃s = extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {suc s}) c))
+      (((srcI h ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e)
+
     -- the two sides inside their casts
     Il : Term (ΔL w′)
     Il = renameᵗᵐ ρ Vl
@@ -1197,7 +1411,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
 
     -- the body's derivation with X left-only and the right's variable
     -- instantiated at `★`
-    p₂ : only Φ ⊢ C₁ ⊑ C₁′ [ ★ ]ᵗ
+    p₂ : only Φs ⊢ C₁ ⊑ C₁′ [ ★ ]ᵗ
     p₂ = pairStarᵖ p₁
 
     -- what the core needs (notes/logrel-dgg.md, "Case 6, what remains")
@@ -1206,13 +1420,15 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
         -- the instantiations: the hypothesis's clause at the replay
         -- world, the right-only reveal of α′ as `★`, and the
         -- substitution instance from X paired at `★` to X left-only
-        inner : ℰ d s p₂ wR δ₃ Il Ir
+        inner : ℰ d s p₂ wR δ₃s Il Ir
         -- the right's instantiation is typed (preservation)
         typed : Typedᴿ wR (substᵗ (δr δ₃) (C₁′ [ ★ ]ᵗ)) Ir
         -- the casts, read at the futures of wR through the extended
         -- interpretation (cast substitution composes)
         hyp₂ : ∀ {w″} (e″ : w″ ⊒ wR)
-          → CastHyp (only Φ) d w″ (δ₃ ↑ᴵ e″) (extᵐ ν) ν′
+          → CastHyp (only Φs) (only Φt) d w″ (δ₃ ↑ᴵ e″) (extᵐ ν) ν′
+        -- its source is the source's extension
+        srcEq : ∀ {w″} (e″ : w″ ⊒ wR) → (δ₃s ↑ᴵ e″) ≈ᴵ srcI (hyp₂ e″)
         preC₂ : ∀ {w″} (e″ : w″ ⊒ wR)
           → PreB w″ (δr (δ₃ ↑ᴵ e″)) (σR (hyp₂ e″)) (C₁′ [ ★ ]ᵗ)
         preA₂ : ∀ {w″} (e″ : w″ ⊒ wR)
@@ -1228,13 +1444,14 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     coreFrom : Ob → CastCase c₁ (c₁′ [ ★/0 ]ᶜ)
       → ℰ d s r₁ wR δ₃ (Ml₁ ρ T) Mr₁
     coreFrom ob ih =
-      ℰ-bind₂ᵀ d s p₂ r₁ wR {δ₁ = δ₃} {δ₂ = δ₃}
+      ℰ-bind₂ᵀ d s p₂ r₁ wR {δ₁ = δ₃s} {δ₂ = δ₃}
         (just (cast (clρ ρ [ T ]ᶜ))) (just (cast (↑ᶜ (cwI [ ★/0 ]ᶜ))))
         (Ob.typed ob) (Ob.inner ob)
         (λ e″ {k} k≤ {Ql} {Qr} ql qr q t →
           ℰᵍ-≡ (Ob.castL₂ ob e″ Ql) (Ob.castR₂ ob e″ Qr)
             (ih d k p₂ r₁ _ (Ob.hyp₂ ob e″) (Ob.preC₂ ob e″)
-              (Ob.preA₂ ob e″) ql qr (t , q)))
+              (Ob.preA₂ ob e″) ql qr
+              (t , 𝒱-resp d k p₂ _ (Ob.srcEq ob e″) q)))
 
   -- the obligations of case 6, at every replay
   Case6Ob : Set₁
@@ -1250,7 +1467,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       (ob hyp run vU st e rs s<n c oc) ih
 
   -- case 6, from its core
-  case6 : Low6 → Core6R → 𝒱ᵀ d n (∀⊑∀ p₁) w δ Vl Vr
+  case6 : Low6 → Core6R → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
     → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c₁) ⟩)
         (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
   case6 low core hyp with substᵗ (σR h) B′ ≟Ty ★
@@ -1259,7 +1476,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
 
   -- case 6, from its obligations and the induction hypothesis
   case6′ : Case6Ob → CastCase c₁ (c₁′ [ ★/0 ]ᶜ)
-    → 𝒱ᵀ d n (∀⊑∀ p₁) w δ Vl Vr
+    → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
     → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c₁) ⟩)
         (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
   case6′ ob ih = case6 low6 (core6 ob ih)

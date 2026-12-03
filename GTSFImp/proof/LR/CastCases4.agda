@@ -15,14 +15,13 @@ module proof.LR.CastCases4 where
 --         and `starFreeR` on the right.  If only the left is the
 --         identity, the right is too (`aboveι`, `above⇒`, `above∀`).
 --         If only the right is, at ground ι the left is refuted
---         (`belowι`); at `★ ⇒ ★` and `∀★` it is left open (`RowIdR`):
---         the hypothesis at c against `idᵍ G` relates the left to the
---         right's identity proxy, whose uses take counted right steps
---         that the real run does not take.
---       - `caseInst!⇒`: a left `inst c` against a right `(inst c′) !`
---         at ground `★ ⇒ ★`, into `⇒⊑★`: the right's `ground` step,
---         the hypothesis at `inst c` against `inst c′` at `⇒⊑⇒`, and
---         the right's injection alone (`injR⇒`).
+--         (`belowι`); at `★ ⇒ ★` and `∀★` it is the left cast alone
+--         (`row⇒`, `row∀`, from `CastCaseL c`): the hypothesis at c
+--         against `idᵍ G` relates the left to the right's identity
+--         proxy, whose uses take counted right steps that the real run
+--         does not take (`proof.LR.DropId`).
+--   * `injR⇒`: the right alone injects at `★ ⇒ ★`
+--     (`proof.LR.CaseBFun`, `bang⇒`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -54,8 +53,9 @@ open import proof.LR.ConvLemma using (PreB; preB)
 open import proof.LR.IdentityCast using (ℰ-stepL≤; 𝒱→starAt)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.WorldProps using (⊒-refl)
-open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; νL;
-  νR; good; var; ren-refl; toW; VarI; starFree; starFreeR)
+open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
+  sR; σR; νL; varR; νR; good; goodS; var; ren-refl; toW; VarI; starFree;
+  starFreeR; srcI)
 open import proof.LR.CastCases3 using (★-at; fun★-at; collapse!ι;
   collapse!⇒; collapse!∀)
 open import proof.LR.GroundAgree using (groundAgree; ShapeRel; shapeOf; rb; rv;
@@ -185,23 +185,6 @@ belowι (∀⊑ a z p) = ⊥-elim (noOccι p z)
 -- A left `c !` against a right `c′ !`
 ------------------------------------------------------------------------
 
--- the left is not the identity at its ground, the right is, at
--- `★ ⇒ ★` or `∀★` (left open)
-OpenG : ∀ {Θ} {G : Ty Θ} → Ground G → Set
-OpenG (＇ X) = ⊥
-OpenG (‵ ι) = ⊥
-OpenG ★⇒★ = ⊤
-OpenG ∀★ = ⊤
-
-RowIdR : Set₁
-RowIdR = ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A G : Ty Δ} {G′ : Ty Δ′}
-    ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : ν ⊢ G ∼★ ⦄ (c : ν ⊢ A ∼ G)
-    ⦃ Ans : NonStar A ⦄ (Hᵍ : Ground G′) ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄
-    ⦃ Hns : NonStar G′ ⦄
-  → OpenG Hᵍ → A ≢ G
-  → CastCase (_! ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
-      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ (idᵍ {μ = ν′} Hᵍ) ⦃ Ans = Hns ⦄)
-
 -- the two grounds, related by their shapes
 data GPair {Δ Δ′} (Φ : Corr Δ Δ′) : ∀ {G : Ty Δ} {G′ : Ty Δ′}
     → Ground G → Ground G′ → Set where
@@ -230,37 +213,41 @@ gpair ∀★ (‵ ι) ()
 gpair ∀★ ★⇒★ ()
 
 -- at a ground variable: the base case
-varCase : ∀ d n {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φ : Corr Δ Δ′} {X Y}
-    (x : Φ ∋ X ↔ Y) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    (h : CastHyp Φ d w δ ν ν′) {v v′} (eq : ν ‼ X ≡ v) (t : VarTo★ v)
-    (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′) {Vl Vr}
-  → Value Vl → Value Vr → 𝒱 d n (X⊑Y x) w δ Vl Vr
-  → ℰ d n (★⊑★ {Φ = Φ}) w δ (Vl ⟨ toW (sL h) X eq t ⟩)
+varCase : ∀ d n {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : Corr Δ Δ′}
+    {X Y} (x : Φs ∋ X ↔ Y) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    (h : CastHyp Φs Φt d w δ ν ν′) {v v′} (eq : ν ‼ X ≡ v)
+    (t : VarTo★ v) (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′) {Vl Vr}
+  → Value Vl → Value Vr → 𝒱 d n (X⊑Y x) w (srcI h) Vl Vr
+  → ℰ d n (★⊑★ {Φ = Φt}) w δ (Vl ⟨ toW (sL h) X eq t ⟩)
       (Vr ⟨ toW (sR h) Y eq′ t′ ⟩)
 varCase d n x w {δ} h eq to★-dynamic eq′ to★-dynamic vl vr a =
   ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-dynamic) _)
     (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-dynamic) _)
     (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (var h (⊒-refl w)) x eq to★-dynamic eq′ to★-dynamic n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) a)))
+      (VarI.toP (varR h (⊒-refl w)) x eq to★-dynamic eq′ to★-dynamic n vl vr
+        (𝒱-resp d n (X⊑Y x) w
+          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
 varCase d n x w {δ} h eq to★-dynamic eq′ to★-cross vl vr a =
   ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-dynamic) _)
     (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-cross) _)
     (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (var h (⊒-refl w)) x eq to★-dynamic eq′ to★-cross n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) a)))
+      (VarI.toP (varR h (⊒-refl w)) x eq to★-dynamic eq′ to★-cross n vl vr
+        (𝒱-resp d n (X⊑Y x) w
+          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
 varCase d n x w {δ} h eq to★-cross eq′ to★-dynamic vl vr a =
   ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-cross) _)
     (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-dynamic) _)
     (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (var h (⊒-refl w)) x eq to★-cross eq′ to★-dynamic n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) a)))
+      (VarI.toP (varR h (⊒-refl w)) x eq to★-cross eq′ to★-dynamic n vl vr
+        (𝒱-resp d n (X⊑Y x) w
+          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
 varCase d n x w {δ} h eq to★-cross eq′ to★-cross vl vr a =
   ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-cross) _)
     (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-cross) _)
     (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (var h (⊒-refl w)) x eq to★-cross eq′ to★-cross n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) a)))
+      (VarI.toP (varR h (⊒-refl w)) x eq to★-cross eq′ to★-cross n vl vr
+        (𝒱-resp d n (X⊑Y x) w
+          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
 
 caseV : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
     {X Y} ⦃ G∼★ : ν ⊢ ＇ X ∼★ ⦄ (c : ν ⊢ A ∼ ＇ X) ⦃ Ans : NonStar A ⦄
@@ -287,246 +274,261 @@ caseV ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ _)) ⦃ H∼★ = X∼★ᶜ eq�
   varCase d n x w h eq to★-cross eq′ to★-cross vl vr a
 
 -- the closed grounds
-module _ (op : RowIdR) where
+caseι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
+    {ι} ⦃ G∼★ : ν ⊢ ‵ ι ∼★ ⦄ (c : ν ⊢ A ∼ ‵ ι) ⦃ Ans : NonStar A ⦄
+    ⦃ H∼★ : ν′ ⊢ ‵ ι ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ ‵ ι) ⦃ Cns : NonStar C′ ⦄
+  → CastCase c c′
+  → CastCase (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih d n p ★⊑★ w h pC pA
+    vl vr hyp
+    with to-ground (‵ ι) c | to-ground (‵ ι) c′
+caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ .(id (‵ ι)) ⦃ H∼★ = ι∼★ ⦄ .(id (‵ ι)) ih
+    d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
+  ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
+    (★-at d n w (injPairι d n w
+      (subst (λ q → 𝒱 d n q w (srcI h) Vl Vr) (⊑-unique p ι⊑ι) a)))
+caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ .(id (‵ ι)) ⦃ H∼★ = ι∼★ ⦄ c′
+    ⦃ Cns = a′ ⦄ ih d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
+  ⊥-elim (C≢ (aboveι p (nonStar≢★ a′)))
+caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ .(id (‵ ι)) ih
+    d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
+  ⊥-elim (A≢ (belowι p))
+caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    with substᵗ (δl δ) A ≟Ty ‵ ι | substᵗ (σR h) C′ ≟Ty ‵ ι
+caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | yes eq′ =
+  ⊥-elim (collapse!ι (starFree h) c A≢ eq)
+caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | no ne′ =
+  ⊥-elim (collapse!ι (starFree h) c A≢ eq)
+caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | no ne | yes eq′ =
+  ⊥-elim (collapse!ι (starFreeR h) c′ C≢ eq′)
+caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
+    d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
+    | no ne | no ne′ =
+  ℰ-step2 d n ★⊑★ w
+    (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄
+      vl ne)
+    (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄
+      vr ne′)
+    (λ {s} s≤ → ℰ-bind₂ d s ι⊑ι ★⊑★ w
+      (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
+        ⦃ Ans = nonstar-ι ⦄)))
+      (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
+        ⦃ Ans = nonstar-ι ⦄)))
+      (ih d s p ι⊑ι w h pC (preB refl) vl vr
+        (t , 𝒱-down d s≤ p w (goodS h) a))
+      (λ e k≤ ql qr r →
+        ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》) (injPairι d _ _ r)))
 
-  caseι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
-      {ι} ⦃ G∼★ : ν ⊢ ‵ ι ∼★ ⦄ (c : ν ⊢ A ∼ ‵ ι) ⦃ Ans : NonStar A ⦄
-      ⦃ H∼★ : ν′ ⊢ ‵ ι ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ ‵ ι) ⦃ Cns : NonStar C′ ⦄
-    → CastCase c c′
-    → CastCase (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
-        (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
-  caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih d n p ★⊑★ w h pC pA
-      vl vr hyp
-      with to-ground (‵ ι) c | to-ground (‵ ι) c′
-  caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ .(id (‵ ι)) ⦃ H∼★ = ι∼★ ⦄ .(id (‵ ι)) ih
-      d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
-    ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
-      (injPairι d n w (subst (λ q → 𝒱 d n q w δ Vl Vr) (⊑-unique p ι⊑ι) a))
-  caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ .(id (‵ ι)) ⦃ H∼★ = ι∼★ ⦄ c′
-      ⦃ Cns = a′ ⦄ ih d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
-    ⊥-elim (C≢ (aboveι p (nonStar≢★ a′)))
-  caseι {ι = ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ .(id (‵ ι)) ih
-      d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
-    ⊥-elim (A≢ (belowι p))
-  caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      with substᵗ (δl δ) A ≟Ty ‵ ι | substᵗ (σR h) C′ ≟Ty ‵ ι
-  caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | yes eq′ =
-    ⊥-elim (collapse!ι (starFree h) c A≢ eq)
-  caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | no ne′ =
-    ⊥-elim (collapse!ι (starFree h) c A≢ eq)
-  caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | no ne | yes eq′ =
-    ⊥-elim (collapse!ι (starFreeR h) c′ C≢ eq′)
-  caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
-      | no ne | no ne′ =
-    ℰ-step2 d n ★⊑★ w
-      (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄
-        vl ne)
-      (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄
-        vr ne′)
-      (λ {s} s≤ → ℰ-bind₂ d s ι⊑ι ★⊑★ w
-        (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
-          ⦃ Ans = nonstar-ι ⦄)))
-        (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
-          ⦃ Ans = nonstar-ι ⦄)))
-        (ih d s p ι⊑ι w h pC (preB refl) vl vr
-          (t , 𝒱-down d s≤ p w (good h) a))
-        (λ e k≤ ql qr r →
-          ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》) (injPairι d _ _ r)))
-
-  case⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
-      ⦃ G∼★ : ν ⊢ ★ ⇒ ★ ∼★ ⦄ (c : ν ⊢ A ∼ ★ ⇒ ★) ⦃ Ans : NonStar A ⦄
-      ⦃ H∼★ : ν′ ⊢ ★ ⇒ ★ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ ★ ⇒ ★)
-      ⦃ Cns : NonStar C′ ⦄
-    → CastCase c c′
-    → CastCase (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
-        (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
-  case⇒ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih d n p ★⊑★ w h pC pA
-      vl vr hyp
-      with to-ground ★⇒★ c | to-ground ★⇒★ c′
-  case⇒ ⦃ G∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ⦃ H∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ih
-      d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
-    ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
-      (injPair⇒ d n w
-        (subst (λ q → 𝒱 d n q w δ Vl Vr) (⊑-unique p (⇒⊑⇒ ★⊑★ ★⊑★)) a))
-  case⇒ ⦃ G∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ⦃ H∼★ = ⇒∼★ ⦄ c′ ⦃ Cns = a′ ⦄ ih
-      d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
-    ⊥-elim (C≢ (above⇒ p (nonStar≢★ a′)))
-  case⇒ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★)
-      ⦃ Cns = a′ ⦄ ih d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
-    op ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ Ans = a ⦄ ★⇒★ ⦃ H∼★ = ⇒∼★ ⦄
-      ⦃ Hns = a′ ⦄ tt A≢ d n p ★⊑★ w h pC pA vl vr hyp
-  case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      with substᵗ (δl δ) A ≟Ty ★ ⇒ ★ | substᵗ (σR h) C′ ≟Ty ★ ⇒ ★
-  case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | yes eq′ =
-    ⊥-elim (collapse!⇒ (starFree h) c A≢ eq)
-  case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | no ne′ =
-    ⊥-elim (collapse!⇒ (starFree h) c A≢ eq)
-  case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | no ne | yes eq′ =
-    ⊥-elim (collapse!⇒ (starFreeR h) c′ C≢ eq′)
-  case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
-      | no ne | no ne′ =
-    ℰ-step2 d n ★⊑★ w
-      (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-        vl ne)
-      (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-        vr ne′)
-      (λ {s} s≤ → ℰ-bind₂ d s (⇒⊑⇒ ★⊑★ ★⊑★) ★⊑★ w
-        (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-          ⦃ Ans = nonstar-⇒ ⦄)))
-        (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-          ⦃ Ans = nonstar-⇒ ⦄)))
-        (ih d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC (preB refl) vl vr
-          (t , 𝒱-down d s≤ p w (good h) a))
-        (λ e k≤ ql qr r →
-          ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
-            (injPair⇒ d _ _ r)))
-
-  case∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
-      ⦃ G∼★ : ν ⊢ `∀ ★ ∼★ ⦄ (c : ν ⊢ A ∼ `∀ ★) ⦃ Ans : NonStar A ⦄
-      ⦃ H∼★ : ν′ ⊢ `∀ ★ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ `∀ ★)
-      ⦃ Cns : NonStar C′ ⦄
-    → CastCase c c′
-    → CastCase (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
-        (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
-  case∀ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih d n p ★⊑★ w h pC pA
-      vl vr hyp
-      with to-ground ∀★ c | to-ground ∀★ c′
-  case∀ ⦃ G∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ⦃ H∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ih
-      d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
-    ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
-      (injPair∀ d n w
-        (subst (λ q → 𝒱 d n q w δ Vl Vr) (⊑-unique p (∀⊑∀ ★⊑★)) a))
-  case∀ ⦃ G∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ ih
-      d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
-    ⊥-elim (C≢ (above∀ p (nonStar≢★ a′)))
-  case∀ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★))
-      ⦃ Cns = a′ ⦄ ih d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
-    op ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ Ans = a ⦄ ∀★ ⦃ H∼★ = ∀∼★ ⦄
-      ⦃ Hns = a′ ⦄ tt A≢ d n p ★⊑★ w h pC pA vl vr hyp
-  case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      with substᵗ (δl δ) A ≟Ty `∀ ★ | substᵗ (σR h) C′ ≟Ty `∀ ★
-  case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | yes eq′ =
-    ⊥-elim (collapse!∀ (starFree h) c A≢ eq)
-  case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | yes eq | no ne′ =
-    ⊥-elim (collapse!∀ (starFree h) c A≢ eq)
-  case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
-      | no ne | yes eq′ =
-    ⊥-elim (collapse!∀ (starFreeR h) c′ C≢ eq′)
-  case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih
-      d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
-      | no ne | no ne′ =
-    ℰ-step2 d n ★⊑★ w
-      (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
-        vl ne)
-      (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
-        vr ne′)
-      (λ {s} s≤ → ℰ-bind₂ d s (∀⊑∀ ★⊑★) ★⊑★ w
-        (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-          ⦃ Ans = nonstar-∀ ⦄)))
-        (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-          ⦃ Ans = nonstar-∀ ⦄)))
-        (ih d s p (∀⊑∀ ★⊑★) w h pC (preB refl) vl vr
-          (t , 𝒱-down d s≤ p w (good h) a))
-        (λ e k≤ ql qr r →
-          ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
-            (injPair∀ d _ _ r)))
-
-  -- the row: by the grounds, which are related (`groundAgree`)
-  case!! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A G : Ty Δ}
-      {C′ G′ : Ty Δ′} ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : ν ⊢ G ∼★ ⦄
-      (c : ν ⊢ A ∼ G) ⦃ Ans : NonStar A ⦄ (Hᵍ : Ground G′)
-      ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
-    → CastCase c c′
-    → CastCase (_! ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
-        (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
-  case!! ⦃ Gᵍ = g ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ g′ ⦃ H∼★ = s′ ⦄ c′
-      ⦃ Cns = a′ ⦄ ih d n p r w h pC pA vl vr hyp
-      with gpair g g′
-             (groundAgree p (nonStar≢★ a′) c (ground≢★ g) c′ (ground≢★ g′))
-  case!! ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ (＇ Y)
-      ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih d n p r w h pC pA vl vr hyp
-      | pv x =
-    caseV ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄
-      d n p r w h pC pA vl vr hyp
-  case!! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ (‵ ι)
-      ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih d n p r w h pC pA vl vr hyp
-      | pι =
-    caseι ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih
-      d n p r w h pC pA vl vr hyp
-  case!! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ★⇒★
-      ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih d n p r w h pC pA vl vr hyp
-      | p⇒ =
-    case⇒ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih
-      d n p r w h pC pA vl vr hyp
-  case!! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ∀★
-      ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih d n p r w h pC pA vl vr hyp
-      | p∀ =
-    case∀ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih
-      d n p r w h pC pA vl vr hyp
-
-------------------------------------------------------------------------
--- A left `inst c` against a right `(inst c′) !` at `★ ⇒ ★`, into
--- `⇒⊑★`
-------------------------------------------------------------------------
-
-caseInst!⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
-    {B₁ B₂ : Ty Δ} {A′ : Ty (suc Δ′)} ⦃ Anv : NonVar A ⦄
-    ⦃ z : zero ∈ᵗ A ⦄ (c : instᵐ ν ⊢ A ∼ ⇑ᵗ (B₁ ⇒ B₂))
-    (B≢★ : B₁ ⇒ B₂ ≢ ★) ⦃ Anv′ : NonVar A′ ⦄ ⦃ z′ : zero ∈ᵗ A′ ⦄
-    (c′ : instᵐ ν′ ⊢ A′ ∼ ⇑ᵗ (★ ⇒ ★)) (n′ : ★ ⇒ ★ ≢ ★)
-    ⦃ Cns : NonStar (`∀ A′) ⦄
-  → CastCase ((inst c) B≢★) ((inst c′) n′)
-  → ∀ d n {Φ : Corr Δ Δ′} (p : Φ ⊢ `∀ A ⊑ `∀ A′) (q₁ : Φ ⊢ B₁ ⊑ ★)
-      (q₂ : Φ ⊢ B₂ ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-      (h : CastHyp Φ d w δ ν ν′)
-  → PreB w (δr δ) (σR h) (`∀ A′) → PreB w (δr δ) (σR h) ★
-  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w δ Vl Vr
-  → ℰ d n (⇒⊑★ q₁ q₂) w δ (Vl ⟨ subst∼ (sL h) ((inst c) B≢★) ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ((inst c′) n′)
-                ⦃ Ans = Cns ⦄) ⟩)
-caseInst!⇒ c B≢★ c′ n′ ih ≺ n p q₁ q₂ w h pC pA vl vr hyp =
-  ℰ-stepR ≺ n (⇒⊑★ q₁ q₂) w
+-- the left not the identity at `★ ⇒ ★` or `∀★`, the right the
+-- identity: from the left cast alone (`proof.LR.DropId`: the
+-- hypothesis at c against `idᵍ G` does not give it)
+row⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    ⦃ G∼★ : ν ⊢ ★ ⇒ ★ ∼★ ⦄ (c : ν ⊢ A ∼ ★ ⇒ ★) ⦃ Ans : NonStar A ⦄
+    ⦃ H∼★ : ν′ ⊢ ★ ⇒ ★ ∼★ ⦄ ⦃ Hns : NonStar (★ ⇒ ★) ⦄
+  → A ≢ ★ ⇒ ★ → CastCaseL c
+  → CastCase (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = H∼★ ⦄ (idᵍ {μ = ν′} ★⇒★) ⦃ Ans = Hns ⦄)
+row⇒ {A = A} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr hyp
+    with substᵗ (δl δ) A ≟Ty ★ ⇒ ★
+row⇒ {A = A} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr hyp | yes eq =
+  ⊥-elim (collapse!⇒ (starFree h) c A≢ eq)
+row⇒ {A = A} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr (t , a) | no ne =
+  ℰ-stepL≤ d n ★⊑★ w
     (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-      vr (λ ()))
-    (ℰ-bind₂ ≺ n (⇒⊑⇒ q₁ q₂) (⇒⊑★ q₁ q₂) w nothing
+      vl ne)
+    (λ {s} s≤ → ℰ-bind₂ d s (⇒⊑⇒ ★⊑★ ★⊑★) ★⊑★ w
       (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
         ⦃ Ans = nonstar-⇒ ⦄)))
-      (ih ≺ n p (⇒⊑⇒ q₁ q₂) w h pC (preB refl) vl vr hyp)
-      (λ e k≤ ql qr r →
-        ℰ-value ≺ _ (⇒⊑★ q₁ q₂) _ ql (qr 《 inj 》) (tt , r)))
-caseInst!⇒ c B≢★ c′ n′ ih ≻ zero p q₁ q₂ w h pC pA vl vr hyp =
-  ℰ-zero ≻ (⇒⊑★ q₁ q₂) w
-caseInst!⇒ c B≢★ c′ n′ ih ≻ (suc m) p q₁ q₂ w h pC pA vl vr (t , a) =
-  ℰ-stepR ≻ m (⇒⊑★ q₁ q₂) w
-    (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-      vr (λ ()))
-    (ℰ-bind₂ ≻ m (⇒⊑⇒ q₁ q₂) (⇒⊑★ q₁ q₂) w nothing
       (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
         ⦃ Ans = nonstar-⇒ ⦄)))
-      (ih ≻ m p (⇒⊑⇒ q₁ q₂) w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w (good h) a))
+      (L d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC vl vr
+        (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →
-        ℰ-value ≻ _ (⇒⊑★ q₁ q₂) _ ql (qr 《 inj 》) (injR⇒ ≻ _ _ r)))
+        ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
+          (injPair⇒ d _ _ r)))
+
+row∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    ⦃ G∼★ : ν ⊢ `∀ ★ ∼★ ⦄ (c : ν ⊢ A ∼ `∀ ★) ⦃ Ans : NonStar A ⦄
+    ⦃ H∼★ : ν′ ⊢ `∀ ★ ∼★ ⦄ ⦃ Hns : NonStar (`∀ ★) ⦄
+  → A ≢ `∀ ★ → CastCaseL c
+  → CastCase (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = H∼★ ⦄ (idᵍ {μ = ν′} ∀★) ⦃ Ans = Hns ⦄)
+row∀ {A = A} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr hyp
+    with substᵗ (δl δ) A ≟Ty `∀ ★
+row∀ {A = A} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr hyp | yes eq =
+  ⊥-elim (collapse!∀ (starFree h) c A≢ eq)
+row∀ {A = A} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ A≢ L d n p ★⊑★ w {δ} h
+    pC pA vl vr (t , a) | no ne =
+  ℰ-stepL≤ d n ★⊑★ w
+    (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
+      vl ne)
+    (λ {s} s≤ → ℰ-bind₂ d s (∀⊑∀ ★⊑★) ★⊑★ w
+      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄)))
+      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄)))
+      (L d s p (∀⊑∀ ★⊑★) w h pC vl vr
+        (t , 𝒱-down d s≤ p w (goodS h) a))
+      (λ e k≤ ql qr r →
+        ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
+          (injPair∀ d _ _ r)))
+
+case⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
+    ⦃ G∼★ : ν ⊢ ★ ⇒ ★ ∼★ ⦄ (c : ν ⊢ A ∼ ★ ⇒ ★) ⦃ Ans : NonStar A ⦄
+    ⦃ H∼★ : ν′ ⊢ ★ ⇒ ★ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ ★ ⇒ ★)
+    ⦃ Cns : NonStar C′ ⦄
+  → CastCase c c′ → CastCaseL c
+  → CastCase (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+case⇒ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L d n p ★⊑★ w h pC pA
+    vl vr hyp
+    with to-ground ★⇒★ c | to-ground ★⇒★ c′
+case⇒ ⦃ G∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ⦃ H∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ih L
+    d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
+  ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
+    (★-at d n w (injPair⇒ d n w
+      (subst (λ q → 𝒱 d n q w (srcI h) Vl Vr)
+        (⊑-unique p (⇒⊑⇒ ★⊑★ ★⊑★)) a)))
+case⇒ ⦃ G∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★) ⦃ H∼★ = ⇒∼★ ⦄ c′ ⦃ Cns = a′ ⦄ ih L
+    d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
+  ⊥-elim (C≢ (above⇒ p (nonStar≢★ a′)))
+case⇒ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ⇒∼★ ⦄ .(id ★ ↦ id ★)
+    ⦃ Cns = a′ ⦄ ih L d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
+  row⇒ ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ⇒∼★ ⦄ ⦃ Hns = a′ ⦄ A≢ L
+    d n p ★⊑★ w h pC pA vl vr hyp
+case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    with substᵗ (δl δ) A ≟Ty ★ ⇒ ★ | substᵗ (σR h) C′ ≟Ty ★ ⇒ ★
+case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | yes eq′ =
+  ⊥-elim (collapse!⇒ (starFree h) c A≢ eq)
+case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | no ne′ =
+  ⊥-elim (collapse!⇒ (starFree h) c A≢ eq)
+case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | no ne | yes eq′ =
+  ⊥-elim (collapse!⇒ (starFreeR h) c′ C≢ eq′)
+case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
+    | no ne | no ne′ =
+  ℰ-step2 d n ★⊑★ w
+    (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
+      vl ne)
+    (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
+      vr ne′)
+    (λ {s} s≤ → ℰ-bind₂ d s (⇒⊑⇒ ★⊑★ ★⊑★) ★⊑★ w
+      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄)))
+      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄)))
+      (ih d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC (preB refl) vl vr
+        (t , 𝒱-down d s≤ p w (goodS h) a))
+      (λ e k≤ ql qr r →
+        ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
+          (injPair⇒ d _ _ r)))
+
+case∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
+    ⦃ G∼★ : ν ⊢ `∀ ★ ∼★ ⦄ (c : ν ⊢ A ∼ `∀ ★) ⦃ Ans : NonStar A ⦄
+    ⦃ H∼★ : ν′ ⊢ `∀ ★ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ `∀ ★)
+    ⦃ Cns : NonStar C′ ⦄
+  → CastCase c c′ → CastCaseL c
+  → CastCase (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+case∀ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L d n p ★⊑★ w h pC pA
+    vl vr hyp
+    with to-ground ∀★ c | to-ground ∀★ c′
+case∀ ⦃ G∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ⦃ H∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ih L
+    d n p ★⊑★ w {δ} h pC pA {Vl} {Vr} vl vr (t , a) | same | same =
+  ℰ-value d n ★⊑★ w (vl 《 inj 》) (vr 《 inj 》)
+    (★-at d n w (injPair∀ d n w
+      (subst (λ q → 𝒱 d n q w (srcI h) Vl Vr)
+        (⊑-unique p (∀⊑∀ ★⊑★)) a)))
+case∀ ⦃ G∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ ih L
+    d n p ★⊑★ w h pC pA vl vr hyp | same | other C≢ =
+  ⊥-elim (C≢ (above∀ p (nonStar≢★ a′)))
+case∀ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★))
+    ⦃ Cns = a′ ⦄ ih L d n p ★⊑★ w h pC pA vl vr hyp | other A≢ | same =
+  row∀ ⦃ G∼★ = ∀∼★ ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = ∀∼★ ⦄ ⦃ Hns = a′ ⦄ A≢ L
+    d n p ★⊑★ w h pC pA vl vr hyp
+case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    with substᵗ (δl δ) A ≟Ty `∀ ★ | substᵗ (σR h) C′ ≟Ty `∀ ★
+case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | yes eq′ =
+  ⊥-elim (collapse!∀ (starFree h) c A≢ eq)
+case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | yes eq | no ne′ =
+  ⊥-elim (collapse!∀ (starFree h) c A≢ eq)
+case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr hyp | other A≢ | other C≢
+    | no ne | yes eq′ =
+  ⊥-elim (collapse!∀ (starFreeR h) c′ C≢ eq′)
+case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ c′ ih L
+    d n p ★⊑★ w {δ} h pC pA vl vr (t , a) | other A≢ | other C≢
+    | no ne | no ne′ =
+  ℰ-step2 d n ★⊑★ w
+    (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
+      vl ne)
+    (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
+      vr ne′)
+    (λ {s} s≤ → ℰ-bind₂ d s (∀⊑∀ ★⊑★) ★⊑★ w
+      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄)))
+      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄)))
+      (ih d s p (∀⊑∀ ★⊑★) w h pC (preB refl) vl vr
+        (t , 𝒱-down d s≤ p w (goodS h) a))
+      (λ e k≤ ql qr r →
+        ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
+          (injPair∀ d _ _ r)))
+
+-- the row: by the grounds, which are related (`groundAgree`)
+case!! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A G : Ty Δ}
+    {C′ G′ : Ty Δ′} ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : ν ⊢ G ∼★ ⦄
+    (c : ν ⊢ A ∼ G) ⦃ Ans : NonStar A ⦄ (Hᵍ : Ground G′)
+    ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
+  → CastCase c c′ → CastCaseL c
+  → CastCase (_! ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ c ⦃ Ans = Ans ⦄)
+      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+case!! ⦃ Gᵍ = g ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ g′ ⦃ H∼★ = s′ ⦄ c′
+    ⦃ Cns = a′ ⦄ ih L d n p r w h pC pA vl vr hyp
+    with gpair g g′
+           (groundAgree p (nonStar≢★ a′) c (ground≢★ g) c′ (ground≢★ g′))
+case!! ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ (＇ Y)
+    ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L d n p r w h pC pA vl vr hyp
+    | pv x =
+  caseV ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄
+    d n p r w h pC pA vl vr hyp
+case!! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ (‵ ι)
+    ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L d n p r w h pC pA vl vr hyp
+    | pι =
+  caseι ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih
+    d n p r w h pC pA vl vr hyp
+case!! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ★⇒★
+    ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L d n p r w h pC pA vl vr hyp
+    | p⇒ =
+  case⇒ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L
+    d n p r w h pC pA vl vr hyp
+case!! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ∀★
+    ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L d n p r w h pC pA vl vr hyp
+    | p∀ =
+  case∀ ⦃ G∼★ = s ⦄ c ⦃ Ans = a ⦄ ⦃ H∼★ = s′ ⦄ c′ ⦃ Cns = a′ ⦄ ih L
+    d n p r w h pC pA vl vr hyp

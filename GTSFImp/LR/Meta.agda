@@ -42,8 +42,8 @@ precision-in-imprecision : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty Δ} {B : 
 precision-in-imprecision = P-P.forget
 
 private
-  closed-env : ∀ (μ : I.ImpEnv 0) → ∀ X → μ X ≡ impEnvᶜ [] X
-  closed-env μ ()
+  closed-env : ∀ (μ : I.ImpEnv 0) → P-P.EnvOf μ []
+  closed-env μ = P-P.envOf (λ ()) (λ ())
 
   closed-ty : (B : Ty 0) → B ≡ renameᵗ (P-P.embed []) B
   closed-ty B = sym (trans (renameᵗ-cong B (λ ())) (renameᵗ-id B))

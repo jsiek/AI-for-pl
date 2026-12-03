@@ -45,7 +45,7 @@ open import proof.LR.ConvLemma using (PreB; preB; pre≡; PreB-↑; _↑ˢ_;
 open import proof.LR.IdentityCast using (fromℰ)
 open import proof.LR.CastSubst using (≅ᶜ-⟨⟩; rns; ren-after)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR;
-  νL; νR; good; renSE; flipHyp; CastHyp-↑)
+  νL; νR; good; renSE; flipHyp; CastHyp-↑; srcI)
 
 ------------------------------------------------------------------------
 -- Plumbing
@@ -129,13 +129,15 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ ihc ihd dr n (⇒⊑⇒ p₁ p₂) (
       (sym (cong (_· Wr) (castRen (ρS e) (sR h) (c′ ↦ d′) Vr′)))
       (fromℰ dr le r₂ w′
         (ℰ-both dr n′ r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
-          ℰ-bind₂ᵀ dr s p₂ r₂ w′ (just (cast dL)) (just (cast dR)) tApp
+          ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′} (just (cast dL))
+            (just (cast dR)) tApp
             (app-core dr s p₁ p₂ w′ vl′ vr′ nothing nothing tU
               (inner s<) (funAt s<)
               (λ e″ k≤ ql qr r → ℰ-value dr _ p₂ _ ql qr r))
             (Kd s))))
     where
     δ′ = δ ↑ᴵ e
+    δ′s = srcI h ↑ᴵ e
     h′ = CastHyp-↑ h e
     Vl′ = renameᵗᵐ (ρL e) Vl
     Vr′ = renameᵗᵐ (ρS e) Vr
@@ -164,18 +166,18 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ ihc ihd dr n (⇒⊑⇒ p₁ p₂) (
     tApp = typedᴿ (substᵗ (σR h′) D) (pre≡ pCcod)
       (⊢· (pre-typed pC′ tF) (⊢⟨⟩ (pre-typed pAdom tW) cR))
 
-    inner : ∀ {s} → s < n′ → ℰ dr s p₁ w′ δ′ (Wl ⟨ cL ⟩) (Wr ⟨ cR ⟩)
+    inner : ∀ {s} → s < n′ → ℰ dr s p₁ w′ δ′s (Wl ⟨ cL ⟩) (Wr ⟨ cR ⟩)
     inner {s} s< =
       ihc dr s r₁ p₁ w′ (flipHyp h′) pAdom pCdom wl wr
         (tW , 𝒱-down dr (<⇒≤ s<) r₁ w′ (good h′)
                 (𝒱≤-cast dr le ≤′-refl r₁ w′ a))
 
-    funAt : ∀ {s} → s < n′ → funRel dr s p₁ p₂ w′ δ′ Vl′ Vr′
+    funAt : ∀ {s} → s < n′ → funRel dr s p₁ p₂ w′ δ′s Vl′ Vr′
     funAt s< = funRel-down dr (≤-trans (<⇒≤ s<) (≤′⇒≤ le)) p₁ p₂ w′
       (funRel-mono dr n p₁ p₂ e f′)
 
     Kd : ∀ s {w″} (e″ : w″ ⊒ w′) {k} → k ≤ s → ∀ {Ql Qr}
-      → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′ ↑ᴵ e″) Ql Qr
+      → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′s ↑ᴵ e″) Ql Qr
       → Typedᴿ w″ (substᵗ (δr (δ′ ↑ᴵ e″)) D) Qr
       → ℰ dr k r₂ w″ (δ′ ↑ᴵ e″) (Ql ⟨ renameᵐᶜ (ρL e″) dL ⟩)
           (Qr ⟨ renameᵐᶜ (ρS e″) dR ⟩)

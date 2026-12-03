@@ -266,12 +266,14 @@ only★ bot⊑★ (∈-all ())
 ↔-fun (↔-pair x) (↔-pair y) = cong suc (↔-fun x y)
 ↔-fun (↔-only x) (↔-only y) = ↔-fun x y
 ↔-fun (↔-dead x) (↔-dead y) = ↔-fun x y
+↔-fun (↔-gonly x) (↔-gonly y) = cong suc (↔-fun x y)
 
 ↔-inj : ∀ {Φ : Corr Δ Δ′} {X X′ Y} → Φ ∋ X ↔ Y → Φ ∋ X′ ↔ Y → X ≡ X′
 ↔-inj ↔-here ↔-here = refl
 ↔-inj (↔-pair x) (↔-pair y) = cong suc (↔-inj x y)
 ↔-inj (↔-only x) (↔-only y) = cong suc (↔-inj x y)
 ↔-inj (↔-dead x) (↔-dead y) = cong suc (↔-inj x y)
+↔-inj (↔-gonly x) (↔-gonly y) = cong suc (↔-inj x y)
 
 -- a paired variable occurs on the left exactly when its partner occurs
 -- on the right

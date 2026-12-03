@@ -40,6 +40,7 @@ open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Data.Vec using (Vec)
 import Data.Vec as Vec
+import Data.List as L
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (yes; no)
@@ -1367,7 +1368,7 @@ SubI-singleO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T}
   → δ ≈ᴵ envI env envR
   → SubI (singleOˢ q) d (onlyBound d n′) w
       (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le (desc q env envR))) δ)
+        (sem (onlyLeaf d le L.[] (desc q env envR))) δ)
       δ
 sl≡ (SubI-singleO d le {T = T} q env envR hδ) Fin.zero =
   substᵗ-cong T (λ X → sym (δl≡ hδ X))
@@ -1413,7 +1414,7 @@ spair (SubI-singleO d le q env envR hδ) (↔-only x) e {k} lt =
   → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < onlyBound d n′ → ∀ {Vl Vr}
   → 𝒱 d k p w′
       (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le (desc q env envR))) δ ↑ᴵ e) Vl Vr
+        (sem (onlyLeaf d le L.[] (desc q env envR))) δ ↑ᴵ e) Vl Vr
     ⇔ 𝒱 d k r w′ (δ ↑ᴵ e) Vl Vr
 𝒱-tyappO d le {B = B} q p r env envR {δ} hδ e {k} pos lt {Vl} {Vr} =
   ⇔-trans

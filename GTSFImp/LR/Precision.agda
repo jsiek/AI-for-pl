@@ -34,6 +34,11 @@ data Corr : TyCtx → TyCtx → Set where
   pair : ∀ {Δ Δ′} → Corr Δ Δ′ → Corr (sucℕ Δ) (sucℕ Δ′)
   only : ∀ {Δ Δ′} → Corr Δ Δ′ → Corr (sucℕ Δ) Δ′
   dead : ∀ {Δ Δ′} → Corr Δ Δ′ → Corr (sucℕ Δ) Δ′
+  -- X left-only against a right variable that nothing pairs: the
+  -- source of the cast lemma's case 7, where Y is bound by the right's
+  -- `gen` (notes/logrel-dgg.md, "The cast lemma over two
+  -- correspondences"); no precision rule binds it
+  gonly : ∀ {Δ Δ′} → Corr Δ Δ′ → Corr (sucℕ Δ) (sucℕ Δ′)
 
 infix 4 _∋_↔_ _∋_only
 
@@ -46,6 +51,8 @@ data _∋_↔_ : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → TyVar Δ′ �
     → Φ ∋ X ↔ Y → only Φ ∋ suc X ↔ Y
   ↔-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y}
     → Φ ∋ X ↔ Y → dead Φ ∋ suc X ↔ Y
+  ↔-gonly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y}
+    → Φ ∋ X ↔ Y → gonly Φ ∋ suc X ↔ suc Y
 
 -- X is left-only
 data _∋_only : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
@@ -56,6 +63,23 @@ data _∋_only : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
     → Φ ∋ X only → only Φ ∋ suc X only
   only-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
     → Φ ∋ X only → dead Φ ∋ suc X only
+  only-gonly-here : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → gonly Φ ∋ zero only
+  only-gonly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
+    → Φ ∋ X only → gonly Φ ∋ suc X only
+
+infix 4 _∋_orphan
+
+-- Y is paired with nothing (bound by `gonly`)
+data _∋_orphan : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ′ → Set where
+  orph-here : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → gonly Φ ∋ zero orphan
+  orph-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {Y}
+    → Φ ∋ Y orphan → pair Φ ∋ suc Y orphan
+  orph-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {Y}
+    → Φ ∋ Y orphan → only Φ ∋ Y orphan
+  orph-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {Y}
+    → Φ ∋ Y orphan → dead Φ ∋ Y orphan
+  orph-gonly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {Y}
+    → Φ ∋ Y orphan → gonly Φ ∋ suc Y orphan
 
 -- the embedding of the right context into the left one
 embedᶜ : ∀ {Δ Δ′} → Corr Δ Δ′ → Δ′ ↪ᵗ Δ
@@ -63,6 +87,7 @@ embedᶜ [] = empty
 embedᶜ (pair Φ) = keep (embedᶜ Φ)
 embedᶜ (only Φ) = skip (embedᶜ Φ)
 embedᶜ (dead Φ) = skip (embedᶜ Φ)
+embedᶜ (gonly Φ) = keep (embedᶜ Φ)
 
 -- the single-context environment that Φ refines
 impEnvᶜ : ∀ {Δ Δ′} → Corr Δ Δ′ → ImpEnv Δ
@@ -72,6 +97,8 @@ impEnvᶜ (only Φ) zero = X⊑★
 impEnvᶜ (only Φ) (suc X) = impEnvᶜ Φ X
 impEnvᶜ (dead Φ) zero = X⊑X
 impEnvᶜ (dead Φ) (suc X) = impEnvᶜ Φ X
+impEnvᶜ (gonly Φ) zero = X⊑★
+impEnvᶜ (gonly Φ) (suc X) = impEnvᶜ Φ X
 
 ------------------------------------------------------------------------
 -- Two-context type precision

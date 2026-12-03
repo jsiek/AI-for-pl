@@ -10,31 +10,27 @@ module proof.LR.Case7Probe where
 --     right's `gen` allocates α′ := ℕ and passes `($3 ↓ seal α′ ℕ) ⟨α′!⟩`
 --     to `ƛ y` (`rightArg`), while the left's function receives
 --     `$3 ↓ seal β ℕ` from its own `Λ` (`leftArg`).
---   * Obstruction 1 (`no-body-source`): the induction hypothesis for
---     the body casts asks for one correspondence for the body's source
---     (`X→X ⊑ ★→★`, X left-only) and target (`X→X ⊑ Y→Y`, X paired);
---     none exists, so `CastCase` at the body casts is vacuous.
---   * Obstruction 2, Gap D2 (`noLeaf`, `noExample`): in `≺`, at every
---     positive stage, no leaf of the left-only clause relates a
---     constant to a right value injected at a store variable.  So the
---     hypothesis's clause never applies to the example's argument pair
---     `($3 , ($3 ↓ seal α′ ℕ) ⟨α′!⟩)`.
---   * The proposed change, on the example: two correspondences
---     `Φs ≼ Φt` (`≼gen` for a variable that the right's `gen` binds),
---     the cast lemma stated over them (`≼-refl` gives the current
---     statement), and a right tag wrapper `tagΩ` for the source leaf,
---     which relates the example's pair (`leafS-ex`).
+--   * The body's induction hypothesis: its source `X→X ⊑ ★→★` needs X
+--     left-only, its target `X→X ⊑ Y→Y` X paired.  The cast lemma is
+--     stated over a source and a target correspondence on the same
+--     contexts; the source is `gonly []` (X left-only, Y paired with
+--     nothing), the target `pair []` (`bodyP`, `bodyR`).
+--   * Gap D2, closed by the right wrappers (`LR.Desc`, `Wrap`): the
+--     hypothesis's left-only clause, read at the goal's descriptor
+--     behind a right tag and seal at α′ (`cH`), relates the example's
+--     argument pair `($3 , ($3 ↓ seal α′ ℕ) ⟨α′!⟩)` (`leafH-ex`).
+--     Before the wrappers no left-only leaf related it.
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero)
-open import Data.List using ([]; _∷_)
+open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_; _≤′_; ≤′-refl; ≤′-step; _≤?_)
   renaming (zero to zeroℕ; suc to sucℕ)
 open import Data.Nat.Properties using (≤⇒≤′)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ)
 import Data.Vec as Vec
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -56,6 +52,8 @@ open import LR.World
 open import LR.Steps using (more; none)
 open import LR.Relation
 open import proof.LR.WorldProps using (⊒-refl)
+open import proof.LR.Monotone using (peelW-R; peelSL-W→; peelSL-W←)
+open import proof.LR.SubstLemma using (_⇔_; iff)
 open import proof.LR.Case6Probe using (app-stuck)
 
 ------------------------------------------------------------------------
@@ -163,166 +161,22 @@ r = ∀⊑∀ r₁
   r₁ : pair [] ⊢ XX ⊑ XX
   r₁ = ⇒⊑⇒ (X⊑Y ↔-here) (X⊑Y ↔-here)
 
--- The body casts are `id ↦ id : X→X ∼ X→X` (left, X bound by the left's
--- `∀`) and `body′ : ★→★ ∼ Y→Y` (right, Y bound by `gen`).  An
--- induction hypothesis `CastCase (id ↦ id) body′` asks for one
--- correspondence Ψ : Corr 1 1 with both `Ψ ⊢ X→X ⊑ ★→★` and
--- `Ψ ⊢ X→X ⊑ Y→Y`.  The first needs X left-only, the second X paired:
--- no Ψ derives the source, so the hypothesis is vacuous.
-no-body-source : ∀ (Ψ : Corr 1 1) → Ψ ⊢ XX ⊑ ★ ⇒ ★ → ⊥
-no-body-source (pair []) (⇒⊑⇒ (X⊑★ ()) q)
-no-body-source (only ())
-no-body-source (dead ())
-
-------------------------------------------------------------------------
--- Gap D2: no left-only clause reads the pair the right's run creates
-------------------------------------------------------------------------
-
--- a right cast that injects at a store variable
-data VarInj {Θ} {μ : Env∼ Θ} {A : Ty Θ} : μ ⊢ A ∼ ★ → Set where
-  varInj : ∀ {Y} ⦃ g : μ ⊢ ＇ Y ∼★ ⦄ {c : μ ⊢ A ∼ ＇ Y}
-      ⦃ Ans : NonStar A ⦄
-    → VarInj (_! ⦃ ＇ Y ⦄ ⦃ g ⦄ c ⦃ Ans ⦄)
-
--- an instantiation of a constant takes no step and is not a value
-stuck≺ : ∀ {n} (w : World) {VR : VRel (sucℕ n) w} {κ}
-    {B : Ty (sucℕ (ΔL w))} {T : Ty (ΔL w)} {Mr}
-  → ℰᵍ ≺ (sucℕ n) w VR ($ κ ⦂∀ B [ T ]) Mr → ⊥
-stuck≺ w (inj₁ (_ , _ , _ , more s _)) = app-stuck s
-stuck≺ w (inj₂ (inj₁ (zeroℕ , _ , _ , _ , ())))
-stuck≺ w (inj₂ (inj₁ (sucℕ k , _ , _ , _ , more s _))) = app-stuck s
-stuck≺ w (inj₂ (inj₂ (zeroℕ , _ , _ , _ , _ , _ , _ , _ , _ ,
-    _ , none , _ , () , _ , _)))
-stuck≺ w (inj₂ (inj₂ (sucℕ k , _ , _ , _ , _ , _ , _ , _ , _ ,
-    _ , more s _ , _ , _ , _ , _))) = app-stuck s
-
-entry-$ : ∀ d n w (e : Entry (ΔL w) (ΔR w)) {κ} {V : Term (storeR w)}
-  → entry d n w e ($ κ) V → ⊥
-entry-$ d n w (seals X Xs Ys c) ()
-
--- a left-only descriptor at every world
-starD : ∀ {ΘL ΘR} → SDesc ΘL ΘR
-starD = sdesc [] [] (desc (★⊑★ {Φ = []}) []ᵛ []ᵛ)
-
-starD-ok : ∀ {ΘL ΘR} → OnlyS (starD {ΘL} {ΘR})
-starD-ok = (λ ()) , refl
-
--- at a positive stage in `≺`, no derivation into `★` relates a constant
--- to a right injection at a store variable
-noCore : ∀ m {Δ Δ′} {Φ : Corr Δ Δ′} {A} (q : Φ ⊢ A ⊑ ★) (w : World)
-    (env : Vec (Entry (ΔL w) (ΔR w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
-    {κ} {W : Term (storeR w)} {μ} {A₀} {c : μ ⊢ A₀ ∼ ★}
-  → VarInj c → 𝒱 ≺ (sucℕ m) q w (envI env envR) ($ κ) (W ⟨ c ⟩) → ⊥
-noCore m ★⊑★ w env envR varInj ()
-noCore m ι⊑★ w env envR varInj (() , _)
-noCore m (X⊑★ {X = X} x) w env envR varInj h =
-  entry-$ ≺ (sucℕ m) w (lookup env X) h
-noCore m (⇒⊑★ q₁ q₂) w env envR varInj (() , _)
-noCore m (∀⊑ Anv z q₁) w env envR varInj (i , h) =
-  stuck≺ w {VR = λ {n₀} le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ rf) q₁ w″
-      (extOnlyI (leftTyS sD) (sem (onlyLeafS ≺ rf sD))
-        (envI env envR ↑ᴵ ⊒-refl w) ↑ᴵ e′)}
-    (h (⊒-refl w) rf sD starD-ok)
-  where
-  rf : sucℕ m ≤′ sucℕ m
-  rf = ≤′-refl
-  sD : SDesc (ΔL w) (ΔR w)
-  sD = starD
-noCore m ∀★⊑★ w env envR varInj (() , _)
-noCore m (∀⊑★ ns q₁) w env envR varInj (() , _)
-noCore m bot⊑★ w env envR varInj ()
-
-𝒱<-at : ∀ d {m n} (lt : sucℕ m ≤′ n) {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    (q : Φ ⊢ A ⊑ A′) w δ {V V′}
-  → 𝒱< d lt q w δ V V′ → 𝒱 d m q w δ V V′
-𝒱<-at d ≤′-refl q w δ h = h
-𝒱<-at d (≤′-step lt) q w δ h = 𝒱<-at d lt q w δ h
-
-noBelow : ∀ {n′ N} (le : n′ ≤′ N) {ΘL ΘR} (c : Desc ΘL ΘR) → CoreStar c
-  → ∀ m w (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w)
-    {κ} {W : Term (storeR w)} {μ} {A₀} {c′ : μ ⊢ A₀ ∼ ★}
-  → VarInj c′ → leafBelow ≺ le c (sucℕ m) w τL τR ($ κ) (W ⟨ c′ ⟩) → ⊥
-noBelow {n′} le (desc q env envR) refl m w τL τR vi h
-    with sucℕ (sucℕ m) ≤? n′
-noBelow {n′} le (desc q env envR) refl m w τL τR vi h | yes lt =
-  noCore m q w (renameEntries τL τR env)
-    (Vec.map (renameᵗ (toRenameᵗ τR)) envR) vi
-    (𝒱<-at ≺ (≤′-trans (≤⇒≤′ lt) le) q w _ h)
-noBelow {n′} le (desc q env envR) refl m w τL τR vi () | no _
-
--- Gap D2, checked: at a positive stage in `≺`, no leaf of the
--- left-only clause relates a constant to a right value injected at a
--- store variable
-noLeaf : ∀ {n′ N} (le : n′ ≤′ N) {ΘL ΘR} (c : SDesc ΘL ΘR) → OnlyS c
-  → ∀ m w (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w)
-    {κ} {W : Term (storeR w)} {μ} {A₀} {c′ : μ ⊢ A₀ ∼ ★}
-  → VarInj c′ → onlyLeafS ≺ le c (sucℕ m) w τL τR ($ κ) (W ⟨ c′ ⟩) → ⊥
-noLeaf le (sdesc [] Ys c) (wf , cs) m w τL τR vi h =
-  noBelow le c cs m w τL τR vi h
-noLeaf le (sdesc (X ∷ Xs) Ys c) ok m w τL τR vi ()
-
--- the example's pair is of that form: the right's argument
--- `($3 ↓ seal α′ ℕ) ⟨ α′! ⟩` (`rightArg`) is an injection at α′
-dom-inj : VarInj dom
-dom-inj = varInj
-
-------------------------------------------------------------------------
--- The proposed change, on the example
-------------------------------------------------------------------------
-
--- (1) Two correspondences: the source's, where the variables that the
--- right's `gen`s bind are left-only, and the target's, where they are
--- paired.  `Φs ≼ Φt`, with the embedding of the source's right context
--- into the target's.
-data _≼_ : ∀ {Δ Δs Δt} → Corr Δ Δs → Corr Δ Δt → Set where
-  ≼[] : [] ≼ []
-  ≼pair : ∀ {Δ Δs Δt} {Φs : Corr Δ Δs} {Φt : Corr Δ Δt}
-    → Φs ≼ Φt → pair Φs ≼ pair Φt
-  ≼only : ∀ {Δ Δs Δt} {Φs : Corr Δ Δs} {Φt : Corr Δ Δt}
-    → Φs ≼ Φt → only Φs ≼ only Φt
-  ≼dead : ∀ {Δ Δs Δt} {Φs : Corr Δ Δs} {Φt : Corr Δ Δt}
-    → Φs ≼ Φt → dead Φs ≼ dead Φt
-  -- X bound by the left's `∀ᶜ`, Y by the right's `gen`
-  ≼gen : ∀ {Δ Δs Δt} {Φs : Corr Δ Δs} {Φt : Corr Δ Δt}
-    → Φs ≼ Φt → only Φs ≼ pair Φt
-
-ρ≼ : ∀ {Δ Δs Δt} {Φs : Corr Δ Δs} {Φt : Corr Δ Δt}
-  → Φs ≼ Φt → Δs ↪ᵗ Δt
-ρ≼ ≼[] = empty
-ρ≼ (≼pair g) = keep (ρ≼ g)
-ρ≼ (≼only g) = ρ≼ g
-ρ≼ (≼dead g) = ρ≼ g
-ρ≼ (≼gen g) = skip (ρ≼ g)
-
--- the current statement is the case Φs = Φt
-≼-refl : ∀ {Δ Δ′} (Φ : Corr Δ Δ′) → Φ ≼ Φ
-≼-refl [] = ≼[]
-≼-refl (pair Φ) = ≼pair (≼-refl Φ)
-≼-refl (only Φ) = ≼only (≼-refl Φ)
-≼-refl (dead Φ) = ≼dead (≼-refl Φ)
-
--- the example's body: the source at `only []`, the target at `pair []`,
--- and the right cast's source `★→★` (in the target's context) is the
--- source derivation's right type moved along ρ≼
-bodyG : only [] ≼ pair []
-bodyG = ≼gen ≼[]
-
-bodyP : only [] ⊢ XX ⊑ ★ ⇒ ★
-bodyP = ⇒⊑⇒ (X⊑★ only-here) (X⊑★ only-here)
+-- (1) The body's induction hypothesis.  The body casts are
+-- `id ↦ id : X→X ∼ X→X` (left, X bound by the left's `∀`) and
+-- `body′ : ★→★ ∼ Y→Y` (right, Y bound by `gen`).  The cast lemma is
+-- stated over a source and a target correspondence on the same
+-- contexts (`proof.LR.CastLemma`, `CastCase`): the source `gonly []` (X
+-- left-only, Y bound by nothing), the target `pair []`.  With one
+-- correspondence for both, no Ψ derived the source (X left-only and
+-- paired at once).
+bodyP : gonly [] ⊢ XX ⊑ ★ ⇒ ★
+bodyP = ⇒⊑⇒ (X⊑★ only-gonly-here) (X⊑★ only-gonly-here)
 
 bodyR : pair [] ⊢ XX ⊑ XX
 bodyR = ⇒⊑⇒ (X⊑Y ↔-here) (X⊑Y ↔-here)
 
-bodySrc : ⇑ᵗ (★ ⇒ ★) ≡ renameᵗ (toRenameᵗ (ρ≼ bodyG)) (★ ⇒ ★ {0})
-bodySrc = refl
-
--- (2) The source interpretation's leaf at a gen-bound variable is the
--- target's leaf under a right tag at the variable's store variable
--- (Gap D2's wrapper, as a relation).
-tagΩ : ∀ {ΘL ΘR} → TyVar ΘR → RelΩ ΘL ΘR → RelΩ ΘL ΘR
-tagΩ Y R k w τL τR V (W ⟨ c ⟩) =
-  IsInjVarᴿ (ιʷ w) (renameVar τR Y) c × R k w τL τR V W
-tagΩ Y R k w τL τR V V′ = ⊥
+-- (2) Gap D2: the hypothesis's clause is read at the goal's
+-- descriptor behind the right's tag and seal at α′.
 
 -- the example after the right's allocation: right store [α′ := ℕ]
 w₁ : World
@@ -332,9 +186,12 @@ w₁ = mkWorld 0 1 (λ ()) 1 pid (applyStore (bind ℕᵗ) store-empty)
 ιD : Desc 0 1
 ιD = desc (ι⊑ι {Φ = []} {ι = `ℕ}) []ᵛ []ᵛ
 
--- the target's leaf for X (paired with α′): sealed by α′ on the right
-leafT : ∀ {n′ N} → n′ ≤′ N → RelΩ 0 1
-leafT le = leafBelowS ≺ le (sdesc [] (zero ∷ []) ιD)
+-- the hypothesis's descriptor
+cH : SDesc 0 1
+cH = sdesc [] (rtag zero ∷ rseal zero ∷ []) ιD
+
+cH-ok : OnlyS cH
+cH-ok = ((λ ()) , (λ ())) , tt
 
 𝒱<-in : ∀ d {m n} (lt : sucℕ m ≤′ n) {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
     (q : Φ ⊢ A ⊑ A′) w δ {V V′}
@@ -342,21 +199,52 @@ leafT le = leafBelowS ≺ le (sdesc [] (zero ∷ []) ιD)
 𝒱<-in d ≤′-refl q w δ h = h
 𝒱<-in d (≤′-step lt) q w δ h = 𝒱<-in d lt q w δ h
 
--- the source's leaf relates the example's argument pair, at every
--- stage below the clause's
-leafS-ex : ∀ {n′ N} (le : n′ ≤′ N) m → sucℕ m ≤ n′
-  → tagΩ zero (leafT le) m w₁ empty id↪ᵗ
+-- in `≺`, the hypothesis's leaf relates the example's argument pair,
+-- at every stage below the clause's
+leafH-ex : ∀ {n′ N} (le : n′ ≤′ N) m → sucℕ m ≤ n′
+  → onlyLeafS ≺ le cH m w₁ empty id↪ᵗ
       ($ (κℕ 3)) (($ (κℕ 3) ↓ seal zero ℕᵗ) ⟨ dom ⟩)
-leafS-ex {n′} le m lt with sucℕ m ≤? n′
-leafS-ex {n′} le m lt | yes lt′ =
+leafH-ex {n′} le m lt with sucℕ m ≤? n′
+leafH-ex {n′} le m lt | yes lt′ =
   refl , (refl , refl) ,
     𝒱<-in ≺ (≤′-trans (≤⇒≤′ lt′) le) ι⊑ι w₁ _ (κℕ 3 , refl , refl)
-leafS-ex {n′} le m lt | no ¬lt = ⊥-elim (¬lt lt)
+leafH-ex {n′} le m lt | no ¬lt = ⊥-elim (¬lt lt)
 
--- while the hypothesis's clause, at any descriptor, does not relate
--- that pair at any positive stage
-noExample : ∀ {n′ N} (le : n′ ≤′ N) (c : SDesc 0 1) → OnlyS c → ∀ m
-  → onlyLeafS ≺ le c (sucℕ m) w₁ empty id↪ᵗ
-      ($ (κℕ 3)) (($ (κℕ 3) ↓ seal zero ℕᵗ) ⟨ dom ⟩)
-  → ⊥
-noExample le c ok m = noLeaf le c ok m w₁ empty id↪ᵗ dom-inj
+-- (3) The source leaf of the planned statement at a gen-bound variable:
+-- the target's leaf behind a right tag at α′, one stage down in `≻`
+-- (R1; the right's counted `tag-untag` pays for it).
+tagLeaf : Dir → ∀ {ΘL ΘR} → TyVar ΘR → RelΩ ΘL ΘR → RelΩ ΘL ΘR
+tagLeaf ≺ α R k w τL τR V =
+  peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
+tagLeaf ≻ α R zeroℕ w τL τR V V′ = ⊤
+tagLeaf ≻ α R (sucℕ k) w τL τR V =
+  peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
+
+-- the hypothesis's clause leaf at the goal's descriptor behind the tag
+-- and seal at α′ is that source leaf around the target's pair leaf, at
+-- positive stages, in both directions (D-1 makes the `≻` stages agree)
+clauseIsTag : ∀ d {n′ N} (le : n′ ≤′ N) {ΘL ΘR} (Xs : List (TyVar ΘL))
+    (α : TyVar ΘR) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) k w τL τR
+    {V V′}
+  → onlyLeafS d le (sdesc Xs (rtag α ∷ rseal α ∷ Ys) c) (sucℕ k) w τL τR
+      V V′
+    ⇔ tagLeaf d α (leafBelowS d le (sdesc Xs (rseal α ∷ Ys) c)) (sucℕ k)
+        w τL τR V V′
+clauseIsTag ≺ le Xs α Ys c k w τL τR =
+  iff (λ r → peelW-R (ιʷ w) (renameVar τR α)
+               (peelSL-W→ (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′ r))
+      (λ r → peelSL-W← (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′
+               (peelW-R (ιʷ w) (renameVar τR α) r))
+  where
+  c′ = renameDesc τL τR c
+  Xs′ = map (renameVar τL) Xs
+  R₀ = repR (map (renameWrap τR) (rseal α ∷ Ys)) c′
+clauseIsTag ≻ le Xs α Ys c k w τL τR =
+  iff (λ r → peelW-R (ιʷ w) (renameVar τR α)
+               (peelSL-W→ (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′ r))
+      (λ r → peelSL-W← (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′
+               (peelW-R (ιʷ w) (renameVar τR α) r))
+  where
+  c′ = renameDesc τL τR c
+  Xs′ = map (renameVar τL) Xs
+  R₀ = repR (map (renameWrap τR) (rseal α ∷ Ys)) c′

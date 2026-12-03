@@ -2285,7 +2285,7 @@ conInst c v refl = β-conceal-∀ v
 ------------------------------------------------------------------------
 
 sealS : ∀ {ΘL ΘR} → TyVar ΘL → TyVar ΘR → SDesc ΘL ΘR → SDesc ΘL ΘR
-sealS β β′ (sdesc Xs Ys c) = sdesc (β ∷ Xs) (β′ ∷ Ys) c
+sealS β β′ (sdesc Xs Ys c) = sdesc (β ∷ Xs) (rseal β′ ∷ Ys) c
 
 sealSL : ∀ {ΘL ΘR} → TyVar ΘL → SDesc ΘL ΘR → SDesc ΘL ΘR
 sealSL β (sdesc Xs Ys c) = sdesc (β ∷ Xs) Ys c
@@ -2343,7 +2343,7 @@ sealedRᴿ-map refl refl f r | W , Y₀ , R₀ , refl , is , q = is , f q
 
 -- peeling a right seal is a sealed right value
 peelSR→ : ∀ {Θ} {ι : Θ ↪ᵗ ΘR} {Y : TyVar ΘR} {Ys} {c : Desc ΘL ΘR} {P V V′}
-  → peelSR ι (Y ∷ Ys) c P V V′
+  → peelSR ι (rseal Y ∷ Ys) c P V V′
   → sealedRᴿ ι Y (repR Ys c) (peelSR ι Ys c P) V V′
 peelSR→ {V′ = V′ ↓ s} r = r
 peelSR→ {V′ = ` x₀} ()
@@ -2359,7 +2359,7 @@ peelSR→ {V′ = blame} ()
 
 peelSR← : ∀ {Θ} {ι : Θ ↪ᵗ ΘR} {Y : TyVar ΘR} {Ys} {c : Desc ΘL ΘR} {P V V′}
   → sealedRᴿ ι Y (repR Ys c) (peelSR ι Ys c P) V V′
-  → peelSR ι (Y ∷ Ys) c P V V′
+  → peelSR ι (rseal Y ∷ Ys) c P V V′
 peelSR← r with sealedRᴿ-inv r
 peelSR← r | W′ , Y′ , R′ , refl , q = r
 
@@ -2414,14 +2414,14 @@ sealedR-peelSL ι (X ∷ Xs) c {V = blame} r
 -- the leaf of a prefixed descriptor: the new seals, then the leaf of the
 -- descriptor
 module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
-    (Xs : List (TyVar ΘL)) (Ys : List (TyVar ΘR)) (c : Desc ΘL ΘR)
+    (Xs : List (TyVar ΘL)) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
     (β : TyVar ΘL) (β′ : TyVar ΘR) (k : ℕ) (w : World)
     (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w) where
 
   private
     c′ = renameDesc τL τR c
     Xs′ = map (renameVar τL) Xs
-    Ys′ = map (renameVar τR) Ys
+    Ys′ = map (renameWrap τR) Ys
 
   sealS→ : ∀ {V V′}
     → leafBelowS d le (sealS β β′ (sdesc Xs Ys c)) k w τL τR V V′
@@ -2429,7 +2429,8 @@ module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
         (sealedRᴿ (ιʷ w) (renameVar τR β′) (repR Ys′ c′)
           (leafBelowS d le (sdesc Xs Ys c) k w τL τR)) V V′
   sealS→ {V = V ↓ s} (is , r) =
-    is , peelSL-sealedR (ιʷ w) Xs′ c′ (peelSL-map Xs′ c′ peelSR→ r)
+    is , peelSL-sealedR (ιʷ w) Xs′ c′
+           (peelSL-map Xs′ c′ (peelSR→ {Ys = Ys′} {c = c′}) r)
   sealS→ {V = ` x₀} ()
   sealS→ {V = ƛ M₀} ()
   sealS→ {V = L₀ · M₀} ()
@@ -2449,11 +2450,12 @@ module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
   sealS← r with sealedL-inv r
   sealS← r | W , refl , q =
     proj₁ r ,
-    peelSL-map Xs′ c′ (peelSR← {ι = ιʷ w}) (sealedR-peelSL (ιʷ w) Xs′ c′ q)
+    peelSL-map Xs′ c′ (peelSR← {ι = ιʷ w} {Ys = Ys′} {c = c′})
+      (sealedR-peelSL (ιʷ w) Xs′ c′ q)
 
 -- a left prefix
 module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
-    (Xs : List (TyVar ΘL)) (Ys : List (TyVar ΘR)) (c : Desc ΘL ΘR)
+    (Xs : List (TyVar ΘL)) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
     (β : TyVar ΘL) (k : ℕ) (w : World)
     (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w) where
 
@@ -2541,13 +2543,13 @@ leafBelowS-ren d le σL σR (sdesc Xs Ys c) k w τL τR {V} {V′} =
   where
   Xs₁ = map (renameVar τL) (map (renameVar σL) Xs)
   Xs₂ = map (renameVar (τL ∘↪ σL)) Xs
-  Ys₁ = map (renameVar τR) (map (renameVar σR) Ys)
-  Ys₂ = map (renameVar (τR ∘↪ σR)) Ys
+  Ys₁ = map (renameWrap τR) (map (renameWrap σR) Ys)
+  Ys₂ = map (renameWrap (τR ∘↪ σR)) Ys
   c₁ = renameDesc τL τR (renameDesc σL σR c)
   eqX = map-renameVar-∘ τL σL Xs
-  eqY = map-renameVar-∘ τR σR Ys
+  eqY = map-renameWrap-∘ τR σR Ys
   eqc = renameDesc-∘ τL σL τR σR c
-  F : List (TyVar (ΔL w)) → List (TyVar (ΔR w)) → Desc (ΔL w) (ΔR w)
+  F : List (TyVar (ΔL w)) → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
     → Set
   F Xs′ Ys′ c′ =
     peelSL Xs′ c′
@@ -3008,7 +3010,7 @@ onlyStage-≤ ≻ k = ≤-refl
 -- descriptor, with bound s, against the target's leaf, with bound n
 module SealNew (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     (s≤n : s ≤ n) {w w₁ : World} (e₁ : w₁ ⊒ w)
-    (Xs : List (TyVar (ΔL w))) (Ys : List (TyVar (ΔR w)))
+    (Xs : List (TyVar (ΔL w))) (Ys : List (Wrap (ΔR w)))
     (c : Desc (ΔL w) (ΔR w)) (β : TyVar (ΔL w₁)) where
 
   private
@@ -3046,7 +3048,7 @@ module SealNew (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
           (repL-rename (ρL e₁) (ρR e₁) Xs c)))
 
   repβ′ : ∀ {w′} (e : w′ ⊒ w₁)
-    → repR (map (renameVar (id↪ᵗ ∘↪ ρR e)) (sealsR c₁))
+    → repR (map (renameWrap (id↪ᵗ ∘↪ ρR e)) (sealsR c₁))
         (renameDesc (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) (core c₁))
       ≡ renameᵗ (toRenameᵗ (ρR e)) (renameᵗ (toRenameᵗ (ρR e₁)) (repR Ys c))
   repβ′ e =
@@ -3087,14 +3089,14 @@ writeUp ≻ le_s le_n e₁ c₀ e k up lt r =
 
 module SealNewP (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     (s≤n : s ≤ n) {w w₁ : World} (e₁ : w₁ ⊒ w)
-    (Xs : List (TyVar (ΔL w))) (Ys : List (TyVar (ΔR w)))
+    (Xs : List (TyVar (ΔL w))) (Ys : List (Wrap (ΔR w)))
     (c : Desc (ΔL w) (ΔR w)) (β : TyVar (ΔL w₁)) where
 
   open SealNew d le_s le_n s≤n e₁ Xs Ys c β
 
   private
     Xs₁ = map (renameVar (ρL e₁)) Xs
-    Ys₁ = map (renameVar (ρR e₁)) Ys
+    Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) c
     c₀ = sdesc Xs Ys c
     Lt = sem (leafBelowS d le_n c₀)
@@ -3107,7 +3109,7 @@ module SealNewP (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     → SealI d s w₁ (m-pair {Φ = pair Φ} {X = zero} ↔-here β′) β
         (extPairI (＇ β) (ιT w₁ (＇ β′))
           (sem (leafBelowS d le_s
-            (sdesc (β ∷ Xs₁) (toRenameᵗ (ιʷ w₁) β′ ∷ Ys₁) c₁)))
+            (sdesc (β ∷ Xs₁) (rseal (toRenameᵗ (ιʷ w₁) β′) ∷ Ys₁) c₁)))
           (δt ↑ᴵ e₁))
         (extPairI (repL Xs c) (ιT w Tr) Lt δt ↑ᴵ e₁) ((Tr •ˢ σt) ↑ˢ e₁)
   sealNewP β′ {Tr} hTr = rev , con
@@ -3123,7 +3125,7 @@ module SealNewP (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     TrS e = renameᵗ (toRenameᵗ (ρS e)) (renameᵗ (toRenameᵗ (ρS e₁)) Tr)
 
     eR : ∀ {w′} (e : w′ ⊒ w₁)
-      → repR (map (renameVar (id↪ᵗ ∘↪ ρR e)) Ys₁)
+      → repR (map (renameWrap (id↪ᵗ ∘↪ ρR e)) Ys₁)
           (renameDesc (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) c₁)
         ≡ renameᵗ (toRenameᵗ (ιʷ w′)) (TrS e)
     eR e =
@@ -3134,7 +3136,7 @@ module SealNewP (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
             (coh-ty e (renameᵗ (toRenameᵗ (ρS e₁)) Tr))))
 
     rev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
-      → leafBelowS d le_s (sdesc (β ∷ Xs₁) (β″ ∷ Ys₁) c₁) k w′
+      → leafBelowS d le_s (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl Vr
       → sealedL (toRenameᵗ (ρL e) β)
           (renameᵗ (toRenameᵗ (ρL e))
@@ -3154,7 +3156,7 @@ module SealNewP (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     con : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k < s → ∀ {Wl Wr}
       → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
           (transportLeaf (ρL e₁) (ρR e₁) Lt)) Wl Wr
-      → leafBelowS d le_s (sdesc (β ∷ Xs₁) (β″ ∷ Ys₁) c₁) k w′
+      → leafBelowS d le_s (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)
           (Wl ↓ seal (toRenameᵗ (ρL e) β)
             (renameᵗ (toRenameᵗ (ρL e))
@@ -3234,20 +3236,23 @@ leafG-up le₁ le₂ c n₁≤n₂ {k} w τL τR r | yes l₁ | no ¬l₂ =
 leafG-up le₁ le₂ c n₁≤n₂ {k} w τL τR () | no ¬l₁ | _
 
 onlyLeaf-up : ∀ d {n₁ a₁ n₂ a₂} (le₁ : n₁ ≤′ a₁) (le₂ : n₂ ≤′ a₂)
-    (c : Desc ΘL ΘR) → n₁ ≤ n₂ → ∀ {k} w τL τR {V V′}
-  → onlyLeaf d le₁ c k w τL τR V V′ → onlyLeaf d le₂ c k w τL τR V V′
-onlyLeaf-up ≺ le₁ le₂ c = leafBelow-up ≺ le₁ le₂ c
-onlyLeaf-up ≻ le₁ le₂ c = leafG-up le₁ le₂ c
+    (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) → n₁ ≤ n₂ → ∀ {k} w τL τR {V V′}
+  → onlyLeaf d le₁ Ys c k w τL τR V V′ → onlyLeaf d le₂ Ys c k w τL τR V V′
+onlyLeaf-up ≺ le₁ le₂ Ys c = leafBelow-up ≺ le₁ le₂ c
+onlyLeaf-up ≻ le₁ le₂ [] c = leafG-up le₁ le₂ c
+onlyLeaf-up ≻ le₁ le₂ (W ∷ Ys) c n₁≤n₂ {zero} w τL τR r = r
+onlyLeaf-up ≻ le₁ le₂ (W ∷ Ys) c n₁≤n₂ {suc k} w τL τR r =
+  leafBelow-up ≻ le₁ le₂ c n₁≤n₂ w τL τR r
 
 -- the target's left-only leaf, read at the stages a conceal needs
 onlyLeaf-write : ∀ d {s n a b} (le_n : n ≤′ b) (le_s : s ≤′ a)
-    (c : Desc ΘL ΘR) → UpB d s n → ∀ {k} → onlyBelow d k s
-  → ∀ w τL τR {V V′}
-  → onlyLeaf d le_n c k w τL τR V V′ → onlyLeaf d le_s c k w τL τR V V′
-onlyLeaf-write ≺ le_n le_s c up {k} lt =
+    (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) → UpB d s n → ∀ {k}
+  → onlyBelow d k s → ∀ w τL τR {V V′}
+  → onlyLeaf d le_n Ys c k w τL τR V V′ → onlyLeaf d le_s Ys c k w τL τR V V′
+onlyLeaf-write ≺ le_n le_s Ys c up {k} lt =
   leafBelow-bound ≺ le_n le_s c {k} lt
-onlyLeaf-write ≻ le_n le_s c up {k} lt w τL τR =
-  leafG-up le_n le_s c up {k} w τL τR
+onlyLeaf-write ≻ le_n le_s Ys c up {k} lt w τL τR =
+  onlyLeaf-up ≻ le_n le_s Ys c up {k} w τL τR
 
 -- a renamed descriptor's left-only leaf
 leafG-ren : ∀ {n′ n} (le : n′ ≤′ n) {ΘL′ ΘR′}
@@ -3261,11 +3266,17 @@ leafG-ren {n′ = n′} le σL σR c k w τL τR | yes k≤ =
 leafG-ren {n′ = n′} le σL σR c k w τL τR | no ¬k≤ = iff (λ r → r) (λ r → r)
 
 onlyLeaf-ren : ∀ d {n′ n} (le : n′ ≤′ n) {ΘL′ ΘR′}
-    (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) (c : Desc ΘL ΘR) k w τL τR {V V′}
-  → onlyLeaf d le (renameDesc σL σR c) k w τL τR V V′
-    ⇔ onlyLeaf d le c k w (τL ∘↪ σL) (τR ∘↪ σR) V V′
-onlyLeaf-ren ≺ le = leafBelow-ren ≺ le
-onlyLeaf-ren ≻ le = leafG-ren le
+    (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) (Ys : List (Wrap ΘR))
+    (c : Desc ΘL ΘR) k w τL τR {V V′}
+  → onlyLeaf d le (map (renameWrap σR) Ys) (renameDesc σL σR c) k w τL τR
+      V V′
+    ⇔ onlyLeaf d le Ys c k w (τL ∘↪ σL) (τR ∘↪ σR) V V′
+onlyLeaf-ren ≺ le σL σR Ys c = leafBelow-ren ≺ le σL σR c
+onlyLeaf-ren ≻ le σL σR [] c = leafG-ren le σL σR c
+onlyLeaf-ren ≻ le σL σR (W ∷ Ys) c zero w τL τR =
+  iff (λ r → r) (λ r → r)
+onlyLeaf-ren ≻ le σL σR (W ∷ Ys) c (suc k) w τL τR =
+  leafBelow-ren ≻ le σL σR c k w τL τR
 
 onlyLeafS-ren : ∀ d {n′ n} (le : n′ ≤′ n) {ΘL′ ΘR′}
     (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) (c : SDesc ΘL ΘR) k w τL τR {V V′}
@@ -3273,37 +3284,46 @@ onlyLeafS-ren : ∀ d {n′ n} (le : n′ ≤′ n) {ΘL′ ΘR′}
     ⇔ onlyLeafS d le c k w (τL ∘↪ σL) (τR ∘↪ σR) V V′
 onlyLeafS-ren d le σL σR (sdesc Xs Ys c) k w τL τR {V} {V′} =
   iff
-    (λ r → subst (λ c′ → F Xs₂ c′) eqc
-             (subst (λ Xs′ → F Xs′ c₁) eqX
-               (peelSL-map Xs₁ c₁
-                 (to (onlyLeaf-ren d le σL σR c k w τL τR)) r)))
+    (λ r → subst (λ c′ → F Xs₂ Ys₂ c′) eqc
+             (subst (λ Ys′ → F Xs₂ Ys′ c₁) eqY
+               (subst (λ Xs′ → F Xs′ Ys₁ c₁) eqX
+                 (peelSL-map Xs₁ c₁
+                   (peelSR-map (ιʷ w) Ys₁ c₁
+                     (to (onlyLeaf-ren d le σL σR Ys c k w τL τR))) r))))
     (λ r → peelSL-map Xs₁ c₁
-             (from (onlyLeaf-ren d le σL σR c k w τL τR))
-             (subst (λ Xs′ → F Xs′ c₁) (sym eqX)
-               (subst (λ c′ → F Xs₂ c′) (sym eqc) r)))
+             (peelSR-map (ιʷ w) Ys₁ c₁
+               (from (onlyLeaf-ren d le σL σR Ys c k w τL τR)))
+             (subst (λ Xs′ → F Xs′ Ys₁ c₁) (sym eqX)
+               (subst (λ Ys′ → F Xs₂ Ys′ c₁) (sym eqY)
+                 (subst (λ c′ → F Xs₂ Ys₂ c′) (sym eqc) r))))
   where
   Xs₁ = map (renameVar τL) (map (renameVar σL) Xs)
   Xs₂ = map (renameVar (τL ∘↪ σL)) Xs
+  Ys₁ = map (renameWrap τR) (map (renameWrap σR) Ys)
+  Ys₂ = map (renameWrap (τR ∘↪ σR)) Ys
   c₁ = renameDesc τL τR (renameDesc σL σR c)
   eqX = map-renameVar-∘ τL σL Xs
+  eqY = map-renameWrap-∘ τR σR Ys
   eqc = renameDesc-∘ τL σL τR σR c
-  F : List (TyVar (ΔL w)) → Desc (ΔL w) (ΔR w) → Set
-  F Xs′ c′ =
-    peelSL Xs′ c′ (onlyLeaf d le c k w (τL ∘↪ σL) (τR ∘↪ σR)) V V′
+  F : List (TyVar (ΔL w)) → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
+    → Set
+  F Xs′ Ys′ c′ =
+    peelSL Xs′ c′
+      (peelSR (ιʷ w) Ys′ c′ (onlyLeaf d le Ys c k w (τL ∘↪ σL) (τR ∘↪ σR)))
+      V V′
 
 -- a map on the core leaf of a sealed descriptor
 onlyS-map : ∀ d {n₁ a₁ n₂ a₂} (le₁ : n₁ ≤′ a₁) (le₂ : n₂ ≤′ a₂)
     (s : SDesc ΘL ΘR) {k w τL τR}
-  → (∀ {V V′} → onlyLeaf d le₁ (core s) k w τL τR V V′
-       → onlyLeaf d le₂ (core s) k w τL τR V V′)
+  → (∀ {V V′} → onlyLeaf d le₁ (sealsR s) (core s) k w τL τR V V′
+       → onlyLeaf d le₂ (sealsR s) (core s) k w τL τR V V′)
   → ∀ {V V′} → onlyLeafS d le₁ s k w τL τR V V′
   → onlyLeafS d le₂ s k w τL τR V V′
-onlyS-map d le₁ le₂ (sdesc Xs Ys c) {τL = τL} {τR} f =
-  peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c) f
+onlyS-map d le₁ le₂ s f = peelS-map s f
 
 -- a left prefix of a left-only leaf
 module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
-    (Xs : List (TyVar ΘL)) (Ys : List (TyVar ΘR)) (c : Desc ΘL ΘR)
+    (Xs : List (TyVar ΘL)) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
     (β : TyVar ΘL) (k : ℕ) (w : World)
     (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w) where
 
@@ -3352,14 +3372,14 @@ module _ {d : Dir} {w : World} {L : Leaf (ΔL w) (ΔR w)}
 -- a left-only binder
 module SealNewO (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     (s≤n : s ≤ n) {w w₁ : World} (e₁ : w₁ ⊒ w)
-    (Xs : List (TyVar (ΔL w))) (Ys : List (TyVar (ΔR w)))
+    (Xs : List (TyVar (ΔL w))) (Ys : List (Wrap (ΔR w)))
     (c : Desc (ΔL w) (ΔR w)) (β : TyVar (ΔL w₁)) where
 
   open SealNew d le_s le_n s≤n e₁ Xs Ys c β using (varβ; repβ)
 
   private
     Xs₁ = map (renameVar (ρL e₁)) Xs
-    Ys₁ = map (renameVar (ρR e₁)) Ys
+    Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) c
     c₀ = sdesc Xs Ys c
     Lt = sem (onlyLeafS d le_n c₀)
@@ -3372,7 +3392,7 @@ module SealNewO (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
         (transportLeaf (ρL e₁) (ρR e₁) Lt)) V V′
   readO {w′} e k r =
     onlyLeafS-down d le_n c₀ (onlyStage-≤ d k) w′ _ _
-      (onlyS-map d le_s le_n c₀ (onlyLeaf-up d le_s le_n c s≤n _ _ _)
+      (onlyS-map d le_s le_n c₀ (onlyLeaf-up d le_s le_n Ys c s≤n _ _ _)
         (to (onlyLeafS-ren d le_s (ρL e₁) (ρR e₁) c₀ k _ _ _) r))
 
   writeO : ∀ {w′} (e : w′ ⊒ w₁) k → UpB d s n → onlyBelow d k s
@@ -3383,8 +3403,8 @@ module SealNewO (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
   writeO e k up lt r =
     from (onlyLeafS-ren d le_s (ρL e₁) (ρR e₁) c₀ k _ _ _)
-      (onlyS-map d le_n le_s c₀ (onlyLeaf-write d le_n le_s c up lt _ _ _)
-        r)
+      (onlyS-map d le_n le_s c₀
+        (onlyLeaf-write d le_n le_s Ys c up lt _ _ _) r)
 
   sealNewO : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {δt : Interp Δ Δ′ (ΔL w) (ΔR w)}
       {σt : Δ′ ⇒ˢ storeR w}
@@ -3614,9 +3634,9 @@ module PairRev (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     ρS₁ = ρS e₁
     β″ = toRenameᵗ (ιʷ w₁) zero
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
-    c″ = sdesc (zero ∷ Xs₁) (β″ ∷ Ys₁) c₁
+    c″ = sdesc (zero ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁
     le_s : s ≤′ suc s
     le_s = ≤′-step ≤′-refl
     s≤N : s ≤ N
@@ -3811,7 +3831,7 @@ module PairRevL (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     ρR₁ = ρR e₁
     ρS₁ = ρS e₁
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₁ = CMode-pair (CMode-↑ ρL₁ ρS₁ m)
@@ -4005,9 +4025,9 @@ module PairCon (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     ρS₁ = ρS e₁
     β″ = toRenameᵗ (ιʷ w₁) zero
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
-    c″ = sdesc (zero ∷ Xs₁) (β″ ∷ Ys₁) c₁
+    c″ = sdesc (zero ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁
     le_s : s ≤′ suc s
     le_s = ≤′-step ≤′-refl
     s≤N : s ≤ N
@@ -4214,7 +4234,7 @@ module PairConL (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     ρR₁ = ρR e₁
     ρS₁ = ρS e₁
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₁ = CMode-pair (CMode-↑ ρL₁ ρS₁ m)
@@ -4459,7 +4479,7 @@ module OnlyRev (d : Dir) (g : ℕ) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A 
     ρR₁ = ρR e₁
     ρS₁ = ρS e₁
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     Lt = sem (onlyLeafS d (leafLe g (≤′-refl {n})) (sdesc Xs Ys c))
     m₁ = CMode-only (CMode-↑ ρL₁ ρS₁ m)
@@ -4534,7 +4554,7 @@ module OnlyRev (d : Dir) (g : ℕ) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A 
           (renameᵗᵐ-id Vr)
           (ℰᵍ-map d s w₁
             (λ le′ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le′ le_s) le′ p w″)
-            (r e₁ le_s c″ (OnlyS-rename ρL₁ ρR₁ c oc)))
+            (r e₁ le_s c″ (OnlyS-rename ρL₁ ρR₁ Ys c oc)))
 
       K₁ : ∀ {w₂} (e₂ : w₂ ⊒ w₁) {k} → k ≤ s → ∀ {Ql Qr}
         → Value Ql → Value Qr → 𝒱 d k p w₂ (δsβ ↑ᴵ e₂) Ql Qr
@@ -4654,7 +4674,7 @@ module OnlyCon (d : Dir) (g : ℕ) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A 
     ρR₁ = ρR e₁
     ρS₁ = ρS e₁
     Xs₁ = map (renameVar ρL₁) Xs
-    Ys₁ = map (renameVar ρR₁) Ys
+    Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     Lt = sem (onlyLeafS d (leafLe g (≤′-refl {n})) (sdesc Xs Ys c))
     m₁ = CMode-only (CMode-↑ ρL₁ ρS₁ m)
@@ -4729,7 +4749,7 @@ module OnlyCon (d : Dir) (g : ℕ) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A 
           (renameᵗᵐ-id Wr)
           (ℰᵍ-map d s w₁
             (λ le′ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le′ le_s) le′ p w″)
-            (r e₁ le_s c″ (OnlyS-rename ρL₁ ρR₁ c oc)))
+            (r e₁ le_s c″ (OnlyS-rename ρL₁ ρR₁ Ys c oc)))
 
       K₁ : ∀ {w₂} (e₂ : w₂ ⊒ w₁) {k} → k ≤ s → ∀ {Ql Qr}
         → Value Ql → Value Qr → 𝒱 d k p w₂ (δtβ ↑ᴵ e₂) Ql Qr
@@ -4825,7 +4845,7 @@ module DeadConv (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     where
     T = repL Xs c
     open Step w T
-    c″ = sdesc (zero ∷ map (renameVar ρL₁) Xs) (map (renameVar ρR₁) Ys)
+    c″ = sdesc (zero ∷ map (renameVar ρL₁) Xs) (map (renameWrap ρR₁) Ys)
       (renameDesc ρL₁ ρR₁ c)
     hTr₁ : rightTyS c″ ≡ ιT w₁ T′
     hTr₁ = trans (repR-rename ρL₁ ρR₁ Ys c) (trans (renameTy-id _) hTr)
@@ -4917,7 +4937,7 @@ module DeadConv (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     where
     T = repL Xs c
     open Step w T
-    c″ = sdesc (zero ∷ map (renameVar ρL₁) Xs) (map (renameVar ρR₁) Ys)
+    c″ = sdesc (zero ∷ map (renameVar ρL₁) Xs) (map (renameWrap ρR₁) Ys)
       (renameDesc ρL₁ ρR₁ c)
     hTr₁ : rightTyS c″ ≡ ιT w₁ T′
     hTr₁ = trans (repR-rename ρL₁ ρR₁ Ys c) (trans (renameTy-id _) hTr)

@@ -24,12 +24,15 @@ import proof.Imprecision as PI
 ↔-unique (↔-pair x) (↔-pair y) = cong ↔-pair (↔-unique x y)
 ↔-unique (↔-only x) (↔-only y) = cong ↔-only (↔-unique x y)
 ↔-unique (↔-dead x) (↔-dead y) = cong ↔-dead (↔-unique x y)
+↔-unique (↔-gonly x) (↔-gonly y) = cong ↔-gonly (↔-unique x y)
 
 only-unique : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X} (x y : Φ ∋ X only) → x ≡ y
 only-unique only-here only-here = refl
 only-unique (only-pair x) (only-pair y) = cong only-pair (only-unique x y)
 only-unique (only-only x) (only-only y) = cong only-only (only-unique x y)
 only-unique (only-dead x) (only-dead y) = cong only-dead (only-unique x y)
+only-unique only-gonly-here only-gonly-here = refl
+only-unique (only-gonly x) (only-gonly y) = cong only-gonly (only-unique x y)
 
 ⊑-unique : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p q : Φ ⊢ A ⊑ B) → p ≡ q
 ⊑-unique ★⊑★ ★⊑★ = refl

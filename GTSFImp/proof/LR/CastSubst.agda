@@ -36,9 +36,10 @@ module proof.LR.CastSubst where
 --   * `Agree ρ s s′`: s′ at ρ X has the casts of s at X; `agree-ren`
 --     moves an agreement along a further renaming.
 --   * Flipping: `sym-sym` (`sym∼` is involutive), `sym-refl`;
---     `agree-flip` (an agreement, flipped), `agree-FL` (flipping
---     commutes with renaming), `agree-FF` (flipping twice around a
---     renaming); `⟨⟩-inj`, `irr` (casts indexed by equations).
+--     `agree-flip` (an agreement, flipped), `agree-FLg` (flipping
+--     commutes with renaming into any environment that keeps the
+--     modes), `agree-FFg` (flipping twice around a renaming);
+--     `⟨⟩-inj`, `irr` (casts indexed by equations).
 --   * Environments built from others: `seqE` (composite, `seq-fuse`),
 --     `preRen` (read before a renaming, `pre-rel`), `renAfter` (followed
 --     by a renaming, `ren-after`), `openE` (the opening `_[_]ᶜ`).
@@ -1848,56 +1849,52 @@ ren-tgt : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ₁ μ₂ : Env∼ Δ′} {A B} {ρ
   → rename∼ {μ = μ} {μ₁} ρ e₁ c ≅ᶜ rename∼ {μ = μ} {μ₂} ρ e₂ c
 ren-tgt e₁ e₂ refl c = ren-≅ e₁ e₂ hrefl
 
+-- flipping commutes with a renaming into any target environment that
+-- keeps the modes (`renAfter`): the world casts of the cast lemma are
+-- read in any environment that extends the store's, e.g. a `gen`
+-- body's (notes/logrel-dgg.md, "Case 7: the right's environment")
 module _ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
-    (ρ : Θ ↪ᵗ Θ′) (s : SubstEnv∼ μ ν σ) where
+    (ρ : Θ ⇒ʳ Θ′) (s : SubstEnv∼ μ ν σ) {ν₀ ν₁ : Env∼ Θ′}
+    (e₀ : ∀ X → ν₀ ‼ ρ X ≡ ν ‼ X) (e₁ : ∀ X → ν₁ ‼ ρ X ≡ flipᵐ ν ‼ X)
+    (eq : flipᵐ ν₀ ≡ ν₁) where
 
   private
-    eν = renameEnv∼-preserves ρ ν
-    eν′ = flip-rename-env {μ = ν} {renameEnv∼ ρ ν} (toRenameᵗ ρ) eν
+    e₀′ = flip-rename-env {μ = ν} {ν₀} ρ e₀
 
-    R : ∀ {μ₀} {ν₀ : Env∼ Θ} → SubstEnv∼ μ₀ ν₀ σ
-      → SubstEnv∼ μ₀ (renameEnv∼ ρ ν₀) (λ X → renameᵗ (toRenameᵗ ρ) (σ X))
-    R {ν₀ = ν₀} =
-      renAfter {ν′ = renameEnv∼ ρ ν₀} (toRenameᵗ ρ)
-        (renameEnv∼-preserves ρ ν₀)
-
-    -- renaming after `sym∼`
     rf : ∀ {A B} (c : ν ⊢ A ∼ B)
-      → rename∼ {μ = flipᵐ ν} {renameEnv∼ ρ (flipᵐ ν)} (toRenameᵗ ρ)
-          (renameEnv∼-preserves ρ (flipᵐ ν)) (sym∼ c)
-        ≅ᶜ sym∼ (rename∼ {μ = ν} {renameEnv∼ ρ ν} (toRenameᵗ ρ) eν c)
-    rf c = ren-tgt _ eν′ (renameEnv-flip ρ ν) (sym∼ c)
-      ⟫ ren-sym (toRenameᵗ ρ) eν eν′ c
+      → rename∼ {μ = flipᵐ ν} {ν₁} ρ e₁ (sym∼ c)
+        ≅ᶜ sym∼ (rename∼ {μ = ν} {ν₀} ρ e₀ c)
+    rf c = ren-tgt e₁ e₀′ (sym eq) (sym∼ c) ⟫ ren-sym ρ e₀ e₀′ c
 
-  -- flipping, then renaming, is renaming, then flipping
-  agree-FL : Agree (λ X → X) (flip-SubstEnv∼ (R s)) (R (flip-SubstEnv∼ s))
-  aself agree-FL X = rf (self s X)
-  ato agree-FL X e e′ =
-    rf (from-★ s X _) ⟫ sym-≅ (ren-≅ eν eν (irr (from-★ s X) _ _))
-  afrom agree-FL X e e′ =
-    rf (to-★ s X _) ⟫ sym-≅ (ren-≅ eν eν (irr (to-★ s X) _ _))
-  acto agree-FL X e e′ =
+  agree-FLg : Agree (λ X → X) (flip-SubstEnv∼ (renAfter {ν′ = ν₀} ρ e₀ s))
+    (renAfter {ν′ = ν₁} ρ e₁ (flip-SubstEnv∼ s))
+  aself agree-FLg X = rf (self s X)
+  ato agree-FLg X e e′ =
+    rf (from-★ s X _) ⟫ sym-≅ (ren-≅ e₀ e₀ (irr (from-★ s X) _ _))
+  afrom agree-FLg X e e′ =
+    rf (to-★ s X _) ⟫ sym-≅ (ren-≅ e₀ e₀ (irr (to-★ s X) _ _))
+  acto agree-FLg X e e′ =
     rf (cross-from-★ s X _)
-    ⟫ sym-≅ (ren-≅ eν eν (irr (cross-from-★ s X) _ _))
-  acfrom agree-FL X e e′ =
+    ⟫ sym-≅ (ren-≅ e₀ e₀ (irr (cross-from-★ s X) _ _))
+  acfrom agree-FLg X e e′ =
     rf (cross-to-★ s X _)
-    ⟫ sym-≅ (ren-≅ eν eν (irr (cross-to-★ s X) _ _))
+    ⟫ sym-≅ (ren-≅ e₀ e₀ (irr (cross-to-★ s X) _ _))
 
-  -- flipping twice around a renaming is the renaming
-  agree-FF : Agree (λ X → X) (R s) (flip-SubstEnv∼ (R (flip-SubstEnv∼ s)))
-  aself agree-FF X = sym-≅ (rf (self s X)) ⟫ sym-sym _
-  ato agree-FF X e e′ =
+  agree-FFg : Agree (λ X → X) (renAfter {ν′ = ν₀} ρ e₀ s)
+    (flip-SubstEnv∼ (renAfter {ν′ = ν₁} ρ e₁ (flip-SubstEnv∼ s)))
+  aself agree-FFg X = sym-≅ (rf (self s X)) ⟫ sym-sym _
+  ato agree-FFg X e e′ =
     sym-≅ (rf (to-★ s X _)) ⟫ sym-sym _
-    ⟫ ren-≅ eν eν (irr (to-★ s X) _ _)
-  afrom agree-FF X e e′ =
+    ⟫ ren-≅ e₀ e₀ (irr (to-★ s X) _ _)
+  afrom agree-FFg X e e′ =
     sym-≅ (rf (from-★ s X _)) ⟫ sym-sym _
-    ⟫ ren-≅ eν eν (irr (from-★ s X) _ _)
-  acto agree-FF X e e′ =
+    ⟫ ren-≅ e₀ e₀ (irr (from-★ s X) _ _)
+  acto agree-FFg X e e′ =
     sym-≅ (rf (cross-to-★ s X _)) ⟫ sym-sym _
-    ⟫ ren-≅ eν eν (irr (cross-to-★ s X) _ _)
-  acfrom agree-FF X e e′ =
+    ⟫ ren-≅ e₀ e₀ (irr (cross-to-★ s X) _ _)
+  acfrom agree-FFg X e e′ =
     sym-≅ (rf (cross-from-★ s X _)) ⟫ sym-sym _
-    ⟫ ren-≅ eν eν (irr (cross-from-★ s X) _ _)
+    ⟫ ren-≅ e₀ e₀ (irr (cross-from-★ s X) _ _)
 
 -- an agreement, flipped
 agree-flip : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}

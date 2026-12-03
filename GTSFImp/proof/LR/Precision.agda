@@ -11,6 +11,7 @@ module proof.LR.Precision where
 --   * Also: `Imprecision` is invariant under pointwise-equal
 --     environments.
 
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using () renaming (suc to sucℕ)
 open import Relation.Binary.PropositionalEquality
@@ -64,6 +65,7 @@ embed-pair ↔-here = refl
 embed-pair (↔-pair x) = cong suc (embed-pair x)
 embed-pair (↔-only x) = cong suc (embed-pair x)
 embed-pair (↔-dead x) = cong suc (embed-pair x)
+embed-pair (↔-gonly x) = cong suc (embed-pair x)
 
 impEnv-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
   → Φ ∋ X only → impEnvᶜ Φ X ≡ I.X⊑★
@@ -71,6 +73,8 @@ impEnv-only only-here = refl
 impEnv-only (only-pair x) = impEnv-only x
 impEnv-only (only-only x) = impEnv-only x
 impEnv-only (only-dead x) = impEnv-only x
+impEnv-only only-gonly-here = refl
+impEnv-only (only-gonly x) = impEnv-only x
 
 impEnv-pair : ∀ {Δ Δ′} (Φ : Corr Δ Δ′)
   → ∀ X → impEnvᶜ (pair Φ) X ≡ I.extᵐ (impEnvᶜ Φ) X
@@ -133,12 +137,29 @@ forget bot⊑★ = I.bot⊑★
 -- use the equation only through projections, so they compute on any
 -- equation proof.
 
+-- an environment that a correspondence refines, the correspondence
+-- having no right variable that nothing pairs (`gonly` belongs to the
+-- cast lemma, not to elaboration)
+record EnvOf {Δ Δ′} (μ : I.ImpEnv Δ) (Φ : Corr Δ Δ′) : Set where
+  constructor envOf
+  field
+    atX : ∀ X → μ X ≡ impEnvᶜ Φ X
+    noOrph : ∀ {Y} → Φ ∋ Y orphan → ⊥
+
+open EnvOf public
+
 pair-from-embed : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y}
-  → embed Φ Y ≡ X → Φ ∋ X ↔ Y
-pair-from-embed {Φ = pair Φ} {Y = zero} refl = ↔-here
-pair-from-embed {Φ = pair Φ} {Y = suc Y} refl = ↔-pair (pair-from-embed refl)
-pair-from-embed {Φ = only Φ} refl = ↔-only (pair-from-embed refl)
-pair-from-embed {Φ = dead Φ} refl = ↔-dead (pair-from-embed refl)
+  → (∀ {Y} → Φ ∋ Y orphan → ⊥) → embed Φ Y ≡ X → Φ ∋ X ↔ Y
+pair-from-embed {Φ = pair Φ} {Y = zero} no refl = ↔-here
+pair-from-embed {Φ = pair Φ} {Y = suc Y} no refl =
+  ↔-pair (pair-from-embed (λ o → no (orph-pair o)) refl)
+pair-from-embed {Φ = only Φ} no refl =
+  ↔-only (pair-from-embed (λ o → no (orph-only o)) refl)
+pair-from-embed {Φ = dead Φ} no refl =
+  ↔-dead (pair-from-embed (λ o → no (orph-dead o)) refl)
+pair-from-embed {Φ = gonly Φ} {Y = zero} no refl = ⊥-elim (no orph-here)
+pair-from-embed {Φ = gonly Φ} {Y = suc Y} no refl =
+  ↔-gonly (pair-from-embed (λ o → no (orph-gonly o)) refl)
 
 only-from-env : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
   → impEnvᶜ Φ X ≡ I.X⊑★ → Φ ∋ X only
@@ -148,6 +169,8 @@ only-from-env {Φ = only Φ} {X = zero} e = only-here
 only-from-env {Φ = only Φ} {X = suc X} e = only-only (only-from-env e)
 only-from-env {Φ = dead Φ} {X = zero} ()
 only-from-env {Φ = dead Φ} {X = suc X} e = only-dead (only-from-env e)
+only-from-env {Φ = gonly Φ} {X = zero} e = only-gonly-here
+only-from-env {Φ = gonly Φ} {X = suc X} e = only-gonly (only-from-env e)
 
 ⇒-inj₁ : ∀ {Δ} {A B A′ B′ : Ty Δ} → A ⇒ B ≡ A′ ⇒ B′ → A ≡ A′
 ⇒-inj₁ refl = refl
@@ -177,25 +200,25 @@ embed-under-only Φ B″ eq =
       (renameᵗ-cong B″ (λ X → refl)))
 
 env-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
-  → (∀ X → μ X ≡ impEnvᶜ Φ X)
-  → ∀ X → I.extᵐ μ X ≡ impEnvᶜ (pair Φ) X
-env-pair eqμ zero = refl
-env-pair eqμ (suc X) = eqμ X
+  → EnvOf μ Φ → EnvOf (I.extᵐ μ) (pair Φ)
+atX (env-pair eqμ) zero = refl
+atX (env-pair eqμ) (suc X) = atX eqμ X
+noOrph (env-pair eqμ) (orph-pair o) = noOrph eqμ o
 
 env-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
-  → (∀ X → μ X ≡ impEnvᶜ Φ X)
-  → ∀ X → I.instᵐ μ X ≡ impEnvᶜ (only Φ) X
-env-only eqμ zero = refl
-env-only eqμ (suc X) = eqμ X
+  → EnvOf μ Φ → EnvOf (I.instᵐ μ) (only Φ)
+atX (env-only eqμ) zero = refl
+atX (env-only eqμ) (suc X) = atX eqμ X
+noOrph (env-only eqμ) (orph-only o) = noOrph eqμ o
 
 env-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
-  → (∀ X → μ X ≡ impEnvᶜ Φ X)
-  → ∀ X → I.extᵐ μ X ≡ impEnvᶜ (dead Φ) X
-env-dead eqμ zero = refl
-env-dead eqμ (suc X) = eqμ X
+  → EnvOf μ Φ → EnvOf (I.extᵐ μ) (dead Φ)
+atX (env-dead eqμ) zero = refl
+atX (env-dead eqμ) (suc X) = atX eqμ X
+noOrph (env-dead eqμ) (orph-dead o) = noOrph eqμ o
 
 back : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ} {A B : Ty Δ}
-  → (∀ X → μ X ≡ impEnvᶜ Φ X)
+  → EnvOf μ Φ
   → μ I.⊢ A ⊑ B
   → (B″ : Ty Δ′)
   → B ≡ renameᵗ (embed Φ) B″
@@ -210,7 +233,7 @@ back eqμ I.ι⊑ι (＇ Y) ()
 back eqμ I.ι⊑ι ★ ()
 back eqμ I.ι⊑ι (B₁ ⇒ B₂) ()
 back eqμ I.ι⊑ι (`∀ B₀) ()
-back eqμ I.X⊑X (＇ Y) eq = X⊑Y (pair-from-embed (sym (var-inj eq)))
+back eqμ I.X⊑X (＇ Y) eq = X⊑Y (pair-from-embed (noOrph eqμ) (sym (var-inj eq)))
 back eqμ I.X⊑X (‵ ι) ()
 back eqμ I.X⊑X ★ ()
 back eqμ I.X⊑X (B₁ ⇒ B₂) ()
@@ -237,7 +260,8 @@ back eqμ I.ι⊑★ (＇ Y) ()
 back eqμ I.ι⊑★ (‵ ι) ()
 back eqμ I.ι⊑★ (B₁ ⇒ B₂) ()
 back eqμ I.ι⊑★ (`∀ B₀) ()
-back eqμ (I.X⊑★ {X = X} e) ★ eq = X⊑★ (only-from-env (trans (sym (eqμ X)) e))
+back eqμ (I.X⊑★ {X = X} e) ★ eq =
+  X⊑★ (only-from-env (trans (sym (atX eqμ X)) e))
 back eqμ (I.X⊑★ e) (＇ Y) ()
 back eqμ (I.X⊑★ e) (‵ ι) ()
 back eqμ (I.X⊑★ e) (B₁ ⇒ B₂) ()

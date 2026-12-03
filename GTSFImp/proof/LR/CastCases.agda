@@ -18,6 +18,9 @@ module proof.LR.CastCases where
 --         cases of `proof.LR.CastLemma` (`id` against `id` at `★`, at
 --         base types and at variables), a left `id ι` against a right
 --         `id ★`, `ι!` and `？ι`.
+--       - `instTgt≢★`, `subst∼-inst`: an `inst`'s target is never a
+--         variable (`instNotVar`), so no substitution sends it to `★`,
+--         and `subst∼` of an `inst` is an `inst`.
 --   * The one-sided rule `⊑⟨⟩` of `LR.CastPrecision` (a right cast
 --     only): its lemma `CastLemmaR`, at one cast `CastCaseR`, with
 --     the hypotheses `CastHypR` (those of `CastHyp` without the left
@@ -28,10 +31,12 @@ module proof.LR.CastCases where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Relation.Binary.PropositionalEquality
+  using (_≡_; _≢_; refl; subst)
+open import Relation.Nullary using (yes; no)
 
 
 open import Types
@@ -46,8 +51,9 @@ open import proof.TypeSafety.Progress using (no-bot-value)
 open import proof.LR.Expression using (ℰ-stepL; ℰᵍ-blame)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;
   ↔-only-⊥)
-open import proof.LR.CastLemma using (CastCase; CastHyp; good; ℰ-ids;
-  caseId★; caseIdι; caseVarP; caseVarO; CastRel; renSE; ren-refl)
+open import proof.LR.CastLemma using (CastCase; CastHyp; good; ℰ-ids; varR;
+  caseId★; caseIdι; caseVarP; caseVarO; CastRel; renSE; ren-refl; varAt;
+  VarI; var; sL; sR; νL; νR; toW; fromW; ι★-at)
 open import proof.LR.ConvBase using (ℰ-stepR?)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; PreB)
 open import proof.LR.ConvRight using (FreshR)
@@ -129,6 +135,44 @@ onlyNotIn : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A Y}
 onlyNotIn o (X⊑Y x) var-∈ = ↔-only-⊥ x o
 onlyNotIn o (∀⊑ nv z q) (∈-all i) = onlyNotIn (only-only o) q i
 
+-- no variable occurs in a type below a base type
+onlyNotInι : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A ι}
+  → Φ ⊢ A ⊑ ‵ ι → X ∈ᵗ A → ⊥
+onlyNotInι (∀⊑ nv z q) (∈-all i) = onlyNotInι q i
+
+-- an `inst` never targets a variable (`castVar` at its body)
+instNotVar : ∀ {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {Z : TyVar Δ}
+  → NonVar A → zero ∈ᵗ A → instᵐ ν ⊢ A ∼ ⇑ᵗ (＇ Z) → ⊥
+instNotVar Anv zA c with castVar c
+instNotVar () zA c | inj₁ refl
+instNotVar Anv () c | inj₂ (refl , m)
+
+-- so no substitution sends an `inst`'s target to `★`: the subcase
+-- `δl B ≡ ★` of a left `inst` (and `σR B′ ≡ ★` of a right one) does
+-- not arise
+instTgt≢★ : ∀ {Δ Θ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
+  → NonVar A → zero ∈ᵗ A → instᵐ ν ⊢ A ∼ ⇑ᵗ B → B ≢ ★
+  → (σ : Δ ⇒ˢ Θ) → substᵗ σ B ≢ ★
+instTgt≢★ {B = ＇ Z} Anv zA c B≢★ σ eq = instNotVar Anv zA c
+instTgt≢★ {B = ‵ ι} Anv zA c B≢★ σ ()
+instTgt≢★ {B = ★} Anv zA c B≢★ σ eq = B≢★ refl
+instTgt≢★ {B = B₁ ⇒ B₂} Anv zA c B≢★ σ ()
+instTgt≢★ {B = `∀ B₁} Anv zA c B≢★ σ ()
+
+-- an `inst` read through a substitution is an `inst`
+subst∼-inst : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
+    {A : Ty (suc Δ)} {B : Ty Δ} ⦃ Anv : NonVar A ⦄ ⦃ zA : zero ∈ᵗ A ⦄
+    (s : SubstEnv∼ μ ν σ) (c : instᵐ μ ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★)
+  → Σ (substᵗ σ B ≢ ★) λ ne →
+      subst∼ s ((inst c) B≢★)
+      ≡ inst_ ⦃ substNonVar (extsᵗ σ) Anv ⦄ ⦃ subst-∈ᵗ zA var-∈ ⦄
+          (subst-right-∼ (substᵗ-shift σ B) (subst∼ (inst-SubstEnv∼ s) c))
+          ne
+subst∼-inst {σ = σ} {B = B} s c B≢★ with substᵗ σ B ≟Ty ★
+subst∼-inst {σ = σ} {B = B} ⦃ Anv ⦄ ⦃ zA ⦄ s c B≢★ | yes eq =
+  ⊥-elim (instTgt≢★ Anv zA c B≢★ σ eq)
+subst∼-inst {σ = σ} {B = B} s c B≢★ | no ne = ne , refl
+
 -- no variable occurs in a type below `∀Y.Y`
 belowBot : ∀ {Δ Δ′} {Ψ : Corr Δ Δ′} {A X}
   → Ψ ⊢ A ⊑ `∀ (＇ zero) → X ∈ᵗ A → ⊥
@@ -184,7 +228,7 @@ caseBotIntroL c′ d n p r w h pC pA vl vr hyp =
 caseIdι★ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
   → CastCase (id {μ = ν} (‵ ι)) (id {μ = ν′} ★)
 caseIdι★ {ι = ι} d n ι⊑★ ι⊑★ w h pC pA vl vr (t , r) =
-  ℰ-ids d n ι⊑★ w (‵ ι) ★ (good h) vl vr r
+  ℰ-ids d n ι⊑★ w (‵ ι) ★ (good h) vl vr (ι★-at d n w r)
 
 -- against the injection `ι!`: the right is already a value
 caseIdιInj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
@@ -257,8 +301,40 @@ rowId (‵ ι) (？_ ⦃ Gᵍ = ★⇒★ ⦄ ()) d n p ι⊑ι
 rowId (‵ ι) (？_ ⦃ Gᵍ = ∀★ ⦄ ((inst_ ⦃ z∈A = () ⦄ c) ne)) d n p ι⊑ι
 rowId (＇ X) (id (＇ Y)) d n (X⊑Y x) (X⊑Y y) = caseVarP d n (X⊑Y x) (X⊑Y y)
 rowId (＇ X) (id ★) d n (X⊑★ o) (X⊑★ o′) = caseVarO d n (X⊑★ o) (X⊑★ o′)
-rowId (＇ X) (_! c) d n (X⊑Y x) (X⊑★ o) = ⊥-elim (↔-only-⊥ x o)
-rowId (＇ X) (？_ c) d n (X⊑★ o) (X⊑Y x) = ⊥-elim (↔-only-⊥ x o)
+-- X paired in the source, left-only in the target: `Y!` (case 7's
+-- domain), and the other way: `？Y` (case 7's codomain)
+rowId (＇ X) (_! ⦃ Gᵍ = ＇ Y ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ _))) d n
+    (X⊑Y x) (X⊑★ o) w h pC pA vl vr (t , r) =
+  varAt h (X⊑Y x) (X⊑★ o)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
+    (ren-refl {μ = νR h} (toW (sR h) Y eq to★-dynamic))
+    (VarI.genTo (varR h (⊒-refl w)) x o eq to★-dynamic n) vl vr r
+rowId (＇ X) (_! ⦃ Gᵍ = ＇ Y ⦄ ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ _))) d n
+    (X⊑Y x) (X⊑★ o) w h pC pA vl vr (t , r) =
+  varAt h (X⊑Y x) (X⊑★ o)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
+    (ren-refl {μ = νR h} (toW (sR h) Y eq to★-cross))
+    (VarI.genTo (varR h (⊒-refl w)) x o eq to★-cross n) vl vr r
+rowId (＇ X) (_! ⦃ Gᵍ = ‵ ι ⦄ ()) d n (X⊑Y x) (X⊑★ o)
+rowId (＇ X) (_! ⦃ Gᵍ = ★⇒★ ⦄ ()) d n (X⊑Y x) (X⊑★ o)
+rowId (＇ X) (_! ⦃ Gᵍ = ∀★ ⦄ ((gen_ ⦃ z∈B = () ⦄ c) ne)) d n (X⊑Y x)
+    (X⊑★ o)
+rowId (＇ X) (？_ ⦃ Gᵍ = ＇ Y ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ _))) d n
+    (X⊑★ o) (X⊑Y x) w h pC pA vl vr (t , r) =
+  varAt h (X⊑★ o) (X⊑Y x)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
+    (ren-refl {μ = νR h} (fromW (sR h) Y eq from★-dynamic))
+    (VarI.genFrom (varR h (⊒-refl w)) o x eq from★-dynamic n) vl vr r
+rowId (＇ X) (？_ ⦃ Gᵍ = ＇ Y ⦄ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ _))) d n
+    (X⊑★ o) (X⊑Y x) w h pC pA vl vr (t , r) =
+  varAt h (X⊑★ o) (X⊑Y x)
+    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
+    (ren-refl {μ = νR h} (fromW (sR h) Y eq from★-cross))
+    (VarI.genFrom (varR h (⊒-refl w)) o x eq from★-cross n) vl vr r
+rowId (＇ X) (？_ ⦃ Gᵍ = ‵ ι ⦄ ()) d n (X⊑★ o) (X⊑Y x)
+rowId (＇ X) (？_ ⦃ Gᵍ = ★⇒★ ⦄ ()) d n (X⊑★ o) (X⊑Y x)
+rowId (＇ X) (？_ ⦃ Gᵍ = ∀★ ⦄ ((inst_ ⦃ z∈A = () ⦄ c) ne)) d n (X⊑★ o)
+    (X⊑Y x)
 
 ------------------------------------------------------------------------
 -- The one-sided rule `⊑⟨⟩`: the statement
@@ -273,7 +349,7 @@ module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
       {σR : Δ′ ⇒ˢ storeR w} (sR : SubstEnv∼ ν′ νR σR) : Set where
     field
       selfR : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) k
-        → CastRel d k (X⊑Y x) (X⊑Y x) w δ (λ V → V)
+        → CastRel d k (X⊑Y x) (X⊑Y x) w δ δ (λ V → V)
             (λ V → V ⟨ SubstEnv∼.self sR Y′ ⟩)
 
 module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)

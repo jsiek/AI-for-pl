@@ -18,14 +18,14 @@ module proof.LR.Monotone where
 --   * The absurd clauses spell out the catch-all clauses of the
 --     definitions, one per term or cast constructor.
 
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 import Data.Fin as Fin
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
   ≤′-step; _≤?_)
 open import Data.Nat.Properties using (≤⇒≤′; ≤-trans)
-open import Data.Product using (_,_)
+open import Data.Product using (_,_; _×_)
 open import Data.Unit using (tt)
 open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
 import Data.Vec as Vec
@@ -205,11 +205,11 @@ injOf-rename (X⊑★ x) σ i = i
 injOf-rename bot-elim σ i = i
 injOf-rename bot⊑★ σ i = i
 
-modeOf-map : ∀ {ΘR ΘR′} d (f : TyVar ΘR → TyVar ΘR′) (Ys : List (TyVar ΘR))
+modeOf-map : ∀ {ΘR ΘR′} d (f : Wrap ΘR → Wrap ΘR′) (Ys : List (Wrap ΘR))
   → modeOf d (map f Ys) ≡ modeOf d Ys
 modeOf-map ≺ f Ys = refl
 modeOf-map ≻ f [] = refl
-modeOf-map ≻ f (Y ∷ Ys) = refl
+modeOf-map ≻ f (W ∷ Ys) = refl
 
 ------------------------------------------------------------------------
 -- The interpretations of descriptors and of closed derivations
@@ -356,11 +356,23 @@ leafG-≈ {n′ = n′} le₁ le₂ c = sem≈ (to le₁ le₂) (to le₂ le₁)
   ... | yes le = cast _ _ w (renameDesc τL τR c) r
   ... | no _ = r
 
+laterΩ-≈ : ∀ {R R′ : RelΩ ΘL ΘR} → sem R ≈ˡ sem R′
+  → sem (laterΩ R) ≈ˡ sem (laterΩ R′)
+laterΩ-≈ (sem≈ to from) = sem≈ (go to) (go from)
+  where
+  go : ∀ {R R′ : RelΩ ΘL ΘR}
+    → (∀ k w τL τR V V′ → R k w τL τR V V′ → R′ k w τL τR V V′)
+    → ∀ k w τL τR V V′ → laterΩ R k w τL τR V V′
+    → laterΩ R′ k w τL τR V V′
+  go t zero w τL τR V V′ r = r
+  go t (suc k) w τL τR V V′ r = t k w τL τR V V′ r
+
 onlyLeaf-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
-    (c : Desc ΘL ΘR)
-  → sem (onlyLeaf d le₁ c) ≈ˡ sem (onlyLeaf d le₂ c)
-onlyLeaf-≈ ≺ le₁ le₂ c = leafBelow-≈ ≺ le₁ le₂ c
-onlyLeaf-≈ ≻ le₁ le₂ c = leafG-≈ le₁ le₂ c
+    (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
+  → sem (onlyLeaf d le₁ Ys c) ≈ˡ sem (onlyLeaf d le₂ Ys c)
+onlyLeaf-≈ ≺ le₁ le₂ Ys c = leafBelow-≈ ≺ le₁ le₂ c
+onlyLeaf-≈ ≻ le₁ le₂ [] c = leafG-≈ le₁ le₂ c
+onlyLeaf-≈ ≻ le₁ le₂ (W ∷ Ys) c = laterΩ-≈ (leafBelow-≈ ≻ le₁ le₂ c)
 
 ------------------------------------------------------------------------
 -- Peeling a list of seals
@@ -383,23 +395,191 @@ peelSL-map (X ∷ Xs) c f {V = W₀ ⟨ c₀ ⟩} ()
 peelSL-map (X ∷ Xs) c f {V = M₀ ↑ c₀} ()
 peelSL-map (X ∷ Xs) c f {V = blame} ()
 
-peelSR-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Ys : List (TyVar ΘR)) (c : Desc ΘL ΘR)
+-- one right wrapper
+peelW-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
+    {P P′ : Term Θ → Set}
+  → (∀ {V} → P V → P′ V) → ∀ {V} → peelW ι W R P V → peelW ι W R P′ V
+peelW-map ι (rseal Y) R f {V = V ↓ s} (is , r) = is , f r
+peelW-map ι (rseal Y) R f {V = ` x₀} ()
+peelW-map ι (rseal Y) R f {V = ƛ M₀} ()
+peelW-map ι (rseal Y) R f {V = L₀ · M₀} ()
+peelW-map ι (rseal Y) R f {V = Λ M₀} ()
+peelW-map ι (rseal Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-map ι (rseal Y) R f {V = $ κ₀} ()
+peelW-map ι (rseal Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-map ι (rseal Y) R f {V = W₀ ⟨ c₀ ⟩} ()
+peelW-map ι (rseal Y) R f {V = M₀ ↑ c₀} ()
+peelW-map ι (rseal Y) R f {V = blame} ()
+peelW-map ι (rtag Y) R f {V = V ⟨ c ⟩} (is , r) = is , f r
+peelW-map ι (rtag Y) R f {V = ` x₀} ()
+peelW-map ι (rtag Y) R f {V = ƛ M₀} ()
+peelW-map ι (rtag Y) R f {V = L₀ · M₀} ()
+peelW-map ι (rtag Y) R f {V = Λ M₀} ()
+peelW-map ι (rtag Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-map ι (rtag Y) R f {V = $ κ₀} ()
+peelW-map ι (rtag Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-map ι (rtag Y) R f {V = M₀ ↑ c₀} ()
+peelW-map ι (rtag Y) R f {V = M₀ ↓ c₀} ()
+peelW-map ι (rtag Y) R f {V = blame} ()
+
+peelW-ren : ∀ {ΘR′ Θ Θ′} {ι : Θ ↪ᵗ ΘR} {ι′ : Θ′ ↪ᵗ ΘR′}
+    {σR : ΘR ↪ᵗ ΘR′} (σS : Θ ↪ᵗ Θ′) → CohE ι ι′ σS σR
+  → (W : Wrap ΘR) {R : Ty ΘR} {R′ : Ty ΘR′}
+  → R′ ≡ renameᵗ (toRenameᵗ σR) R
+  → {P : Term Θ → Set} {P′ : Term Θ′ → Set}
+  → (∀ {V} → P V → P′ (renameᵗᵐ σS V))
+  → ∀ {V} → peelW ι W R P V
+  → peelW ι′ (renameWrap σR W) R′ P′ (renameᵗᵐ σS V)
+peelW-ren σS h (rseal Y) eq f {V = V ↓ s} (is , r) =
+  IsSealᴿ-rename h s eq is , f r
+peelW-ren σS h (rseal Y) eq f {V = ` x₀} ()
+peelW-ren σS h (rseal Y) eq f {V = ƛ M₀} ()
+peelW-ren σS h (rseal Y) eq f {V = L₀ · M₀} ()
+peelW-ren σS h (rseal Y) eq f {V = Λ M₀} ()
+peelW-ren σS h (rseal Y) eq f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-ren σS h (rseal Y) eq f {V = $ κ₀} ()
+peelW-ren σS h (rseal Y) eq f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-ren σS h (rseal Y) eq f {V = W₀ ⟨ c₀ ⟩} ()
+peelW-ren σS h (rseal Y) eq f {V = M₀ ↑ c₀} ()
+peelW-ren σS h (rseal Y) eq f {V = blame} ()
+peelW-ren σS h (rtag Y) eq f {V = V ⟨ c ⟩} (is , r) =
+  IsInjVarᴿ-rename h _ c is , f r
+peelW-ren σS h (rtag Y) eq f {V = ` x₀} ()
+peelW-ren σS h (rtag Y) eq f {V = ƛ M₀} ()
+peelW-ren σS h (rtag Y) eq f {V = L₀ · M₀} ()
+peelW-ren σS h (rtag Y) eq f {V = Λ M₀} ()
+peelW-ren σS h (rtag Y) eq f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-ren σS h (rtag Y) eq f {V = $ κ₀} ()
+peelW-ren σS h (rtag Y) eq f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-ren σS h (rtag Y) eq f {V = M₀ ↑ c₀} ()
+peelW-ren σS h (rtag Y) eq f {V = M₀ ↓ c₀} ()
+peelW-ren σS h (rtag Y) eq f {V = blame} ()
+
+-- the parts of one right wrapper
+peelW-pair : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR) {A : Set}
+    {Q : Term Θ → Set} {V}
+  → peelW ι W R (λ V₁ → A × Q V₁) V → A × peelW ι W R Q V
+peelW-pair ι (rseal Y) R {V = V ↓ s} (is , a , q) = a , is , q
+peelW-pair ι (rseal Y) R {V = ` x₀} ()
+peelW-pair ι (rseal Y) R {V = ƛ M₀} ()
+peelW-pair ι (rseal Y) R {V = L₀ · M₀} ()
+peelW-pair ι (rseal Y) R {V = Λ M₀} ()
+peelW-pair ι (rseal Y) R {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-pair ι (rseal Y) R {V = $ κ₀} ()
+peelW-pair ι (rseal Y) R {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-pair ι (rseal Y) R {V = W₀ ⟨ c₀ ⟩} ()
+peelW-pair ι (rseal Y) R {V = M₀ ↑ c₀} ()
+peelW-pair ι (rseal Y) R {V = blame} ()
+peelW-pair ι (rtag Y) R {V = V ⟨ c ⟩} (is , a , q) = a , is , q
+peelW-pair ι (rtag Y) R {V = ` x₀} ()
+peelW-pair ι (rtag Y) R {V = ƛ M₀} ()
+peelW-pair ι (rtag Y) R {V = L₀ · M₀} ()
+peelW-pair ι (rtag Y) R {V = Λ M₀} ()
+peelW-pair ι (rtag Y) R {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-pair ι (rtag Y) R {V = $ κ₀} ()
+peelW-pair ι (rtag Y) R {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-pair ι (rtag Y) R {V = M₀ ↑ c₀} ()
+peelW-pair ι (rtag Y) R {V = M₀ ↓ c₀} ()
+peelW-pair ι (rtag Y) R {V = blame} ()
+
+peelW-⊥ : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
+    {Q : Term Θ → Set} → (∀ {V} → Q V → ⊥) → ∀ {V} → peelW ι W R Q V → ⊥
+peelW-⊥ ι (rseal Y) R f {V = V ↓ s} (is , q) = f q
+peelW-⊥ ι (rseal Y) R f {V = ` x₀} ()
+peelW-⊥ ι (rseal Y) R f {V = ƛ M₀} ()
+peelW-⊥ ι (rseal Y) R f {V = L₀ · M₀} ()
+peelW-⊥ ι (rseal Y) R f {V = Λ M₀} ()
+peelW-⊥ ι (rseal Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-⊥ ι (rseal Y) R f {V = $ κ₀} ()
+peelW-⊥ ι (rseal Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-⊥ ι (rseal Y) R f {V = W₀ ⟨ c₀ ⟩} ()
+peelW-⊥ ι (rseal Y) R f {V = M₀ ↑ c₀} ()
+peelW-⊥ ι (rseal Y) R f {V = blame} ()
+peelW-⊥ ι (rtag Y) R f {V = V ⟨ c ⟩} (is , q) = f q
+peelW-⊥ ι (rtag Y) R f {V = ` x₀} ()
+peelW-⊥ ι (rtag Y) R f {V = ƛ M₀} ()
+peelW-⊥ ι (rtag Y) R f {V = L₀ · M₀} ()
+peelW-⊥ ι (rtag Y) R f {V = Λ M₀} ()
+peelW-⊥ ι (rtag Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-⊥ ι (rtag Y) R f {V = $ κ₀} ()
+peelW-⊥ ι (rtag Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-⊥ ι (rtag Y) R f {V = M₀ ↑ c₀} ()
+peelW-⊥ ι (rtag Y) R f {V = M₀ ↓ c₀} ()
+peelW-⊥ ι (rtag Y) R f {V = blame} ()
+
+-- a tag does not read its representation type
+peelW-R : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Y : TyVar ΘR) {R R′ : Ty ΘR}
+    {Q : Term Θ → Set} {V}
+  → peelW ι (rtag Y) R Q V → peelW ι (rtag Y) R′ Q V
+peelW-R ι Y {V = V ⟨ c ⟩} r = r
+peelW-R ι Y {V = ` x₀} ()
+peelW-R ι Y {V = ƛ M₀} ()
+peelW-R ι Y {V = L₀ · M₀} ()
+peelW-R ι Y {V = Λ M₀} ()
+peelW-R ι Y {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-R ι Y {V = $ κ₀} ()
+peelW-R ι Y {V = L₀ ⊕[ op₀ ] M₀} ()
+peelW-R ι Y {V = M₀ ↑ c₀} ()
+peelW-R ι Y {V = M₀ ↓ c₀} ()
+peelW-R ι Y {V = blame} ()
+
+-- a right wrapper commutes with peeling left seals
+peelSL-W→ : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
+    (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR) {P : Term ΘL → Term Θ → Set}
+    {V V′}
+  → peelSL Xs c (λ V₁ → peelW ι W R (P V₁)) V V′
+  → peelW ι W R (peelSL Xs c P V) V′
+peelSL-W→ ι W R [] c r = r
+peelSL-W→ ι W R (X ∷ Xs) c {V = V ↓ s} (is , r) =
+  peelW-map ι W R (λ q → is , q) (peelSL-W→ ι W R Xs c r)
+peelSL-W→ ι W R (X ∷ Xs) c {V = ` x₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = ƛ M₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ · M₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = Λ M₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = $ κ₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ ⊕[ op₀ ] M₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = W₀ ⟨ c₀ ⟩} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = M₀ ↑ c₀} ()
+peelSL-W→ ι W R (X ∷ Xs) c {V = blame} ()
+
+peelSL-W← : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
+    (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR) {P : Term ΘL → Term Θ → Set}
+    {V V′}
+  → peelW ι W R (peelSL Xs c P V) V′
+  → peelSL Xs c (λ V₁ → peelW ι W R (P V₁)) V V′
+peelSL-W← ι W R [] c r = r
+peelSL-W← ι W R (X ∷ Xs) c {V = V ↓ s} r with peelW-pair ι W R r
+peelSL-W← ι W R (X ∷ Xs) c {V = V ↓ s} r | is , q =
+  is , peelSL-W← ι W R Xs c q
+peelSL-W← ι W R (X ∷ Xs) c {V = ` x₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = ƛ M₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = L₀ · M₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = Λ M₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = L₀ ⦂∀ C₀ [ T₀ ]} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = $ κ₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = L₀ ⊕[ op₀ ] M₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = W₀ ⟨ c₀ ⟩} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = M₀ ↑ c₀} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+peelSL-W← ι W R (X ∷ Xs) c {V = blame} r =
+  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
+
+peelSR-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
     {P P′ : Term ΘL → Term Θ → Set}
   → (∀ {V V′} → P V V′ → P′ V V′)
   → ∀ {V V′} → peelSR ι Ys c P V V′ → peelSR ι Ys c P′ V V′
 peelSR-map ι [] c f r = f r
-peelSR-map ι (Y ∷ Ys) c f {V′ = V′ ↓ s} (is , r) =
-  is , peelSR-map ι Ys c f r
-peelSR-map ι (Y ∷ Ys) c f {V′ = ` x₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = ƛ M₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = L₀ · M₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = Λ M₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = $ κ₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = L₀ ⊕[ op₀ ] M₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = W₀ ⟨ c₀ ⟩} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = M₀ ↑ c₀} ()
-peelSR-map ι (Y ∷ Ys) c f {V′ = blame} ()
+peelSR-map ι (W ∷ Ys) c f r =
+  peelW-map ι W (repR Ys c) (peelSR-map ι Ys c f) r
 
 -- renaming the values, the seals and the descriptor
 peelSL-ren : ∀ {ΘL′ ΘR′ Θ Θ′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
@@ -427,26 +607,16 @@ peelSL-ren σL σR σS (X ∷ Xs) c f {V = blame} ()
 peelSR-ren : ∀ {ΘL′ ΘR′ Θ Θ′} {ι : Θ ↪ᵗ ΘR} {ι′ : Θ′ ↪ᵗ ΘR′}
     (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) (σS : Θ ↪ᵗ Θ′)
   → CohE ι ι′ σS σR
-  → (Ys : List (TyVar ΘR)) (c : Desc ΘL ΘR)
+  → (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
     {P : Term ΘL → Term Θ → Set} {P′ : Term ΘL′ → Term Θ′ → Set}
   → (∀ {V V′} → P V V′ → P′ (renameᵗᵐ σL V) (renameᵗᵐ σS V′))
   → ∀ {V V′} → peelSR ι Ys c P V V′
-  → peelSR ι′ (map (renameVar σR) Ys) (renameDesc σL σR c) P′
+  → peelSR ι′ (map (renameWrap σR) Ys) (renameDesc σL σR c) P′
       (renameᵗᵐ σL V) (renameᵗᵐ σS V′)
 peelSR-ren σL σR σS h [] c f r = f r
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = V′ ↓ s} (is , r) =
-  IsSealᴿ-rename h s (repR-rename σL σR Ys c) is ,
-  peelSR-ren σL σR σS h Ys c f r
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = ` x₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = ƛ M₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = L₀ · M₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = Λ M₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = $ κ₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = L₀ ⊕[ op₀ ] M₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = W₀ ⟨ c₀ ⟩} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = M₀ ↑ c₀} ()
-peelSR-ren σL σR σS h (Y ∷ Ys) c f {V′ = blame} ()
+peelSR-ren σL σR σS h (W ∷ Ys) c f r =
+  peelW-ren σS h W (repR-rename σL σR Ys c)
+    (peelSR-ren σL σR σS h Ys c f) r
 
 -- the sealed descriptor's leaf, with its peeling made explicit
 peelS-map : ∀ (s : SDesc ΘL ΘR) {ΘL′ ΘR′ Θ} {ι : Θ ↪ᵗ ΘR′}
@@ -454,16 +624,16 @@ peelS-map : ∀ (s : SDesc ΘL ΘR) {ΘL′ ΘR′ Θ} {ι : Θ ↪ᵗ ΘR′}
   → (∀ {V V′} → P V V′ → P′ V V′)
   → ∀ {V V′}
   → peelSL (map (renameVar τL) (sealsL s)) (renameDesc τL τR (core s))
-      (peelSR ι (map (renameVar τR) (sealsR s))
+      (peelSR ι (map (renameWrap τR) (sealsR s))
         (renameDesc τL τR (core s)) P)
       V V′
   → peelSL (map (renameVar τL) (sealsL s)) (renameDesc τL τR (core s))
-      (peelSR ι (map (renameVar τR) (sealsR s))
+      (peelSR ι (map (renameWrap τR) (sealsR s))
         (renameDesc τL τR (core s)) P′)
       V V′
 peelS-map (sdesc Xs Ys c) {ι = ι} {τL = τL} {τR = τR} f =
   peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-    (peelSR-map ι (map (renameVar τR) Ys) (renameDesc τL τR c) f)
+    (peelSR-map ι (map (renameWrap τR) Ys) (renameDesc τL τR c) f)
 
 leafBelowS-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
     (s : SDesc ΘL ΘR)
@@ -476,14 +646,10 @@ leafBelowS-≈ d le₁ le₂ s@(sdesc Xs Ys c) | sem≈ to from =
 onlyLeafS-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
     (c : SDesc ΘL ΘR)
   → sem (onlyLeafS d le₁ c) ≈ˡ sem (onlyLeafS d le₂ c)
-onlyLeafS-≈ d le₁ le₂ (sdesc Xs Ys c) with onlyLeaf-≈ d le₁ le₂ c
-onlyLeafS-≈ d le₁ le₂ (sdesc Xs Ys c) | sem≈ to from =
-  sem≈ (λ k w τL τR V V′ →
-         peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-           (to k w τL τR _ _))
-       (λ k w τL τR V V′ →
-         peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-           (from k w τL τR _ _))
+onlyLeafS-≈ d le₁ le₂ s@(sdesc Xs Ys c) with onlyLeaf-≈ d le₁ le₂ Ys c
+onlyLeafS-≈ d le₁ le₂ s@(sdesc Xs Ys c) | sem≈ to from =
+  sem≈ (λ k w τL τR V V′ → peelS-map s (to k w τL τR _ _))
+       (λ k w τL τR V V′ → peelS-map s (from k w τL τR _ _))
 
 ------------------------------------------------------------------------
 -- Monotonicity: the clauses that quantify over futures
@@ -802,9 +968,9 @@ mutual
   entry-mono d n {w′ = w′} e (seals X Xs Ys c) {Vl = V ↓ s} {Vr} (is , r) =
     IsSeal-rename (toRenameᵗ (ρL e)) s (repL-rename (ρL e) (ρR e) Xs c) is ,
     subst (λ m → peelL d n w′ m (map (renameVar (ρL e)) Xs)
-                   (map (renameVar (ρR e)) Ys) (renameDesc (ρL e) (ρR e) c)
+                   (map (renameWrap (ρR e)) Ys) (renameDesc (ρL e) (ρR e) c)
                    (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) Vr))
-      (sym (modeOf-map d (renameVar (ρR e)) Ys))
+      (sym (modeOf-map d (renameWrap (ρR e)) Ys))
       (peelL-mono d n e (modeOf d Ys) Xs Ys c r)
   entry-mono d n e (seals X Xs Ys c) {Vl = ` x₀} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = ƛ M₀} ()
@@ -821,7 +987,7 @@ mutual
       (c : Desc (ΔL w) (ΔR w)) {Vl Vr}
     → peelL d n w m Xs Ys c Vl Vr
     → peelL d n w′ m (map (renameVar (ρL e)) Xs)
-        (map (renameVar (ρR e)) Ys) (renameDesc (ρL e) (ρR e) c)
+        (map (renameWrap (ρR e)) Ys) (renameDesc (ρL e) (ρR e) c)
         (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
   peelL-mono d n e m [] Ys c r = peelR-mono d n e m Ys c r
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = V ↓ s} (is , r) =
@@ -841,23 +1007,13 @@ mutual
   peelR-mono : ∀ d n {w w′} (e : w′ ⊒ w) m Ys
       (c : Desc (ΔL w) (ΔR w)) {Vl Vr}
     → peelR d n w m Ys c Vl Vr
-    → peelR d n w′ m (map (renameVar (ρR e)) Ys)
+    → peelR d n w′ m (map (renameWrap (ρR e)) Ys)
         (renameDesc (ρL e) (ρR e) c)
         (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
   peelR-mono d n e m [] c r = contents-mono d n e m c r
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = V′ ↓ s} (is , r) =
-    IsSealᴿ-rename (coh e) s (repR-rename (ρL e) (ρR e) Ys c) is ,
-    peelR-mono d n e m Ys c r
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = ` x₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = ƛ M₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = L₀ · M₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = Λ M₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = $ κ₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = L₀ ⊕[ op₀ ] M₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = W₀ ⟨ c₀ ⟩} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = M₀ ↑ c₀} ()
-  peelR-mono d n e m (Y ∷ Ys) c {Vr = blame} ()
+  peelR-mono d n e m (W ∷ Ys) c r =
+    peelW-ren (ρS e) (coh e) W (repR-rename (ρL e) (ρR e) Ys c)
+      (λ r′ → peelR-mono d n e m Ys c r′) r
 
   contents-mono : ∀ d n {w w′} (e : w′ ⊒ w) m
       (c : Desc (ΔL w) (ΔR w)) {Vl Vr}
@@ -1203,18 +1359,9 @@ mutual
       (c : Desc (ΔL w) (ΔR w)) {Vl Vr}
     → peelR d n w m Ys c Vl Vr → peelR d n′ w m Ys c Vl Vr
   peelR-down d le w m [] c r = contents-down d le w m c r
-  peelR-down d le w m (Y ∷ Ys) c {Vr = V′ ↓ s} (is , r) =
-    is , peelR-down d le w m Ys c r
-  peelR-down d le w m (Y ∷ Ys) c {Vr = ` x₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = ƛ M₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = L₀ · M₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = Λ M₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = $ κ₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = L₀ ⊕[ op₀ ] M₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = W₀ ⟨ c₀ ⟩} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = M₀ ↑ c₀} ()
-  peelR-down d le w m (Y ∷ Ys) c {Vr = blame} ()
+  peelR-down d le w m (W ∷ Ys) c r =
+    peelW-map (ιʷ w) W (repR Ys c)
+      (λ r′ → peelR-down d le w m Ys c r′) r
 
   contents-down : ∀ d {n n′} (le : n′ ≤ n) w m
       (c : Desc (ΔL w) (ΔR w)) {Vl Vr}
@@ -1362,17 +1509,13 @@ leafG-good : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
   → GoodLeaf (sem (leafG le c))
 leafG-good le c = good-sem (leafG-mono le c) (leafG-down le c)
 
-onlyLeaf-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → GoodLeaf (sem (onlyLeaf d le c))
-onlyLeaf-good ≺ le c = leafBelow-good ≺ le c
-onlyLeaf-good ≻ le c = leafG-good le c
 
 leafBelowS-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → MonoΩ (leafBelowS d le c)
 leafBelowS-mono d le (sdesc Xs Ys c) k w τL τR {w′} e {V} {V′} r =
   subst₂ (λ Xs′ c′ →
            peelSL Xs′ c′
-             (peelSR (ιʷ w′) (map (renameVar (ρR e ∘↪ τR)) Ys)
+             (peelSR (ιʷ w′) (map (renameWrap (ρR e ∘↪ τR)) Ys)
                (renameDesc (ρL e ∘↪ τL) (ρR e ∘↪ τR) c)
                (leafBelow d le c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR)))
              (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
@@ -1385,9 +1528,9 @@ leafBelowS-mono d le (sdesc Xs Ys c) k w τL τR {w′} e {V} {V′} r =
                  peelSR (ιʷ w′) Ys′ c′
                    (leafBelow d le c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR))
                    (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) W′))
-          (map-renameVar-∘ (ρR e) τR Ys)
+          (map-renameWrap-∘ (ρR e) τR Ys)
           (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-          (peelSR-ren (ρL e) (ρR e) (ρS e) (coh e) (map (renameVar τR) Ys)
+          (peelSR-ren (ρL e) (ρR e) (ρS e) (coh e) (map (renameWrap τR) Ys)
             (renameDesc τL τR c)
             (λ r″ → leafBelow-mono d le c k w τL τR e r″) r′))
       r)
@@ -1402,33 +1545,63 @@ leafBelowS-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
 leafBelowS-good d le c =
   good-sem (leafBelowS-mono d le c) (leafBelowS-down d le c)
 
-onlyLeaf-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → MonoΩ (onlyLeaf d le c)
-onlyLeaf-mono ≺ le c = leafBelow-mono ≺ le c
-onlyLeaf-mono ≻ le c = leafG-mono le c
+laterΩ-mono : ∀ {R : RelΩ ΘL ΘR} → MonoΩ R → MonoΩ (laterΩ R)
+laterΩ-mono m zero w τL τR e r = r
+laterΩ-mono m (suc k) w τL τR e r = m k w τL τR e r
 
-onlyLeaf-down : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → DownΩ (onlyLeaf d le c)
-onlyLeaf-down ≺ le c = leafBelow-down ≺ le c
-onlyLeaf-down ≻ le c = leafG-down le c
+laterΩ-down : ∀ {R : RelΩ ΘL ΘR} → DownΩ R → DownΩ (laterΩ R)
+laterΩ-down dn {k} {zero} k′≤k w τL τR r = tt
+laterΩ-down dn {suc k} {suc k′} (s≤s k′≤k) w τL τR r = dn k′≤k w τL τR r
+
+onlyLeaf-mono : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
+    (c : Desc ΘL ΘR)
+  → MonoΩ (onlyLeaf d le Ys c)
+onlyLeaf-mono ≺ le Ys c = leafBelow-mono ≺ le c
+onlyLeaf-mono ≻ le [] c = leafG-mono le c
+onlyLeaf-mono ≻ le (W ∷ Ys) c = laterΩ-mono (leafBelow-mono ≻ le c)
+
+onlyLeaf-down : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
+    (c : Desc ΘL ΘR)
+  → DownΩ (onlyLeaf d le Ys c)
+onlyLeaf-down ≺ le Ys c = leafBelow-down ≺ le c
+onlyLeaf-down ≻ le [] c = leafG-down le c
+onlyLeaf-down ≻ le (W ∷ Ys) c = laterΩ-down (leafBelow-down ≻ le c)
+
+onlyLeaf-good : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
+    (c : Desc ΘL ΘR)
+  → GoodLeaf (sem (onlyLeaf d le Ys c))
+onlyLeaf-good d le Ys c =
+  good-sem (onlyLeaf-mono d le Ys c) (onlyLeaf-down d le Ys c)
 
 onlyLeafS-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → MonoΩ (onlyLeafS d le c)
 onlyLeafS-mono d le (sdesc Xs Ys c) k w τL τR {w′} e {V} {V′} r =
   subst₂ (λ Xs′ c′ →
-           peelSL Xs′ c′ (onlyLeaf d le c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR))
+           peelSL Xs′ c′
+             (peelSR (ιʷ w′) (map (renameWrap (ρR e ∘↪ τR)) Ys)
+               (renameDesc (ρL e ∘↪ τL) (ρR e ∘↪ τR) c)
+               (onlyLeaf d le Ys c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR)))
              (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
     (map-renameVar-∘ (ρL e) τL Xs)
     (renameDesc-∘ (ρL e) τL (ρR e) τR c)
     (peelSL-ren (ρL e) (ρR e) (ρS e) (map (renameVar τL) Xs)
       (renameDesc τL τR c)
-      (λ r′ → onlyLeaf-mono d le c k w τL τR e r′) r)
+      (λ {W} {W′} r′ →
+        subst₂ (λ Ys′ c′ →
+                 peelSR (ιʷ w′) Ys′ c′
+                   (onlyLeaf d le Ys c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR))
+                   (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) W′))
+          (map-renameWrap-∘ (ρR e) τR Ys)
+          (renameDesc-∘ (ρL e) τL (ρR e) τR c)
+          (peelSR-ren (ρL e) (ρR e) (ρS e) (coh e) (map (renameWrap τR) Ys)
+            (renameDesc τL τR c)
+            (λ r″ → onlyLeaf-mono d le Ys c k w τL τR e r″) r′))
+      r)
 
 onlyLeafS-down : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → DownΩ (onlyLeafS d le c)
-onlyLeafS-down d le (sdesc Xs Ys c) k′≤k w τL τR r =
-  peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-    (onlyLeaf-down d le c k′≤k w τL τR) r
+onlyLeafS-down d le c k′≤k w τL τR r =
+  peelS-map c (onlyLeaf-down d le (sealsR c) (core c) k′≤k w τL τR) r
 
 onlyLeafS-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → GoodLeaf (sem (onlyLeafS d le c))

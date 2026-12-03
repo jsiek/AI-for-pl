@@ -10,8 +10,8 @@ module proof.LR.WorldProps where
 --     (the left unit law, `∘↪-idˡ`, is in `LR.World`).
 --   * The right run's steps (`Steps`) compose, a pure step keeps the
 --     prefix, and an ordinary world's run extends its scope.
---   * Renaming keeps well-formed descriptors well formed, and a core
---     into `★` into `★` (`WFDesc-rename`, `OnlyS-rename`).
+--   * Renaming keeps well-formed descriptors well formed, and right
+--     values of type `★` of type `★` (`WFDesc-rename`, `OnlyS-rename`).
 
 open import Data.List using (List; []; _∷_; map)
 import Data.Fin as Fin
@@ -86,6 +86,29 @@ map-renameVar-∘ π η [] = refl
 map-renameVar-∘ π η (X ∷ Xs) =
   cong₂ _∷_ (renameVar-∘ π η X) (map-renameVar-∘ π η Xs)
 
+renameWrap-id : ∀ {Δ} (W : Wrap Δ) → renameWrap id↪ᵗ W ≡ W
+renameWrap-id (rseal Y) = cong rseal (renameVar-id Y)
+renameWrap-id (rtag Y) = cong rtag (renameVar-id Y)
+
+renameWrap-∘ : ∀ {Δ₁ Δ₂ Δ₃} (π : Δ₂ ↪ᵗ Δ₃) (η : Δ₁ ↪ᵗ Δ₂) W
+  → renameWrap π (renameWrap η W) ≡ renameWrap (π ∘↪ η) W
+renameWrap-∘ π η (rseal Y) = cong rseal (renameVar-∘ π η Y)
+renameWrap-∘ π η (rtag Y) = cong rtag (renameVar-∘ π η Y)
+
+map-renameWrap-id : ∀ {Δ} (Ys : List (Wrap Δ))
+  → map (renameWrap id↪ᵗ) Ys ≡ Ys
+map-renameWrap-id [] = refl
+map-renameWrap-id (W ∷ Ys) =
+  cong₂ _∷_ (renameWrap-id W) (map-renameWrap-id Ys)
+
+map-renameWrap-∘ : ∀ {Δ₁ Δ₂ Δ₃} (π : Δ₂ ↪ᵗ Δ₃) (η : Δ₁ ↪ᵗ Δ₂)
+    (Ys : List (Wrap Δ₁))
+  → map (renameWrap π) (map (renameWrap η) Ys)
+    ≡ map (renameWrap (π ∘↪ η)) Ys
+map-renameWrap-∘ π η [] = refl
+map-renameWrap-∘ π η (W ∷ Ys) =
+  cong₂ _∷_ (renameWrap-∘ π η W) (map-renameWrap-∘ π η Ys)
+
 renameTy-id : ∀ {Δ} (A : Ty Δ) → renameᵗ (toRenameᵗ id↪ᵗ) A ≡ A
 renameTy-id A = trans (renameᵗ-cong A toRename-id-eq) (renameᵗ-id A)
 
@@ -128,7 +151,7 @@ mutual
   renameEntry-id : ∀ {ΔL ΔR} (e : Entry ΔL ΔR)
     → renameEntry id↪ᵗ id↪ᵗ e ≡ e
   renameEntry-id (seals X Xs Ys c)
-    rewrite renameVar-id X | map-renameVar-id Xs | map-renameVar-id Ys
+    rewrite renameVar-id X | map-renameVar-id Xs | map-renameWrap-id Ys
           | renameDesc-id c = refl
 
 mutual
@@ -158,7 +181,7 @@ mutual
       ≡ renameEntry (πL ∘↪ ηL) (πR ∘↪ ηR) e
   renameEntry-∘ πL ηL πR ηR (seals X Xs Ys c)
     rewrite renameVar-∘ πL ηL X | map-renameVar-∘ πL ηL Xs
-          | map-renameVar-∘ πR ηR Ys | renameDesc-∘ πL ηL πR ηR c = refl
+          | map-renameWrap-∘ πR ηR Ys | renameDesc-∘ πL ηL πR ηR c = refl
 
 ------------------------------------------------------------------------
 -- The types a descriptor relates, renamed
@@ -205,19 +228,22 @@ repL-rename σL σR [] c = leftTy-rename σL σR c
 repL-rename σL σR (X ∷ Xs) c = refl
 
 repR-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
-    (Ys : List (TyVar ΔR)) (c : Desc ΔL ΔR)
-  → repR (map (renameVar σR) Ys) (renameDesc σL σR c)
+    (Ys : List (Wrap ΔR)) (c : Desc ΔL ΔR)
+  → repR (map (renameWrap σR) Ys) (renameDesc σL σR c)
     ≡ renameᵗ (toRenameᵗ σR) (repR Ys c)
 repR-rename σL σR [] c = rightTy-rename σL σR c
-repR-rename σL σR (Y ∷ Ys) c = refl
+repR-rename σL σR (rseal Y ∷ Ys) c = refl
+repR-rename σL σR (rtag Y ∷ Ys) c = refl
 
 -- well-formedness is kept by renaming
 WFDesc-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
     (c : Desc ΔL ΔR) → WFDesc c → WFDesc (renameDesc σL σR c)
-WFDesc-rename σL σR (desc p env envR) wf {Z} {Y′} z =
-  subst₂ RSealed (sym (lookup-renameEntries σL σR env Z))
+WFDesc-rename σL σR (desc p env envR) (wf , wo) =
+  (λ {Z} {Y′} z → subst₂ RSealed (sym (lookup-renameEntries σL σR env Z))
     (sym (lookup-map Y′ (renameᵗ (toRenameᵗ σR)) envR))
-    (ren (wf z))
+    (ren (wf z))) ,
+  (λ {Y′} y → trans (lookup-map Y′ (renameᵗ (toRenameᵗ σR)) envR)
+    (cong (renameᵗ (toRenameᵗ σR)) (wo y)))
   where
   ren : ∀ {e T} → RSealed e T
     → RSealed (renameEntry σL σR e) (renameᵗ (toRenameᵗ σR) T)
@@ -228,13 +254,21 @@ CoreStar-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : �
     (c : Desc ΔL ΔR) → CoreStar c → CoreStar (renameDesc σL σR c)
 CoreStar-rename σL σR (desc p env envR) h = h
 
--- `OnlyS` reads the core only, whatever the seals
+-- and so is a right type `★`
+RightStar-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
+    (Ys : List (Wrap ΔR)) (c : Desc ΔL ΔR) → RightStar Ys c
+  → RightStar (map (renameWrap σR) Ys) (renameDesc σL σR c)
+RightStar-rename σL σR [] c h = CoreStar-rename σL σR c h
+RightStar-rename σL σR (rseal Y ∷ Ys) c ()
+RightStar-rename σL σR (rtag Y ∷ Ys) c h = h
+
 OnlyS-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
-    (c : Desc ΔL ΔR)
-  → WFDesc c × CoreStar c
-  → WFDesc (renameDesc σL σR c) × CoreStar (renameDesc σL σR c)
-OnlyS-rename σL σR c (wf , cs) =
-  WFDesc-rename σL σR c wf , CoreStar-rename σL σR c cs
+    (Ys : List (Wrap ΔR)) (c : Desc ΔL ΔR)
+  → WFDesc c × RightStar Ys c
+  → WFDesc (renameDesc σL σR c)
+    × RightStar (map (renameWrap σR) Ys) (renameDesc σL σR c)
+OnlyS-rename σL σR Ys c (wf , cs) =
+  WFDesc-rename σL σR c wf , RightStar-rename σL σR Ys c cs
 
 renameTag-id : ∀ {ΔL ΔR} (t : Tag ΔL ΔR) → renameTag id↪ᵗ id↪ᵗ t ≡ t
 renameTag-id (just Y , e)

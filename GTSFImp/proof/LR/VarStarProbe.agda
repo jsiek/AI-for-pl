@@ -41,7 +41,7 @@ starD : SDesc 0 0
 starD = sdesc [] [] (desc (★⊑★ {Φ = []}) []ᵛ []ᵛ)
 
 starD-ok : OnlyS starD
-starD-ok = (λ ()) , refl
+starD-ok = ((λ ()) , (λ ())) , refl
 
 -- case 6's δ₃ at s = 0: X left-only, leaf bounded by 1
 δX : Interp 1 0 0 0

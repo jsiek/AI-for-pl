@@ -11,6 +11,10 @@ module proof.LR.Expression where
 --   * The bind lemma: related expressions under evaluation frames whose
 --     plugs are related at every related pair of values (`ℰᵍ-bind₂` for
 --     any value relation).
+--   * In `≻`, the relation at stage s + 1 is the relation at stage s
+--     with its values read one stage up (`ℰ-shift≻`): the stage a
+--     right-only conceal borrows from the right's earlier counted step
+--     (notes/logrel-dgg.md, Section 7, "The wrapper rule").
 --   * Typed right terms: typing moves to futures (`Typedᴿ-mono`); the
 --     values a typed right term runs to are typed at the arrival
 --     (`ℰᵍ-typed`, by preservation); the bind lemma with typed plugs
@@ -20,7 +24,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; s≤s; z≤n; _≤′_;
   ≤′-refl; ≤′-step)
 open import Data.Nat.Properties using (≤⇒≤′; ≤′⇒≤; +-assoc; m≤n+m;
-  +-monoʳ-<)
+  +-monoʳ-<; n≤1+n; +-identityʳ; +-suc; suc-injective)
 open import Data.Product using (_,_; _×_)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
@@ -368,6 +372,42 @@ mframe-↠ (just F) ss = frame-↠ F ss
 ℰ-bind₂ d n p q w Fl Fr r K =
   ℰᵍ-bind₂ d n w q Fl Fr r
     (λ e le vl vr a → K e (≤′⇒≤ le) vl vr (𝒱≤-cast d le ≤′-refl p _ a))
+
+------------------------------------------------------------------------
+-- Runs, and the stage shift of `≻`
+------------------------------------------------------------------------
+
+-- a run of k steps can take any s ≤ k steps
+runs-prefix : ∀ {Δ Δ′ k s} {M : Term Δ} {χs : StoreChanges Δ Δ′} {N}
+  → M —→^ k [ χs ] N → s ≤ k → Runs M s
+runs-prefix ss z≤n = _ , [] , _ , none
+runs-prefix (more st ss) (s≤s le) with runs-prefix ss le
+runs-prefix (more st ss) (s≤s le) | Δ″ , χs , N , ss′ =
+  Δ″ , _ , N , more st ss′
+
+-- `≻` at stage s + 1 is `≻` at stage s with the values read one stage
+-- up: a value reached with no stage left took more than s right steps
+ℰ-shift≻ : ∀ s {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr}
+  → ℰ ≻ (suc s) p w δ Ml Mr
+  → ℰᵍ ≻ s w (λ {n₁} _ w′ e → 𝒱 ≻ (suc n₁) p w′ (δ ↑ᴵ e)) Ml Mr
+ℰ-shift≻ s p w (inj₁ (Δ″ , χs , N , ss)) =
+  inj₁ (runs-prefix ss (n≤1+n s))
+ℰ-shift≻ s p w (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
+ℰ-shift≻ s p w
+    (inj₂ (inj₂ (k , zero , le , ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr ,
+      eq , sl , sr , vl , vr , a))) =
+  inj₁ (runs-prefix sr
+    (subst (s ≤_) (sym (trans (sym (+-identityʳ k)) eq)) (n≤1+n s)))
+ℰ-shift≻ s p w
+    (inj₂ (inj₂ (k , suc n₁ , le , ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r))) =
+  inj₂ (inj₂ (k , n₁ , ≤⇒≤′ (subst (n₁ ≤_) eq′ (m≤n+m n₁ k)) ,
+    ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr , eq′ , sl , sr , vl , vr ,
+    Δ₁ , p₁ , ρ , st , tags , ok , 𝒱≤-cast ≻ le ≤′-refl p _ r))
+  where
+  eq′ : k + n₁ ≡ s
+  eq′ = suc-injective (trans (sym (+-suc k n₁)) eq)
 
 ------------------------------------------------------------------------
 -- Typed right terms

@@ -26,11 +26,13 @@ module proof.LR.IdentityCast where
 --   * `ora`: the lemma at every stage, by induction on the stage; so the
 --     clause leaves are closed at every bound (`leafBelowS-closed`,
 --     `onlyLeafS-closed`).
---   * `selfO`: the base case `VarI.selfO` of the cast lemma
+--   * `selfO`: the base case `VarI.selfO` (the left alone) of the cast
+--     lemma
 --     (`proof.LR.CastLemma`, whose `CastRel` and `ℰ-down` this file
 --     uses) at a left-only variable whose world cast is `refl∼` of its
 --     left type; `selfO-only` at the new variable of a left-only clause
---     (case 6's induction hypothesis).
+--     (case 6's induction hypothesis); `selfP-pair` (`VarI.selfPL`) at
+--     the new variable of a pair clause (`proof.LR.CaseAll`).
 
 open import Data.Fin using (zero; suc)
 open import Data.List using (List; []; _∷_; map)
@@ -508,18 +510,25 @@ descGId k {w} (desc p env envR) ig refl {μ} vl vr i r =
     vl vr i r
 
 -- right seals around a relation that the left cast keeps
-peelSR-left : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Ys : List (TyVar ΘR))
+peelSR-left : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Ys : List (Wrap ΘR))
     (c : Desc ΘL ΘR) {P : Term ΘL → Term Θ → Set} {V V₁ : Term ΘL}
   → (∀ {V′} → Value V′ → P V V′ → P V₁ V′)
   → ∀ {V′} → Value V′ → peelSR ι Ys c P V V′ → peelSR ι Ys c P V₁ V′
 peelSR-left ι [] c f v′ r = f v′ r
-peelSR-left ι (Y ∷ Ys) c f (v CT.↓ cv) (is , r) =
+peelSR-left ι (rseal Y ∷ Ys) c f (v CT.↓ cv) (is , r) =
   is , peelSR-left ι Ys c f v r
-peelSR-left ι (Y ∷ Ys) c f (CT.ƛ N) ()
-peelSR-left ι (Y ∷ Ys) c f (CT.Λ v) ()
-peelSR-left ι (Y ∷ Ys) c f (CT.$ k) ()
-peelSR-left ι (Y ∷ Ys) c f (v CT.《 i 》) ()
-peelSR-left ι (Y ∷ Ys) c f (v CT.↑ rv) ()
+peelSR-left ι (rseal Y ∷ Ys) c f (CT.ƛ N) ()
+peelSR-left ι (rseal Y ∷ Ys) c f (CT.Λ v) ()
+peelSR-left ι (rseal Y ∷ Ys) c f (CT.$ k) ()
+peelSR-left ι (rseal Y ∷ Ys) c f (v CT.《 i 》) ()
+peelSR-left ι (rseal Y ∷ Ys) c f (v CT.↑ rv) ()
+peelSR-left ι (rtag Y ∷ Ys) c f (v CT.《 i 》) (is , r) =
+  is , peelSR-left ι Ys c f v r
+peelSR-left ι (rtag Y ∷ Ys) c f (CT.ƛ N) ()
+peelSR-left ι (rtag Y ∷ Ys) c f (CT.Λ v) ()
+peelSR-left ι (rtag Y ∷ Ys) c f (CT.$ k) ()
+peelSR-left ι (rtag Y ∷ Ys) c f (v CT.↑ rv) ()
+peelSR-left ι (rtag Y ∷ Ys) c f (v CT.↓ cv) ()
 
 leafBelow-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → Below d n′
   → ∀ k w τL τR {T′} → T′ ≡ renameᵗ (toRenameᵗ τL) (leftTy c)
@@ -561,7 +570,7 @@ leafBelowS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → Below d n′ → IdΩ d (leafBelowS d le c) (leftTyS c)
 leafBelowS-id d le (sdesc (X ∷ Xs) Ys c) bv k w τL τR refl vl vr () r
 leafBelowS-id d le (sdesc [] Ys c) bv k w τL τR eq {μ} vl vr i r =
-  peelSR-left (ιʷ w) (map (renameVar τR) Ys) (renameDesc τL τR c)
+  peelSR-left (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
     (λ v′ r′ → leafBelow-id d le c bv k w τL τR eq {μ = μ} vl v′ i r′)
     vr r
 
@@ -569,9 +578,19 @@ onlyLeafS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
   → Below d n′ → UpD d n′ → IdΩ d (onlyLeafS d le c) (leftTyS c)
 onlyLeafS-id d le (sdesc (X ∷ Xs) Ys c) bv ud k w τL τR refl vl vr () r
 onlyLeafS-id ≺ le (sdesc [] Ys c) bv ud k w τL τR eq {μ} vl vr i r =
-  leafBelow-id ≺ le c bv k w τL τR eq {μ = μ} vl vr i r
-onlyLeafS-id ≻ le (sdesc [] Ys c) bv ud k w τL τR eq {μ} vl vr i r =
+  peelSR-left (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
+    (λ v′ r′ → leafBelow-id ≺ le c bv k w τL τR eq {μ = μ} vl v′ i r′)
+    vr r
+onlyLeafS-id ≻ le (sdesc [] [] c) bv ud k w τL τR eq {μ} vl vr i r =
   leafG-id le c ud k w τL τR eq {μ = μ} vl vr i r
+onlyLeafS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud zero w τL τR eq vl vr i r =
+  peelSR-left (ιʷ w) (map (renameWrap τR) (W ∷ Ys)) (renameDesc τL τR c)
+    (λ v′ r′ → r′) vr r
+onlyLeafS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud (suc j) w τL τR eq {μ} vl vr
+    i r =
+  peelSR-left (ιʷ w) (map (renameWrap τR) (W ∷ Ys)) (renameDesc τL τR c)
+    (λ v′ r′ → leafBelow-id ≻ le c bv j w τL τR eq {μ = μ} vl v′ i r′)
+    vr r
 
 allPairId : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
   → (∀ {m} → m ≤ n → IdVp d m p) → Below d n
@@ -938,34 +957,88 @@ leaf→X★ ≺ k o w r = r
 leaf→X★ ≻ k o w r = r
 
 -- `VarI.selfO`, when the variable's world cast is `refl∼` of its left
--- type and its leaf is closed under identity casts
+-- type and its leaf is closed under identity casts; the right value
+-- does not move
 selfO : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ
   → IdLeaf d w (leaf δ Z) (δl δ Z)
-  → ∀ {μ : Env∼ (ΔL w)} {μ′ : Env∼ (storeR w)}
-  → CastRel d k (X⊑★ o) (X⊑★ o) w δ (λ V → V ⟨ refl∼ {μ = μ} (δl δ Z) ⟩)
-      (λ V → V ⟨ id {μ = μ′} ★ ⟩)
-selfO d k {Z = Z} o w δ g hZ {μ} {μ′} {Vl} {Vr} vl vr r
+  → ∀ {μ : Env∼ (ΔL w)}
+  → CastRel d k (X⊑★ o) (X⊑★ o) w δ δ
+      (λ V → V ⟨ refl∼ {μ = μ} (δl δ Z) ⟩) (λ V → V)
+selfO d k {Z = Z} o w δ g hZ {μ} {Vl} {Vr} vl vr r
     with reflShape {μ = μ} (δl δ Z)
-selfO d k {Z = Z} o w δ g hZ {μ} {μ′} {Vl} {Vr} vl vr r
+selfO d k {Z = Z} o w δ g hZ {μ} {Vl} {Vr} vl vr r
     | inj₁ (a , eq) =
-  subst (λ c → ℰ d k (X⊑★ o) w δ (Vl ⟨ c ⟩) (Vr ⟨ id {μ = μ′} ★ ⟩))
-    (sym eq)
-    (ℰ-steps? d k (X⊑★ o) w g (step (β-id vl)) (step (β-id vr)) vl vr r)
-selfO d k {Z = Z} o w δ g hZ {μ} {μ′} {Vl} {Vr} vl vr r | inj₂ i =
-  ℰ-steps? d k (X⊑★ o) w g stay (step (β-id vr)) (vl CT.《 i 》) vr
+  subst (λ c → ℰ d k (X⊑★ o) w δ (Vl ⟨ c ⟩) Vr) (sym eq)
+    (ℰ-steps? d k (X⊑★ o) w g (step (β-id vl)) stay vl vr r)
+selfO d k {Z = Z} o w δ g hZ {μ} {Vl} {Vr} vl vr r | inj₂ i =
+  ℰ-steps? d k (X⊑★ o) w g stay stay (vl CT.《 i 》) vr
     (leaf→X★ d k o w (hZ k {μ = μ} vl vr i (X★→leaf d k o w r)))
+
+-- the same at a paired variable
+XY→leaf : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → 𝒱 d k (X⊑Y x) w δ Vl Vr → leafRel d k w (leaf δ Z) Vl Vr
+XY→leaf ≺ k x w r = r
+XY→leaf ≻ k x w r = r
+
+leaf→XY : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → leafRel d k w (leaf δ Z) Vl Vr → 𝒱 d k (X⊑Y x) w δ Vl Vr
+leaf→XY ≺ k x w r = r
+leaf→XY ≻ k x w r = r
+
+-- the left identity cast alone at a pair clause's new variable, from
+-- the source's reading of it to the target's (the same leaf)
+selfP-pair : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {n′ n} (le : n′ ≤′ n) {w}
+    (cd : SDesc (ΔL w) (ΔR w)) (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
+  → GoodI δt → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)}
+  → CastRel d k (X⊑Y (↔-here {Φ = Φs})) (X⊑Y (↔-here {Φ = Φt})) w″
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δs
+        ↑ᴵ e″)
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
+        ↑ᴵ e″)
+      (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd))
+        ⟩)
+      (λ V → V)
+selfP-pair d k le {w} cd δs δt gt {w″} e″ {μ} {Vl} {Vr} vl vr r
+    with reflShape {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd))
+selfP-pair d k le {w} cd δs δt gt {w″} e″ {μ} {Vl} {Vr} vl vr r
+    | inj₁ (a , eq) =
+  subst (λ c → ℰ d k (X⊑Y ↔-here) w″ δT (Vl ⟨ c ⟩) Vr) (sym eq)
+    (ℰ-steps? d k (X⊑Y ↔-here) w″ gT (step (β-id vl)) stay vl vr
+      (leaf→XY d k ↔-here w″ (XY→leaf d k ↔-here w″ r)))
+  where
+  δT = extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
+    ↑ᴵ e″
+  gT : GoodI δT
+  gT = GoodI-↑ {δ = extPairI (leftTyS cd) (rightTyS cd)
+                       (sem (leafBelowS d le cd)) δt}
+    (GoodI-extPairI {T = leftTyS cd} {T′ = rightTyS cd} {δ = δt}
+      (leafBelowS-good d le cd) gt) e″
+selfP-pair d k le {w} cd δs δt gt {w″} e″ {μ} {Vl} {Vr} vl vr r
+    | inj₂ i =
+  ℰ-steps? d k (X⊑Y ↔-here) w″ gT stay stay (vl CT.《 i 》) vr
+    (leaf→XY d k ↔-here w″
+      (IdLeaf-transport d (leafBelowS-closed d le cd) w″ (ρL e″) (ρR e″)
+        k {μ = μ} vl vr i (XY→leaf d k ↔-here w″ r)))
+  where
+  gT = GoodI-↑ {δ = extPairI (leftTyS cd) (rightTyS cd)
+                       (sem (leafBelowS d le cd)) δt}
+    (GoodI-extPairI {T = leftTyS cd} {T′ = rightTyS cd} {δ = δt}
+      (leafBelowS-good d le cd) gt) e″
 
 -- Case 6's new variable: a left-only clause's variable, at the
 -- clause's leaf for a sealed descriptor c, read in a future w″
 selfO-only : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {n′ n} (le : n′ ≤′ n) {w}
     (c : SDesc (ΔL w) (ΔR w)) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ
-  → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)} {μ′ : Env∼ (storeR w″)}
+  → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)}
   → CastRel d k (X⊑★ (only-here {Φ = Φ})) (X⊑★ only-here) w″
+      (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ ↑ᴵ e″)
       (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ ↑ᴵ e″)
       (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS c))
         ⟩)
-      (λ V → V ⟨ id {μ = μ′} ★ ⟩)
+      (λ V → V)
 selfO-only d k le {w} c δ g {w″} e″ =
   selfO d k only-here w″ (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ
     ↑ᴵ e″)

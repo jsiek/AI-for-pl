@@ -69,6 +69,8 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
     → Φ ∋ X dead → only Φ ∋ suc X dead
   dead-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
     → Φ ∋ X dead → dead Φ ∋ suc X dead
+  dead-gonly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X}
+    → Φ ∋ X dead → gonly Φ ∋ suc X dead
 
 ↔-functional : ∀ {Φ : Corr Δ Δ′} {X Y Y′}
   → Φ ∋ X ↔ Y → Φ ∋ X ↔ Y′ → Y ≡ Y′
@@ -76,6 +78,7 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-functional (↔-pair x) (↔-pair y) = cong suc (↔-functional x y)
 ↔-functional (↔-only x) (↔-only y) = ↔-functional x y
 ↔-functional (↔-dead x) (↔-dead y) = ↔-functional x y
+↔-functional (↔-gonly x) (↔-gonly y) = cong suc (↔-functional x y)
 
 ↔-injective : ∀ {Φ : Corr Δ Δ′} {X X′ Y}
   → Φ ∋ X ↔ Y → Φ ∋ X′ ↔ Y → X ≡ X′
@@ -83,24 +86,28 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-injective (↔-pair x) (↔-pair y) = cong suc (↔-injective x y)
 ↔-injective (↔-only x) (↔-only y) = cong suc (↔-injective x y)
 ↔-injective (↔-dead x) (↔-dead y) = cong suc (↔-injective x y)
+↔-injective (↔-gonly x) (↔-gonly y) = cong suc (↔-injective x y)
 
 ↔-only-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X only → ⊥
 ↔-only-⊥ ↔-here ()
 ↔-only-⊥ (↔-pair x) (only-pair y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-only x) (only-only y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-dead x) (only-dead y) = ↔-only-⊥ x y
+↔-only-⊥ (↔-gonly x) (only-gonly y) = ↔-only-⊥ x y
 
 ↔-dead-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X dead → ⊥
 ↔-dead-⊥ ↔-here ()
 ↔-dead-⊥ (↔-pair x) (dead-pair y) = ↔-dead-⊥ x y
 ↔-dead-⊥ (↔-only x) (dead-only y) = ↔-dead-⊥ x y
 ↔-dead-⊥ (↔-dead x) (dead-dead y) = ↔-dead-⊥ x y
+↔-dead-⊥ (↔-gonly x) (dead-gonly y) = ↔-dead-⊥ x y
 
 only-dead-⊥ : ∀ {Φ : Corr Δ Δ′} {X} → Φ ∋ X only → Φ ∋ X dead → ⊥
 only-dead-⊥ only-here ()
 only-dead-⊥ (only-pair x) (dead-pair y) = only-dead-⊥ x y
 only-dead-⊥ (only-only x) (dead-only y) = only-dead-⊥ x y
 only-dead-⊥ (only-dead x) (dead-dead y) = only-dead-⊥ x y
+only-dead-⊥ (only-gonly x) (dead-gonly y) = only-dead-⊥ x y
 
 ------------------------------------------------------------------------
 -- The right side's conversion

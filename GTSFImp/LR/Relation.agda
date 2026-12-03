@@ -18,7 +18,7 @@ module LR.Relation where
 --   * Well-foundedness:
 --       - the value relation recurses on p at one stage;
 --       - every leaf entry has a left seal, so it is read one stage down
---         (`≺`, or `≻` with a right seal), or by the guarded relation
+--         (`≺`, or `≻` with a right wrapper), or by the guarded relation
 --         `G` at the same stage after peeling a seal (`≻`, left-only);
 --       - `G` reads the same stage only through tags and entries, each
 --         of which peels the left term, or through the guarded left-only
@@ -48,11 +48,17 @@ module LR.Relation where
 --     type argument and annotation (`PreTy`), at the future it is read
 --     in, so it holds vacuously where they name a reserved variable.
 --   * The pair clause quantifies over well-formed sealed descriptors
---     (`WFS`); the left-only clause over well-formed ones whose core
---     relates into `★` (`OnlyS`, notes/logrel-dgg.md, Gap D1), the
---     only ones the proofs give it, so that the cast lemma's case 6 can
---     read a left-only clause through a pair clause at a right seal
---     whose representation is `★`.
+--     (`WFS`); the left-only clause over well-formed ones whose right
+--     values have type `★`: an outer right tag, or no wrapper and a core
+--     into `★` (`OnlyS`, notes/logrel-dgg.md, Gaps D1 and D2), so that
+--     the cast lemma's case 6 can read a left-only clause through a
+--     pair clause at a right seal whose representation is `★`, and
+--     case 7 at the goal's descriptor behind a right tag and seal.
+--   * Right wrappers (`Wrap`: seals and tags at store variables) are
+--     peeled by `peelW`.  The left-only leaf behind them reads its
+--     descriptor one stage down in `≻` (`laterΩ`; notes/logrel-dgg.md,
+--     "The wrapper rule", R1 and D-1), as an entry with the same
+--     wrappers does.
 --   * `∀★ ⊑ ★` is the pair clause at `★ ⊑ ★` (`starAll`), the same
 --     relation as `★`'s `∀★` payload, and the dead-variable clause
 --     instantiates at a descriptor's two types too: instantiations at
@@ -242,12 +248,18 @@ peelSL [] c P V V′ = P V V′
 peelSL (X ∷ Xs) c P (V ↓ s) V′ = IsSeal X (repL Xs c) s × peelSL Xs c P V V′
 peelSL (X ∷ Xs) c P V V′ = ⊥
 
-peelSR : ∀ {ΘL ΘR Θ} → Θ ↪ᵗ ΘR → List (TyVar ΘR) → Desc ΘL ΘR
+-- peel one right wrapper, whose contents have type R, then P
+peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set)
+  → Term Θ → Set
+peelW ι (rseal Y) R P (V ↓ s) = IsSealᴿ ι Y R s × P V
+peelW ι (rseal Y) R P V = ⊥
+peelW ι (rtag Y) R P (V ⟨ c ⟩) = IsInjVarᴿ ι Y c × P V
+peelW ι (rtag Y) R P V = ⊥
+
+peelSR : ∀ {ΘL ΘR Θ} → Θ ↪ᵗ ΘR → List (Wrap ΘR) → Desc ΘL ΘR
   → (Term ΘL → Term Θ → Set) → Term ΘL → Term Θ → Set
 peelSR ι [] c P V V′ = P V V′
-peelSR ι (Y ∷ Ys) c P V (V′ ↓ s) =
-  IsSealᴿ ι Y (repR Ys c) s × peelSR ι Ys c P V V′
-peelSR ι (Y ∷ Ys) c P V V′ = ⊥
+peelSR ι (W ∷ Ys) c P V V′ = peelW ι W (repR Ys c) (peelSR ι Ys c P V) V′
 
 ------------------------------------------------------------------------
 -- The generic expression closure
@@ -320,14 +332,21 @@ Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
 ------------------------------------------------------------------------
 
 -- how an entry's contents are read: one stage down, or by `G` at the
--- same stage (`≻`, no right seal)
+-- same stage (`≻`, no right wrapper)
 data Mode : Set where
   later guarded : Mode
 
-modeOf : ∀ {ΔR} → Dir → List (TyVar ΔR) → Mode
+modeOf : ∀ {ΔR} → Dir → List (Wrap ΔR) → Mode
 modeOf ≻ [] = guarded
-modeOf ≻ (Y ∷ Ys) = later
+modeOf ≻ (W ∷ Ys) = later
 modeOf ≺ Ys = later
+
+-- a relation read one stage down (`⊤` at stage 0): the left-only leaf
+-- behind right wrappers in `≻` (notes/logrel-dgg.md, "The wrapper
+-- rule", R1 and D-1)
+laterΩ : ∀ {ΔL ΔR} → RelΩ ΔL ΔR → RelΩ ΔL ΔR
+laterΩ R zero w τL τR V V′ = ⊤
+laterΩ R (suc k) w τL τR V V′ = R k w τL τR V V′
 
 mutual
   𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
@@ -434,7 +453,7 @@ mutual
   entry d n w (seals X Xs Ys c) Vl Vr = ⊥
 
   peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
-    → List (TyVar (ΔR w)) → Desc (ΔL w) (ΔR w)
+    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
     → Term (ΔL w) → Term (storeR w) → Set
   peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr =
@@ -442,12 +461,11 @@ mutual
   peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
 
   peelR : Dir → ℕ → (w : World) → Mode
-    → List (TyVar (ΔR w)) → Desc (ΔL w) (ΔR w)
+    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
     → Term (ΔL w) → Term (storeR w) → Set
   peelR d n w g [] c V V′ = contents d n w g c V V′
-  peelR d n w g (Y ∷ Ys) c V (V′ ↓ s) =
-    IsSealᴿ (ιʷ w) Y (repR Ys c) s × peelR d n w g Ys c V V′
-  peelR d n w g (Y ∷ Ys) c V V′ = ⊥
+  peelR d n w g (W ∷ Ys) c V V′ =
+    peelW (ιʷ w) W (repR Ys c) (peelR d n w g Ys c V) V′
 
   contents : Dir → ℕ → (w : World) → Mode → Desc (ΔL w) (ΔR w)
     → Term (ΔL w) → Term (storeR w) → Set
@@ -524,11 +542,14 @@ mutual
     → Desc (ΔL w) (ΔR w) → Term (ΔL w) → Term (storeR w) → Set
   descG le w (desc p env envR) V V′ = G≤ le p w (envI env envR) V V′
 
-  -- the leaf for a left-only variable
+  -- the leaf for a left-only variable, behind the right wrappers Ys:
+  -- in `≺` the descriptor below n′; in `≻` with no wrapper `G` up to
+  -- n′, and with a wrapper the descriptor one stage down (R1)
   onlyLeaf : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
-    → Desc ΔL ΔR → RelΩ ΔL ΔR
-  onlyLeaf ≺ le c = leafBelow ≺ le c
-  onlyLeaf ≻ le c = leafG le c
+    → List (Wrap ΔR) → Desc ΔL ΔR → RelΩ ΔL ΔR
+  onlyLeaf ≺ le Ys c = leafBelow ≺ le c
+  onlyLeaf ≻ le [] c = leafG le c
+  onlyLeaf ≻ le (W ∷ Ys) c = laterΩ (leafBelow ≻ le c)
 
   -- a sealed descriptor's leaf: peel the seals, then read the
   -- descriptor below n′ at the same stage
@@ -536,7 +557,7 @@ mutual
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
   leafBelowS d le (sdesc Xs Ys c) m w τL τR =
     peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (peelSR (ιʷ w) (map (renameVar τR) Ys) (renameDesc τL τR c)
+      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
         (leafBelow d le c m w τL τR))
 
   -- both instantiate, at any well-formed sealed descriptor
@@ -556,12 +577,14 @@ mutual
         (renameᵗᵐ (ρS e) Vr ⦂∀ B₀ [ T₀ ])
 
   -- a sealed descriptor's leaf for a left-only variable: peel the left
-  -- seals, then the left-only leaf of the descriptor at the same stage
+  -- seals and the right wrappers, then the left-only leaf of the
+  -- descriptor
   onlyLeafS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
   onlyLeafS d le (sdesc Xs Ys c) m w τL τR =
     peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (onlyLeaf d le c m w τL τR)
+      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
+        (onlyLeaf d le Ys c m w τL τR))
 
   -- only the left instantiates, at any well-formed sealed descriptor
   -- whose core relates into `★`

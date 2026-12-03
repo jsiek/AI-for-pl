@@ -7,5 +7,9 @@ huff_files.v
 huff_dfe.v
 huff_gsfm.v
 huff_rest.v
+huff_codes.v
+huff_mem_encode.v
+huff_decode.v
+huff_top.v
 huff_main.v
 verif_huffman.v

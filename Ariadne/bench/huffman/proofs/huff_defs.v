@@ -373,7 +373,7 @@ Definition write_cache_spec :=
       gv : globals
  PRE [ tptr t_cache, tptr tvoid, tuint ]
    PROP (writable_share shc; writable_share sho; readable_share shw;
-         0 < len <= Int.max_unsigned;
+         0 < len <= Int.max_unsigned; 0 < Zlength wb;
          Zlength ob + Zlength cb + Zlength wb <= Int.max_unsigned)
    PARAMS (pc; tw; Vint (Int.repr (Zlength wb))) GLOBALS (gv)
    SEP (mem_mgr gv; oom gv; cache_rep shc pc len sho pbo pbol cb ob;
@@ -476,9 +476,10 @@ Definition write_code_table_to_memory_spec :=
    PARAMS (pc; pSE; Vint sc) GLOBALS (gv)
    SEP (mem_mgr gv; oom gv; cache_rep shc pc len sho pbo pbol cb ob;
         enc_rep pSE codes)
- POST [ tint ] EX r : int, EX cb' : list byte, EX ob' : list byte,
-   PROP (Zlength ob' + Zlength cb' <= Zlength ob + Zlength cb + TABLEMAX)
-   RETURN (Vint r)
+ POST [ tint ] EX cb' : list byte, EX ob' : list byte,
+   PROP (Zlength ob + Zlength cb + 8 <= Zlength ob' + Zlength cb';
+         Zlength ob' + Zlength cb' <= Zlength ob + Zlength cb + TABLEMAX)
+   RETURN (Vint (Int.repr 0))
    SEP (mem_mgr gv; oom gv; cache_rep shc pc len sho pbo pbol cb' ob';
         enc_rep pSE codes).
 
@@ -500,20 +501,20 @@ Definition read_code_table_spec :=
 
 Definition memread_spec :=
  DECLARE _memread
- WITH shb : share, buf : val, bl : list byte, shi : share, pi : val, idx : Z,
-      sho : share, bo : val, n : Z
+ WITH shb : share, buf : val, bl : list byte, tl : list val, shi : share, pi : val,
+      idx : Z, sho : share, bo : val, n : Z
  PRE [ tptr tuchar, tuint, tptr tuint, tptr tvoid, tuint ]
    PROP (readable_share shb; writable_share shi; writable_share sho;
          0 <= idx <= Zlength bl; Zlength bl <= Int.max_unsigned;
-         0 <= n <= Int.max_unsigned)
+         0 < Zlength bl + Zlength tl; 0 < n <= Int.max_unsigned)
    PARAMS (buf; Vint (Int.repr (Zlength bl)); pi; bo; Vint (Int.repr n))
-   SEP (data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+   SEP (data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         data_at shi tuint (Vint (Int.repr idx)) pi;
         data_at_ sho (tarray tuchar n) bo)
  POST [ tint ]
    PROP ()
    RETURN (Vint (Int.repr (if zle (idx + n) (Zlength bl) then 0 else 1)))
-   SEP (data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+   SEP (data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         if zle (idx + n) (Zlength bl)
         then data_at shi tuint (Vint (Int.repr (idx + n))) pi *
              data_at sho (tarray tuchar n) (map Vubyte (sublist idx (idx + n) bl)) bo
@@ -522,20 +523,21 @@ Definition memread_spec :=
 
 Definition read_code_table_from_memory_spec :=
  DECLARE _read_code_table_from_memory
- WITH shb : share, buf : val, bl : list byte, shi : share, pi : val, idx : Z,
-      shd : share, pd : val, gv : globals
+ WITH shb : share, buf : val, bl : list byte, tl : list val, shi : share, pi : val,
+      idx : Z, shd : share, pd : val, gv : globals
  PRE [ tptr tuchar, tuint, tptr tuint, tptr tuint ]
    PROP (readable_share shb; writable_share shi; writable_share shd;
-         0 <= idx <= Zlength bl; Zlength bl <= Int.max_unsigned)
+         0 <= idx <= Zlength bl; Zlength bl <= Int.max_unsigned;
+         0 < Zlength bl + Zlength tl)
    PARAMS (buf; Vint (Int.repr (Zlength bl)); pi; pd) GLOBALS (gv)
    SEP (mem_mgr gv; oom gv;
-        data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+        data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         data_at shi tuint (Vint (Int.repr idx)) pi; data_at_ shd tuint pd)
  POST [ tptr t_node ] EX root : val, EX t : htree, EX idx' : Z, EX dv : val,
    PROP (idx <= idx' <= Zlength bl; root <> nullval -> exists d, dv = Vint d)
    RETURN (root)
    SEP (mem_mgr gv; oom gv;
-        data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+        data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         data_at shi tuint (Vint (Int.repr idx')) pi; data_at shd tuint dv pd;
         tree_rep t nullval root).
 
@@ -565,9 +567,10 @@ Definition do_memory_encode_spec :=
    SEP (mem_mgr gv; oom gv; cache_rep shc pc len sho pbo pbol cb ob;
         data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
         enc_rep pSE codes)
- POST [ tint ] EX r : int, EX cb' : list byte, EX ob' : list byte,
-   PROP (Zlength ob' + Zlength cb' <= Zlength ob + Zlength cb + 32 * Zlength bl + 1)
-   RETURN (Vint r)
+ POST [ tint ] EX cb' : list byte, EX ob' : list byte,
+   PROP (Zlength ob + Zlength cb <= Zlength ob' + Zlength cb';
+         Zlength ob' + Zlength cb' <= Zlength ob + Zlength cb + 32 * Zlength bl + 1)
+   RETURN (Vint (Int.repr 0))
    SEP (mem_mgr gv; oom gv; cache_rep shc pc len sho pbo pbol cb' ob';
         data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
         enc_rep pSE codes).
@@ -606,28 +609,34 @@ Definition huffman_encode_memory_spec :=
         data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
         data_at_ sho (tptr tuchar) pbo; data_at_ sho tuint pbol)
  POST [ tint ] EX r : int, EX out : val, EX ob : list byte,
-   PROP () RETURN (Vint r)
+   PROP (r <> Int.zero -> out = nullval; r = Int.zero -> out <> nullval;
+         Zlength ob <= Int.max_unsigned)
+   RETURN (Vint r)
    SEP (mem_mgr gv; oom gv;
         data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
         data_at sho (tptr tuchar) out pbo;
         data_at sho tuint (Vint (Int.repr (Zlength ob))) pbol;
         out_rep out ob).
 
+(* The input buffer bl is followed by tl, cells the function does not
+   use: with bl = [], the test `if (buf)` in memread needs buf to be a
+   valid pointer, which a zero-length array does not give. *)
 Definition huffman_decode_memory_spec :=
  DECLARE _huffman_decode_memory
- WITH shb : share, buf : val, bl : list byte, sho : share, pbo : val, pbol : val,
-      gv : globals
+ WITH shb : share, buf : val, bl : list byte, tl : list val, sho : share, pbo : val,
+      pbol : val, gv : globals
  PRE [ tptr tuchar, tuint, tptr (tptr tuchar), tptr tuint ]
-   PROP (readable_share shb; writable_share sho; Zlength bl <= Int.max_unsigned)
+   PROP (readable_share shb; writable_share sho; Zlength bl <= Int.max_unsigned;
+         0 < Zlength bl + Zlength tl)
    PARAMS (buf; Vint (Int.repr (Zlength bl)); pbo; pbol) GLOBALS (gv)
    SEP (mem_mgr gv; oom gv;
-        data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+        data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         data_at_ sho (tptr tuchar) pbo; data_at_ sho tuint pbol)
  POST [ tint ] EX ok : bool, EX out : val, EX D : Z, EX ob : list byte,
    PROP (0 <= Zlength ob <= D; D <= Int.max_unsigned)
    RETURN (Vint (if ok then Int.zero else Int.one))
    SEP (mem_mgr gv; oom gv;
-        data_at shb (tarray tuchar (Zlength bl)) (map Vubyte bl) buf;
+        data_at shb (tarray tuchar (Zlength bl + Zlength tl)) (map Vubyte bl ++ tl) buf;
         if ok then
           data_at sho (tptr tuchar) out pbo *
           data_at sho tuint (Vint (Int.repr (Zlength ob))) pbol *

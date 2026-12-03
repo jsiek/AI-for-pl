@@ -365,7 +365,6 @@ Proof.
     entailer!. }
   Intros. sf_retk.
 Qed.
-Lemma body_memread : semax_body Vprog Gprog f_memread memread_spec. Admitted.
 Ltac std_side :=
   rewrite prop_true_andp by (unfold std_stream; auto 6); cancel.
 

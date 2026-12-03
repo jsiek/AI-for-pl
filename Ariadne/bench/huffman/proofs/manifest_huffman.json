@@ -3,7 +3,9 @@
  "verdict": "NOT PROVED",
  "recheck": "python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/huffman/proofs",
  "inputs_sha256": {
-  "huff_defs.v": "a1546b21ff81017c9e740b7ec9e456a290cf3dd985a89aac269371240b1a659d",
+  "huff_codes.v": "acdae496e34e5da524e202e1981c9281534dbf9b8cc7e38ab8600e54caf1145a",
+  "huff_decode.v": "dc0429ebf03022fddec9631599a38794a4b84a59766fc8452b5130d9b8e10450",
+  "huff_defs.v": "730611fd7495457cac17858a6104acf9e124efd7d19dfa22ac8517c7c040e6d3",
   "huff_dfe.v": "a78e87da29a3d19d3c664be81012ec43fd6e8eb791846e67ca23218d81fa00c6",
   "huff_files.v": "784a4fa54c18d57792be766c50c25bc4e5972313364ef5269d9534c5d17533ef",
   "huff_globs.v": "b7f1066fb22c7de01267d6dc4a03c1ccc129876c73653c4a5c251eb3ef0b8d0b",
@@ -11,15 +13,17 @@
   "huff_lemmas.v": "621cbf9ad19305abe9119a03e2989b46c5ff855e68920ffbe606fe518db75fe0",
   "huff_libc.v": "ef4c1063a09c0288c138397f6c7383c53f8cb08f6382ff20add6132b78d1c828",
   "huff_main.v": "60035ff6753ac30b05acd0ba0131ee7dfbc855f3380ac923023715ead47369f4",
-  "huff_rest.v": "5340c070923ab7b67bac1aee8b7878ec9a492080ca68f2f5892d35cb37ee7ffb",
-  "huff_small.v": "b5abfcf79b448e2c760234086401a81de9f97201df6c68b47b365d856d9cb49a",
-  "huffcode.c": "8430ad0415cdd2b709ad4d82451e593e504e89bb582e93ed86a0022b7ed2313d",
-  "huffman.c": "6a88d8331a8058dc79baa5f000d26faf54f4698a7f0ecc1a5bb70c52b5312c65",
+  "huff_mem_encode.v": "174bb9d05f9c5fac39f125d3ac5887cff9cd5f07299360447f3c67ab87506895",
+  "huff_rest.v": "c05fa532162f389444e1ded21b0acdb6893622a492824fa0f83a35dd6b6abde8",
+  "huff_small.v": "18f379cdade5f94ca6be862ee66c88dccb222af24784681d1efdde812831b140",
+  "huff_top.v": "9879c2a88eadfc7e77820ecd09f9c36571eb9e6092f7eca1a6a2261ae8288d24",
+  "huffcode.c": "6313133193f4fd5b7a2a6f54e6245b1b205e2c3895698e8ab399fafa6d104003",
+  "huffman.c": "a4496a05635a743b59edddc6771ae72dc2ce51141a9213bf2a6a86af91f09697",
   "huffman.h": "17b95bbb80b955307488f9f69cdc4c191ec9adca49f568c19f7713070b613501",
-  "huffman_full.c": "16a66caaa353d7c901c233935f5419b72c691df721e336f457160dd975772456",
+  "huffman_full.c": "9031713530f6454275ef0012b19f5e45d1b1280ae835bce6df30abcc4ef60e71",
   "huffman_vst.c": "336cfb041665b8237c06effc234822072dd866e489206c75afd2846079a09a48",
   "spec_huffman.v": "be4b68f0211040cd16429cf79410b1950f0d85eb4396e89688cea8c1d0430b66",
-  "verif_huffman.v": "5bf8a47c5b62a7ca46970cb5c3220c2e07a9056a3c8976a747fde16d15ca565d"
+  "verif_huffman.v": "caa354a85fcc41a792e9d104c7a43184c9fdc2f671f3e82ea237fb2f83b9dd7e"
  },
  "proof_files": [
   "huff_defs.v",
@@ -31,6 +35,10 @@
   "huff_dfe.v",
   "huff_gsfm.v",
   "huff_rest.v",
+  "huff_codes.v",
+  "huff_mem_encode.v",
+  "huff_decode.v",
+  "huff_top.v",
   "huff_main.v",
   "verif_huffman.v"
  ],
@@ -42,7 +50,7 @@
   "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
   "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
   "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63",
-  "bench/huffman/proofs/proof_files.txt": "fd93680e6d271b41400183d41fe4467b6d33dc73360487d6cc25efe2995301d7"
+  "bench/huffman/proofs/proof_files.txt": "dc6a55fbb7c423938408cbc72f900e585f5af274aadb0da225841f04ea9f3ff2"
  },
  "trusted": [
   "Huffman.spec_huffman.FILE_handle",

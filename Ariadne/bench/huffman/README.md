@@ -8,8 +8,9 @@ the Unlicense (public domain, `upstream/LICENSE`; pin in
 `-m` selects memory mode) are the program.
 
 The program under verification is `huffman.c`, `huffcode.c`,
-`huffman.h` here: upstream's files plus the approved fixes 1–8 and
-10–12 below (2026-11-29), each change commented with its fix number;
+`huffman.h` here: upstream's files plus the approved fixes 1–8,
+10–12 (2026-11-29), 14 (2026-11-30) and 15–17 (2026-12-02) below, each
+change commented with its fix number;
 `upstream/` is unchanged.  `trusted.c` holds `errno_value` and `fputs_strerror` (fix 8),
 which get trusted specs.  `qsort` comes from Ariadne's verified libc,
 `../../libc/ariadne/qsort.c` (fix 9 dropped).  Diff against upstream:
@@ -376,6 +377,44 @@ section 4 against `upstream/`.
       a `memset` spec whose postcondition for `c == 0` is `mapsto_zeros
       n sh p`, with that one lemma proved once in Ariadne's libc (not
       in each target's proof).
+15. **`calculate_huffman_codes` does not rely on `qsort` putting the
+    `NULL`s last** (VST; approved by the owner 2026-12-02, applied).
+    `qsort_spec` promises only a permutation.  With 3 leaves, the code
+    sets `pSF[1] = NULL` and calls `qsort(pSF, 3, …)`; the spec allows
+    `[NULL, N1, Lc]`, and then `m1 = pSF[0]` is `NULL` and
+    `m1->count` dereferences it.  The fix moves the non-`NULL` entries to
+    the front after the first sort, and after each merge closes the
+    hole at `pSF[1]` by shifting the rest down (keeping their order), so
+    entries `0..n-1` are never `NULL` whatever order `qsort` returns:
+    ```c
+    for (n = 0; n < MAX_SYMBOLS && pSF[n]; ++n) ;      /* before */
+    for (i = 0, n = 0; i < MAX_SYMBOLS; ++i)           /* after */
+        if (pSF[i]) { m1 = pSF[i]; pSF[i] = NULL; pSF[n++] = m1; }
+
+    for (i = 1; i < n; ++i) { … pSF[1] = NULL; qsort(pSF, n, …); }   /* before */
+    while (n > 1) { …                                                 /* after */
+        for (i = 1; i + 1 < n; ++i) pSF[i] = pSF[i + 1];
+        pSF[n - 1] = NULL; --n; qsort(pSF, n, …); }
+    ```
+    Same output: the sort is stable, so dropping the `NULL` (which
+    sorted last) leaves the order of the rest unchanged.  (Filling the
+    hole with the last entry instead changed the tree on ties: 10
+    "same output" FAILs.)
+16. **No `assert(in && out)` in `memory_encode_file`,
+    `memory_decode_file`** (VST; approved 2026-12-02, applied).  With
+    `huffcode -m`, `in` is `stdin = &__stdin_FILE`, which is only
+    declared `extern`; CompCert gives it 0 bytes, and comparing its
+    address with `NULL` is undefined there.  Every caller passes an
+    open stream.  `huffcode.c` no longer includes `<assert.h>`.
+17. **`-m` encode refuses inputs over 134,217,455 bytes** (VST;
+    approved 2026-12-02, applied).  `flush_cache` and `write_cache`
+    compute `newlen = *pbufoutlen + n` with no wrap check.  The proof
+    bounds the output by 32 bytes per input byte (codes are at most 256
+    bits) plus the code table (8712 bytes); a tighter bound would need
+    Huffman's optimality.  So `memory_encode_file` returns 1 if `cur >
+    (UINT_MAX - 8713) / 32`.  File mode is unchanged.
+
+`run_asan.sh .` with fixes 15–17 (2026-12-02): **137 PASS, 0 FAIL**.
 
 ### As applied (2026-11-29)
 
@@ -508,3 +547,4 @@ calls `__assert_fail`, `exit`, `fgetc`, `fputc`, `fputs`, `fread`,
 | Run | Budget | Spent | Time | Result |
 |---|---|---|---|---|
 | 2026-12-01 | $50 | $48.65 | 5.3 h, two sessions | 30 of 48 bodies proved (`Qed`), including the replayed libc proofs (`memcpy`, `memset`, `qsort` and its helpers), `SFComp` (huffman's `qsort` comparator), the tree and cache functions, file encoding and `main`.  Open (18, `Admitted`; 17 are stubs in `huff_rest.v`): `memread`, `reverse_bits`, `new_code`, `build_symbol_encoder`, `calculate_huffman_codes`, `flush_cache`, `write_cache`, `write_code_table`, `write_code_table_to_memory`, `do_memory_encode`, `read_code_table`, `read_code_table_from_memory`, `huffman_decode_file`, `huffman_decode_memory`, `huffman_encode_memory`, `memory_encode_file`, `memory_decode_file`, `huffcode_main`; so `prog_correct` is open.  Run directory `../../runs/huffman/run-20261201-104210`; the proof is kept in `proofs/` (`proof_files.txt` gives the build order; re-check with `python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/huffman/proofs`). |
+| 2026-12-01/02 | (Claude Code agents, no `cli.py run`) | | four agents in parallel, then two | 17 more bodies and `prog_correct` proved, on the C with fixes 15–17; `calculate_huffman_codes` open.  Spec changes, all to the group's own functions with every proved body still compiling: `write_cache` requires `0 < Zlength wb` (a zero-length buffer gives no valid pointer for `assert(pc && to_write)`); `write_code_table_to_memory`, `do_memory_encode` return 0 with lower bounds on the output; `huffman_encode_memory`'s post says if `r ≠ 0` then `out = NULL`, if `r = 0` then `out ≠ NULL`, and the output fits in an `unsigned`; `memread`, `read_code_table_from_memory`, `huffman_decode_memory` take the buffer with a tail `tl` of unused cells and `0 < Zlength bl + Zlength tl` (an empty input file gives `if (buf)` no valid pointer otherwise).  `prog_correct` gets past the out-of-memory step with picol's `my_sfc` tactic. |

@@ -4,27 +4,30 @@ Require Import VST.floyd.proofauto. Require Import
    NullExtension.Espec.
 Require Import Huffman.huff_defs Huffman.huff_lemmas Huffman.huff_libc
    Huffman.huff_small Huffman.huff_files Huffman.huff_dfe Huffman.huff_gsfm Huffman.huff_rest
-   Huffman.huff_main.
+   Huffman.huff_codes Huffman.huff_mem_encode Huffman.huff_decode
+   Huffman.huff_top Huffman.huff_main.
 
-(* OPEN.  The script below goes through prove_semax_prog and the external
-   functions; the first internal function (xrealloc) makes VST's
-   semax_func_cons prove tycontext_subVG by [compute] on the whole Gprog,
-   which normalizes the preconditions mentioning [prog] (main_spec,
-   huffcode_main_spec) and runs out of memory in this environment
-   (exit 137 after ~45 minutes).  The remaining steps would be
-   [semax_func_cons body_X] for each function, in the order of prog:
-     xrealloc xmalloc put_u32 get_u32 numbytes_from_numbits get_bit
-     reverse_bits new_code new_leaf_node new_nonleaf_node free_huffman_tree
-     free_code free_encoder init_frequencies init_cache free_cache
-     flush_cache write_cache get_symbol_frequencies
-     get_symbol_frequencies_from_memory SFComp build_symbol_encoder
-     calculate_huffman_codes write_code_table write_code_table_to_memory
-     read_code_table memread read_code_table_from_memory do_file_encode
-     do_memory_encode huffman_encode_file huffman_decode_file
-     huffman_encode_memory huffman_decode_memory assert_fail(ext)
-     errno_value(ext) fputs_strerror(ext) open_error option_error usage
-     huffcode_main memory_encode_file memory_decode_file memcpy memset
-     qsort_insertion qsort_merge qsort_merge_sort qsort_bytes qsort main. *)
+(* VST's semax_func_cons, without its (here very slow) attempts to close
+   the body goal by unification; the tycontext_subVG fact is proved once
+   and reused (as in picol's verif_picol.v). *)
+Ltac my_sfc L :=
+  repeat (eapply semax_func_cons_ext_vacuous; [reflexivity | reflexivity | LookupID | LookupB |]);
+  try_prove_tycontext_subVG L;
+  eapply semax_func_cons;
+    [ reflexivity
+    | repeat apply Forall_cons; try apply Forall_nil; try computable; reflexivity
+    | unfold var_sizes_ok; repeat constructor; try (simpl; rep_lia)
+    | reflexivity | LookupID | LookupB
+    | eapply (@semax_body_subsumption' _ _ _ _ _ _ _ _ L);
+        [ first [ apply cspecs_sub_refl
+                | split3; red; apply @sub_option_get;
+                  repeat (apply Forall_cons; [reflexivity | ]); apply Forall_nil ]
+        | repeat (apply Forall_cons; [ reflexivity | ]); apply Forall_nil
+        | apply tycontext_sub_i99; assumption ]
+    | ];
+  repeat (eapply semax_func_cons_ext_vacuous; [reflexivity | reflexivity | LookupID | LookupB |]);
+  try apply semax_func_nil.
+
 Lemma prog_correct : semax_prog prog tt Vprog Gprog.
 Proof.
   prove_semax_prog.
@@ -47,6 +50,8 @@ Proof.
   Transparent peq. all: try ext_side. Opaque peq.
   semax_func_cons body_fputs.
   Transparent peq. all: try ext_side. Opaque peq.
+  semax_func_cons body_assert_fail.
+  Transparent peq. all: try ext_side. Opaque peq.
   semax_func_cons body_malloc. apply semax_func_cons_malloc_aux.
   semax_func_cons body_realloc.
   { Transparent peq. ext_ret_tac. Opaque peq. simpl force_val. if_tac.
@@ -55,4 +60,56 @@ Proof.
   semax_func_cons body_free.
   semax_func_cons body_exit.
   Transparent peq. all: try ext_side. Opaque peq.
-Admitted.
+  my_sfc body_xrealloc.
+  my_sfc body_xmalloc.
+  my_sfc body_put_u32.
+  my_sfc body_get_u32.
+  my_sfc body_numbytes_from_numbits.
+  my_sfc body_get_bit.
+  my_sfc body_reverse_bits.
+  my_sfc body_new_code.
+  my_sfc body_new_leaf_node.
+  my_sfc body_new_nonleaf_node.
+  my_sfc body_free_huffman_tree.
+  my_sfc body_free_code.
+  my_sfc body_free_encoder.
+  my_sfc body_init_frequencies.
+  my_sfc body_init_cache.
+  my_sfc body_free_cache.
+  my_sfc body_flush_cache.
+  my_sfc body_write_cache.
+  my_sfc body_get_symbol_frequencies.
+  my_sfc body_get_symbol_frequencies_from_memory.
+  my_sfc body_SFComp.
+  my_sfc body_build_symbol_encoder.
+  my_sfc body_calculate_huffman_codes.
+  my_sfc body_write_code_table.
+  my_sfc body_write_code_table_to_memory.
+  my_sfc body_read_code_table.
+  my_sfc body_memread.
+  my_sfc body_read_code_table_from_memory.
+  my_sfc body_do_file_encode.
+  my_sfc body_do_memory_encode.
+  my_sfc body_huffman_encode_file.
+  my_sfc body_huffman_decode_file.
+  my_sfc body_huffman_encode_memory.
+  my_sfc body_huffman_decode_memory.
+  semax_func_cons body_errno_value.
+  Transparent peq. all: try ext_side. Opaque peq.
+  semax_func_cons body_fputs_strerror.
+  Transparent peq. all: try ext_side. Opaque peq.
+  my_sfc body_open_error.
+  my_sfc body_option_error.
+  my_sfc body_usage.
+  my_sfc body_huffcode_main.
+  my_sfc body_memory_encode_file.
+  my_sfc body_memory_decode_file.
+  my_sfc body_memcpy.
+  my_sfc body_memset.
+  my_sfc body_qsort_insertion.
+  my_sfc body_qsort_merge.
+  my_sfc body_qsort_merge_sort.
+  my_sfc body_qsort_bytes.
+  my_sfc body_qsort.
+  my_sfc body_main.
+Qed.

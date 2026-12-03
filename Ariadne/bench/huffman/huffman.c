@@ -452,9 +452,15 @@ static SymbolEncoder* calculate_huffman_codes(SymbolFrequencies pSF)
 	print_freqs(pSF);
 #endif
 
-	/* Get the number of symbols. */
-	for (n = 0; n < MAX_SYMBOLS && pSF[n]; ++n)
-		;
+	/* Get the number of symbols.  fix 15: move the symbols to the
+	   front instead of relying on qsort to sort the NULLs last. */
+	for (i = 0, n = 0; i < MAX_SYMBOLS; ++i)
+		if (pSF[i])
+		{
+			m1 = pSF[i];
+			pSF[i] = NULL;
+			pSF[n++] = m1;
+		}
 
 	/*
 	 * Construct a Huffman tree. This code is based
@@ -463,7 +469,7 @@ static SymbolEncoder* calculate_huffman_codes(SymbolFrequencies pSF)
 	 * Note that this implementation uses a simple
 	 * count instead of probability.
 	 */
-	for (i = 1; i < n; ++i)
+	while (n > 1) /* fix 15 */
 	{
 		/* Set m1 and m2 to the two subsets of least probability. */
 		m1 = pSF[0];
@@ -472,7 +478,11 @@ static SymbolEncoder* calculate_huffman_codes(SymbolFrequencies pSF)
 		/* Replace m1 and m2 with a set {m1, m2} whose probability
 		 * is the sum of that of m1 and m2. */
 		pSF[0] = m1->parent = m2->parent = new_nonleaf_node(m1->count + m2->count, m1, m2);
-		pSF[1] = NULL;
+		/* fix 15: close the hole at pSF[1], keeping the order. */
+		for (i = 1; i + 1 < n; ++i)
+			pSF[i] = pSF[i + 1];
+		pSF[n - 1] = NULL;
+		--n;
 
 		/* Put newSet into the correct count position in pSF. */
 		qsort(pSF, n, sizeof(pSF[0]), SFComp);

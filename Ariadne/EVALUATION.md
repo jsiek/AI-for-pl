@@ -5,7 +5,8 @@ doubly linked list (M6, closed at stage 1) and picol (M8, proved
 2026-11-25), with proposals for making it reusable and for what comes
 next.  The costs are for the prover agents' API usage (`summary.json`
 of each run under `runs/`).  They exclude the orchestrating Claude
-Code sessions, which were not metered.
+Code sessions, which were not metered.  §1 adds huffman's results
+(2026-12-03); the rest is as of 2026-11-26.
 
 ## 1. Results so far
 
@@ -15,6 +16,7 @@ Code sessions, which were not metered.
 | sglib, 13 clients | 13 small programs | `semax_prog` + leak freedom for each | 14 (client 9 failed once: signed `counter++` overflows) | $67.64 | Callbacks rule, the client 9 fix |
 | musl libc pieces | 5 functions | `strlen`, `strcmp`, `strchr`, `memcpy` (runs), `isupper` (by hand) | 4 | $4.88 | the libc policy (verify from source, else trusted spec) |
 | picol | 809 upstream, 888 after fixes | `semax_prog`: all 46 function bodies, memory safe and leak free through `main`'s return | 4 (5.6 h, 3.3 h, 2.5 h, 4.9 h) | $146.68 | 28 rows in `bench/picol/HUMAN_STEPS.md` |
+| huffman | 1,338 upstream, 1,510 after fixes | `semax_prog`: all 48 function bodies (including the replayed libc `memcpy`, `memset`, `qsort`), memory safe and leak free through `main`'s return | 1 prover run (5.3 h, 30 bodies), then Claude Code subagents (18 bodies and `prog_correct`) | $48.65, plus $10.32 for libc runs; the subagents were not metered | 18 rows in `bench/huffman/HUMAN_STEPS.md` |
 
 **The whole picol effort cost $151.56:** $146.68 for the four prover
 runs and $4.88 for the libc runs.
@@ -37,6 +39,61 @@ overflows (`bench/picol/UPSTREAM_ISSUES.md`).
 - The sanitizer harness (`run_asan.sh`) found the first two before any
   proof run, at no model cost.
 - The proofs found the overflows.
+
+### huffman (2026-12-01 to 2026-12-03)
+
+**The metered cost was $58.97:** $48.65 for the prover run and $10.32
+for the libc runs huffman needed (`qsort` $7.22, its re-run with the
+comparator spec $2.48, `memset` $0.62).
+- That is about $0.044 per upstream line, against picol's $0.18.
+- The two figures are not yet comparable: the 18 bodies proved after
+  the run are not in it. Claude Code subagents of the orchestrating
+  session proved them (about 2.3M tokens), not `cli.py run`, so they
+  have no dollar figure.
+- The proof is 8,248 lines of Coq in 15 files, about 6 lines of proof
+  per upstream line of C.
+- Agent time: the prover run took 5.3 h. The subagents took about 13 h
+  in total (4.9 h, 2.2 h, 3.1 h, 2.9 h), mostly in parallel.
+
+| Step | Proved (of 48) | Cost |
+|---|---|---|
+| prover run | 30 | $48.65 |
+| 4 subagents in parallel, one group of functions each | 44, and `prog_correct` against the stubs | not metered |
+| 2 subagents, on the C with fixes 15–17 | 48 | not metered |
+
+**The split of §6 step 5 (planned for clox) was tried here first.**
+- The first run's `huff_defs.v` (every spec plus `Gprog`) was the
+  shared file. Each group of functions went to a subagent with its own
+  sandbox and build, writing one new proof file.
+- The four results merged with no conflicts.
+- Spec changes stayed inside each group's own functions, with every
+  proved body still compiling. For example, `huffman_encode_memory`'s
+  postcondition gained "if `r ≠ 0` then `out = NULL`", because its
+  caller in another group would otherwise leak the buffer.
+- Needs across groups went through the orchestrator: the caller's
+  agent reported them, and the orchestrator relayed them to the owning
+  group's agent.
+- `prog_correct` got past VST's out-of-memory step with picol's
+  `my_sfc` tactic, which proves the `tycontext_subVG` fact once.
+
+**Human steps: 18** (picol: 28). Three came from the subagents' proofs,
+each a C change (fixes 15–17, `bench/huffman/README.md`):
+- `calculate_huffman_codes` relied on `qsort` sorting the NULLs last,
+  which a permutation spec does not promise. With 3 leaves, the spec
+  allows `[NULL, N1, Lc]`, and then `m1->count` dereferences NULL.
+- `assert(in && out)` compares `&__stdin_FILE`, a 0-byte block, with
+  NULL, which is undefined in CompCert.
+- `-m` output can only be bounded by 32 bytes per input byte without
+  Huffman's optimality, so `-m` refuses inputs over 134,217,455 bytes.
+
+**Bugs found in huffman:** B1–B11 (`bench/huffman/README.md`), all
+before any proof run, at no model cost.
+- The sanitizer harness and runs found B1–B8, for example B5: all 15
+  of upstream's issue-2 files crash `-m -d`.
+- Reading the code found B9–B11 (unchecked allocations, files left
+  open, a wrap at 4 GiB).
+- The proofs found no new crash on real input. The three findings above are places where
+the C was safe only for reasons its specs did not state.
 
 ## 2. What worked
 

@@ -511,6 +511,13 @@ only strengthens the clauses.
 | `proof/LR/CaseInstInst.agda` | left `inst` against right `inst` at `∀⊑∀` (`caseInstInst`): both allocate (`allocLR`), the pair clause, the pair reveal, X := `★` (`SubI★★`), the hypothesis at the bodies opened at `★`; case 4 against a moving right cast (`caseInstOnly`) |
 | `proof/LR/IdentityCastR.agda` | the right identity-cast lemma; the new paired variable's base case (`selfPairW`) |
 | `proof/LR/HardRowsProbe.agda` | probes of the hard rows: `inst` against `(inst)!` (A), F2 (B, `goalB`), F1 (C, `noHypC`, `noHypG`, `goalC`, `goalG`) |
+| `LR/Semantic.agda` | the semantic judgment `Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p`: closing (`close`), the fundamental lemma's interpretations (`FundI`), related substitutions (`𝒢`) |
+| `proof/LR/CompatSubst.agda` | term-variable substitution: fusion laws without funext, the β law (`close-β`), closing and renaming (`close-ren`, `close-Λ`) |
+| `proof/LR/CompatBase.agda` | `FundI` in futures and under a binder (`FundI-↑`, `FundI-pair`, `FundI-only`); `𝒢` in futures and down; the closed right term typed (`closeTyped`) |
+| `proof/LR/CompatTerm.agda` | compatibility: `x⊑x`, `κ⊑κ`, `ƛ⊑ƛ`, `·⊑·`, `⊕⊑⊕` |
+| `proof/LR/CompatCast.agda` | compatibility: `⟨⟩⊑⟨⟩` (the cast lemma's hypotheses at `FundI`, `hypF`, base cases `varFund`), `⊑⟨⟩` |
+| `proof/LR/CompatLam.agda` | compatibility: `Λ⊑Λ` (`LamPair` at the bound variable's store entry) |
+| `proof/LR/CompatTyApp.agda` | compatibility: `•⊑•` (`𝒱-tyapp`), `•⊑` (`𝒱-tyappO`, `Gᵇ-subst` into `★` in `≻`) |
 
 **Renaming terms: how it is done.**
 * Mode environments are vectors, `Env∼ Δ = Vec Var∼ Δ`, read with
@@ -3302,3 +3309,102 @@ done).
   `proof/LR/CastCases.agda`.  They are in git history (commit
   8d09fd0b) if a right cast alone other than `？(id ★ ↦ id ★)` is ever
   needed.
+
+**Compatibility lemmas** (step 4 of the plan; `LR/Semantic.agda`,
+`proof/LR/Compat*.agda`, all in `All.agda`).  Ten of the eleven rules
+of `LR.CastPrecision` are done; `Λ⊑` is open.
+
+* **The semantic judgment** (`LR/Semantic.agda`), Section 6.8's
+  statement made exact:
+
+      record _∣_⊨_⊑_⦂_⊑_∶_ Φ γ M M′ A B p : Set₁ where
+        field
+          typedR : ⟨ Δ′ , liftsᵗ Δ′ , rightCtx γ ⟩ ⊢ M′ ⦂ B
+          run : ∀ d n w (ηL : Δ ↪ᵗ ΔL w) (ηR : Δ′ ↪ᵗ storeR w) δ
+            → FundI Φ w ηL ηR δ
+            → ∀ σL σR → 𝒢 d n γ w δ σL σR
+            → ℰ d n p w δ (close ηL σL M) (close ηR σR M′)
+
+  * `close η σ M = subst σ (renameᵗᵐ η M)`: the term's type variables
+    are renamed into the store (Section 6.4: they are the store
+    variables of the enclosing `Λ`s), then values are substituted.
+  * `FundI Φ w ηL ηR δ`: δ reads X as `＇ ηL X` and Y as the store
+    variable `ηR Y` in the scope; every leaf is an entry `ent X`, whose
+    outermost seal is `ηL X` (`entL`) and which, for a paired X ↔ Y, is
+    right-sealed by `ηR Y` (`rsealP`); X's tag is its entry, tagged by
+    its partner (`tagP`) or by nothing (`tagO`); no orphan
+    (`noOrphan`).  At `Φ = []` every field is vacuous.
+  * `𝒢 d n γ w δ σL σR`: at each variable of γ, values related by
+    `𝒱ᵀ` at its precision.
+  * Why `typedR`: an application gives the function clause a typed
+    right argument (Section 7, "Typing the right").  The right term's
+    type is not determined by the closed term (`ƛ` is unannotated:
+    `ƛ y. y` has every type `B → B`), so the type the precision rule
+    predicts must be carried.  Every rule's typing is immediate;
+    `liftsᵗ Δ′` binds Δ′'s variables to nothing, so renaming into any
+    store is a store renaming (`lifts-ren`), and the closed term is
+    typed at `δr` (`closeTyped`).
+* **Done** (each: semantic premises to semantic conclusion):
+  * `x⊑x`, `κ⊑κ`, `ƛ⊑ƛ`, `·⊑·`, `⊕⊑⊕` (`proof/LR/CompatTerm.agda`).
+    `ƛ⊑ƛ`: both sides take `β`, the body's judgment at the future and
+    the extended substitutions (`close-β`, from the fusion laws of
+    `proof/LR/CompatSubst.agda`).  `⊕⊑⊕`: `𝒱` at `ι⊑ι` does not fix the
+    constant's type (`$ true` against `$ true` is related at `ℕ ⊑ ℕ`),
+    so the right values' typing (`ℰ-bind₂ᵀ`) gives the constants their
+    type and `δ-⊕` fires on both sides.
+  * `⟨⟩⊑⟨⟩` via `castLemma`, `⊑⟨⟩` via `castLemmaR`
+    (`proof/LR/CompatCast.agda`).  The cast lemma's hypotheses
+    (`hypF`), checked against the paper check of "`gonly`" above:
+    `Φs = Φt = Φ`, `ls = leaf δ`; `sL`, `sR` are the store renamings
+    `renAfter (ηL) … idE`, so `subst∼ sL c` is the program's renamed
+    cast (`subst-ren`); `starFree`/`starFreeR` hold because every type
+    is a store variable; the leaves are entries (`good-syn`,
+    `storeFreshP/O/R`).  `var`/`varF`: every world cast at Z is
+    `id α`, `α!` or `？α` at Z's store variable α, in any environment
+    (`Shape`, read off `renAfter` and its flip), and α's tag is Z's
+    entry (`VarFacts`, moved to futures by `tags≡`); so the base cases
+    are `NewVarP` (paired) and `NewVar` (left-only), and
+    `genTo`/`genFrom` are refuted by `↔-only-⊥`.  No counterexample.
+  * `Λ⊑Λ` (`proof/LR/CompatLam.agda`): at a clause (descriptor
+    `sdesc Xs Ys c₀`, types T, T₀) both sides take `β-Λ` (`anti₁₁`);
+    the body's judgment at `keep ηL`, `keep ηR`, the bound variable's
+    leaf its store entry `seals β Xs (β′ ∷ Ys) c₀`, tagged by β′
+    (`FundI-pair`); `LamPair` turns it into the clause's relation.  The
+    substitutions move by `𝒱-ren` at `wk-pairᴿ` (`LiftPair` weakens
+    their precisions).
+  * `•⊑•`, `•⊑` (`proof/LR/CompatTyApp.agda`): the clause at the
+    descriptor `desc q env envR` of the rule's premise, over δ's own
+    entries (`Inst`); it is well formed by `rsealP`, `noOrphan`.
+    `𝒱-tyapp`/`𝒱-tyappO` give r.  The strict bounds are met because a
+    type application is not a value: the counted side steps before a
+    value is read (`ℰᵍ-map<`, `ℰᵍ-mapL<`).  `•⊑` into `★` in `≻`
+    reads the guarded clause, through `Gᵇ-subst` (the right takes no
+    step there, so the value is read at the clause's own stage, where
+    `𝒱-tyappO` does not apply but `Gᵇ` reads one stage down).
+* **Open: `Λ⊑`.**  The right term need not be a value.  Example
+  (Φ = [], X left-only):
+
+      left   Λ X. (ƛ x. x) ⟨ id X ↦ X! ⟩
+      right  ((ƛ y. y) ⟨ (id ★ ↦ id ★)! ⟩) ⟨ ？(id ★ ↦ id ★) ⟩
+
+  related at `∀X. X → ★ ⊑ ★ → ★` by `Λ⊑` over `⊑⟨⟩` over `⟨⟩⊑⟨⟩`
+  over `ƛ⊑ƛ`.  The right takes `tag-untag` to `ƛ y. y`.  `ℰ` at
+  `∀⊑` then needs the clause at every future of the right's arrival,
+  against `ƛ y. y`; the premise relates the instantiated body only
+  against the unreduced right term, from a world where the left has
+  allocated X.  So each clause needs the right's run replayed at that
+  world (`ℰ-replay≺ᵛ`, `ℰ-replay≻ᵛ`, as case 6 does), and in `≺` the
+  right's termination, which the premise gives (the left body is a
+  value, so `ℰ ≺ 1` forces the right to a value).  `ConvLambda.LamOnly`
+  is the reveal for that clause.  No definition change is needed; this
+  is work, not a counterexample.
+  * Template: `caseGenInstO` of `proof/LR/CaseGen.agda` (a left value
+    into `∀⊑` against a right that runs): `ℰ-runR`, then at each
+    clause `replay0` around a core at the replay world (`MainGB`'s
+    `Clause.out`: the left's allocation, `LamOnly`, the premise at the
+    bodies).  Here the core's premise is the judgment of the body, at
+    `FundI-only` with the entry `seals β Xs Ys c₀` as β's leaf and tag.
+  * Not covered by the template: B = `★`.  In `≺` the clause needs
+    `injOf p U` too (it follows from `𝒱` at p); in `≻` the arrival is
+    read by `G`, the guarded clause with slack 1 (`Cl→allOnlyG`), whose
+    replayed leaf needs a `lowStg` for `leafLe 1`.

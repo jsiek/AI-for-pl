@@ -186,6 +186,11 @@ import proof.LR.CastCases3
 import proof.LR.CastInduction
 import proof.LR.CastLemmaR
 import proof.LR.GroundAgree
+import LR.Semantic
+import proof.LR.CompatTerm
+import proof.LR.CompatCast
+import proof.LR.CompatLam
+import proof.LR.CompatTyApp
 
 ------------------------------------------------------------------------
 -- Leaf gates: nothing imports these; listed so they stay checked

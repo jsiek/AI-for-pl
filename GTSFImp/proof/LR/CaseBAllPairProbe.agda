@@ -1,7 +1,7 @@
 module proof.LR.CaseBAllPairProbe where
 
 -- File Charter:
---   * Probe: an instance of the open field `∀instOnly` of
+--   * Probe: an instance of the row `∀instOnly` of
 --     `proof.LR.CastInduction` (left `∀ᶜ`, right `inst`, from `∀⊑` to
 --     `∀⊑∀`) whose left body cast is a `∀ᶜ`, not an `inst`:
 --       left   ∀ᶜ (∀ᶜ (id X ↦ id W))   : ∀X.∀W.X→W ∼ ∀X.∀W.X→W
@@ -12,7 +12,8 @@ module proof.LR.CaseBAllPairProbe where
 --     left-only clause, after the right's cast-time run.
 --   * `Programs`: compiled programs reach it (p4's parameter and body
 --     with p3's left argument; the casts on `∀X.∀W.X→W→W`); both return.
---   * Not part of `All.agda`.
+--     p6: a right chain `inst (inst (gen …))`; p7: a left-only binder
+--     before the paired one in the source (notes/outer-replay.md).
 
 open import Data.Fin using (zero; suc)
 open import Data.Unit using (tt)
@@ -80,6 +81,7 @@ module Programs where
   open import Data.Bool using (true)
   open import Data.Maybe using (just)
   import Data.List as L
+  import Data.Nat as N
   open import Relation.Binary.PropositionalEquality using (_≡_; refl)
   open import GradualTerms
   open import GradualTypeCheck
@@ -138,3 +140,91 @@ module Programs where
              (∀⊑∀ (⇒⊑⇒ (X⊑★ refl) (⇒⊑⇒ X⊑X X⊑X))))
         is-just is-just)
       (cons ∀XWW ∀XWW is-just) (cons ∀Z★★ ∀★YY is-just)
+
+  ----------------------------------------------------------------------
+  -- (b) a right chain `inst (inst (gen …))`, and (c) a left-only binder
+  -- before the paired one in the source
+  ----------------------------------------------------------------------
+
+  v2 : ∀ {Δ} → Ty (N.suc (N.suc (N.suc Δ)))
+  v2 = ＇ suc (suc zero)
+
+  ∀XW₁W₂ ∀Y₁Y₂ ∀XVW ∀★★Y : Ty 0
+  ∀XW₁W₂ = `∀ (`∀ (`∀ (v2 ⇒ v1 ⇒ v0)))   -- ∀X.∀W₁.∀W₂.X→W₁→W₂
+  ∀Y₁Y₂ = `∀ (`∀ (★ ⇒ v1 ⇒ v0))          -- ∀Y₁.∀Y₂.★→Y₁→Y₂
+  ∀XVW = ∀XW₁W₂                           -- ∀X.∀V.∀W.X→V→W
+  ∀★★Y = `∀ (★ ⇒ ★ ⇒ v0)                  -- ∀Y.★→★→Y
+
+  p6L p6R p7L p7R : GTerm 0
+  p6L = f3 ·[ 2 ] h ∀XW₁W₂
+  p6R = f3 ·[ 2 ] h ∀Y₁Y₂
+  p7L = f3 ·[ 2 ] h ∀XVW
+  p7R = f3 ·[ 2 ] h ∀★★Y
+
+  p6L-⊢ : 0 ∣ L.[] ⊢ p6L ⦂ ★
+  p6L-⊢ = fromJust (type-check-expect 0 L.[] p6L ★) is-just
+
+  p6R-⊢ : 0 ∣ L.[] ⊢ p6R ⦂ ★
+  p6R-⊢ = fromJust (type-check-expect 0 L.[] p6R ★) is-just
+
+  p7R-⊢ : 0 ∣ L.[] ⊢ p7R ⦂ ★
+  p7R-⊢ = fromJust (type-check-expect 0 L.[] p7R ★) is-just
+
+  -- left: ∀ᶜ (inst (inst (id X ↦ (？W₁ ↦ W₂!))))
+  p6L-cast : argCast (compileᴱ p6L-⊢)
+    ≡ just (s∀ (sinst (sinst
+        (s↦ (sidX 2) (s↦ (s？ (sidX 1)) (s! (sidX 0)))))))
+  p6L-cast = refl
+
+  -- right: inst (inst (gen ((Z!) ↦ (？Y₁ ↦ Y₂!))))
+  p6R-cast : argCast (compileᴱ p6R-⊢)
+    ≡ just (sinst (sinst (sgen
+        (s↦ (s! (sidX 0)) (s↦ (s？ (sidX 2)) (s! (sidX 1)))))))
+  p6R-cast = refl
+
+  p6L-runs : outcome (eval gas (compileᴱ p6L-⊢)) ≡ blm
+  p6L-runs = refl
+
+  p6R-runs : outcome (eval gas (compileᴱ p6R-⊢)) ≡ blm
+  p6R-runs = refl
+
+  -- X left-only, W₁ with Y₁, W₂ with Y₂
+  p6-prec : idᵐ ∣ L.[] ⊢ᴳ p6L ⊑ p6R ⦂ ★ ⊑ ★ ∶ ★⊑★
+  p6-prec =
+    ·⊑·ᴳ {pA = ∀⊑∀ (⇒⊑⇒ X⊑X (⇒⊑⇒ ★⊑★ ★⊑★))}
+      (ƛ⊑ƛᴳ
+        (·⊑·ᴳ {pA = ★⊑★}
+          (·⊑·ᴳ {pA = ι⊑ι}
+            ([]⊑[]ᴳ (x⊑xᴳ Zⁱ) ι⊑ι (⇒⊑⇒ ι⊑ι (⇒⊑⇒ ★⊑★ ★⊑★)))
+            (κ⊑κᴳ (κℕ 3)) (cons ℕᵗ ℕᵗ is-just) (cons ℕᵗ ℕᵗ is-just))
+          (κ⊑κᴳ (κ𝔹 true)) (cons ★ 𝔹ᵗ is-just) (cons ★ 𝔹ᵗ is-just)))
+      (h⊑h (∀⊑ nonvar-all (∈-all (∈-all (∈-fun-left var-∈)))
+             (∀⊑∀ (∀⊑∀ (⇒⊑⇒ (X⊑★ refl) (⇒⊑⇒ X⊑X X⊑X)))))
+        is-just is-just)
+      (cons ∀Z★★ ∀XW₁W₂ is-just) (cons ∀Z★★ ∀Y₁Y₂ is-just)
+
+  -- right: inst (gen ((Z!) ↦ (id ★ ↦ Y!))); the left is p6's
+  p7R-cast : argCast (compileᴱ p7R-⊢)
+    ≡ just (sinst (sgen (s↦ (s! (sidX 0)) (s↦ sid★ (s! (sidX 1))))))
+  p7R-cast = refl
+
+  p7R-runs : outcome (eval gas (compileᴱ p7R-⊢)) ≡ blm
+  p7R-runs = refl
+
+  -- X and V left-only, W with Y: `∀⊑ (∀⊑ (∀⊑∀ …))`
+  p7-prec : idᵐ ∣ L.[] ⊢ᴳ p7L ⊑ p7R ⦂ ★ ⊑ ★ ∶ ★⊑★
+  p7-prec =
+    ·⊑·ᴳ {pA = ∀⊑∀ (⇒⊑⇒ X⊑X (⇒⊑⇒ ★⊑★ ★⊑★))}
+      (ƛ⊑ƛᴳ
+        (·⊑·ᴳ {pA = ★⊑★}
+          (·⊑·ᴳ {pA = ι⊑ι}
+            ([]⊑[]ᴳ (x⊑xᴳ Zⁱ) ι⊑ι (⇒⊑⇒ ι⊑ι (⇒⊑⇒ ★⊑★ ★⊑★)))
+            (κ⊑κᴳ (κℕ 3)) (cons ℕᵗ ℕᵗ is-just) (cons ℕᵗ ℕᵗ is-just))
+          (κ⊑κᴳ (κ𝔹 true)) (cons ★ 𝔹ᵗ is-just) (cons ★ 𝔹ᵗ is-just)))
+      (h⊑h (∀⊑ nonvar-all (∈-all (∈-all (∈-fun-left var-∈)))
+             (∀⊑ nonvar-all
+               (∈-all (∈-fun-right (∉-var (fin-suc≢suc fin-zero≢suc))
+                 (∈-fun-left var-∈)))
+               (∀⊑∀ (⇒⊑⇒ (X⊑★ refl) (⇒⊑⇒ (X⊑★ refl) X⊑X)))))
+        is-just is-just)
+      (cons ∀Z★★ ∀XVW is-just) (cons ∀Z★★ ∀★★Y is-just)

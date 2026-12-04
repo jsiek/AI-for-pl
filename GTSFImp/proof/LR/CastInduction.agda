@@ -9,9 +9,7 @@ module proof.LR.CastInduction where
 --     below k, the induction hypothesis.  `Step c c′`: the lemma at c,
 --     c′ from the hypothesis below their sizes.  `CaseAt c c′ p r`: the
 --     lemma at given casts and given derivations.
---   * The cases not yet proved are the fields of `Rows`, stated with
---     the induction hypothesis they may use; `castLemma` proves
---     `CastLemma` from them.  Proved and used here:
+--   * `castLemma` proves `CastLemma`, from the rows:
 --       - the row of a left `id` (`proof.LR.CastCases`, `rowId`);
 --       - a left `↦` against a right `↦` (`proof.LR.CastCases2`,
 --         `case↦↦`), its hypotheses at the domains and at the
@@ -25,7 +23,11 @@ module proof.LR.CastInduction where
 --         against `c₁′ [ ★/0 ]ᶜ` (`eager-close`, `castSize-case6`);
 --       - a left `∀ᶜ` against a right `inst` from `∀⊑` to `∀⊑`
 --         (`proof.LR.CaseBAllInst`, `∀instOnlyO`), its hypothesis at
---         `c₁` against the whole `inst`; to `∀⊑∀` open (`∀instOnly`);
+--         `c₁` against the whole `inst`; to `∀⊑∀` (`∀instOnly`) by
+--         closing the right's instantiation at `★` first
+--         (`proof.LR.CaseBClose`, `RightInst`, with the value-level
+--         case 6 `proof.LR.CaseBV6`), its hypothesis at the whole
+--         `∀ᶜ c₁` against `c₁′ [ ★/0 ]ᶜ` (`castSize-close`);
 --       - a left `∀ᶜ` against a right `bot-elim` (`caseBotR`), and
 --         against a right `inst` with `p = bot-elim` (source
 --         `∀X.X`), or into `∀X.X ⊑ ∀★` (`caseAllVar`);
@@ -83,7 +85,8 @@ module proof.LR.CastInduction where
 --     right cast; against `c′ !` and `？ c′` by `bangO⇒`, `bangO∀`,
 --     `proj？F`, `proj？A` (shapes: `genShape`, `projShape`); against
 --     `∀ᶜ` into `∀⊑∀` impossible (`genAllPairR`); against `inst` into
---     `∀⊑∀` open (`genInstPair`).
+--     `∀⊑∀` by closing the right's instantiation first, as `∀instOnly`
+--     (`genInstPair`).
 --   * A left `inst` (`rowInst`, against every right head but `c′ !` and
 --     `id ★`, by the source; `proof.LR.CaseInstInst`): from `∀⊑` (X
 --     left-only) case 4, the hypothesis at the body closed at `★`
@@ -147,6 +150,8 @@ open import proof.LR.CaseGen using (genShape; projShape; genAllPairR;
   caseGenVal; genValueR; caseGenInstO)
 open import proof.LR.CaseGenGen using (caseGenGen)
 open import proof.LR.ConvMain using (nv⊑var; ⊑ι-closed)
+open import proof.LR.CaseBClose using (module RightInst)
+open import proof.LR.CaseBV6 using (v6)
 
 ------------------------------------------------------------------------
 -- The shapes of the obligations
@@ -253,31 +258,52 @@ rowInst ⦃ z∈A = zA ⦄ c B≢★ bot-intro nb e e′ ih (∀⊑∀ p₁) r d
     vr hyp = ⊥-elim (pairNotOnly (only★ p₁ zA))
 rowInst c B≢★ (c₁′ !) () e e′ ih (∀⊑∀ p₁) r
 
-record Rows : Set₁ where
-  field
-    -- left `∀ᶜ` against right `inst`, X left-only in the source and
-    -- paired in the target (into `∀⊑` it is `∀instOnlyO`)
-    ∀instOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc Δ)}
-        {C₁′ B″ : Ty (suc Δ′)} (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
-        ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
-        (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
-      → Eager c₁ → Eager c₁′
-      → Below (castSize (∀ᶜ c₁) + castSize ((inst c₁′) B≢★))
-      → ∀ {Φs Φt : Corr Δ Δ′} (Cnv : NonVar C₁) (z : zero ∈ᵗ C₁)
-          (q : only Φs ⊢ C₁ ⊑ `∀ C₁′) (r₁ : pair Φt ⊢ A₁ ⊑ B″)
-      → CaseAt (∀ᶜ c₁) ((inst c₁′) B≢★) (∀⊑ Cnv z q) (∀⊑∀ r₁)
-    -- left `gen` against right `inst`, into `∀⊑∀` (X paired with the
-    -- binder of the `inst`'s target; into `∀⊑` it is `caseGenInstO`)
-    genInstPair : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
-        {B : Ty (suc Δ)} {C₁′ B″ : Ty (suc Δ′)} ⦃ Bnv : NonVar B ⦄
-        ⦃ z∈B : zero ∈ᵗ B ⦄ (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★)
-        ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
-        (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
-      → Eager ((gen c) A≢★) → Eager ((inst c₁′) B≢★)
-      → Below (castSize ((gen c) A≢★) + castSize ((inst c₁′) B≢★))
-      → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ `∀ C₁′)
-          (r₁ : pair Φt ⊢ B ⊑ B″)
-      → CaseAt ((gen c) A≢★) ((inst c₁′) B≢★) p (∀⊑∀ r₁)
+-- the hypothesis of `rightInstClose` is at a smaller pair of casts
+castSize-close : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′} (c : ν ⊢ C ∼ A)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
+  → castSize c + castSize (c₁′ [ ★/0 ]ᶜ)
+    < castSize c + castSize ((inst c₁′) B≢★)
+castSize-close c c₁′ B≢★ =
+  +-monoʳ-< (castSize c) (s≤s (castSize-close-≤ c₁′))
+
+-- left `∀ᶜ` against right `inst`, X left-only in the source and paired
+-- in the target (into `∀⊑` it is `∀instOnlyO`): the right's
+-- instantiation closed at `★` first (`proof.LR.CaseBClose`)
+∀instOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc Δ)}
+    {C₁′ B″ : Ty (suc Δ′)} (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
+  → Eager c₁ → Eager c₁′
+  → Below (castSize (∀ᶜ c₁) + castSize ((inst c₁′) B≢★))
+  → ∀ {Φs Φt : Corr Δ Δ′} (Cnv : NonVar C₁) (z : zero ∈ᵗ C₁)
+      (q : only Φs ⊢ C₁ ⊑ `∀ C₁′) (r₁ : pair Φt ⊢ A₁ ⊑ B″)
+  → CaseAt (∀ᶜ c₁) ((inst c₁′) B≢★) (∀⊑ Cnv z q) (∀⊑∀ r₁)
+∀instOnly c₁ c₁′ B≢★ e e′ ih Cnv z q r₁ d n w h pC pA vl vr hyp =
+  RightInst.goal (∀ᶜ c₁) c₁′ B≢★
+    (ih (∀ᶜ c₁) (c₁′ [ ★/0 ]ᶜ) (e-∀ e) (eager-close c₁′ e′)
+      (castSize-close (∀ᶜ c₁) c₁′ B≢★))
+    d (v6 d) n (∀⊑ Cnv z q) (∀⊑∀ r₁) w h pC pA vl vr hyp
+
+-- left `gen` against right `inst`, into `∀⊑∀` (X paired with the
+-- binder of the `inst`'s target; into `∀⊑` it is `caseGenInstO`)
+genInstPair : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    {B : Ty (suc Δ)} {C₁′ B″ : Ty (suc Δ′)} ⦃ Bnv : NonVar B ⦄
+    ⦃ z∈B : zero ∈ᵗ B ⦄ (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
+  → Eager ((gen c) A≢★) → Eager ((inst c₁′) B≢★)
+  → Below (castSize ((gen c) A≢★) + castSize ((inst c₁′) B≢★))
+  → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ `∀ C₁′)
+      (r₁ : pair Φt ⊢ B ⊑ B″)
+  → CaseAt ((gen c) A≢★) ((inst c₁′) B≢★) p (∀⊑∀ r₁)
+genInstPair c A≢★ c₁′ B≢★ e (e-inst e′) ih p r₁ d n w h pC pA vl vr
+    hyp =
+  RightInst.goal ((gen c) A≢★) c₁′ B≢★
+    (ih ((gen c) A≢★) (c₁′ [ ★/0 ]ᶜ) e (eager-close c₁′ e′)
+      (castSize-close ((gen c) A≢★) c₁′ B≢★))
+    d (v6 d) n p (∀⊑∀ r₁) w h pC pA vl vr hyp
 
 -- the measure at a right injection's cast
 lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)} {B : Ty Δ}
@@ -293,9 +319,7 @@ lt! c B≢★ c′ =
 -- The induction
 ------------------------------------------------------------------------
 
-module _ (rows : Rows) where
-
-  open Rows rows
+module _ where
 
   -- the left cast alone
   lemL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} (c : ν ⊢ C ∼ A) → Eager c

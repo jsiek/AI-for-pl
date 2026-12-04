@@ -1528,7 +1528,7 @@ Rows are the left cast's head; columns the right's.  "done" is proved;
 | `∀ᶜ` | `inst` | `∀⊑∀` to `∀⊑∀` | impossible (`instAllAll`, `proof/LR/Positions.agda`; below, "Positions") |
 | `∀ᶜ` | `inst` | `∀⊑∀` to `bot-elim` | done (`caseAllVar`): a cast into a variable is `id`, or a projection from `★` at mode `★∼X` (`castVar`); at `X∼X` it is `id X`, so the source is `∀X.X` (empty) |
 | `∀ᶜ` | `inst` | `∀⊑` (X left-only) to `∀⊑` | done (`∀instOnlyO`, `proof/LR/CaseBAllInst.agda`; below, "Left `∀ᶜ` against right `inst`, X left-only") |
-| `∀ᶜ` | `inst` | `∀⊑` (X left-only) to `∀⊑∀` | open (`∀instOnly`); reachable, by a `gen` inside c₁′ (below, "`∀instOnly` into `∀⊑∀` is reachable") |
+| `∀ᶜ` | `inst` | `∀⊑` (X left-only) to `∀⊑∀` | done (`∀instOnly`): the right's instantiation closed at `★` first, notes/outer-replay.md |
 | `∀ᶜ` | `inst` | `∀⊑` to `bot-elim`, into `★` | done: `caseAllVar`; into `★` impossible (`B′ ≢ ★`) |
 | `∀ᶜ` | `∀ᶜ` | `∀⊑∀` to `∀⊑∀` | done from the field `selfPair` (`caseAllPair`, `proof/LR/CaseAll.agda`): the new variable's base case needs a right identity-cast lemma (below, "Left `∀ᶜ` against right `∀ᶜ`") |
 | `∀ᶜ` | `∀ᶜ` | `∀⊑` to `∀⊑` | done (`caseAllOnly`): case 7's `MainO` with the whole right `∀ᶜ` |
@@ -2910,8 +2910,8 @@ done).
   bound is s itself (`MainO`'s clause at stage s, bound s), lowered to
   n′ by the substitution lemma (`lowB`, as `lowOnly`); in `≺` it is
   s + 1 = n′, as in case 6.  Nothing new for the fundamental lemma.
-* The target `∀⊑∀` (X paired in the target) stays open as the field
-  `∀instOnly`.
+* The target `∀⊑∀` (X paired in the target) is `∀instOnly`, proved by
+  closing the right's `inst` first (notes/outer-replay.md).
 * **`∀instOnly` into `∀⊑∀` is reachable** (checked on paper: the casts
   are eager, the derivations exist).
   * Left `∀ᶜ (inst (id X ↦ W!)) : ∀X.∀W.X→W ∼ ∀X.X→★` (inside the
@@ -3211,7 +3211,9 @@ is gone; `stepGen` in `proof/LR/CastInduction.agda`; the open field is
   `inst (gen ((Z!) ↦ (Y!))) : ∀Y.★→Y ∼ ∀Z.Z→★`; source
   `∀⊑∀ (⇒⊑⇒ ★⊑★ W⊑Y)`, target `∀⊑∀ (∀⊑ (⇒⊑⇒ X⊑Z W⊑★))`.
 
-**`∀instOnly` and `genInstPair` into `∀⊑∀`: blocked by the replay.**
+**`∀instOnly` and `genInstPair` into `∀⊑∀`: blocked by the replay**
+(superseded: both are proved by closing the right's `inst` first,
+notes/outer-replay.md).
 Both have a right `inst`, which runs at the cast, and a target pair
 clause, which instantiates the right's result at its own type T₀.
 * Example (the task's): left `∀ᶜ (inst (id X ↦ W!))`, right

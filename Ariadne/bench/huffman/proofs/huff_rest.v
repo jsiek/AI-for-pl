@@ -1,0 +1,7 @@
+Require Import VST.floyd.proofauto.
+Require Import VST.floyd.library.
+Require Import Huffman.huffman_full Huffman.spec_huffman Huffman.huff_defs Huffman.huff_lemmas.
+Require Import VST.msl.iter_sepcon.
+#[export] Existing Instance NullExtension.Espec.
+Local Open Scope logic.
+

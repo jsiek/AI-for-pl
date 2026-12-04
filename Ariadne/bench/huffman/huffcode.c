@@ -1,6 +1,5 @@
 #include "huffman.h"
 
-#include <assert.h>
 #include <limits.h> /* fix 6 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -186,7 +185,7 @@ static int memory_encode_file(FILE* in, FILE* out)
 	unsigned int len = 0, cur = 0, inc = 1024, bufoutlen = 0;
 	size_t n; /* fix 6 */
 
-	assert(in && out);
+	/* fix 16: no assert(in && out); every caller passes open streams. */
 
 	/* Read the file into memory.  fix 6: stop on a short read (end of
 	   file or an error), and fail if len would wrap. */
@@ -216,6 +215,14 @@ static int memory_encode_file(FILE* in, FILE* out)
 	if (!buf)
 		return 1;
 
+	/* fix 17: the proof bounds the output by 32 bytes per input byte
+	   plus the code table (8712 bytes), so it must fit in an unsigned. */
+	if (cur > (UINT_MAX - 8713) / 32)
+	{
+		free(buf);
+		return 1;
+	}
+
 	/* Encode the memory. */
 	if (huffman_encode_memory(buf, cur, &bufout, &bufoutlen))
 	{
@@ -242,7 +249,7 @@ static int memory_decode_file(FILE* in, FILE* out)
 	unsigned char *buf = NULL, *bufout = NULL;
 	unsigned int len = 0, cur = 0, inc = 1024, bufoutlen = 0;
 	size_t n; /* fix 6 */
-	assert(in && out);
+	/* fix 16: no assert(in && out); every caller passes open streams. */
 
 	/* Read the file into memory.  fix 6: stop on a short read (end of
 	   file or an error), and fail if len would wrap. */

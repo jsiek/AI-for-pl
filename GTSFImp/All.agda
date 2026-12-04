@@ -184,7 +184,7 @@ import proof.LR.CastCases
 import proof.LR.CastCases2
 import proof.LR.CastCases3
 import proof.LR.CastInduction
-import proof.LR.CastInductionR
+import proof.LR.CastLemmaR
 import proof.LR.GroundAgree
 
 ------------------------------------------------------------------------
@@ -220,6 +220,8 @@ import proof.LR.Case6Probe
 import proof.LR.Case7Probe
 import proof.LR.VarStarProbe
 import proof.LR.HardRowsProbe
+import proof.LR.ReachProbe
+import proof.LR.CaseBAllPairProbe
 
 -- Checked libraries currently without consumers (candidates for M7+)
 import proof.DGG.CenterRename

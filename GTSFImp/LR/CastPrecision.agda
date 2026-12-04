@@ -13,9 +13,12 @@ module LR.CastPrecision where
 --     the logical relation relates them semantically, not by this
 --     relation.
 --   * Casts are related by a two-sided rule and a one-sided right rule.
---     Neither relates the casts to each other: the premises are only
---     that the casts are in eager normal form (`LR.EagerCast`) and sit
---     at related types.  The cast monotonicity lemma makes them sound.
+--     The two-sided rule does not relate the casts to each other: the
+--     premises are only that the casts are in eager normal form
+--     (`LR.EagerCast`) and sit at related types.  The one-sided rule
+--     allows only `？(id ★ ↦ id ★)`, the one cast elaboration inserts on
+--     the right alone (`case-·★` of `proof.LR.Elaboration`).  The cast
+--     lemmas make them sound.
 
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ) renaming (zero to zeroℕ; suc to sucℕ)
@@ -29,6 +32,7 @@ open import Primitives
          primResultTy)
 open import LR.Precision
 open import LR.EagerCast
+open import proof.DGG.Elab using (dynamic-function-cast)
 
 ------------------------------------------------------------------------
 -- Contexts
@@ -167,11 +171,10 @@ data _∣_⊢_⊑_⦂_⊑_∶_ {Δ Δ′} (Φ : Corr Δ Δ′) (γ : PrecCtx Φ)
       ------------------------------------------
     → Φ ∣ γ ⊢ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′ ∶ r
 
-  -- the one-sided right cast rule
-  ⊑⟨⟩ : ∀ {M M′ A C′ A′ p} {ν′ : Env∼ Δ′}
-    → Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ C′ ∶ p
-    → (c′ : ν′ ⊢ C′ ∼ A′)
-    → Eager c′
-    → (r : Φ ⊢ A ⊑ A′)
-      ------------------------------------
-    → Φ ∣ γ ⊢ M ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′ ∶ r
+  -- the one-sided right cast rule, at the one cast elaboration inserts
+  -- on the right alone: `？(id ★ ↦ id ★)` on an operator of type `★`
+  ⊑⟨⟩ : ∀ {M M′ A p}
+    → Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ ★ ∶ p
+    → (r : Φ ⊢ A ⊑ ★ ⇒ ★)
+      ---------------------------------------------------------
+    → Φ ∣ γ ⊢ M ⊑ M′ ⟨ dynamic-function-cast ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r

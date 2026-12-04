@@ -21,23 +21,14 @@ module proof.LR.CastCases where
 --       - `instTgt≢★`, `subst∼-inst`: an `inst`'s target is never a
 --         variable (`instNotVar`), so no substitution sends it to `★`,
 --         and `subst∼` of an `inst` is an `inst`.
---   * The one-sided rule `⊑⟨⟩` of `LR.CastPrecision` (a right cast
---     only): its lemma `CastLemmaR`, at one cast `CastCaseR`, with
---     the hypotheses `CastHypR` (those of `CastHyp` without the left
---     environment; its base case `VarIR` is the right's `id` at a
---     paired variable).  Proved: `rowIdR`, a right `id`;
---     `caseBotElimR`, `caseBotIntroR` (both empty).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 open import Relation.Nullary using (yes; no)
-
 
 open import Types
 open import Consistency
@@ -46,22 +37,14 @@ open import Reduction using (_—→_; β-id; tag-untag; blame-bot-intro)
 open import LR.Precision
 open import LR.World
 open import LR.Relation
-open import LR.EagerCast using (Eager)
 open import proof.TypeSafety.Progress using (no-bot-value)
 open import proof.LR.Expression using (ℰ-stepL; ℰᵍ-blame)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;
   ↔-only-⊥)
-open import proof.LR.CastLemma using (CastCase; CastHyp; good; ℰ-ids; varR;
-  caseId★; caseIdι; caseVarP; caseVarO; CastRel; renSE; ren-refl; varAt;
-  VarI; var; sL; sR; νL; νR; toW; fromW; ι★-at)
-open import proof.LR.ConvBase using (ℰ-stepR?)
-open import proof.LR.ConvLemma using (FreshP; FreshO; both; PreB)
-open import proof.LR.ConvRight using (FreshR)
-open import proof.LR.Monotone using (GoodI)
+open import proof.LR.CastLemma using (CastCase; good; ℰ-ids; varR;
+  caseId★; caseIdι; caseVarP; caseVarO; ren-refl; varAt; VarI; sL; sR;
+  νL; νR; toW; fromW; ι★-at)
 open import proof.LR.WorldProps using (⊒-refl)
-open import proof.LR.InterpProps using (ℰᵍ-≡; ℰ-resp; 𝒱-resp; ↑ᴵ-refl;
-  ≈ᴵ-sym)
-open import proof.LR.PrecisionUnique using (⊑-unique; ↔-unique)
 
 ------------------------------------------------------------------------
 -- A source `∀X.X`: the hypothesis is empty
@@ -335,103 +318,3 @@ rowId (＇ X) (？_ ⦃ Gᵍ = ‵ ι ⦄ ()) d n (X⊑★ o) (X⊑Y x)
 rowId (＇ X) (？_ ⦃ Gᵍ = ★⇒★ ⦄ ()) d n (X⊑★ o) (X⊑Y x)
 rowId (＇ X) (？_ ⦃ Gᵍ = ∀★ ⦄ ((inst_ ⦃ z∈A = () ⦄ c) ne)) d n (X⊑★ o)
     (X⊑Y x)
-
-------------------------------------------------------------------------
--- The one-sided rule `⊑⟨⟩`: the statement
-------------------------------------------------------------------------
-
-module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
-    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) where
-
-  -- the base case: the right's world cast at a paired variable,
-  -- against the left value itself
-  record VarIR {ν′ : Env∼ Δ′} {νR : Env∼ (storeR w)}
-      {σR : Δ′ ⇒ˢ storeR w} (sR : SubstEnv∼ ν′ νR σR) : Set where
-    field
-      selfR : ∀ {Z Y′} (x : Φ ∋ Z ↔ Y′) k
-        → CastRel d k (X⊑Y x) (X⊑Y x) w δ δ (λ V → V)
-            (λ V → V ⟨ SubstEnv∼.self sR Y′ ⟩)
-
-module _ {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (w : World)
-    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) where
-
-  -- `CastHyp` without the left environment
-  record CastHypR (ν′ : Env∼ Δ′) : Set₁ where
-    field
-      {νRʳ} : Env∼ (storeR w)
-      σRʳ : Δ′ ⇒ˢ storeR w
-      sRʳ : SubstEnv∼ ν′ νRʳ σRʳ
-      goodʳ : GoodI δ
-      freshPʳ : ∀ {Z Y′} → Φ ∋ Z ↔ Y′
-        → FreshP d both w (leaf δ Z) (δl δ Z) (σRʳ Y′)
-      freshOʳ : ∀ {Z} → Φ ∋ Z only → FreshO d w (leaf δ Z) (δl δ Z)
-      freshRʳ : ∀ {Z Y′} → Φ ∋ Z ↔ Y′ → FreshR d w (leaf δ Z) (σRʳ Y′)
-      varʳ : ∀ {w″} (e″ : w″ ⊒ w)
-        → VarIR Φ d w″ (δ ↑ᴵ e″) (renSE (ρS e″) sRʳ)
-
-  open CastHypR public
-
--- the one-sided lemma at a given right cast
-CastCaseR : ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ A′ : Ty Δ′} → ν′ ⊢ C′ ∼ A′ → Set₁
-CastCaseR {Δ′} {ν′} {C′} {A′} c′ =
-  ∀ {Δ} d n {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ C′) (r : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHypR Φ d w δ ν′)
-  → PreB w (δr δ) (σRʳ h) C′ → PreB w (δr δ) (σRʳ h) A′
-  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w δ Vl Vr
-  → ℰ d n r w δ Vl (Vr ⟨ subst∼ (sRʳ h) c′ ⟩)
-
-CastLemmaR : Set₁
-CastLemmaR =
-  ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ A′ : Ty Δ′} (c′ : ν′ ⊢ C′ ∼ A′) → Eager c′
-  → CastCaseR c′
-
-------------------------------------------------------------------------
--- The one-sided rule: a right `id`
-------------------------------------------------------------------------
-
--- the right's identity step at an atom
-caseIdR : ∀ {Δ Δ′} d n {Φ : Corr Δ Δ′} {A A′} (p r : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} → GoodI δ
-  → ∀ {μ : Env∼ (storeR w)} {B} (b : Atom B)
-  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
-  → ℰ d n r w δ Vl (Vr ⟨ id {μ = μ} b ⟩)
-caseIdR d n p r w {δ} g b {Vl} {Vr} vl vr a′ =
-  subst (λ q → ℰ d n q w δ Vl (Vr ⟨ id b ⟩)) (⊑-unique p r)
-    (ℰ-stepR? d n p w g (step (β-id vr)) vl vr a′)
-
-rowIdR : ∀ {Δ′} {ν′ : Env∼ Δ′} {A′} (a : Atom A′)
-  → CastCaseR (id {μ = ν′} a)
-rowIdR ★ d n p r w h pC pA vl vr (t , a′) =
-  caseIdR d n p r w (goodʳ h) ★ vl vr a′
-rowIdR (‵ ι) d n p r w h pC pA vl vr (t , a′) =
-  caseIdR d n p r w (goodʳ h) (‵ ι) vl vr a′
-rowIdR (＇ Y) d n (∀⊑ nv z q) r w h pC pA vl vr hyp =
-  ⊥-elim (onlyNotIn only-here q z)
-rowIdR (＇ Y) d n (X⊑Y x) (X⊑Y y) w {δ} h pC pA vl vr (t , a′)
-    with ↔-unique x y
-rowIdR (＇ Y) d n (X⊑Y x) (X⊑Y .x) w {δ} h pC pA vl vr (t , a′)
-    | refl =
-  ℰᵍ-≡ refl (ren-refl {μ = νRʳ h} (SubstEnv∼.self (sRʳ h) Y) _)
-    (ℰ-resp d n (X⊑Y x) w (↑ᴵ-refl {w = w} δ)
-      (VarIR.selfR (varʳ h (⊒-refl w)) x n vl vr
-        (𝒱-resp d n (X⊑Y x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) a′)))
-
-------------------------------------------------------------------------
--- The one-sided rule: a right `bot-elim` or `bot-intro`
-------------------------------------------------------------------------
-
--- the right source `∀Y.Y` has no typed value
-caseBotElimR : ∀ {Δ′} {ν′ : Env∼ Δ′} → CastCaseR (bot-elim {μ = ν′})
-caseBotElimR d n p r w h pC pA vl vr (t , a) = ⊥-elim (noBotR vr t)
-
--- the left type is `∀X.X` (it is below `∀Y.Y`), which is below `∀★`
--- only by `bot-elim`, where the value relation is empty
-caseBotIntroR : ∀ {Δ′} {ν′ : Env∼ Δ′} → CastCaseR (bot-intro {μ = ν′})
-caseBotIntroR d n p (∀⊑ nv z q) w h pC pA vl vr hyp =
-  ⊥-elim (belowBot q z)
-caseBotIntroR d n p (∀⊑∀ (∀⊑ nv z q)) w h pC pA vl vr hyp =
-  ⊥-elim (onlyNotIn only-here q z)
-caseBotIntroR ≺ n bot-elim (∀⊑∀ (X⊑Y ↔-here)) w h pC pA vl vr (t , ())
-caseBotIntroR ≻ n bot-elim (∀⊑∀ (X⊑Y ↔-here)) w h pC pA vl vr (t , ())
-caseBotIntroR d n (∀⊑∀ (X⊑★ ())) (∀⊑∀ (X⊑Y ↔-here)) w h pC pA vl vr hyp
-caseBotIntroR d n (∀⊑ () z q) (∀⊑∀ (X⊑Y ↔-here)) w h pC pA vl vr hyp

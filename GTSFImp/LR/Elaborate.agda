@@ -13,6 +13,9 @@ module LR.Elaborate where
 --     index, which never affects the produced term.  It abstracts over
 --     the consistency evidence, so related source terms can be
 --     elaborated from different typing derivations.
+--     The operator cast of an application at `★` is always
+--     `dynamic-function-cast = ？(id ★ ↦ id ★)`, the only cast the
+--     right side of `LR.CastPrecision`'s one-sided rule `⊑⟨⟩` allows.
 --   * `compileᴱ` produces an `ElabE`, and an `ElabE` is an `Elab`.
 
 open import Data.List using (_∷_)
@@ -61,15 +64,14 @@ data ElabE {Δ : TyCtx} (Γ : TermCtx Δ) :
     → Eager c
     → ElabE Γ (L G.·[ ℓ ] M) (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ c ⟩)) B
 
-  Eᴱ-·★ : ∀ {L Lᶜ M Mᶜ A ℓ} {ν ν′ : Env∼ Δ}
+  Eᴱ-·★ : ∀ {L Lᶜ M Mᶜ A ℓ} {ν′ : Env∼ Δ}
     → ElabE Γ L Lᶜ ★
     → ElabE Γ M Mᶜ A
     → A ∼ ★
-    → (c : ν ⊢ ★ ∼ (★ ⇒ ★))
-    → Eager c
     → (d : ν′ ⊢ A ∼ ★)
     → Eager d
-    → ElabE Γ (L G.·[ ℓ ] M) ((Lᶜ ⟨ᵀ c ⟩) ·ᵀ (Mᶜ ⟨ᵀ d ⟩)) ★
+    → ElabE Γ (L G.·[ ℓ ] M)
+        ((Lᶜ ⟨ᵀ dynamic-function-cast ⟩) ·ᵀ (Mᶜ ⟨ᵀ d ⟩)) ★
 
   Eᴱ-Λ : ∀ {M N A}
     → (zero∈A : zero ∈ᵗ A)
@@ -104,8 +106,8 @@ toElab : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {M N A}
 toElab (Eᴱ-` x∈) = E-` x∈
 toElab (Eᴱ-ƛ Mᴱ) = E-ƛ (toElab Mᴱ)
 toElab (Eᴱ-· Lᴱ Mᴱ A∼D c Ec) = E-· (toElab Lᴱ) (toElab Mᴱ) A∼D c
-toElab (Eᴱ-·★ Lᴱ Mᴱ A∼★ c Ec d Ed) =
-  E-·★ (toElab Lᴱ) (toElab Mᴱ) A∼★ c d
+toElab (Eᴱ-·★ Lᴱ Mᴱ A∼★ d Ed) =
+  E-·★ (toElab Lᴱ) (toElab Mᴱ) A∼★ dynamic-function-cast d
 toElab {Σ = Σ} (Eᴱ-Λ z vM vN Mᴱ) =
   E-Λ z vM vN (toElab {Σ = store-lift Σ} Mᴱ)
 toElab (Eᴱ-[] Mᴱ eq) = E-[] (toElab Mᴱ) eq
@@ -150,7 +152,6 @@ compileᴱ-elab (G.⊢· L⊢ M⊢ A∼D) =
     (eager (symᶜ A∼D)) (eager-normal (symᶜ A∼D))
 compileᴱ-elab (G.⊢·★ L⊢ M⊢ A∼★) =
   Eᴱ-·★ (compileᴱ-elab L⊢) (compileᴱ-elab M⊢) A∼★
-    dynamic-function-cast dynamic-function-cast-eager
     (eager A∼★) (eager-normal A∼★)
 compileᴱ-elab (G.⊢Λ {zero∈A = z} vM M⊢) =
   Eᴱ-Λ z vM (compileᴱ-value vM M⊢) (compileᴱ-elab M⊢)

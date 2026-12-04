@@ -46,7 +46,7 @@ open import Primitives
 import CastTerms as C
 open import proof.DGG.Elab
   using (elab-gradual-typing; typing-uniqueᴳ; lookup-uniqueᴳ;
-         rename-elab; Grenameᵐ)
+         rename-elab; Grenameᵐ; dynamic-function-cast)
 open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-skip)
 open import LR.EagerCast using (Eager)
 open import LR.Precision
@@ -196,7 +196,7 @@ view-` : ∀ {Δ Δ′} {η : Δ′ ↪ᵗ Δ} {Γ : TermCtx Δ′} {x M″ N″
 view-` (Eᴱ-` y∈) refl = v-` y∈
 view-` (Eᴱ-ƛ _) ()
 view-` (Eᴱ-· _ _ _ _ _) ()
-view-` (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-` (Eᴱ-·★ _ _ _ _ _) ()
 view-` (Eᴱ-Λ _ _ _ _) ()
 view-` (Eᴱ-[] _ _) ()
 view-` (Eᴱ-$ _) ()
@@ -216,7 +216,7 @@ view-ƛ : ∀ {Δ Δ′} {η : Δ′ ↪ᵗ Δ} {Γ : TermCtx Δ′} {A′ N′ 
 view-ƛ (Eᴱ-ƛ Nᴱ) refl = v-ƛ refl refl Nᴱ
 view-ƛ (Eᴱ-` _) ()
 view-ƛ (Eᴱ-· _ _ _ _ _) ()
-view-ƛ (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-ƛ (Eᴱ-·★ _ _ _ _ _) ()
 view-ƛ (Eᴱ-Λ _ _ _ _) ()
 view-ƛ (Eᴱ-[] _ _) ()
 view-ƛ (Eᴱ-$ _) ()
@@ -231,20 +231,20 @@ data View-app {Δ Δ′} (η : Δ′ ↪ᵗ Δ) (Γ : TermCtx Δ′)
     → ElabE Γ M₀″ Mᶜ D″
     → (c : ν ⊢ D″ ∼ A″) → Eager c
     → View-app η Γ L′ M′ (Lᶜ C.· (Mᶜ C.⟨ c ⟩)) B″
-  v-·★ : ∀ {L″ M₀″ Lᶜ Mᶜ A″} {ν ν′ : Env∼ Δ′}
+  v-·★ : ∀ {L″ M₀″ Lᶜ Mᶜ A″} {ν′ : Env∼ Δ′}
     → L′ ≡ Grenameᵐ η L″
     → M′ ≡ Grenameᵐ η M₀″
     → ElabE Γ L″ Lᶜ ★
     → ElabE Γ M₀″ Mᶜ A″
-    → (c : ν ⊢ ★ ∼ (★ ⇒ ★)) → Eager c
     → (d : ν′ ⊢ A″ ∼ ★) → Eager d
-    → View-app η Γ L′ M′ ((Lᶜ C.⟨ c ⟩) C.· (Mᶜ C.⟨ d ⟩)) ★
+    → View-app η Γ L′ M′
+        ((Lᶜ C.⟨ dynamic-function-cast ⟩) C.· (Mᶜ C.⟨ d ⟩)) ★
 
 view-app : ∀ {Δ Δ′} {η : Δ′ ↪ᵗ Δ} {Γ : TermCtx Δ′} {L′ M′ ℓ M″ N″ B″}
   → ElabE Γ M″ N″ B″ → L′ G.·[ ℓ ] M′ ≡ Grenameᵐ η M″
   → View-app η Γ L′ M′ N″ B″
 view-app (Eᴱ-· Lᴱ Mᴱ _ c Ec) refl = v-· refl refl Lᴱ Mᴱ c Ec
-view-app (Eᴱ-·★ Lᴱ Mᴱ _ c Ec d Ed) refl = v-·★ refl refl Lᴱ Mᴱ c Ec d Ed
+view-app (Eᴱ-·★ Lᴱ Mᴱ _ d Ed) refl = v-·★ refl refl Lᴱ Mᴱ d Ed
 view-app (Eᴱ-` _) ()
 view-app (Eᴱ-ƛ _) ()
 view-app (Eᴱ-Λ _ _ _ _) ()
@@ -266,7 +266,7 @@ view-Λ (Eᴱ-Λ z vM vN Vᴱ) refl = v-Λ refl vN Vᴱ
 view-Λ (Eᴱ-` _) ()
 view-Λ (Eᴱ-ƛ _) ()
 view-Λ (Eᴱ-· _ _ _ _ _) ()
-view-Λ (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-Λ (Eᴱ-·★ _ _ _ _ _) ()
 view-Λ (Eᴱ-[] _ _) ()
 view-Λ (Eᴱ-$ _) ()
 view-Λ (Eᴱ-⊕ _ _ _ _ _ _ _ _ _) ()
@@ -286,7 +286,7 @@ view-[] (Eᴱ-[] Mᴱ refl) refl = v-[] refl refl Mᴱ
 view-[] (Eᴱ-` _) ()
 view-[] (Eᴱ-ƛ _) ()
 view-[] (Eᴱ-· _ _ _ _ _) ()
-view-[] (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-[] (Eᴱ-·★ _ _ _ _ _) ()
 view-[] (Eᴱ-Λ _ _ _ _) ()
 view-[] (Eᴱ-$ _) ()
 view-[] (Eᴱ-⊕ _ _ _ _ _ _ _ _ _) ()
@@ -300,7 +300,7 @@ view-$ (Eᴱ-$ κ) refl = v-$
 view-$ (Eᴱ-` _) ()
 view-$ (Eᴱ-ƛ _) ()
 view-$ (Eᴱ-· _ _ _ _ _) ()
-view-$ (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-$ (Eᴱ-·★ _ _ _ _ _) ()
 view-$ (Eᴱ-Λ _ _ _ _) ()
 view-$ (Eᴱ-[] _ _) ()
 view-$ (Eᴱ-⊕ _ _ _ _ _ _ _ _ _) ()
@@ -325,7 +325,7 @@ view-⊕ (Eᴱ-⊕ op Lᴱ _ c Ec Mᴱ _ d Ed) refl =
 view-⊕ (Eᴱ-` _) ()
 view-⊕ (Eᴱ-ƛ _) ()
 view-⊕ (Eᴱ-· _ _ _ _ _) ()
-view-⊕ (Eᴱ-·★ _ _ _ _ _ _ _) ()
+view-⊕ (Eᴱ-·★ _ _ _ _ _) ()
 view-⊕ (Eᴱ-Λ _ _ _ _) ()
 view-⊕ (Eᴱ-[] _ _) ()
 view-⊕ (Eᴱ-$ _) ()
@@ -386,17 +386,15 @@ mutual
     case-ƛ eqμ r N⊑ eB Nᴱ (view-ƛ R eM)
   elab-prec eqμ r (GTI.·⊑·ᴳ L⊑ M⊑ _ _) eM eB (Eᴱ-· Lᴱ Mᴱ _ c Ec) R =
     case-· eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec (view-app R eM)
-  elab-prec eqμ r (GTI.·⊑·ᴳ L⊑ M⊑ _ _) eM eB
-      (Eᴱ-·★ Lᴱ Mᴱ _ c Ec d Ed) R =
+  elab-prec eqμ r (GTI.·⊑·ᴳ L⊑ M⊑ _ _) eM eB (Eᴱ-·★ Lᴱ Mᴱ _ d Ed) R =
     ⊥-elim (★≢⇒ (left-align Lᴱ L⊑))
   elab-prec eqμ r (GTI.·⊑·★ᴳ L⊑ M⊑ _ _) eM eB (Eᴱ-· Lᴱ Mᴱ _ c Ec) R =
     case-·★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec (view-app R eM)
-  elab-prec eqμ r (GTI.·⊑·★ᴳ L⊑ M⊑ _ _) eM eB
-      (Eᴱ-·★ Lᴱ Mᴱ _ c Ec d Ed) R =
+  elab-prec eqμ r (GTI.·⊑·★ᴳ L⊑ M⊑ _ _) eM eB (Eᴱ-·★ Lᴱ Mᴱ _ d Ed) R =
     ⊥-elim (★≢⇒ (left-align Lᴱ L⊑))
   elab-prec eqμ r (GTI.·★⊑·★ᴳ L⊑ M⊑ _ _) eM eB
-      (Eᴱ-·★ Lᴱ Mᴱ _ c Ec d Ed) R =
-    case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec d Ed (view-app R eM)
+      (Eᴱ-·★ Lᴱ Mᴱ _ d Ed) R =
+    case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ d Ed (view-app R eM)
   elab-prec eqμ r (GTI.·★⊑·★ᴳ L⊑ M⊑ _ _) eM eB (Eᴱ-· Lᴱ Mᴱ _ c Ec) R =
     ⊥-elim (⇒≢★ (left-align Lᴱ L⊑))
   elab-prec eqμ r (GTI.Λ⊑Λᴳ liftγ vV vV′ zA zB V⊑) eM eB
@@ -465,7 +463,7 @@ mutual
     where
     eBL = right-align r L⊑ eL Lᴱ″
   case-· eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec
-      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″ d″ Ed″) | refl | refl =
+      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ d″ Ed″) | refl | refl =
     ⊥-elim (⇒≢★ (right-align r L⊑ eL Lᴱ″))
 
   case-·★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
@@ -487,9 +485,9 @@ mutual
       (v-· eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″) | refl | refl =
     ⊥-elim (★≢⇒ (right-align r L⊑ eL Lᴱ″))
   case-·★ eqμ r {pA = pA} {pB = pB} L⊑ M⊑ eB Lᴱ Mᴱ c Ec
-      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″ d″ Ed″) | refl | refl =
+      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ d″ Ed″) | refl | refl =
     reindex (back-irrel eqμ pB ★ refl eB)
-      (·⊑· (⊑⟨⟩ (elab-prec eqμ r L⊑ eL refl Lᴱ Lᴱ″) c″ Ec″
+      (·⊑· (⊑⟨⟩ (elab-prec eqμ r L⊑ eL refl Lᴱ Lᴱ″)
               (⇒⊑⇒ (back eqμ pA ★ refl) (back eqμ pB ★ refl)))
         (⟨⟩⊑⟨⟩ (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
           c d″ Ec Ed″ (back eqμ pA ★ refl)))
@@ -500,22 +498,24 @@ mutual
     → ∀ {L L′ M M′ C C′ pC}
     → μ ∣ γᴳ ⊢ᴳ L ⊑ L′ ⦂ ★ ⊑ ★ ∶ I.★⊑★
     → μ ∣ γᴳ ⊢ᴳ M ⊑ M′ ⦂ C ⊑ C′ ∶ pC
-    → ∀ {B″ Lᶜ Mᶜ A₀ N″} {ν ν′ : Env∼ Δ}
+    → ∀ {B″ Lᶜ Mᶜ A₀ N″} {ν′ : Env∼ Δ}
     → (eB : ★ ≡ renameᵗ (embed Φ) B″)
     → ElabE (srcCtxⁱ γᴳ) L Lᶜ ★
     → ElabE (srcCtxⁱ γᴳ) M Mᶜ A₀
-    → (c : ν ⊢ ★ ∼ (★ ⇒ ★)) → Eager c
     → (d : ν′ ⊢ A₀ ∼ ★) → Eager d
     → View-app (embedᶜ Φ) (rightCtx γ) L′ M′ N″ B″
-    → Φ ∣ γ ⊢ (Lᶜ C.⟨ c ⟩) C.· (Mᶜ C.⟨ d ⟩) ⊑ N″ ⦂ ★ ⊑ B″
+    → Φ ∣ γ ⊢ (Lᶜ C.⟨ dynamic-function-cast ⟩) C.· (Mᶜ C.⟨ d ⟩)
+        ⊑ N″ ⦂ ★ ⊑ B″
         ∶ back eqμ I.★⊑★ B″ eB
-  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec d Ed V with left-align Mᴱ M⊑
-  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec d Ed
+  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ d Ed V with left-align Mᴱ M⊑
+  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ d Ed
       (v-· eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″) | refl =
     ⊥-elim (★≢⇒ (right-align r L⊑ eL Lᴱ″))
-  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec d Ed
-      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″ d″ Ed″) | refl =
-    ·⊑· (⟨⟩⊑⟨⟩ (elab-prec eqμ r L⊑ eL refl Lᴱ Lᴱ″) c c″ Ec Ec″
+  case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ d Ed
+      (v-·★ eL eM₀ Lᴱ″ Mᴱ″ d″ Ed″) | refl =
+    ·⊑· (⟨⟩⊑⟨⟩ (elab-prec eqμ r L⊑ eL refl Lᴱ Lᴱ″)
+          dynamic-function-cast dynamic-function-cast
+          dynamic-function-cast-eager dynamic-function-cast-eager
           (⇒⊑⇒ ★⊑★ ★⊑★))
       (⟨⟩⊑⟨⟩ (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
         d d″ Ed Ed″ ★⊑★)

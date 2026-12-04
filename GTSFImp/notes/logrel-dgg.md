@@ -490,7 +490,8 @@ only strengthens the clauses.
 | `proof/LR/SubstLemma.agda` | the renaming and substitution lemmas for `𝒱`; the instances `𝒱-tyapp` (`•⊑•`) and `𝒱-tyappO` (`•⊑`) |
 | `proof/LR/CastLemma.agda` | the cast lemma's statement; case 6 from its induction hypothesis and the obligations `Case6Ob`; the `id` cases |
 | `proof/LR/Case6.agda` | the obligations `Case6Ob`, including the right-only reveal of α′ (`revealK`): case 6 from its induction hypothesis alone (`case6R`) |
-| `proof/LR/CastCases.agda` | the cases without world change or induction hypothesis: source `∀X.X`, left `bot-intro`, the row of a left `id`; the one-sided rule's statement (`CastLemmaR`) and its `id` row; an `inst` never targets a variable, so no substitution sends its target to `★` (`instNotVar`, `instTgt≢★`, `subst∼-inst`) |
+| `proof/LR/CastCases.agda` | the cases without world change or induction hypothesis: source `∀X.X`, left `bot-intro`, the row of a left `id`; an `inst` never targets a variable, so no substitution sends its target to `★` (`instNotVar`, `instTgt≢★`, `subst∼-inst`) |
+| `proof/LR/CastLemmaR.agda` | the right cast alone (rule `⊑⟨⟩`), at its one cast `？(id ★ ↦ id ★)`: `castLemmaR`, the right's untag (`projRF`) |
 | `proof/LR/CastInduction.agda` | the induction on the casts' sizes: `CastLemma` from the open cases, the fields of `Rows` (`∀instOnly`, `genInstPair`); `rowInst`; the left `gen` row (`stepGen`, `stepGen!`) |
 | `proof/LR/GroundAgree.agda` | ground agreement: casts keep a type's shape, precision relates shapes (`groundAgree`); grounds, the right's predicted ground (`injOf-fun`, `injOf-all`), `B ⊑ ★→★` |
 | `proof/LR/CastCases4.agda` | the row `!` against `!` (`case!!`) |
@@ -1510,7 +1511,7 @@ the terms of the descriptors.
     (`onlyNotIn`).
 
 Rows are the left cast's head; columns the right's.  "done" is proved;
-"open" is a field of `Rows` (or, for `⊑⟨⟩`, not yet stated per case).
+"open" is a field of `Rows`.
 
 | left | right | precision shape | status, what it needs |
 |---|---|---|---|
@@ -1691,20 +1692,8 @@ Rows are the left cast's head; columns the right's.  "done" is proved;
   examples checked; the general lemma is of the timing lemma's kind
   (eager casts at related types reach related grounds) and is not
   mechanized.
-* **The one-sided rule `⊑⟨⟩`** (`CastLemmaR`, `CastCaseR`, with
-  `CastHypR`: `CastHyp` without the left environment; its base case
-  `VarIR.selfR` is the right's `self` at a paired variable against the
-  left value itself).  The right's `!` and `？` at a variable need no
-  base case: the left would be `X ⊑ Y′` and `X ⊑ ★` at once.
-  | right | status |
-  |---|---|
-  | `id` | done (`rowIdR`) |
-  | `bot-elim` | done (`caseBotElimR`): right source `∀Y.Y` |
-  | `bot-intro` | done (`caseBotIntroR`): `A ⊑ ∀Y.Y` forces `A = ∀X.X` (`belowBot`), below `∀★` only by `bot-elim` |
-  | `↦`, `!`, `？` | open, medium: as the two-sided rows with the left's cast absent; `↦` needs a flipped `VarIR` in `CastHypR` (as `varF`), and a left `∀` below `C ⇒ D` by `∀⊑` |
-  | `∀ᶜ` | open, medium-hard: pair or left-only clause, `β-∀` on the right only |
-  | `inst` | open, hard: case 6 with the left unchanged (the right allocates first) |
-  | `gen` | open, hard: case 7 with the left unchanged |
+* **The one-sided rule `⊑⟨⟩`**: one cast only, `？(id ★ ↦ id ★)`
+  (`proof/LR/CastLemmaR.agda`; see "The right cast alone").
 
 **The left cast alone** (`proof/LR/CastInductionL.agda`, done but
 for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
@@ -1712,7 +1701,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
 
 * **Three parts.**  The cast lemma comes in three forms over the same
   `CastHyp`: two-sided (`CastCase c c′`, the rule `⟨⟩⊑⟨⟩`), right
-  alone (`CastCaseR`, the rule `⊑⟨⟩`, below), and left alone
+  alone (`castLemmaR`, the rule `⊑⟨⟩`, at one cast, below; it needs no
+  `CastHyp`), and left alone
   (`CastCaseL c`: the right value does not move; the rule `⟨⟩⊑`, and
   the source of every two-sided row against a right `id ★`).
 
@@ -3264,132 +3254,49 @@ against Section 6.5, before the switch to descriptors):
 The descriptor version should not change them, because every leaf the
 paper proofs use is a descriptor (Section 6.11).
 
-**The right cast alone** (the rule `⊑⟨⟩`; `proof/LR/CaseRStatement.agda`,
-`CaseRTransfer`, `CaseRHyp`, `CaseRFun`, `CaseROnly`, `CaseRAll`,
-`CaseRGen`, `CaseRInj`, `CaseRProj`, `CastInductionR`).  It
-replaces the one-correspondence statement in `proof/LR/CastCases.agda`
-(`VarIR`, `CastHypR`, `CastCaseR`, `CastLemmaR`, `rowIdR`, ...), which
-was stale.
+**The right cast alone** (the rule `⊑⟨⟩`; `proof/LR/CastLemmaR.agda`,
+done).
 
-* **Why the old statement had to change** (forcing examples).
-  * Two correspondences.  Left `Λ ƛ x`, right
-    `(ƛ y) ⟨gen ((Y!) ↦ (？Y))⟩`, from `∀X.X→X ⊑ ★→★` to
-    `∀X.X→X ⊑ ∀Y.Y→Y`.  At the target's pair clause the right's body
-    cast `(Y!) ↦ (？Y)` needs X left-only at the source (`X→X ⊑ ★→★`)
-    and paired with Y at the target (`X→X ⊑ Y→Y`).  With one
-    correspondence the body's hypothesis is vacuous, as in case 7.
-  * Base cases `genToR`, `genFromR`.  In that body the domain `Y!` goes
-    from `X ⊑ Y` (the target, read flipped) to `X ⊑ ★`, the codomain
-    `？Y` from `X ⊑ ★` to `X ⊑ Y`.  "The left would be `X ⊑ Y′` and
-    `X ⊑ ★` at once" holds for one correspondence only.
-  * Base case `selfOR` (no cast on either side).  Φs = Φt = `only []`,
-    left V, right `W ⟨id ★⟩`, at `X ⊑ ★` on both sides; let the
-    source's leaf for X relate (V , W) and the target's relate nothing.
-    In `≺` at stage 1 the right steps to W and the goal reads the target
-    leaf: false.  A left type below a right `★` is not covered by the
-    right cast, so the two interpretations meet there.
-  * `varRF`: a right `↦`'s domain cast is read at the flipped
-    environment, as `CastHyp.varF`.  `varR`/`varRF` take any right
-    environment that keeps the store's modes (a right `gen` body gives
-    α′ the mode `★∼X`), as `CastHyp.var`.  `starFreeR` as in
-    `CastHyp`.  No left cast, so no `sL`, `νL`, `starFree`.
-* **Statement.**
+* **The rule is narrowed to the one cast elaboration inserts on the
+  right alone.**  Example: left `f 3` with `f : ℕ → ℕ`, right `g 3`
+  with `g : ★` (source rule `·⊑·★ᴳ`, `case-·★` of
+  `proof/LR/Elaboration.agda`).  They elaborate to
 
-      VarIR Φs Φt d w δs δt sR   -- the right's world cast against Vl itself
-        selfR    : Φs ∋ Z ↔ Y′ → Φt ∋ Z ↔ Y′ → CastRel … id (self sR Y′)
-        genToR   : Φs ∋ Z ↔ Y′ → Φt ∋ Z only → CastRel … id (toW sR Y′)
-        genFromR : Φs ∋ Z only → Φt ∋ Z ↔ Y′ → CastRel … id (fromW sR Y′)
-        selfOR   : Φs ∋ Z only → Φt ∋ Z only
-                   → 𝒱 d k (X⊑★ o) w δs → 𝒱 d k (X⊑★ o′) w δt
-      CastHypR Φs Φt d w δ ν′ = σR, sR, ls, good, goodS, fresh{P,O,R}{,S},
-        starFreeR, varR (every future and right environment), varRF
-      CastCaseR c′ = ∀ d n (p : Φs ⊢ A ⊑ C′) (r : Φt ⊢ A ⊑ A′) w h
-        → PreB … C′ → PreB … A′ → 𝒱ᵀ d n p w (srcIR h) Vl Vr
-        → ℰ d n r w δ Vl (Vr ⟨ subst∼ (sR h) c′ ⟩)
+      left   f · (3⟨c⟩)
+      right  (g ⟨？(id ★ ↦ id ★)⟩) · (3⟨d⟩)
 
-* **The transfer at `★`** (`tr𝒱`, `CaseRTransfer`).  Example: left
-  `ƛ x`, right `(ƛ y) ⟨★⇒★!⟩ ⟨id ★⟩`, at `X→X ⊑ ★` on both sides, X
-  left-only on both.  The right steps to `(ƛ y) ⟨★⇒★!⟩`, and X's
-  arguments and results move between the two leaves.  In general: at
-  `A ⊑ ★` on both sides the two derivations have the same shape (the
-  mixed `∀` shapes contradict the bound variable's occurrence,
-  `deadZ`), and the source's value relation gives the target's, by the
-  congruence of `𝒱-resp` with `selfOR` at the left-only variables, in
-  every future and both ways (`LeafToF`).
-* **Status** (`castLemmaR : RowsR → CastLemmaR`, on `castSize c′`):
+  The argument casts are two-sided (`⟨⟩⊑⟨⟩`); the operator cast
+  `dynamic-function-cast = ？(id ★ ↦ id ★) : ★ ∼ ★→★` is on the right
+  only.  No other source rule inserts a right cast alone (`Λ⊑ᴳ` and
+  `[]⊑ᴳ` insert none), so `⊑⟨⟩` in `LR/CastPrecision.agda` fixes that
+  cast, and `Eᴱ-·★` in `LR/Elaborate.agda` fixes the operator cast of
+  an application at `★` to `dynamic-function-cast` (`compileᴱ` already
+  inserts exactly it):
 
-  | right | status |
-  |---|---|
-  | `id ★` | done (`caseIdStarR`): the right's `β-id`, then `tr𝒱` |
-  | `id ι`, `id Y` | done (`rowIdR`): `β-id`; `VarIR.selfR`; a left `∀⊑` is impossible (`onlyNotInι`, `onlyNotIn`) |
-  | `bot-elim`, `bot-intro` | done: no typed right value of type `∀Y.Y`; `belowBot` |
-  | `↦`, `⇒⊑⇒` to `⇒⊑⇒` | done (`caseFunR`): `case↦↦` without the left cast (`flipHypR`, `CastHypR-↑`, `VarIR-≅`) |
-  | `↦`, `∀⊑` to `∀⊑` | done (`funR`, `MainOR`): the left alone instantiates at the clause; the hypothesis's clause at the same descriptor; the lemma at the same cast and the bodies (recursion on the derivation), the new variable left-only on both sides with one leaf (`VarIR-ext`, `selfOR` the identity) |
-  | `∀ᶜ` | done (`allR`): pair to pair (`MainPR`, the right's `β-∀`; base case `selfPR`, the right identity-cast lemma alone; `VarIR-extP`); only to only (`MainOR`); mixed shapes impossible (`crossPOR`, `crossOPR`) |
-  | `!` | done (`injR`): at a variable `VarIR.genToR`; at `ι`, `★⇒★`, `∀★` the target lifts to the ground (`Lift`), then the right's `ground` step, the lemma at c, `injTop`; if c is the identity at G the source moves to the lifted target by the transfer at a closed ground (`trRF`, `trRA`) |
-  | `？` | done (`projR`): at a variable `VarIR.genFromR`; at a closed ground the source lifts (`Lift`), the right untags (`projRι`, `projRF`, `projRA`), then the transfer, or the lemma at c after `expand` |
-  | `inst` | open (`rowInstR`): case 6 without the left `∀ᶜ`; both source shapes (`∀⊑∀`, `∀⊑`) have the right allocating before the clause, so both need the replay (`ℰ-replay≻`, `AllocB`) |
-  | `gen` | done into `∀⊑` (`genR`: only to only by `MainOR`; a source `∀⊑∀` is impossible, `genPairR`, `genOnlyR`); open from `∀⊑` to `∀⊑∀` (`rowGenPairR : GenPairR`, case 7 without the left `∀ᶜ`) |
+      ⊑⟨⟩ : Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ ★ ∶ p → (r : Φ ⊢ A ⊑ ★ ⇒ ★)
+          → Φ ∣ γ ⊢ M ⊑ M′ ⟨ dynamic-function-cast ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r
 
-* **The left-only `∀` against a right value cast** (`MainOR`,
-  `proof/LR/CaseROnly.agda`).  Example: left `Λ ƛ x`, right
-  `(ƛ y) ⟨id ★ ↦ id ★⟩`, at `∀X.X→X ⊑ ★→★` on both sides.  At the
-  target's clause (descriptor cd) the left term `Vl ⦂∀ … [T]` is the
-  same in the goal and in the hypothesis's clause at cd, so no step is
-  taken; the right is a value (`fun`, `all`, `genᵥ`).  A bind around the
-  right's cast, then the lemma at the same cast and the bodies
-  `X→X ⊑ ★→★`, both with X's leaf `onlyLeafS d le cd`.  The recursion is
-  structural in the derivation, inside the head's function (`funR`,
-  `allR`, `genR`).  Against `!` and `？` no recursion is needed: the lift
-  keeps the left `∀` (`l-all`), and the lemma at the smaller c takes it.
-* **The transfer at a closed ground** (`trF`, `trA`,
-  `CaseRTransfer`).  Example: left `ƛ x`, right
-  `(ƛ y) ⟨(id ★ ↦ id ★) !⟩`, from `X→X ⊑ ★→★` to `X→X ⊑ ★`, X left-only.
-  The right is already an injection; the source's relation at
-  `X→X ⊑ ★→★` gives the lifted target's (same shape, leaves moved by
-  `selfOR` both ways), and `injTop` adds the injection.  At `∀★` the pair
-  clause's body is into `★`, where the paired variable does not occur
-  (`pairNot★`).
-* **No new hypothesis.**  `CastHypR`, `VarIR` and the relation are
-  unchanged; `VarIR-ext`, `VarIR-extP`, `selfPR`, `trF`, `trA` are
-  lemmas.  So the fundamental lemma owes nothing new for these heads.
-* **Who pays for the right's steps in `≻`.**  The hypothesis is about
-  the right value Vr itself, and every right-alone head adds right
-  steps to it; none removes any.  Adding counted right steps is the
-  cheap direction (downward closure), so no head needs a guard to pay,
-  except where the right peels a wrapper that the source relation
-  charged:
-  * `？` at ground `★→★`: source `★→★ ⊑ ★` is `G (k+1) = funStar k`; the
-    right's `tag-untag` takes stage k + 1 to k, where the target
-    `★→★ ⊑ ★→★` is `funRel k`.  The `⇒⊑★` guard pays, as planned.
-  * `？` against a left `∀X.X→X` (source `∀⊑` into `★`, target into
-    `★→★`): the source clause is read at k + 1 with its body `Gᵇ` at
-    `funStar`, one stage down, and its leaf bounded by n′; after the
-    untag the target clause at n′ ≤ k reads the body at n′ with the
-    same leaf bound.  F2's `Gᵇ` guard pays.
-  * `gen`: the right's argument passes `α′!` and `？α′`; the source leaf
-    is the tag wrapper around the target's leaf one stage down (case 7,
-    cost 2), and the right's counted `tag-untag` pays.
-  * `inst`: the right allocates and runs (k₀ + 1 counted steps) before
-    the target clause; the replay counts the k₀ again (`ℰ-replay≻`),
-    and the allocation is the slack (`AllocB`), as in case 6.  No left
-    step is needed before the replay: the left term `Vl ⦂∀ [T]` is the
-    same in the goal and in the hypothesis.
-  Checked on paper on the smallest examples, in both directions: right
-  `(Λ ƛ y) ⟨inst ((？Y) ↦ (Y!))⟩` against left `Λ ƛ x` (the inst
-  instantiates Y at `★`, `c [★/0]ᶜ`, so both return their arguments);
-  the `gen` example above at `[ℕ]·3` (both return 3).  No counterexample.
-* **Dischargeability by the fundamental lemma** (paper check).  There
-  Φs = Φt = Φ, `ls = leaf δ`, and σR maps every right variable to a
-  store variable α′.  `selfR`: `V ⟨id α′⟩` takes `β-id` (counted in
-  `≻`, where the source at k gives the target at k − 1 by downward
-  closure), and `X⊑Y x`, `X⊑Y x′` are equal (`↔-unique`).  `genToR`,
-  `genFromR`: they ask for `Φ ∋ Z ↔ Y′` and `Φ ∋ Z only` at once
-  (`↔-only-⊥`).  `selfOR`: the identity (`only-unique`).  `varRF`: the
-  flipped world casts are `id α′`, `α′!`, `？α′` again.  No
-  counterexample; the stop rule did not fire.
-* **To do in the shared files** (not done here): delete the one-sided
-  section of `proof/LR/CastCases.agda` (`VarIR`, `CastHypR`,
-  `CastCaseR`, `CastLemmaR`, `caseIdR`, `rowIdR`, `caseBotElimR`,
-  `caseBotIntroR`), which `CaseRStatement` and `CastInductionR`
-  replace, and the `⊑⟨⟩` table in "The cast lemma: the case table".
+  So a right `inst` or `gen` alone never arises (rows 3 and 4 of
+  `notes/cast-reachability.md`).
+* **The lemma** (`castLemmaR`), at that cast in any right environment
+  μ′ (so at `subst∼ s dynamic-function-cast`, which reduces to it):
+  one correspondence Φ and one interpretation δ, as in the rule.
+
+      castLemmaR : ∀ d n (p : Φ ⊢ A ⊑ ★) (r : Φ ⊢ A ⊑ ★ ⇒ ★) w
+        → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
+        → ℰ d n r w δ Vl (Vr ⟨ ？(id ★ ↦ id ★) ⟩)
+
+  Proof: A is below `★ ⇒ ★`, so p lifts to the ground (`lift⇒`), the
+  right untags (`projRF`, one counted step in `≻`, paid by the `⇒⊑★`
+  guard), and the lifted derivation is r (`⊑-unique`).  The cast is the
+  identity at its ground, so there is no recursion, no `CastHyp` and
+  no transfer between correspondences.
+* **Deleted** with the narrowing: the general right-alone induction
+  (`CastInductionR`, `RowsR` with its open fields `rowInstR`,
+  `rowGenPairR`), its heads (`CaseRFun`, `CaseROnly`, `CaseRAll`,
+  `CaseRGen`, `CaseRInj`, `CaseRProj`), its statement and hypotheses
+  (`CaseRStatement`, `CaseRHyp`: `CastHypR`, `VarIR`), the transfer
+  (`CaseRTransfer`), and the stale one-sided section of
+  `proof/LR/CastCases.agda`.  They are in git history (commit
+  8d09fd0b) if a right cast alone other than `？(id ★ ↦ id ★)` is ever
+  needed.

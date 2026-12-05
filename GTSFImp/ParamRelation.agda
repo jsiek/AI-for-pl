@@ -24,8 +24,7 @@ module ParamRelation (res : Resizing) where
 
 open import Agda.Primitive using (lzero; lsuc)
 open import Data.Fin using (Fin; zero; suc)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
+open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Vec using (Vec; []; _∷_; lookup; map)
 open import Relation.Binary.PropositionalEquality using (_≡_)
@@ -48,22 +47,6 @@ private
     m n m′ n′ m₁ : TyCtx
 
 ------------------------------------------------------------------------
--- Weakening along store growth
-------------------------------------------------------------------------
-
-wkFin : m ≤′ m′ → Fin m → Fin m′
-wkFin ≤′-refl X = X
-wkFin (≤′-step p) X = suc (wkFin p X)
-
-wkTy : m ≤′ m′ → Ty m → Ty m′
-wkTy ≤′-refl A = A
-wkTy (≤′-step p) A = ⇑ᵗ (wkTy p A)
-
-wkTm : m ≤′ m′ → Term m → Term m′
-wkTm ≤′-refl M = M
-wkTm (≤′-step p) M = ⇑ᵗᵐ (wkTm p M)
-
-------------------------------------------------------------------------
 -- Semantic relations and interpretations
 ------------------------------------------------------------------------
 
@@ -82,7 +65,7 @@ Kripke R = ∀ k {m n m′ n′} {w : World k m n} {w′ : World k m′ n′}
 
 data Entry (m n : TyCtx) : Set₁ where
   name : Fin m → Fin n → Entry m n
-  sem : Ty m → Ty n → SemRel → Entry m n
+  sem : Ty m → Ty n → (R : SemRel) → Kripke R → Entry m n
 
 -- a vector, not a function, so that pointwise equal interpretations
 -- are equal (no function extensionality)
@@ -99,11 +82,11 @@ _,ᴵ_ : Interp Δ m n → Entry m n → Interp (suc Δ) m n
 
 entryL : Entry m n → Ty m
 entryL (name α α′) = ＇ α
-entryL (sem T T′ R) = T
+entryL (sem T T′ R k) = T
 
 entryR : Entry m n → Ty n
 entryR (name α α′) = ＇ α′
-entryR (sem T T′ R) = T′
+entryR (sem T T′ R k) = T′
 
 -- the left and right types of the variables
 σL : Interp Δ m n → Δ ⇒ˢ m
@@ -112,11 +95,11 @@ entryR (sem T T′ R) = T′
 σR : Interp Δ m n → Δ ⇒ˢ n
 σR ρ X = entryR (lookup ρ X)
 
-wkEntry : m ≤′ m′ → n ≤′ n′ → Entry m n → Entry m′ n′
+wkEntry : m ≼ m′ → n ≼ n′ → Entry m n → Entry m′ n′
 wkEntry p q (name α α′) = name (wkFin p α) (wkFin q α′)
-wkEntry p q (sem T T′ R) = sem (wkTy p T) (wkTy q T′) R
+wkEntry p q (sem T T′ R k) = sem (wkTy p T) (wkTy q T′) R k
 
-wkᴵ : m ≤′ m′ → n ≤′ n′ → Interp Δ m n → Interp Δ m′ n′
+wkᴵ : m ≼ m′ → n ≼ n′ → Interp Δ m n → Interp Δ m′ n′
 wkᴵ p q ρ = map (wkEntry p q) ρ
 
 -- along a world extension
@@ -159,14 +142,24 @@ mutual
     sf-∀↓ : ∀ {Δ} {A B : Ty (suc Δ)} {c : Conv↓ (suc Δ) A B}
       → SealFree↓ c → SealFree↓ (`∀↓ c)
 
--- W is V under one inert identity wrapper whose source type is T
+-- W is V under one inert identity wrapper (a reflexive cast or a
+-- seal-free conversion at ⇒ or ∀) whose source type is T
 data IdStep {m} (T : Ty m) (V : Term m) : Term m → Set where
-  id-cast : ∀ {μ : Env∼ m} {A B : Ty m} {c : μ ⊢ A ∼ B}
-    → A ≡ T → Refl c → Inert c → IdStep T V (V ⟨ c ⟩)
-  id-reveal : ∀ {A B : Ty m} {c : Conv↑ m A B}
-    → A ≡ T → SealFree↑ c → RevealValue c → IdStep T V (V ↑ c)
-  id-conceal : ∀ {A B : Ty m} {c : Conv↓ m A B}
-    → A ≡ T → SealFree↓ c → ConcealValue c → IdStep T V (V ↓ c)
+  id-↦ : ∀ {μ : Env∼ m} {A A′ B B′ : Ty m}
+      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+    → A ⇒ B ≡ T → Refl c → Refl d → IdStep T V (V ⟨ c ↦ d ⟩)
+  id-∀ : ∀ {μ : Env∼ m} {A B : Ty (suc m)} {c : extᵐ μ ⊢ A ∼ B}
+    → `∀ A ≡ T → Refl c → IdStep T V (V ⟨ ∀ᶜ c ⟩)
+  id-↦↑ : ∀ {A A′ B B′ : Ty m} {c : Conv↓ m A′ A} {d : Conv↑ m B B′}
+    → A ⇒ B ≡ T → SealFree↓ c → SealFree↑ d
+    → IdStep T V (V ↑ (c ↦↑ d))
+  id-∀↑ : ∀ {A B : Ty (suc m)} {c : Conv↑ (suc m) A B}
+    → `∀ A ≡ T → SealFree↑ c → IdStep T V (V ↑ (`∀↑ c))
+  id-↦↓ : ∀ {A A′ B B′ : Ty m} {c : Conv↑ m A′ A} {d : Conv↓ m B B′}
+    → A ⇒ B ≡ T → SealFree↑ c → SealFree↓ d
+    → IdStep T V (V ↓ (c ↦↓ d))
+  id-∀↓ : ∀ {A B : Ty (suc m)} {c : Conv↓ (suc m) A B}
+    → `∀ A ≡ T → SealFree↓ c → IdStep T V (V ↓ (`∀↓ c))
 
 -- the closure of P under inert identity wrappers at T (left) and T′
 -- (right), any number on either side
@@ -209,17 +202,14 @@ open SealAt public
 -- The relation
 ------------------------------------------------------------------------
 
--- seals at a name pair, payloads related by the pair's relation
-sealedRel : ∀ {k} → World k m n → Maybe (Rel (suc k)) → Fin m → Fin n
-  → Term m → Term n → Prop
-sealedRel w nothing α α′ V V′ = ⊥ₚ
-sealedRel w (just (r , top)) α α′ V V′ =
-  ∃ₚ[ s ∈ SealAt α V ] ∃ₚ[ s′ ∈ SealAt α′ V′ ]
-    top w (T s) (T s′) (U s) (U s′)
-
+-- seals at a name pair, payloads related by the pair's relation, read
+-- at the truncated world
 Sealed : ∀ {k} → World (suc k) m n → Fin m → Fin n
   → Term m → Term n → Prop
-Sealed w α α′ = sealedRel ⌊ w ⌋ (pairOf w α α′) α α′
+Sealed {k = k} w α α′ V V′ = resize
+  (∃ₚ[ r ∈ Rel (suc k) ] (∥ PairIn w α α′ r ∥
+    ∧ ∃ₚ[ s ∈ SealAt α V ] ∃ₚ[ s′ ∈ SealAt α′ V′ ]
+        it (proj₂ r) ⌊ w ⌋ (T s) (T s′) (U s) (U s′)))
 
 -- the world after one left step
 stepW : ∀ {k} → StoreChange m m₁ → World k m n → World k m₁ n
@@ -228,7 +218,7 @@ stepW (bind A) w = allocL w
 
 stepᴵ : StoreChange m m₁ → Interp Δ m n → Interp Δ m₁ n
 stepᴵ keep ρ = ρ
-stepᴵ (bind A) ρ = wkᴵ (≤′-step ≤′-refl) ≤′-refl ρ
+stepᴵ (bind A) ρ = wkᴵ (≼-step ≼-refl) ≼-refl ρ
 
 mutual
   𝒱 : (k : ℕ) → World k m n → Interp Δ m n → Ty Δ
@@ -253,8 +243,8 @@ mutual
   𝒱 (suc k) w ρ (`∀ B) V V′ =
     𝒱 k ⌊ w ⌋ ρ (`∀ B) V V′
     ∧ resize (∀ {m′ n′} (w′ : World (suc k) m′ n′) (e : w′ ⊒ w)
-        (T : Ty m′) (T′ : Ty n′) (R : SemRel) → Kripke R
-        → ℰ (suc k) w′ (ρ ↑ᴵ e ,ᴵ sem T T′ R) B
+        (T : Ty m′) (T′ : Ty n′) (R : SemRel) (κ : Kripke R)
+        → ℰ (suc k) w′ (ρ ↑ᴵ e ,ᴵ sem T T′ R κ) B
             (wkTm (leL e) V
               ⦂∀ substᵗ (extsᵗ (σL (ρ ↑ᴵ e))) B [ T ])
             (wkTm (leR e) V′
@@ -264,7 +254,7 @@ mutual
   var : (k : ℕ) → World (suc k) m n → Entry m n
     → Term m → Term n → Prop
   var k w (name α α′) V V′ = Sealed w α α′ V V′
-  var k w (sem T T′ R) V V′ = Close T T′ (R (suc k) w T T′) V V′
+  var k w (sem T T′ R _) V V′ = Close T T′ (R (suc k) w T T′) V V′
 
   -- the payloads of two injections into ★ at stage k + 1
   payload : (k : ℕ) → World (suc k) m n

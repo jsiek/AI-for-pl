@@ -28,8 +28,9 @@ module proof.Param.Pilot (res : Resizing)
 
 open import Agda.Primitive using (lzero; lsuc)
 open import Data.Fin using (zero)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-step)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym)
+open import proof.TermRename using (renameᵗᵐ-id)
 open import Data.Vec using (Vec; _∷_; lookup)
 
 open import Types
@@ -40,6 +41,7 @@ open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
 open import proof.LR.Steps using (_—→^_[_]_; none; more)
+open import proof.Param.Wk using (≼-trans; ≼-unique; wkTm-trans; 0≼)
 
 open Resizing.Resizing res
 
@@ -48,42 +50,28 @@ private
     Δ m n : TyCtx
 
 ------------------------------------------------------------------------
--- Weakening composes
-------------------------------------------------------------------------
-
-≤′-trans : ∀ {a b c} → a ≤′ b → b ≤′ c → a ≤′ c
-≤′-trans p ≤′-refl = p
-≤′-trans p (≤′-step q) = ≤′-step (≤′-trans p q)
-
-wkTm-trans : ∀ {a b c} (p : a ≤′ b) (q : b ≤′ c) (M : Term a)
-  → wkTm q (wkTm p M) ≡ wkTm (≤′-trans p q) M
-wkTm-trans p ≤′-refl M = refl
-wkTm-trans p (≤′-step q) M = cong ⇑ᵗᵐ (wkTm-trans p q M)
-
-0≤′ : ∀ m → 0 ≤′ m
-0≤′ zero = ≤′-refl
-0≤′ (suc m) = ≤′-step (0≤′ m)
-
-0≤′-unique : ∀ {m} (p : 0 ≤′ m) → p ≡ 0≤′ m
-0≤′-unique ≤′-refl = refl
-0≤′-unique (≤′-step p) = cong ≤′-step (0≤′-unique p)
-
-------------------------------------------------------------------------
 -- The singleton relation {(V, V)}, for a closed V
 ------------------------------------------------------------------------
 
 single : Term 0 → SemRel
 single V k {m} {n} w T T′ W W′ =
-  W ≐ wkTm (0≤′ m) V ∧ W′ ≐ wkTm (0≤′ n) V
+  W ≐ wkTm (0≼ m) V ∧ W′ ≐ wkTm (0≼ n) V
 
-≐-wk : ∀ {a b} (V : Term 0) (q : a ≤′ b)
-  → wkTm q (wkTm (0≤′ a) V) ≐ wkTm (0≤′ b) V
+≐-wk : ∀ {a b} (V : Term 0) (q : a ≼ b)
+  → wkTm q (wkTm (0≼ a) V) ≐ wkTm (0≼ b) V
 ≐-wk {a} {b} V q =
-  ≡→≐ (wkTm-trans (0≤′ a) q V) (0≤′-unique (≤′-trans (0≤′ a) q))
+  ≡→≐ (wkTm-trans (0≼ a) q V) (≼-unique (≼-trans (0≼ a) q) (0≼ b))
   where
-  ≡→≐ : ∀ {X : Term b} {p : 0 ≤′ b}
-    → X ≡ wkTm p V → p ≡ 0≤′ b → X ≐ wkTm (0≤′ b) V
+  ≡→≐ : ∀ {X : Term b} {p : 0 ≼ b}
+    → X ≡ wkTm p V → p ≡ 0≼ b → X ≐ wkTm (0≼ b) V
   ≡→≐ refl refl = refl
+
+-- a closed term is its own weakening from the empty store
+≐-id : (V : Term 0) → V ≐ wkTm (0≼ 0) V
+≐-id V = ≡→≐ (sym (renameᵗᵐ-id V))
+  where
+  ≡→≐ : ∀ {X Y : Term 0} → X ≡ Y → X ≐ Y
+  ≡→≐ refl = refl
 
 single-kripke : ∀ V → Kripke (single V)
 single-kripke V k e (refl , refl) = ≐-wk V (leL e) , ≐-wk V (leR e)
@@ -98,18 +86,19 @@ record SemAt0 (R : SemRel) {m n} (ρ : Interp (suc Δ) m n) : Set₁ where
   field
     T : Ty m
     T′ : Ty n
-    eq : lookup ρ zero ≡ sem T T′ R
+    κ : Kripke R
+    eq : lookup ρ zero ≡ sem T T′ R κ
 
-semAt0-wk : ∀ {R} {m n m′ n′} (p : m ≤′ m′) (q : n ≤′ n′)
+semAt0-wk : ∀ {R} {m n m′ n′} (p : m ≼ m′) (q : n ≼ n′)
   (ρ : Interp (suc Δ) m n)
   → SemAt0 R ρ → SemAt0 R (wkᴵ p q ρ)
-semAt0-wk p q (E ∷ ρ) (sem-at T T′ eq) =
-  sem-at (wkTy p T) (wkTy q T′) (cong (wkEntry p q) eq)
+semAt0-wk p q (E ∷ ρ) (sem-at T T′ κ eq) =
+  sem-at (wkTy p T) (wkTy q T′) κ (cong (wkEntry p q) eq)
 
 semAt0-step : ∀ {R} {m m₁ n} (χ : StoreChange m m₁) (ρ : Interp (suc Δ) m n)
   → SemAt0 R ρ → SemAt0 R (stepᴵ χ ρ)
 semAt0-step keep ρ s = s
-semAt0-step (bind A) ρ s = semAt0-wk (≤′-step ≤′-refl) ≤′-refl ρ s
+semAt0-step (bind A) ρ s = semAt0-wk (≼-step ≼-refl) ≼-refl ρ s
 
 -- the result of adequacy: a related right value, in some world and
 -- interpretation that still reads the bound variable by R
@@ -167,9 +156,10 @@ X⇒X = ＇ zero ⇒ ＇ zero
 -- V is related to itself at X, read as {(V, V)}
 var-single : ∀ {A : Ty 0} {ρ₀ : Interp 0 0 0} (V : Term 0) k
   (w : World k 0 0)
-  → 𝒱 k w (ρ₀ ,ᴵ sem A A (single V)) (＇ zero) V V
+  → 𝒱 k w (ρ₀ ,ᴵ sem A A (single V) (single-kripke V)) (＇ zero) V V
 var-single V zero w = tt
-var-single V (suc k) w = var-single V k ⌊ w ⌋ , base (refl , refl)
+var-single V (suc k) w =
+  var-single V k ⌊ w ⌋ , base (≐-id V , ≐-id V)
 
 +-suc : ∀ j k → j + suc k ≡ suc (j + k)
 +-suc zero k = refl
@@ -181,23 +171,26 @@ free-id : ∀ {j m₁} {χs : StoreChanges 0 m₁} {W : Term m₁}
   → (∀ k → 𝒱 k empty ∅ᴵ (`∀ X⇒X) F F)
   → Value V
   → (F ⦂∀ X⇒X [ A ]) · V —→^ j [ χs ] W → Value W
-  → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≤′ m₁) V) W ∥
+  → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≼ m₁) V) W ∥
 free-id {j} F V A hF v run w with hF (suc (j + 0))
 free-id {j} F V A hF v run w | _ , clause =
-  read (adequacy j 0 (sem-at A A refl)
+  read (adequacy j 0 (sem-at A A (single-kripke V) refl)
     (substₚ (λ s → ℰ s empty ρ X′ L L) (sym (+-suc j 0)) app) run w)
   where
-  open import Relation.Binary.PropositionalEquality using (sym)
   R = single V
   ρ : Interp 1 0 0
-  ρ = ∅ᴵ ↑ᴵ ⊒-refl {w = empty {E = Rel (suc (j + 0))}} ,ᴵ sem A A R
+  ρ = ∅ᴵ ↑ᴵ ⊒-refl {w = empty {E = Rel (suc (j + 0))}}
+    ,ᴵ sem A A R (single-kripke V)
   X′ : Ty 1
   X′ = ＇ zero
   L = (F ⦂∀ X⇒X [ A ]) · V
   inst = down clause empty ⊒-refl A A R (single-kripke V)
+  L₀ = (wkTm ≼-refl F ⦂∀ X⇒X [ A ]) · V
   app : ℰ (suc (j + 0)) empty ρ X′ L L
-  app = bind-app inst v v (var-single V (suc (j + 0)) empty)
+  app = substₚ (λ M → ℰ (suc (j + 0)) empty ρ X′ M M)
+    (cong (λ G → (G ⦂∀ X⇒X [ A ]) · V) (renameᵗᵐ-id F))
+    (bind-app inst v v (var-single V (suc (j + 0)) empty))
   read : ∀ {m₁} {W : Term m₁} → Result R 0 X′ W
-    → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≤′ m₁) V) W ∥
-  read (result w₁ ρ₁ N′ ∣ sem-at T T′ eq ∣ (_ , rel)) =
+    → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≼ m₁) V) W ∥
+  read (result w₁ ρ₁ N′ ∣ sem-at T T′ κ eq ∣ (_ , rel)) =
     T , close→wrap (substₚ (λ E → var 0 w₁ E _ N′) eq rel)

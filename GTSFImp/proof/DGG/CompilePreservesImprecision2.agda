@@ -45,6 +45,7 @@ open CTX using
    world)
 open CTI2 using (_∣_⊢²_⊑_∶_)
 import proof.DGG.Elab as CPI
+open import Elaborate using (dynamic-function-cast)
 import proof.DGG.ExampleTerms as Ex
 import proof.DGG.Examples2 as Ex2
 import proof.Imprecision as PI
@@ -596,7 +597,7 @@ compile-preserves-embedded² {W = W} sid rel
       (⊢²-retarget
         {q = ⇒⊑⇒ (sourceId-⊑-eq {W = W} sid refl ★⊑★)
                   (sourceId-⊑-eq {W = W} sid refl ★⊑★)}
-        (CTI2.cast⊑cast² CPI.dynamic-function-cast c′ L⊑L′²
+        (CTI2.cast⊑cast² dynamic-function-cast c′ L⊑L′²
           (sourceId-⊑-eq {W = W} sid refl (⇒⊑⇒ ★⊑★ ★⊑★))))
       (CTI2.cast⊑cast² C∼★ d′ M⊑M′²
         (sourceId-⊑-eq {W = W} sid refl ★⊑★)))

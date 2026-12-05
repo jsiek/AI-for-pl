@@ -3430,9 +3430,9 @@ the semantic judgment, by induction on the derivation).  The guarantee
   `reaches₂`), and `fundamental` gives the semantic judgment
   (`sem₂`).
 
-**The guarantee** (step 5; `LR/Guarantee.agda`, proof
-`proof/LR/Guarantee.agda`, probe `proof/LR/GuaranteeProbe.agda`, all in
-`All.agda`).
+**The guarantee** (step 5; the theorem is `GradualGuarantee.agda` at
+the top of `GTSFImp/`, imported by `All.agda`; proof
+`proof/LR/Guarantee.agda`; probe `proof/LR/GuaranteeProbe.agda`).
 
 * **Statement** (`dynamic-gradual-guarantee`): for closed source
   programs `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` and any typing derivations

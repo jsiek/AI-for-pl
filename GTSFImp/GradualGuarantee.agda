@@ -1,13 +1,20 @@
-module LR.Guarantee where
+module GradualGuarantee where
 
 -- File Charter:
---   * The public statement of the dynamic gradual guarantee proved by
---     the logical relation (notes/logrel-dgg.md, Sections 1 and 6.8):
---     closed programs related by source precision, compiled by
+--   * The dynamic gradual guarantee for GTSFImp, proved by a
+--     step-indexed logical relation (notes/logrel-dgg.md).
+--   * Closed source programs related by source precision, compiled by
 --     `compileᴱ` from any typing derivations, satisfy `Guarantee`
---     (`LR.Semantic`): the four parts of
---     `proof.DGG.DynamicGradualGuaranteeDef.GradualDGG`, with final
---     values related by `𝒱` at every stage.
+--     (`LR.Semantic`):
+--       1. if the more precise program returns a value, so does the
+--          less precise one, and the two values are related;
+--       2. if the more precise program diverges, so does the less
+--          precise one;
+--       3. if the less precise program returns a value, then the more
+--          precise one returns a related value or blames;
+--       4. if the less precise program diverges, then the more precise
+--          one diverges or blames.
+--     Values are related by `𝒱` over the final stores at every stage.
 --   * A thin wrapper around `proof.LR.Guarantee.dgg`.
 
 open import Data.List using ([])

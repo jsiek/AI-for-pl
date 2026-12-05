@@ -2,7 +2,7 @@ module proof.LR.GuaranteeProbe where
 
 -- File Charter:
 --   * Probe (notes/logrel-dgg.md, Section 7, "The guarantee"): the
---     dynamic gradual guarantee (`LR.Guarantee`) at compiled program
+--     dynamic gradual guarantee (`GradualGuarantee`) at compiled program
 --     pairs.
 --   * p3 (`proof.LR.ReachProbe`): both programs return.  Part 1, at the
 --     left's run, gives the right's value related at every stage; by
@@ -11,6 +11,10 @@ module proof.LR.GuaranteeProbe where
 --     `★ ⇒ ℕ` fails); right `(λx:★. x) ((λy:★. y) true)` returns.  Part 3,
 --     at the right's run, says the left reaches a related value or
 --     blames; the left blames, so it is the second.
+--   * Memory: the lemmas are generic in the programs, and each instance
+--     is one application.  The `eval` results are `abstract`.  A `with`
+--     over a concrete instance makes Agda evaluate the compiled programs
+--     during unification (over 28 GB of heap).
 
 open import Data.Bool using (true)
 open import Data.Empty using (⊥-elim)
@@ -36,10 +40,10 @@ open import LR.Elaborate using (compileᴱ)
 import LR.Precision as LP
 open import LR.Semantic using (Guarantee; Related)
 open import LR.Relation using (≺)
-open import LR.Guarantee using (dynamic-gradual-guarantee)
+open import GradualGuarantee using (dynamic-gradual-guarantee)
 open import proof.Reduction.Determinism using (det-value-↠)
 open import proof.LR.Guarantee using (↠→^; valBlame)
-open import proof.LR.ReachProbe using (p3L; p3R; p3L-⊢; p3R-⊢; p3-prec;
+open import proof.LR.ReachProbe using (p3L-⊢; p3R-⊢; p3-prec;
   p3L-runs; p3R-runs; gas; outcome; ret; blm; cons; ℕᵗ; 𝔹ᵗ)
 
 -- the result of a run that returned
@@ -49,40 +53,61 @@ resultOf (just (returned r)) refl = r
 resultOf (just (blamed χs ss)) ()
 resultOf nothing ()
 
+-- the run of a program that blamed
+blameOf : ∀ {M : Term zero} (o : Maybe (EvalOutcome M))
+  → outcome o ≡ blm → ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ] (M —↠[ χs ] blameᵀ)
+blameOf (just (returned r)) ()
+blameOf (just (blamed χs ss)) refl = _ , χs , ss
+blameOf nothing ()
+
+------------------------------------------------------------------------
+-- Generic readings of the guarantee
+------------------------------------------------------------------------
+
+-- part 1 at a returning left run: the right's value is related, and it
+-- is the value of any returning right run
+Same : ∀ {A B} {L R : Term zero} → LP.[] LP.⊢ A ⊑ B
+  → EvalResult L → EvalResult R → Set₁
+Same q l r = ∃[ Δ ] Σ[ χs′ ∈ StoreChanges zero Δ ] ∃[ V′ ]
+  (Related ≺ q χs′ (term l) V′
+   × _≡_ {A = Σ[ Δ′ ∈ _ ] (StoreChanges zero Δ′ × Term Δ′)}
+       (Δ , χs′ , V′) (_ , changes r , term r))
+
+same : ∀ {A B} {L R : Term zero} {q : LP.[] LP.⊢ A ⊑ B}
+  → Guarantee q L R → (l : EvalResult L) (r : EvalResult R) → Same q l r
+same g l r with proj₁ g (term l) (changes l) (trace l) (value l)
+same g l r | Δ , χs′ , V′ , sr , vr , rel =
+  Δ , χs′ , V′ , rel ,
+  det-value-↠ (proj₂ (↠→^ sr)) vr (trace r) (value r)
+
+-- part 3 at a returning right run, when the left blames: the left
+-- reaches no value, so part 3 takes its blame branch
+Blames : Term zero → Set
+Blames L = ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ] (L —↠[ χs ] blameᵀ)
+
+blames : ∀ {A B} {L R : Term zero} {q : LP.[] LP.⊢ A ⊑ B}
+  → Guarantee q L R → EvalResult R → Blames L → Blames L
+blames g r lb
+    with proj₁ (proj₂ (proj₂ g)) (term r) (changes r) (trace r) (value r)
+blames g r lb | inj₁ (Δ , χs , V , sl , vl , rel) =
+  ⊥-elim (valBlame (proj₂ (↠→^ sl)) vl (proj₂ (↠→^ (proj₂ (proj₂ lb)))))
+blames g r lb | inj₂ b = b
+
 ------------------------------------------------------------------------
 -- p3: both return
 ------------------------------------------------------------------------
 
-L₃ R₃ : Term zero
-L₃ = compileᴱ p3L-⊢
-R₃ = compileᴱ p3R-⊢
+abstract
+  l₃ : EvalResult (compileᴱ p3L-⊢)
+  l₃ = resultOf (eval gas (compileᴱ p3L-⊢)) p3L-runs
 
-l₃ : EvalResult L₃
-l₃ = resultOf (eval gas L₃) p3L-runs
+  r₃ : EvalResult (compileᴱ p3R-⊢)
+  r₃ = resultOf (eval gas (compileᴱ p3R-⊢)) p3R-runs
 
-r₃ : EvalResult R₃
-r₃ = resultOf (eval gas R₃) p3R-runs
+g₃ = dynamic-gradual-guarantee p3-prec p3L-⊢ p3R-⊢
 
--- part 1 at the left's run gives a related right value, and it is the
--- value `eval` finds for the right
-p3-same : ∀ {A B} {q : LP.[] LP.⊢ A ⊑ B} → Guarantee q L₃ R₃
-  → ∃[ Δ ] Σ[ χs′ ∈ StoreChanges zero Δ ] ∃[ V′ ]
-      (Related ≺ q χs′ (term l₃) V′
-       × _≡_ {A = Σ[ Δ′ ∈ _ ] (StoreChanges zero Δ′ × Term Δ′)}
-           (Δ , χs′ , V′) (_ , changes r₃ , term r₃))
-p3-same g with proj₁ g (term l₃) (changes l₃) (trace l₃) (value l₃)
-p3-same g | Δ , χs′ , V′ , sr , vr , rel =
-  Δ , χs′ , V′ , rel ,
-  det-value-↠ (proj₂ (↠→^ sr)) vr (trace r₃) (value r₃)
-
-p3-checked : ∃[ Δ ] Σ[ χs′ ∈ StoreChanges zero Δ ] ∃[ V′ ]
-  Σ[ q ∈ LP.[] LP.⊢ ★ ⊑ ★ ]
-    (Related ≺ q χs′ (term l₃) V′
-     × _≡_ {A = Σ[ Δ′ ∈ _ ] (StoreChanges zero Δ′ × Term Δ′)}
-         (Δ , χs′ , V′) (_ , changes r₃ , term r₃))
-p3-checked with dynamic-gradual-guarantee p3-prec p3L-⊢ p3R-⊢
-p3-checked | q , g with p3-same g
-p3-checked | q , g | Δ , χs′ , V′ , rel , eq = Δ , χs′ , V′ , q , rel , eq
+p3-checked : Σ[ q ∈ LP.[] LP.⊢ ★ ⊑ ★ ] Same q l₃ r₃
+p3-checked = proj₁ g₃ , same {q = proj₁ g₃} (proj₂ g₃) l₃ r₃
 
 ------------------------------------------------------------------------
 -- b: the more precise side blames
@@ -108,37 +133,20 @@ b-prec =
       (cons ★ 𝔹ᵗ is-just) (cons ★ 𝔹ᵗ is-just))
     (cons ℕᵗ ★ is-just) (cons ★ ★ is-just)
 
-Lb Rb : Term zero
-Lb = compileᴱ bL-⊢
-Rb = compileᴱ bR-⊢
-
-bL-runs : outcome (eval gas Lb) ≡ blm
+bL-runs : outcome (eval gas (compileᴱ bL-⊢)) ≡ blm
 bL-runs = refl
 
-bR-runs : outcome (eval gas Rb) ≡ ret
+bR-runs : outcome (eval gas (compileᴱ bR-⊢)) ≡ ret
 bR-runs = refl
 
--- the left's run to blame
-blameOf : ∀ {M : Term zero} (o : Maybe (EvalOutcome M))
-  → outcome o ≡ blm → ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ] (M —↠[ χs ] blameᵀ)
-blameOf (just (returned r)) ()
-blameOf (just (blamed χs ss)) refl = _ , χs , ss
-blameOf nothing ()
+abstract
+  lb : Blames (compileᴱ bL-⊢)
+  lb = blameOf (eval gas (compileᴱ bL-⊢)) bL-runs
 
-rb : EvalResult Rb
-rb = resultOf (eval gas Rb) bR-runs
+  rb : EvalResult (compileᴱ bR-⊢)
+  rb = resultOf (eval gas (compileᴱ bR-⊢)) bR-runs
 
--- part 3 at the right's run: the left reaches no value, so it blames
-b-part3′ : ∀ {A B} {q : LP.[] LP.⊢ A ⊑ B} → Guarantee q Lb Rb
-  → ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ] (Lb —↠[ χs ] blameᵀ)
-b-part3′ g
-    with proj₁ (proj₂ (proj₂ g)) (term rb) (changes rb) (trace rb)
-           (value rb)
-b-part3′ g | inj₁ (Δ , χs , V , sl , vl , rel) =
-  ⊥-elim (valBlame (proj₂ (↠→^ sl)) vl
-    (proj₂ (↠→^ (proj₂ (proj₂ (blameOf (eval gas Lb) bL-runs))))))
-b-part3′ g | inj₂ b = b
+gb = dynamic-gradual-guarantee b-prec bL-⊢ bR-⊢
 
-b-part3 : ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ] (Lb —↠[ χs ] blameᵀ)
-b-part3 with dynamic-gradual-guarantee b-prec bL-⊢ bR-⊢
-b-part3 | q , g = b-part3′ g
+b-part3 : Blames (compileᴱ bL-⊢)
+b-part3 = blames {q = proj₁ gb} (proj₂ gb) rb lb

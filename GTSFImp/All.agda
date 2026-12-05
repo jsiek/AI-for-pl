@@ -193,6 +193,7 @@ import proof.LR.CompatLam
 import proof.LR.CompatTyApp
 import proof.LR.CompatLamOnly
 import proof.LR.Fundamental
+import LR.Guarantee
 
 ------------------------------------------------------------------------
 -- Leaf gates: nothing imports these; listed so they stay checked
@@ -230,6 +231,7 @@ import proof.LR.HardRowsProbe
 import proof.LR.ReachProbe
 import proof.LR.CaseBAllPairProbe
 import proof.LR.LamOnlyProbe
+import proof.LR.GuaranteeProbe
 
 -- Checked libraries currently without consumers (candidates for M7+)
 import proof.DGG.CenterRename

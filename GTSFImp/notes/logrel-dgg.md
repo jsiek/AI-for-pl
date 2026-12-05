@@ -3318,7 +3318,7 @@ done).
 `LR.CastPrecision` are done, and so is the fundamental lemma's fold
 (`proof/LR/Fundamental.agda`, `fundamental`: term precision implies
 the semantic judgment, by induction on the derivation).  The guarantee
-(step 5) is next.
+(step 5) is done too: see "The guarantee" below.
 
 * **The semantic judgment** (`LR/Semantic.agda`), Section 6.8's
   statement made exact:
@@ -3429,3 +3429,54 @@ the semantic judgment, by induction on the derivation).  The guarantee
   every derivation between a `Λ` and a `ƛ` is `Λ⊑` (`Λ⊑-inv`,
   `reaches₂`), and `fundamental` gives the semantic judgment
   (`sem₂`).
+
+**The guarantee** (step 5; `LR/Guarantee.agda`, proof
+`proof/LR/Guarantee.agda`, probe `proof/LR/GuaranteeProbe.agda`, all in
+`All.agda`).
+
+* **Statement** (`dynamic-gradual-guarantee`): for closed source
+  programs `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` and any typing derivations
+  `M⊢`, `M′⊢`, there is `q : [] ⊢ A ⊑ B` with
+  `Guarantee q (compileᴱ M⊢) (compileᴱ M′⊢)` (`LR/Semantic.agda`).
+  `Guarantee` has the four parts of
+  `proof.DGG.DynamicGradualGuaranteeDef.GradualDGG`:
+  1. the left reaches a value V: the right reaches a value V′, and V, V′
+     are `Related ≺`;
+  2. the left diverges: the right diverges (`Divergesᶜ`: neither a
+     value nor `blame` is reached);
+  3. the right reaches a value V′: the left reaches a value V with
+     `Related ≻`, or blames;
+  4. the right diverges: the left never gets stuck (`DivergeOrBlameᶜ`).
+
+  Two differences from `GradualDGG`: the programs are compiled by
+  `compileᴱ` (eager casts, the compiler the fundamental lemma is stated
+  for) rather than `compile`; and final values are related
+  semantically, `Related d q χs′ V V′`: at every stage n, in a world
+  over the two final stores, `𝒱 d n q`, not by the syntactic `⊢²` of
+  the other route.
+* **Proof.**
+  * The closed instance (`closedℰ`): at Φ = [], γ = [], the initial
+    world `w₀` and `closedI`, `FundI` and `𝒢` are vacuous and closing is
+    the identity (`subst-id`, `renameᵗᵐ-id`); so the compiled programs
+    are in `ℰ d n` for both directions and every n.
+  * Adequacy, by determinism (`det`, `det-value-run`, `det-value-↠`).
+    If the left reaches V in k steps, `ℰ ≺ (k + suc n)` can only be its
+    third disjunct (the left neither runs past a value nor blames,
+    `valBlame`), at a right value V′ related at stage `suc n`, hence at
+    n (`𝒱-down`); V′ is the same for every n.  Part 3 is the mirror
+    with `ℰ ≻`, where the left may blame.  Part 2: a right value gives
+    part 3; a right `blame` in k steps makes `ℰ ≻ (suc k)` a left blame
+    (the right cannot run past `blame`, `noExtend`, nor reach a value,
+    `valBlame`).  Part 4: the left reaches N in k steps; `ℰ ≺ (suc k)`
+    says the left runs one step further (so N steps, `nextStep`), or
+    blames within k steps (so N is `blame`), or the right converges
+    (excluded).
+* **Grounded checks** (`GuaranteeProbe`):
+  * `p3L`/`p3R` of `ReachProbe` (both return): part 1 at the left's
+    `eval` run gives a related right value, and it is the one `eval`
+    finds for the right (`p3-same`).
+  * left `(λx:ℕ. x) ((λy:★. y) true)` blames (the argument cast from
+    `★` to `ℕ` fails); right `(λx:★. x) ((λy:★. y) true)` returns
+    `true`.  Part 3 at the right's run must be the blame branch
+    (`b-part3`), since the left reaches no value.
+* Nothing open.  No definition or statement changed.

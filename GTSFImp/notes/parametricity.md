@@ -3,13 +3,14 @@
 Issue #246.  Builds on the graduality relation of PR #238
 (`notes/logrel-dgg.md`, `proof/LR/`), which it does not modify.
 
-**Status.**  Phase 1 (this note) found a stop-rule case before any Agda
-for the relation was written: with arbitrary relations at type
-variables, a well-typed term is not related to itself, because `β-∀`
-substitutes the type argument into a cast.  Section 1 gives the checked
-counterexample, Section 2 two repairs, one of which changes the
-language and needs Jeremy's decision.  Sections 3 to 6 record the rest
-of the design, which the paper check found sound apart from that case.
+**Status.**  Phase 1 found a stop-rule case (Section 1): with exact
+arbitrary relations at type variables, a well-typed term is not related
+to itself, because `β-∀` substitutes the type argument into a cast.
+**Decision (Jeremy): repair (A), the relation interprets a type
+variable up to identity casts (Section 2); the language and PR #238
+stay unchanged.**  Section 3 states the theorems under that decision,
+Section 4 gives the relation, Section 5 the paper check of the cast
+cases, Section 8 what the Agda development contains so far.
 
 ## 1. The counterexample
 
@@ -69,185 +70,293 @@ substituted cast differs from the original exactly by `refl∼` leaves.
 `β-Λ`, `β-gen`, `β-inst`, `β-reveal-∀` and `β-conceal-∀` all allocate a
 fresh variable instead, and never substitute.
 
-## 2. Repairs (decision needed)
+## 2. Decision: type variables up to identity casts
 
-**(A) Relation only: interpret a type variable up to identity casts.**
-The ∀ clause still quantifies over arbitrary `R`, but `𝒱⟦X⟧` is the
-closure `R≈` of `R` under identity casts on either side:
-`R≈(V ⟨ refl∼ A ⟩…, V′ ⟨ refl∼ A′ ⟩…)` whenever `R(V, V′)`, any number
-of wrappers per side.  On the example: `(g ⟨ c ⟩ ⟨ c ⟩, g ⟨ c ⟩ ⟨ c ⟩) ∈
-{(g, g)}≈`.  The free theorem becomes "`f [A] V` returns `V` up to
-identity casts, blames, or diverges"; at atomic `A` it is the exact
-statement.  No language change.  Extra proof obligations: the cast
-lemma's `∀ᶜ` case peels/adds `refl∼` wrappers (an identity-cast lemma,
-compare `proof/LR/IdentityCast.agda`), and `𝒱⟦A⟧` must be closed
-under `refl∼ A` wrappers so that the type-application case can choose
-`R = 𝒱⟦A⟧`.
+Two repairs were considered.  (B) would have made `β-∀` allocate like
+`β-reveal-∀`, giving exact free theorems at the cost of a language
+change.  **Jeremy chose (A)**: the language is unchanged and the
+relation reads a type variable up to identity casts.
 
-**(B) Language: make `β-∀` allocate, like `β-reveal-∀`.**
+**Identity casts.**  A cast is *reflexive* if it is built only from
+`id`, `↦` and `∀ᶜ`:
 
 ```text
-(V ⟨ ∀ᶜ c ⟩) ⦂∀ B [ C ] —→[ bind C ]
-  ((⇑V ⦂∀ A [ ＇0 ]) ⟨ c [ ＇0 ]ᶜ ⟩) ↑ 〖 0 , ⇑C ↑ B 〗
+Refl (id a)         Refl c → Refl d → Refl (c ↦ d)      Refl c → Refl (∀ᶜ c)
 ```
 
-On the example: `f [ℕ ⇒ ℕ] g` allocates `α := ℕ ⇒ ℕ`, the cast
-becomes `id α ↦ id α`, whose atomic leaves `β-id` removes, and the
-reveal seals `g` at `α` and unseals it again, so the run returns exactly
-`g`.  With (B) no cast ever mentions an instantiation type, the leaf
-relation is only ever read through seals, and the exact free theorem
-holds.  Cost: a design change; `Reduction`, `Eval`, type safety,
-determinism and the graduality proof (`proof/LR/`, `β-∀` cases) would
-need updating.
+A reflexive cast `c : μ ⊢ T ∼ T` is `refl∼ T` (for any mode
+environment `μ`); `β-∀` produces exactly such casts at the leaves
+`id X`.  At an atomic `T` it is `id`, which `β-id` removes; at `⇒` and
+`∀` it is inert and stays.
 
-Recommendation: (B) if the language may change, since it gives the
-paper-style theorem with no "up to"; otherwise (A).
+**The closure.**  Given a relation `R` between values at types `T`
+(left) and `T′` (right), `R≈` is the least relation such that
 
-## 3. Theorem statements (as designed)
+```text
+R(V, V′)                                         ⟹  R≈(V, V′)
+R≈(V, V′),  Refl c,  c : μ ⊢ T ∼ T,  c inert     ⟹  R≈(V ⟨ c ⟩, V′)
+R≈(V, V′),  Refl c′, c′ : μ′ ⊢ T′ ∼ T′, c′ inert ⟹  R≈(V, V′ ⟨ c′ ⟩)
+```
 
-Fundamental property, for cast-calculus terms typed in a source-shaped
-context (every type variable bound by `store-lift`, i.e. by an
-enclosing `Λ`, not allocated):
+Any number of wrappers, on either side, independently.  On the
+example of Section 1, `(g ⟨ c ⟩ ⟨ c ⟩, g ⟨ c ⟩ ⟨ c ⟩) ∈ {(g, g)}≈`.
+
+The wrappers are typed at the instantiation types `T`, `T′`, not
+arbitrary: an untyped closure would put `W ⟨ ℕ ! ⟩ ⟨ id ★ ↦ id ★ ⟩`
+into `𝒱⟦★⟧≈`, which is not in `𝒱⟦★⟧`, and type application needs
+`𝒱⟦A⟧≈ = 𝒱⟦A⟧` (Section 5).  Typed, the closure adds nothing at an
+atomic type: at `ι`, `★` or a type variable the only reflexive cast is
+`id`, which is not inert.
+
+## 3. Theorem statements
+
+**Fundamental property**, for cast-calculus terms typed in a
+source-shaped context (every type variable bound by an enclosing `Λ`,
+i.e. by `store-lift`; none allocated):
 
 ```text
 fundamental : (res : Resizing)
   → ⟨ Δ , lifts Δ , Γ ⟩ ⊢ M ⦂ A
-  → ∀ k w (ν : names Δ in w) (γ γ′ : related substitutions at Γ)
+  → ∀ k w (ν : Δ's variables as name pairs of w) (γ γ′ related at Γ)
   → ℰ res k w ν A (M [ν_L, γ]) (M [ν_R, γ′])
 ```
 
-Closed corollary: `⊢ M ⦂ A` gives `ℰ k w∅ A M M` for every `k`.
-Source corollary: the same for `compileᴱ M⊢`.  Free theorem (example
-file): for `⊢ f ⦂ ∀X. X ⇒ X`, every value `V : A`, if
-`f ⦂∀ … [A] · V` returns `W`, then `W` is `V` (under (B); under (A),
-`V` up to identity casts).
+and for closed terms: `⊢ M ⦂ A` gives `ℰ k w∅ ∅ A M M` for every `k`.
+`compileᴱ` output is such a term.
 
-`Resizing` is a module parameter, not a postulate:
+`Resizing` is a module parameter, never a postulate:
 
 ```agda
-Resizing : Setω
-Resizing = Σ (Prop₁ → Prop) λ resize →
-  (∀ {P} → P → resize P) × (∀ {P} → resize P → P)
+record Resizing : Set₂ where
+  field
+    resize : Prop₁ → Prop
+    up     : ∀ {P} → P → resize P
+    down   : ∀ {P} → resize P → P
 ```
 
 (Only `Prop` is resized; `Set₁` is never resized into `Set`.)
 
+**Free theorem for `∀X. X ⇒ X`.**  Let `⊢ f ⦂ ∀X. X ⇒ X`, `V` a closed
+value of type `A`, and `(f ⦂∀ (X ⇒ X) [A]) · V` return `W`.  Then `W`
+is `V` wrapped in zero or more inert reflexive casts at `A`.
+
+- If `A` is a base type, `★` or a type variable, `W = V` exactly (no
+  inert reflexive cast exists there).
+- Otherwise `W = V` up to identity casts.  Example: `f` of Section 1 at
+  `A = ℕ ⇒ ℕ`, `V = g` returns `g ⟨ c ⟩ ⟨ c ⟩`.
+
+The proof instantiates the ∀ clause at `T = T′ = A` with
+`R = {(V, V)}`; its conclusion is `R≈(W, W′)`, a `Prop`, so the
+public statement squashes "`W` is `V` up to identity casts" into
+`Prop`.  At base types the conclusion `W ≡ V` is decidable and is
+extracted into `Set`.
+
 ## 4. The relation
 
-Two type-variable roles, both visible in the example:
+Two roles of type variables, both visible in Section 1:
 
-- *Names*: after `β-Λ`, the body's `X` is the store variable `α`.  A
-  name pair `(α, α′)` in the world carries a relation `R`; values at
-  `α` are sealed, `U ↓ seal α A`, and two of them are related when
-  their payloads are related by `R` one stage down (unsealing is a
-  step, `conceal-reveal`).
-- *Semantic variables*: the ∀ clause interprets the bound variable of
-  the result type `B` by `(A, A′, R)` directly, since the instantiated
-  term has type `B [A]` (the allocation's reveal has unsealed it).
+- **Names.**  After `β-Λ` the body's `X` is the store variable `α`.  A
+  pair `(α, α′)` of a left and a right name, paired in the world,
+  carries a relation; values at `α` are sealed, `U ↓ seal α T`, and two
+  are related when their payloads are related by the pair's relation,
+  read one stage later (unsealing is a step, `conceal-reveal`).  The
+  relation receives the representation types `T`, `T′` from the seals.
+- **Semantic variables.**  The ∀ clause interprets the bound variable of
+  the instantiated type by `(T, T′, R)` directly, because the result of
+  the type application has type `B [T]` (the allocation's reveal has
+  already unsealed it).  `𝒱⟦X⟧ = R≈` at `T`, `T′`.
 
-So an interpretation `ρ` maps each variable to a triple
-`(T_L, T_R, R)`; a name pair is the triple `(＇α, ＇α′, Sealed α α′)`.
+An interpretation maps each variable to `name α α′` or `sem T T′ R`.
+A semantic relation `R` takes a stage, a world, the two current types
+and two terms, and returns a `Prop`; it does not depend on the stores'
+sizes when it was created, so transporting an interpretation along a
+world extension only renames its types.
 
-Clauses (`k` the stage, `w` the world):
+**Worlds** record the allocation history, so that names never need to
+be renamed by hand:
 
-| type | related values |
-|---|---|
-| `ι` | `$ κ`, `$ κ` |
-| `X` | `ρ(X).R k w` |
-| `★` | `W ⟨ G ! ⟩`, `W′ ⟨ G′ ! ⟩` with equal base grounds and equal constants; or `★ ⇒ ★`, `∀ ★` grounds with payloads related one stage down; or name grounds `α`, `α′` that are paired in `w`, payloads related by `Sealed α α′` |
-| `A ⇒ B` | for every future `w′ ⊒ w`, `j ≤ k`, related arguments at `A` give applications in `ℰ⟦B⟧ j w′` |
-| `∀ B` | for every future `w′`, `j ≤ k`, types `A`, `A′` and relation `R` (Kripke, downward closed): `V ⦂∀ … [A]` and `V′ ⦂∀ … [A′]` are in `ℰ⟦B⟧ j w′ ρ[X ↦ (A, A′, R)]` |
+```text
+World k : TyCtx → TyCtx → Set₁       (sizes of the left and right stores)
+  empty : World k 0 0
+  left  : World k m n → World k (suc m) n          a left allocation
+  right : World k m n → World k m (suc n)          a right allocation
+  pair  : World k m n → Fin m → Fin n → Rel k → World k m n
+                          link two unpaired names with a relation
+```
 
-`ℰ k w ρ A (M, M′)`: for every `j < k`, if `M` reaches the value `N` in
-`j` steps, then `M′` reaches a value `N′` and some `w′ ⊒ w` (whose
-embeddings follow both runs' store changes) has `𝒱 (k − j) w′ ρ A (N, N′)`;
-if `M` reaches `blame` in `j` steps, then `M′` reaches `blame`.
-One direction suffices: the free theorems relate a program to itself.
+A world is a partial bijection between names (`pair` only links
+unpaired names), which is what `？X` needs (Section 5).  Names are
+paired after both sides have allocated, not at the moment of
+allocation: in `ℰ` the left run is followed first, then the right one.
 
-**Worlds.**  A world has the two store sizes and contents and a list
-of entries `(α, α′, R)` that is a partial bijection on names.  Names
-need not be paired: `(Λ V) [A]` allocates on the left while
-`(V′ ⟨ ∀ᶜ c ⟩) [A′]` does not allocate on the right.
-
-Worlds must store relations, not only names.  Example: `inst` at
-`★ ⇒ ★` allocates `α := ★` with relation `𝒱⟦★⟧`; a name `β` created
-later can tag a value that the instantiated function receives at `α`,
-so `𝒱⟦★⟧` must be read in the current world, which must know `β`'s
-relation.  A world type containing `World → Prop` is not strictly
-positive (and would be Cantor-inconsistent even with resizing), so the
-world is stratified by stage, with structural recursion only:
+Worlds must store relations: `inst` at `★ ⇒ ★` allocates `α := ★` with
+relation `𝒱⟦★⟧`, and a name `β` created later can tag a value that the
+instantiated function then receives at `α`, so `𝒱⟦★⟧` is read in the
+current world, which must know `β`'s relation.  A world type containing
+`World → Prop` is not strictly positive (and would be Cantor-inconsistent
+even with resizing), so the world is stratified by stage, using only
+structural recursion:
 
 ```text
 Rel 0       = ⊤
-Rel (suc k) = Rel k × (World k → Term → Term → Prop)
-World k     = names, stores, entries carrying Rel k
-⌊_⌋ : World (suc k) → World k     -- proj₁ on each entry: definitional
+Rel (suc k) = Rel k × (World k m n → Ty m → Ty n → Term m → Term n → Prop)
+World k     = histories whose pairs carry Rel k
+⌊_⌋ : World (suc k) m n → World k m n      -- proj₁ on every pair
 ```
 
-At stage `suc k`, `Sealed α α′` reads the top component of `α`'s
-entry at `⌊ w ⌋`.  Truncation is a projection, so no function
-extensionality is needed to compare truncated worlds.
+At stage `suc k` a name pair's relation is the top component, applied
+to `⌊ w ⌋`.  Truncation is a projection, so it needs no function
+extensionality.
+
+**Value relation** `𝒱 k w ρ A V V′` (a `Prop`).  `𝒱 0` holds always;
+`𝒱 (suc k)` is `𝒱 k ⌊w⌋` (so downward closure in the stage is by
+definition) together with:
+
+| type | related values at stage `suc k` |
+|---|---|
+| `ι` | `$ κ`, `$ κ` with `κ : ι` |
+| `★` | `W ⟨ G ! ⟩`, `W′ ⟨ G′ ! ⟩`: equal base grounds and equal constants; or both `★ ⇒ ★`, or both `∀ ★`, payloads in `𝒱 k ⌊w⌋`; or names `α`, `α′` paired in `w`, payloads sealed at `α`, `α′` and related by the pair's relation at `⌊w⌋` |
+| `X`, `name α α′` | `U ↓ seal α T`, `U′ ↓ seal α′ T′`, `(α, α′)` paired in `w`, payloads related by the pair's relation at `⌊w⌋`, `T`, `T′` |
+| `X`, `sem T T′ R` | `R≈ (suc k) w T T′ V V′` |
+| `A ⇒ B` | for every `w′ ⊒ w` and arguments in `𝒱 (suc k) w′ A`, the applications are in `ℰ (suc k) w′ B` |
+| `∀ B` | for every `w′ ⊒ w`, types `T`, `T′` and semantic relation `R` (Kripke monotone, downward closed), the type applications at `T`, `T′` are in `ℰ (suc k) w′ (ρ, sem T T′ R) B` |
+
+**Expression relation** `ℰ k w ρ A M M′`, guarded by the left program's
+steps: `ℰ 0` holds always, and `ℰ (suc k)` says
+
+- if `M` is a value, `M′` reaches a value `V′` and some `w′ ⊒ w`
+  (right allocations and pairs only) has `𝒱 (suc k) w′ A M V′`;
+- if `M` is `blame`, `M′` reaches `blame`;
+- if `M —→[ χ ] M₁`, then `ℰ k` holds of `M₁` and `M′` in the world
+  `⌊w⌋` extended by `χ`'s left allocation.
+
+One direction suffices: the free theorems relate a program to itself.
+A stuck left term is related to anything, so `bot-elim` (no rule, no
+closed value at `∀X. X`) needs no typing hypothesis.
 
 ## 5. Paper check of the cast cases
 
-The cast lemma (same cast `c` on both sides, renamed by the name
-environment `ν`; related values at `A` give casts in `ℰ⟦B⟧`), case by
-case, with an arbitrary leaf relation at every name:
+The cast lemma: the same cast `c` on both sides, its variables read by
+the interpretation (names, or semantic variables of mode `X∼X`);
+related values at `A` give casts in `ℰ⟦B⟧`.  With an arbitrary leaf
+relation at every name and every semantic variable:
 
 - `id`, `↦`, grounds, `ground`/`expand` factoring: as in the
   monomorphic proof.
 - `X !` at a name pair `(α, α′)`: the result is related at `★` through
-  the world entry; `R` is not inspected.
+  the world's pair; the relation is not inspected.
 - `？X` from `★`: the value's tags `(β, β′)` are paired.  If `β = α`
   then `β′ = α′` and both untag; if `β ≠ α` then `β′ ≠ α′` (partial
-  bijection) and both blame.  `R` is not inspected.
-- `inst c`: both sides allocate `α := ★`, `α′ := ★`; the world gets
-  `(α, α′, 𝒱⟦★⟧)`.  The value's ∀ clause at the name pair, then the
-  reveal lemma (Section 6) from the name pair to `(★, ★, 𝒱⟦★⟧)`, then
-  the cast lemma on `c [★/0]ᶜ` with compositionality
-  `𝒱⟦A⟧ρ[X ↦ (★, ★, 𝒱⟦★⟧)] = 𝒱⟦A [★]⟧ρ`.  Termination needs a
-  measure (`c [★/0]ᶜ` is not a subterm).
-- `gen c` (the analogue of graduality's case 7, `gen` behind a right
-  tag): given `A`, `A′`, `R` from the ∀ clause, both sides allocate
-  `α := A`, `α′ := A′`; the world gets `(α, α′, R)`.  The cast `c` at
-  the name pair uses only the `X !` and `？X` cases above, and the
-  reveal lemma moves the result from the name pair to `(A, A′, R)`:
-  unseal gives `R` one stage down (from `Sealed`), seal needs `R` now
-  to give `Sealed` (downward closure).  `R` is not inspected.  A value
-  tagged `α′` behind a right tag meets a projection only at `α′`'s
-  partner, which the bijection settles.
-- `∀ᶜ c`: **fails** for arbitrary `R` (Section 1).
-- `bot-intro`: both blame.  `bot-elim`: no closed value has type
-  `∀X. X`; the relation needs a typing hypothesis to exclude it, as
-  the graduality relation's `𝒱ᵀ` does.
+  bijection) and both blame.  Not inspected.
+- `inst c`: both sides allocate `α := ★`, `α′ := ★`; the world pairs
+  them with `𝒱⟦★⟧`.  The value's ∀ clause at the name pair, then the
+  reveal lemma (Section 6) from the name pair to `sem ★ ★ 𝒱⟦★⟧`, then
+  the cast lemma on `c [★/0]ᶜ` with compositionality.
+- `gen c` (graduality's case 7, `gen` behind a tag): given `T`, `T′`,
+  `R`, both sides allocate `α := T`, `α′ := T′` and the world pairs
+  them with `R≈`.  The cast `c` at the name pair uses only the `X !` and
+  `？X` cases, and the reveal lemma moves the result to `sem T T′ R`:
+  unseal yields `R≈` (stored), seal needs `R≈` now and stores it.  Not
+  inspected.
+- `∀ᶜ c` (the case that failed): given `T`, `T′`, `R`, `β-∀` on both
+  sides runs the cast `c [T]ᶜ` against `c [T′]ᶜ`.  These are `c` with
+  each leaf `id X` replaced by `refl∼ T` on the left and `refl∼ T′` on
+  the right (under `∀ᶜ`, `X` has mode `X∼X`, so it has no other
+  occurrences, and `inst`/`gen` never factor at it).  The cast lemma
+  runs on `c` with `X` read as `sem T T′ R`; at a leaf it needs
+  `R≈(V, V′) ⟹ R≈(V ⟨ refl∼ T ⟩, V′ ⟨ refl∼ T′ ⟩)` (or the cast
+  steps away by `β-id` when `T` is atomic), which is the closure.  Not
+  inspected: **the closure repairs the case.**
+- `bot-intro`: both blame.  `bot-elim`: stuck, so vacuous.
 
-Replay worlds are not needed: no clause relates a left allocation to a
-right allocation that has not happened yet, because names are paired
-only when both sides allocate (Λ against Λ in the compatibility case,
+**Closure of the relation under identity casts**, needed so that type
+application can choose `R = 𝒱⟦A⟧` (then `𝒱⟦A⟧≈ = 𝒱⟦A⟧`): if
+`𝒱⟦A⟧(V, V′)`, `Refl c` and `c : μ ⊢ ρ_L A ∼ ρ_L A` is inert, then
+`𝒱⟦A⟧(V ⟨ c ⟩, V′)`, and symmetrically on the right.  By induction on
+`A`: at `ι`, `★` and names there is no inert reflexive cast; at a
+semantic variable it is the closure; at `A ⇒ B`, applying
+`V ⟨ c ↦ d ⟩` runs `(V · W ⟨ c ⟩) ⟨ d ⟩`, and the argument and result
+wrappers are handled by induction (an extra left step only lowers the
+stage, an extra right step is free); at `∀ B`, `β-∀` runs
+`(V ⦂∀ … [T]) ⟨ c [T]ᶜ ⟩`, and `c [T]ᶜ` is again reflexive (its `id X`
+leaves become `refl∼ T`), so induction on `B` applies.
+
+**Reveal and conceal over identity casts.**  The reveal lemma never
+meets a reflexive cast at a name position: a reflexive cast at `＇α` is
+`id α`, which is not inert, so a value at a name is always a bare seal.
+At semantic positions it unseals and seals values of the stored
+relation, which is `R≈` itself, so the closure is preserved in both
+directions.  No stop-rule case.
+
+Replay worlds are not needed: names are paired only after both sides
+have allocated (`Λ` against `Λ` in the compatibility case,
 `inst`/`gen` against the same cast), and every other allocation stays
 unpaired.
 
 ## 6. Other lemmas
 
-- Reveal/conceal lemma: `〖 α , A ↑ B 〗` maps `ℰ⟦B⟧ρ[X ↦ (α, α′)]` to
-  `ℰ⟦B⟧ρ[X ↦ (A, A′, R)]`, and `makeConceal` the reverse, by induction
-  on `B`; the `∀` case runs `β-reveal-∀`/`β-conceal-∀`, which allocate
-  on both sides in step.
-- Compositionality: `𝒱⟦B⟧ρ[X ↦ (ρ_L A, ρ_R A, 𝒱⟦A⟧ρ)] ⇔ 𝒱⟦B [A]⟧ρ`,
-  used for type application (`R := 𝒱⟦A⟧ρ`) and for `inst`.
-- Monotonicity in worlds and stages; the bind lemma for frames, with
-  frames renamed along the right run's store changes.
-- Reusable from `proof/LR/`: `Steps` (counted runs), `Determinism`,
-  frames (`Frame`, `FrameProps`), type-in-term substitution and
-  renaming (`proof/TypeInTermSubst`, `proof/TermRename`), store
-  renamings (`StoreRen` in `World`).  Not reusable: the descriptor
-  worlds, `Prefix`/replay machinery and `Desc`.
+- Reveal/conceal lemma: `〖 α , T ↑ B 〗` maps `ℰ⟦B⟧ρ[X ↦ name α α′]` to
+  `ℰ⟦B⟧ρ[X ↦ sem T T′ R]` when the pair's relation is `R≈`, and
+  `makeConceal` the reverse, by induction on `B`; the `∀` case runs
+  `β-reveal-∀`/`β-conceal-∀`, which allocate on both sides in step.
+- Compositionality: `𝒱⟦B⟧ρ[X ↦ sem (ρ_L A) (ρ_R A) 𝒱⟦A⟧ρ] ⇔ 𝒱⟦B [A]⟧ρ`,
+  using the closure lemma, for type application and `inst`.
+- Monotonicity in worlds; pairing anti-monotonicity (`ℰ` at a world
+  with an extra pair implies `ℰ` without it); anti-reduction on either
+  side; the bind lemma for frames.
+- Reusable from `proof/LR/`: `Steps`, `Frame`, `FrameProps`, `Determinism`,
+  the type-in-term renaming lemmas.  Not reusable: descriptor worlds,
+  `Prefix`/replay, `Desc`.
 
-## 7. `--prop` plan (Phase 2, not started)
+## 7. `--prop` findings
 
-Expected friction, to be confirmed by the pilot: reduction and typing
-live in `Set`, so the relation squashes them (`∥_∥` into `Prop`);
-existentials over runs and worlds are `Prop`-valued records; equality
-of terms stays in `Set` (`_≡_`) and is squashed where a clause needs
-it; no large elimination from `Prop` means every case split happens on
-the `Set`-level data (the terms and runs) before entering the relation.
+The pilot (`proof/Param/Pilot.agda`) defines nothing of its own about
+the relation: it uses `ParamRelation` as is, assumes only the bind
+lemma at an application (a module parameter), and derives the free
+theorem for `∀X. X ⇒ X`:
+
+```text
+free-id : (∀ k → 𝒱 k empty ∅ᴵ (∀X. X ⇒ X) F F) → Value V
+  → (F ⦂∀ (X ⇒ X) [ A ]) · V —→^ j [ χs ] W → Value W
+  → ∥ IdWrap (wkTm (0≤′ m₁) V) W ∥
+```
+
+Agda 2.8.0 handles `--prop` with `--safe` and `Resizing` as a module
+parameter.  What the pilot surfaced:
+
+1. **Positivity.**  `𝒱`, `ℰ`, `var` and `payload` are mutually
+   recursive *functions*, accepted by the termination checker (stage
+   first, then type; `ℰ` at a stage calls `𝒱` at the same stage and
+   type).  No data type may be defined inside that block (its
+   constructors would mention `𝒱`, which occurs negatively under the
+   function clause), so every existential, conjunction and the closure
+   `Close` are generic `Prop` types defined outside it.
+2. **Resizing at three places only**: the `⇒` and `∀` clauses (they
+   quantify over worlds, which live in `Set₁`, and the `∀` clause over
+   relations) and the value case of `ℰ` (it has an existential world).
+   Everything else is in `Prop` directly: Π over a `Set` into `Prop`
+   stays in `Prop`.
+3. **No large elimination.**  Reduction, typing and term equality stay
+   in `Set`; the relation squashes runs and values (`∥ M —↠ V ∥`,
+   `∥ Value V ∥`) and uses `Prop` equality `_≐_` for term shapes.
+   Results extracted from the relation are `Prop`s, hence the squashed
+   conclusion `∥ IdWrap V W ∥` of the free theorem; `substₚ` transports
+   along `Set` equalities into `Prop` families.
+4. **Interpretations are functions**, so `∅ᴵ ↑ᴵ ⊒-refl` is not
+   definitionally `∅ᴵ` (no η for functions on an empty domain).
+   Lemmas are stated for an arbitrary interpretation of the variables
+   that are not being instantiated, rather than for `∅ᴵ`.
+5. **`--prop` is infective**: a module that imports `ParamRelation`
+   needs `{-# OPTIONS --prop #-}`, so `All.agda` gets it too (the other
+   modules do not).
+6. Constructor-name clashes in patterns (`all` is `Inert.all`) show up
+   as "cannot split on non-datatype `resize …`".
+
+## 8. Agda development
+
+| File | Contents |
+|---|---|
+| `Resizing.agda` | `Resizing` (the theorem's hypothesis) and the `Prop` connectives |
+| `ParamWorld.agda` | stratified relations `Rel k`, worlds as histories, `pairOf`, `WF`, extension `_⊒_`, truncation |
+| `ParamRelation.agda` | interpretations, `Refl`, `Close`, `𝒱`, `ℰ` |
+| `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma |

@@ -13,6 +13,7 @@ module Resizing where
 --     equality.
 
 open import Agda.Primitive using (Level; lzero; lsuc; _⊔_)
+open import Data.Empty using (⊥)
 
 ------------------------------------------------------------------------
 -- Resizing
@@ -35,6 +36,10 @@ data ⊥ₚ : Prop where
 
 ⊥ₚ-elim : ∀ {ℓ} {A : Set ℓ} → ⊥ₚ → A
 ⊥ₚ-elim ()
+
+-- the empty Set, eliminated into Prop
+absurdₚ : ∀ {ℓ} {P : Prop ℓ} → ⊥ → P
+absurdₚ ()
 
 infixr 3 _∧_
 infixr 4 _,_

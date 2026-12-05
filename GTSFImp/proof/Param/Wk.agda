@@ -8,10 +8,16 @@ module proof.Param.Wk where
 --     of reaching a store give the same weakening; weakenings compose
 --     (`wkTm-trans`, `wkTy-trans`, `wkFin-trans`); a store change
 --     weakens as `emb` does (`stepLe`).
+--   * World extension is reflexive and transitive, allocations and
+--     pairing extend, truncation preserves it, and pairs survive it
+--     (`PairIn-wk`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Nat using (ℕ; zero; suc)
+open import Data.List using (List; []; _∷_; _++_; map)
+open import Data.List.Properties using (++-assoc; map-++)
+open import Data.Product using (proj₁)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; cong; cong₂; sym; trans)
 
@@ -20,9 +26,10 @@ open import Consistency using (_↪ᵗ_; empty; keep; skip; id↪ᵗ; wk↪ᵗ;
   toRenameᵗ)
 open import CastTerms using (Term; renameᵗᵐ)
 open import Reduction using (StoreChange; keep; bind)
-open import ParamWorld using (_≼_; ≼-refl; ≼-step; emb; wkFin; wkTy; wkTm)
+open import ParamWorld
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-∘)
+open import proof.TypeInTermSubst using (toRename-id-eq)
 
 private
   variable
@@ -110,3 +117,60 @@ stepLe (bind A) = ≼-step ≼-refl
 0≼ : ∀ m → 0 ≼ m
 0≼ zero = ≼-refl
 0≼ (suc m) = ≼-step (0≼ m)
+
+------------------------------------------------------------------------
+-- Worlds
+------------------------------------------------------------------------
+
+⊒-refl : ∀ {E} {w : WorldOf E m n} → w ⊒ w
+⊒-refl = mkExt ≼-refl ≼-refl [] refl
+
+⊒-trans : ∀ {E m′ n′ m″ n″} {w″ : WorldOf E m″ n″}
+  {w′ : WorldOf E m′ n′} {w : WorldOf E m n}
+  → w″ ⊒ w′ → w′ ⊒ w → w″ ⊒ w
+⊒-trans e′ e =
+  mkExt (≼-trans (leL e) (leL e′)) (≼-trans (leR e) (leR e′))
+    (new e′ ++ new e)
+    (trans (grow e′)
+      (trans (cong (new e′ ++_) (grow e))
+        (sym (++-assoc (new e′) (new e) _))))
+
+⊒-allocL : ∀ {E} {w : WorldOf E m n} → allocL w ⊒ w
+⊒-allocL = mkExt (≼-step ≼-refl) ≼-refl [] refl
+
+⊒-allocR : ∀ {E} {w : WorldOf E m n} → allocR w ⊒ w
+⊒-allocR = mkExt ≼-refl (≼-step ≼-refl) [] refl
+
+⊒-pair : ∀ {E} {w : WorldOf E m n} {α α′ r} → pairW w α α′ r ⊒ w
+⊒-pair {m = m} {n = n} {α = α} {α′} {r} =
+  mkExt ≼-refl ≼-refl (⟪ lvl m α , lvl n α′ , r ⟫ ∷ []) refl
+
+-- truncation preserves extension
+⌊_⌋ᵉ : ∀ {k m′ n′} {w′ : World (suc k) m′ n′} {w : World (suc k) m n}
+  → w′ ⊒ w → ⌊ w′ ⌋ ⊒ ⌊ w ⌋
+⌊ e ⌋ᵉ =
+  mkExt (leL e) (leR e) (map (mapPair proj₁) (new e))
+    (trans (cong (map (mapPair proj₁)) (grow e))
+      (map-++ (mapPair proj₁) (new e) _))
+
+lvl-wk : ∀ {m′} (p : m ≼ m′) (α : Fin m) → lvl m′ (wkFin p α) ≡ lvl m α
+lvl-wk ≼-refl α = cong (lvl _) (toRename-id-eq α)
+lvl-wk (≼-step p) α = lvl-wk p α
+
+∈ₚ-++ : ∀ {E} {x : Pair E} (ys : List (Pair E)) {xs}
+  → x ∈ₚ xs → x ∈ₚ ys ++ xs
+∈ₚ-++ [] i = i
+∈ₚ-++ (y ∷ ys) i = there (∈ₚ-++ ys i)
+
+PairIn-wk : ∀ {E m′ n′} {w′ : WorldOf E m′ n′} {w : WorldOf E m n}
+  (e : w′ ⊒ w) {α α′ r}
+  → PairIn w α α′ r
+  → PairIn w′ (wkFin (leL e) α) (wkFin (leR e) α′) r
+PairIn-wk {w′ = w′} e {α} {α′} {r} i =
+  move (sym (lvl-wk (leL e) α)) (sym (lvl-wk (leR e) α′)) (sym (grow e))
+    (∈ₚ-++ (new e) i)
+  where
+  move : ∀ {ℓ ℓ₁ ℓ′ ℓ₁′ ps qs}
+    → ℓ ≡ ℓ₁ → ℓ′ ≡ ℓ₁′ → ps ≡ qs
+    → ⟪ ℓ , ℓ′ , r ⟫ ∈ₚ ps → ⟪ ℓ₁ , ℓ₁′ , r ⟫ ∈ₚ qs
+  move refl refl refl i = i

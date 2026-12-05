@@ -105,7 +105,7 @@ wkᴵ p q ρ = map (wkEntry p q) ρ
 -- along a world extension
 infixl 6 _↑ᴵ_
 
-_↑ᴵ_ : ∀ {E} {w′ : Hist E m′ n′} {w : Hist E m n}
+_↑ᴵ_ : ∀ {E} {w′ : WorldOf E m′ n′} {w : WorldOf E m n}
   → Interp Δ m n → w′ ⊒ w → Interp Δ m′ n′
 ρ ↑ᴵ e = wkᴵ (leL e) (leR e) ρ
 

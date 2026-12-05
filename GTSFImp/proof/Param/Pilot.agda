@@ -2,7 +2,7 @@
 
 open import Resizing using (Resizing)
 import ParamRelation as PR
-open import ParamWorld using (World; Hist)
+open import ParamWorld using (World)
 open import Types using (TyCtx; Ty; ＇_; _⇒_)
 open import CastTerms using (Term; Value; _·_)
 
@@ -41,7 +41,8 @@ open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
 open import proof.LR.Steps using (_—→^_[_]_; none; more)
-open import proof.Param.Wk using (≼-trans; ≼-unique; wkTm-trans; 0≼)
+open import proof.Param.Wk using (≼-trans; ≼-unique; wkTm-trans; 0≼;
+  ⊒-refl)
 
 open Resizing.Resizing res
 
@@ -168,28 +169,28 @@ var-single V (suc k) w =
 -- if f [A] V returns W, then W is V up to identity wrappers
 free-id : ∀ {j m₁} {χs : StoreChanges 0 m₁} {W : Term m₁}
   (F V : Term 0) (A : Ty 0)
-  → (∀ k → 𝒱 k empty ∅ᴵ (`∀ X⇒X) F F)
+  → (∀ k → 𝒱 k ∅ʷ ∅ᴵ (`∀ X⇒X) F F)
   → Value V
   → (F ⦂∀ X⇒X [ A ]) · V —→^ j [ χs ] W → Value W
   → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≼ m₁) V) W ∥
 free-id {j} F V A hF v run w with hF (suc (j + 0))
 free-id {j} F V A hF v run w | _ , clause =
   read (adequacy j 0 (sem-at A A (single-kripke V) refl)
-    (substₚ (λ s → ℰ s empty ρ X′ L L) (sym (+-suc j 0)) app) run w)
+    (substₚ (λ s → ℰ s ∅ʷ ρ X′ L L) (sym (+-suc j 0)) app) run w)
   where
   R = single V
   ρ : Interp 1 0 0
-  ρ = ∅ᴵ ↑ᴵ ⊒-refl {w = empty {E = Rel (suc (j + 0))}}
+  ρ = ∅ᴵ ↑ᴵ ⊒-refl {w = ∅ʷ {E = Rel (suc (j + 0))}}
     ,ᴵ sem A A R (single-kripke V)
   X′ : Ty 1
   X′ = ＇ zero
   L = (F ⦂∀ X⇒X [ A ]) · V
-  inst = down clause empty ⊒-refl A A R (single-kripke V)
+  inst = down clause ∅ʷ ⊒-refl A A R (single-kripke V)
   L₀ = (wkTm ≼-refl F ⦂∀ X⇒X [ A ]) · V
-  app : ℰ (suc (j + 0)) empty ρ X′ L L
-  app = substₚ (λ M → ℰ (suc (j + 0)) empty ρ X′ M M)
+  app : ℰ (suc (j + 0)) ∅ʷ ρ X′ L L
+  app = substₚ (λ M → ℰ (suc (j + 0)) ∅ʷ ρ X′ M M)
     (cong (λ G → (G ⦂∀ X⇒X [ A ]) · V) (renameᵗᵐ-id F))
-    (bind-app inst v v (var-single V (suc (j + 0)) empty))
+    (bind-app inst v v (var-single V (suc (j + 0)) ∅ʷ))
   read : ∀ {m₁} {W : Term m₁} → Result R 0 X′ W
     → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≼ m₁) V) W ∥
   read (result w₁ ρ₁ N′ ∣ sem-at T T′ κ eq ∣ (_ , rel)) =

@@ -81,7 +81,8 @@ wkᴵ-≡ : (p q : x₁ ≼ x₂) (p′ q′ : y₁ ≼ y₂) (ρ : Interp Δ x�
   → wkᴵ p p′ ρ ≡ wkᴵ q q′ ρ
 wkᴵ-≡ p q p′ q′ ρ = cong₂ (λ x y → wkᴵ x y ρ) (≼-unique p q) (≼-unique p′ q′)
 
-↑ᴵ-trans : ∀ {E} {w″ : Hist E m″ n″} {w′ : Hist E m′ n′} {w : Hist E m n}
+↑ᴵ-trans : ∀ {E} {w″ : WorldOf E m″ n″} {w′ : WorldOf E m′ n′}
+  {w : WorldOf E m n}
   (e′ : w″ ⊒ w′) (e : w′ ⊒ w) (ρ : Interp Δ m n)
   → (ρ ↑ᴵ e) ↑ᴵ e′ ≡ ρ ↑ᴵ ⊒-trans e′ e
 ↑ᴵ-trans e′ e ρ =
@@ -171,19 +172,6 @@ SealAt-wk : (p : m ≼ m′) {α : Fin m} {V : Term m}
   → (s : SealAt α V) → SealAt (wkFin p α) (wkTm p V)
 SealAt-wk p (seal-view T U refl) = seal-view (wkTy p T) (wkTm p U) refl
 
-PairIn-wk : ∀ {E} {w′ : Hist E m′ n′} {w : Hist E m n} (e : w′ ⊒ w)
-  {α α′ r} → PairIn w α α′ r
-  → PairIn w′ (wkFin (leL e) α) (wkFin (leR e) α′) r
-PairIn-wk {w = w} ⊒-refl {α} {α′} {r} x =
-  subst₂′ (sym (toRename-id-eq α)) (sym (toRename-id-eq α′)) x
-  where
-  subst₂′ : ∀ {β β′ γ γ′} → β ≡ γ → β′ ≡ γ′
-    → PairIn w β β′ r → PairIn w γ γ′ r
-  subst₂′ refl refl x = x
-PairIn-wk (⊒-allocL e) x = thereL (PairIn-wk e x)
-PairIn-wk (⊒-allocR e) x = thereR (PairIn-wk e x)
-PairIn-wk (⊒-pair e) x = there (PairIn-wk e x)
-
 subst₂ₚ : ∀ {ℓ ℓ′ ℓ″} {A : Set ℓ} {B : Set ℓ′} (P : A → B → Prop ℓ″)
   {x x′ : A} {y y′ : B} → x ≡ x′ → y ≡ y′ → P x y → P x′ y′
 subst₂ₚ P refl refl p = p
@@ -213,10 +201,7 @@ Sealed-wk {k = k} {w = w} {w′} e h = up (go (down h))
     r , (∣ PairIn-wk e pin ∣ ,
       (seal-view (wkTy (leL e) T₀) (wkTm (leL e) U₀) refl ,
         (seal-view (wkTy (leR e) T₀′) (wkTm (leR e) U₀′) refl ,
-          subst₂ₚ (λ p q → it (proj₂ r) ⌊ w′ ⌋ (wkTy p T₀) (wkTy q T₀′)
-                    (wkTm p U₀) (wkTm q U₀′))
-            (≼-unique (leL ⌊ e ⌋ᵉ) (leL e)) (≼-unique (leR ⌊ e ⌋ᵉ) (leR e))
-            (ok (proj₂ r) ⌊ e ⌋ᵉ rel))))
+          ok (proj₂ r) ⌊ e ⌋ᵉ rel)))
 
 Close-wk : ∀ {j} {w : World j m n} {w′ : World j m′ n′} (e : w′ ⊒ w)
   {R : SemRel} (κ : Kripke R) {T T′ V V′}
@@ -297,9 +282,7 @@ mutual
     → 𝒱 k ⌊ w ⌋ ρ A V V′
     → 𝒱 k ⌊ w′ ⌋ (ρ ↑ᴵ e) A (wkTm (leL e) V) (wkTm (leR e) V′)
   lower k e ρ A h =
-    𝒱-cong (wkᴵ-≡ (leL ⌊ e ⌋ᵉ) (leL e) (leR ⌊ e ⌋ᵉ) (leR e) ρ)
-      (wkTm-≡ (leL ⌊ e ⌋ᵉ) (leL e) _) (wkTm-≡ (leR ⌊ e ⌋ᵉ) (leR e) _)
-      (mono𝒱 k ⌊ e ⌋ᵉ ρ A h)
+    mono𝒱 k ⌊ e ⌋ᵉ ρ A h
 
   payload-wk : ∀ k {w : World (suc k) m n} {w′ : World (suc k) m′ n′}
     (e : w′ ⊒ w) {V : Term m} {V′ : Term n} (i : Inj V) (i′ : Inj V′)

@@ -236,7 +236,7 @@ mutual
   𝒱 (suc k) w ρ (A ⇒ B) V V′ =
     𝒱 k ⌊ w ⌋ ρ (A ⇒ B) V V′
     ∧ resize (∀ {m′ n′} (w′ : World (suc k) m′ n′) (e : w′ ⊒ w)
-        (W : Term m′) (W′ : Term n′)
+        (W : Term m′) (W′ : Term n′) → Value W → Value W′
         → 𝒱 (suc k) w′ (ρ ↑ᴵ e) A W W′
         → ℰ (suc k) w′ (ρ ↑ᴵ e) B
             (wkTm (leL e) V · W) (wkTm (leR e) V′ · W′))

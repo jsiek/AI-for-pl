@@ -15,9 +15,9 @@ module ParamWorld where
 --     proof that it is preserved by world extension.  This is plain
 --     structural recursion on k; truncation `⌊_⌋` projects every
 --     pair's relation, so it needs no function extensionality.
---   * `PairIn` finds a pair; `WF` says the pairs form a partial
---     bijection; `_⊒_` is world extension: the stores grow and pairs
---     are added.
+--   * A world's pairs always form a partial bijection (`wf`); `PairIn`
+--     finds a pair; `_⊒_` is world extension: the stores grow and
+--     pairs are added.
 --   * Names are de Bruijn indices of the stores, newest first, as in
 --     `TyStore`; an allocation shifts the older names by one.  Store
 --     growth `m ≼ m′` acts on names, types and terms by one renaming
@@ -91,34 +91,58 @@ record Pair (E : Set₁) : Set₁ where
 
 open Pair public
 
+-- the pairs form a partial bijection: no level occurs twice on a side
+data Fresh {E : Set₁} (ℓ ℓ′ : ℕ) : List (Pair E) → Set₁ where
+  fresh-[] : Fresh ℓ ℓ′ []
+  fresh-∷ : ∀ {p ps} → ℓ ≢ ℓL p → ℓ′ ≢ ℓR p → Fresh ℓ ℓ′ ps
+    → Fresh ℓ ℓ′ (p ∷ ps)
+
+data WFPairs {E : Set₁} : List (Pair E) → Set₁ where
+  wf-[] : WFPairs []
+  wf-∷ : ∀ {p ps} → Fresh (ℓL p) (ℓR p) ps → WFPairs ps
+    → WFPairs (p ∷ ps)
+
 record WorldOf (E : Set₁) (m n : TyCtx) : Set₁ where
   constructor world
   field
     pairs : List (Pair E)
+    wf : WFPairs pairs
 
 open WorldOf public
 
 mapPair : ∀ {E F : Set₁} → (E → F) → Pair E → Pair F
 mapPair f ⟪ ℓ , ℓ′ , r ⟫ = ⟪ ℓ , ℓ′ , f r ⟫
 
+fresh-map : ∀ {E F : Set₁} (f : E → F) {ℓ ℓ′ ps}
+  → Fresh ℓ ℓ′ ps → Fresh ℓ ℓ′ (map (mapPair f) ps)
+fresh-map f fresh-[] = fresh-[]
+fresh-map f (fresh-∷ {p = ⟪ a , b , r ⟫} x y z) =
+  fresh-∷ x y (fresh-map f z)
+
+wf-map : ∀ {E F : Set₁} (f : E → F) {ps}
+  → WFPairs ps → WFPairs (map (mapPair f) ps)
+wf-map f wf-[] = wf-[]
+wf-map f (wf-∷ {p = ⟪ a , b , r ⟫} x y) = wf-∷ (fresh-map f x) (wf-map f y)
+
 mapW : ∀ {E F : Set₁} → (E → F) → WorldOf E m n → WorldOf F m n
-mapW f (world ps) = world (map (mapPair f) ps)
+mapW f (world ps wf) = world (map (mapPair f) ps) (wf-map f wf)
 
 -- the world of a program that has not run
 ∅ʷ : ∀ {E} → WorldOf E 0 0
-∅ʷ = world []
+∅ʷ = world [] wf-[]
 
 -- allocations leave the pairs as they are
 allocL : ∀ {E} → WorldOf E m n → WorldOf E (suc m) n
-allocL (world ps) = world ps
+allocL (world ps wf) = world ps wf
 
 allocR : ∀ {E} → WorldOf E m n → WorldOf E m (suc n)
-allocR (world ps) = world ps
+allocR (world ps wf) = world ps wf
 
--- link the names α and α′
-pairW : ∀ {E} → WorldOf E m n → Fin m → Fin n → E → WorldOf E m n
-pairW {m = m} {n = n} (world ps) α α′ r =
-  world (⟪ lvl m α , lvl n α′ , r ⟫ ∷ ps)
+-- link two names that no pair mentions
+pairW : ∀ {E} (w : WorldOf E m n) (α : Fin m) (α′ : Fin n) → E
+  → Fresh (lvl m α) (lvl n α′) (pairs w) → WorldOf E m n
+pairW {m = m} {n = n} (world ps wf) α α′ r fr =
+  world (⟪ lvl m α , lvl n α′ , r ⟫ ∷ ps) (wf-∷ fr wf)
 
 infix 4 _⊒_
 
@@ -177,17 +201,3 @@ data _∈ₚ_ {E : Set₁} (x : Pair E) : List (Pair E) → Set₁ where
 -- (α, α′) is paired in w, with relation r
 PairIn : ∀ {E} → WorldOf E m n → Fin m → Fin n → E → Set₁
 PairIn {m = m} {n = n} w α α′ r = ⟪ lvl m α , lvl n α′ , r ⟫ ∈ₚ pairs w
-
--- the pairs form a partial bijection: no level occurs twice on a side
-data Fresh {E : Set₁} (ℓ ℓ′ : ℕ) : List (Pair E) → Set₁ where
-  fresh-[] : Fresh ℓ ℓ′ []
-  fresh-∷ : ∀ {p ps} → ℓ ≢ ℓL p → ℓ′ ≢ ℓR p → Fresh ℓ ℓ′ ps
-    → Fresh ℓ ℓ′ (p ∷ ps)
-
-data WFPairs {E : Set₁} : List (Pair E) → Set₁ where
-  wf-[] : WFPairs []
-  wf-∷ : ∀ {p ps} → Fresh (ℓL p) (ℓR p) ps → WFPairs ps
-    → WFPairs (p ∷ ps)
-
-WF : ∀ {E} → WorldOf E m n → Set₁
-WF w = WFPairs (pairs w)

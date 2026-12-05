@@ -243,16 +243,16 @@ mutual
     lower k e ρ (A ⇒ B) h₀ , up (λ {m″} {n″} → fun′ {m″} {n″})
     where
     fun′ : ∀ {m″ n″} (w″ : World (suc k) m″ n″) (e′ : w″ ⊒ w′)
-      (W : Term m″) (W′ : Term n″)
+      (W : Term m″) (W′ : Term n″) → Value W → Value W′
       → 𝒱 (suc k) w″ ((ρ ↑ᴵ e) ↑ᴵ e′) A W W′
       → ℰ (suc k) w″ ((ρ ↑ᴵ e) ↑ᴵ e′) B
           (wkTm (leL e′) (wkTm (leL e) V) · W)
           (wkTm (leR e′) (wkTm (leR e) V′) · W′)
-    fun′ w″ e′ W W′ hW =
+    fun′ w″ e′ W W′ v v′ hW =
       ℰ-cong (sym (↑ᴵ-trans e′ e ρ))
         (cong (_· W) (sym (wkTm-∘ (leL e) (leL e′) (leL (⊒-trans e′ e)) V)))
         (cong (_· W′) (sym (wkTm-∘ (leR e) (leR e′) (leR (⊒-trans e′ e)) V′)))
-        (down hf w″ (⊒-trans e′ e) W W′
+        (down hf w″ (⊒-trans e′ e) W W′ v v′
           (𝒱-cong (↑ᴵ-trans e′ e ρ) refl refl hW))
   mono𝒱 (suc k) {w′ = w′} e ρ (`∀ B) {V} {V′} (h₀ , hf) =
     lower k e ρ (`∀ B) h₀ , up (λ {m″} {n″} → all′ {m″} {n″})
@@ -322,3 +322,15 @@ mutual
     (inj-view ★⇒★ g′ a′ U′ refl) ()
   payload-wk k e (inj-view ∀★ g a U refl)
     (inj-view ∀★ g′ a′ U′ refl) h = lower k e ∅ᴵ (`∀ ★) h
+
+------------------------------------------------------------------------
+-- Downward closure: stage k + 1 includes stage k
+------------------------------------------------------------------------
+
+𝒱-down : ∀ {w : World (suc k) m n} {ρ : Interp Δ m n} (A : Ty Δ) {V V′}
+  → 𝒱 (suc k) w ρ A V V′ → 𝒱 k ⌊ w ⌋ ρ A V V′
+𝒱-down (＇ X) (h₀ , h) = h₀
+𝒱-down (‵ ι) (h₀ , h) = h₀
+𝒱-down ★ (h₀ , h) = h₀
+𝒱-down (A ⇒ B) (h₀ , h) = h₀
+𝒱-down (`∀ B) (h₀ , h) = h₀

@@ -141,7 +141,8 @@ stepLe (bind A) = ≼-step ≼-refl
 ⊒-allocR : ∀ {E} {w : WorldOf E m n} → allocR w ⊒ w
 ⊒-allocR = mkExt ≼-refl (≼-step ≼-refl) [] refl
 
-⊒-pair : ∀ {E} {w : WorldOf E m n} {α α′ r} → pairW w α α′ r ⊒ w
+⊒-pair : ∀ {E} {w : WorldOf E m n} {α α′ r} {fr}
+  → pairW w α α′ r fr ⊒ w
 ⊒-pair {m = m} {n = n} {α = α} {α′} {r} =
   mkExt ≼-refl ≼-refl (⟪ lvl m α , lvl n α′ , r ⟫ ∷ []) refl
 

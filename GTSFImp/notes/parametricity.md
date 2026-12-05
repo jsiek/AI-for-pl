@@ -3,17 +3,15 @@
 Issue #246.  Builds on the graduality relation of PR #238
 (`notes/logrel-dgg.md`, `proof/LR/`), which it does not modify.
 
-**Status.**  Phase 1 found a stop-rule case (Section 1): with exact
-arbitrary relations at type variables, a well-typed term is not related
-to itself, because `β-∀` substitutes the type argument into a cast.
-**Decision (Jeremy): repair (A), the relation interprets a type
-variable up to identity casts (Section 2); the language and PR #238
-stay unchanged.**  Phase 2 (the `--prop` pilot, Section 7) succeeded.
-**Phase 3 then found a second stop-rule case (Section 9): identity
-casts are not enough, because reveals and conceals wrap values at the
-other type variables in identity *conversions*.  Decision needed.**
-Section 3 states the theorems under (A), Section 4 gives the relation,
-Section 5 the paper check of the cast cases, Section 8 the Agda files.
+**Status.**  Two stop-rule cases (Sections 1 and 9) showed that a
+type variable's relation cannot be exact: `β-∀` wraps its values in
+reflexive casts, and reveals and conceals wrap them in identity
+conversions.  **Decision (Jeremy): (A′), the relation reads a type
+variable up to identity casts and identity conversions (Section 2);
+the language and PR #238 are unchanged.**  Phase 2 (the `--prop`
+pilot, Section 7) succeeded; Phase 3 is in progress (Section 8).
+Section 3 states the theorems, Section 4 gives the relation, Section 5
+the paper check of the cast cases.
 
 ## 1. The counterexample
 
@@ -73,43 +71,81 @@ substituted cast differs from the original exactly by `refl∼` leaves.
 `β-Λ`, `β-gen`, `β-inst`, `β-reveal-∀` and `β-conceal-∀` all allocate a
 fresh variable instead, and never substitute.
 
-## 2. Decision: type variables up to identity casts
+## 2. Decision: type variables up to identity wrappers
 
-Two repairs were considered.  (B) would have made `β-∀` allocate like
-`β-reveal-∀`, at the cost of a language change.  (Section 9 shows that
-(B) alone would not have given exact free theorems either.)  **Jeremy chose (A)**: the language is unchanged and the
-relation reads a type variable up to identity casts.
+Two stops led here.  Section 1: `β-∀` puts reflexive casts around the
+values at a type variable.  Section 9: reveals and conceals put
+identity conversions around them.  **Jeremy chose (A′)**: the language
+(and PR #238) is unchanged, and the relation reads a type variable up
+to identity casts *and* identity conversions.
 
-**Identity casts.**  A cast is *reflexive* if it is built only from
-`id`, `↦` and `∀ᶜ`:
+**Identity wrappers.**  A cast is *reflexive* if it is built from
+`id`, `↦` and `∀ᶜ` only; a conversion is *seal-free* if it is built
+from `id↑`, `id↓`, `↦↑`, `↦↓`, `` `∀↑ ``, `` `∀↓ `` only (no `seal`, no
+`unseal`):
 
 ```text
-Refl (id a)         Refl c → Refl d → Refl (c ↦ d)      Refl c → Refl (∀ᶜ c)
+Refl (id a)      Refl c → Refl d → Refl (c ↦ d)      Refl c → Refl (∀ᶜ c)
+
+SealFree (id↑ A)   SealFree c → SealFree d → SealFree (c ↦↑ d)
+SealFree (id↓ A)   SealFree c → SealFree d → SealFree (c ↦↓ d)
+                   SealFree c → SealFree (`∀↑ c)     SealFree c → SealFree (`∀↓ c)
 ```
 
-A reflexive cast `c : μ ⊢ T ∼ T` is `refl∼ T` (for any mode
-environment `μ`); `β-∀` produces exactly such casts at the leaves
-`id X`.  At an atomic `T` it is `id`, which `β-id` removes; at `⇒` and
-`∀` it is inert and stays.
+Both kinds have equal endpoints (`c : μ ⊢ T ∼ T`, `c : Conv↑ m T T`).
+A reflexive cast is `refl∼ T`; a seal-free conversion is what
+`〖 α , S ↑ T 〗` and `makeConceal α S T` produce when `α` does not
+occur in `T`.  A wrapper is *inert* when the wrapped value is again a
+value: `Inert c` for a cast (`↦`, `∀ᶜ`), `RevealValue c` for `↑`
+(`↦↑`, `` `∀↑ ``), `ConcealValue c` for `↓` (`↦↓`, `` `∀↓ ``).  At an
+atomic type every identity wrapper is `id`, `id↑` or `id↓`, which is
+not inert (`β-id`, `id-reveal`, `id-conceal` remove it).
 
 **The closure.**  Given a relation `R` between values at types `T`
 (left) and `T′` (right), `R≈` is the least relation such that
 
 ```text
-R(V, V′)                                         ⟹  R≈(V, V′)
-R≈(V, V′),  Refl c,  c : μ ⊢ T ∼ T,  c inert     ⟹  R≈(V ⟨ c ⟩, V′)
-R≈(V, V′),  Refl c′, c′ : μ′ ⊢ T′ ∼ T′, c′ inert ⟹  R≈(V, V′ ⟨ c′ ⟩)
+R(V, V′)                                              ⟹  R≈(V, V′)
+R≈(V, V′), Refl c,     c : μ ⊢ T ∼ T,    Inert c        ⟹  R≈(V ⟨ c ⟩, V′)
+R≈(V, V′), SealFree c, c : Conv↑ m T T,  RevealValue c  ⟹  R≈(V ↑ c, V′)
+R≈(V, V′), SealFree c, c : Conv↓ m T T,  ConcealValue c ⟹  R≈(V ↓ c, V′)
 ```
 
-Any number of wrappers, on either side, independently.  On the
-example of Section 1, `(g ⟨ c ⟩ ⟨ c ⟩, g ⟨ c ⟩ ⟨ c ⟩) ∈ {(g, g)}≈`.
+and the three mirror rules at `T′` on the right.  Any number of
+wrappers, in any order, on either side independently.  On the two
+examples: `(g ⟨ c ⟩ ⟨ c ⟩, g ⟨ c ⟩ ⟨ c ⟩)` and
+`(g ↓ (…) ↑ (…), g ↓ (…) ↑ (…))` are in `{(g, g)}≈`.
 
-The wrappers are typed at the instantiation types `T`, `T′`, not
-arbitrary: an untyped closure would put `W ⟨ ℕ ! ⟩ ⟨ id ★ ↦ id ★ ⟩`
-into `𝒱⟦★⟧≈`, which is not in `𝒱⟦★⟧`, and type application needs
-`𝒱⟦A⟧≈ = 𝒱⟦A⟧` (Section 5).  Typed, the closure adds nothing at an
-atomic type: at `ι`, `★` or a type variable the only reflexive cast is
-`id`, which is not inert.
+The wrappers are typed at `T` and `T′`: an untyped closure would put
+`W ⟨ ℕ ! ⟩ ⟨ id ★ ↦ id ★ ⟩` into `𝒱⟦★⟧≈`, which is not in `𝒱⟦★⟧`, and
+type application needs `𝒱⟦A⟧≈ = 𝒱⟦A⟧` (Section 5).  Typed, the closure
+adds nothing at an atomic type.
+
+**Which wrappers reach a semantic position.**  A semantic position is a
+place where a value at the variable `X`, interpreted as `sem T T′ R`,
+passes between the polymorphic code and its context; on the left the
+type there is `T`.  The claim: every wrapper that reduction puts around
+such a value is an inert reflexive cast or an inert seal-free
+conversion at `T`.  The rules of `Reduction.agda` that put a cast or a
+conversion around a value, and what each puts at `T`:
+
+| rule | wrapper created | at a position of type `T` |
+|---|---|---|
+| `β-∀` | `c [ C ]ᶜ` around the instance | `X` has mode `X∼X` under `∀ᶜ`, so it occurs in `c` only as leaves `id X`; they become `refl∼ T`: reflexive |
+| `β-Λ`, `β-gen`, `β-reveal-∀`, `β-conceal-∀` | `〖 α , S ↑ B 〗` around the body | `α` is the new variable and `T` is older, so `α ∉ T`: seal-free |
+| `β-inst` | `〖 α , ★ ↑ A 〗`, then `c [★/0]ᶜ` | the conversion: as above, seal-free; the cast: the substitution touches only the new variable's leaves, so at `T` it keeps what `c` had there |
+| `β-⇒`, `β-reveal-⇒`, `β-conceal-⇒` | the halves of an existing wrapper | a half of a reflexive cast is reflexive, a half of a seal-free conversion is seal-free |
+| `ground`, `expand` | `c` and `(idᵍ G) !` / `？ (idᵍ G)` | only for casts into or out of `★`, which a program writes at a *name* `α`, never at `T` (names are never substituted); at `T = ★` all wrappers are atomic |
+
+Every other rule removes wrappers (`β-id`, `tag-untag`, `id-reveal`,
+`id-conceal`, `conceal-reveal`), does not wrap (`β`, `δ-⊕`), or blames.
+Casts and conversions written in the program mention a type variable
+only by its name, so before reduction no wrapper at `T` exists.  The
+only way an instance type `T` enters a cast is `β-∀`'s substitution,
+and the only way it enters a conversion is as part of the body type
+over which a new variable's conversion is generated.  If the proofs of
+Phase 3 meet a wrapper outside these shapes at a semantic position,
+that is a stop-rule case, to be reported with its run.
 
 ## 3. Theorem statements
 
@@ -141,18 +177,19 @@ record Resizing : Set₂ where
 
 **Free theorem for `∀X. X ⇒ X`.**  Let `⊢ f ⦂ ∀X. X ⇒ X`, `V` a closed
 value of type `A`, and `(f ⦂∀ (X ⇒ X) [A]) · V` return `W`.  Then `W`
-is `V` wrapped in zero or more inert reflexive casts at `A`.
+is `V` wrapped in zero or more inert identity wrappers at `A`
+(reflexive casts and seal-free conversions, Section 2).
 
 - If `A` is a base type, `★` or a type variable, `W = V` exactly (no
-  inert reflexive cast exists there).
-- Otherwise `W = V` up to identity casts.  Example: `f` of Section 1 at
-  `A = ℕ ⇒ ℕ`, `V = g` returns `g ⟨ c ⟩ ⟨ c ⟩`.
+  inert identity wrapper exists there).
+- Otherwise `W = V` up to identity wrappers.  Example: `f` of Section 1
+  at `A = ℕ ⇒ ℕ`, `V = g` returns `g ⟨ c ⟩ ⟨ c ⟩`.
 
 The proof instantiates the ∀ clause at `T = T′ = A` with
-`R = {(V, V)}`; its conclusion is `R≈(W, W′)`, a `Prop`, so the
-public statement squashes "`W` is `V` up to identity casts" into
-`Prop`.  At base types the conclusion `W ≡ V` is decidable and is
-extracted into `Set`.
+`R = {(V, V)}`; its conclusion is `R≈(W, W′)`, a `Prop`, so the public
+statement squashes "`W` is `V` up to identity wrappers" into `Prop`.
+At base types the conclusion `W ≡ V` follows in `Set`, since a squashed
+proof of a decidable statement can be unsquashed.
 
 ## 4. The relation
 
@@ -365,7 +402,7 @@ parameter.  What the pilot surfaced:
 | `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) |
 
-## 9. Second stop: identity conversions (decision needed)
+## 9. Second stop: identity conversions (decided: A′)
 
 Checked in `notes/ParamConvCounterexample.agda` (evaluation by
 `refl`).
@@ -426,6 +463,4 @@ Options:
   computes with the generated conversions (type safety, `Eval`, the
   graduality proof).
 
-Recommendation: (A′), in keeping with the decision not to change the
-language.  The Agda definitions change in one place (`Refl` and
-`Close`); nothing proved so far depends on them.
+Jeremy chose (A′) (Section 2).

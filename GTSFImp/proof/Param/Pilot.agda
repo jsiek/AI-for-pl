@@ -137,22 +137,21 @@ adequacy (suc j) k s (_ , _ , step) (more {χ = χ} st ss) v =
 -- Reading the closure back
 ------------------------------------------------------------------------
 
--- W is V wrapped in zero or more identity casts
-data IdWrap {m} (V : Term m) : Term m → Set where
-  here : IdWrap V V
-  wrap : ∀ {W} {μ : Env∼ m} {A : Ty m} {c : μ ⊢ A ∼ A}
-    → IdWrap V W → Refl c → IdWrap V (W ⟨ c ⟩)
+-- W is V wrapped in zero or more inert identity wrappers at T
+data IdWrap {m} (T : Ty m) (V : Term m) : Term m → Set where
+  here : IdWrap T V V
+  wrap : ∀ {W W′} → IdWrap T V W → IdStep T W W′ → IdWrap T V W′
 
-∥wrap∥ : ∀ {m} {V W : Term m} {μ : Env∼ m} {A : Ty m} {c : μ ⊢ A ∼ A}
-  → ∥ IdWrap V W ∥ → Refl c → ∥ IdWrap V (W ⟨ c ⟩) ∥
-∥wrap∥ ∣ h ∣ r = ∣ wrap h r ∣
+∥wrap∥ : ∀ {m} {T : Ty m} {V W W′ : Term m}
+  → ∥ IdWrap T V W ∥ → IdStep T W W′ → ∥ IdWrap T V W′ ∥
+∥wrap∥ ∣ h ∣ s = ∣ wrap h s ∣
 
 close→wrap : ∀ {T : Ty m} {T′ : Ty n} {V₀ : Term m} {V₀′ : Term n}
   {W : Term m} {W′ : Term n}
-  → Close T T′ (λ X Y → X ≐ V₀ ∧ Y ≐ V₀′) W W′ → ∥ IdWrap V₀ W ∥
+  → Close T T′ (λ X Y → X ≐ V₀ ∧ Y ≐ V₀′) W W′ → ∥ IdWrap T V₀ W ∥
 close→wrap (base (refl , _)) = ∣ here ∣
-close→wrap (wrapL h r i) = ∥wrap∥ (close→wrap h) r
-close→wrap (wrapR h r i) = close→wrap h
+close→wrap (wrapL s h) = ∥wrap∥ (close→wrap h) s
+close→wrap (wrapR s h) = close→wrap h
 
 ------------------------------------------------------------------------
 -- The free theorem for ∀X. X ⇒ X
@@ -176,13 +175,13 @@ var-single V (suc k) w = var-single V k ⌊ w ⌋ , base (refl , refl)
 +-suc zero k = refl
 +-suc (suc j) k = cong suc (+-suc j k)
 
--- if f [A] V returns W, then W is V up to identity casts
+-- if f [A] V returns W, then W is V up to identity wrappers
 free-id : ∀ {j m₁} {χs : StoreChanges 0 m₁} {W : Term m₁}
   (F V : Term 0) (A : Ty 0)
   → (∀ k → 𝒱 k empty ∅ᴵ (`∀ X⇒X) F F)
   → Value V
   → (F ⦂∀ X⇒X [ A ]) · V —→^ j [ χs ] W → Value W
-  → ∥ IdWrap (wkTm (0≤′ m₁) V) W ∥
+  → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≤′ m₁) V) W ∥
 free-id {j} F V A hF v run w with hF (suc (j + 0))
 free-id {j} F V A hF v run w | _ , clause =
   read (adequacy j 0 (sem-at A A refl)
@@ -199,6 +198,6 @@ free-id {j} F V A hF v run w | _ , clause =
   app : ℰ (suc (j + 0)) empty ρ X′ L L
   app = bind-app inst v v (var-single V (suc (j + 0)) empty)
   read : ∀ {m₁} {W : Term m₁} → Result R 0 X′ W
-    → ∥ IdWrap (wkTm (0≤′ m₁) V) W ∥
+    → ∃ₚ[ T ∈ Ty m₁ ] ∥ IdWrap T (wkTm (0≤′ m₁) V) W ∥
   read (result w₁ ρ₁ N′ ∣ sem-at T T′ eq ∣ (_ , rel)) =
-    close→wrap (substₚ (λ E → var 0 w₁ E _ N′) eq rel)
+    T , close→wrap (substₚ (λ E → var 0 w₁ E _ N′) eq rel)

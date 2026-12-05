@@ -12,8 +12,9 @@ module ParamRelation (res : Resizing) where
 --     (`ParamWorld`), under an interpretation ρ of the type variables.
 --   * An interpretation reads a variable as a name pair of the world
 --     (`name`: values are seals, related through the pair's relation)
---   or semantically (`sem T T′ R`: values related by R up to identity
---     casts, `Close`, Section 2 of the note).
+--     or semantically (`sem T T′ R`: values related by R up to inert
+--     identity wrappers, reflexive casts and seal-free conversions,
+--     `Close`, Section 2 of the note).
 --   * The `∀` clause quantifies over arbitrary Kripke relations; the
 --     quantifications over worlds and relations are in `Prop₁` and are
 --     brought back to `Prop` by the resizing hypothesis `res`.
@@ -32,7 +33,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Types
 open import Primitives using (Const; constTy)
 open import Consistency
-open import Conversion using (seal)
+open import Conversion using (Conv↑; Conv↓; seal; id↑; id↓;
+  _↦↑_; _↦↓_; `∀↑_; `∀↓_)
 open import CastTerms
 open import Reduction
 open import Resizing hiding (Resizing)
@@ -125,7 +127,7 @@ _↑ᴵ_ : ∀ {E} {w′ : Hist E m′ n′} {w : Hist E m n}
 ρ ↑ᴵ e = wkᴵ (leL e) (leR e) ρ
 
 ------------------------------------------------------------------------
--- Identity casts and the closure of a relation under them
+-- Identity wrappers and the closure of a relation under them
 ------------------------------------------------------------------------
 
 -- casts built from id, ↦ and ∀ᶜ only: refl∼ T at their type T
@@ -138,17 +140,43 @@ data Refl : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set w
   refl-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)} {c : extᵐ μ ⊢ A ∼ B}
     → Refl c → Refl (∀ᶜ c)
 
--- the closure of P under inert identity casts at T (left) and T′
+-- conversions with no seal or unseal leaf: what 〖 α , S ↑ T 〗 and
+-- makeConceal α S T are when α does not occur in T
+mutual
+  data SealFree↑ : ∀ {Δ} {A B : Ty Δ} → Conv↑ Δ A B → Set where
+    sf-id↑ : ∀ {Δ} {A : Ty Δ} → SealFree↑ (id↑ A)
+    sf-↦↑ : ∀ {Δ} {A A′ B B′ : Ty Δ} {c : Conv↓ Δ A′ A}
+        {d : Conv↑ Δ B B′}
+      → SealFree↓ c → SealFree↑ d → SealFree↑ (c ↦↑ d)
+    sf-∀↑ : ∀ {Δ} {A B : Ty (suc Δ)} {c : Conv↑ (suc Δ) A B}
+      → SealFree↑ c → SealFree↑ (`∀↑ c)
+
+  data SealFree↓ : ∀ {Δ} {A B : Ty Δ} → Conv↓ Δ A B → Set where
+    sf-id↓ : ∀ {Δ} {A : Ty Δ} → SealFree↓ (id↓ A)
+    sf-↦↓ : ∀ {Δ} {A A′ B B′ : Ty Δ} {c : Conv↑ Δ A′ A}
+        {d : Conv↓ Δ B B′}
+      → SealFree↑ c → SealFree↓ d → SealFree↓ (c ↦↓ d)
+    sf-∀↓ : ∀ {Δ} {A B : Ty (suc Δ)} {c : Conv↓ (suc Δ) A B}
+      → SealFree↓ c → SealFree↓ (`∀↓ c)
+
+-- W is V under one inert identity wrapper whose source type is T
+data IdStep {m} (T : Ty m) (V : Term m) : Term m → Set where
+  id-cast : ∀ {μ : Env∼ m} {A B : Ty m} {c : μ ⊢ A ∼ B}
+    → A ≡ T → Refl c → Inert c → IdStep T V (V ⟨ c ⟩)
+  id-reveal : ∀ {A B : Ty m} {c : Conv↑ m A B}
+    → A ≡ T → SealFree↑ c → RevealValue c → IdStep T V (V ↑ c)
+  id-conceal : ∀ {A B : Ty m} {c : Conv↓ m A B}
+    → A ≡ T → SealFree↓ c → ConcealValue c → IdStep T V (V ↓ c)
+
+-- the closure of P under inert identity wrappers at T (left) and T′
 -- (right), any number on either side
 data Close {m n} (T : Ty m) (T′ : Ty n) (P : Term m → Term n → Prop)
     : Term m → Term n → Prop where
   base : ∀ {V V′} → P V V′ → Close T T′ P V V′
-  wrapL : ∀ {V V′} {μ : Env∼ m} {c : μ ⊢ T ∼ T}
-    → Close T T′ P V V′ → Refl c → Inert c
-    → Close T T′ P (V ⟨ c ⟩) V′
-  wrapR : ∀ {V V′} {μ : Env∼ n} {c : μ ⊢ T′ ∼ T′}
-    → Close T T′ P V V′ → Refl c → Inert c
-    → Close T T′ P V (V′ ⟨ c ⟩)
+  wrapL : ∀ {V W V′}
+    → IdStep T V W → Close T T′ P V V′ → Close T T′ P W V′
+  wrapR : ∀ {V V′ W′}
+    → IdStep T′ V′ W′ → Close T T′ P V V′ → Close T T′ P V W′
 
 ------------------------------------------------------------------------
 -- Shapes of values

@@ -1,7 +1,7 @@
-module LR.Meta where
+module proof.LR.Meta where
 
 -- File Charter:
---   * The public statements of the syntactic layer of the
+--   * The statements of the syntactic layer of the
 --     logical-relation proof of the dynamic gradual guarantee
 --     (notes/logrel-dgg.md; designed in notes/denotational-dgg.md,
 --     Section 7a):
@@ -22,14 +22,15 @@ open import Consistency using (Env∼; _⊢_∼_)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
-open import LR.EagerCast
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Elaborate
+open import EagerCast using (eager)
+open import proof.LR.EagerCast using (Eager)
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import Elaborate
 import proof.LR.EagerCast as P-E
 import proof.LR.Precision as P-P
 import proof.LR.Elaboration as P-El
-open import proof.LR.SwapRename using (renameᵗ-id)
+open import TypeRenaming using (renameᵗ-id)
 open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-id)
 
 eager-normal-form : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
@@ -61,4 +62,4 @@ elaboration-preserves-precision : ∀ {μ : I.ImpEnv 0} {M M′ : GTerm 0}
 elaboration-preserves-precision {μ = μ} {M′ = M′} {B = B} {p = p} M⊑ M⊢ M′⊢ =
   _ , P-El.elab-prec (closed-env μ) P-El.rel-[] M⊑
         (sym (Grenameᵐ-id M′)) (closed-ty B)
-        (compileᴱ-elab M⊢) (compileᴱ-elab M′⊢)
+        (P-El.compileᴱ-elab M⊢) (P-El.compileᴱ-elab M′⊢)

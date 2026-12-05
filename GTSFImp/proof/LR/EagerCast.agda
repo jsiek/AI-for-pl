@@ -1,20 +1,89 @@
 module proof.LR.EagerCast where
 
 -- File Charter:
---   * `eager c` is in eager normal form (`LR.EagerCast`).
+--   * The eager normal form of consistency casts as a predicate,
+--     `Eager c`; as a grammar,
+--       c ::= id | c ↦ c | ∀ᶜ c | c ! | ？ c | inst c | gen g | bot-elim
+--           | bot-intro
+--       g ::= c ↦ c | ∀ᶜ c | gen g        (with `GenSafe`, the rest
+--                                          of a gen body's heads are
+--                                          impossible by typing)
+--   * `eager c` (`EagerCast`) is in eager normal form (`eager-eager`).
 --   * Renaming preserves the normal form and the shape of the head, so
 --     the swapped body of `genᴱ` stays normal; transport along an
 --     equation of types preserves both as well.
 
-open import Data.Unit using (tt)
+open import Data.Empty using (⊥)
+open import Data.Unit using (⊤; tt)
+open import Data.Fin using (zero)
+open import Data.Nat using () renaming (suc to sucℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; cong)
 
 open import Types
 open import Consistency
-open import LR.EagerCast
-open import proof.LR.SwapRename
+open import EagerCast
+open import TypeRenaming
+
+------------------------------------------------------------------------
+-- The normal form
+------------------------------------------------------------------------
+
+-- the head is not `inst`
+NotInst : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
+NotInst (id a) = ⊤
+NotInst (c ↦ d) = ⊤
+NotInst (∀ᶜ c) = ⊤
+NotInst (c !) = ⊤
+NotInst (？ c) = ⊤
+NotInst ((inst c) B≢★) = ⊥
+NotInst ((gen c) A≢★) = ⊤
+NotInst bot-elim = ⊤
+NotInst bot-intro = ⊤
+
+data Eager : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set where
+  e-id : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {a : Atom A}
+    → Eager {μ = μ} (id a)
+
+  e-↦ : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′ : Ty Δ}
+      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+    → Eager c → Eager d
+    → Eager (c ↦ d)
+
+  e-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (sucℕ Δ)}
+      {c : extᵐ μ ⊢ A ∼ B}
+    → Eager c
+    → Eager (∀ᶜ c)
+
+  e-! : ∀ {Δ} {μ : Env∼ Δ} {A G : Ty Δ}
+      ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : μ ⊢ G ∼★ ⦄ {c : μ ⊢ A ∼ G}
+      ⦃ Ans : NonStar A ⦄
+    → Eager c
+    → Eager (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+
+  e-？ : ∀ {Δ} {μ : Env∼ Δ} {G B : Ty Δ}
+      ⦃ Gᵍ : Ground G ⦄ ⦃ ★∼G : μ ⊢★∼ G ⦄ {c : μ ⊢ G ∼ B}
+      ⦃ Bns : NonStar B ⦄
+    → Eager c
+    → Eager (？_ ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+
+  e-inst : ∀ {Δ} {μ : Env∼ Δ} {A : Ty (sucℕ Δ)} {B : Ty Δ}
+      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
+      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B} {B≢★ : B ≢ ★}
+    → Eager c
+    → Eager ((inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c) B≢★)
+
+  e-gen : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (sucℕ Δ)}
+      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
+      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B} {A≢★ : A ≢ ★}
+    → Eager c
+    → NotInst c
+    → Eager ((gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c) A≢★)
+
+  e-bot-elim : ∀ {Δ} {μ : Env∼ Δ} → Eager {Δ} {μ} bot-elim
+
+  e-bot-intro : ∀ {Δ} {μ : Env∼ Δ} → Eager {Δ} {μ} bot-intro
 
 ------------------------------------------------------------------------
 -- Transport

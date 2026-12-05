@@ -1,4 +1,4 @@
-module LR.Frame where
+module proof.LR.Frame where
 
 -- File Charter:
 --   * One-layer evaluation frames, plugging, and renaming a frame along

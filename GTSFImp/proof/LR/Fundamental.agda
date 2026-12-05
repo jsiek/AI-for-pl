@@ -3,14 +3,14 @@ module proof.LR.Fundamental where
 -- File Charter:
 --   * The fundamental lemma of the logical relation (notes/logrel-dgg.md,
 --     Section 6.8): term precision of the cast calculus
---     (`LR.CastPrecision`) implies the semantic judgment
---     (`LR.Semantic`).  By induction on the derivation, one
+--     (`proof.LR.CastPrecision`) implies the semantic judgment
+--     (`proof.LR.Semantic`).  By induction on the derivation, one
 --     compatibility lemma per rule (`proof.LR.Compat*`).
 
 open import Types
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Semantic
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Semantic
 open import proof.LR.CompatTerm using (compat-x; compat-κ; compat-ƛ;
   compat-·; compat-⊕)
 open import proof.LR.CompatCast using (compat-⟨⟩; compat-⊑⟨⟩)

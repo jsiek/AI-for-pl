@@ -1,6 +1,9 @@
-module proof.LR.SwapRename where
+module TypeRenaming where
 
 -- File Charter:
+--   * Renaming facts about types that the eager normal form of casts
+--     (`EagerCast`) computes with: injectivity of extended renamings,
+--     and occurrence of a variable in a renamed type.
 --   * The renaming facts behind the swap of `gen (inst d)` to
 --     `inst (gen d̃)` (notes/denotational-dgg.md, Section 7a): the
 --     exchange `swapᵗ` of the two innermost type variables, the renaming
@@ -17,8 +20,100 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency using (Env∼; _‼_; genᵐ; instᵐ; X∼★; ★∼X)
-open import proof.ImprecisionConsistency
-  using (fin-suc-injective; ext-injective; rename-preimage; found)
+
+------------------------------------------------------------------------
+-- Injectivity and occurrence under renaming
+------------------------------------------------------------------------
+
+fin-suc-injective : ∀ {n} {X Y : TyVar n}
+  → suc X ≡ suc Y
+  → X ≡ Y
+fin-suc-injective refl = refl
+
+ext-injective : ∀ {Δ Δ′} {ρ : Δ ⇒ʳ Δ′}
+  → (∀ {X Y} → ρ X ≡ ρ Y → X ≡ Y)
+  → ∀ {X Y} → extᵗ ρ X ≡ extᵗ ρ Y → X ≡ Y
+ext-injective injective {zero} {zero} eq = refl
+ext-injective injective {zero} {suc Y} ()
+ext-injective injective {suc X} {zero} ()
+ext-injective injective {suc X} {suc Y} eq =
+  cong suc (injective (fin-suc-injective eq))
+
+rename-not-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
+  → (ρ : Δ ⇒ʳ Δ′)
+  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
+  → X ∉ᵗ A
+  → ρ X ∉ᵗ renameᵗ ρ A
+rename-not-occurs ρ injective (∉-var X≢Y) =
+  ∉-var (≢→≢ᶠ (λ eq → ≢ᶠ→≢ X≢Y (injective eq)))
+rename-not-occurs ρ injective ∉-base = ∉-base
+rename-not-occurs ρ injective ∉-star = ∉-star
+rename-not-occurs ρ injective (∉-fun X∉A X∉B) =
+  ∉-fun (rename-not-occurs ρ injective X∉A)
+    (rename-not-occurs ρ injective X∉B)
+rename-not-occurs ρ injective (∉-all X∉A) =
+  ∉-all (rename-not-occurs (extᵗ ρ) (ext-injective injective) X∉A)
+
+rename-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
+  → (ρ : Δ ⇒ʳ Δ′)
+  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
+  → X ∈ᵗ A
+  → ρ X ∈ᵗ renameᵗ ρ A
+rename-occurs ρ injective var-∈ = var-∈
+rename-occurs ρ injective (∈-fun-left X∈A) =
+  ∈-fun-left (rename-occurs ρ injective X∈A)
+rename-occurs ρ injective (∈-fun-right X∉A X∈B) =
+  ∈-fun-right (rename-not-occurs ρ injective X∉A)
+    (rename-occurs ρ injective X∈B)
+rename-occurs ρ injective (∈-all X∈A) =
+  ∈-all (rename-occurs (extᵗ ρ) (ext-injective injective) X∈A)
+
+
+data RenamePreimage {Δ Δ′ : TyCtx} (ρ : Δ ⇒ʳ Δ′)
+    (Y : TyVar Δ′) (A : Ty Δ) : Set where
+  found : (X : TyVar Δ)
+    → ρ X ≡ Y
+    → X ∈ᵗ A
+    → RenamePreimage ρ Y A
+
+rename-preimage : ∀ {Δ Δ′} {ρ : Δ ⇒ʳ Δ′} {Y : TyVar Δ′}
+    {A : Ty Δ}
+  → Y ∈ᵗ renameᵗ ρ A
+  → RenamePreimage ρ Y A
+rename-preimage {A = ＇ X} var-∈ = found X refl var-∈
+rename-preimage {A = ‵ ι} ()
+rename-preimage {A = ★} ()
+rename-preimage {A = A ⇒ B} (∈-fun-left Y∈A)
+    with rename-preimage Y∈A
+rename-preimage {A = A ⇒ B} (∈-fun-left Y∈A)
+    | found X eq X∈A = found X eq (∈-fun-left X∈A)
+rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
+    with rename-preimage Y∈B
+rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
+    | found X eq X∈B with occurs? X A
+rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
+    | found X eq X∈B | present X∈A =
+  found X eq (∈-fun-left X∈A)
+rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
+    | found X eq X∈B | absent X∉A =
+  found X eq (∈-fun-right X∉A X∈B)
+rename-preimage {A = `∀ A} (∈-all Y∈A)
+    with rename-preimage Y∈A
+rename-preimage {A = `∀ A} (∈-all Y∈A)
+    | found zero () X∈A
+rename-preimage {A = `∀ A} (∈-all Y∈A)
+    | found (suc X) eq X∈A =
+  found X (fin-suc-injective eq) (∈-all X∈A)
+
+unrename-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
+  → (ρ : Δ ⇒ʳ Δ′)
+  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
+  → ρ X ∈ᵗ renameᵗ ρ A
+  → X ∈ᵗ A
+unrename-occurs {X = X} ρ injective X∈ with rename-preimage X∈
+unrename-occurs {X = X} ρ injective X∈ | found Y eq Y∈
+    with injective eq
+unrename-occurs {X = X} ρ injective X∈ | found .X eq Y∈ | refl = Y∈
 
 ------------------------------------------------------------------------
 -- The exchange of the two innermost variables

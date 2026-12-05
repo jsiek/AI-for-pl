@@ -41,12 +41,12 @@ open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗ�
 open import Reduction using (bind; []; _∷_; β-inst; _—→[_]_; ↠-refl;
   applyBody;
   ↠-step)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (embedᶜˢ; more; none)
-open import LR.Frame using (reveal; cast)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (embedᶜˢ; more; none)
+open import proof.LR.Frame using (reveal; cast)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   typing-shiftᵗ-bind)

@@ -2,28 +2,23 @@ module All where
 
 -- File Charter:
 --   * Type-checking this module type-checks the whole development.
---   * Import policy: list the TOP-LEVEL modules only — the baseline
---     metatheory and the main theorem.  Helper modules (the logical
---     relation under LR/ and proof/LR/) are checked transitively through
---     `GradualGuarantee` and are deliberately NOT listed here.
---   * Leaf gates: files that nothing imports (probes, example suites,
---     counterexample records) must be listed in the "Leaf gates" section
---     below or they silently leave the gate.
+--   * Import policy: TOP-LEVEL modules only — the theorem wrappers and
+--     the example suites.  Every `proof/` module is checked
+--     transitively through the wrappers, which import their proofs, so
+--     no `proof/` module is listed here.
+--   * The top level is the audit surface: the definitions the theorem
+--     statements depend on, and the statements themselves.
 ------------------------------------------------------------------------
 -- Baseline metatheory
 ------------------------------------------------------------------------
 
-import proof.TypeSafety.Progress
-import proof.TypeSafety.Preservation
-import proof.TypeSafety.InstValue
+import TypeSafety
+import Determinism
 import GradualTypeCheck
-import proof.ImprecisionConsistency
-import proof.Imprecision
+import ImprecisionProperties
 import ImprecisionComposition
-import proof.Consistency
-import proof.Consistency2
-import proof.Reduction
-import proof.Reduction.Determinism
+import ImprecisionConsistency
+import ConsistencyProperties
 
 ------------------------------------------------------------------------
 -- The dynamic gradual guarantee (notes/logrel-dgg.md)
@@ -32,22 +27,11 @@ import proof.Reduction.Determinism
 import GradualGuarantee
 
 ------------------------------------------------------------------------
--- Leaf gates: nothing imports these; listed so they stay checked
+-- Example suites (nothing imports these)
 ------------------------------------------------------------------------
 
--- Example suites
 import Example
 import GradualTypeCheckExamples
 import ConsistencyExamples
 import SourceConsistencyExamples
-
--- Probes and counterexample records of the logical relation
-import proof.LR.TimingProbe
-import proof.LR.Case6Probe
-import proof.LR.Case7Probe
-import proof.LR.VarStarProbe
-import proof.LR.HardRowsProbe
-import proof.LR.ReachProbe
-import proof.LR.CaseBAllPairProbe
-import proof.LR.LamOnlyProbe
-import proof.LR.GuaranteeProbe
+import GradualGuaranteeExamples

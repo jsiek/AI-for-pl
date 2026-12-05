@@ -70,7 +70,7 @@ open import Relation.Nullary using (yes; no)
 open import Types
 open import Consistency
 open import CastTerms using (Term; _⟨_⟩)
-open import LR.EagerCast using (Eager; NotInst; e-id; e-↦; e-∀; e-!; e-？;
+open import proof.LR.EagerCast using (Eager; NotInst; e-id; e-↦; e-∀; e-!; e-？;
   e-inst; e-gen; e-bot-elim; e-bot-intro)
 open import proof.Consistency using (castSize; castSize-↑ᶜ;
   castSize-close-inst-≤)

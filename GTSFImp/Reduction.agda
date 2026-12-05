@@ -9,10 +9,17 @@ module Reduction where
 --     that type has no rule because no closed value can inhabit it.
 --   * Provides intrinsically scoped traces and actions of store changes on
 --     stores, types, consistency evidence, and terms.
+--   * Defines the observations of a run that the dynamic gradual
+--     guarantee (`GradualGuarantee`) states: convergence, divergence,
+--     "diverges or blames", and `ConstOrInj`, the less precise value
+--     where the more precise one is a constant.
 
 import Data.Nat as Nat
 import Data.Fin as Fin
+open import Data.Product using (Σ-syntax; ∃-syntax; _×_)
+open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
+open import Relation.Nullary using (¬_)
 
 open import Types
 open import TyStore
@@ -460,3 +467,33 @@ _—↠[_]⟨_⟩_ : ∀ {Δ Δ′} (M : Term Δ) {N : Term Δ′}
   → N —↠[ [] ] N
   → M —↠[ χs ] N
 M —↠[ χs ]⟨ M↠N ⟩ (_ ∎[]) = M↠N
+
+------------------------------------------------------------------------
+-- Observations of a run (the dynamic gradual guarantee)
+------------------------------------------------------------------------
+
+-- M reaches a value or blame
+Convergesᶜ : ∀ {Δ} → Term Δ → Set
+Convergesᶜ {Δ} M =
+  ∃[ Δ′ ] ∃[ N ] Σ[ χs ∈ StoreChanges Δ Δ′ ]
+    ((M —↠[ χs ] N) × (Value N ⊎ (N ≡ blame)))
+
+Divergesᶜ : ∀ {Δ} → Term Δ → Set
+Divergesᶜ M = ¬ Convergesᶜ M
+
+-- every term M reaches is blame or steps
+DivergeOrBlameᶜ : ∀ {Δ} → Term Δ → Set
+DivergeOrBlameᶜ {Δ} M =
+  ∀ {Δ′} (N : Term Δ′) {χs : StoreChanges Δ Δ′}
+  → M —↠[ χs ] N
+  → (N ≡ blame)
+    ⊎ (∃[ Δ″ ] Σ[ χ ∈ StoreChange Δ′ Δ″ ] ∃[ N′ ] (N —→[ χ ] N′))
+
+-- the less precise program's value where the more precise one has
+-- the constant κ of base type ι: κ itself, or κ injected into ★ at ι
+data ConstOrInj {Θ} (ι : Base) (κ : Const) : Term Θ → Set where
+  same-const : ConstOrInj ι κ ($ κ)
+  injected-const : ∀ {μ : Env∼ Θ} {A : Ty Θ} {g : μ ⊢ ‵ ι ∼★}
+      {c : μ ⊢ A ∼ ‵ ι} {a : NonStar A}
+    → ConstOrInj ι κ
+        ($ κ ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ c ⦃ Ans = a ⦄ ⟩)

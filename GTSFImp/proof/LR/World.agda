@@ -1,9 +1,9 @@
-module LR.World where
+module proof.LR.World where
 
 -- File Charter:
 --   * Kripke worlds for the logical relation (notes/logrel-dgg.md,
 --     Section 6.11): the sizes of the two stores, and for each left
---     store variable a tag descriptor (`LR.Desc`).  Tags are syntax, so
+--     store variable a tag descriptor (`proof.LR.Desc`).  Tags are syntax, so
 --     worlds need no staging and live in `Set`.
 --   * The right side has a scope and a store (notes/logrel-dgg.md,
 --     Section 7, "Design (W)").  Tags, descriptors and leaves live in
@@ -45,8 +45,8 @@ open import Reduction using (StoreChange; StoreChanges; keep; bind;
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; StoreRename;
   StoreRename-wk-bind; renameᵗ-pointwise-id)
-open import LR.Desc
-open import LR.Steps using (embedᶜ; embedᶜˢ)
+open import proof.LR.Desc
+open import proof.LR.Steps using (embedᶜ; embedᶜˢ)
 
 ------------------------------------------------------------------------
 -- The right store inside the right scope

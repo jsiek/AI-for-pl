@@ -45,11 +45,11 @@ open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; renameᵗᵐ;
   blame; _《_》; inj; fun; all; genᵥ; ƛ_; Λ_; $; _↑_; _↓_)
 open import Reduction using (_—→_; β-id; ground; expand; tag-untag;
   tag-untag-bad)
-open import LR.Precision
-open import LR.Desc using (leftTyS)
-open import LR.World
-open import LR.Relation
-open import LR.Frame using (Frame; cast; plug; renameFrame)
+open import proof.LR.Precision
+open import proof.LR.Desc using (leftTyS)
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Frame using (Frame; cast; plug; renameFrame)
 open import proof.TypeSafety.Progress using (to-ground; from-ground;
   same; other; no-to-base)
 open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡; ℰ-resp; 𝒱-resp;

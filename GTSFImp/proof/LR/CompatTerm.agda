@@ -1,10 +1,10 @@
 module proof.LR.CompatTerm where
 
 -- File Charter:
---   * The compatibility lemmas for the rules of `LR.CastPrecision` that
+--   * The compatibility lemmas for the rules of `proof.LR.CastPrecision` that
 --     neither cast nor bind a type variable (notes/logrel-dgg.md,
 --     Section 7, "Compatibility lemmas"): `x⊑x`, `κ⊑κ`, `⊕⊑⊕`, `·⊑·`,
---     `ƛ⊑ƛ`.  Each takes the semantic judgment (`LR.Semantic`) of the
+--     `ƛ⊑ƛ`.  Each takes the semantic judgment (`proof.LR.Semantic`) of the
 --     premises to that of the conclusion.
 --   * `ƛ⊑ƛ`: a function is related when its applications to related
 --     arguments are; both sides take `β`, then the body's judgment, at
@@ -34,12 +34,12 @@ open import CastTerms hiding (subst)
 import CastTerms
 open import Reduction using (β; δ-⊕)
 open import proof.DGG.CenterRename using (_∘↪_)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.World
-open import LR.Relation
-open import LR.Frame using (app₁; app₂; prim₁; prim₂)
-open import LR.Semantic
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Frame using (app₁; app₂; prim₁; prim₂)
+open import proof.LR.Semantic
 open import proof.LR.Monotone using (GoodI-↑; 𝒱≤-cast; 𝒱-down)
 open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;

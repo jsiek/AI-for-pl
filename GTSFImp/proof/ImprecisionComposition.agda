@@ -11,15 +11,11 @@ open import Data.Fin using (suc)
 open import Types
 open import Imprecision
 open import proof.Imprecision using (imprecision-to-fresh)
-open import proof.ImprecisionConsistency using
-  ( ext-to-inst-star-map
-  ; fin-suc-injective
-  ; imp-env-weaken
-  ; rename-⊑
-  ; source-nonvar-from-target
-  ; target-occurs-source
-  ; universal-right-to-star
-  )
+open import proof.ImprecisionConsistency
+  using (ext-to-inst-star-map; imp-env-weaken; rename-⊑;
+    source-nonvar-from-target; target-occurs-source;
+    universal-right-to-star)
+open import TypeRenaming using (fin-suc-injective)
 
 
 source-nonstar-from-target : ∀ {Δ} {μ : ImpEnv Δ} {A B : Ty Δ}

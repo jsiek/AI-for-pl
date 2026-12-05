@@ -2,7 +2,7 @@ module proof.LR.CastLemmaR where
 
 -- File Charter:
 --   * The cast lemma with the right cast alone (the rule `⊑⟨⟩` of
---     `LR.CastPrecision`; notes/logrel-dgg.md, "The right cast alone").
+--     `proof.LR.CastPrecision`; notes/logrel-dgg.md, "The right cast alone").
 --     The rule allows one cast only, the compiler's
 --     `dynamic-function-cast = ？(id ★ ↦ id ★)` on the operator of an
 --     application at `★` (`case-·★` of `proof.LR.Elaboration`), so the
@@ -22,9 +22,9 @@ open import Relation.Binary.PropositionalEquality using (subst)
 open import Types
 open import Consistency
 open import CastTerms using (Value; _⟨_⟩)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.GroundAgree using (shape-prec)
 open import proof.LR.CaseBInst using (sfOf)

@@ -24,8 +24,8 @@ open import CastTerms
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.LR.WorldProps using (∘↪-idʳ)
-open import LR.World using (∘↪-idˡ; skip-∘)
-open import LR.Semantic using (close)
+open import proof.LR.World using (∘↪-idˡ; skip-∘)
+open import proof.LR.Semantic using (close)
 
 private
   variable

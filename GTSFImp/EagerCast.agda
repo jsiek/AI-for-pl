@@ -1,96 +1,28 @@
-module LR.EagerCast where
+module EagerCast where
 
 -- File Charter:
 --   * The eager normal form of consistency casts
 --     (notes/denotational-dgg.md, Section 7a): no `gen` has an `inst`
---     directly as its body.  `Eager c` is the predicate; as a grammar,
---       c ::= id | c ↦ c | ∀ᶜ c | c ! | ？ c | inst c | gen g | bot-elim
---           | bot-intro
---       g ::= c ↦ c | ∀ᶜ c | gen g        (with `GenSafe`, the rest
---                                          of a gen body's heads are
---                                          impossible by typing)
+--     directly as its body.  The compiler `Elaborate.compileᴱ` puts
+--     every cast it inserts in this form.
 --   * `eager c` normalizes: it swaps `gen (inst d)` to `inst (gen d̃)`,
 --     where `d̃` is `d` with the two innermost variables exchanged
---     (`proof.LR.SwapRename`).  It derives the same judgement.
+--     (`TypeRenaming`).  It derives the same judgement.
 --   * `genᴱ` builds the normal form of a `gen` over an already normal
 --     body that is read through a renaming.  It is structural in the
 --     body, which is why the renaming is a parameter: the swapped body
 --     `d̃` is never constructed before it is normalized.
---   * The theorem that `eager c` is in normal form is in
---     `proof.LR.EagerCast`.
+--   * The normal-form predicate `Eager`, and the theorem that `eager c`
+--     satisfies it, are in `proof.LR.EagerCast`.
 
-open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using () renaming (suc to sucℕ)
-open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Types
 open import Consistency
-open import proof.ImprecisionConsistency
-  using (fin-suc-injective; ext-injective; rename-occurs;
-         unrename-occurs)
-open import proof.LR.SwapRename
-
-------------------------------------------------------------------------
--- The normal form
-------------------------------------------------------------------------
-
--- the head is not `inst`
-NotInst : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
-NotInst (id a) = ⊤
-NotInst (c ↦ d) = ⊤
-NotInst (∀ᶜ c) = ⊤
-NotInst (c !) = ⊤
-NotInst (？ c) = ⊤
-NotInst ((inst c) B≢★) = ⊥
-NotInst ((gen c) A≢★) = ⊤
-NotInst bot-elim = ⊤
-NotInst bot-intro = ⊤
-
-data Eager : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set where
-  e-id : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {a : Atom A}
-    → Eager {μ = μ} (id a)
-
-  e-↦ : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′ : Ty Δ}
-      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
-    → Eager c → Eager d
-    → Eager (c ↦ d)
-
-  e-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (sucℕ Δ)}
-      {c : extᵐ μ ⊢ A ∼ B}
-    → Eager c
-    → Eager (∀ᶜ c)
-
-  e-! : ∀ {Δ} {μ : Env∼ Δ} {A G : Ty Δ}
-      ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : μ ⊢ G ∼★ ⦄ {c : μ ⊢ A ∼ G}
-      ⦃ Ans : NonStar A ⦄
-    → Eager c
-    → Eager (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-
-  e-？ : ∀ {Δ} {μ : Env∼ Δ} {G B : Ty Δ}
-      ⦃ Gᵍ : Ground G ⦄ ⦃ ★∼G : μ ⊢★∼ G ⦄ {c : μ ⊢ G ∼ B}
-      ⦃ Bns : NonStar B ⦄
-    → Eager c
-    → Eager (？_ ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
-
-  e-inst : ∀ {Δ} {μ : Env∼ Δ} {A : Ty (sucℕ Δ)} {B : Ty Δ}
-      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
-      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B} {B≢★ : B ≢ ★}
-    → Eager c
-    → Eager ((inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c) B≢★)
-
-  e-gen : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (sucℕ Δ)}
-      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
-      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B} {A≢★ : A ≢ ★}
-    → Eager c
-    → NotInst c
-    → Eager ((gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c) A≢★)
-
-  e-bot-elim : ∀ {Δ} {μ : Env∼ Δ} → Eager {Δ} {μ} bot-elim
-
-  e-bot-intro : ∀ {Δ} {μ : Env∼ Δ} → Eager {Δ} {μ} bot-intro
+open import TypeRenaming
 
 ------------------------------------------------------------------------
 -- A gen over a normal body, read through a renaming

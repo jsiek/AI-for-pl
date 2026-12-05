@@ -3,7 +3,7 @@ module proof.LR.PrecisionUnique where
 -- File Charter:
 --   * Two-context precision derivations are unique (notes/logrel-dgg.md,
 --     Section 6.9, item 4).  The rules `•⊑•` and `•⊑` of
---     `LR.CastPrecision` carry a derivation of the substituted types as
+--     `proof.LR.CastPrecision` carry a derivation of the substituted types as
 --     a premise; the substitution lemma produces a particular one, and
 --     uniqueness says it is the premise.
 --   * The proof is by induction on both derivations.  Two pairs of rules
@@ -15,7 +15,7 @@ module proof.LR.PrecisionUnique where
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Types
-open import LR.Precision
+open import proof.LR.Precision
 open import proof.LR.Precision using (forget)
 import proof.Imprecision as PI
 

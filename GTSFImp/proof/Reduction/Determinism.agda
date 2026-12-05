@@ -3,7 +3,7 @@ module proof.Reduction.Determinism where
 -- File Charter:
 --   * Determinism of reduction: a term's pure step, and its
 --     store-changing step with the step's store change, are unique.
---   * Counted runs (`LR.Steps`): two runs of the same length agree; a
+--   * Counted runs (`proof.LR.Steps`): two runs of the same length agree; a
 --     run stops at the first value it reaches; two runs to values have
 --     the same length, store changes and value (`det-value-run`), also
 --     against an uncounted run (`det-value-↠`).
@@ -22,7 +22,7 @@ open import Types
 open import CastTerms
 open import Primitives using (δ; δ-add; δ-and)
 open import Reduction
-open import LR.Steps using (_—→^_[_]_; none; more)
+open import proof.LR.Steps using (_—→^_[_]_; none; more)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 
 ------------------------------------------------------------------------
@@ -278,3 +278,31 @@ det-value-↠ (more s ss) v₁ (↠-step s′ ss′) v₂ with det s s′
 det-value-↠ (more s ss) v₁ (↠-step s′ ss′) v₂ | refl
   with det-value-↠ ss v₁ ss′ v₂
 det-value-↠ (more s ss) v₁ (↠-step s′ ss′) v₂ | refl | refl = refl
+
+------------------------------------------------------------------------
+-- Uncounted runs
+------------------------------------------------------------------------
+
+-- two runs to values agree
+det-↠-value : ∀ {Δ Δ₁ Δ₂} {M : Term Δ}
+    {χs₁ : StoreChanges Δ Δ₁} {V₁ : Term Δ₁}
+    {χs₂ : StoreChanges Δ Δ₂} {V₂ : Term Δ₂}
+  → M —↠[ χs₁ ] V₁ → Value V₁ → M —↠[ χs₂ ] V₂ → Value V₂
+  → _≡_ {A = Outs Δ} (Δ₁ , χs₁ , V₁) (Δ₂ , χs₂ , V₂)
+det-↠-value ↠-refl v₁ r₂ v₂ = det-value-↠ none v₁ r₂ v₂
+det-↠-value (↠-step s ss) v₁ ↠-refl v₂ = ⊥-elim (value-no-step v₂ s)
+det-↠-value (↠-step s ss) v₁ (↠-step s′ ss′) v₂ with det s s′
+det-↠-value (↠-step s ss) v₁ (↠-step s′ ss′) v₂ | refl
+  with det-↠-value ss v₁ ss′ v₂
+det-↠-value (↠-step s ss) v₁ (↠-step s′ ss′) v₂ | refl | refl = refl
+
+-- no term runs both to a value and to blame
+↠-value-blame : ∀ {Δ Δ₁ Δ₂} {M : Term Δ}
+    {χs₁ : StoreChanges Δ Δ₁} {V : Term Δ₁} {χs₂ : StoreChanges Δ Δ₂}
+  → M —↠[ χs₁ ] V → Value V → M —↠[ χs₂ ] blame → ⊥
+↠-value-blame ↠-refl v ↠-refl = notValue-blame v
+↠-value-blame ↠-refl v (↠-step s ss) = value-no-step v s
+↠-value-blame (↠-step s ss) v ↠-refl = blame-no-step s
+↠-value-blame (↠-step s ss) v (↠-step s′ ss′) with det s s′
+↠-value-blame (↠-step s ss) v (↠-step s′ ss′) | refl =
+  ↠-value-blame ss v ss′

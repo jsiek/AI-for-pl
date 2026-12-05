@@ -30,7 +30,8 @@ module proof.LR.DropId where
 
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl; ≤′-step;
+open import Data.Empty using (⊥)
+open import Data.Nat using (ℕ; zero; suc; _≤_; s≤s; _≤′_; ≤′-refl; ≤′-step;
   ≤′-reflexive)
 open import Data.Nat.Properties using (≤′⇒≤; n≤1+n; ≤-trans)
 open import Data.Product using (_×_; _,_)
@@ -41,17 +42,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl;
 open import Relation.Nullary using (¬_)
 
 open import Types
+open import TyStore using (store-empty)
 open import Consistency
 open import CastTerms
 open import Primitives using (κℕ)
 open import Reduction
-open import LR.Precision
-open import LR.World
-open import LR.Steps
-open import LR.Relation
-open import LR.Frame using (cast)
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Steps
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
 open import proof.Reduction.Determinism using (det-value-run; det-value-↠;
-  value-run-stops)
+  value-run-stops; det; blame-no-step)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 open import proof.LR.WorldProps using (⊒-refl)
 open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast; funRel-mono;
@@ -67,9 +69,35 @@ open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; σR; good;
   srcI; flipHyp; CastHyp-↑)
 open import proof.LR.CastCases2 using (to⇒; from⇒; castRen; PreB-dom;
   PreB-cod)
-open import proof.LR.Case6Probe using (w₀)
-open import proof.LR.HardRowsProbe using (injℕ; nℕ; val-vs-blame;
-  no21)
+
+------------------------------------------------------------------------
+-- Closed examples
+------------------------------------------------------------------------
+
+-- the initial world: both stores empty
+w₀ : World
+w₀ = mkWorld 0 0 (λ ()) 0 pid store-empty
+
+-- a constant injected at ℕ
+injℕ : ∀ {Δ} → idᶜ {Δ} ⊢ ‵ `ℕ ∼ ★
+injℕ = (id (‵ `ℕ)) !
+
+nℕ : ∀ {Δ} → ℕ → Term Δ
+nℕ k = $ (κℕ k) ⟨ injℕ ⟩
+
+-- a term that reaches a value does not reach blame
+val-vs-blame : ∀ {Δ Δ₁ Δ₂ j} {M : Term Δ} {χs₁ : StoreChanges Δ Δ₁}
+    {V : Term Δ₁} {χs₂ : StoreChanges Δ Δ₂}
+  → M —→^ j [ χs₁ ] V → Value V → M —↠[ χs₂ ] blame → ⊥
+val-vs-blame none () ↠-refl
+val-vs-blame none v (↠-step s _) = value-no-step v s
+val-vs-blame (more s ss) v ↠-refl = blame-no-step s
+val-vs-blame (more s ss) v (↠-step s′ rest) with det s s′
+val-vs-blame (more s ss) v (↠-step s′ rest) | refl =
+  val-vs-blame ss v rest
+
+no21 : ¬ (2 ≤ 1)
+no21 (s≤s ())
 
 ------------------------------------------------------------------------
 -- In `≻`, dropping a right `id ★` step costs a stage

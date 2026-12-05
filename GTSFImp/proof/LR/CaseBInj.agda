@@ -44,12 +44,12 @@ open import Consistency
 open import CastTerms using (Term; Value; Inert; _《_》; _⟨_⟩; _⦂∀_[_];
   renameᵗᵐ; $; blame)
 open import Reduction using ([]; ↠-refl; ↠-step)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps using (none; more)
-open import LR.Relation
-open import LR.Frame using (cast)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps using (none; more)
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
 open import Primitives using (κℕ)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)

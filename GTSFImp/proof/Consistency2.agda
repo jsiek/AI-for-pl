@@ -25,17 +25,15 @@ import Consistency as C
 open import Consistency2
 import Imprecision as I
 open import proof.ImprecisionConsistency
-  using (CrossFree; CrossFree∼★; CrossFree★∼; LowerEnv; lowerAt; VarLower;
-         both-to-star; cf-!; cf-↦; cf-∀ᶜ; cf-？; cf-bot-elim;
-         cf-bot-intro; cf-gen; cf-id; cf-inst; cf-X∼★ᵍ; cf-⇒∼★;
-         cf-∀∼★; cf-ι∼★; cf-★∼Xᵍ; cf-★∼⇒; cf-★∼∀;
-         cf-★∼ι;
-         common-lower-consistent; cross-refl;
-         extend-lower-env; identity-lower-env; instantiate-left-lower-env;
-         instantiate-right-lower-env; flip-lower-env;
-         source-nonvar-from-target;
-         target-occurs-source; shift-occurs; unshift-occurs; var-from-star;
-         var-refl; var-to-star)
+  using (LowerEnv; lowerAt; VarLower; both-to-star; common-lower-consistent;
+    cross-refl; extend-lower-env; identity-lower-env;
+    instantiate-left-lower-env; instantiate-right-lower-env; flip-lower-env;
+    source-nonvar-from-target; target-occurs-source; shift-occurs;
+    unshift-occurs; var-from-star; var-refl; var-to-star)
+open import Consistency
+  using (CrossFree; CrossFree∼★; CrossFree★∼; cf-!; cf-↦; cf-∀ᶜ; cf-？;
+    cf-bot-elim; cf-bot-intro; cf-gen; cf-id; cf-inst; cf-X∼★ᵍ; cf-⇒∼★;
+    cf-∀∼★; cf-ι∼★; cf-★∼Xᵍ; cf-★∼⇒; cf-★∼∀; cf-★∼ι)
 
 ------------------------------------------------------------------------
 -- Small facts about successful searches

@@ -13,6 +13,8 @@ import Data.Fin as Fin
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; cong; refl; sym; trans)
 open import Relation.Nullary using (yes; no)
+open import Data.Product using (Σ-syntax; ∃-syntax; _,_)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 
 open import Types
 open import TyStore
@@ -680,3 +682,14 @@ progress (⊢conceal c⊢ M⊢) | crash refl =
 progress (⊢conceal c⊢ M⊢) | done vM =
   conceal-value-progress c⊢ vM
 progress ⊢blame = crash refl
+
+-- progress as a disjunction (the statement of `TypeSafety.progress`)
+progress-⊎ : ∀ {Δ} {Σ : TyStore Δ} {M : Term Δ} {A : Ty Δ}
+  → ⟨ Δ , Σ , [] ⟩ ⊢ M ⦂ A
+  → Value M
+    ⊎ (∃[ Δ′ ] Σ[ χ ∈ StoreChange Δ Δ′ ] ∃[ N ] (M —→[ χ ] N))
+    ⊎ (M ≡ blame)
+progress-⊎ M⊢ with progress {Σ = _} M⊢
+progress-⊎ M⊢ | done v = inj₁ v
+progress-⊎ M⊢ | step s = inj₂ (inj₁ (_ , _ , _ , s))
+progress-⊎ M⊢ | crash eq = inj₂ (inj₂ eq)

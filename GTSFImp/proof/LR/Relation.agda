@@ -1,4 +1,4 @@
-module LR.Relation where
+module proof.LR.Relation where
 
 -- File Charter:
 --   * The step-indexed Kripke logical relation for the dynamic gradual
@@ -10,7 +10,7 @@ module LR.Relation where
 --     interpretation δ of p's type variables.  `ℰ d n p w δ Ml Mr` is
 --     its expression closure.
 --   * An interpretation gives each left variable a left type and a
---     leaf: either a syntactic entry (`LR.Desc`, a store-variable
+--     leaf: either a syntactic entry (`proof.LR.Desc`, a store-variable
 --     leaf, read on demand) or a semantic relation (a type
 --     application's bound variable after its reveal, built by the `∀`
 --     clause from a descriptor and defined only below the clause's
@@ -43,7 +43,7 @@ module LR.Relation where
 --     typed, the hypothesis of the cast lemma.  Results of runs are
 --     typed by preservation (`proof.LR.Expression`, `ℰᵍ-typed`).
 --   * Right terms are in the world's right store; tags, descriptors and
---     interpretations are in its right scope (`LR.World`, Design (W)).
+--     interpretations are in its right scope (`proof.LR.World`, Design (W)).
 --     A `∀` clause gives the right program the store preimages of its
 --     type argument and annotation (`PreTy`), at the future it is read
 --     in, so it holds vacuously where they name a reserved variable.
@@ -86,10 +86,10 @@ open import CastTerms using (Term; $; _·_; _⦂∀_[_]; _⟨_⟩; _↓_; blame;
   Value; renameᵗᵐ; ⟨_,_,_⟩; _⊢_⦂_)
 open import Primitives using (Const)
 open import Reduction using (StoreChanges; _—↠[_]_; applyStores)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps
 
 ------------------------------------------------------------------------
 -- Directions and interpretations

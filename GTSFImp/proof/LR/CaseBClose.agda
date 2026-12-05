@@ -31,11 +31,11 @@ open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗ�
   renameᵗᵐ; _⊢_⦂_; ⟨_,_,_⟩)
 open import Reduction using (StoreChanges; []; _∷_; bind; applyBody;
   _—→[_]_; β-inst)
-open import LR.Precision
-open import LR.World
-open import LR.Steps using (_—→^_[_]_; steps→↠; embedᶜˢ; none)
-open import LR.Relation
-open import LR.Frame using (cast)
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_; steps→↠; embedᶜˢ; none)
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
 open import proof.LR.Positions using (∈→at; at→∈; pair←)
 open import proof.LR.Monotone using (GoodI; 𝒱-down)
 open import proof.LR.ConvLemma using (PreB; pre-typed)
@@ -53,8 +53,8 @@ open import TyStore using (TyStore)
 import Data.List as L
 open import proof.TypeInTermSubst using (typing-shiftᵗ-bind;
   renameᵗᵐ-preserves-Value)
-open import proof.ImprecisionConsistency using (rename-occurs;
-  ext-injective; fin-suc-injective)
+open import TypeRenaming
+  using (rename-occurs; ext-injective; fin-suc-injective)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Nat.Properties using (≤-reflexive)
 open import Reduction using (↠-refl)

@@ -34,7 +34,7 @@ open import Consistency
 open import Conversion
 open import CastTerms
 open import Reduction
-open import LR.Steps using (_—→^_[_]_; none; more; steps→↠)
+open import proof.LR.Steps using (_—→^_[_]_; none; more; steps→↠)
 open import proof.Consistency using
   (castSize; castSize-renameᵐᶜ; castSize-renameEnvᶜ;
    castSize-open-var-≤; castSize-close-inst-≤; rename-preimage;

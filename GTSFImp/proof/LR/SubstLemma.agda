@@ -49,11 +49,11 @@ open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
   $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (_—→^_[_]_; none)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (_—→^_[_]_; none)
 open import Reduction using ([])
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (renameᵗ-id)

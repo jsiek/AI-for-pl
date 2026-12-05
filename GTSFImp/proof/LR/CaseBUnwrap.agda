@@ -36,11 +36,11 @@ open import proof.Reduction.Determinism using (det-value-run;
   det-value-↠; value-run-stops)
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps
+open import proof.LR.Relation
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.FrameProps

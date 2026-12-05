@@ -1,7 +1,7 @@
 module proof.LR.CompatLam where
 
 -- File Charter:
---   * The compatibility lemma for the rule `Λ⊑Λ` of `LR.CastPrecision`
+--   * The compatibility lemma for the rule `Λ⊑Λ` of `proof.LR.CastPrecision`
 --     (notes/logrel-dgg.md, Section 7, "Compatibility lemmas").  The
 --     left-only `Λ⊑` is in `proof.LR.CompatLamOnly`.
 --   * `Λ⊑Λ`: a clause of `∀⊑∀` at a sealed descriptor `sdesc Xs Ys c₀`
@@ -37,13 +37,13 @@ open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TermInTermSubst using (subst-preserves-Value)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (embedᶜˢ)
-open import LR.Semantic
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (embedᶜˢ)
+open import proof.LR.Semantic
 open import proof.LR.PrecisionSubst using (wk-pairᴿ; renᵖ)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.Monotone using (GoodI-↑; 𝒱-mono; 𝒱-down)

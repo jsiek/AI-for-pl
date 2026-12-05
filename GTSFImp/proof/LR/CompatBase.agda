@@ -38,13 +38,13 @@ open import proof.TermInTermSubst using (SubstWf; typing-subst)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
   renameᵗ-injective)
 open import proof.LR.CastSubst using (subst-varᵗ)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc using (Entry; renameEntry; renameTag; entryTy;
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Desc using (Entry; renameEntry; renameTag; entryTy;
   RSealed; rsealed; seals)
-open import LR.World
-open import LR.Relation
-open import LR.Semantic
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Semantic
 open import proof.LR.Monotone using (GoodI; GoodLeaf; good-syn; 𝒱-mono;
   𝒱-down)
 open import proof.LR.InterpProps using (Typedᴿ-≡)

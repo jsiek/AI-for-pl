@@ -58,18 +58,18 @@ open import CastTerms using (Term; _↑_; _↓_; _⟨_⟩; Value; Inert; `_; ƛ_
   _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_; blame)
 import CastTerms as CT
 open import Reduction using (_—→_; id-reveal; id-conceal)
-open import LR.Steps using (more; embedᶜˢ)
+open import proof.LR.Steps using (more; embedᶜˢ)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
-open import LR.Frame using (conceal; cast)
+open import proof.LR.Frame using (conceal; cast)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
   renameᵗ-injective)
 open import proof.DGG.CenterRename using (toRenameᵗ-∘)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision hiding (back)
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.PrecisionSubst using (CRen; wk-deadᴿ; renᵖ)
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps

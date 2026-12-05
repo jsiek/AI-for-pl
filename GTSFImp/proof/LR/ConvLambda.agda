@@ -43,12 +43,12 @@ open import Conversion
 open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_;
   _⟨_⟩; _↑_; _↓_; blame; Value)
 open import Reduction using (bind; []; _∷_; applyStores)
-open import LR.Steps using (embedᶜˢ)
-open import LR.Frame using (reveal)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Steps using (embedᶜˢ)
+open import proof.LR.Frame using (reveal)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.Monotone

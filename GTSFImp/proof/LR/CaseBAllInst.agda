@@ -36,11 +36,11 @@ open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _《_》; all;
   renameᵗᵐ)
 open import Reduction using (_—→_; StoreChanges; applyStores)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps using (_—→^_[_]_)
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_)
+open import proof.LR.Relation
 open import proof.TermRename using (renameᵗᵐ-∘; renameᵗᵐ-id)
 open import proof.TypeSafety.InstValue using (inst-cast-value)
 open import proof.LR.WorldProps using (⊒-trans)

@@ -1,4 +1,4 @@
-module LR.Semantic where
+module proof.LR.Semantic where
 
 -- File Charter:
 --   * The semantic judgment of the fundamental lemma (notes/logrel-dgg.md,
@@ -29,8 +29,7 @@ open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_)
-open import Data.Sum using (_⊎_)
+open import Data.Product using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
@@ -38,15 +37,12 @@ open import TyStore using (TyStore; store-empty; store-lift)
 open import TermCtx using (TermCtx)
 open import Consistency using (_↪ᵗ_; toRenameᵗ)
 open import CastTerms using (Term; Subst; Value; subst; renameᵗᵐ; _⊢_⦂_;
-  ⟨_,_,_⟩; blame)
-open import Reduction using (StoreChanges; _—↠[_]_; applyStores)
-open import proof.DGG.DynamicGradualGuaranteeDef using (Divergesᶜ;
-  DivergeOrBlameᶜ)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc using (Entry; entryTy; RSealed; Tag)
-open import LR.World
-open import LR.Relation
+  ⟨_,_,_⟩)
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Desc using (Entry; entryTy; RSealed)
+open import proof.LR.World
+open import proof.LR.Relation
 
 private
   variable
@@ -123,33 +119,3 @@ record _∣_⊨_⊑_⦂_⊑_∶_ (Φ : Corr Δ Δ′) (γ : PrecCtx Φ) (M : Ter
       → ℰ d n p w δ (close ηL σL M) (close ηR σR M′)
 
 open _∣_⊨_⊑_⦂_⊑_∶_ public
-
-------------------------------------------------------------------------
--- The guarantee for closed programs (notes/logrel-dgg.md, Section 1)
-------------------------------------------------------------------------
-
--- at every stage, in a world over the final stores
-Related : Dir → ∀ {A B} → [] ⊢ A ⊑ B → ∀ {Δᴸ Δᴿ}
-  → StoreChanges zero Δᴿ → Term Δᴸ → Term Δᴿ → Set₁
-Related d q {Δᴸ} {Δᴿ} χs′ V V′ = ∀ n →
-  Σ[ Δ₁ ∈ TyCtx ] Σ[ tags ∈ (TyVar Δᴸ → Tag Δᴸ Δ₁) ]
-  Σ[ pr ∈ Prefix Δᴿ Δ₁ ] Σ[ δ ∈ Interp zero zero Δᴸ Δ₁ ]
-    𝒱 d n q (mkWorld Δᴸ Δ₁ tags Δᴿ pr (applyStores χs′ store-empty)) δ
-      V V′
-
--- the guarantee's four parts for two closed cast terms, as in
--- `proof.DGG.DynamicGradualGuaranteeDef.GradualDGG`
-Guarantee : ∀ {A B} → [] ⊢ A ⊑ B → Term zero → Term zero → Set₁
-Guarantee q L R =
-    (∀ {Δᴸ} (V : Term Δᴸ) (χs : StoreChanges zero Δᴸ)
-     → L —↠[ χs ] V → Value V
-     → ∃[ Δᴿ ] Σ[ χs′ ∈ StoreChanges zero Δᴿ ] ∃[ V′ ]
-         ((R —↠[ χs′ ] V′) × Value V′ × Related ≺ q χs′ V V′))
-  × (Divergesᶜ L → Divergesᶜ R)
-  × (∀ {Δᴿ} (V′ : Term Δᴿ) (χs′ : StoreChanges zero Δᴿ)
-     → R —↠[ χs′ ] V′ → Value V′
-     → (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] ∃[ V ]
-          ((L —↠[ χs ] V) × Value V × Related ≻ q χs′ V V′))
-       ⊎ (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] (L —↠[ χs ] blame)))
-  × (Divergesᶜ R → DivergeOrBlameᶜ L)
-

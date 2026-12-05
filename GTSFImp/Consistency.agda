@@ -5,6 +5,9 @@ module Consistency where
 --   * Gives every universal type the ground representation `∀ X. ★`.
 --   * Provides renaming and substitution for consistency evidence.
 --   * Closes instantiation-bound consistency evidence at ★.
+--   * Defines cross-free consistency evidence (`CrossFree`), the
+--     hypothesis under which consistency yields a common lower bound
+--     (`ImprecisionConsistency`, `ConsistencyProperties`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; z≤n; s≤s)
@@ -1452,3 +1455,69 @@ _[_]ᶜ {μ = μ} c C =
     (subst-env∼ (open-self C) (open-to-★ {μ = μ} C)
       (open-from-★ C) (open-cross-to-★ C) (open-cross-from-★ C))
     c
+
+------------------------------------------------------------------------
+-- Cross-free consistency evidence: no `★∼X∼★` variable gates a cast
+------------------------------------------------------------------------
+
+data CrossFree∼★ : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {G : Ty Δ}
+    → μ ⊢ G ∼★ → Set where
+  cf-⇒∼★ : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree∼★ (⇒∼★ {μ = μ})
+  cf-ι∼★ : ∀ {Δ} {μ : Env∼ Δ} {ι}
+    → CrossFree∼★ (ι∼★ {μ = μ} {ι = ι})
+  cf-X∼★ᵍ : ∀ {Δ} {μ : Env∼ Δ} {X} {eq : μ ‼ X ≡ X∼★}
+    → CrossFree∼★ (X∼★ᵍ {μ = μ} {X = X} eq)
+  cf-∀∼★ : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree∼★ (∀∼★ {μ = μ})
+
+data CrossFree★∼ : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {G : Ty Δ}
+    → μ ⊢★∼ G → Set where
+  cf-★∼⇒ : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree★∼ (★∼⇒ {μ = μ})
+  cf-★∼ι : ∀ {Δ} {μ : Env∼ Δ} {ι}
+    → CrossFree★∼ (★∼ι {μ = μ} {ι = ι})
+  cf-★∼Xᵍ : ∀ {Δ} {μ : Env∼ Δ} {X} {eq : μ ‼ X ≡ ★∼X}
+    → CrossFree★∼ (★∼Xᵍ {μ = μ} {X = X} eq)
+  cf-★∼∀ : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree★∼ (★∼∀ {μ = μ})
+
+data CrossFree : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
+    → μ ⊢ A ∼ B → Set where
+  cf-id : ∀ {Δ} {μ : Env∼ Δ} {A} {a : Atom A}
+    → CrossFree (id {μ = μ} a)
+  cf-↦ : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′}
+      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+    → CrossFree c
+    → CrossFree d
+    → CrossFree (c ↦ d)
+  cf-∀ᶜ : ∀ {Δ} {μ : Env∼ Δ} {A B}
+      {c : extᵐ μ ⊢ A ∼ B}
+    → CrossFree c
+    → CrossFree (∀ᶜ c)
+  cf-! : ∀ {Δ} {μ : Env∼ Δ} {A G}
+      {g : Ground G} {G∼★ : μ ⊢ G ∼★}
+      {c : μ ⊢ A ∼ G} {Ans : NonStar A}
+    → CrossFree∼★ G∼★
+    → CrossFree c
+    → CrossFree (_! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+  cf-？ : ∀ {Δ} {μ : Env∼ Δ} {G B}
+      {g : Ground G} {★∼G : μ ⊢★∼ G}
+      {c : μ ⊢ G ∼ B} {Bns : NonStar B}
+    → CrossFree★∼ ★∼G
+    → CrossFree c
+    → CrossFree (？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+  cf-inst : ∀ {Δ} {μ : Env∼ Δ} {A B}
+      {Anv : NonVar A} {z∈A : zero ∈ᵗ A}
+      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B} {B≢★ : B ≢ ★}
+    → CrossFree c
+    → CrossFree (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
+  cf-gen : ∀ {Δ} {μ : Env∼ Δ} {A B}
+      {Bnv : NonVar B} {z∈B : zero ∈ᵗ B}
+      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B} {A≢★ : A ≢ ★}
+    → CrossFree c
+    → CrossFree (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
+  cf-bot-elim : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree (bot-elim {μ = μ})
+  cf-bot-intro : ∀ {Δ} {μ : Env∼ Δ}
+    → CrossFree (bot-intro {μ = μ})

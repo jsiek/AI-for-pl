@@ -2,7 +2,7 @@ module proof.LR.CompatTyApp where
 
 -- File Charter:
 --   * The compatibility lemmas for the type applications `•⊑•` and
---     `•⊑` of `LR.CastPrecision` (notes/logrel-dgg.md, Section 7,
+--     `•⊑` of `proof.LR.CastPrecision` (notes/logrel-dgg.md, Section 7,
 --     "Compatibility lemmas").
 --   * The operators run to values related at `∀⊑∀ p` (a bind); the pair
 --     clause is used at the descriptor `desc q env envR` of the rule's
@@ -42,14 +42,14 @@ open import CastTerms using (Term; Value; _⦂∀_[_]; renameᵗᵐ; ⊢•)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (_—→^_[_]_; none; more)
-open import LR.Frame using (tyApp)
-open import LR.Semantic
+open import proof.LR.Precision hiding (back)
+open import proof.LR.CastPrecision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (_—→^_[_]_; none; more)
+open import proof.LR.Frame using (tyApp)
+open import proof.LR.Semantic
 open import proof.LR.WorldProps using (⊒-refl; renameTy-∘)
 open import proof.LR.CastSubst using (subst-varᵗ)
 open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≈; _≈ˡ_;

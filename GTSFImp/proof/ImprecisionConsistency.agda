@@ -20,6 +20,9 @@ open import Consistency
 open import Imprecision using (_⊢_⊑_)
 import Consistency as C
 import Imprecision as I
+open import TypeRenaming using (fin-suc-injective; ext-injective;
+  rename-not-occurs; rename-occurs; rename-preimage; found;
+  unrename-occurs)
 
 private
   variable
@@ -121,19 +124,6 @@ refl⊑ ★ = I.★⊑★
 refl⊑ (A ⇒ B) = I.⇒⊑⇒ (refl⊑ A) (refl⊑ B)
 refl⊑ (`∀ A) = I.∀⊑∀ (refl⊑ A)
 
-fin-suc-injective : ∀ {n} {X Y : TyVar n}
-  → suc X ≡ suc Y
-  → X ≡ Y
-fin-suc-injective refl = refl
-
-ext-injective : ∀ {Δ Δ′} {ρ : Δ ⇒ʳ Δ′}
-  → (∀ {X Y} → ρ X ≡ ρ Y → X ≡ Y)
-  → ∀ {X Y} → extᵗ ρ X ≡ extᵗ ρ Y → X ≡ Y
-ext-injective injective {zero} {zero} eq = refl
-ext-injective injective {zero} {suc Y} ()
-ext-injective injective {suc X} {zero} ()
-ext-injective injective {suc X} {suc Y} eq =
-  cong suc (injective (fin-suc-injective eq))
 
 toRenameᵗ-injective : ∀ {Δ Δ′}
   → (η : Δ ↪ᵗ Δ′)
@@ -203,85 +193,10 @@ renameᵗ-injective injective {A = `∀ A} {B = `∀ B} eq =
   cong `∀
     (renameᵗ-injective (ext-injective injective) (ty-all-injective eq))
 
-rename-not-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
-  → (ρ : Δ ⇒ʳ Δ′)
-  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
-  → X ∉ᵗ A
-  → ρ X ∉ᵗ renameᵗ ρ A
-rename-not-occurs ρ injective (∉-var X≢Y) =
-  ∉-var (≢→≢ᶠ (λ eq → ≢ᶠ→≢ X≢Y (injective eq)))
-rename-not-occurs ρ injective ∉-base = ∉-base
-rename-not-occurs ρ injective ∉-star = ∉-star
-rename-not-occurs ρ injective (∉-fun X∉A X∉B) =
-  ∉-fun (rename-not-occurs ρ injective X∉A)
-    (rename-not-occurs ρ injective X∉B)
-rename-not-occurs ρ injective (∉-all X∉A) =
-  ∉-all (rename-not-occurs (extᵗ ρ) (ext-injective injective) X∉A)
-
-rename-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
-  → (ρ : Δ ⇒ʳ Δ′)
-  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
-  → X ∈ᵗ A
-  → ρ X ∈ᵗ renameᵗ ρ A
-rename-occurs ρ injective var-∈ = var-∈
-rename-occurs ρ injective (∈-fun-left X∈A) =
-  ∈-fun-left (rename-occurs ρ injective X∈A)
-rename-occurs ρ injective (∈-fun-right X∉A X∈B) =
-  ∈-fun-right (rename-not-occurs ρ injective X∉A)
-    (rename-occurs ρ injective X∈B)
-rename-occurs ρ injective (∈-all X∈A) =
-  ∈-all (rename-occurs (extᵗ ρ) (ext-injective injective) X∈A)
-
 shift-occurs : ∀ {Δ} {X : TyVar Δ} {A : Ty Δ}
   → X ∈ᵗ A
   → suc X ∈ᵗ ⇑ᵗ A
 shift-occurs = rename-occurs suc fin-suc-injective
-
-data RenamePreimage {Δ Δ′ : TyCtx} (ρ : Δ ⇒ʳ Δ′)
-    (Y : TyVar Δ′) (A : Ty Δ) : Set where
-  found : (X : TyVar Δ)
-    → ρ X ≡ Y
-    → X ∈ᵗ A
-    → RenamePreimage ρ Y A
-
-rename-preimage : ∀ {Δ Δ′} {ρ : Δ ⇒ʳ Δ′} {Y : TyVar Δ′}
-    {A : Ty Δ}
-  → Y ∈ᵗ renameᵗ ρ A
-  → RenamePreimage ρ Y A
-rename-preimage {A = ＇ X} var-∈ = found X refl var-∈
-rename-preimage {A = ‵ ι} ()
-rename-preimage {A = ★} ()
-rename-preimage {A = A ⇒ B} (∈-fun-left Y∈A)
-    with rename-preimage Y∈A
-rename-preimage {A = A ⇒ B} (∈-fun-left Y∈A)
-    | found X eq X∈A = found X eq (∈-fun-left X∈A)
-rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
-    with rename-preimage Y∈B
-rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
-    | found X eq X∈B with occurs? X A
-rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
-    | found X eq X∈B | present X∈A =
-  found X eq (∈-fun-left X∈A)
-rename-preimage {A = A ⇒ B} (∈-fun-right Y∉A Y∈B)
-    | found X eq X∈B | absent X∉A =
-  found X eq (∈-fun-right X∉A X∈B)
-rename-preimage {A = `∀ A} (∈-all Y∈A)
-    with rename-preimage Y∈A
-rename-preimage {A = `∀ A} (∈-all Y∈A)
-    | found zero () X∈A
-rename-preimage {A = `∀ A} (∈-all Y∈A)
-    | found (suc X) eq X∈A =
-  found X (fin-suc-injective eq) (∈-all X∈A)
-
-unrename-occurs : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
-  → (ρ : Δ ⇒ʳ Δ′)
-  → (∀ {Y Z} → ρ Y ≡ ρ Z → Y ≡ Z)
-  → ρ X ∈ᵗ renameᵗ ρ A
-  → X ∈ᵗ A
-unrename-occurs {X = X} ρ injective X∈ with rename-preimage X∈
-unrename-occurs {X = X} ρ injective X∈ | found Y eq Y∈
-    with injective eq
-unrename-occurs {X = X} ρ injective X∈ | found .X eq Y∈ | refl = Y∈
 
 unshift-occurs : ∀ {Δ} {X : TyVar Δ} {A : Ty Δ}
   → suc X ∈ᵗ ⇑ᵗ A
@@ -427,68 +342,6 @@ universal-right-to-star I.bot-elim = I.bot⊑★
 ------------------------------------------------------------------------
 -- Consistency implies a common lower bound
 ------------------------------------------------------------------------
-
-data CrossFree∼★ : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {G : Ty Δ}
-    → μ ⊢ G ∼★ → Set where
-  cf-⇒∼★ : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree∼★ (⇒∼★ {μ = μ})
-  cf-ι∼★ : ∀ {Δ} {μ : Env∼ Δ} {ι}
-    → CrossFree∼★ (ι∼★ {μ = μ} {ι = ι})
-  cf-X∼★ᵍ : ∀ {Δ} {μ : Env∼ Δ} {X} {eq : μ ‼ X ≡ X∼★}
-    → CrossFree∼★ (X∼★ᵍ {μ = μ} {X = X} eq)
-  cf-∀∼★ : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree∼★ (∀∼★ {μ = μ})
-
-data CrossFree★∼ : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {G : Ty Δ}
-    → μ ⊢★∼ G → Set where
-  cf-★∼⇒ : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree★∼ (★∼⇒ {μ = μ})
-  cf-★∼ι : ∀ {Δ} {μ : Env∼ Δ} {ι}
-    → CrossFree★∼ (★∼ι {μ = μ} {ι = ι})
-  cf-★∼Xᵍ : ∀ {Δ} {μ : Env∼ Δ} {X} {eq : μ ‼ X ≡ ★∼X}
-    → CrossFree★∼ (★∼Xᵍ {μ = μ} {X = X} eq)
-  cf-★∼∀ : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree★∼ (★∼∀ {μ = μ})
-
-data CrossFree : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
-    → μ ⊢ A ∼ B → Set where
-  cf-id : ∀ {Δ} {μ : Env∼ Δ} {A} {a : Atom A}
-    → CrossFree (id {μ = μ} a)
-  cf-↦ : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′}
-      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
-    → CrossFree c
-    → CrossFree d
-    → CrossFree (c ↦ d)
-  cf-∀ᶜ : ∀ {Δ} {μ : Env∼ Δ} {A B}
-      {c : extᵐ μ ⊢ A ∼ B}
-    → CrossFree c
-    → CrossFree (∀ᶜ c)
-  cf-! : ∀ {Δ} {μ : Env∼ Δ} {A G}
-      {g : Ground G} {G∼★ : μ ⊢ G ∼★}
-      {c : μ ⊢ A ∼ G} {Ans : NonStar A}
-    → CrossFree∼★ G∼★
-    → CrossFree c
-    → CrossFree (_! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-  cf-？ : ∀ {Δ} {μ : Env∼ Δ} {G B}
-      {g : Ground G} {★∼G : μ ⊢★∼ G}
-      {c : μ ⊢ G ∼ B} {Bns : NonStar B}
-    → CrossFree★∼ ★∼G
-    → CrossFree c
-    → CrossFree (？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
-  cf-inst : ∀ {Δ} {μ : Env∼ Δ} {A B}
-      {Anv : NonVar A} {z∈A : zero ∈ᵗ A}
-      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B} {B≢★ : B ≢ ★}
-    → CrossFree c
-    → CrossFree (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
-  cf-gen : ∀ {Δ} {μ : Env∼ Δ} {A B}
-      {Bnv : NonVar B} {z∈B : zero ∈ᵗ B}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B} {A≢★ : A ≢ ★}
-    → CrossFree c
-    → CrossFree (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-  cf-bot-elim : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree (bot-elim {μ = μ})
-  cf-bot-intro : ∀ {Δ} {μ : Env∼ Δ}
-    → CrossFree (bot-intro {μ = μ})
 
 consistent-common-lowerᵐ : ∀ {Δ} {μ : Env∼ Δ} {φ ψ}
     {A B : Ty Δ}

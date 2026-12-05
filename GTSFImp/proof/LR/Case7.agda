@@ -41,7 +41,7 @@ open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; s≤s; z≤n; _≤′_;
 open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n; ≤⇒≤′)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (tt)
+open import Data.Unit using (⊤; tt)
 open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst; subst₂)
@@ -54,10 +54,10 @@ open import CastTerms using (Term; Value; _⟨_⟩; _《_》; Inert; inj; all;
 import CastTerms as CT
 open import Reduction using (_—→_; _—→[_]_; β-id; β-∀; β-gen; bind;
   tag-untag)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
 open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; leafRel-resp;
   transportLeaf-resp)
@@ -105,7 +105,7 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.Consistency using (gen-safe; renameGenSafe;
   subst-left-gen-safe)
-open import LR.Frame using (cast; reveal)
+open import proof.LR.Frame using (cast; reveal)
 open import Conversion using (〖_,_↑_〗)
 open import proof.LR.CastLemma using (𝒱-at)
 open import proof.LR.ConvMain using (𝒱-∀⊑⇒; 𝒱-∀⊑∀; nv⊑var; ⊑ι-closed)
@@ -113,7 +113,51 @@ open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; substᵖ)
 open import proof.LR.CastSubst using (subst-varᵗ)
 open import proof.LR.IdentityCast using (reflShape; leafBelowS-closed;
   refl-rename; selfO-only)
-open import proof.LR.Case7Probe using (clauseIsTag; tagLeaf)
+open import proof.LR.Monotone using (peelW-R; peelSL-W→; peelSL-W←)
+open import proof.LR.SubstLemma using (_⇔_; iff)
+
+------------------------------------------------------------------------
+-- A left-only leaf behind a right tag
+------------------------------------------------------------------------
+
+-- The source leaf of the planned statement at a gen-bound variable:
+-- the target's leaf behind a right tag at α′, one stage down in `≻`
+-- (R1; the right's counted `tag-untag` pays for it).
+tagLeaf : Dir → ∀ {ΘL ΘR} → TyVar ΘR → RelΩ ΘL ΘR → RelΩ ΘL ΘR
+tagLeaf ≺ α R k w τL τR V =
+  peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
+tagLeaf ≻ α R zero w τL τR V V′ = ⊤
+tagLeaf ≻ α R (suc k) w τL τR V =
+  peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
+
+-- the hypothesis's clause leaf at the goal's descriptor behind the tag
+-- and seal at α′ is that source leaf around the target's pair leaf, at
+-- positive stages, in both directions (D-1 makes the `≻` stages agree)
+clauseIsTag : ∀ d {n′ N} (le : n′ ≤′ N) {ΘL ΘR} (Xs : List (TyVar ΘL))
+    (α : TyVar ΘR) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) k w τL τR
+    {V V′}
+  → onlyLeafS d le (sdesc Xs (rtag α ∷ rseal α ∷ Ys) c) (suc k) w τL τR
+      V V′
+    ⇔ tagLeaf d α (leafBelowS d le (sdesc Xs (rseal α ∷ Ys) c)) (suc k)
+        w τL τR V V′
+clauseIsTag ≺ le Xs α Ys c k w τL τR =
+  iff (λ r → peelW-R (ιʷ w) (renameVar τR α)
+               (peelSL-W→ (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′ r))
+      (λ r → peelSL-W← (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′
+               (peelW-R (ιʷ w) (renameVar τR α) r))
+  where
+  c′ = renameDesc τL τR c
+  Xs′ = map (renameVar τL) Xs
+  R₀ = repR (map (renameWrap τR) (rseal α ∷ Ys)) c′
+clauseIsTag ≻ le Xs α Ys c k w τL τR =
+  iff (λ r → peelW-R (ιʷ w) (renameVar τR α)
+               (peelSL-W→ (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′ r))
+      (λ r → peelSL-W← (ιʷ w) (rtag (renameVar τR α)) R₀ Xs′ c′
+               (peelW-R (ιʷ w) (renameVar τR α) r))
+  where
+  c′ = renameDesc τL τR c
+  Xs′ = map (renameVar τL) Xs
+  R₀ = repR (map (renameWrap τR) (rseal α ∷ Ys)) c′
 
 ------------------------------------------------------------------------
 -- The base cases at the `gen` variable

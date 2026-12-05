@@ -31,12 +31,12 @@ open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ; ⇑ᵗᵐ; _⦂∀_[_])
 open import Reduction using (StoreChanges; bind; applyBody)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps using (_—→^_[_]_; embedᶜˢ)
-open import LR.Relation
-open import LR.Frame using (reveal)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ)
+open import proof.LR.Relation
+open import proof.LR.Frame using (reveal)
 open import Conversion using (〖_,_↑_〗)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq)
@@ -78,7 +78,7 @@ open import Data.Sum using (inj₁; inj₂)
 open import CastTerms using (_↑_; RevealValue; fun; all)
 open import Conversion using (`∀↑_; rename↑; replaceTy)
 open import Reduction using (β-reveal-∀; ↠-refl)
-open import LR.Frame using (reveal)
+open import proof.LR.Frame using (reveal)
 open import proof.Reduction.Determinism using (det-value-run;
   det-value-↠; value-run-stops)
 open import proof.TypeSafety.InstValue using (rv-ren)
@@ -93,7 +93,7 @@ open import proof.LR.SubstLemma using (from)
 open import proof.LR.ConvRight using (tagsR; okBindR)
 open import proof.LR.ConvLemma using (stᴬ)
 open import proof.LR.Case6 using (PreB-σ)
-open import LR.Steps using (none; more)
+open import proof.LR.Steps using (none; more)
 open import proof.LR.Positions using (∈→at; at→∈; pair←)
 import Reduction as R
 

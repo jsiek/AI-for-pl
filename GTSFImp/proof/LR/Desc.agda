@@ -1,4 +1,4 @@
-module LR.Desc where
+module proof.LR.Desc where
 
 -- File Charter:
 --   * Descriptors: syntactic closures that name relations between left
@@ -46,7 +46,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ)
-open import LR.Precision
+open import proof.LR.Precision
 
 ------------------------------------------------------------------------
 -- Descriptors and entries

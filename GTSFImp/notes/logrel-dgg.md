@@ -30,16 +30,22 @@ is designed on paper (Section 6), and its mechanization has started.
 ## 2. Carried over from the denotational branch
 
 The syntactic layer (step 1 of the old plan) is independent of the
-denotation.  It moved from `Denot/` to `LR/`, unchanged except for
-module names and charters.
+denotation.  It moved from `Denot/` to `LR/` (now `proof/LR/`, with
+the compiler at the top level), unchanged except for module names and
+charters.
 
 | file | content |
 |---|---|
-| `LR/Precision.agda`, `proof/LR/Precision.agda` | two-context type precision `Φ ⊢ A ⊑ B`, contained in `Imprecision` |
-| `LR/EagerCast.agda`, `proof/LR/EagerCast.agda`, `proof/LR/SwapRename.agda` | the eager normal form of casts and `eager` |
-| `LR/CastPrecision.agda` | cast-calculus term precision, the relation of the fundamental lemma |
-| `LR/Elaborate.agda`, `proof/LR/Elaboration.agda` | eager elaboration, and the theorem that it preserves precision |
-| `LR/Meta.agda` | the public statements |
+| `proof/LR/Precision.agda` | two-context type precision `Φ ⊢ A ⊑ B`, contained in `Imprecision` |
+| `EagerCast.agda`, `TypeRenaming.agda`, `proof/LR/EagerCast.agda` | `eager`, the eager normal form of casts (top level: the compiler uses it); the predicate `Eager` and the theorem that `eager` meets it |
+| `proof/LR/CastPrecision.agda` | cast-calculus term precision, the relation of the fundamental lemma |
+| `Elaborate.agda`, `proof/LR/Elaboration.agda` | the compiler `compileᴱ` (top level: the guarantee is stated for it); the elaboration relation and the theorem that it preserves precision |
+| `proof/LR/Meta.agda` | the syntactic layer's statements |
+
+Only the compiler and what it computes with are at the top level: the
+logical relation is a proof device, so the whole of it lives under
+`proof/LR/` and the public statement (`GradualGuarantee.agda`) does not
+mention it.
 
 `notes/denotational-dgg.md` is copied unchanged as the record of the
 design work.  Its section numbers are cited here and in the charters.
@@ -101,9 +107,9 @@ carries.
    * conversions (reveals and conceals);
    * casts (cast monotonicity, Section 8a);
    * the world-change lemma (Section 8b).
-4. **The fundamental lemma** for `LR.CastPrecision`.
+4. **The fundamental lemma** for `proof.LR.CastPrecision`.
 5. **The dynamic gradual guarantee**, via `elaboration-preserves-precision`
-   (`LR/Meta.agda`).
+   (`proof/LR/Meta.agda`).
 
 ## 5. Open points
 
@@ -348,7 +354,7 @@ take any number of steps.
 
   The two divergence clauses are the contrapositives.  Source programs
   reach this through `elaboration-preserves-precision`
-  (`LR/Meta.agda`).  Whether the divergence clauses need determinism
+  (`proof/LR/Meta.agda`).  Whether the divergence clauses need determinism
   of reduction is still to be checked.
 
 ### 6.9 Lemmas, in dependency order
@@ -374,7 +380,7 @@ take any number of steps.
 7. **The cast lemma** (cast monotonicity, old note Section 8a, cases
    1–8), with the world-change lemma (old note Section 8b) as its
    `∀ᶜ`/`inst` and `∀ᶜ`/`gen` cases.
-8. **Compatibility lemmas** for each rule of `LR.CastPrecision`.
+8. **Compatibility lemmas** for each rule of `proof.LR.CastPrecision`.
 9. **The fundamental lemma**, then the guarantee.
 
 ### 6.10 The Agda encoding
@@ -403,8 +409,8 @@ take any number of steps.
 
 Found when writing the definitions in Agda.  It supersedes Sections 6.1
 and 6.3, the staged worlds of 6.10, and the semantic `R` of the `∀`
-clauses in 6.5.  The mechanized definitions are in `LR/Desc.agda`,
-`LR/World.agda` and `LR/Relation.agda`, and they pass `--safe`,
+clauses in 6.5.  The mechanized definitions are in `proof/LR/Desc.agda`,
+`proof/LR/World.agda` and `proof/LR/Relation.agda`, and they pass `--safe`,
 including the termination check.
 
 **The obstacle.**  The `∀` clauses quantify over relations, and the
@@ -418,7 +424,7 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
   same problem.
 
 **The fix: quantify over syntax, interpret below the stage.**
-* **Descriptors** (`LR.Desc`).  A descriptor is a two-context precision
+* **Descriptors** (`proof.LR.Desc`).  A descriptor is a two-context precision
   derivation with an environment.
   * The environment gives each left variable an *entry*: a nonempty
     list of left seals, a list of right seals, and a descriptor for the
@@ -437,7 +443,7 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
     and the variables inside descriptors;
   * a semantic leaf: a type application's bound variable after its
     reveal.
-* **Worlds are unstaged** (`LR.World`).  A world has the two store sizes
+* **Worlds are unstaged** (`proof.LR.World`).  A world has the two store sizes
   and a *tag descriptor* per left store variable: the right tag
   variable, if the right tags too, and an entry for the payloads.
   `World : Set`.
@@ -475,15 +481,15 @@ only strengthens the clauses.
 
 | file | content |
 |---|---|
-| `LR/Steps.agda` | counted reduction `M —→^ k [ χs ] N`; the store embedding of a reduction |
-| `LR/Desc.agda` | descriptors, entries, tags; their types; renaming |
-| `LR/World.agda` | worlds, extension, store-relative relations `RelΩ` |
-| `LR/Relation.agda` | interpretations; `𝒱`, `G`, the `★` relation, entries; `ℰᵍ` and `ℰ`, in both directions |
+| `proof/LR/Steps.agda` | counted reduction `M —→^ k [ χs ] N`; the store embedding of a reduction |
+| `proof/LR/Desc.agda` | descriptors, entries, tags; their types; renaming |
+| `proof/LR/World.agda` | worlds, extension, store-relative relations `RelΩ` |
+| `proof/LR/Relation.agda` | interpretations; `𝒱`, `G`, the `★` relation, entries; `ℰᵍ` and `ℰ`, in both directions |
 | `proof/LR/WorldProps.agda` | renaming laws for descriptors and tags; extension is reflexive and transitive |
 | `proof/TermRename.agda` | `renameᵗᵐ π (renameᵗᵐ η M) ≡ renameᵗᵐ (π ∘↪ η) M` and `renameᵗᵐ id↪ᵗ M ≡ M`, without funext |
 | `proof/LR/InterpProps.agda` | equivalence of interpretations `≈ᴵ`; transport along `⊒-refl` and `⊒-trans`; `𝒱`, `G` and `ℰ` respect `≈ᴵ` |
 | `proof/LR/Monotone.agda` | world monotonicity and downward closure of `𝒱`, `G` and their helpers; the relation's own semantic leaves are good |
-| `LR/Frame.agda`, `proof/LR/FrameProps.agda` | evaluation frames; reduction under a frame carries the frame along the store embedding |
+| `proof/LR/Frame.agda`, `proof/LR/FrameProps.agda` | evaluation frames; reduction under a frame carries the frame along the store embedding |
 | `proof/LR/Expression.agda` | values and left blame are related expressions; backward reduction; the bind lemma |
 | `proof/LR/PrecisionUnique.agda` | two-context precision derivations are unique |
 | `proof/LR/PrecisionSubst.agda` | renaming and substitution of precision derivations |
@@ -510,8 +516,7 @@ only strengthens the clauses.
 | `proof/LR/CaseGen.agda` | case 5 with the right in a frame (`MainGB`); against a right value cast (`caseGenVal`) and, replayed, a right `inst` (`caseGenInstO`, `replay0`) into `∀⊑`; `gen` against `∀ᶜ` into `∀⊑∀` impossible (`genAllPairR`); shapes (`genShape`, `projShape`) |
 | `proof/LR/CaseInstInst.agda` | left `inst` against right `inst` at `∀⊑∀` (`caseInstInst`): both allocate (`allocLR`), the pair clause, the pair reveal, X := `★` (`SubI★★`), the hypothesis at the bodies opened at `★`; case 4 against a moving right cast (`caseInstOnly`) |
 | `proof/LR/IdentityCastR.agda` | the right identity-cast lemma; the new paired variable's base case (`selfPairW`) |
-| `proof/LR/HardRowsProbe.agda` | probes of the hard rows: `inst` against `(inst)!` (A), F2 (B, `goalB`), F1 (C, `noHypC`, `noHypG`, `goalC`, `goalG`) |
-| `LR/Semantic.agda` | the semantic judgment `Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p`: closing (`close`), the fundamental lemma's interpretations (`FundI`), related substitutions (`𝒢`) |
+| `proof/LR/Semantic.agda` | the semantic judgment `Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p`: closing (`close`), the fundamental lemma's interpretations (`FundI`), related substitutions (`𝒢`) |
 | `proof/LR/CompatSubst.agda` | term-variable substitution: fusion laws without funext, the β law (`close-β`), closing and renaming (`close-ren`, `close-Λ`) |
 | `proof/LR/CompatBase.agda` | `FundI` in futures and under a binder (`FundI-↑`, `FundI-pair`, `FundI-only`); `𝒢` in futures and down; the closed right term typed (`closeTyped`) |
 | `proof/LR/CompatTerm.agda` | compatibility: `x⊑x`, `κ⊑κ`, `ƛ⊑ƛ`, `·⊑·`, `⊕⊑⊕` |
@@ -520,7 +525,6 @@ only strengthens the clauses.
 | `proof/LR/CompatTyApp.agda` | compatibility: `•⊑•` (`𝒱-tyapp`), `•⊑` (`𝒱-tyappO`, `Gᵇ-subst` into `★` in `≻`) |
 | `proof/LR/CompatLamOnly.agda` | compatibility: `Λ⊑` (the core, the right's run, its replay at each clause; into `★`: `injSame`, slack 1 and `lowG`) |
 | `proof/LR/Fundamental.agda` | the fundamental lemma: `fundamental`, term precision implies the semantic judgment |
-| `proof/LR/LamOnlyProbe.agda` | probe: `Λ⊑` against a right that steps; a compiled pair reaching `Λ⊑` |
 
 **Renaming terms: how it is done.**
 * Mode environments are vectors, `Env∼ Δ = Vec Var∼ Δ`, read with
@@ -584,7 +588,7 @@ only strengthens the clauses.
   tags `tags` satisfying the extension condition, `stepExt`), the
   originals are related at stage `j + n₁`.  The world of the composite
   reductions is the composite extension, up to `embedᶜˢ-++`.
-* Frames (`LR.Frame`): one-layer evaluation contexts with `plug` and
+* Frames (`proof.LR.Frame`): one-layer evaluation contexts with `plug` and
   `renameFrame`.  A step under a frame carries the frame along the
   step's embedding (`frame-step`).  The reduction rules carry a frame's
   parts with the store-change functions (`applyTerm`,
@@ -660,7 +664,7 @@ only strengthens the clauses.
     an entry that ignored `R` would relate sealed values on which the
     reveal gets stuck. An entry's representations are the next seal's
     variable, or the contents' type for the innermost seal (`repL`,
-    `repR` in `LR.Desc`).
+    `repR` in `proof.LR.Desc`).
   * `funRel` takes `Value` premises for the arguments. A converted
     function only steps (`β-reveal-⇒`) on a value argument, and the
     fundamental lemma only applies functions to values.
@@ -821,7 +825,7 @@ only strengthens the clauses.
     conversion at the right type `ι ⇒ ι` turns `$3` into the proxy
     `$3 ↑ (id ↦ id)`, which the contents `ι⊑ι` do not relate. So
     `allPair` now quantifies over well-formed descriptors only
-    (`WFDesc` in `LR.Desc`): each paired variable's entry is sealed on
+    (`WFDesc` in `proof.LR.Desc`): each paired variable's entry is sealed on
     the right, outermost by the store variable its right type names.
     Entries never have an unsealed paired right side, so this is no
     loss: the fundamental lemma's `Λ⊑Λ` entries are
@@ -952,7 +956,7 @@ the terms of the descriptors.
   cast, and the left only at each later type application.
   * **Obstacle O1: the right creates its variables before the left.**
     * It arises from related source programs
-      (`proof/LR/TimingProbe.agda`, which checks the source precision
+      (`proof/LR/TimingProbe.agda`, deleted; in git history, which checks the source precision
       derivation and runs the elaborated programs):
 
           G     = (λg:∀X.X→X. g) (λy:★. y)
@@ -1012,7 +1016,7 @@ the terms of the descriptors.
         store, so it allocates β′ itself.
       * This is the old note's "W′'s left list and right counter
         β′ = n′ + 1". It needs determinism of reduction, and it reworks
-        `LR.World`, the extensions and monotonicity.
+        `proof.LR.World`, the extensions and monotonicity.
     * **(R) Relocation.** A lemma: `ℰ` is unchanged when the right's own
       allocations happen earlier.
       * In the example it must merge β″ into β′, which σ₁ already uses.
@@ -1095,7 +1099,7 @@ the terms of the descriptors.
   * For a chain, the inner clause is used the same way, inside the
     outer one's replay.
 * **Where the proofs change.**
-  * `LR.World`, `_⊒_`, `Arrive`, `ℰᵍ` and the right term argument of
+  * `proof.LR.World`, `_⊒_`, `Arrive`, `ℰᵍ` and the right term argument of
     every relation (done).
   * `proof.LR.Monotone`: right seals and tags through `Coh`.
   * `proof.LR.Expression`: backward reduction and the bind lemma, with
@@ -1195,7 +1199,7 @@ the terms of the descriptors.
     releases into the later world's arrival.
 * **Gap G1 (resolved): extensions inserted scope variables below the
   newest.** `_⊒_` now has a field `grows : Grows ρR`: e's scope
-  embedding is a prefix's (`LR.World`), so the scope only grows at its
+  embedding is a prefix's (`proof.LR.World`), so the scope only grows at its
   new end. Every extension the proofs build grows (`Steps-grows` in
   `Arrive` and `stepExt`, `Grows-id` in `⊒-refl`, `Grows-∘` in
   `⊒-trans`), so no proof changed beyond those three places.
@@ -1228,7 +1232,7 @@ the terms of the descriptors.
     `(⇑Vr ⦂∀ A [＇0]) ↑ 〖0 , ★ ↑ A〗 ⟨ c′ [★/0]ᶜ ⟩` itself (`ρS` of
     `replay-⊒` is the identity, `renameᵗᵐ-id`), so its run is the
     cast-time run and `ℰ-replay≻ᵛ` applies directly.
-* **Case 6: a counterexample in ≺** (`proof/LR/Case6Probe.agda`). The
+* **Case 6: a counterexample in ≺** (`proof/LR/Case6Probe.agda`, deleted; in git history). The
   cast lemma cannot be stated over `𝒱` alone: case 6 is false.
   * Types: `∀X.X→★ ⊑ ∀X.X→★` (`∀⊑∀`, X paired) to
     `∀X.X→★ ⊑ ★→★` (`∀⊑`). Casts, eager, at those types: left
@@ -1257,7 +1261,7 @@ the terms of the descriptors.
       right value whose instantiations reach values. Syntactic, so that
       renaming keeps it (world monotonicity of runs is not available).
 
-**Typing the right** (done; `LR.World`, `LR.Relation`,
+**Typing the right** (done; `proof.LR.World`, `proof.LR.Relation`,
 `proof/LR/Expression.agda`, `proof/TypeSafety/InstValue.agda`).
 
 * **Why.** The counterexample above: `Λ ƛ x` against `$ 0` is in
@@ -1493,7 +1497,7 @@ the terms of the descriptors.
 
 * **The statement is indexed by type precision only, and that is
   right.** There is no precision relation between casts: the rule
-  `⟨⟩⊑⟨⟩` of `LR.CastPrecision` takes any two eager casts at related
+  `⟨⟩⊑⟨⟩` of `proof.LR.CastPrecision` takes any two eager casts at related
   types, and elaboration produces exactly that (it compares casts only
   through their types).  A relation `c ⊑ c′` would make the lemma
   weaker than the rule it must make sound.  So `CastLemma` quantifies
@@ -1614,7 +1618,7 @@ Rows are the left cast's head; columns the right's.  "done" is proved;
   `CastLemma.agda`): at a variable with `δl δ Z ≡ ★`, the leaf and
   `★⊑★` relate the same values at every stage.
 * **The ★ field of VarI: not dischargeable as stated**
-  (`proof/LR/VarStarProbe.agda`).
+  (`proof/LR/VarStarProbe.agda`, deleted; in git history).
   * Where the example arises: case 4 (left `inst c`) with the induction
     hypothesis at `c` itself, X of mode `X∼★` mapped to `★` after the
     reveal; `subst∼` then turns `？X` and `X!` into `id ★`, and the
@@ -1665,7 +1669,7 @@ Rows are the left cast's head; columns the right's.  "done" is proved;
   core relates by precision.  The injection
   direction holds (`star∀`: `allStar` gives `allPair`); the
   projection needs the two to agree.  Candidate fixes (in
-  `LR/Relation.agda`): read `∀★⊑★` by the pair clause at `★⊑★`, as
+  `proof/LR/Relation.agda`): read `∀★⊑★` by the pair clause at `★⊑★`, as
   Section 6.5 states, or read `★`'s `∀★` payload by `allStar`.
   * **Done:** `∀★⊑★` is now read by `starAll`, the pair clause at
     `★⊑★` with the bodies read by `starAt` (calling `𝒱` at `★⊑★` from
@@ -1944,7 +1948,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     None reads the right's environment.  No counterexample; the stop
     rule did not fire.
 
-**Case 7 probe** (`proof/LR/Case7Probe.agda`, a leaf gate of
+**Case 7 probe** (`proof/LR/Case7Probe.agda`, deleted; in git history, a leaf gate of
 `All.agda`).  Left `∀ᶜ`, right `gen`, from `∀⊑` to `∀⊑∀`.
 
 * **The example** (checked: eager casts, precisions, runs by `Eval`).
@@ -2058,7 +2062,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
   * Size of the port: the statement change touches every proved case
     (`CastCases`, `CastCases2`, `CastCases3`, `Case6`, `CastInduction`,
     `CastLemma`), since case 7's body casts reach the `↦` case under
-    `≼gen`; the wrappers touch `LR.Desc`, `LR.Relation`, `Monotone`,
+    `≼gen`; the wrappers touch `proof.LR.Desc`, `proof.LR.Relation`, `Monotone`,
     `InterpProps`, `WorldProps`, `SubstLemma`, and the conversion
     lemmas and oracle (`ConvLemma`, `ConvMain`, `ConvRight`,
     `ConvClose`, `ConvLambda`).
@@ -2097,9 +2101,9 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     differ only at stage 0 (`G 0 = ⊤`), where the substitution lemma
     is not used.
 * **Status of the port: done up to the two correspondences** (see "The
-  D2 wrappers" below).  Order planned: `LR.Desc` (wrappers in
+  D2 wrappers" below).  Order planned: `proof.LR.Desc` (wrappers in
   `SDesc` and `Entry` right lists, `repR` after a tag is `★`), then
-  `LR.Relation` (`peelSR`/`peelR` peel tags, `onlyLeafS` by
+  `proof.LR.Relation` (`peelSR`/`peelR` peel tags, `onlyLeafS` by
   `leafBelow`, `allOnlyG`'s bound), then `WorldProps`, `Monotone`,
   `InterpProps`, `SubstLemma`, the conversion lemmas and the oracle,
   `IdentityCast`, then the cast lemma's statement with `Φs ≼ Φt`
@@ -2178,7 +2182,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
   itself waits for the D2 wrappers.
 
 **F1 and F2: the `∀⊑`-into-`★` clause** (done;
-`LR/Relation.agda`, `proof/LR/HardRowsProbe.agda`).
+`proof/LR/Relation.agda`, `proof/LR/HardRowsProbe.agda`, deleted; in git history).
 
 * **F2: in `≻` the guard was paid twice** (probe B).
   * Casts: left `inst (？X ↦ X!) : ∀X.X→X ∼ ★→★`, right `？(★→★)`.
@@ -2501,7 +2505,7 @@ disagreements are latent until the D2 wrappers exist.
   `onlyLeafS` peels the right wrappers and, in `≻` with a nonempty run,
   reads the core one stage down (`⊤` at 0, `leafBelow` at k at stage
   k + 1); `allOnlyG` keeps its bound n′ − 1.  Applied (`onlyLeaf`,
-  `laterΩ` in `LR/Relation.agda`).
+  `laterΩ` in `proof/LR/Relation.agda`).
 * **D-2, `SealR`'s conceal (fixed).**  Forcing example (with D-1's
   leaf): case 6 at the goal descriptor
   `sdesc [] [tag γ′ , seal γ′] (desc q [] [])`.  The conceal must turn
@@ -2549,15 +2553,15 @@ disagreements are latent until the D2 wrappers exist.
 * **What remained** (all done; "The D2 wrappers" below):
   * the D2 wrappers (`data Wrap Δ = rseal Y | rtag Y` in the right lists
     of `SDesc` and `Entry`; `repR` after a tag is `★`; `peelSR` and
-    `peelR` peel a tag by `IsInjVarᴿ`), touching `LR.Desc`,
-    `LR.Relation`, `WorldProps`, `Monotone`, `InterpProps`, `SubstLemma`,
+    `peelR` peel a tag by `IsInjVarᴿ`), touching `proof.LR.Desc`,
+    `proof.LR.Relation`, `WorldProps`, `Monotone`, `InterpProps`, `SubstLemma`,
     the conversion lemmas and the oracle;
   * D-1 in `onlyLeafS`, then `lamOnly` keeping the clause's right
     wrappers in β's entry (`seals β Xs Ys c`, R1 on both sides);
   * case 6 keeping the goal's right wrappers in the hypothesis's
     descriptor (`sdesc Xs (seal α′ ∷ Ys) c` instead of dropping Ys).
 
-**The D2 wrappers** (done; `LR/Desc.agda`, `LR/Relation.agda`; `make
+**The D2 wrappers** (done; `proof/LR/Desc.agda`, `proof/LR/Relation.agda`; `make
 check` passes).
 
 * **Definitions, exactly.**
@@ -2620,7 +2624,7 @@ check` passes).
     instantiates at `desc q env envR`, no wrapper, unchanged.
   * Case 6 is proved at every goal descriptor.
   * Forcing example (case 7, `[ℕ]·3`): `leafH-ex` in
-    `proof/LR/Case7Probe.agda` checks that the clause leaf at
+    `proof/LR/Case7Probe.agda`, deleted; in git history checks that the clause leaf at
     `sdesc [] [rtag α′ , rseal α′] (ι⊑ι)` relates `$3` to
     `($3 ↓ seal α′ ℕ) ⟨α′!⟩`; `clauseIsTag` checks that this clause
     leaf is, at positive stages in both directions, the planned source
@@ -2718,7 +2722,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
   `only-unique`.  No counterexample; the stop rule did not fire.
 
 **`gonly`: the source correspondence of case 7's body** (done;
-`LR/Precision.agda`).
+`proof/LR/Precision.agda`).
 
 * **Forcing example.**  The body casts `id X ↦ id X` (left, Δ = 1) and
   `(Y!) ↦ (？Y)` (right, Δ′ = 1) need a source `Corr 1 1` with X
@@ -2730,7 +2734,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
       -- (↔-gonly shifts both; _∋_orphan names Y)
 
   On the example: `bodyP : gonly [] ⊢ X→X ⊑ ★→★`, against
-  `bodyR : pair [] ⊢ X→X ⊑ Y→Y` (`proof/LR/Case7Probe.agda`).  No
+  `bodyR : pair [] ⊢ X→X ⊑ Y→Y` (`proof/LR/Case7Probe.agda`, deleted; in git history).  No
   precision rule binds a `gonly` variable; only the cast lemma's case 7
   creates one.
 * **What it touched.**
@@ -2741,7 +2745,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
     the Imprecision derivation `＇0 ⊑ ＇0` embeds the orphan onto the
     left-only X, and `X ⊑ Y` would need a pair.  So `back` takes
     `EnvOf μ Φ` (the pointwise equation and "no orphan"), and
-    `proof/LR/Elaboration.agda`, `LR/Meta.agda` pass it (elaboration's
+    `proof/LR/Elaboration.agda`, `proof/LR/Meta.agda` pass it (elaboration's
     correspondences never have `gonly`; at `[]` both fields are `λ ()`).
   * Descriptors: `WFDesc` now also says that an orphan's right type is
     `★`.  Forcing example: a descriptor at `gonly []` with `envR = [ℕ]`
@@ -3245,7 +3249,7 @@ clause, which instantiates the right's result at its own type T₀.
   core) does not go through with the current definitions: right terms
   are store terms (Design (W)), and the pair clause's T₀ ranges over the
   whole store of the clause's world (`allPair`, `PreTy`).  Changing
-  either is a change to `LR/Relation.agda` or `LR/World.agda`; not
+  either is a change to `proof/LR/Relation.agda` or `proof/LR/World.agda`; not
   done.  Both rows stay open as fields of `Rows`.
 
 **Next, in order** (items 5–9 of Section 6.9):
@@ -3280,8 +3284,8 @@ done).
   The argument casts are two-sided (`⟨⟩⊑⟨⟩`); the operator cast
   `dynamic-function-cast = ？(id ★ ↦ id ★) : ★ ∼ ★→★` is on the right
   only.  No other source rule inserts a right cast alone (`Λ⊑ᴳ` and
-  `[]⊑ᴳ` insert none), so `⊑⟨⟩` in `LR/CastPrecision.agda` fixes that
-  cast, and `Eᴱ-·★` in `LR/Elaborate.agda` fixes the operator cast of
+  `[]⊑ᴳ` insert none), so `⊑⟨⟩` in `proof/LR/CastPrecision.agda` fixes that
+  cast, and `Eᴱ-·★` in `Elaborate.agda` fixes the operator cast of
   an application at `★` to `dynamic-function-cast` (`compileᴱ` already
   inserts exactly it):
 
@@ -3313,14 +3317,14 @@ done).
   8d09fd0b) if a right cast alone other than `？(id ★ ↦ id ★)` is ever
   needed.
 
-**Compatibility lemmas** (step 4 of the plan; `LR/Semantic.agda`,
+**Compatibility lemmas** (step 4 of the plan; `proof/LR/Semantic.agda`,
 `proof/LR/Compat*.agda`, all in `All.agda`).  All eleven rules of
-`LR.CastPrecision` are done, and so is the fundamental lemma's fold
+`proof.LR.CastPrecision` are done, and so is the fundamental lemma's fold
 (`proof/LR/Fundamental.agda`, `fundamental`: term precision implies
 the semantic judgment, by induction on the derivation).  The guarantee
 (step 5) is done too: see "The guarantee" below.
 
-* **The semantic judgment** (`LR/Semantic.agda`), Section 6.8's
+* **The semantic judgment** (`proof/LR/Semantic.agda`), Section 6.8's
   statement made exact:
 
       record _∣_⊨_⊑_⦂_⊑_∶_ Φ γ M M′ A B p : Set₁ where
@@ -3389,7 +3393,7 @@ the semantic judgment, by induction on the derivation).  The guarantee
     `𝒱-tyappO` does not apply but `Gᵇ` reads one stage down).
 * **`Λ⊑`** (`proof/LR/CompatLamOnly.agda`, `compat-Λ⊑`).  The right
   term need not be a value.  Example (Φ = [], X left-only;
-  `proof/LR/LamOnlyProbe.agda`, `prec₁`, `sem₁`):
+  `proof/LR/LamOnlyProbe.agda`, deleted; in git history, `prec₁`, `sem₁`):
 
       left   Λ X. (ƛ x. x) ⟨ id X ↦ X! ⟩
       right  ((ƛ y. y) ⟨ (id ★ ↦ id ★)! ⟩) ⟨ ？(id ★ ↦ id ★) ⟩
@@ -3432,28 +3436,35 @@ the semantic judgment, by induction on the derivation).  The guarantee
 
 **The guarantee** (step 5; the theorem is `GradualGuarantee.agda` at
 the top of `GTSFImp/`, imported by `All.agda`; proof
-`proof/LR/Guarantee.agda`; probe `proof/LR/GuaranteeProbe.agda`).
+`proof/LR/Guarantee.agda`; examples `GradualGuaranteeExamples.agda`).
 
 * **Statement** (`dynamic-gradual-guarantee`): for closed source
   programs `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` and any typing derivations
-  `M⊢`, `M′⊢`, there is `q : [] ⊢ A ⊑ B` with
-  `Guarantee q (compileᴱ M⊢) (compileᴱ M′⊢)` (`LR/Semantic.agda`).
-  `Guarantee` has the four parts of
-  `proof.DGG.DynamicGradualGuaranteeDef.GradualDGG`:
-  1. the left reaches a value V: the right reaches a value V′, and V, V′
-     are `Related ≺`;
-  2. the left diverges: the right diverges (`Divergesᶜ`: neither a
-     value nor `blame` is reached);
-  3. the right reaches a value V′: the left reaches a value V with
-     `Related ≻`, or blames;
-  4. the right diverges: the left never gets stuck (`DivergeOrBlameᶜ`).
+  `M⊢`, `M′⊢`, with L = `compileᴱ M⊢` and R = `compileᴱ M′⊢`:
+  1. L reaches a value V: R reaches a value V′, and if A is a base type
+     ι, then V is a constant κ and V′ is κ or κ injected into ★ at ι
+     (`Reduction.ConstOrInj`);
+  2. L diverges: R diverges (`Divergesᶜ`: neither a value nor `blame`
+     is reached);
+  3. R reaches a value V′: L reaches a value V, and if B is a base type
+     then V and V′ are the same constant; or L blames;
+  4. R diverges: L never gets stuck (`DivergeOrBlameᶜ`).
 
-  Two differences from `GradualDGG`: the programs are compiled by
-  `compileᴱ` (eager casts, the compiler the fundamental lemma is stated
-  for) rather than `compile`; and final values are related
-  semantically, `Related d q χs′ V V′`: at every stage n, in a world
-  over the two final stores, `𝒱 d n q`, not by the syntactic `⊢²` of
-  the other route.
+  Example (`GradualGuaranteeExamples`, `id-three`): L = `(λx:ℕ. x) 3`
+  returns `3`; R = `(λx:★. x) 3` returns `3⟨ℕ!⟩`; part 1 says R's value
+  is `3` or `3` injected, and it is the injection.
+
+  The statement observes constants only, so the logical relation stays
+  out of the audit surface.  The relation gives more: final values are
+  related by `𝒱 d n q` at every stage n, in a world over the two final
+  stores (`RelAt`, `part1`, `part3` in the proof), for the `q` that
+  elaboration gives.  The observation is read off `𝒱` at stage 0
+  (`obsBase≺`, `obsBase≻`): at `ι⊑ι` both values are `$ κ`; at `ι⊑★`
+  (`≺`) the right value is `$ κ` under an injection at ι (`baseInj`);
+  into a base type only `ι⊑ι` applies (`⊑-base`: `∀⊑` into a base
+  type would need its variable to occur in it).  The condition is on
+  the types, not on V being a constant: at a function type `𝒱` is
+  `funRel`, which does not by itself refute a constant.
 * **Proof.**
   * The closed instance (`closedℰ`): at Φ = [], γ = [], the initial
     world `w₀` and `closedI`, `FundI` and `𝒢` are vacuous and closing is
@@ -3471,12 +3482,17 @@ the top of `GTSFImp/`, imported by `All.agda`; proof
     says the left runs one step further (so N steps, `nextStep`), or
     blames within k steps (so N is `blame`), or the right converges
     (excluded).
-* **Grounded checks** (`GuaranteeProbe`):
-  * `p3L`/`p3R` of `ReachProbe` (both return): part 1 at the left's
-    `eval` run gives a related right value, and it is the one `eval`
-    finds for the right (`p3-same`).
+* **Grounded checks** (`GradualGuaranteeExamples`, top-level imports
+  only):
+  * `idℕ`: part 1 at the left's `eval` run, read at the right's run
+    (`det-↠-value`), says the right's value is `3` or `3` injected
+    (`id-three`); it is `3` under a cast (`r₁-cast`).
+  * `add`: `(λx:ℕ. x) 3 + 1` against `(λx:★. x) 3 + 1`, both at ℕ: part
+    3 at the right's run gives the same constant on the left
+    (`add-part3`); both return `4`.
   * left `(λx:ℕ. x) ((λy:★. y) true)` blames (the argument cast from
     `★` to `ℕ` fails); right `(λx:★. x) ((λy:★. y) true)` returns
     `true`.  Part 3 at the right's run must be the blame branch
-    (`b-part3`), since the left reaches no value.
-* Nothing open.  No definition or statement changed.
+    (`b-part3`), since the left reaches no value (`↠-value-blame`).
+* Nothing open.  The public statement observes constants instead of
+  `𝒱`; the relation and its proof are unchanged.

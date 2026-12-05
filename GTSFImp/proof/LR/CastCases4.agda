@@ -38,10 +38,10 @@ open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (_—→_; ground)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
-open import LR.Frame using (cast)
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
 open import proof.TypeSafety.Progress using (to-ground; same; other)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; ℰ-resp; 𝒱-resp;
   ↑ᴵ-refl; ≈ᴵ-sym)

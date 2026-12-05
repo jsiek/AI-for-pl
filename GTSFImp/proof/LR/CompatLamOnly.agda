@@ -2,7 +2,7 @@ module proof.LR.CompatLamOnly where
 
 -- File Charter:
 --   * The compatibility lemma for the left-only `Λ⊑` of
---     `LR.CastPrecision` (notes/logrel-dgg.md, Section 7,
+--     `proof.LR.CastPrecision` (notes/logrel-dgg.md, Section 7,
 --     "Compatibility lemmas").  The right term need not be a value, so
 --     the proof follows `caseGenInstO` (`proof.LR.CaseGen`):
 --       - the core (`Core.out`): at a future and a descriptor
@@ -54,13 +54,13 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
 open import proof.TermInTermSubst using (subst-preserves-Value)
 open import proof.Reduction.Determinism using (value-run-stops;
   notValue-blame)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (_—→^_[_]_; none; more; Runs; embedᶜˢ)
-open import LR.Semantic
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (_—→^_[_]_; none; more; Runs; embedᶜˢ)
+open import proof.LR.Semantic
 open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; substᵖ)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.WorldProps using (⊒-refl; ⊒-trans)

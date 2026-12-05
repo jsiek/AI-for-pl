@@ -46,12 +46,12 @@ open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗ�
 open import Reduction using (StoreChange; bind; applyBody; []; _∷_; β-inst;
   _—→[_]_;
   ↠-refl; ↠-step)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (embedᶜˢ; more; none)
-open import LR.Frame using (reveal; cast)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (embedᶜˢ; more; none)
+open import proof.LR.Frame using (reveal; cast)
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.WorldProps using (⊒-trans)

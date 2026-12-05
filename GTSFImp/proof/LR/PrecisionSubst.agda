@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency using (subst-∈ᵗ)
-open import LR.Precision
+open import proof.LR.Precision
 open import proof.Consistency using (rename-occursᶜ)
 open import proof.TypeInTermSubst using (renameᵗ-id)
 

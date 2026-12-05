@@ -111,10 +111,10 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; fun; all)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
-open import LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
   e-inst; e-gen; e-bot-elim; e-bot-intro)
 open import proof.Consistency using (castSize)
 open import proof.LR.ConvLemma using (PreB)

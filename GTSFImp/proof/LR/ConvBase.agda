@@ -38,12 +38,12 @@ open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_;
 import CastTerms as CT
 open import Reduction using (_—→_; id-reveal; id-conceal; conceal-reveal;
   β-reveal-⇒; β-conceal-⇒)
-open import LR.Frame using (Frame; reveal; conceal; app₂; plug;
+open import proof.LR.Frame using (Frame; reveal; conceal; app₂; plug;
   renameFrame)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.Monotone

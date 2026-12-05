@@ -42,12 +42,12 @@ open import proof.TypeInTermSubst using (typing-renameᵗ; renameᵗ-wk-eq)
 open import proof.TypeSafety.Preservation using (multi-preservation)
 open import proof.Reduction using (_++χ_; composeReduction)
 open import proof.DGG.CenterRename using (_∘↪_)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Steps
-open import LR.Relation
-open import LR.Frame
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps
+open import proof.LR.Relation
+open import proof.LR.Frame
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.Monotone using (𝒱≤-cast; CohE-ty)
@@ -415,7 +415,7 @@ runs-prefix (more st ss) (s≤s le) | Δ″ , χs , N , ss′ =
 
 -- the type of a run's result is the type, renamed along the run
 applyTy-ren : ∀ {Θ Θ′} (χ : StoreChange Θ Θ′) (A : Ty Θ)
-  → applyTy χ A ≡ renameᵗ (toRenameᵗ (LR.Steps.embedᶜ χ)) A
+  → applyTy χ A ≡ renameᵗ (toRenameᵗ (proof.LR.Steps.embedᶜ χ)) A
 applyTy-ren keep A = sym (renameTy-id A)
 applyTy-ren (bind B) A = sym (renameᵗ-wk-eq A)
 
@@ -425,7 +425,7 @@ applyTys-ren [] A = sym (renameTy-id A)
 applyTys-ren (χ ∷ χs) A =
   trans (applyTys-ren χs (applyTy χ A))
     (trans (cong (renameᵗ (toRenameᵗ (embedᶜˢ χs))) (applyTy-ren χ A))
-      (renameTy-∘ (embedᶜˢ χs) (LR.Steps.embedᶜ χ) A))
+      (renameTy-∘ (embedᶜˢ χs) (proof.LR.Steps.embedᶜ χ) A))
 
 -- a typed right term stays typed in a future
 Typedᴿ-mono : ∀ {w w′ : World} (e : w′ ⊒ w) {T M}

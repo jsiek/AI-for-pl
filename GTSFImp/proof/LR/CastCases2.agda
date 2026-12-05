@@ -28,10 +28,10 @@ open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _·_; renameᵗᵐ; _《_》;
   fun; ⊢⟨⟩; ⊢·)
 open import Reduction using (_—→_; β-⇒)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
-open import LR.Frame using (cast)
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
 open import proof.Consistency using (castSize)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.InterpProps using (ℰᵍ-≡; Typedᴿ-≡)

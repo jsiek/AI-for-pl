@@ -30,13 +30,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 
 open import Types
 open import Consistency
-open import LR.Precision
-open import LR.EagerCast using (Eager; NotInst; e-gen)
+open import proof.LR.Precision
+open import proof.LR.EagerCast using (Eager; NotInst; e-gen)
 open import proof.ImprecisionConsistency using (unshift-occurs)
 open import proof.LR.ConvBase using (↔-only-⊥)
 open import proof.LR.GroundAgree using (∈⇒R; noTo★; noFrom★; flip-XX;
   only★; ↔-fun; ↔-inj)
-open import proof.LR.SwapRename using (∈→≢★)
+open import TypeRenaming using (∈→≢★)
 
 private
   variable

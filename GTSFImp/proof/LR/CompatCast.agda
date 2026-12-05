@@ -1,7 +1,7 @@
 module proof.LR.CompatCast where
 
 -- File Charter:
---   * The compatibility lemmas for the cast rules of `LR.CastPrecision`
+--   * The compatibility lemmas for the cast rules of `proof.LR.CastPrecision`
 --     (notes/logrel-dgg.md, Section 7, "Compatibility lemmas"):
 --     `⟨⟩⊑⟨⟩` from the cast lemma (`castLemma`), `⊑⟨⟩` from the right
 --     cast alone (`castLemmaR`).
@@ -39,16 +39,16 @@ open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ; ⊢⟨⟩)
 open import proof.DGG.CenterRename using (_∘↪_)
-open import proof.DGG.Elab using (dynamic-function-cast)
+open import Elaborate using (dynamic-function-cast)
 open import proof.TermRename using (renameEnv∼-∘; toRenameᵗ-∘′)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.EagerCast using (Eager)
-open import LR.Desc using (Entry; renameEntry; renameTag)
-open import LR.World
-open import LR.Relation
-open import LR.Frame using (cast)
-open import LR.Semantic
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.EagerCast using (Eager)
+open import proof.LR.Desc using (Entry; renameEntry; renameTag)
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Frame using (cast)
+open import proof.LR.Semantic
 open import proof.LR.Monotone using (GoodI; GoodI-↑)
 open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≈; ≈ˡ-refl;
   ≈ᴵ-sym; 𝒱-resp; ℰ-resp; Typedᴿ-resp; ℰᵍ-≡)

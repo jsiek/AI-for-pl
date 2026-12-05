@@ -25,10 +25,10 @@ open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_]
   $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
 open import Reduction using (StoreChanges)
 open import proof.DGG.CenterRename using (_∘↪_)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.WorldProps
 
 private

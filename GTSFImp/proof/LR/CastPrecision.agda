@@ -1,4 +1,4 @@
-module LR.CastPrecision where
+module proof.LR.CastPrecision where
 
 -- File Charter:
 --   * Term precision for the cast calculus, the relation on which the
@@ -6,7 +6,7 @@ module LR.CastPrecision where
 --     (notes/logrel-dgg.md; designed in notes/denotational-dgg.md,
 --     Section 7a).
 --   * Two contexts: left terms in Δ, right terms in Δ′, related by a
---     variable correspondence `Φ` (`LR.Precision`).  A left-only `Λ`
+--     variable correspondence `Φ` (`proof.LR.Precision`).  A left-only `Λ`
 --     relates its body to the right term itself, unshifted.
 --   * It covers the terms that elaboration produces: no conversions, no
 --     `blame`, no runtime seals.  Those occur only after reduction, and
@@ -15,7 +15,7 @@ module LR.CastPrecision where
 --   * Casts are related by a two-sided rule and a one-sided right rule.
 --     The two-sided rule does not relate the casts to each other: the
 --     premises are only that the casts are in eager normal form
---     (`LR.EagerCast`) and sit at related types.  The one-sided rule
+--     (`EagerCast`) and sit at related types.  The one-sided rule
 --     allows only `？(id ★ ↦ id ★)`, the one cast elaboration inserts on
 --     the right alone (`case-·★` of `proof.LR.Elaboration`).  The cast
 --     lemmas make them sound.
@@ -30,9 +30,9 @@ open import CastTerms
 open import Primitives
   using (Const; Prim; addℕ; and𝔹; κℕ; κ𝔹; constTy; primArgTy;
          primResultTy)
-open import LR.Precision
-open import LR.EagerCast
-open import proof.DGG.Elab using (dynamic-function-cast)
+open import proof.LR.Precision
+open import proof.LR.EagerCast using (Eager)
+open import Elaborate using (dynamic-function-cast)
 
 ------------------------------------------------------------------------
 -- Contexts

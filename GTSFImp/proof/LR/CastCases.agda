@@ -34,9 +34,9 @@ open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; $; _《_》; inj; blame)
 open import Reduction using (_—→_; β-id; tag-untag; blame-bot-intro)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.TypeSafety.Progress using (no-bot-value)
 open import proof.LR.Expression using (ℰ-stepL; ℰᵍ-blame)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;

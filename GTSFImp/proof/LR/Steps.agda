@@ -1,4 +1,4 @@
-module LR.Steps where
+module proof.LR.Steps where
 
 -- File Charter:
 --   * Counted reduction for the logical relation (notes/logrel-dgg.md,

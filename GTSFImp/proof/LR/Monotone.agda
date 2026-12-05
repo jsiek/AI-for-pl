@@ -42,10 +42,10 @@ open import Conversion using (Conv↓; seal; _↦↓_; `∀↓_; id↓; rename�
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
   $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
 open import proof.DGG.CenterRename using (_∘↪_)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps

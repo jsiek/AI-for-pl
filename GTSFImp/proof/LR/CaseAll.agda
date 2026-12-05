@@ -37,10 +37,10 @@ open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; all; fun; _⦂∀_[_];
   renameᵗᵐ; ⊢•)
 open import Reduction using (_—→_; β-∀)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; ≈ˡ-trans; leaf≈;
   ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡; ≈ᴵ-sym; ↑ᴵ-trans)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extPairI;
@@ -69,7 +69,7 @@ open import proof.LR.WorldProps using (⊒-trans)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.IdentityCast using (refl-rename; open-•; selfP-pair)
 open import proof.LR.IdentityCastR using (selfPairW)
-open import LR.Frame using (cast)
+open import proof.LR.Frame using (cast)
 
 ------------------------------------------------------------------------
 -- `∀⊑` to `∀⊑`

@@ -1,7 +1,7 @@
 module proof.LR.FrameProps where
 
 -- File Charter:
---   * Reduction under an evaluation frame (`LR.Frame`): a step of the
+--   * Reduction under an evaluation frame (`proof.LR.Frame`): a step of the
 --     plugged term carries the frame along the step's store embedding,
 --     and blame under a frame steps to blame.
 --   * The reduction rules carry a frame's parts with the store-change
@@ -29,8 +29,8 @@ open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
 open import proof.TermRename
 open import proof.LR.WorldProps using (renameTy-id; renameTy-∘; ∘↪-idʳ;
   ∘↪-assoc)
-open import LR.Steps
-open import LR.Frame
+open import proof.LR.Steps
+open import proof.LR.Frame
 
 private
   variable

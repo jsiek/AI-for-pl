@@ -6,7 +6,7 @@ module proof.LR.Replay where
 --     right store, so that the variables the right allocated since are
 --     reserved.  Release gives the later world back.
 --   * Prefixes are unique (`Prefix Θ Δ` has at most one element), so
---     growing embeddings (`Grows`, `LR.World`) are coherent with each
+--     growing embeddings (`Grows`, `proof.LR.World`) are coherent with each
 --     other (`coh-grows`).
 --   * `Steps` is functional in the run (`Steps-func`).  Replaying a run
 --     from a prefix with room for its allocations takes reserved
@@ -47,16 +47,16 @@ open import CastTerms using (Term; Value; renameᵗᵐ)
 open import TyStore using (TyStore)
 open import Reduction using (StoreChange; StoreChanges; keep; bind; [];
   _∷_; ↠-refl; applyStores)
-open import LR.Desc using (Tag; renameTag)
-open import LR.Steps using (_—→^_[_]_; none; embedᶜˢ)
+open import proof.LR.Desc using (Tag; renameTag)
+open import proof.LR.Steps using (_—→^_[_]_; none; embedᶜˢ)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.Reduction.Determinism using (value-run-stops;
   det-value-run; det-value-↠)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id)
-open import LR.Precision
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps using (𝒱-resp; transportI-id)
 open import proof.LR.Monotone using (𝒱-mono; GoodI; GoodI-↑;

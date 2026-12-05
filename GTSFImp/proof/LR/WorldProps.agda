@@ -7,7 +7,7 @@ module proof.LR.WorldProps where
 --     so world extension is reflexive and transitive.
 --   * Composition of embeddings is associative with the identity as
 --     unit; this holds on the nose because embeddings are canonical
---     (the left unit law, `∘↪-idˡ`, is in `LR.World`).
+--     (the left unit law, `∘↪-idˡ`, is in `proof.LR.World`).
 --   * The right run's steps (`Steps`) compose, a pure step keeps the
 --     prefix, and an ordinary world's run extends its scope.
 --   * Renaming keeps well-formed descriptors well formed, and right
@@ -32,9 +32,9 @@ open import TyStore using (TyStore)
 open import Reduction using (StoreChanges; keep; []; _∷_; applyStore;
   applyStores)
 open import proof.Reduction using (_++χ_)
-open import LR.Desc
-open import LR.Steps using (embedᶜˢ)
-open import LR.World
+open import proof.LR.Desc
+open import proof.LR.Steps using (embedᶜˢ)
+open import proof.LR.World
 
 ------------------------------------------------------------------------
 -- Embeddings

@@ -4,9 +4,13 @@ module proof.LR.Elaboration where
 --   * Elaboration preserves precision (notes/denotational-dgg.md,
 --     Section 7a): source term precision (`GradualTermImprecision`,
 --     unchanged) is taken to cast-calculus precision
---     (`LR.CastPrecision`) by eager elaboration (`LR.Elaborate`).
---   * Both sides are elaborated relationally (`ElabE`), so the theorem
---     holds whichever typing derivations the two programs come from.
+--     (`proof.LR.CastPrecision`) by eager elaboration (`Elaborate`).
+--   * Both sides are elaborated relationally (`ElabE`: `proof.DGG.Elab.Elab`
+--     with every inserted cast in eager normal form, and without the
+--     type store index, which never affects the produced term), so the
+--     theorem holds whichever typing derivations the two programs come
+--     from.  `compileᴱ` produces an `ElabE` (`compileᴱ-elab`), and an
+--     `ElabE` is an `Elab` (`toElab`).
 --   * The right program lives in a smaller context `Δ′`: the source
 --     right term is `Grenameᵐ (embedᶜ Φ) M″` for a term `M″` of `Δ′`, as
 --     in `proof.DGG.CompilePreservesImprecision2`.  Under a left-only
@@ -32,7 +36,8 @@ open import Types
 open import TyStore using (TyStore; store-empty; store-lift)
 open import TermCtx using (TermCtx; ⇑ᶜ)
 import TermCtx as T
-open import Consistency using (_↪ᵗ_; keep; skip; toRenameᵗ; Env∼; _⊢_∼_)
+open import Consistency using (_↪ᵗ_; keep; skip; toRenameᵗ; Env∼; _⊢_∼_;
+  _∼_; symᶜ)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 import GradualTerms as G
@@ -44,15 +49,125 @@ open import Primitives
   using (Const; Prim; addℕ; and𝔹; κℕ; κ𝔹; constTy; primArgTy;
          primResultTy)
 import CastTerms as C
+open C using ()
+  renaming (`_ to `ᵀ_; ƛ_ to ƛᵀ_; _·_ to _·ᵀ_; Λ_ to Λᵀ_;
+            _⦂∀_[_] to _⦂∀ᵀ_[_]; $ to $ᵀ;
+            _⊕[_]_ to _⊕ᵀ[_]_; _⟨_⟩ to _⟨ᵀ_⟩)
 open import proof.DGG.Elab
   using (elab-gradual-typing; typing-uniqueᴳ; lookup-uniqueᴳ;
-         rename-elab; Grenameᵐ; dynamic-function-cast)
+         rename-elab; Grenameᵐ; Elab; E-`; E-ƛ; E-·; E-·★; E-Λ; E-[];
+         E-$; E-⊕)
 open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-skip)
-open import LR.EagerCast using (Eager)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Elaborate
+open import EagerCast using (eager)
+open import proof.LR.EagerCast using (Eager; e-id; e-↦; e-？)
+  renaming (eager-eager to eager-normal)
+open import proof.LR.CastPrecision
+open import Elaborate
 open import proof.LR.Precision
+
+------------------------------------------------------------------------
+-- The relation
+------------------------------------------------------------------------
+
+data ElabE {Δ : TyCtx} (Γ : TermCtx Δ) :
+    GTerm Δ → C.Term Δ → Ty Δ → Set where
+  Eᴱ-` : ∀ {x A}
+    → Γ T.∋ x ⦂ A
+    → ElabE Γ (G.` x) (`ᵀ x) A
+
+  Eᴱ-ƛ : ∀ {M N A B}
+    → ElabE (A ∷ Γ) M N B
+    → ElabE Γ (G.ƛ A ⇒ M) (ƛᵀ N) (A ⇒ B)
+
+  Eᴱ-· : ∀ {L Lᶜ M Mᶜ A B D ℓ} {ν : Env∼ Δ}
+    → ElabE Γ L Lᶜ (A ⇒ B)
+    → ElabE Γ M Mᶜ D
+    → A ∼ D
+    → (c : ν ⊢ D ∼ A)
+    → Eager c
+    → ElabE Γ (L G.·[ ℓ ] M) (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ c ⟩)) B
+
+  Eᴱ-·★ : ∀ {L Lᶜ M Mᶜ A ℓ} {ν′ : Env∼ Δ}
+    → ElabE Γ L Lᶜ ★
+    → ElabE Γ M Mᶜ A
+    → A ∼ ★
+    → (d : ν′ ⊢ A ∼ ★)
+    → Eager d
+    → ElabE Γ (L G.·[ ℓ ] M)
+        ((Lᶜ ⟨ᵀ dynamic-function-cast ⟩) ·ᵀ (Mᶜ ⟨ᵀ d ⟩)) ★
+
+  Eᴱ-Λ : ∀ {M N A}
+    → (zero∈A : zero ∈ᵗ A)
+    → G.Value M
+    → C.Value N
+    → ElabE (⇑ᶜ Γ) M N A
+    → ElabE Γ (G.Λ M) (Λᵀ N) (`∀ A)
+
+  Eᴱ-[] : ∀ {M N B A C}
+    → ElabE Γ M N (`∀ B)
+    → B [ A ]ᵗ ≡ C
+    → ElabE Γ (M G.`[ A ]) (N ⦂∀ᵀ B [ A ]) C
+
+  Eᴱ-$ : ∀ κ
+    → ElabE Γ (G.$ κ) ($ᵀ κ) (constTy κ)
+
+  Eᴱ-⊕ : ∀ {L Lᶜ M Mᶜ A B ℓ} {ν ν′ : Env∼ Δ}
+    → (op : Prim)
+    → ElabE Γ L Lᶜ A
+    → A ∼ primArgTy op
+    → (c : ν ⊢ A ∼ primArgTy op)
+    → Eager c
+    → ElabE Γ M Mᶜ B
+    → B ∼ primArgTy op
+    → (d : ν′ ⊢ B ∼ primArgTy op)
+    → Eager d
+    → ElabE Γ (L G.⊕[ op at ℓ ] M)
+        ((Lᶜ ⟨ᵀ c ⟩) ⊕ᵀ[ op ] (Mᶜ ⟨ᵀ d ⟩)) (primResultTy op)
+
+toElab : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {M N A}
+  → ElabE Γ M N A → Elab Σ Γ M N A
+toElab (Eᴱ-` x∈) = E-` x∈
+toElab (Eᴱ-ƛ Mᴱ) = E-ƛ (toElab Mᴱ)
+toElab (Eᴱ-· Lᴱ Mᴱ A∼D c Ec) = E-· (toElab Lᴱ) (toElab Mᴱ) A∼D c
+toElab (Eᴱ-·★ Lᴱ Mᴱ A∼★ d Ed) =
+  E-·★ (toElab Lᴱ) (toElab Mᴱ) A∼★ dynamic-function-cast d
+toElab {Σ = Σ} (Eᴱ-Λ z vM vN Mᴱ) =
+  E-Λ z vM vN (toElab {Σ = store-lift Σ} Mᴱ)
+toElab (Eᴱ-[] Mᴱ eq) = E-[] (toElab Mᴱ) eq
+toElab (Eᴱ-$ κ) = E-$ κ
+toElab (Eᴱ-⊕ op Lᴱ A∼ c Ec Mᴱ B∼ d Ed) =
+  E-⊕ op (toElab Lᴱ) A∼ c (toElab Mᴱ) B∼ d
+
+------------------------------------------------------------------------
+-- The compiler's elaboration
+------------------------------------------------------------------------
+
+dynamic-function-cast-eager : ∀ {Δ} → Eager (dynamic-function-cast {Δ})
+dynamic-function-cast-eager = e-？ (e-↦ e-id e-id)
+
+compileᴱ-value : ∀ {Δ} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
+  → G.Value M → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A) → C.Value (compileᴱ M⊢)
+compileᴱ-value (G.ƛ A ⇒ N) (G.⊢ƛ M⊢) = C.ƛ compileᴱ M⊢
+compileᴱ-value (G.$ κ) (G.⊢$ .κ) = C.$ κ
+compileᴱ-value (G.Λ N) (G.⊢Λ vN M⊢) = C.Λ (compileᴱ-value vN M⊢)
+
+compileᴱ-elab : ∀ {Δ} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
+  → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A) → ElabE Γ M (compileᴱ M⊢) A
+compileᴱ-elab (G.⊢` x∈) = Eᴱ-` x∈
+compileᴱ-elab (G.⊢ƛ M⊢) = Eᴱ-ƛ (compileᴱ-elab M⊢)
+compileᴱ-elab (G.⊢· L⊢ M⊢ A∼D) =
+  Eᴱ-· (compileᴱ-elab L⊢) (compileᴱ-elab M⊢) A∼D
+    (eager (symᶜ A∼D)) (eager-normal (symᶜ A∼D))
+compileᴱ-elab (G.⊢·★ L⊢ M⊢ A∼★) =
+  Eᴱ-·★ (compileᴱ-elab L⊢) (compileᴱ-elab M⊢) A∼★
+    (eager A∼★) (eager-normal A∼★)
+compileᴱ-elab (G.⊢Λ {zero∈A = z} vM M⊢) =
+  Eᴱ-Λ z vM (compileᴱ-value vM M⊢) (compileᴱ-elab M⊢)
+compileᴱ-elab (G.⊢• M⊢) = Eᴱ-[] (compileᴱ-elab M⊢) refl
+compileᴱ-elab (G.⊢$ κ) = Eᴱ-$ κ
+compileᴱ-elab (G.⊢⊕ op L⊢ A∼arg M⊢ B∼arg) =
+  Eᴱ-⊕ op (compileᴱ-elab L⊢) A∼arg (eager A∼arg) (eager-normal A∼arg)
+    (compileᴱ-elab M⊢) B∼arg (eager B∼arg) (eager-normal B∼arg)
 
 ------------------------------------------------------------------------
 -- Typing of elaborations
@@ -437,7 +552,7 @@ mutual
     → View-ƛ (embedᶜ Φ) (rightCtx γ) A′ N′ N″ B″
     → Φ ∣ γ ⊢ C.ƛ Nᶜ ⊑ N″ ⦂ A ⇒ B ⊑ B″ ∶ back eqμ (I.⇒⊑⇒ pA pB) B″ eB
   case-ƛ eqμ r N⊑ eB Nᴱ (v-ƛ {A″ = A″} eA eN Nᴱ″) =
-    ƛ⊑ƛ (elab-prec eqμ (rel-∷ A″ (⇒-inj₁ eB) r) N⊑ eN (⇒-inj₂ eB) Nᴱ Nᴱ″)
+    ƛ⊑ƛ (elab-prec eqμ (rel-∷ A″ (ty-⇒-inj₁ eB) r) N⊑ eN (ty-⇒-inj₂ eB) Nᴱ Nᴱ″)
 
   case-· : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
@@ -456,10 +571,10 @@ mutual
       with left-align Lᴱ L⊑ | left-align Mᴱ M⊑
   case-· eqμ r {pA = pA} {pB = pB} L⊑ M⊑ {B″ = B″} eB Lᴱ Mᴱ c Ec
       (v-· {A″ = A″} eL eM₀ Lᴱ″ Mᴱ″ c″ Ec″) | refl | refl =
-    reindex (back-irrel eqμ pB B″ (⇒-inj₂ eBL) eB)
+    reindex (back-irrel eqμ pB B″ (ty-⇒-inj₂ eBL) eB)
       (·⊑· (elab-prec eqμ r L⊑ eL eBL Lᴱ Lᴱ″)
         (⟨⟩⊑⟨⟩ (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
-          c c″ Ec Ec″ (back eqμ pA A″ (⇒-inj₁ eBL))))
+          c c″ Ec Ec″ (back eqμ pA A″ (ty-⇒-inj₁ eBL))))
     where
     eBL = right-align r L⊑ eL Lᴱ″
   case-· eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec

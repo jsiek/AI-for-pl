@@ -41,11 +41,11 @@ import CastTerms as CT
 open import Conversion using (〖_,_↑_〗)
 open import Reduction using (_—→_; _—→[_]_; β-id; bind; tag-untag; [];
   _∷_)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (embedᶜˢ)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (embedᶜˢ)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.Consistency using (gen-safe; renameGenSafe;

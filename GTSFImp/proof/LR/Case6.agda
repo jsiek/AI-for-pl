@@ -66,11 +66,11 @@ open import CastTerms using (Term; Value; _⟨_⟩; ⟨_,_,_⟩; _⊢_⦂_; ⊢�
   renameᵗᵐ; ⇑ᵗᵐ; _⦂∀_[_]; _↓_)
 open import Data.List using (List; []; _∷_; map)
 open import Reduction using (StoreChanges; bind; []; _∷_; applyBody)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (_—→^_[_]_; embedᶜˢ)
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   typing-shiftᵗ-bind)
@@ -92,7 +92,7 @@ open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; to; from; ℰᵍ-map⁺; leafBelow-⇔; leafG-⇔;
   𝒱≻★-G)
 open import proof.LR.PrecisionSubst using (substᵖ)
-open import LR.Frame using (reveal)
+open import proof.LR.Frame using (reveal)
 open import Conversion using (〖_,_↑_〗; seal)
 open import proof.LR.SubstLemma using (substᵗ-∘)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; PreB; pre≡;

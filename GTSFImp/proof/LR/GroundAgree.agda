@@ -33,11 +33,11 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term)
-open import LR.Precision
-open import LR.Relation using (injOf; injFun; injAll)
-open import proof.ImprecisionConsistency using (rename-occurs;
-  unrename-occurs; ext-injective; fin-suc-injective; shift-occurs;
-  unshift-occurs)
+open import proof.LR.Precision
+open import proof.LR.Relation using (injOf; injFun; injAll)
+open import proof.ImprecisionConsistency using (shift-occurs; unshift-occurs)
+open import TypeRenaming
+  using (rename-occurs; unrename-occurs; ext-injective; fin-suc-injective)
 open import proof.LR.ConvBase using (↔-only-⊥)
 
 private

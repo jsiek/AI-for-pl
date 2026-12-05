@@ -48,10 +48,10 @@ open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; all; _⦂∀_[_];
   renameᵗᵐ; ⊢•; ⊢⟨⟩; Inert; inj; ƛ_; Λ_; $; _↑_; _↓_)
 open import Reduction using (_—→_; β-∀)
-open import LR.Precision
-open import LR.Desc
-open import LR.World
-open import LR.Relation
+open import proof.LR.Precision
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; ≈ˡ-trans; leaf≈;
   ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡; ≈ᴵ-sym; ↑ᴵ-trans; leafRel-resp;
   transportLeaf-resp)
@@ -91,10 +91,10 @@ open import proof.LR.Positions using (_at_∈_; ★Along; at★; at→∈; ∈�
 open import proof.LR.GroundAgree using (only★; Shape; sb; sv; sf; sa; sn;
   shapeOf; down; shape-in; down≡sf; down≡sa; nv-sv; deadShape; shape-cast;
   injOf-sf; injOf-sa)
-open import proof.LR.SwapRename using (∈→≢★)
+open import TypeRenaming using (∈→≢★)
 open import proof.LR.SubstLemma using (_⇔_; ⇔-id; to; from; 𝒱-XY;
   𝒱-X★; allDeadStar-★)
-open import LR.Frame using (cast)
+open import proof.LR.Frame using (cast)
 
 ------------------------------------------------------------------------
 -- The impossible shapes

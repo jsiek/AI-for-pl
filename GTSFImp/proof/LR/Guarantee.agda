@@ -16,11 +16,13 @@ module proof.LR.Guarantee where
 --       - the right blames: `ℰ ≻` forces the left to blame;
 --       - the left reaches a term N in k steps: `ℰ ≺ (suc k)` says N is
 --         `blame`, steps, or the right converges.
---   * The statement (`LRGuarantee`) has the shape of
---     `proof.DGG.DynamicGradualGuaranteeDef.GradualDGG`, with the
---     programs compiled by `compileᴱ` from any typing derivations, and
---     "related" meaning: at every stage n, in a world over the two final
---     stores, related by `𝒱` in both directions' sense.
+--   * Adequacy gives final values related at every stage n, in a world
+--     over the two final stores, by `𝒱` in both directions' sense
+--     (`part1`, `part3`).  The statement (`dgg`, the proof of
+--     `GradualGuarantee.dynamic-gradual-guarantee`) observes only
+--     constants (`obs1`, `obs3`): at a base type, `𝒱` at stage 0 relates
+--     a constant to itself (`ι⊑ι`) or to its injection (`ι⊑★`, `≺`),
+--     and only `ι⊑ι` relates into a base type (`⊑-base`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([])
@@ -39,28 +41,28 @@ open import Relation.Nullary using (¬_)
 
 open import Types
 open import TyStore using (TyStore; store-empty)
-open import Consistency using (empty)
+open import Consistency using (empty; Env∼; _⊢_∼_; id; _↦_; ∀ᶜ_; _!;
+  ？_; inst_; gen_; bot-elim; bot-intro)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
 open import CastTerms using (Term; Value; blame; renameᵗᵐ; `_)
 import CastTerms as CT
 open import Reduction using (StoreChange; StoreChanges; _—→[_]_;
-  _—↠[_]_; ↠-refl; ↠-step; applyStores)
+  _—↠[_]_; ↠-refl; ↠-step; applyStores; Divergesᶜ; DivergeOrBlameᶜ;
+  ConstOrInj; same-const; injected-const)
 open import proof.Reduction.Determinism using (det; det-value-run;
   det-value-↠; value-run-stops; blame-no-step; notValue-blame)
 open import proof.TermRename using (renameᵗᵐ-id)
-open import proof.DGG.DynamicGradualGuaranteeDef using (Convergesᶜ;
-  Divergesᶜ; DivergeOrBlameᶜ)
-open import LR.Precision
-open import LR.CastPrecision
-open import LR.Desc using (Tag)
-open import LR.World
-open import LR.Relation
-open import LR.Steps using (_—→^_[_]_; none; more; steps→↠)
-open import LR.Semantic
-open import LR.Elaborate using (compileᴱ)
-open import LR.Meta using (elaboration-preserves-precision)
+open import proof.LR.Precision
+open import proof.LR.CastPrecision
+open import proof.LR.Desc using (Tag)
+open import proof.LR.World
+open import proof.LR.Relation
+open import proof.LR.Steps using (_—→^_[_]_; none; more; steps→↠)
+open import proof.LR.Semantic
+open import Elaborate using (compileᴱ)
+open import proof.LR.Meta using (elaboration-preserves-precision)
 open import proof.LR.Monotone using (GoodI; 𝒱-down; 𝒱≤-cast)
 open import proof.LR.Expression using (stepExt)
 open import proof.LR.CompatSubst using (subst-id)
@@ -173,6 +175,70 @@ longer : ∀ k n → k + suc n ≤ k → ⊥
 longer k n le with +-cancelˡ-≤ k (suc n) zero
   (subst (k + suc n ≤_) (sym (+-identityʳ k)) le)
 longer k n le | ()
+
+------------------------------------------------------------------------
+-- Observing constants
+------------------------------------------------------------------------
+
+-- a precision into a base type is the base type's own
+⊑-base : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty Δ} {ι}
+  → Φ ⊢ A ⊑ ‵ ι → A ≡ ‵ ι
+⊑-base ι⊑ι = refl
+⊑-base (∀⊑ Anv z p) = ⊥-elim (base-occ (subst (_ ∈ᵗ_) (⊑-base p) z))
+  where
+  base-occ : ∀ {Δ} {X : TyVar Δ} {ι} → X ∈ᵗ ‵ ι → ⊥
+  base-occ ()
+
+∀≢base : ∀ {Δ} {A : Ty (suc Δ)} {ι} → `∀ A ≡ ‵ ι → ⊥
+∀≢base ()
+
+-- an injection at a base type, applied to a constant
+injBase : ∀ {Θ} {μ : Env∼ Θ} {A B : Ty Θ} {ι κ} (c : μ ⊢ A ∼ B)
+  → IsInjBase ι c → ConstOrInj ι κ (CT.$ κ CT.⟨ c ⟩)
+injBase (id a) ()
+injBase (c ↦ d) ()
+injBase (∀ᶜ c) ()
+injBase (_! ⦃ Gᵍ = ＇ X ⦄ c) ()
+injBase (_! ⦃ Gᵍ = ‵ ι′ ⦄ c) refl = injected-const
+injBase (_! ⦃ Gᵍ = ★⇒★ ⦄ c) ()
+injBase (_! ⦃ Gᵍ = ∀★ ⦄ c) ()
+injBase (？ c) ()
+injBase ((inst c) B≢★) ()
+injBase ((gen c) A≢★) ()
+injBase bot-elim ()
+injBase bot-intro ()
+
+-- a constant against its injection, read off two values
+fromBaseInj : ∀ {ΘL ΘR ι} {V : Term ΘL} {V′ : Term ΘR}
+  → Value V → Value V′ → baseInj ι V V′
+  → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
+fromBaseInj (CT.ƛ N) v′ ()
+fromBaseInj (CT.Λ v) v′ ()
+fromBaseInj (v CT.《 i 》) v′ ()
+fromBaseInj (v CT.↑ r) v′ ()
+fromBaseInj (v CT.↓ r) v′ ()
+fromBaseInj (CT.$ κ) (CT.ƛ N) ()
+fromBaseInj (CT.$ κ) (CT.Λ v) ()
+fromBaseInj (CT.$ κ) (CT.$ k) ()
+fromBaseInj (CT.$ κ) (CT._《_》 {c = c} v i) (inj , refl) =
+  κ , refl , injBase c inj
+fromBaseInj (CT.$ κ) (v CT.↑ r) ()
+fromBaseInj (CT.$ κ) (v CT.↓ r) ()
+
+-- `≺` from a base type: a constant against itself or its injection
+obsBase≺ : ∀ {ι B} (q : [] ⊢ ‵ ι ⊑ B) {n w δ} {V : Term (ΔL w)}
+    {V′ : Term (storeR w)}
+  → Value V → Value V′ → 𝒱 ≺ n q w δ V V′
+  → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
+obsBase≺ ι⊑ι v v′ (κ , refl , refl) = κ , refl , same-const
+obsBase≺ ι⊑★ v v′ r = fromBaseInj v v′ r
+
+-- `≻` into a base type: the same constant
+obsBase≻ : ∀ {ι A} (q : [] ⊢ A ⊑ ‵ ι) {n w δ} {V : Term (ΔL w)}
+    {V′ : Term (storeR w)}
+  → 𝒱 ≻ n q w δ V V′ → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
+obsBase≻ ι⊑ι r = r
+obsBase≻ q@(∀⊑ Anv z p) r = ⊥-elim (∀≢base (⊑-base q))
 
 ------------------------------------------------------------------------
 -- Adequacy
@@ -291,6 +357,34 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
       rel : ∀ n → RelAt ≻ n χs′ V V′
       rel n = same n (leftOf rc v n)
 
+  -- part 1, observed at a base type
+  obs1 : ∀ {Δᴸ} (V : Term Δᴸ) (χs : StoreChanges zero Δᴸ)
+    → L —↠[ χs ] V → Value V
+    → ∃[ Δᴿ ] Σ[ χs′ ∈ StoreChanges zero Δᴿ ] ∃[ V′ ]
+        ((R —↠[ χs′ ] V′) × Value V′
+         × (∀ {ι} → A ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)))
+  obs1 V χs r v with part1 V χs r v
+  obs1 V χs r v | Δᴿ , χs′ , V′ , r′ , v′ , rel =
+    Δᴿ , χs′ , V′ , r′ , v′ , at
+    where
+    at : ∀ {ι} → A ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
+    at refl = obsBase≺ q v v′ (proj₂ (proj₂ (proj₂ (proj₂ (rel 0)))))
+
+  -- part 3, observed at a base type
+  obs3 : ∀ {Δᴿ} (V′ : Term Δᴿ) (χs′ : StoreChanges zero Δᴿ)
+    → R —↠[ χs′ ] V′ → Value V′
+    → (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] ∃[ V ]
+        ((L —↠[ χs ] V) × Value V
+         × (∀ {ι} → B ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ))))
+      ⊎ (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] (L —↠[ χs ] blame))
+  obs3 V′ χs′ r v with part3 V′ χs′ r v
+  obs3 V′ χs′ r v | inj₂ b = inj₂ b
+  obs3 V′ χs′ r v | inj₁ (Δᴸ , χs , V , l , vl , rel) =
+    inj₁ (Δᴸ , χs , V , l , vl , at)
+    where
+    at : ∀ {ι} → B ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
+    at refl = obsBase≻ q (proj₂ (proj₂ (proj₂ (proj₂ (rel 0)))))
+
   -- part 2: the left diverges, so does the right
   part2 : Divergesᶜ L → Divergesᶜ R
   part2 divL (Δ′ , N , χs , r , inj₁ v) with part3 N χs r v
@@ -335,20 +429,28 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
 -- The guarantee
 ------------------------------------------------------------------------
 
--- adequacy: related closed cast terms satisfy the guarantee
-adequacy : ∀ {A B} {q : [] ⊢ A ⊑ B} {L R}
-  → [] ∣ [] ⊢ L ⊑ R ⦂ A ⊑ B ∶ q → Guarantee q L R
-adequacy L⊑ =
-  part1 E , part2 E , part3 E , part4 E
-  where
-  E = closedℰ L⊑
-
 -- the dynamic gradual guarantee: closed programs related by source
 -- precision, compiled from any typing derivations
 dgg : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     {p : μ I.⊢ A ⊑ B}
   → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p
   → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (M′⊢ : zero ∣ [] ⊢ M′ ⦂ B)
-  → Σ[ q ∈ [] ⊢ A ⊑ B ] Guarantee q (compileᴱ M⊢) (compileᴱ M′⊢)
+  → (∀ {Δᴸ} (V : Term Δᴸ) (χs : StoreChanges zero Δᴸ)
+     → compileᴱ M⊢ —↠[ χs ] V → Value V
+     → ∃[ Δᴿ ] Σ[ χs′ ∈ StoreChanges zero Δᴿ ] ∃[ V′ ]
+         ((compileᴱ M′⊢ —↠[ χs′ ] V′) × Value V′
+          × (∀ {ι} → A ≡ ‵ ι
+             → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′))))
+  × (Divergesᶜ (compileᴱ M⊢) → Divergesᶜ (compileᴱ M′⊢))
+  × (∀ {Δᴿ} (V′ : Term Δᴿ) (χs′ : StoreChanges zero Δᴿ)
+     → compileᴱ M′⊢ —↠[ χs′ ] V′ → Value V′
+     → (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] ∃[ V ]
+          ((compileᴱ M⊢ —↠[ χs ] V) × Value V
+           × (∀ {ι} → B ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ))))
+       ⊎ (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ]
+            (compileᴱ M⊢ —↠[ χs ] blame)))
+  × (Divergesᶜ (compileᴱ M′⊢) → DivergeOrBlameᶜ (compileᴱ M⊢))
 dgg M⊑ M⊢ M′⊢ with elaboration-preserves-precision M⊑ M⊢ M′⊢
-dgg M⊑ M⊢ M′⊢ | q , L⊑ = q , adequacy L⊑
+dgg M⊑ M⊢ M′⊢ | q , L⊑ = obs1 E , part2 E , obs3 E , part4 E
+  where
+  E = closedℰ L⊑

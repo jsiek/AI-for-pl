@@ -6,7 +6,7 @@ module proof.LR.CastLemma where
 --     related expressions.  It includes the world-change cases, where a
 --     side allocates store variables (Section 7, "The cast lemma's
 --     world-change cases").
---   * Casts are over the type context Δ (`LR.CastPrecision`); they are
+--   * Casts are over the type context Δ (`proof.LR.CastPrecision`); they are
 --     read at the world through the interpretation (`CastHyp`):
 --       - left: `subst∼` with a `SubstEnv∼` for the cast's modes at δl;
 --       - right: `subst∼` with a `SubstEnv∼` at a store substitution σR,
@@ -96,14 +96,14 @@ open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗ�
 open import Reduction using (StoreChanges; []; _∷_; bind; applyBody; _—→_;
   _—→[_]_;
   applyStores; β-∀; β-inst; β-id; ↠-refl; ↠-step; StoreChange)
-open import LR.Precision
+open import proof.LR.Precision
 open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; substᵖ)
-open import LR.EagerCast using (Eager)
-open import LR.Desc
-open import LR.World
-open import LR.Steps using (_—→^_[_]_; Runs; none; more; steps→↠;
+open import proof.LR.EagerCast using (Eager)
+open import proof.LR.Desc
+open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_; Runs; none; more; steps→↠;
   embedᶜˢ)
-open import LR.Relation
+open import proof.LR.Relation
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.Reduction.Determinism using (det)
@@ -123,7 +123,7 @@ open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI; 𝒱≤-c
   onlyLeafS-good; G≤→G; G→G≤; peelSL-map; peelS-map; 𝒱-down)
 open import proof.LR.Expression using (runs-prefix; stepExt; ℰ-value;
   ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-bind₂ᵀ)
-open import LR.Frame using (cast)
+open import proof.LR.Frame using (cast)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; ℰL; PreB;
   leafBelow-bound;

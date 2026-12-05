@@ -10,11 +10,11 @@ module ParamRelation (res : Resizing) where
 --     relation `𝒱 k w ρ A V V′` and the expression relation
 --     `ℰ k w ρ A M M′`, both `Prop`-valued, at stage k, in world w
 --     (`ParamWorld`), under an interpretation ρ of the type variables.
---   * An interpretation reads a variable as a name pair of the world
---     (`name`: values are seals, related through the pair's relation)
---     or semantically (`sem T T′ R`: values related by R up to inert
+--   * An interpretation reads a variable semantically (`sem T T′ R`:
+--     values related by R up to inert
 --     identity wrappers, reflexive casts and seal-free conversions,
---     `Close`, Section 2 of the note).
+--     `Close`, Section 2 of the note).  A name pair of the world is
+--     the entry `sem (＇α) (＇α′) (SealedS ℓ ℓ′)`.
 --   * The `∀` clause quantifies over arbitrary Kripke relations; the
 --     quantifications over worlds and relations are in `Prop₁` and are
 --     brought back to `Prop` by the resizing hypothesis `res`.
@@ -64,7 +64,6 @@ Kripke R = ∀ k {m n m′ n′} {w : World k m n} {w′ : World k m′ n′}
       (wkTm (leL e) V) (wkTm (leR e) V′)
 
 data Entry (m n : TyCtx) : Set₁ where
-  name : Fin m → Fin n → Entry m n
   sem : Ty m → Ty n → (R : SemRel) → Kripke R → Entry m n
 
 -- a vector, not a function, so that pointwise equal interpretations
@@ -81,11 +80,9 @@ _,ᴵ_ : Interp Δ m n → Entry m n → Interp (suc Δ) m n
 ρ ,ᴵ E = E ∷ ρ
 
 entryL : Entry m n → Ty m
-entryL (name α α′) = ＇ α
 entryL (sem T T′ R k) = T
 
 entryR : Entry m n → Ty n
-entryR (name α α′) = ＇ α′
 entryR (sem T T′ R k) = T′
 
 -- the left and right types of the variables
@@ -96,7 +93,6 @@ entryR (sem T T′ R k) = T′
 σR ρ X = entryR (lookup ρ X)
 
 wkEntry : m ≼ m′ → n ≼ n′ → Entry m n → Entry m′ n′
-wkEntry p q (name α α′) = name (wkFin p α) (wkFin q α′)
 wkEntry p q (sem T T′ R k) = sem (wkTy p T) (wkTy q T′) R k
 
 wkᴵ : m ≼ m′ → n ≼ n′ → Interp Δ m n → Interp Δ m′ n′
@@ -211,6 +207,16 @@ Sealed {k = k} w α α′ V V′ = resize
     ∧ ∃ₚ[ s ∈ SealAt α V ] ∃ₚ[ s′ ∈ SealAt α′ V′ ]
         it (proj₂ r) ⌊ w ⌋ (T s) (T s′) (U s) (U s′)))
 
+-- a name pair, as a semantic relation: values at the types ＇α, ＇α′
+-- sealed at the names whose levels are ℓ, ℓ′, payloads related by the
+-- world's pair; levels make it independent of the stores' sizes
+SealedS : ℕ → ℕ → SemRel
+SealedS ℓ ℓ′ zero w T T′ V V′ = ⊤ₚ
+SealedS ℓ ℓ′ (suc k) {m} {n} w T T′ V V′ =
+  ∃ₚ[ α ∈ Fin m ] ∃ₚ[ α′ ∈ Fin n ]
+    (lvl m α ≐ ℓ ∧ lvl n α′ ≐ ℓ′ ∧ T ≐ ＇ α ∧ T′ ≐ ＇ α′
+     ∧ Sealed w α α′ V V′)
+
 -- the world after one left step
 stepW : ∀ {k} → StoreChange m m₁ → World k m n → World k m₁ n
 stepW keep w = w
@@ -253,7 +259,6 @@ mutual
   -- a variable at stage k + 1
   var : (k : ℕ) → World (suc k) m n → Entry m n
     → Term m → Term n → Prop
-  var k w (name α α′) V V′ = Sealed w α α′ V V′
   var k w (sem T T′ R _) V V′ = Close T T′ (R (suc k) w T T′) V V′
 
   -- the payloads of two injections into ★ at stage k + 1

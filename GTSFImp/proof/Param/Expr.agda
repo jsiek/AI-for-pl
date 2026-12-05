@@ -76,7 +76,6 @@ wkFin-refl : (α : TyVar m) → wkFin ≼-refl α ≡ α
 wkFin-refl α = toRename-id-eq α
 
 wkEntry-refl : (E : Entry m n) → wkEntry ≼-refl ≼-refl E ≡ E
-wkEntry-refl (name α α′) = cong₂ name (wkFin-refl α) (wkFin-refl α′)
 wkEntry-refl (sem T T′ R κ) =
   cong₂ (λ X Y → sem X Y R κ) (wkTy-refl T) (wkTy-refl T′)
 

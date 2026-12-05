@@ -54,8 +54,20 @@ private
 ------------------------------------------------------------------------
 
 -- the type variables of a term, as name pairs
+nameE : Fin m → Fin n → Entry m n
+nameE {m} {n} α α′ =
+  sem (＇ α) (＇ α′) (SealedS (lvl m α) (lvl n α′))
+    (SealedS-kripke (lvl m α) (lvl n α′))
+
+nameE-wk : (p : m ≼ m′) (q : n ≼ n′) (α : Fin m) (α′ : Fin n)
+  → wkEntry p q (nameE α α′) ≡ nameE (wkFin p α) (wkFin q α′)
+nameE-wk p q α α′ =
+  cong₂ (λ a b → sem (＇ wkFin p α) (＇ wkFin q α′) (SealedS a b)
+                   (SealedS-kripke a b))
+    (sym (lvl-wk p α)) (sym (lvl-wk q α′))
+
 ρᴺ : Δ ↪ᵗ m → Δ ↪ᵗ n → Interp Δ m n
-ρᴺ ηL ηR = tabulate (λ X → name (toRenameᵗ ηL X) (toRenameᵗ ηR X))
+ρᴺ ηL ηR = tabulate (λ X → nameE (toRenameᵗ ηL X) (toRenameᵗ ηR X))
 
 map-tab : ∀ {Δ} {A B : Set₁} (f : A → B) (g : Fin Δ → A)
   → map f (tabulate g) ≡ tabulate (λ X → f (g X))
@@ -69,8 +81,9 @@ map-tab {suc Δ} f g =
 ρᴺ-↑ e ηL ηR =
   trans (map-tab (wkEntry (leL e) (leR e)) _)
     (tabulate-cong (λ X →
-      cong₂ name (sym (toRenameᵗ-∘ (emb (leL e)) ηL X))
-        (sym (toRenameᵗ-∘ (emb (leR e)) ηR X))))
+      trans (nameE-wk (leL e) (leR e) (toRenameᵗ ηL X) (toRenameᵗ ηR X))
+        (cong₂ nameE (sym (toRenameᵗ-∘ (emb (leL e)) ηL X))
+          (sym (toRenameᵗ-∘ (emb (leR e)) ηR X)))))
 
 -- related closing substitutions
 𝒢 : (k : ℕ) → World k m n → Interp Δ m n → TermCtx Δ

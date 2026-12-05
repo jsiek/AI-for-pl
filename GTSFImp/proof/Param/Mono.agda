@@ -65,8 +65,6 @@ wkEntry-trans : (p : x₁ ≼ x₂) (q : x₂ ≼ x₃) (p′ : y₁ ≼ y₂) (
   (E : Entry x₁ y₁)
   → wkEntry q q′ (wkEntry p p′ E)
     ≡ wkEntry (≼-trans p q) (≼-trans p′ q′) E
-wkEntry-trans p q p′ q′ (name α α′) =
-  cong₂ name (wkFin-trans p q α) (wkFin-trans p′ q′ α′)
 wkEntry-trans p q p′ q′ (sem T T′ R κ) =
   cong₂ (λ X Y → sem X Y R κ) (wkTy-trans p q T) (wkTy-trans p′ q′ T′)
 
@@ -217,7 +215,6 @@ var-wk : ∀ {w : World (suc k) m n} {w′ : World (suc k) m′ n′}
   (e : w′ ⊒ w) (E : Entry m n) {V V′}
   → var k w E V V′
   → var k w′ (wkEntry (leL e) (leR e) E) (wkTm (leL e) V) (wkTm (leR e) V′)
-var-wk e (name α α′) h = Sealed-wk e h
 var-wk e (sem T T′ R κ) h = Close-wk e κ h
 
 ------------------------------------------------------------------------
@@ -334,3 +331,35 @@ mutual
 𝒱-down ★ (h₀ , h) = h₀
 𝒱-down (A ⇒ B) (h₀ , h) = h₀
 𝒱-down (`∀ B) (h₀ , h) = h₀
+
+------------------------------------------------------------------------
+-- Name pairs as semantic relations
+------------------------------------------------------------------------
+
+≡-≐ : ∀ {ℓ} {A : Set ℓ} {x y z : A} → x ≡ y → y ≐ z → x ≐ z
+≡-≐ refl refl = refl
+
+SealedS-kripke : ∀ ℓ ℓ′ → Kripke (SealedS ℓ ℓ′)
+SealedS-kripke ℓ ℓ′ zero e h = tt
+SealedS-kripke ℓ ℓ′ (suc k) e
+    (α , (α′ , (l , (l′ , (refl , (refl , s)))))) =
+  wkFin (leL e) α , (wkFin (leR e) α′ ,
+    (≡-≐ (lvl-wk (leL e) α) l , (≡-≐ (lvl-wk (leR e) α′) l′ ,
+      (refl , (refl , Sealed-wk e s)))))
+
+-- the closure adds nothing at a type variable
+Close-var : ∀ {α : Fin m} {α′ : Fin n} {P V V′}
+  → Close (＇ α) (＇ α′) P V V′ → P V V′
+Close-var (base h) = h
+Close-var (wrapL (id-↦ () rc rd) h)
+Close-var (wrapL (id-∀ () rc) h)
+Close-var (wrapL (id-↦↑ () c d) h)
+Close-var (wrapL (id-∀↑ () c) h)
+Close-var (wrapL (id-↦↓ () c d) h)
+Close-var (wrapL (id-∀↓ () c) h)
+Close-var (wrapR (id-↦ () rc rd) h)
+Close-var (wrapR (id-∀ () rc) h)
+Close-var (wrapR (id-↦↑ () c d) h)
+Close-var (wrapR (id-∀↑ () c) h)
+Close-var (wrapR (id-↦↓ () c d) h)
+Close-var (wrapR (id-∀↓ () c) h)

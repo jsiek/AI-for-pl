@@ -518,6 +518,9 @@ only strengthens the clauses.
 | `proof/LR/CompatCast.agda` | compatibility: `⟨⟩⊑⟨⟩` (the cast lemma's hypotheses at `FundI`, `hypF`, base cases `varFund`), `⊑⟨⟩` |
 | `proof/LR/CompatLam.agda` | compatibility: `Λ⊑Λ` (`LamPair` at the bound variable's store entry) |
 | `proof/LR/CompatTyApp.agda` | compatibility: `•⊑•` (`𝒱-tyapp`), `•⊑` (`𝒱-tyappO`, `Gᵇ-subst` into `★` in `≻`) |
+| `proof/LR/CompatLamOnly.agda` | compatibility: `Λ⊑` (the core, the right's run, its replay at each clause; into `★`: `injSame`, slack 1 and `lowG`) |
+| `proof/LR/Fundamental.agda` | the fundamental lemma: `fundamental`, term precision implies the semantic judgment |
+| `proof/LR/LamOnlyProbe.agda` | probe: `Λ⊑` against a right that steps; a compiled pair reaching `Λ⊑` |
 
 **Renaming terms: how it is done.**
 * Mode environments are vectors, `Env∼ Δ = Vec Var∼ Δ`, read with
@@ -3311,8 +3314,11 @@ done).
   needed.
 
 **Compatibility lemmas** (step 4 of the plan; `LR/Semantic.agda`,
-`proof/LR/Compat*.agda`, all in `All.agda`).  Ten of the eleven rules
-of `LR.CastPrecision` are done; `Λ⊑` is open.
+`proof/LR/Compat*.agda`, all in `All.agda`).  All eleven rules of
+`LR.CastPrecision` are done, and so is the fundamental lemma's fold
+(`proof/LR/Fundamental.agda`, `fundamental`: term precision implies
+the semantic judgment, by induction on the derivation).  The guarantee
+(step 5) is next.
 
 * **The semantic judgment** (`LR/Semantic.agda`), Section 6.8's
   statement made exact:
@@ -3381,30 +3387,45 @@ of `LR.CastPrecision` are done; `Λ⊑` is open.
     reads the guarded clause, through `Gᵇ-subst` (the right takes no
     step there, so the value is read at the clause's own stage, where
     `𝒱-tyappO` does not apply but `Gᵇ` reads one stage down).
-* **Open: `Λ⊑`.**  The right term need not be a value.  Example
-  (Φ = [], X left-only):
+* **`Λ⊑`** (`proof/LR/CompatLamOnly.agda`, `compat-Λ⊑`).  The right
+  term need not be a value.  Example (Φ = [], X left-only;
+  `proof/LR/LamOnlyProbe.agda`, `prec₁`, `sem₁`):
 
       left   Λ X. (ƛ x. x) ⟨ id X ↦ X! ⟩
       right  ((ƛ y. y) ⟨ (id ★ ↦ id ★)! ⟩) ⟨ ？(id ★ ↦ id ★) ⟩
 
   related at `∀X. X → ★ ⊑ ★ → ★` by `Λ⊑` over `⊑⟨⟩` over `⟨⟩⊑⟨⟩`
-  over `ƛ⊑ƛ`.  The right takes `tag-untag` to `ƛ y. y`.  `ℰ` at
-  `∀⊑` then needs the clause at every future of the right's arrival,
-  against `ƛ y. y`; the premise relates the instantiated body only
-  against the unreduced right term, from a world where the left has
-  allocated X.  So each clause needs the right's run replayed at that
-  world (`ℰ-replay≺ᵛ`, `ℰ-replay≻ᵛ`, as case 6 does), and in `≺` the
-  right's termination, which the premise gives (the left body is a
-  value, so `ℰ ≺ 1` forces the right to a value).  `ConvLambda.LamOnly`
-  is the reveal for that clause.  No definition change is needed; this
-  is work, not a counterexample.
-  * Template: `caseGenInstO` of `proof/LR/CaseGen.agda` (a left value
-    into `∀⊑` against a right that runs): `ℰ-runR`, then at each
-    clause `replay0` around a core at the replay world (`MainGB`'s
-    `Clause.out`: the left's allocation, `LamOnly`, the premise at the
-    bodies).  Here the core's premise is the judgment of the body, at
-    `FundI-only` with the entry `seals β Xs Ys c₀` as β's leaf and tag.
-  * Not covered by the template: B = `★`.  In `≺` the clause needs
-    `injOf p U` too (it follows from `𝒱` at p); in `≻` the arrival is
-    read by `G`, the guarded clause with slack 1 (`Cl→allOnlyG`), whose
-    replayed leaf needs a `lowStg` for `leafLe 1`.
+  over `ƛ⊑ƛ`; the right takes `tag-untag` to `ƛ y. y`
+  (`right₁-step`).  The proof follows `caseGenInstO`
+  (`proof/LR/CaseGen.agda`):
+  * The core (`Main.Core.out`): at a future and a descriptor
+    `sdesc Xs Ys c₀`, the left takes `β-Λ` (`allocL`), allocating β
+    with tag `(nothing , seals β Xs Ys c₀)`; `LamOnly` reveals β; inside,
+    the premise's judgment at the body, β's leaf its store entry
+    (`FundI-only`), the substitutions moved by `𝒱-ren` at `wk-onlyᴿ`,
+    against the right term unchanged.
+  * The right's run, from the core at the reflexive extension: there
+    the left body is a value, so in `≺` `ℰ ≺ 1` forces the right to a
+    value U (`extract≺`: the left neither runs a step nor blames); in
+    `≻` the right runs out (the goal's first disjunct), or arrives
+    (`extract≻`).  No typing of the right is needed for termination.
+  * The clauses at the arrival (`ℰ-runR`, `Main.AtArr`): at each
+    clause the run is replayed at the replay world, where the right is
+    its original term and the core applies (`replay0`).
+  * Into `★`.  In `≺` the clause also needs `injOf p U`: the core's
+    arrival relates the body to U at p, and `injSame` reads the ground.
+    In `≻` the arrival at a positive stage m is read by `G`: the
+    injection the same way (the core's arrival stage is at least m,
+    `posArr`), and the guarded clause from the clause with slack 1
+    (`Cl→allOnlyG`, `revL₁`), whose replayed leaf, bounded at
+    `(K + n′) ∸ 1`, is read back at `n′ ∸ 1` by `lowG`: `Gᵇ-subst` at
+    the identity with `SubI-lower`, at stages up to n′ (the body `Gᵇ`
+    reads its leaf one stage down, so the bound n′ ∸ 1 suffices at
+    stage n′).  At stage 0, `G 0` is `⊤`.
+  * No definition or statement changed; no counterexample.
+* **Compiled program pair** (`LamOnlyProbe`, example 2): the source
+  programs `Λ X. λx:X. x` and `λx:★. x`, related by `Λ⊑ᴳ`, compile to
+  `Λ (ƛ x)` and `ƛ y`; `elaboration-preserves-precision` relates them,
+  every derivation between a `Λ` and a `ƛ` is `Λ⊑` (`Λ⊑-inv`,
+  `reaches₂`), and `fundamental` gives the semantic judgment
+  (`sem₂`).

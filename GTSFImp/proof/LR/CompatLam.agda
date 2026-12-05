@@ -3,8 +3,7 @@ module proof.LR.CompatLam where
 -- File Charter:
 --   * The compatibility lemma for the rule `Λ⊑Λ` of `LR.CastPrecision`
 --     (notes/logrel-dgg.md, Section 7, "Compatibility lemmas").  The
---     left-only `Λ⊑` is open there: its right term need not be a value,
---     so each clause needs the right's run replayed.
+--     left-only `Λ⊑` is in `proof.LR.CompatLamOnly`.
 --   * `Λ⊑Λ`: a clause of `∀⊑∀` at a sealed descriptor `sdesc Xs Ys c₀`
 --     and types T (left), T₀ (right).  Both sides take `β-Λ`
 --     (`anti₁₁`), allocating β := T and β′ := T₀; the body is related by

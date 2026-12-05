@@ -212,22 +212,24 @@ and two terms, and returns a `Prop`; it does not depend on the stores'
 sizes when it was created, so transporting an interpretation along a
 world extension only renames its types.
 
-**Worlds** record the allocation history, so that names never need to
-be renamed by hand:
+**Worlds** are the two store sizes and a list of pairs of names, each
+pair with a relation.  A pair names its variables by *level* (position
+from the oldest name), which allocation never changes, so an
+allocation on either side leaves the pairs alone:
 
 ```text
-World k : TyCtx → TyCtx → Set₁       (sizes of the left and right stores)
-  empty : World k 0 0
-  left  : World k m n → World k (suc m) n          a left allocation
-  right : World k m n → World k m (suc n)          a right allocation
-  pair  : World k m n → Fin m → Fin n → Rel k → World k m n
-                          link two unpaired names with a relation
+World k m n = { pairs : List ⟪ ℓL , ℓR , Rel k ⟫ ; wf : partial bijection }
+allocL : World k m n → World k (suc m) n      (same pairs)
+allocR : World k m n → World k m (suc n)      (same pairs)
+pairW  : World k m n → (α : Fin m) (α′ : Fin n) → Rel k
+       → (both levels unused) → World k m n
+w′ ⊒ w  =  m ≼ m′, n ≼ n′, pairs w′ = new ++ pairs w
 ```
 
-A world is a partial bijection between names (`pair` only links
-unpaired names), which is what `？X` needs (Section 5).  Names are
-paired after both sides have allocated, not at the moment of
-allocation: in `ℰ` the left run is followed first, then the right one.
+The pairs always form a partial bijection, which is what `？X` needs
+(Section 5).  Names are paired after both sides have allocated, not at
+the moment of allocation: in `ℰ` the left run is followed first, then
+the right one.
 
 Worlds must store relations: `inst` at `★ ⇒ ★` allocates `α := ★` with
 relation `𝒱⟦★⟧`, and a name `β` created later can tag a value that the
@@ -394,13 +396,31 @@ parameter.  What the pilot surfaced:
 
 ## 8. Agda development
 
-| File | Contents |
-|---|---|
-| `Resizing.agda` | `Resizing` (the theorem's hypothesis) and the `Prop` connectives |
-| `ParamWorld.agda` | stratified relations `Rel k`, worlds as histories, `pairOf`, `WF`, extension `_⊒_`, truncation |
-| `ParamRelation.agda` | interpretations, `Refl`, `Close`, `𝒱`, `ℰ` |
-| `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma |
-| `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) |
+Two representation decisions taken while proving, both forced by
+lemmas rather than by taste:
+
+- **Worlds are pairs indexed by level**, not allocation histories.  A
+  level is a name's position from the oldest name, which allocation
+  never changes.  With histories, a right-only extension followed by a
+  left allocation is not an extension of the left allocation alone,
+  and the bind lemma needs exactly that.
+- **A world's pairs always form a partial bijection** (a field of the
+  world, not a hypothesis), because the function clause quantifies
+  over every future world.
+
+| File | Contents | Status |
+|---|---|---|
+| `Resizing.agda` | `Resizing` (the theorem's hypothesis) and the `Prop` connectives | done |
+| `ParamWorld.agda` | stratified relations `Rel k` (with their Kripke proofs), level-indexed worlds, extension `_⊒_`, truncation | done |
+| `ParamRelation.agda` | interpretations, `Refl`, `SealFree`, `IdStep`, `Close`, `𝒱`, `ℰ` | done |
+| `proof/Param/Wk.agda` | store growth `≼` (a proposition), weakening, world-extension algebra | done |
+| `proof/Param/Mono.agda` | Kripke monotonicity of `𝒱`; downward closure | done |
+| `proof/Param/Expr.agda` | values and blame in `ℰ`; prepending left and right steps | done |
+| `proof/Param/PlugInv.agda`, `proof/Param/Bind.agda` | step inversion under a frame; the bind lemma | done |
+| `proof/Param/Compat.agda` | `Sem`, `𝒢`; compatibility for variables, constants, blame, `λ`, application, primitives | done |
+| `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma | done |
+| — | reveal/conceal lemma, compositionality, closure lemma, `Λ` and type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 ## 9. Second stop: identity conversions (decided: A′)
 

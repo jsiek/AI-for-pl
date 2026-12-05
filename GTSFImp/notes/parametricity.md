@@ -337,17 +337,73 @@ unpaired.
 
 ## 6. Other lemmas
 
-- Reveal/conceal lemma: `〖 α , T ↑ B 〗` maps `ℰ⟦B⟧ρ[X ↦ name α α′]` to
-  `ℰ⟦B⟧ρ[X ↦ sem T T′ R]` when the pair's relation is `R≈`, and
-  `makeConceal` the reverse, by induction on `B`; the `∀` case runs
-  `β-reveal-∀`/`β-conceal-∀`, which allocate on both sides in step.
-- Compositionality: `𝒱⟦B⟧ρ[X ↦ sem (ρ_L A) (ρ_R A) 𝒱⟦A⟧ρ] ⇔ 𝒱⟦B [A]⟧ρ`,
-  using the closure lemma, for type application and `inst`.
-- Monotonicity in worlds; pairing anti-monotonicity (`ℰ` at a world
-  with an extra pair implies `ℰ` without it); anti-reduction on either
-  side; the bind lemma for frames.
-- Reusable from `proof/LR/`: `Steps`, `Frame`, `FrameProps`, `Determinism`,
-  the type-in-term renaming lemmas.  Not reusable: descriptor worlds,
+Done (Section 8): Kripke monotonicity and downward closure; anti-
+reduction on either side, which also forgets right allocations and
+pairs (so pairing is anti-monotone for `ℰ`); the bind lemma; the
+compatibility lemmas of the simply typed fragment.
+
+Planned, as worked out while proving the done part:
+
+- **Names as semantic entries.**  Drop the `name` entry: read a name
+  pair `(α, α′)` as `sem (＇α) (＇α′) (SealedS ℓ ℓ′)`, where
+  `SealedS ℓ ℓ′` is the semantic relation "sealed at the names whose
+  levels are `ℓ`, `ℓ′`, payloads related by the world's pair".  Levels
+  make it independent of the store sizes, as a semantic relation must
+  be.  At a variable type the closure adds nothing (no identity
+  wrapper is inert there), so `Close (＇α) (＇α′) (SealedS …)` is
+  `SealedS`.  This removes an equivalence lemma between the two kinds
+  of entry: a `Λ` body's IH and a value's `∀` clause then use the same
+  entry.
+- **The pair's relation records the representation types.**  The
+  relation stored for a pair created at types `T`, `T′` with relation
+  `R` is `λ w T₀ T₀′ U U′ → (T₀, T₀′ are T, T′ weakened) ∧ R≈`.  This
+  is needed because `conceal-reveal` fires only when the seal's and the
+  unseal's types agree: without the equation, the left could unseal
+  while the right is stuck.
+- **Reveal/conceal lemma, at any position.**  For interpretations
+  `ρ_in`, `ρ_out` that agree except at `i`, with
+  `ρ_in i = sem (＇α) (＇α′) (SealedS …)` (pair relation built from
+  `T`, `T′`, `R`) and `ρ_out i = sem T T′ R`, and `α` occurring in no
+  other entry's types nor in `T`:
+
+  ```text
+  𝒱 k w ρ_in  B V V′ → ℰ k w ρ_out B (V ↑ 〖 α , T ↑ σL ρ_in B 〗) (V′ ↑ …)
+  𝒱 k w ρ_out B W W′ → ℰ k w ρ_in  B (W ↓ makeConceal α T (σL ρ_in B)) (W′ ↓ …)
+  ```
+
+  by mutual induction on `B`.  At `X_i`: `unseal` meets the seal of the
+  same type (by the recorded types) and `conceal-reveal` returns the
+  payload, in `R≈`.  At another variable `X_j`, interpreted
+  `sem S S′ R_j`: the conversion is seal-free because `α ∉ S`; when
+  `S` is atomic it is `id↑`, which `id-reveal` removes, and otherwise
+  it is an inert identity wrapper, which `Close` absorbs (decision A′).
+  At `⇒`: `β-reveal-⇒` and the conceal lemma on the argument.  At `∀`:
+  `β-reveal-∀` allocates `β`, `β′` on both sides; pair them with the
+  instance's `T₂`, `T₂′`, `R₂`; instantiate the value's `∀` clause at
+  `sem (＇β) (＇β′) (SealedS …)`; then the lemma twice on the body (at
+  position `i + 1` for the inner conversion, at position `0` for the
+  outer reveal of `β`).  The terms are untyped, so no type equations
+  are needed for the statement; only `〖 α , T ↑ ＇α 〗 = unseal α T`
+  and the seal-freeness at other variables.
+- **One-sided reveal**, for the closure lemma at `∀` (an identity
+  `` `∀↑ `` wrapper allocates on one side only): the same lemma with the
+  right conversion absent and `ρ_in i = sem (＇β) S′ (sealed-left, then R)`.
+- **Closure lemma**: `𝒱⟦A⟧` is closed under inert identity wrappers at
+  `ρ_L A` (left) and `ρ_R A` (right), by induction on `A` (Section 5);
+  the `∀` case of a seal-free `` `∀↑ `` wrapper uses the one-sided
+  reveal.
+- **Compositionality**: `𝒱⟦B⟧ρ[X ↦ sem (ρ_L A) (ρ_R A) 𝒱⟦A⟧ρ] ⇔
+  𝒱⟦B [A]⟧ρ`, by induction on `B` with the closure lemma at `X`; used
+  by type application and `inst`.
+- **`Λ` and type application**: `Λ` by the reveal lemma (both sides
+  allocate in step, then pair); type application by the bind lemma,
+  the `∀` clause at `R = 𝒱⟦A⟧ρ`, and compositionality.
+- **Cast lemma** as in Section 5, with `ρ` mapping every variable of a
+  cast's mode-`X∼X` positions to any entry and every other variable to
+  a name.
+- Reusable from `proof/LR/`: `Steps`, `Frame`, `FrameProps`,
+  `CompatSubst` (closing substitutions), `Determinism`, the
+  type-in-term renaming lemmas.  Not reusable: descriptor worlds,
   `Prefix`/replay, `Desc`.
 
 ## 7. `--prop` findings

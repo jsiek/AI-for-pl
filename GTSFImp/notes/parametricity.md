@@ -8,9 +8,12 @@ arbitrary relations at type variables, a well-typed term is not related
 to itself, because `β-∀` substitutes the type argument into a cast.
 **Decision (Jeremy): repair (A), the relation interprets a type
 variable up to identity casts (Section 2); the language and PR #238
-stay unchanged.**  Section 3 states the theorems under that decision,
-Section 4 gives the relation, Section 5 the paper check of the cast
-cases, Section 8 what the Agda development contains so far.
+stay unchanged.**  Phase 2 (the `--prop` pilot, Section 7) succeeded.
+**Phase 3 then found a second stop-rule case (Section 9): identity
+casts are not enough, because reveals and conceals wrap values at the
+other type variables in identity *conversions*.  Decision needed.**
+Section 3 states the theorems under (A), Section 4 gives the relation,
+Section 5 the paper check of the cast cases, Section 8 the Agda files.
 
 ## 1. The counterexample
 
@@ -73,8 +76,8 @@ fresh variable instead, and never substitute.
 ## 2. Decision: type variables up to identity casts
 
 Two repairs were considered.  (B) would have made `β-∀` allocate like
-`β-reveal-∀`, giving exact free theorems at the cost of a language
-change.  **Jeremy chose (A)**: the language is unchanged and the
+`β-reveal-∀`, at the cost of a language change.  (Section 9 shows that
+(B) alone would not have given exact free theorems either.)  **Jeremy chose (A)**: the language is unchanged and the
 relation reads a type variable up to identity casts.
 
 **Identity casts.**  A cast is *reflexive* if it is built only from
@@ -284,9 +287,9 @@ leaves become `refl∼ T`), so induction on `B` applies.
 **Reveal and conceal over identity casts.**  The reveal lemma never
 meets a reflexive cast at a name position: a reflexive cast at `＇α` is
 `id α`, which is not inert, so a value at a name is always a bare seal.
-At semantic positions it unseals and seals values of the stored
-relation, which is `R≈` itself, so the closure is preserved in both
-directions.  No stop-rule case.
+But at the positions of the *other* variables the reveal does wrap
+values, in identity conversions rather than casts: the first version of
+this check missed it, see Section 9.
 
 Replay worlds are not needed: names are paired only after both sides
 have allocated (`Λ` against `Λ` in the compatibility case,
@@ -342,10 +345,10 @@ parameter.  What the pilot surfaced:
    Results extracted from the relation are `Prop`s, hence the squashed
    conclusion `∥ IdWrap V W ∥` of the free theorem; `substₚ` transports
    along `Set` equalities into `Prop` families.
-4. **Interpretations are functions**, so `∅ᴵ ↑ᴵ ⊒-refl` is not
-   definitionally `∅ᴵ` (no η for functions on an empty domain).
-   Lemmas are stated for an arbitrary interpretation of the variables
-   that are not being instantiated, rather than for `∅ᴵ`.
+4. **Interpretations as functions** made `∅ᴵ ↑ᴵ ⊒-refl` differ from
+   `∅ᴵ` (no η for functions on an empty domain) and would need
+   pointwise-equality lemmas throughout; they are now vectors, like
+   `Env∼`, so pointwise-equal interpretations are equal.
 5. **`--prop` is infective**: a module that imports `ParamRelation`
    needs `{-# OPTIONS --prop #-}`, so `All.agda` gets it too (the other
    modules do not).
@@ -360,3 +363,69 @@ parameter.  What the pilot surfaced:
 | `ParamWorld.agda` | stratified relations `Rel k`, worlds as histories, `pairOf`, `WF`, extension `_⊒_`, truncation |
 | `ParamRelation.agda` | interpretations, `Refl`, `Close`, `𝒱`, `ℰ` |
 | `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma |
+| `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) |
+
+## 9. Second stop: identity conversions (decision needed)
+
+Checked in `notes/ParamConvCounterexample.agda` (evaluation by
+`refl`).
+
+```text
+k2 = ΛX. ΛY. ƛ x. ƛ y. x                  : ∀X. ∀Y. X ⇒ Y ⇒ X
+g  = ƛ z. z                               : ℕ ⇒ ℕ
+
+k2 [ℕ ⇒ ℕ] [𝔹] g true
+  —→* g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)        (3 allocations)
+```
+
+`k2` is what `compileᴱ` produces for `ΛX. ΛY. λx:X. λy:Y. x`; the
+term has no casts at all.  Where the wrappers come from:
+
+```text
+k2 [ℕ ⇒ ℕ]  —→  (ΛY. ƛ x. ƛ y. x) ↑ `∀↑ 〖 α , ℕ⇒ℕ ↑ X ⇒ Y ⇒ X 〗    α := ℕ ⇒ ℕ
+       [𝔹]  —→  … ↑ 〖 β , 𝔹 ↑ (ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ) 〗                      β := 𝔹
+```
+
+The second reveal is generated on the type `(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)`, in
+which `X` has already been replaced by its instance `ℕ ⇒ ℕ`.
+`〖 β , 𝔹 ↑ C 〗` recurses through `C` even where `β` does not occur,
+so at `X`'s positions it is `id↓ ℕ ↦↑ id↑ ℕ` (result) and
+`id↑ ℕ ↦↓ id↓ ℕ` (argument): inert value wrappers that do nothing.
+
+Under (A): instantiate `X` with `R = {(g, g)}` at `ℕ ⇒ ℕ` and `Y` with
+`{(true, true)}` at `𝔹`.  Both sides return `g ↓ (…) ↑ (…)`, which is
+not `g` wrapped in identity *casts*, so `k2` is not related to itself
+and the fundamental theorem is false for the relation as decided.  The
+same would happen under (B): the example has no `∀ᶜ` cast.
+
+Every wrapper that can reach a semantic position is identity-shaped: a
+reflexive cast `refl∼ T` (from `β-∀`), or a conversion
+`〖 α , S ↑ T 〗` / `makeConceal α S T` with `α` not occurring in `T`
+(from `β-Λ`, `β-gen`, `β-inst`, `β-reveal-∀`, `β-conceal-∀`), which has
+no `seal`/`unseal` leaf.
+
+Options:
+
+- **(A′) relation only: identity casts and seal-free conversions.**
+  Extend `Refl` to conversions built from `id↑`, `id↓`, `↦↑`, `↦↓`,
+  `` `∀↑ ``, `` `∀↓ `` (no `seal`, `unseal`), and close `R` under inert
+  wrappers of either kind at `T`, `T′`.  On the example:
+  `(g ↓ (…) ↑ (…), g ↓ (…) ↑ (…)) ∈ {(g, g)}≈`.  Free theorems hold up to
+  identity casts and identity conversions, exactly at base types, `★`
+  and type variables.  New obligation: `𝒱⟦A⟧` is closed under inert
+  seal-free conversions at `A`.  At `∀ B` that case runs `β-reveal-∀`
+  on one side only (it allocates a name `β` the other side does not
+  have), so the reveal lemma is needed in a one-sided form, from
+  `sem (＇β) T′ (sealed at β, then R)` to `sem S T′ R`; the two-sided
+  form for `Λ` is two one-sided steps.
+- **(C) language: conversions are identities where the variable does
+  not occur.**  Let `〖 α , S ↑ C 〗 = id↑ C` and
+  `makeConceal α S C = id↓ C` when `α ∉ C` (`occurs?` exists in
+  `Types`).  Then `k2 [ℕ ⇒ ℕ] [𝔹] g true` returns `g` exactly, and (A)
+  as decided suffices.  It changes `Conversion` and every proof that
+  computes with the generated conversions (type safety, `Eval`, the
+  graduality proof).
+
+Recommendation: (A′), in keeping with the decision not to change the
+language.  The Agda definitions change in one place (`Refl` and
+`Close`); nothing proved so far depends on them.

@@ -30,6 +30,7 @@ open import Agda.Primitive using (lzero; lsuc)
 open import Data.Fin using (zero)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-step)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Vec using (Vec; _∷_; lookup)
 
 open import Types
 open import Consistency using (Env∼; _⊢_∼_)
@@ -97,12 +98,12 @@ record SemAt0 (R : SemRel) {m n} (ρ : Interp (suc Δ) m n) : Set₁ where
   field
     T : Ty m
     T′ : Ty n
-    eq : ρ zero ≡ sem T T′ R
+    eq : lookup ρ zero ≡ sem T T′ R
 
 semAt0-wk : ∀ {R} {m n m′ n′} (p : m ≤′ m′) (q : n ≤′ n′)
   (ρ : Interp (suc Δ) m n)
   → SemAt0 R ρ → SemAt0 R (wkᴵ p q ρ)
-semAt0-wk p q ρ (sem-at T T′ eq) =
+semAt0-wk p q (E ∷ ρ) (sem-at T T′ eq) =
   sem-at (wkTy p T) (wkTy q T′) (cong (wkEntry p q) eq)
 
 semAt0-step : ∀ {R} {m m₁ n} (χ : StoreChange m m₁) (ρ : Interp (suc Δ) m n)

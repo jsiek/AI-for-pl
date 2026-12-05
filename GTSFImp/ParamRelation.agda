@@ -26,6 +26,7 @@ open import Data.Fin using (Fin; zero; suc)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Vec using (Vec; []; _∷_; lookup; map)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
@@ -81,17 +82,18 @@ data Entry (m n : TyCtx) : Set₁ where
   name : Fin m → Fin n → Entry m n
   sem : Ty m → Ty n → SemRel → Entry m n
 
+-- a vector, not a function, so that pointwise equal interpretations
+-- are equal (no function extensionality)
 Interp : TyCtx → TyCtx → TyCtx → Set₁
-Interp Δ m n = TyVar Δ → Entry m n
+Interp Δ m n = Vec (Entry m n) Δ
 
 ∅ᴵ : Interp 0 m n
-∅ᴵ ()
+∅ᴵ = []
 
 infixl 5 _,ᴵ_
 
 _,ᴵ_ : Interp Δ m n → Entry m n → Interp (suc Δ) m n
-(ρ ,ᴵ E) zero = E
-(ρ ,ᴵ E) (suc X) = ρ X
+ρ ,ᴵ E = E ∷ ρ
 
 entryL : Entry m n → Ty m
 entryL (name α α′) = ＇ α
@@ -103,17 +105,17 @@ entryR (sem T T′ R) = T′
 
 -- the left and right types of the variables
 σL : Interp Δ m n → Δ ⇒ˢ m
-σL ρ X = entryL (ρ X)
+σL ρ X = entryL (lookup ρ X)
 
 σR : Interp Δ m n → Δ ⇒ˢ n
-σR ρ X = entryR (ρ X)
+σR ρ X = entryR (lookup ρ X)
 
 wkEntry : m ≤′ m′ → n ≤′ n′ → Entry m n → Entry m′ n′
 wkEntry p q (name α α′) = name (wkFin p α) (wkFin q α′)
 wkEntry p q (sem T T′ R) = sem (wkTy p T) (wkTy q T′) R
 
 wkᴵ : m ≤′ m′ → n ≤′ n′ → Interp Δ m n → Interp Δ m′ n′
-wkᴵ p q ρ X = wkEntry p q (ρ X)
+wkᴵ p q ρ = map (wkEntry p q) ρ
 
 -- along a world extension
 infixl 6 _↑ᴵ_
@@ -212,7 +214,7 @@ mutual
     ∧ ∃ₚ[ i ∈ Inj V ] ∃ₚ[ i′ ∈ Inj V′ ]
         payload k w (Gᵍ i) (Gᵍ i′) (W i) (W i′)
   𝒱 (suc k) w ρ (＇ X) V V′ =
-    𝒱 k ⌊ w ⌋ ρ (＇ X) V V′ ∧ var k w (ρ X) V V′
+    𝒱 k ⌊ w ⌋ ρ (＇ X) V V′ ∧ var k w (lookup ρ X) V V′
   𝒱 (suc k) w ρ (A ⇒ B) V V′ =
     𝒱 k ⌊ w ⌋ ρ (A ⇒ B) V V′
     ∧ resize (∀ {m′ n′} (w′ : World (suc k) m′ n′) (e : w′ ⊒ w)

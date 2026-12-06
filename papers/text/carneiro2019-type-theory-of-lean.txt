@@ -1,0 +1,1821 @@
+=== PAGE 1 ===
+The Type Theory of Lean
+Mario Carneiro
+April 16, 2019
+Abstract
+This thesis is a presentation of dependent type theory with inductive types, a hierarchy of universes,
+with an impredicative universe of propositions, proof irrelevance, and subsingleton elimination,
+along with axioms for propositional extensionality, quotient types, and the axiom of choice. This
+theory is notable for being the axiomatic framework of the Lean theorem prover. The axiom system
+is given here in complete detail, including “optional” features of the type system such as let binders
+and deﬁnitions. We provide a reduction of the theory to a ﬁnitely axiomatized fragment utilizing
+a ﬁxed set of inductive types (the W-type plus a few others), to ease the study of this framework.
+The metatheory of this theory (which we will call Lean) is studied. In particular, we prove unique
+typing of the deﬁnitional equality, and use this to construct the expected set-theoretic model, from
+which we derive consistency of Lean relative to ZFC + {there are n inaccessible cardinals |n<ω}
+(a relatively weak large cardinal assumption). As Lean supports models of ZFC with n inaccessible
+cardinals, this is optimal.
+We also show a number of negative results, where the theory is less nice than we would like.
+In particular, type checking is undecidable, and the type checking as implemented by the Lean
+theorem prover is a decidable non-transitive underapproximation of the typing judgment. Non-
+transitivity also leads to lack of subject reduction, and the reduction relation does not satisfy the
+Church-Rosser property, so reduction to a normal form does not produce a decision procedure for
+deﬁnitional equality. However, a modiﬁed reduction relation allows us to restore the Church-Rosser
+property at the expense of guaranteed termination, so that unique typing is shown to hold.
+Contents
+1 Introduction 3
+1.1 Type theory in programming languages . . . . . . . . . . . . . . . . . . . . . . . . . 3
+1.2 Set theoretic models of type theory . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+2 The axioms 6
+2.1 Typing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.2 Deﬁnitional equality . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+2.3 Reduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+2.4 let binders (ζ reduction) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+1
+=== PAGE 2 ===
+2.5 Deﬁnitions (δ reduction) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+2.6 Inductive types . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+2.6.1 Inductive speciﬁcations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+2.6.2 Large elimination . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+2.6.3 The recursor . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+2.6.4 The computation rule (ι reduction) . . . . . . . . . . . . . . . . . . . . . . . . 12
+2.7 Non-primitive axioms . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+2.7.1 Quotient types . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+2.7.2 Propositional extensionality . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+2.7.3 Axiom of choice . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+2.8 Diﬀerences from Coq . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+3 Properties of the type system 15
+3.1 Undecidability of deﬁnitional equality . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+3.1.1 Algorithmic equality is not transitive . . . . . . . . . . . . . . . . . . . . . . . 17
+3.1.2 Failure of subject reduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+3.2 Regularity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+4 Unique typing 19
+4.1 The κ reduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+4.2 The Church-Rosser theorem . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+5 Reduction of inductive types to W-types 27
+5.1 The menagerie . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+5.2 Translating type families . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 29
+5.3 Translating subsingleton eliminators . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+5.4 The remainder . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 32
+6 Soundness 32
+6.1 Proof splitting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 32
+6.2 Modeling Lean in ZFC . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 35
+6.2.1 Deﬁnition of W-types in ZFC . . . . . . . . . . . . . . . . . . . . . . . . . . . 37
+6.2.2 Deﬁnition of acc in ZFC . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 37
+6.3 Soundness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 37
+6.4 Type injectivity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 41
+2
+=== PAGE 3 ===
+1 Introduction
+1.1 Type theory in programming languages
+The history of types in mathematical logic dates back to Frege’s Begriﬀsschrift [10], which estab-
+lishes a notation system for what amounts to second-order logic with equality. Bertrand Russell
+discovered a paradox in Frege’s system: The predicate P (A) := ¬A(A) leads to a contradiction (or
+in set-theoretic notation, the set S = {x | x /∈ x} cannot be a set). In reaction, Ernst Zermelo
+resolved the contradiction by imposing a “size restriction” on sets, leading to Zermelo set theory
+and eventually to Zermelo-Fraenkel set theory (ZFC), which has become the gold standard for
+axiomatization in modern mathematics. This yields an untyped but stratiﬁed view of the universe
+of mathematical concepts.
+Russell’s own reaction to Russell’s paradox was instead to impose a stratiﬁcation on the language
+itself, rejecting the expressions A(A) or x ∈ x as “ill-typed”. This line of reasoning says that A
+is not an object that predicates on objects of the same type as itself, so the notion is prima facie
+ill-formed. This idea is developed in Principia Mathematica [24] and Quine’s New Foundations
+[21], but the most relevant application was to the simply typed λ-calculus [5] by Church (1940).
+Somewhat independently, programming languages rediscovered the idea of a type [16]. Early
+programming languages had no explicit notion of type. Lisp used an evaluation model closely
+related to the untyped λ-calculus. FORTRAN (1956) had “modes” of expressions, either ﬁxed
+or ﬂoating point. Algol 60 (1960) developed expressions and variables of type (integer, real,
+Boolean), and the extension Algol W by Wirth and Hoare (1966) developed a generative syntax
+for types including record types and typed references.
+The logical and programming traditions are ﬁnally explicitly connected in the Curry-Howard
+isomorphism [11], which observed the connection between logical derivations (in the sequent calcu-
+lus) and lambda terms in the simply typed λ-calculus. (In the same correspondence, Howard also
+discusses extensions to ﬁrst order logic, with lambdas ranging over “number variables” (λx.Fβ)∀xβ
+separate from typed lambdas (λXα.Fβ)α⊃β.) But dependent type theory really begins in earnest
+with Per Martin-L¨of [14], who set the foundations for Brouwer’s intuitionistic type theory as an
+outgrowth of the simply typed λ-calculus with dependent types.
+Martin-L¨of describes how constructive type theory can be used in programming languages:
+By choosing to program in a formal language for constructive mathematics, like the
+theory of types, one gets access to the whole conceptual apparatus of pure mathemat-
+ics, neglecting those parts that depend critically on the law of excluded middle, whereas
+even the best high level programming languages so far designed are wholly inadequate
+as mathematical languages (and, of course, nobody has claimed them to be so). In
+fact, I do not think that the search for logically ever more satisfactory high level pro-
+gramming languages can stop short of anything but a language in which (constructive)
+mathematics can be adequately expressed. [15]
+This dream was converted to action by Coquand and Huet, who introduced the Calculus of
+Constructions (CoC) [6] and developed it into an interactive proof assistant Coq [4]. This type
+theory was extended with inductive types [8] to form the Calculus of Inductive Constructions (CIC)
+[19].
+Lean [7] is a theorem prover based on CIC as well, with some subtle but important diﬀerences.
+The goal of this paper is to demonstrate the consequences of these diﬀerences, all taken together.
+3
+=== PAGE 4 ===
+While CIC itself is well-studied [1, 2, 3], most papers study subsystems of the actual axiomatic
+system implemented in Coq, which might be called CIC+ for its many small extensions added over
+the years. While we will not analyze CIC+ in this paper, we will be able to analyze all the extensions
+that are in Lean CIC, so our proof of consistency is directly applicable to the full Lean kernel. (See
+section 2.8 for the possible issues that can come up in trying to extend this analysis to CIC+.)
+1.2 Set theoretic models of type theory
+Martin-L¨of type theory has a relatively obvious model, in which types are interpreted as sets, and
+terms of that type are interpreted as elements of the corresponding sets. Essentially, this amounts
+to treating “function types” like A → B as literal sets of ZFC-encoded functions (sets of ordered
+pairs). Since most of the type theoretic intuition and terminology is inherited from this context,
+from the point of view of standard mathematics it is reasonable to expect that this should work as
+a model, and conversely we can use this model to guide our expectations for the reasonableness of
+variations on the rules of type theory.
+In this model the easiest way to accomodate propositions is to have a two element universe
+Prop = {0, 1}, where the two elements are propositions 0 = ∅ and 1 = {•}, where • is the “trivial
+proof of true”. This makes the model proof-irrelevant, in the sense that proofs of a proposition are
+not distinguished in the model. This is great for type theories that have proof irrelevance in some
+form (also known as axiom K or uniqueness of identity proofs (UIP)), but contradicts homotopy
+type theory (HoTT) [22], since the axiom of univalence is inconsistent with UIP. (Since deﬁnitional
+UIP is an axiom of Lean, we will not pursue models of HoTT further in this paper.)
+This model is also tailored for impredicativity of the universe of propositions. That is, the type
+theory allows propositions to quantify over elements in “large universes”. To a mathematician
+accustomed to set theory, this may seem a non-issue, but impredicativity is quite axiomatically
+strong and corresponds to having “full powersets” in the ZFC sense. For predicative type theories,
+such as the axiom system used by Agda [18], the impredicative model will work but is in some
+sense “overkill”; here the preference is for models based on partial equivalence relations on terms,
+which avoids large cardinals.
+Universes of CIC are closed under function types and inductive types, which when translated to
+the set theoretic language implies that they are Grothendieck universes. If we limit our attention
+to levels of the cumulative hierarchy Vλ, this amounts to a requirement that λ be an inaccessible
+cardinal. Since Lean has an inﬁnite sequence of universes this translates to having ω many inac-
+cessible cardinals in the ZFC universe from which to build the model, and this is the main large
+cardinal axiom we require. It is not diﬃcult to see that this assumption (or something with similar
+consistency strength) is necessary, because with a suitably deﬁned inductive type we can construct
+a model of ZFC in each universe above the ﬁrst one, and moreover we can deﬁne particular in-
+accessible cardinals in the larger models, so that we can have models of ZFC with n inaccessible
+cardinals.
+In “Sets in Types, Types in Sets” [23], Werner demonstrates the equiconsistency of ZFCω and
+CICω by showing that ZFCn ⊣ Con(CICn+1) and CICn+2 ⊣ Con(ZFCn), where ZFCn is ZFC with
+n inaccessible cardinals and CICn is CIC with n universes, and ZFCω and CICω are the unions of
+these theories over n<ω. Werner’s construction of a model of set theory in CIC (in Coq) has been
+replicated in Lean with only minor modiﬁcations, so we can also claim Leann+2 ⊣ Con(ZFCn) for
+essentially the same reasons.
+The present work establishes the reverse direction ZFCn+1 ⊣ Con(Leann+1), so that Leanω (or
+4
+=== PAGE 5 ===
+just Lean) is also equiconsistent with ZFCω and CICω. We don’t attempt to be precise with the
+universe bounds, but if we wanted to get a result like Werner’s ZFCn ⊣ Con(CICn+1), we would
+have to assume an axiom of global choice in ZFC (i.e. there is a proper class choice function on the
+universe V ) to interpret Lean’s choice axiom.
+To some degree one can view this work as merely an elaboration of Werner’s work in the context
+of Lean in place of Coq. However, we believe that inductive types in CIC, and Lean, are more
+complicated than they appear from simple worked examples, and we wanted to ensure that we
+correctly model the entire language, including all the edge case features that interact in unusual
+ways. In fact, as we shall see, a combination of subsingleton eliminating inductive types and
+deﬁnitional proof irrelevance breaks the decidability of Lean’s type system, making a number of
+desirable properties fail to hold. In the light of this, as well as some historical soundness bugs
+in Coq as a result of unusual features in inductive speciﬁcations or pattern matching [9], we felt
+it important to write down the complete axiomatic basis for Lean’s type system, and work from
+there. See section 2 for the speciﬁcation.
+In “The not so simple proof irrelevant model of CC” [17], Miquel and Werner detail an issue
+that arises in proof irrelevant models such as the one described here. In short, without knowing
+the universe in which an expression or type lives, it becomes diﬃcult to translate the Pi type over
+propositions diﬀerently than the Pi type over other universes, as one must, in order to ensure that
+U0 = {∅,{•}} can serve as the boolean universe of propositions. This issue arises here as well, and
+the key step in overcoming it is the unique typing property. While this is mostly trivial in the
+context of PTSs for [17], in Lean this is a tricky syntactic argument, proven in section 4. While
+it is inspired by the Tait–Martin-L¨of proof of the Church–Rosser theorem [20], deﬁnitional proof
+irrelevance causes many new diﬃculties, and the proof is novel to our knowledge.
+In [1], Barras uses a simple and ingenious trick to uniformize the treatment of the proof irrelevant
+universe of propositions with other universes - to use Aczel’s encoding of functions, f := {(x,y) |
+x∈ dom(f)∧y∈f(x)}, which has the property that (x∈A↦→•) = • if we interpret • as the empty
+set. This simple property means that we don’t need to determine the sorts of types and elements in
+the construction, and so we can avoid the dependency on unique typing in the proof of soundness.
+So if our only goal was proving soundness we could skip section 4 entirely. Nevertheless, it is a
+useful property to have, and with it we can use the straightforward ZFC encoding for functions.
+The remainder of the paper is organized as follows. Section 2 details the type system of Lean in
+formal notation. Section 3 does some basic metatheory of the type system, and in particular shows
+a number of negative results stemming from lack of decidability of the type system. Section 4 is
+the proof of unique typing of the type system (even including the undecidable bits). Section 5
+shows how all inductive types can be reduced to a ﬁnite basis of 8 particular, basic inductive types.
+Section 6 is the soundness theorem, which constructs the aforementioned set theoretic model for
+the W basis in detail.
+5
+=== PAGE 6 ===
+2 The axioms
+2.1 Typing
+The syntax of expressions is given by the following grammar:
+𝓁 ::= u| 0 |S𝓁| max(𝓁,𝓁) | imax(𝓁,𝓁)
+e ::= x| U𝓁 |ee|λx : e.e|∀x : e.e
+Γ ::= ·| Γ,x : e
+Here u is a universe variable, and x is an expression variable. The typing judgment is deﬁned by
+the rules:
+Γ ⊣e : α
+Γ ⊣α : U𝓁 Γ ⊣e : β
+Γ,x : α⊣e : β
+Γ ⊣α : U𝓁
+Γ,x : α⊣x : α ⊣ U𝓁 : US𝓁
+Γ ⊣e1 : ∀x : α.β Γ ⊣e2 : α
+Γ ⊣e1 e2 : β[e2/x]
+Γ,x : α⊣e : β
+Γ ⊣λx : α.e : ∀x : α.β
+Γ ⊣α : U𝓁1 Γ,x : α⊣β : U𝓁2
+Γ ⊣∀x : α.β : Uimax(𝓁1,𝓁2)
+Γ ⊣e : α Γ ⊣α≡β
+Γ ⊣e : β
+Each constant has a list of universe variables ¯u that may appear in its type; these are substituted
+for given universe level expressions in τ¯u(c)[¯𝓁/¯u].
+For convenience, we will also deﬁne the following simple judgments:
+Γ ⊣α type Γ ⊣α : U𝓁
+Γ ⊣α type ⊣ Γ ok ⊣· ok Γ ⊣α type ⊣ Γ,x : α ok
+2.2 Deﬁnitional equality
+We will distinguish two notions of deﬁnitional equality: the “ideal” deﬁnitional equality, denoted
+α≡β, and “algorithmic” deﬁnitional equality, denoted α⇔β, which will imply α≡β and is what
+is actually checked by Lean.
+Γ ⊣e≡e′
+Γ ⊣e : α
+Γ ⊣e≡e
+Γ ⊣e≡e′
+Γ ⊣e′≡e
+Γ ⊣e1 ≡e2 Γ ⊣e2 ≡e3
+Γ ⊣e1 ≡e3
+𝓁≡𝓁′
+⊣ U𝓁 ≡ U𝓁′
+Γ ⊣e1 ≡e′ 1 : ∀x : α.β Γ ⊣e2 ≡e′ 2 : α
+Γ ⊣e1 e2 ≡e′ 1 e′ 2
+Γ ⊣α≡α′ Γ,x : α⊣e≡e′
+Γ ⊣λx : α.e≡λx : α′.e′
+Γ ⊣α≡α′ Γ,x : α⊣β ≡β′
+Γ ⊣∀x : α.β ≡∀x : α′.β′
+(β) Γ,x : α⊣e : β Γ ⊣e′ : α Γ ⊣ (λx : α.e) e′≡e[e′/x] (η) Γ ⊣e : ∀y : α.β Γ ⊣λx : α.ex≡e
+Γ ⊣p : P Γ ⊣h : p Γ ⊣h′ : p
+Γ ⊣h≡h′
+6
+=== PAGE 7 ===
+The notation Γ ⊣e≡e′ : α in the application rule abbreviates Γ ⊣e≡e′∧ Γ ⊣e : α∧ Γ ⊣e′ : α.
+The last rule is called proof irrelevance, which states that any two proofs of a proposition (a type
+in P := U0) are equal. Equality of levels is deﬁned in terms of an algorithmic inequality judgement
+𝓁≤𝓁′ + n where n∈ Z (abbreviated to 𝓁≤𝓁′ when n = 0):
+𝓁≡𝓁′ 𝓁≤𝓁′ 𝓁′≤𝓁 𝓁≡𝓁′
+𝓁≤𝓁′ + n
+n≥ 0
+0 ≤𝓁 + n
+n≥ 0
+𝓁≤𝓁 + n
+𝓁≤𝓁′ + (n− 1)
+S𝓁≤𝓁′ + n
+𝓁≤𝓁′ + (n + 1)
+𝓁≤S𝓁′ + n
+𝓁≤𝓁1 + n
+𝓁≤ max(𝓁1,𝓁2) + n
+𝓁≤𝓁2 + n
+𝓁≤ max(𝓁1,𝓁2) + n
+𝓁1 ≤𝓁 + n 𝓁2 ≤𝓁 + n
+max(𝓁1,𝓁2) ≤𝓁 + n
+0 ≤𝓁 + n
+imax(𝓁1, 0) ≤𝓁 + n
+max(𝓁1,S𝓁2) ≤𝓁 + n
+imax(𝓁1,S𝓁2) ≤𝓁 + n
+max(imax(𝓁1,𝓁3), imax(𝓁2,𝓁3)) ≤𝓁 + n
+imax(𝓁1, imax(𝓁2,𝓁3)) ≤𝓁 + n
+𝓁≤ max(imax(𝓁1,𝓁3), imax(𝓁2,𝓁3)) + n
+𝓁≤ imax(𝓁1, imax(𝓁2,𝓁3)) + n
+max(imax(𝓁1,𝓁2), imax(𝓁1,𝓁3)) ≤𝓁 + n
+imax(𝓁1, max(𝓁2,𝓁3)) ≤𝓁 + n
+𝓁≤ max(imax(𝓁1,𝓁2), imax(𝓁1,𝓁3)) + n
+𝓁≤ imax(𝓁1, max(𝓁2,𝓁3)) + n
+𝓁[0/u] ≤𝓁′[0/u] + n 𝓁[Su/u] ≤𝓁′[Su/u] + n
+𝓁≤𝓁′ + n
+Although this deﬁnition looks complicated, it is most easily understood in terms of its semantics:
+A level takes values in N, where J0K = 0, JS𝓁K = J𝓁K + 1, Jmax(𝓁1,𝓁2)K = max(J𝓁1K, J𝓁2K) and
+Jimax(𝓁1,𝓁2)K = imax(J𝓁1K, J𝓁2K), where imax(m,n) is the function such that imax(m,n + 1) =
+max(m,n + 1) and imax(m, 0) = 0. Then a level inequality 𝓁≤𝓁 + n holds if for all substitutions
+v of numerals for the variables in 𝓁 and 𝓁′, J𝓁Kv ≤ J𝓁′Kv + n. We will return to this in detail in
+section 6.
+2.3 Reduction
+The algorithmic deﬁnitional equivalence relation is deﬁned in terms of a reduction operation on
+terms:
+Γ ⊣e⇔e′
+Γ ⊣e⇔e
+Γ ⊣e⇔e′
+Γ ⊣e′⇔e
+𝓁≡𝓁′
+Γ ⊣ U𝓁 ⇔ U′ 𝓁
+Γ ⊣α⇔α′ Γ,x : α⊣e⇔e′
+Γ ⊣λx : α.e⇔λx : α′.e′
+Γ ⊣α⇔α′ Γ,x : α⊣e⇔e′
+Γ ⊣∀x : α.e⇔∀x : α′.e′
+Γ ⊣e : ∀x : α.β Γ,x : α⊣ex⇔e′x
+Γ ⊣e⇔e′
+Γ ⊣p : P Γ ⊣h : p Γ ⊣h′ : p′ Γ ⊣p⇔p′
+Γ ⊣h⇔h′
+Γ ⊣e1 ⇔e′ 1 Γ ⊣e2 ⇔e′ 2
+Γ ⊣e1 e2 ⇔e′ 1 e′ 2
+e↝k Γ ⊣k⇔e′
+Γ ⊣e⇔e′
+7
+=== PAGE 8 ===
+In this judgment the transitivity rule is notably absent. Most of the congruence rules remain
+except for the β rule, and these constitute all the “easy” cases of deﬁnitional equality. The η
+rule is replaced with an extensionality principle. (This is justiﬁed because if e x ≡ e′ x then
+λx : α. e x ≡ λx : α. e′ x, so e ≡ e′ by the η rule.) When the other rules fail to make progress,
+we use the head reduction relation e↝∗ k to apply the β rule as well as the δ,ι,ζ rules which are
+discussed in their own section.
+e↝e′ e1 ↝e′ 1
+e1 e2 ↝e′ 1 e2 (λx : α.e) e′↝e[e′/x]
+We will add more rules to this list as we introduce new constructs, but this completes the
+description of the base dependent type theory foundation for Lean.
+2.4 let binders (ζ reduction)
+The ﬁrst and simplest extension to this language is to add support for a let binder. We will deﬁne
+the expression let x : α := e′ in e to be equivalent to e[e′/x]. (The rule asserting this equality is
+called ζ-reduction.) This diﬀers from the expression (λx : α. e) e′ in that this expression requires
+λx : α. e to be well-typed, while in the let binder we will be able to make use of a deﬁnitional
+equality x≡e′ while type-checking the body of e. One could imagine extending the context with
+such deﬁnitional equalities, but Lean takes a simpler approach and simply zeta expands these
+binders when necessary for checking.
+Adding let binders to the language entails adding the following clauses to the judgments of the
+previous sections:
+e ::= ···| let x : α := e′ in e
+... Γ ⊣e′ : α Γ ⊣e[e′/x] : β Γ ⊣ let x : α := e′ in e : β
+... (ζ) Γ ⊣e′ : α Γ ⊣e[e′/x] : β Γ ⊣ let x : α := e′ in e≡e[e′/x]
+... let x : α := e′ in e↝e[e′/x]
+Note that we don’t have any congruence rules for let. We simply unfold it whenever we need to
+check anything about it. It is easy to see that this is a conservative extension, because we can
+replace let x : α := e′ in e with e[e′/x] and remove any ζ-reduction steps in a whnf derivation to
+recover the original system.
+2.5 Deﬁnitions (δ reduction)
+There are two kinds of constants in lean: those with deﬁnitions and primitive constants. Both have
+the form c¯u where c is a new name and ¯u is a list of universe variables, but a deﬁnition will also
+have a reduction step (called δ reduction) associated with it.
+For a constant deﬁnition constant c¯u : α to be admissible, we require that ⊣ α : U𝓁, where the
+universe variables in α and 𝓁 are contained in ¯u. Similarly, a deﬁnition is speciﬁed by a clause
+def c¯u : α := e, which is admissible when ⊣e : α and the universe variables in e and α are contained
+in ¯u. Let τ¯𝓁(c) = α[¯𝓁/¯u] and v¯𝓁(c) = e[¯𝓁/¯u] denote the type and value of the deﬁnition after
+substitution for the universe variables. We add the following rules to the system:
+e ::= ···|c¯u
+8
+=== PAGE 9 ===
+⊣c¯𝓁 : τ¯𝓁(c)
+𝓁1 ≡𝓁′ 1 ... 𝓁n ≡𝓁′ n
+⊣c¯𝓁 ≡c¯𝓁′
+𝓁1 ≡𝓁′ 1 ... 𝓁n ≡𝓁′ n
+Γ ⊣c¯𝓁 ⇔c¯𝓁′
+Furthermore, for deﬁnitions, we add the following additional rules:
+(δ)⊣c¯𝓁 ≡v¯𝓁(c) c¯𝓁 ↝v¯𝓁(c)
+It is similarly easy to see that a deﬁnition is a conservative extension, because we can replace c¯𝓁
+with v¯𝓁(c) everywhere and remove any δ-reduction steps to get a derivation which doesn’t use the
+deﬁnition. This argument of course does not extend to constant, which has no reduction rules and so
+is simply an axiomatic extension of the system. We will discuss various consistent and conservative
+extensions by constants, when deﬁnitions will not suﬃce for technical reasons.
+2.6 Inductive types
+2.6.1 Inductive speciﬁcations
+Inductive types are by far the most complex feature of Lean’s axiomatic system, and moreover are
+very tricky to prove properties about due to their notational complexity. We will deﬁne a syntax
+for deﬁning inductive types, and judgments for showing that they are admissible.
+K ::= 0 | (c : e) + K
+This is the type of an inductive speciﬁcation, which is a list of introduction forms with name c and
+type e. We will write (c : α) for the single constructor form (c : α) + 0, and abbreviate the whole
+sequence as ∑ i(ci : αi).
+Let the notation (x :: α), called a “telescope”, denote a dependent sequence of binders x1 :
+α1,x2 : α2,...,xn : αn. This will be used in contexts, on the left (Γ,x :: α ⊣ e : β) as well as on
+the right (Γ ⊣x :: α); this latter expression means that Γ ⊣x1 : α1, and Γ,x1 : α1 ⊣x2 : α2, and
+so on up to
+Γ,x1 : α1,...,xn−1 : αn−1 ⊣ xn : αn. It will also be used to abbreviate sequences of λ and ∀ as
+in λx :: α. β = λx1 : α1 ...λxn : αn. β. If e :: α and f : ∀x :: α. β, then f e : β[e/x] denotes the
+sequence of applications f e1 ...en.
+A speciﬁcation K is typechecked in a context of a variable t : F where F = ∀x :: α. U𝓁 is a family
+of sorts (so t is a family of types). The result will be the recursive type µt : F. K, which roughly
+satisﬁes the equivalence µt : F.K ≃K[µt : F.K/t]. A speciﬁcation is a sequence of constructors:
+Γ; t : F ⊣K spec Γ ⊣x :: α Γ; t : ∀x :: α. U𝓁 ⊣βi ctor Γ; t : ∀x :: α. U𝓁 ⊣∑ i(ci : βi) spec
+A constructor is a sequence of arguments ending in an application with head t:
+Γ; t : F ⊣α ctor Γ ⊣e :: α Γ; t : ∀x :: α. U𝓁 ⊣te ctor
+Γ ⊣β : U𝓁′ 𝓁′≤𝓁 Γ,y : β; t : ∀x :: α. U𝓁 ⊣τ ctor
+Γ; t : ∀x :: α. U𝓁 ⊣∀y : β.τ ctor
+Γ ⊣γ :: U𝓁′ Γ,z :: γ ⊣e :: α imax(𝓁′,𝓁) ≤𝓁 Γ; t : ∀x :: α. U𝓁 ⊣τ ctor
+Γ; t : ∀x :: α. U𝓁 ⊣ (∀z :: γ.te) →τ ctor
+9
+=== PAGE 10 ===
+There are two kinds of arguments, represented by the two inductive cases here. The ﬁrst kind is a
+nonrecursive argument. The type of this argument must not mention t, but it can be used in the
+types of later arguments. A recursive argument has the type ∀z :: γ.te, and cannot be referenced
+in later arguments.
+With the deﬁnition of spec in hand, we can ﬁnally deﬁne the type constructor and introduction
+operator:
+e ::= ···|µx : e.K |cµx:e.K | recµx:e.K
+Γ; t : F ⊣K spec
+Γ ⊣µt : F.K : F
+Γ; t : F ⊣K spec (c : α) ∈K
+Γ ⊣cµt:F.K : α[µt : F.K/t]
+In Lean, µt : F. K and cµt:F.K are implemented as additional axiomatic constant symbols (with
+no free variables, by abstracting over the variables in Γ). Having them as binders here makes
+the substitution story more complicated, so we will treat µt : F. K as simply a nice syntax for
+(λx :: Γ.µt : F.K) x, so that substitutions do not aﬀect F and K.
+Before we get to the general deﬁnition of the eliminator, let us review an example: the natural
+numbers. The natural numbers are deﬁned in the above format as N := µN : U1. (z : N) + (s :
+N → N), yielding constructors zN : N (zero) and sN : N → N (successor). The eliminator for N
+looks like this:
+recN : ∀(C : N → Uu).C zN → (∀x : N.C x→C (sN x)) →∀n : N.C n
+There are three components to this deﬁnition: the “motive” C, which will be a type family over
+the inductive type family just constructed, the “minor premises” C zN and ∀x : N.C x→C (sN x),
+which asserts that C preserves each constructor, and the “major premise” n : N which then produces
+an element of the type family C n. We want to generalize each of these pieces.
+2.6.2 Large elimination
+One additional point requires noting in the previous example: The type family C ranges over an
+arbitrary universe u. This is called large elimination because it means that one can use recursion
+over natural numbers to produce functions in large universes. By contrast, the existential quantiﬁer
+(deﬁned as an inductive predicate) does not have large elimination, meaning that the motive only
+ranges over P instead of Uu.
+There are two reasons an inductive type can be large eliminating:
+1. The type family t : ∀x :: α. U𝓁 lives in a universe 1 ≤ 𝓁. (This means that 𝓁 is not zero for
+any values of the parameters.) N falls into this category.
+2. The type family has at most one constructor, and all the non-recursive arguments to the
+constructor are either propositions or directly appear in the output type. This is called subs-
+ingleton (SS) elimination, and is relevant for the deﬁnition of equality as a large eliminating
+proposition.
+Here it is again with an explicit judgment:
+Γ; t : F ⊣K LE
+1 ≤𝓁
+Γ; t : ∀x :: α. U𝓁 ⊣K LE Γ; t : F ⊣ 0 LE
+Γ; t : F ⊣α LE ctor
+Γ; t : F ⊣ (c : α) LE
+10
+=== PAGE 11 ===
+Γ; t : F ⊣α LE ctor
+Γ; t : F ⊣te LE ctor
+Γ,t : F ⊣α : P Γ,x : α; t : F ⊣β LE ctor
+Γ; t : F ⊣∀x : α.β LE ctor
+Γ; t : F ⊣β LE ctor
+Γ; t : F ⊣ (∀z :: γ.te) →β LE ctor
+y∈e Γ,y : β; t : ∀x :: α. U𝓁 ⊣∀z :: γ.te LE ctor
+Γ; t : ∀x :: α. U𝓁 ⊣∀y : β.∀z :: γ.te LE ctor
+In the ﬁnal rule, y ∈ e means that y is one of the elements of the sequence e :: α. Intuitively,
+you should think of these rules as ensuring that the inductive type contains at most one element:
+With multiple constructors or a non-propositional argument, you could inhabit the type with more
+than one element, unless the argument to the constructor is also a parameter to the type family, in
+which case each distinct element of the argument type maps to a diﬀerent member of the inductive
+type family. The equality type is deﬁned with the following signature:
+α : U𝓁,a : α⊣ eqa := µt : α→ P. (reﬂ : ta)
+and although it is a type family over P (so it fails the ﬁrst reason to be large eliminating), it has
+exactly one constructor, with no arguments, so it is large eliminating. Another important large
+eliminating type is the accessibility relation, which is the source of proof by well-founded recursion:
+α : U𝓁,r : α→α→ P ⊣ accr := µA : α→ P.
+(intro : ∀x : α. (∀y : α.ry x→Ay) →Ax)
+Here we have subsingleton elimination because the nonrecursive argument x : α appears in the
+target type Ax.
+2.6.3 The recursor
+To give a uniform description of the recursor and operations on it, let us label all the parts of an
+inductive deﬁnition µt : F.K.
+F = ∀a :: α. U𝓁
+P = µt : F.K
+K = ∑ c(c : ∀b :: β.tp[b])
+u :: γ ⊆b :: β is the subsequence of recursive arguments
+with γi = ∀x :: ξi.P πi[b,x].
+Here Γ,b :: β ⊣p[b] :: α is a sequence of terms depending on the nonrecursive arguments in b :: β,
+and Γ,b :: β,x :: ξi ⊣πi[b,x] :: α is also a sequence of terms. Now the type of the recursor is:
+Γ,t : F ⊣K spec
+Γ ⊣ recP : ∀C : κ.∀e :: ε.∀a :: α.∀z : P a.C az
+where:
+11
+=== PAGE 12 ===
+• κ = ∀a :: α. P a → Uu where u is a fresh universe variable if Γ; t : F ⊣ K LE, otherwise
+κ = ∀a :: α.P a→ P,
+• ε is a sequence of the same length as K, where εc = ∀b :: β.∀v :: δ.C p[b] (cb),
+• δ is a sequence of the same length as γ, where δi = ∀x :: ξi.C πi[b,x] (ui x).
+2.6.4 The computation rule (ι reduction)
+There is one more part to the deﬁnition of an inductive type: the so called ι rule. This states that
+a recursor evaluated on a constructor gives the corresponding case. For example, for N we have the
+rules:
+recN C af zN ≡a
+recN C af (sN n) ≡f n (recN C af n)
+In general, using the same names as in the previous section, we have the following computational
+rule corresponding to (c : ∀b :: β.tp[b]):
+Γ,t : F ⊣K spec
+Γ,C : κ,e :: ε,b :: β ⊣ recP C ep[b] (cb) ≡ec bv
+where v :: δ is deﬁned as vi = λx :: ξi. recP C eπi[b,x] (ui x). (Technically, the reduction rule is all
+substitution instances of this rule for all the variables left of the turnstile.) This is also implemented
+as a reduction rule:
+recP C ep[b] (cb) ↝ec bv
+This rule suﬃces for the theoretical presentation, but there is a second reduction rule called “K-
+like reduction” used for subsingleton eliminators. It can be thought of as a combination of proof
+irrelevance to change the major premise into a constructor followed by the iota rule.
+F = ∀a :: α. P
+recP C ep[b] h↝ec bv
+This rule only applies when all the variables in b are actually on the LHS, which is the reason for
+the peculiar requirements on subsingleton eliminators. If bi appears in the parameters for its type,
+that means that pj[b] = bi for some j, and so bi is on the LHS.
+The foremost example of this is known in the literature as axiom K, which is the reason for the
+name “K-like reduction”, which is this principle applied to the equality type:
+reca= C xah≡x
+Here reca= C : a = b → C a → C b is the substitution principle of equality (suppressing the
+dependence of C on the proof argument), and the computation rule says that “casting” x : C a
+over an equality h : a = a produces x again.
+2.7 Non-primitive axioms
+All the axioms mentioned thus far are built into Lean so that they are valid even before the ﬁrst
+line of code. There are three more axioms that are deﬁned later:
+12
+=== PAGE 13 ===
+2.7.1 Quotient types
+Given a type α : Uu and a relation R : α →α → P, the quotient α/R represents the largest type
+with a surjection mkR : α→α/R such that two elements which are R-related are identiﬁed in the
+quotient. Formally, we have the following constants (all of which have two extra arguments for α
+and R):
+α/R : Uu
+mkR : α→α/R
+soundR : ∀xy : α.Rxy→ mkR x = mkR y
+liftR : ∀β : Uv.∀f : α→β. (∀xy : α.Rxy→f x = f y) →α/R→β
+liftR β f h (mkR a) ↝f a
+Because the last rule is a computational rule, not a constant, and Lean does not support adding
+computational rules to the kernel, this is a “semi-builtin” axiom; one has the option to disable
+quotient types, or to enable them and get the computational rule. Also, only soundR is considered
+an axiom here, even though all four are undeﬁned constants, because the other constants and the
+computational rule would all be satisﬁed with the deﬁnitions α/R := α, mkR a := a, liftR f h := f.
+As a terminological note, the rule liftR f h (mkR a) ↝f a is also referred to as an ι reduction rule.
+2.7.2 Propositional extensionality
+The axiomatics of the Calculus of Inductive Constructions (CIC) in general leave equality of types
+in a universe almost completely unspeciﬁed, so that most of these statements are left undecided.
+For example, the notation µt : F.K deﬁned here for inductive types seems to suggest that the type
+is determined by F and K, but in fact in Lean you can write exactly the same inductive deﬁnition
+twice and get two possibly distinct (but isomorphic) types. (We could repair our construction here
+by marking a recursive type with an arbitrary name or number µit : F. K so that we can make
+such “mirror copy” types.)
+However this sort of agnosticism is quite annoying to work with in practice when dealing with
+propositions, for which we would like to use the substitution axiom of equality to substitute equiv-
+alent propositions. To that end, the propositional extensionality axiom says that propositions that
+imply each other are equal:
+propext : ∀pq : P. (p↔q) →p = q
+2.7.3 Axiom of choice
+The axiom of choice in Lean is expressed as a global choice function, and is simply stated by saying
+that there is a function from proofs that α is nonempty to α itself. We need the deﬁnition of
+nonempty for this:
+nonempty := λα : Uu.µt : P. (intro : α→t)
+choice : ∀α : Uu. nonempty α→α
+From the axiom of choice, the law of excluded middle is derived (it is not stated as a separate
+axiom).
+13
+=== PAGE 14 ===
+2.8 Diﬀerences from Coq
+As mentioned in the introduction, Coq is a theorem prover also based on the Calculus of Construc-
+tions with inductive types (CIC), and it is quite old and well studied [1, 2, 3, 6, 12, 13, 17]. So a
+natural question is to what degree Lean and CIC are similar, and whether proofs that apply to one
+system generalize, straightforwardly or otherwise, to the other. See [12] for a concise description
+of the proof theory of CIC. The following is a summary of diﬀerences with Lean’s axiomatization,
+and their eﬀects on the theorems here:
+1. Coq has universe cumulativity. That is, the deﬁnitional equality relation is replaced by a
+cumulativity relation ≼ that is roughly the same, except that Γ ⊣ Ui ≼ Uj when i ≤ j.
+This breaks the unique typing theorem theorem 4.1, and it is not clear whether there is an
+adequate replacement in conjunction with all the other axioms of Lean. Luo [13] shows that
+a large subset of CIC including cumulative universes retains good type theoretic properties,
+including strong normalization, from which an analogue of unique typing can be derived.
+2. Gallina, the underlying core syntax of Coq, uses primitives ﬁx and match to implement in-
+ductive types, rather than rec as is done here, and this is diﬀerence usually reﬂected in
+theoretical presentations as well. The diﬀerence is that while rec performs structural recur-
+sion over an inductive type, ﬁx performs unbounded recursion, while match does (primitive)
+pattern matching over inductive types. In order to prevent inﬁnite recursion and inconsis-
+tency as a result, the body of a ﬁx must be typechecked with a modiﬁed typing judgment to
+ensure that all recursive calls are to elements generated by a match on the input.
+While in theory these approaches are equivalent, the ﬁx/match approach is more expressive,
+and the equivalence is sensitive to the exact rules available in both systems. Lean addresses
+this mismatch by allowing deﬁnitions using (eﬀectively) ﬁx and match at the user level, and
+compiling these away to recursors in the kernel language.
+3. Deﬁnitions in Lean are universe polymorphic, in the sense that they may contain free universe
+variables that are implicitly universally quantiﬁed at the point of deﬁnition, and applications
+of the constants include substitutions for all the universe variables involved in the deﬁnition.
+Coq deﬁnitions live in “indeﬁnite universes” – that is, each constant lives in a concrete
+universe but the level of this universe is held variable globally over the whole database, and
+using constants together generates level inequalities as side conditions that are maintained
+as a partial order. Coq reports an error if this order becomes inconsistent, i.e. there is no
+assignment of natural numbers to these variables that respects all the side conditions.
+There are Lean terms that cannot be checked in Coq with this approach, because Lean can
+reuse the same constant at two diﬀerent levels while Coq has to resolve both instances of
+the constant to the same level. But this does not aﬀect the set of provable theorems, since
+“universe polymorphism is a luxury”; for a concrete theorem at a ﬁxed universe level we may
+make duplicates of Coq constants as necessary to represent diﬀerent instantiations of Lean
+constants.
+4. Coq inductive types allow “non-uniform parameters”. These are parameters that vary subject
+to the restriction that they appear as is in each constructor’s target type. These can be
+encoded using regular inductive types.
+5. Coq also supports mutual inductives, nested inductive types, and coinductive types. These
+can all be encoded using regular inductives, although some deﬁnitional equalities may fail to
+hold in the encodings.
+14
+=== PAGE 15 ===
+6. On the other hand, Lean supports deﬁnitional proof irrelevance, while Coq merely has an
+axiom that asserts this as a propositional equality. This is a major departure for the theory,
+and the reason why the counterexamples in section 3.1 don’t work in Coq.
+7. Lean supports quotient types with a deﬁnitional reduction rule, but Coq doesn’t. The Coq
+ecosystem has compensated for this by using setoids in place of types in many places, which
+are types with a designated equivalence relation that plays the role of equality. Although we
+have not investigated this, it should be possible to eliminate quotients from Lean entirely by
+using setoids instead. (There are good ergonomic reasons to have quotient types though, lest
+we end up in “setoid hell”.)
+8. Lean oﬀers (and de facto uses) three axioms, for propositional extensionality, quotient types
+and the axiom of choice. Coq has a comparatively large list of common axioms:
+• Proof irrelevance and axiom K are propositional versions of Lean’s deﬁnitional proof
+irrelevance. They hold in Lean “with no axioms”.
+• Propositional extensionality is the same in Coq and Lean.
+• Functional extensionality is proven in Lean as a consequence of propositional extension-
+ality and quotient types.
+• Coq has many variations on the law of excluded middle – P∨¬P , P = true ∨P = false,
+and P +¬P (using a sum type). The ﬁrst is excluded middle, the second is propositional
+degeneracy, which follows from excluded middle and propositional extensionality, and
+the third follows from excluded middle and the axiom of choice. In Lean all of these are
+proven using the axiom of choice.
+• The axiom of choice can be stated as (∀x,∃y,R(x,y)) → (∃f,∀x,R(x,f(x))) or
+∃f,∀x, (∃y,R(x,y)) → R(x,f(x)). These assert the existence of choice functions over
+limited domains, which is of course implied by a global choice function as with Lean’s
+choice : nonempty α→α.
+• Indeﬁnite description, (∃x,P (x)) → Σx,P (x), is equivalent to Lean’s choice.
+• Hilbert’s epsilon, ϵ : (α→ Prop) →α such that (∃x,P (x)) →P (ϵ(P )), is also equivalent
+to choice.
+So all of Coq’s axioms taken together are implied by Lean’s axioms, and the converse is true
+except for deﬁnitional proof irrelevance and a computation rule for quotient types. (One can
+build set-quotients in Coq as well as Lean, but they lack the computation rule.)
+3 Properties of the type system
+A theorem we would like to have of Lean’s type system is that it is consistent, and sound with
+respect to some semantics in a well understood axiom system such as ZFC. Moreover, we want to
+relate this to Lean’s actual typechecker, in the sense that anything Lean veriﬁes as type-correct
+will be derivable in this axiom system and hence Lean will not certify a contradiction. But ﬁrst we
+must understand some aspects of the type system itself, before relating it to other systems.
+It is important to note that Lean’s typechecker is not complete. Obviously Lean can fail on correct
+theorems due to, say, running out of resources, but the “algorithmic equality” relation does not
+validate all deﬁnitional equalities. In fact, we can show that deﬁnitional equality as deﬁned here is
+undecidable.
+15
+=== PAGE 16 ===
+3.1 Undecidability of deﬁnitional equality
+Recall the type acc from section 2.6.2:
+acc< := µA : α→ P. (intro : ∀x : α. (∀y : α.y <x→Ay) →Ax)
+(We are ﬁxing a type α and a relation < : α → α → P here.) Informally, we would read this as:
+“x is <-accessible if for all y < x, y is <-accessible”. Accessibility is then inductively generated
+by this clause. If every x : α is accessible, then < is a well-founded relation. One interesting fact
+about acc is that we can project out the argument given a proof of acc x:
+invx : acc x→∀y : α.y <x→ acc y
+invx := λa : acc x.λy : α. recacc (λz.y <z→ acc y)
+(λz.λh : (∀w.w<z→ acc w).λ .hy) xa
+Note that the output type of invx is the same as the argument to intro x. Thus, we have
+a≡ introacc x (invx a)
+by proof irrelevance.
+Why does this matter? Normally, any proof of acc x could only be unfolded ﬁnitely many times
+by the very nature of inductive proofs, but if we are in an inconsistent context, it is possible to
+get a proof of wellfoundedness which isn’t actually wellfounded, and we can end up unfolding it
+forever.
+To show how to get undecidability from this, suppose P : N → 2 is a decidable predicate, such as
+P n := “Turing machine M runs for at least n steps without halting”, for which P n is decidable
+but ∀n.P n is not. Let > be the standard greater-than function on N (which is not well-founded).
+We deﬁne a function f : ∀n. acc> n→ 1 as follows:
+f := recacc (λ . 1) (λn (g : ∀y.y >x→ 1).
+if P n then g (n + 1) (pn) else ()
+where p n is a proof of n < n + 1. Of course this whole function is trivial since the precondition
+acc>n is impossible, but deﬁnitional equality works in all contexts, including inconsistent ones.
+This function evaluates as:
+f n (introacc nh) ↝∗ if P n then f (n + 1) (h (n + 1) (pn)) else ()
+and the if statement evaluates to the left or right branch depending on whether P n ↝∗ tt or
+P n ↝∗ ﬀ. Now, this is all true of the reduction relation ↝, but if we bring in the full power of
+deﬁnitional equivalence we have the ability to work up from a single proof a : acc> 0:
+f 0 a≡f 0 (introacc 0 (inv0 a))
+≡f 1 (inv0 a 1 (p 0))
+≡f 1 (introacc 1 (inv1 (inv0 a 1 (p 0)))
+≡f 2 (inv1 (inv0 a 1 (p 0)) 2 (p 1))
+≡...
+where we have shown the case where P 0 and P 1 both evaluate to true. If any P n evaluates to
+false, then we will eventually get an equivalence to (), but if P n is always true, then f will never
+reduce to () – every term deﬁnitionally equal to f 0 a will contain a subterm def.eq. to f. So
+a : acc> 0 ⊣f 0 a≡ () holds if and only if ∀n.P n, and hence ≡ is undecidable.
+16
+=== PAGE 17 ===
+3.1.1 Algorithmic equality is not transitive
+From the results of the previous section, given that algorithmic equality is implemented by Lean, and
+hence is obviously decidable, they cannot be equal as relations, so there is some rule of deﬁnitional
+equality that is not respected by algorithmic equality. In the above example, we can typecheck the
+various parts of the equality chain to see that ⇔ is not transitive:
+f 0 a⇔f 0 (introacc 0 (inv0 a))
+⇔f 1 (inv0 a 1 (p 0))
+but
+f 0 a⁄⇔f 1 (inv0 a 1 (p 0)).
+We can think of the middle step f 0 (introacc 0 (inv0 a)) as a “creative” step, where we pick one of
+the many possible terms of type acc> 0 which happens to reduce in the right way. But since the
+expression f 0 a is a normal form, we don’t attempt to reduce it, and indeed if we did we would
+have nontermination problems (since reduction here only makes the term larger).
+Note that the fact that we are in an inconsistent context doesn’t matter for this: we could have
+used a : acc< 1 with the same result.
+This instance of non-transitivity can be traced back to the usage of a subsingleton eliminator via
+acc. There is another, less known source of non-transitivity: quotients of propositions. While this
+is not a particularly useful operation, since any proposition is already a subsingleton, so a quotient
+will not do anything, they can technically be formed, and lift acts like a subsingleton eliminator in
+this case. So for example, if p : P, R : p→p→ P, α : U1, f : p→α, H : ∀xy.r xy →f x = f y,
+q : p/R and h : p, then:
+liftR αf H q⇔ liftR αf H (mkR h) ⇔f h
+but
+liftR αf H q⁄⇔f h.
+3.1.2 Failure of subject reduction
+While the type system given here actually satisﬁes subject reduction (which is to say, if Γ ⊣e : α
+and e ↝ e′ (or Γ ⊣ e ⇔ e′, or Γ ⊣ e ≡ e′), then Γ ⊣ e′ : α), this is because we use the ≡ relation
+in the conversion rule Γ ⊣ e : α, Γ ⊣ α ≡ β implies Γ ⊣ e : β. If we used algorithmic equality
+instead, to get a variant typing judgment Γ ⊩ e : α closer to what one would expect of the Lean
+typechecker, we ﬁnd failure of subject reduction, directly from failure of transitivity. If Γ ⊣α⇔β,
+Γ ⊣β ⇔γ, Γ ⊣α⁄⇔γ, and Γ ⊩e : γ, then:
+• Γ ⊩ idβ e : β because the application forces checking Γ ⊣β ⇔γ.
+• Γ ⊩ idα (idβ e) : α since the application forces checking Γ ⊣α⇔β.
+• But Γ ⁄⊩ idα e : α because this requires Γ ⊣α⇔γ which is false.
+Since we obviously have idβ e ↝ e by the β and δ rules, this is a counterexample to subject
+reduction.
+3.2 Regularity
+These lemmas are essentially trivial inductions and are true by virtue of the way we set up the type
+system, so they are recorded here simply to keep track of the invariants.
+17
+=== PAGE 18 ===
+Lemma 3.1 (Regularity).
+(1) If Γ ⊣e : α, then ⊣ Γ ok.
+(2) If Γ ⊣e : α, then FV (e) ∪FV (α) ⊆ Γ.
+(3) If Γ ⊣α type, then Γ ⊣α : U𝓁 for some 𝓁.
+(4) If Γ ⊣e : α, then Γ ⊣α type.
+(5) If Γ ⊣e≡e′, then there exists α,α′ such that Γ ⊣e : α and Γ ⊣e′ : α′.
+(6) If Γ; t : F ⊣K spec, then Γ ⊣F type (and more precisely, F = ∀x :: α. U𝓁 for some α,𝓁).
+(7) If Γ; t : F ⊣K spec and (c : α) ∈K, then Γ; t : F ⊣α ctor.
+(8) If Γ; t : F ⊣α ctor, then Γ,t : F ⊣α type.
+Proof. By induction on the respective judgments (all of the parts may be proven separately).
+Lemma 3.2 (Weakening).
+(1) If Γ ⊣e : α and ⊣ Γ, ∆ ok, then Γ, ∆ ⊣e : α.
+(2) If Γ ⊣e≡e′ and ⊣ Γ, ∆ ok, then Γ, ∆ ⊣e≡e′.
+(3) If Γ, ∆ ⊣e : α and FV (e) ⊆ Γ, then Γ ⊣e : α.
+(4) If Γ, ∆ ⊣e≡e′ and FV (e) ∪FV (e′) ⊆ Γ, then Γ ⊣e≡e′.
+(5) Γ ⊣e : α implies Γ ⊣′ e : α, and Γ ⊣e≡e′ implies Γ ⊣′ e≡e′, where the modiﬁed judgment
+⊣′ eliminates the weakening rules and replaces the variable and universe rules with
+(x : α) ∈ Γ
+Γ ⊣x : α Γ ⊣ U𝓁 : US𝓁
+𝓁≡𝓁′
+Γ ⊣ U𝓁 ≡ U𝓁′
+Proof. (1,2) and (3,4) are each proven by mutual induction on the ﬁrst hypothesis. For (5), since
+weakening is provable for the judgment ⊣′ it follows that all rules of ⊣ are provable in ⊣′.
+Lemma 3.3 (Properties of substitution).
+(1) If Γ,x : α, ∆ ⊣e1 ≡e′ 1 and Γ ⊣e2 : α, then Γ, ∆[e2/x] ⊣e1[e2/x] ≡e′ 1[e2/x].
+(2) If Γ,x : α, ∆ ⊣e1 : β and Γ ⊣e2 : α, then Γ, ∆[e2/x] ⊣e1[e2/x] : β[e2/x].
+(3) If Γ,x : α⊣e1 : β and Γ ⊣e2 ≡e′ 2 : α, then Γ ⊣e1[e2/x] ≡e1[e′ 2/x].
+Proof. (1) and (2) must be proven simultaneously by induction on the ﬁrst hypotheses. All cases
+are straightforward. In the proof irrelevance case, we know Γ,x : α ⊣ e1 : p and Γ,x : α ⊣ e′ 1 : p
+for some p with Γ,x : α ⊣ p : P. By the induction hypothesis, Γ ⊣ e1[e2/x] : p[e2/x] and
+Γ ⊣ e′ 1[e2/x] : p[e2/x] and Γ ⊣ p[e2/x] : P[e2/x]; but P[e2/x] = P so proof irrelevance applies
+to show Γ ⊣e1[e2/x] = e′ 1[e2/x].
+(3) is proven by induction on the structure of e1 and applying compatibility lemmas in each
+case.
+With this theorem we can upgrade lemma 3.1.(5) to:
+Lemma 3.4 (Regularity continued).
+(1) If Γ ⊣e≡e′, then there exists α such that Γ ⊣e≡e′ : α.
+18
+=== PAGE 19 ===
+(2) If Γ ⊣e : α and e↝e′, then Γ ⊣e≡e′ : α.
+(3) If Γ ⊣e : α and Γ ⊣e′ : α, and Γ ⊣e⇔e′, then Γ ⊣e≡e′.
+Proof. Straightforward induction on the derivation of Γ ⊣ e ≡ e′. We need lemma 3.3.(2) to
+typecheck both sides of the β rule. Note that the induction hypothesis is not strong enough for
+the application rule, except that we explicitly require that both sides have agreeing types in this
+case.
+Lemma 3.4.(2) implies subject reduction for ↝, and lemma 3.4.(3) is the main reason we are in-
+terested in algorithmic equality, since it is a thing we can check which implies “true” well-typedness.
+It is this that will allow us to conclude that Lean is consistent given that the ideal typing judgment
+we are developing here is consistent.
+4 Unique typing
+There are a large number of “natural” properties about the typing and deﬁnitional equality judg-
+ments we will want to be true in order to reason that certain judgments are not derivable for
+“obvious” reasons, for example that it is not possible to prove ⊣ P : P (which is a necessary
+condition for soundness).
+Theorem 4.1 (Unique typing). If Γ ⊣e : α and Γ ⊣e : β, then Γ ⊣α≡β.
+Unfortunately, we cannot yet prove this theorem. The critical step is the Church-Rosser theorem,
+which we will develop in the next section. However, we can set up the induction, which is necessary
+now since the Church-Rosser theorem will require that this theorem is true, and we will be caught
+in a circularity unless we are careful about the claims.
+We will prove this theorem by induction on the number of alternations between the judgments
+Γ ⊣ e : α and Γ ⊣ α ≡ β (which are mutually recursive). Deﬁne Γ ⊣n e : α and Γ ⊣n α ≡ β by
+induction on n∈ N as follows:
+• Γ ⊣0 α≡β iﬀ α = β.
+• Γ ⊣n+1 α≡β iﬀ there is a proof of Γ ⊣α≡β using only Γ ⊣n e : α typing judgments.
+• Assuming Γ ⊣m α≡β is deﬁned for m≤n, Γ ⊣n e : α means that there is a proof of Γ ⊣e : α
+in which all appeals to the conversion rule use Γ ⊣m α≡β for m≤n.
+So if Γ ⊣0 e : α, then there is a proof that does not use the conversion rule at all; if Γ ⊣1 α ≡ β
+then there is a proof whose typing judgments do not use the conversion rule; if Γ ⊣1 e : α then
+there is a proof using only the 1-provable conversion rule; and so on. We will prove theorem 4.1 by
+induction on this n.
+Lemma 4.2 (n-provability basics).
+(1) If m≤n then Γ ⊣m e : α implies Γ ⊣n e : α.
+(2) If m≤n then Γ ⊣m α≡β implies Γ ⊣n α≡β.
+(3) If Γ ⊣e : α then Γ ⊣n e : α for some n∈ N.
+(4) If Γ ⊣α≡β then Γ ⊣n α≡β for some n∈ N.
+19
+=== PAGE 20 ===
+Proof. (1) is immediate from the deﬁnition, (2) follows from (1). (3,4) are proven by a mutual
+induction on the typing judgment.
+Deﬁnition 1. Say that ⊣n has deﬁnitional inversion if the following properties hold:
+1. If Γ ⊣n U𝓁 ≡ U𝓁′ , then 𝓁≡𝓁′.
+2. If Γ ⊣n ∀x : α.β ≡∀x : α′.β′, then Γ ⊣n α≡α′ and Γ,x : α⊣n β ≡β′.
+3. Γ ⊣n U𝓁 ⁄≡∀x : α.β.
+(We will also use the term unique typing for this property given theorem 4.3.)
+There are other inversions along these lines, but distinguishing universes and foralls is the most
+important part and it is what we need for the induction.
+Theorem 4.3 (Unique typing). If ⊣n has deﬁnitional inversion, and Γ ⊣n e : α and Γ ⊣n e : β,
+then Γ ⊣n α≡β.
+Proof. By the weakening lemma, we can use instead the judgment ⊣′ n which has no weakening rule.
+By induction on the proof of Γ ⊣′ n e : α with a secondary induction on Γ ⊣′ n e : β.
+1. If Γ ⊣′ n e : α from the conversion rule on Γ ⊣n α′≡α, Γ ⊣n e : α′, then Γ ⊣n α′≡β by the
+IH, so Γ ⊣n α≡β by transitivity. (Similarly if the conversion rule applies on Γ ⊣′ n e : β.)
+2. Otherwise, the same typing rule applies in both derivations. The variable, universe, lambda,
+let, and constant cases are trivial.
+3. In the forall case, we have Γ ⊣n ∀x : α. β : Uimax(𝓁1,𝓁2), Uimax(𝓁′ 1,𝓁′ 2) from Γ ⊣ α : U𝓁1 , U𝓁′ 1
+and Γ ⊣ β : U𝓁2 , U𝓁′ 2 , and from the inductive hypothesis Γ ⊣n U𝓁1 ≡ U𝓁′ 1 . From deﬁnitional inversion, 𝓁1 ≡𝓁′ 1 and 𝓁2 ≡𝓁′ 2, so Γ ⊣n Uimax(𝓁1,𝓁2) ≡ Uimax(𝓁′ 1,𝓁′ 2).
+4. In the application case, we have Γ ⊣n e1 e2 : β[e2/x],β′[e2/x] from Γ ⊣n e1 : ∀x : α. β,∀x :
+α′. β′ and Γ ⊣n e2 : α,α′, and from the inductive hypothesis Γ ⊣n ∀x : α. β ≡∀x : α′. β′.
+From deﬁnitional inversion, Γ ⊣n α≡α′ and Γ,x : α⊣n β ≡β′, so Γ ⊣n β[e2/x] ≡β′[e2/x].
+Thus, it suﬃces to prove that ⊣n has deﬁnitional inversion for every n to establish theorem 4.1.
+We can show the base case:
+Lemma 4.4. ⊣0 has deﬁnitional inversion.
+Proof. Since Γ ⊣0 e≡e′ means e = e′, all cases are trivial by inversion on the construction of the
+term.
+4.1 The κ reduction
+Note: In this section, we will omit the indices from the provability relation, but we will focus on
+characterizing the ≡ relation at a particular level. So read Γ ⊣ α ≡ β as Γ ⊣n+1 α ≡ β, and
+Γ ⊣ e : α as Γ ⊣n e : α. Also (and importantly) we will assume that ⊣n has unique typing, which
+will prevent the appearance of certain pathologies.
+The standard formulation of the Church-Rosser theorem, when applied to the ↝ reduction
+relation, is not true; under reasonable deﬁnitions of reduction, Lean will not have unique normal
+20
+=== PAGE 21 ===
+forms, because of proof irrelevance. (We already saw how this plays out in section 3.1). All other
+substantive reduction rules act on terms the same way regardless of their types. To analyze this, we
+will split the deﬁnitional equality judgment into two parts: A βδζι-reduction relation (henceforth
+abbreviated κ reduction), and a relation that does proof irrelevance. The idea is that κ reduction
+satisﬁes a modiﬁed version of the Church-Rosser theorem, while proof irrelevance picks up the
+pieces, quantifying exactly how non-unique the normal form is.
+The η rule can sometimes ﬁght against the ι reduction in the sense that it is possible for a
+subsingleton eliminator to reduce in two ways, where the η reduced form cannot reduce, for example
+with the following reductions, using reca= : ∀C.C a→∀b.a = b→C b:
+λh : a = a. reca= C eah↝η reca= C ea
+λh : a = a. reca= C eah↝ι λh : a = a.e
+To resolve this, we will require that rec and lift always have their required number of parame-
+ters. To accomplish this, we deﬁne an η-expansion map as a preprocessing stage on terms before
+reduction. The transformation is as follows:
+• If e is a list of terms of length n and recP has m≥n arguments, then recP e = λx :: α. recP ex
+where x is the remaining n−m arguments, with type α according to the speciﬁcation of P .
+• If e is a list of terms of length n ≤ 6 (note that lift has 6 arguments), then lift e = λx ::
+α. lift ex where x is the remaining 6 −n arguments.
+• Otherwise, the transformation is recursive in subterms: x = x, λx : α.e = λx :α.e, etc.
+A term is said to be in rec-normal form if every recP and lift subterm is followed by a sequence of
+applications of the appropriate length.
+Lemma 4.5 (Properties of the rec-normal form).
+• A term e is in rec-normal form iﬀ ¯e = e.
+• ¯e is always in rec-normal form.
+• If Γ ⊣e : α, then Γ ⊣e≡e. (In fact, the proof of equivalence uses only η.)
+• If e1,e2 are in rec-normal form, then so is e1[e2/x].
+The κ reduction relation is deﬁned on terms in rec-normal form, with compatibility rules such as
+these for every syntax operator (including recP e and lift e):
+Γ ⊣e↝κ e′ Γ ⊣e1 ↝κ e′ 1 Γ ⊣e1 e2 ↝κ e′ 1 e2 Γ ⊣e2 ↝κ e′ 2 Γ ⊣e1 e2 ↝κ e1 e′ 2
+Γ ⊣α↝κ α′
+Γ ⊣λx : α.e↝κ λx : α′.e
+Γ,x : α⊣e↝κ e′
+Γ ⊣λx : α.e↝κ λx : α.e′ ...
+The substantive rules are:
+(β) Γ ⊣ (λx : α.e) e′↝κ e[e′/x] (δ) def c : α := e Γ ⊣c↝κ e (ζ) Γ ⊣ let x : α := e′ in e↝κ e[e′/x]
+(ι) P is non-SS inductive with ctor c Γ ⊣ recP C ep (cb) ↝κ ec bv (ιq) Γ ⊣ lift Rf h (mkR a) ↝κ f a
+(K+) P is SS inductive Γ ⊣ intro inv[p,h] : α Γ ⊣ recP C eph↝κ e inv[p,h] v
+21
+=== PAGE 22 ===
+See section 2.6 for the variable names and types used in the ι rules; recall in particular that v in
+the RHS of the rule is a sequence of lambdas vi = λx :: ξi. recP C eπi[b,x] (ui x) dictated by the
+deﬁnition of the inductive type.
+We have an alternate ι rule for SS inductives, where inv[p,h] is a sequence of terms such that
+intro inv[p,h] ≡ h (by proof irrelevance) and invi[p, intro b] ≡ bi, which we call K+ because it is a
+souped-up version of the K-like reduction rule in section 2.6.4. It applies only when intro inv[p,h]
+is well-typed (and is the reason why ↝κ needs a context), which can also be written as a collection
+of ≡ judgments at ⊣n.
+By the deﬁnition of a subsingleton inductive, every argument to the intro constructor is either
+propositional, or appears as one of the parameters pi to the inductive family. We deﬁne invi[p,h] :=
+pj when the ith constructor argument is non-propositional and appears at position j in the output
+type, and invi[p,h] = invi h for the propositions, where invi is an atomic projection function.
+These invi projection operators can be deﬁned using the recursor, like we demonstrated for acc
+in section 3.1. It doesn’t really matter if these terms reduce or not (i.e. they could be constants
+or deﬁned via the recursor), since they are proofs and are thus going to be pushed into the proof
+irrelevance relation.
+The proof irrelevance relation deals with all the ways that normal forms can fail to be unique.
+Speciﬁcally, this relation is responsible for changing universe levels and changing proofs, as well as
+the η rule.
+Γ ⊣e≡p e′
+Γ ⊣e : α
+Γ ⊣e≡p e
+Γ ⊣α≡p α′ Γ,x : α⊣e≡p e′
+Γ ⊣λx : α.e≡p λx : α′.e′
+Γ ⊣e1 ≡p e′ 1 Γ ⊣e2 ≡p e′ 2
+Γ ⊣e1 e2 ≡p e′ 1 e′ 2 ...
+Γ,x : α⊣e≡p e′x
+Γ ⊣λx : α.e≡p e′
+Γ,x : α⊣ex≡p e′
+Γ ⊣e≡p λx : α.e′
+Γ ⊣p : P Γ ⊣h : p Γ ⊣h′ : p
+Γ ⊣h≡p h′
+The ellipsis abbreviates all the compatibility rules. The η rule here is split in two because ≡p lacks
+a symmetry rule, but it is also tightly syntax-constrained – it is essentially only useful for proving
+λx :: α. e x ≡p e. In particular it does not apply at all on proving that two variables of function
+type are equivalent, or proving that two universes or non-function things are equivalent.
+Lemma 4.6 (Regularity of reductions).
+(1) If Γ ⊣e : α and Γ ⊣e↝κ e′, then Γ ⊣e≡e′ : α.
+(2) ≡p is an equivalence relation.
+(3) If Γ ⊣e≡p e′, then Γ ⊣e≡e′.
+(4) If Γ,x : α⊣e1 ≡p e′ 1 and Γ ⊣e2 ≡p e′ 2 then Γ ⊣e1[e2/x] ≡p e′ 1[e′ 2/x].
+Proof. All parts are easy inductions.
+Note that the ﬁrst part implies subject reduction for ↝κ.
+4.2 The Church-Rosser theorem
+Theorem 4.7 (Church-Rosser property). If Γ ⊣e : α, and e↝∗ κ e1 and e↝∗ κ e2, then there exists
+e′ 1 and e′ 2 such that Γ ⊣e′ 1 ≡p e′ 2, and e1 ↝∗ κ e′ 1 and e2 ↝∗ κ e′ 2.
+22
+=== PAGE 23 ===
+The proof follows the Tait–Martin-L¨of method, extended to all the κ rules. Deﬁne the parallel
+reduction ≫κ by the following rules:
+Γ ⊣x≫κ x
+Γ ⊣α≫κ α′ Γ,x : α⊣e≫κ e′
+Γ ⊣λx : α.e≫κ λx : α′.e′
+Γ ⊣e1 ≫κ e′ 1 Γ ⊣e2 ≫κ e′ 2
+Γ ⊣e1 e2 ≫κ e′ 1 e′ 2 ...
+Γ,x : α⊣e1 ≫κ e′ 1 Γ ⊣e2 ≫κ e′ 2
+Γ ⊣ (λx : α.e1) e2 ≫κ e′ 1[e′ 2/x]
+Γ ⊣e2[e1/x] ≫κ e′
+Γ ⊣ let x : α := e1 in e2 ≫κ e′
+def c : α := e Γ ⊣e≫κ e′
+Γ ⊣c≫κ e′
+Γ ⊣f ≫κ f′ Γ ⊣a≫κ a′
+Γ ⊣ lift Rf h (mkR a) ≫κ f′a′
+P is non-SS inductive with ctor c
+Γ ⊣C,e,b,p≫κ C′,e′,b′,p′
+Γ ⊣ recP C ep (cb) ≫κ e′b′v′
+P is SS inductive Γ ⊣ intro inv[p,h] : α Γ ⊣C,e,p,h≫κ C′,e′,p′,h′
+Γ ⊣ recP C eph≫κ e′c inv[p′,h′] v′
+The ellipsis on the ﬁrst line abbreviates compatibility rules for all the term constructors, recursing
+into all subterms like in the examples for lambda and application. All the substantive rules also
+follow a similar pattern: for each substantive rule in ↝κ, there is a corresponding rule where after
+applying the ↝κ rule all variables on the RHS are ≫κ evaluated to the primed versions, and these
+are what end up in the target expression. (Note that in the ι rule, v is a term that mentions e and
+p; these are replaced by the primed versions in v′.)
+In addition, we deﬁne the following “complete reduction” Γ ⊣ e ≫κ e′ by exactly the same
+rules as ≫κ, except that the compatibility rules only apply if none of the substantive rules are
+applicable. This makes ≫κ almost deterministic (producing a unique e′ given e), except that the
+≡p hypothesis in the ι rule allows some freedom of choice of the parameters b.
+It is easy to prove the following properties by induction:
+Lemma 4.8 (Properties of ≫κ).
+(1) If Γ ⊣e : α, then Γ ⊣e≫κ e.
+(2) If Γ ⊣e↝κ e′ then Γ ⊣e≫κ e′.
+(3) If Γ ⊣e≫κ e′ then Γ ⊣e↝∗ κ e′.
+(4) If Γ,x : α⊣e1 ≫κ e′ 1 and Γ ⊣e2 ≫κ e′ 2 (where Γ ⊣e2 : α) then
+Γ ⊣e1[e2/x] ≫κ e′ 1[e′ 2/x].
+(5) If Γ ⊣e≫κ e′, then Γ ⊣e≫κ e′.
+(6) If Γ ⊣e : α, then Γ ⊣e≫κ e′ for some e′.
+Lemma 4.9 (Compatibility of ≫κ with ≡p). If Γ ⊣e1 ≡p e3 ≫κ e2, then there exists e4 such that
+Γ ⊣e1 ≫κ e4 ≡p e2.
+Proof. By induction on e1 ≡p e3 and inversion on e3 ≫κ e2. (We will omit the contexts from the
+relations.)
+• If e1 ≡p e3 = e1 by the reﬂexivity rule, then e1 ≫κ e2 ≡p e2.
+• If e1 ≡p e3 by the proof irrelevance rule, then e3 : p : P, so e2 : p : P as well and hence
+e1 ≫κ e1 ≡p e2.
+23
+=== PAGE 24 ===
+• If e1 ≡p e3 and e3 ≫κ e2 both use the same compatibility rule, then it is immediate from the
+induction hypothesis.
+• If e1 : p : P is a proof, then e1 ≫κ e1 ≡p e2. (We will thus assume that e1 is not a proof in
+later cases.)
+• If (λx : α1.e1) e′ 1 ≡p (λx : α3.e3) e′ 3 ≫κ e2[e′ 2/x] where e1 ≡p e3 ≫κ e2, e′ 1 ≡p e′ 3 ≫κ e′ 2 and
+α1 ≡ α3, then (λx : α1. e1) e′ 1 ≫κ e1[e′ 1/x] ≡p e2[e′ 2/x]. (Other cases are similar, when the
+≡p is proven by compatibility rules and the ≫κ is a substantive rule.)
+• If e1 e′ 1 ≡p (λx : α3. e3) e′ 3 ≫κ e2[e′ 2/x] where e1 x ≡p e2 ≫κ e3 and e′ 1 ≡p e′ 2 ≫κ e′ 3, then
+e1 e′ 1 = (e1 x)[e′ 1/x] ≡p e2[e′ 2/x].
+• If lift R1 β1 f1 h1 q1 ≡p lift R3 β3 f3 h3 (mkR a3) where q1 ≡p mkR a3 by proof irrelevance,
+then β : P so e1 : β is a proof. (Note: we are using that ⊣n has unique typing here.)
+• If recP C1 e1 p1 h1 ≡p recP C3 e3 p3 (c b3) ≫κ (e2)c b2 v2 where P is non-SS inductive and
+h1 ≡p cb3 by proof irrelevance, it is a small eliminator, so recP C1 e1 p1 h1 is a proof.
+Lemma 4.10 (Triangle lemma). If Γ ⊣e : α, e≫κ e′, and e≫κ e•, then there exists e◦ such that
+Γ ⊣e′≫κ e◦≡p e•.
+Proof. By induction on e≫κ e• and inversion on e≫κ e′.
+• If x≪κ x≫κ x, then x≫κ x≡p x.
+• If e≫κ e• by the beta rule:
+– If e• 1[e• 2/x] ≪κ (λx : α.e1) e2 ≫κ e′ 1[e′ 2/x] by the beta rule, then e′ 1 ≫κ e◦ 1 and e′ 2 ≫κ e◦ 2
+by the inductive hypothesis, so e′ 1[e′ 2/x] ≫κ e◦ 1[e◦ 2/x] ≡p e• 1[e• 2/x] by the substitution
+property.
+– If e• 1[e• 2/x] ≪κ (λx : α. e1) e2 ≫κ (λx : α. e′ 1) e′ 2 by the application rule and lambda
+rule, then (λx : α.e′ 1) e′ 2 ≫κ e◦ 1[e◦ 2/x] ≡p e• 1[e• 2/x] by the beta rule for ≫κ and the IH.
+• If e•≪κ c≫κ e′ by the delta rule, then e′≫κ e◦≡p e•.
+• If e• 1[e• 2/x] ≪κ let x : α := e1 in e2 ≫κ e′ 2[e′ 1/x] by the zeta rule, then e′ 1[e′ 2/x] ≫κ e◦ 1[e◦ 2/x] ≡p
+e• 1[e• 2/x].
+• If e≫κ e• by the non-SS inductive iota rule:
+– If e• c b• v•≪κ recP C ep (cb) ≫κ e′ c b′ v′ by the iota rule, then e′ c b′ v′≫κ e◦ c b◦ v◦≡p
+e• c b•v•.
+– If e• c b• v• ≪κ recP C e p (c b) ≫κ recP C′ e′ p′ (c b′) by the recP compatibility rule,
+then recP C′e′p′ (cb′) ≫κ e◦ c b◦v◦≡p e• c b•v• by the iota rule.
+• If e≫κ e• by the quotient iota rule:
+– If f•a•≪κ lift Rf h (mkR a) ≫κ f′a′ by the iota rule, then f′a′≫κ f◦a◦≡p f•a•.
+– If f• a•≪κ lift R f h (mkR a) ≫κ lift R′ f′ h′ (mkR′ a′) by the lift compatibility rule,
+then we have q′≫κ q◦≡p q• for q ∈{C,e,p,h}, and lift R′ f′ h′ (mkR′ a′) ≫κ f◦ a◦≡p
+f•a•.
+• If e≫κ e• by the K+ rule:
+– If e• c inv[p•,h•] v•≪κ recP C eph≫κ e′ c inv[p′,h′] v′ by the iota rule, then
+e′ c inv[p′,h′] v′≫κ e◦ c inv[p◦,h◦] v◦≡p e• c inv[p•,h•] v•.
+24
+=== PAGE 25 ===
+– If e• c inv[p•,h•] v•≪κ recP C e p h≫κ recP C′ e′ p′ h′ by the recP compatibility rule,
+then recP C′e′p′h′≫κ e◦ c inv[p◦,h◦] v◦≡p e• c inv[p•,h•] v• by the iota rule.
+• If e≫κ e• by a compatibility rule:
+– If e• 1 e• 2 ≪κ e1 e2 ≫κ e′ 1 e′ 2 by the application rule, then e′ 1 e′ 2 ≫κ e◦ 1 e◦ 2 ≡p e• 1 e• 2.
+– If ∀x : α•. e• ≪κ ∀x : α. e ≫κ ∀x : α′. e′ by the forall rule, then ∀x : α′. e′ ≫κ ∀x :
+α◦.e◦≡p ∀x : α•.e•.
+– Other compatibility rules follow the same pattern.
+The main proof of Church-Rosser is a corollary of lemma 4.10, and does not diﬀer substantially
+from the usual proof putting diamonds together, because the additional complication of having ≡p
+at the bottom of the diamond commutes with all the other reductions.
+Proof of theorem 4.7. We prove in succession the following theorems:
+1. If Γ ⊣e : α, and e1 ≪κ e≫κ e2, then ∃e′ 1 e′ 2.e1 ≫κ e′ 1 ≡p e′ 2 ≪κ e2.
+2. If Γ ⊣e : α, and e1 ≪∗ κ e≫κ e2, then ∃e′ 1 e′ 2.e1 ≫κ e′ 1 ≡p e′ 2 ≪∗ κ e2.
+3. If Γ ⊣e : α, and e1 ≪∗ κ e≫∗ κ e2, then ∃e′ 1 e′ 2.e1 ≫∗ κ e′ 1 ≡p e′ 2 ≪∗ κ e2.
+4. If Γ ⊣e : α, and e1 ↝∗ κ e↝∗ κ e2, then ∃e′ 1 e′ 2.e1 ↝∗ κ e′ 1 ≡p e′ 2 ↝∗ κ e2.
+(4) is the theorem we want.
+1. If e≫κ e1,e2, then by lemma 4.10 there exists e′ 1,e′ 2 such that ei ≫κ e′ i and e′ 1 ≡p e•≡p e′ 2.
+But then e′ 1 ≡p e′ 2 are as desired.
+2. By induction on e ≫∗ κ e1. If e ≫∗ κ e1 ≫κ e3 and we have inductively that e1 ≫κ e′ 1 ≡p
+e′ 2 ≪∗ κ e2, then by applying (1) to e3 ≪κ e1 ≫κ e′ 1 we obtain e3 ≫κ e′ 3 ≡p e′′ 1 ≪κ e′ 1, and by
+lemma 4.9 applied to e′′ 1 ≪κ e′ 1 ≡p e′ 2 we obtain e′′ 1 ≡p e′′ 2 ≪κ e′ 2 so that e3 ≫κ e′ 3 ≡p e′′ 1 ≡p
+e′′ 2 ≪κ e′ 2 ≪∗ κ e2.
+3. By induction on e≫∗ κ e2. The proof is the same as (2), replacing lemma 4.9 for the analogous
+statement for ≫∗ κ, i.e. if e1 ≫∗ κ e2 and e1 ≡p e′ 1 then there exists e′ 2 such that e′ 1 ≫∗ κ e′ 2 ≡p e′ 1.
+This follows by induction on lemma 4.9.
+4. The equivalence of (3) and (4) comes from properties 4.8.(2) and 4.8.(3).
+Now say that Γ ⊣ e1 ≡κ e2 if Γ ⊣ e1,e2 : α for some α, and there exists e′ 1,e′ 2 such that
+Γ ⊣ e1 ↝∗ κ e′ 1 ≡p e′ 2 ↝∗ κ e2. This relation is obviously reﬂexive and symmetric and implies
+Γ ⊣e1 ≡e2, and the Church-Rosser property implies it is also transitive.
+Theorem 4.11 (Completeness of the κ reduction). Γ ⊣e≡e′ if and only if Γ ⊣e≡κ e′.
+Proof. The reverse direction follows from regularity lemmas observed above. The forward direction
+is by induction on ≡.
+• The equivalence relation rules are immediate since ≡κ is an equivalence relation (by the
+Church-Rosser property).
+• For the compatibility rules, since both ≡p and ↝κ have compatibility rules, this property
+passes to ≡κ. Thus, for example in the lambda case, we have Γ ⊣λx : α.e≡κ λx : α.e′ since
+Γ,x : α ⊣ e ≡κ e′ from the IH, and similarly Γ ⊣ λx : α. e′≡κ λx : α′. e′, so by transitivity
+Γ ⊣λx : α.e≡κ λx : α′.e′.
+25
+=== PAGE 26 ===
+• The universe changing rules (for constants and U𝓁) are in ≡p.
+• The β and η rules are in ↝κ, and the proof irrelevance rule is in ≡p. All the other equivalence
+rules are also introduced in ↝κ.
+• For subsingleton eliminators, we must show recP (C,e,p, intro b) ≡κ ebv. From the K+ rule
+we have recP (C,e,p, intro b) ≡κ e inv[p,cb] v so it suﬃces to show invi[p, intro b] ≡κ bi for each
+i. If bi is propositional then this is by proof irrelevance, otherwise invi[p, intro b] = pj, and
+the well-typedness of recP (C,e,p, intro b) implies that Γ ⊣n bi ≡pj. Thus by completeness of
+the κ reduction at ⊣n, Γ ⊣n bi ≡κ pj and hence Γ ⊣n+1 bi ≡κ pj.
+Now we can ﬁnally ﬁnish the inductive step of the proof of theorem 4.1:
+Theorem 4.12 (Deﬁnitional inversion). ⊣n+1 has deﬁnitional inversion.
+Proof. In each case we apply theorem 4.11 on the assumptions.
+1. If Γ ⊣n+1 U𝓁 ≡ U𝓁′ , then 𝓁≡𝓁′.
+Again, there are no ↝κ reductions from U𝓁, so Γ ⊣n+1 U𝓁 ≡p U𝓁′ , and if the compatibility
+rule is used then 𝓁≡𝓁′. If proof irrelevance is used, then Γ ⊣n U𝓁, U𝓁′ : p for some Γ ⊣n p : P.
+Since Γ ⊣n U𝓁 : US𝓁 : USS𝓁 as well, by unique typing at n, Γ ⊣n P ≡ USS𝓁, so by deﬁnitional
+inversion 0 ≡SS𝓁, a contradiction.
+2. If Γ ⊣n+1 ∀x : α.β ≡∀x : α′.β′, then Γ ⊣n+1 α≡α′ and Γ,x : α⊣n+1 β ≡β′.
+In this case, there are no ↝κ reductions except the compatibility rules, so ∀x : α.β ↝∗ κ ∀x :
+α1. β1 for some α ↝∗ κ α1 and β ↝∗ κ β1, and similarly α′ ↝∗ κ α′ 1 and β′ ↝∗ κ β′ 1, and if these
+are ≡p equivalent using the compatibility rule then we are done.
+If Γ ⊣n+1 ∀x : α1. β1 ≡p ∀x : α′ 1. β′ 1 by proof irrelevance, then Γ ⊣n ∀x : α1. β1,∀x : α′ 1. β′ 1 :
+p : P. But Γ ⊣n ∀x : α1.β1 : Uimax(𝓁1,𝓁2) for some 𝓁1,𝓁2 since α1 and β1 are well-typed, so by
+unique typing at n, p≡ Uimax(𝓁1,𝓁2) and 0 ≡S imax(𝓁1,𝓁2), a contradiction.
+3. Γ ⊣n U𝓁 ⁄≡∀x : α.β.
+Suppose not. Similarly to previous parts, as there are no reductions from U𝓁 and no reductions
+except the compatibility rule for ∀, we obtain Γ ⊣n U𝓁 ≡p ∀x : α′. β′, and now there is no
+applicable rule except proof irrelevance, but this implies U𝓁 : p : P and hence 0 ≡ SS𝓁, a
+contradiction.
+We’ve already described the structure of this theorem in earlier parts, but now we are ﬁnally
+ready to put all the parts together:
+Proof of theorem 4.1. We prove by induction on n that ⊣n has deﬁnitional inversion (and hence
+unique typing, by theorem 4.3), and also that it satisﬁes the conclusion of theorem 4.11.
+• For n = 0, ⊣0 has deﬁnitional inversion by lemma 4.4, and theorem 4.11 is trivial (where both
+Γ ⊣e≡κ e′ and Γ ⊣e≡e′ mean e = e′).
+• For n + 1, suppose ⊣n has deﬁnitional inversion and satisﬁes theorem 4.11. Then all the
+results of section 4.2 follow, including theorem 4.11. Then deﬁnitional inversion at n + 1 is
+theorem 4.12.
+26
+=== PAGE 27 ===
+5 Reduction of inductive types to W-types
+Given the complicated structure involved in simply stating the axioms of inductive types, one may
+wonder if there is an easier way. In fact there is; we can replace the whole structure of inductive
+types with a few simple inductive type constructors.
+5.1 The menagerie
+The most well known general form of our kind of inductive type is the W-type, deﬁned when
+Γ ⊣A : U𝓁 and Γ,x : A⊣B : U𝓁:
+Wx : A.B := µw : U𝓁. (sup : ∀x : A. (B →w) →w)
+This carries most of the “power” of inductive types, but we still need some glue to be able to reduce
+everything else to this. First, note that most of the telescopes x :: α in an inductive type can be
+replaced by Σ(x :: α), where Σ() := 1 and Σ(x : α,y :: β) := Σx : α, Σ(y :: β). This just packs up
+all the types in the telescope into one dependent tuple. Similarly, we want the types 0 and α + β
+to pack up all the constructors into one.
+To localize the universe management we will have a “universe lift” function uliftv u : Uu → Uv,
+deﬁned when u≤v, as well as the nonempty operation (also known as the propositional truncation
+‖α‖) to construct small eliminators. All the other type operators above will have the smallest
+possible universe level.
+Finally, to handle inductive families and subsingleton eliminators, we will need the equality and
+acc types discussed previously. Here are the rules for these types:
+e ::= ...|⊥| Σx : e.e|e + e| ulift𝓁 𝓁 e|‖e‖| Wx : e.e|e = e| acce
+| rec⊥| (e,e) |π1 e|π2 e| inl e| inr e| rec+ ee|↑e|↓e
+||e|| rec||e| sup ee| recW e| reﬂ e| rec= ee| introacc ee| recacc e
+⊣⊥ : P
+1 ≤𝓁 Γ ⊣C : U𝓁
+Γ ⊣ rec⊥ : ⊥→C
+Γ ⊣α : U𝓁 Γ,x : α⊣β : U𝓁′
+Γ ⊣ Σx : α.β : Umax(𝓁,𝓁′,1)
+Γ ⊣α : U𝓁 Γ ⊣β : U𝓁′
+Γ ⊣α + β : Umax(𝓁,𝓁′,1)
+Γ ⊣e1 : α Γ ⊣e2 : β e1
+Γ ⊣ (e1,e2) : Σx : α.β
+Γ ⊣p : Σx : α.β
+Γ ⊣π1 p : α
+Γ ⊣p : Σx : α.β
+Γ ⊣π2 p : β[π1 p/x]
+Γ ⊣β type Γ ⊣e : α
+Γ ⊣ inl e : α + β
+Γ ⊣α type Γ ⊣e : β
+Γ ⊣ inr e : α + β
+1 ≤𝓁 Γ ⊣C : α + β → U𝓁 Γ ⊣a : ∀x : α.C (inl x) Γ ⊣b : ∀x : β.C (inr x)
+Γ ⊣ rec+ ab : ∀p : α + β.C p
+Γ ⊣α : U𝓁 max(1,𝓁) ≤𝓁′
+Γ ⊣ ulift𝓁′ 𝓁 α : U𝓁′
+Γ ⊣ ulift𝓁′ 𝓁 α : U𝓁′ Γ ⊣e : α
+Γ ⊣↑e : ulift𝓁′ 𝓁 α
+Γ ⊣e : ulift𝓁′ 𝓁 α
+Γ ⊣↓e : α
+Γ ⊣α type
+Γ ⊣‖α‖ : P
+Γ ⊣e : α
+Γ ⊣|e| : ‖α‖
+Γ ⊣C : P Γ ⊣f : α→C
+Γ ⊣ rec||f : ‖α‖→C
+Γ ⊣α : U𝓁 Γ,x : α⊣β : U𝓁′
+Γ ⊣ Wx : α.β : Umax(𝓁,𝓁′,1)
+Γ ⊣a : α Γ ⊣f : β[a/x] → Wx : α.β
+Γ ⊣ sup af : Wx : α.β
+27
+=== PAGE 28 ===
+1 ≤𝓁 Γ ⊣C : (Wx : α.β) → U𝓁
+Γ ⊣e : ∀(a : α) (f : β[a/x] → Wx : α.β). (∀b : β[a/x].C (f b)) →C (sup af)
+Γ ⊣ recW e : ∀w : (Wx : α.β).C w
+Γ ⊣a : α Γ ⊣b : α
+Γ ⊣a = b : P
+Γ ⊣a : α
+Γ ⊣ reﬂ a : a = a
+Γ ⊣a : α 1 ≤𝓁 Γ ⊣C : α→ U𝓁 Γ ⊣e : C a
+Γ ⊣ rec= e : ∀b : α.a = b→C b
+Γ ⊣r : α→α→ P
+Γ ⊣ accr : α→ P
+Γ ⊣x : α Γ ⊣f : ∀y : α.ry x→ accr y
+Γ ⊣ introacc xf : accr x
+1 ≤𝓁 Γ ⊣C : α→ U𝓁
+Γ ⊣e : ∀x : α. (∀y : α.ry x→ accr y) → (∀y : α.ry x→C y) →C x
+Γ ⊣ recacc e : ∀x : α. accr x→C x
+All of these could have been deﬁned as inductive types in the sense of section 2.6:
+⊥ := µt : P. 0
+Σx : α.β := µt : Umax(𝓁,𝓁′,1). (pair : ∀x : α.β →t)
+α + β := µt : Umax(𝓁,𝓁′,1). (inl : α→t) + (inr : β →t)
+ulift𝓁′ 𝓁 α := µt : U𝓁′ . (up : α→t)
+‖α‖ := µt : P. (intro : α→t)
+Wx : α.β := µt : Umax(𝓁,𝓁′,1). (sup : ∀x : α. (β →t) →t)
+a = b := (µt : α→ P. (reﬂ : ta)) b
+accr := µt : α→ P. (intro : ∀x : α. (∀y : α.ry x→ty) →tx)
+However, we are interested in taking them as primitive in this section and deriving general inductive
+types. All of the new operators have compatibility rules for ≡ and ⇔; we will not belabor this as
+they all look roughly the same: when all the parts are equivalent, so is the whole. For example:
+Γ ⊣α≡α′ Γ,x : α⊣β ≡β′
+Γ ⊣ Σx : α.β ≡ Σx : α′.β′
+Since we will need to handle P specially in the proof of soundness, we have simpliﬁed all the large
+eliminating recursors to require 1 ≤𝓁. The general recursor can be constructed from this by using
+C′ := λx : P. uliftmax(1,𝓁) 𝓁 (C x) (for each such inductive type P ).
+In a few of the constructors, additional parameters are elided, such as C in rec⊥; one should
+imagine that each constructor is suﬃciently annotated to ensure unique typing. Following their
+interpretation as inductive types, they also come with the following ι rules:
+π1(a,b) ≡a
+π2(a,b) ≡b
+rec+ ab (inl x) ≡ax
+rec+ ab (inr x) ≡bx
+↓↑x≡x
+recW e (sup af) ≡eaf (λb : β[a/x]. recW e (f b))
+rec= eah≡e
+recacc ex (introacc xf) ≡exf (λ(y : α) (h : ry x). recacc ey (f y h))
+28
+=== PAGE 29 ===
+which are valid in any context that typechecks everything on the LHS.
+Here are a few additional type operators that can be deﬁned from the ones given:
+0𝓁 := ulift𝓁 ⊥ ⊤ := ⊥→⊥ 1𝓁 := ulift𝓁 ⊤ α×β := Σ : α.β
+p∧q := ‖p×q‖ p∨q := ‖p + q‖
+{x : α|p} := Σx : α.p ∃x : α.p := ‖{x : α|p}‖
+The following additional “η rules” are needed for the reduction, which are provable but not
+deﬁnitional equalities in Lean. Since we are going for soundness only, we will help ourselves to this
+modest strengthening of the system; moreover this is only for convenience – without such η rules
+we would only be able to go as far as indexed W-types, which are more complex. (These rules are
+also required for this axiomatization since we’ve omitted the recursors in favor of projections for Σ
+and ulift.)
+↑↓x≡x (π1 x,π2 x) ≡x
+The results of section 4 apply straightforwardly to this setting, with these two rules added as ↝κ
+reduction rules along with all the ι rules mentioned above.
+5.2 Translating type families
+Let us ﬁrst suppose that the inductive family lives in a universe 1 ≤ 𝓁. In this case we don’t
+have to worry about P and small elimination. The idea is to eliminate families by ﬁrst erasing the
+indices to get a “skeleton” type S that mixes all the diﬀerent members of the family together, and
+then separately deﬁne a predicate good : S →∀x :: α.P that carves out the members that actually
+belong to index x. The ﬁnal result will be the type λx :: α. {s : S | good s x}. For example, the
+type
+X = µt : N → U1. (one : t 1) + (double : ∀n : N.tn→t (2n))
+has the indices erased to get
+S = µt : U1. (one : t) + (double : ∀n : N.t→t),
+and then the predicate is deﬁned by recursion on S:
+good one m := m = 1
+good (double nx) m := m = 2n∧ good xn
+Now S will also be reduced to the W-type:
+S′ = Wx : 1 + N. rec+ (λ . 0) (λn. 1)
+because there are two branches, one with no non-recursive arguments and one with a non-recursive
+argument of type N (hence 1 + N), and ﬁrst branch has no recursive arguments and the second has
+one.
+So the general translation will take the form
+P x≃{s : Wp : A.B p| recW (λ(p : A) .Gp) sx},
+29
+=== PAGE 30 ===
+where Γ ⊣A : U𝓁
+Γ ⊣B : A→ U𝓁
+Γ ⊣G : ∀p : A. (B p→∀x :: α. P) →∀x :: α. P.
+We will construct these three terms recursively based on the derivation of the spec judgment.
+Γ; t : F ⊣K spec ⇒A; B; G
+1 ≤𝓁 Γ ⊣x :: α
+Γ; t : ∀x :: α. U𝓁 ⊣ 0 spec ⇒ 0; rec0; rec0
+Γ; t : F ⊣β ctor ⇒A1; p.B1; pgx.G1 Γ; t : F ⊣K spec ⇒A; B; G
+Γ; t : F ⊣ (c : β) + K spec ⇒A1 + A; rec+ (λp.B1) B; rec+ (λpg (x :: α).G1) G
+Γ; t : F ⊣β ctor ⇒A; p.B; pgx.G
+Γ ⊣e :: α
+Γ; t : ∀x :: α. U𝓁 ⊣te ctor ⇒ 1𝓁; p. 0𝓁; pgx.x = e
+Γ ⊣β : U𝓁′ 𝓁′≤𝓁 Γ,y : β; t : ∀x :: α. U𝓁 ⊣τ ctor ⇒A; p.B; pgx.G
+Γ; t : ∀x :: α. U𝓁 ⊣∀y : β.τ ctor ⇒ Σy′ : β.A[y′/y];
+p′.B[π1 p′/y][π2 p′/p]; p′gx.G[π1 p′/y][π2 p′/p]
+Γ ⊣γ :: U𝓁′ Γ,z :: γ ⊣e :: α 𝓁′ i ≤𝓁
+Γ; t : ∀x :: α. U𝓁 ⊣τ ctor ⇒A; p.B; pg′x.G
+Γ; t : ∀x :: α. U𝓁 ⊣ (∀z :: γ.te) →τ ctor ⇒A; p. Σ(z :: γ) + B;
+pgx.G[λb.g (inr b)/g′] ∧∀z :: γ.g (inl (z)) e
+In the ﬁnal rule, the notation (z) where z :: γ means the tuple of elements of z of type Σ(z :: γ):
+explicitly, (z1,...,zn) = (z1, (z2,..., (xn, ()))) : Σ(z :: γ). Note that in the base case of ctor, we
+have x = e where x and e are telescopes; this can be deﬁned as (x) = (e), or using heterogeneous
+equality x1 = e1 ∧x2 == e2 ∧···∧xn == en, or using the equality recursor ∃(h1 : x1 = e1) (h2 :
+rec= x2 x1 h1 = e2) ... . We will use (x) = (e) since it is the least notationally burdensome of these
+options.
+The ﬁnal result is given by the following translation:
+Γ; t : F ⊣K spec ⇒A; B; G
+Γ ⊣ Jµt : F.KK = λx :: α.{s : Wp : A.B p| recW (λ(p : A) .Gp) sx}
+In the case of a small eliminator, we just artiﬁcially lift the target universe above 1, translate it,
+and then propositionally truncate the resulting type and lift if back to the original universe 𝓁:
+Γ; t : F ⊣K spec ¬(Γ; t : ∀x :: α. U𝓁 ⊣K LE)
+Γ ⊣ Jµt : ∀x :: α. U𝓁.KK = λx :: α. ulift𝓁‖Jµt : ∀x :: α. U𝓁′ .KK x‖ ,
+where 𝓁′ is the maximum of 1 and all the constructor arguments. The idea here is that since we
+have a small eliminator, it’s impossible to tell that members of the inductive type are distinct, so
+we lose nothing in the propositional truncation.
+30
+=== PAGE 31 ===
+5.3 Translating subsingleton eliminators
+The hard case is when we have a subsingleton eliminator. In this case we must abandon W-types
+entirely, since we have to produce a subsingleton family from the start – propositional truncation
+will destroy the large elimination property, so we have to use acc instead. The zero case is easy:
+Γ ⊣x :: α
+Γ ⊣ Jµt : ∀x :: α. U𝓁. 0K = λx :: α. 0𝓁
+For our purposes it will be easier to work with the following variant on acc:
+α : U𝓁,ϕ : α→ P,r : α→α→ P ⊣ accϕ r = µt : α→ P.
+(intro : ∀x : α.ϕx→ (∀y : α.ry x→ty) →tx)
+This is just the same as accr but for the additional parameter ϕ that restricts the satisfying
+instances. This can be built from plain acc in our existing axiomatization as follows:
+accϕ r x := ∃h : ϕx. accr′ (x,h)
+where r′ := λxx′ : {x : α|ϕx}.r (π1 x) (π1 x′)
+Large elimination for accϕ r is derivable because ∃h : p.q has projections when p is a proposition.
+In the translation, we must pack up the family into a single type and then use acc for the recursive
+instances. Let us run an example ﬁrst:
+P = µt : N → N → P. (intro : ∀n : N.n> 2 → (∀m.m<n→tnm) →t 0 n)
+This is a large eliminating type because of the constructor’s three arguments, one appears in the
+result (t 0 n), one is a proposition (n> 2), and one is recursive (∀m.m<n→tnm).
+First we pack the domain into a sigma type, in this case N × N, and the propositional constraints
+go into ϕ. The recursive arguments become the edge relation for acc. Here, (a,b) is accessible when
+there exists an n such that (a,b) = (0,n), n > 2 and for all m < n, (n,m) is accessible, so we
+translate this to ϕ(a,b) iﬀ there exists n such that (a,b) = (0,n) and n> 2, and r (a′,b′) (a,b) iﬀ
+there exists m,n such that (a,b) = (0,n) and m<n and (a′,b′) = (n,m).
+In both clauses we introduce a variable n equal to b or b′, and this variable can be eliminated.
+This is true generally because of the restriction on large eliminators: every non-propositional nonre-
+cursive argument, like n here, must appear in the output type, yielding a variable-variable equality
+n = b which can be used to eliminate n. However, due to potential dependencies on earlier argu-
+ments, we will delay this elimination to the recursor. So in this translation we have:
+P x≃ accϕ r (x) where Γ ⊣ϕ := λp : Σ(x :: α).B[p/(x)]
+Γ ⊣r := λpq : Σ(x :: α).R[p/(x′)][q/(x)]
+Γ,x :: α⊣B : P
+Γ,x′ :: α,x :: α⊣R : P
+where we must specify the deﬁnition of B and R inductively with the displayed free variables. Here
+the notation B[p/(x)] means to replace each xi with the appropriate projection π1(πi 2 p) in B. We
+will also accumulate an auxiliary Γ,x′ :: α,x :: α⊣S : P for constructing the disjunctions in R.
+31
+=== PAGE 32 ===
+Γ; t : F ⊣τ LE ctor ⇒x.B; x′x.[S; R]
+Γ; t : F ⊣te LE ctor ⇒x.x = e; x′x. [x = e; ⊥]
+Γ,t : F ⊣β : U𝓁 Γ,y : β; t : F ⊣τ LE ctor ⇒x.B; x′x.[S; R]
+Γ; t : F ⊣∀y : β.τ LE ctor ⇒x.∃y : β.B; x′x.[∃y : β.S; ∃y : β.R]
+Γ; t : F ⊣β LE ctor ⇒x.B; x′x.[S; R]
+Γ; t : F ⊣ (∀z :: γ.te) →β LE ctor ⇒x.B; x′x.[S; (S∧∃z :: γ.x′ = e) ∨R]
+Intuitively, S collects the facts that are true about the main instance argument x, so that in each
+recursive constructor we push a conjunction of S with the fact ∃z :: γ. x′ = e we need to hold for
+x′. Since we do the same thing for propositional and index arguments (just existentially generalize
+everything), we have collapsed both into one rule. Once we have constructed the term, we have
+the following rule:
+Γ,t : ∀x :: α. U𝓁 ⊣β LE ctor ⇒x.B; x′x.[S; R]
+Γ ⊣ Jµt : ∀x :: α. U𝓁. (c : β)K = λx :: α. ulift𝓁(accϕ r (x))
+where, as before, ϕ := λp : Σ(x :: α).B[p/(x)]
+and r := λpq : Σ(x :: α).R[p/(x′)][q/(x)].
+5.4 The remainder
+We have described the translation of a recursive type in great detail, but it still remains to deﬁne
+the introduction rules and the recursor, and show that the iota rule holds deﬁnitionally with these
+deﬁnitions. As these are more or less uniquely determined by the translated type of the inductive
+type itself, and it is yet more cumbersome than what has been thus far written, this will be left
+as future work, probably as part of a formalization of all of this. For now, we will proceed with
+the understanding that the eight inductive types ⊥, Σ, +, ulift,‖·‖, W, =, acc are indeed suﬃcient
+to cover all Lean-deﬁnable inductive types, and leave all this horrible induction behind.
+6 Soundness
+6.1 Proof splitting
+The ﬁrst step in our proof of soundness will be to translate the entire language into one in which
+the propositional forall and the non-propositional Pi type are syntactically separate, so that we can
+translate them straightforwardly.
+Most of the type rules are the same, with all references to levels 𝓁 replaced by natural numbers
+n. The lambda and forall rules are split as follows:
+e ::= ···|∀x : e.e| Πx : e.e|λx : e.e| Λx : e.e|ee|e·e
+32
+=== PAGE 33 ===
+Γ ⊣e1 : Πx : α.β Γ ⊣e2 : α
+Γ ⊣e1 ·e2 : β[e2/x]
+Γ ⊣e1 : ∀x : α.β Γ ⊣e2 : α
+Γ ⊣e1 e2 : β[e2/x]
+Γ,x : α⊣e : β : Un 1 ≤n
+Γ ⊣ Λx : α.e : Πx : α.β
+Γ,x : α⊣e : β : P
+Γ ⊣λx : α.e : ∀x : α.β
+Γ ⊣α : Un1 Γ,x : α⊣β : Un2 1 ≤n2
+Γ ⊣ Πx : α.β : Umax(n1,n2)
+Γ ⊣α : Un Γ,x : α⊣β : P
+Γ ⊣∀x : α.β : P
+Γ,x : α⊣e : β : Un 1 ≤n Γ ⊣e′ : α
+Γ ⊣ (Λx : α.e) ·e′≡e[e′/x]
+Γ,x : α⊣e : β : P Γ ⊣e′ : α
+Γ ⊣ (λx : α.e) e′≡e[e′/x]
+Γ ⊣e : Πy : α.β
+Γ ⊣ Λx : α.e·x≡e
+The translation process ﬁxes a universe valuation v to interpret all the level expressions. Let UV (𝓁)
+denote the set of free universe variables in the level expression 𝓁, and similarly with UV (e). (There
+are no universe binding operations, so all variables are free.) The expression J𝓁Kv is deﬁned when
+v is a function with domain containing UV (𝓁) and codomain N, as follows:
+JuKv = v(u)
+J0Kv = 0
+JS𝓁Kv = J𝓁Kv + 1
+Jmax(𝓁,𝓁′)Kv = max(J𝓁Kv, J𝓁′Kv)
+Jimax(𝓁,𝓁′)Kv =
+{
+0 if J𝓁′Kv = 0
+max(J𝓁Kv, J𝓁′Kv) if J𝓁′Kv ⁄= 0
+An important consequence of unique typing is the lvl and sort functions on well typed types and
+terms, respectively:
+Lemma 6.1 (The lvl and sort functions).
+1. There exists a function lvlv(Γ ⊣ α) deﬁned on types such that Γ ⊣ α : U𝓁 implies J𝓁Kv =
+lvlv(Γ ⊣α).
+2. If Γ ⊣α≡β, then lvl(Γ ⊣α) = lvl(Γ ⊣β) if either is deﬁned.
+3. There exists a function sortv(Γ ⊣e) on well typed terms such that if Γ ⊣e : α, then sort(Γ ⊣
+e) = lvl(Γ ⊣α).
+Proof.
+1. By unique typing, if Γ ⊣ α : U𝓁 and Γ ⊣ α : U𝓁′ , then 𝓁 ≡ 𝓁′, so J𝓁Kv = J𝓁′Kv. Therefore
+lvlv(Γ ⊣α) is unique, and exists by deﬁnition.
+2. If Γ ⊣α : U𝓁 and Γ ⊣α≡β, then Γ ⊣β : U𝓁 as well, so lvl(Γ ⊣α) = lvl(Γ ⊣β).
+3. If Γ ⊣e : α and Γ ⊣e : β, then by unique typing Γ ⊣α≡β, so lvl(Γ ⊣α) = lvl(Γ ⊣β) by the
+previous part. Thus sort(Γ ⊣e) is well deﬁned.
+Well typed terms are translated in a context. (The universe valuation v is suppressed in the
+rules.)
+• ⟨x⟩Γ = x
+33
+=== PAGE 34 ===
+• ⟨U𝓁⟩Γ = UJ𝓁K
+• ⟨e1 e2⟩Γ =
+{
+⟨e1⟩Γ ⟨e2⟩Γ if sort(Γ ⊣e1) = 0
+⟨e1⟩Γ ·⟨e2⟩Γ if sort(Γ ⊣e1) ≥ 1
+• ⟨λx : α.e⟩Γ =
+{
+λx : ⟨α⟩Γ.⟨e⟩Γ,x:α if sort(Γ ⊣e) = 0
+Λx : ⟨α⟩Γ.⟨e⟩Γ,x:α if sort(Γ ⊣e) ≥ 1
+• ⟨∀x : α.β⟩Γ =
+{
+∀x : ⟨α⟩Γ.⟨β⟩Γ,x:α if lvl(Γ ⊣β) = 0
+Πx : ⟨α⟩Γ.⟨e⟩Γ,x:α if lvl(Γ ⊣β) ≥ 1
+• Other terms are translated simply by translating their parts.
+Theorem 6.2 (Translation of terms). If Γ ⊣e : α, then ⟨e⟩Γ is deﬁned.
+Proof. By induction, using the assumption to show that the sort and lvl functions are only applied
+to well typed terms.
+We can translate whole contexts by the rule ⟨·⟩ = ·, ⟨Γ,x : α⟩ = ⟨Γ⟩,x : ⟨α⟩Γ.
+Theorem 6.3 (Type preservation of the translation).
+1. If Γ ⊣e : α, then ⟨Γ⟩⊣⟨e⟩Γ : ⟨α⟩Γ.
+2. If Γ ⊣e≡e′, then ⟨Γ⟩⊣⟨e⟩Γ : ⟨e′⟩Γ
+Proof. The proof is straightforward by induction on Γ ⊣e : α and Γ ⊣e≡e′.
+The reverse translation is even easier to describe, and does not need a context:
+• λx : α.e = Λx : α.e = λx :α.e
+•∀x : α.e = Πx : α.e = ∀x :α.e
+• e1 e2 =e1 ·e2 =e1e2
+• Un = Un, where n is the level expression corresponding to n, i.e. SS...S0 with n S-
+applications.
+• Otherwise, the translation is recursive in subterms.
+We have type preservation in this direction as well:
+Lemma 6.4 (Type preservation of reverse translation).
+1. If Γ ⊣e : α then Γ ⊣e :α.
+2. If Γ ⊣e1 ≡e2 then Γ ⊣e1 ≡e2.
+Lemma 6.5 (Bijection of reverse translation).
+1. If Γ ⊣e : α then⟨e⟩Γ and e are equal except at level arguments, with the levels being equivalent
+after substitution of v(u) for each universe variable u.
+2. If Γ ⊣e : α in the proof split language then ⟨e⟩Γ = e.
+3. e and Γ have no universe variables.
+Proof. Straightforward by induction.
+34
+=== PAGE 35 ===
+The existence of the reverse translation implies unique typing for the proof split language, so
+the lvl and sort functions are also well deﬁned in this language and have the same values as their
+translations do.
+Although this type theory is less expressive than the original due to the lack of universe para-
+metricity, it is suﬃcient to capture situations where the universes have been ﬁxed, in particular in
+evaluation and in proofs of contradiction, which can have all universe variables set to zero while
+preserving the proof. This is why we will use it as the source language for the ZFC translation.
+6.2 Modeling Lean in ZFC
+Fix an increasing sequence (κn)n∈N of strong limit cardinals. We will say that the sequence is n-
+correct if κ0,...,κn−1 are all inaccessible cardinals (that is, the coﬁnality of κk is κk for all k<n).
+The sequence is ω-correct if it is n-correct for all n.
+Note that a sequence satisfying the given properties can be proven to exist in ZFC, and a sequence
+which is n-correct can be proven to exist in ZFC + “there are at least n inaccessible cardinals”,
+since for any cardinal µ, ℶω(µ) is a strong limit cardinal greater than µ.
+Now let U0 = {∅,{•}} where • = ∅ is the “proof object” (the exact identity of • is not important),
+and let Un+1 = Vκn.
+Let κω = supn<ωκn, and Uω = Vκω = ⋃ n<ωUn. Fix a choice function ε on Uω, that is, a function
+such that ε(x) ∈x for all x∈Uω.
+We will use the proof-split language for the interpretation map, so we do not need to worry
+about translating level expressions, which have already been removed from the terms. We deﬁne
+the expressions JΓK when Γ is a well formed context, and JΓ ⊣ eK when Γ ⊣ e : α for some α, by
+mutual recursion on the following measure:
+• The size of an expression |e| is the sum of all its immediate subterms plus 1, except:
+– |let x : α := e1 in e2| = |e2[e1/x]| + 1, and
+– |c| = |e| + 1 when def c : α := e.
+• The size of a context is |·| = 1/2, |Γ,x : α| = |Γ| + |α|.
+• The size of an expression in context is |Γ ⊣e| = |Γ| + |e|− 1/2.
+Note that |Γ|<|Γ ⊣e| and |Γ ⊣α|<|Γ,x : α|. Here JΓK will be a set of lists of types, and JΓ ⊣eK
+will be a (total) function on JΓK, if it is deﬁned at all. We will denote the evaluation at γ ∈ JΓK by
+JΓ ⊣eKγ.
+Let [p] = {x ∈{•}| p}, and ¯R = {(a,b) |•∈ R(a)(b)}, which translates DTT predicates and
+relations into their ZFC counterparts.
+• J·K = {()}, the singleton of the empty list. (This can be encoded as ∅.)
+• JΓ,x : αK = ∑ γ∈JΓKJΓ ⊣αKγ, that is, the set of pairs (γ,x) such that γ ∈ JΓK and x∈ JΓ ⊣αKγ.
+• JΓ ⊣xKγ = πi(γ), where x is the ith variable in the context.
+• JΓ ⊣ UnKγ = Un
+• JΓ ⊣e1 e2Kγ = •
+• JΓ ⊣e1 ·e2Kγ = JΓ ⊣e1Kγ(JΓ ⊣e2Kγ)
+• JΓ ⊣λx : α.eKγ = •
+• JΓ ⊣ Λx : α.eKγ = (x∈ JΓ ⊣αKγ ↦→ JΓ,x : α⊣eK(γ,x))
+35
+=== PAGE 36 ===
+• JΓ ⊣∀x : α.βKγ = {•}∩⋂ x∈JΓ⊣αKγ JΓ,x : α⊣βK(γ,x) = [∀x∈ JΓ ⊣αKγ,•∈ JΓ,x : α⊣βK(γ,x)]
+• JΓ ⊣ Πx : α.βKγ = ∏ x∈JΓ⊣αKγ JΓ,x : α⊣βK(γ,x)
+• JΓ ⊣ let x : α := e1 in e2Kγ = JΓ ⊣e2[e1/x]Kγ
+• JΓ ⊣cKγ = JΓ ⊣eKγ when def c : α := e
+• JΓ ⊣⊥Kγ = ∅
+• JΓ ⊣ rec⊥Kγ = ∅ (the empty function)
+• JΓ ⊣ Σx : α.βKγ = ∑ x∈JΓ⊣αKγ JΓ ⊣βK(γ,x)
+• JΓ ⊣ (e1,e2)Kγ = (JΓ ⊣e1Kγ, JΓ ⊣e2Kγ)
+• JΓ ⊣π1 eKγ = π1(JΓ ⊣eKγ)
+• JΓ ⊣π2 eKγ = π2(JΓ ⊣eKγ)
+• JΓ ⊣α + βKγ = JΓ ⊣αKγ ⊔ JΓ ⊣βKγ
+• JΓ ⊣ inl eKγ = ι1(JΓ ⊣αKγ)
+• JΓ ⊣ inr eKγ = ι2(JΓ ⊣βKγ)
+• JΓ ⊣ rec+ abKγ is the function on JΓ ⊣αKγ ⊔ JΓ ⊣βKγ such that
+JΓ ⊣ rec+ abKγ(ι1(x)) = JΓ ⊣aKγ(x) for x∈ JΓ ⊣αKγ
+JΓ ⊣ rec+ abKγ(ι2(y)) = JΓ ⊣aKγ(y) for y∈ JΓ ⊣βKγ.
+• JΓ ⊣ uliftn′ n αKγ = JΓ ⊣αKγ
+• JΓ ⊣↑eKγ = JΓ ⊣↓eKγ = JΓ ⊣eKγ
+• JΓ ⊣‖α‖Kγ = [JΓ ⊣αKγ ⁄= ∅]
+• JΓ ⊣|e|Kγ = •
+• JΓ ⊣ recC,α || f Kγ = •
+• JΓ ⊣ Wx : α.βKγ = Wx∈JΓ⊣αKγ JΓ,x : α⊣βK(γ,x) (see below)
+• JΓ ⊣ sup af Kγ = (JΓ ⊣aKγ, JΓ ⊣f Kγ)
+• JΓ ⊣ recW eKγ = recW(Wx∈JΓ⊣αKγ JΓ,x : α⊣βK(γ,x), JΓ ⊣eKγ) (see below)
+• JΓ ⊣a = bKγ = [JΓ ⊣aKγ = JΓ ⊣bKγ]
+• JΓ ⊣ reﬂ aKγ = •
+• JΓ ⊣ reca = ebhKγ = JΓ ⊣eKγ
+• JΓ ⊣ accα,r xKγ = [x∈ acc(JΓ ⊣αKγ, JΓ ⊣rKγ)] (see below)
+• JΓ ⊣ introacc xf Kγ = •
+• JΓ ⊣ recr acc eKγ = recacc(JΓ ⊣αKγ, JΓ ⊣rKγ, JΓ ⊣eKγ) (see below)
+• Let ∼ be the equivalence closure of JΓ ⊣RKγ in the following clauses:
+– JΓ ⊣α/RKγ = JΓ ⊣αKγ/∼
+– JΓ ⊣ mkR xKγ = [JΓ ⊣xKγ]∼
+– JΓ ⊣ liftR β f hKγ is the function such that JΓ ⊣ liftR β f hKγ([x]∼) = JΓ ⊣f Kγ(x)
+• JΓ ⊣ soundRKγ = •
+• JΓ ⊣ propextKγ = •
+• JΓ ⊣ choice αhKγ = ε(JΓ ⊣αKγ)
+36
+=== PAGE 37 ===
+6.2.1 Deﬁnition of W-types in ZFC
+If A is a set and B(x) is a family of sets indexed by x ∈ A, then Wx∈AB(x) is a set, deﬁned
+as the intersection of all sets W such that (a,f) ∈ W whenever a ∈ A and f : B(a) → W . If
+cf(λ) > supx∈A|B(x)|, then Vλ is an upper bound for W , since rank ◦f is a sequence of ordinals of
+length B(a) < cf(λ). Thus, Un+1 is closed under W-types if the κ sequence is (n + 1)-correct.
+The recursor F := recW(W,e) : W →V is deﬁned by transﬁnite recursion on x∈W : Assuming
+that F (y) is deﬁned for all y with rank y < rank x, we let F (a,f) = e(a)(f)(F◦f) when x = (a,f)
+is a pair. Note that rank f(y) < rank f < rank x for all y∈ dom f, so the function is well-deﬁned.
+6.2.2 Deﬁnition of acc in ZFC
+If R⊆A×A is a relation, acc(A,R) ⊆A is the set of all elements x∈A that are R-accessible, or
+equivalently, R restricted to the set {y | (y,x) ∈R∗} is well-founded. It is the smallest set C such
+that if y∈C for all y such that (y,x) ∈R, then x∈C.
+Note that acc(A,R) is itself well-founded by R, because any descending sequence in acc(A,R)
+must begin at some point of it, and can only continue ﬁnitely long from there. We deﬁne the recursor
+as recacc(A,R,e) = (x ∈ A ↦→ (h ∈ [x ∈ acc(A,R)] ↦→ F (x)), where F : acc(A,R) → V is deﬁned
+by recursion on acc(A,R) along R, such that F (x) = e(x)(•)(y∈A↦→ (h∈ [(y,x) ∈R] ↦→F (y))).
+Remark 1. If λ is an inaccessible cardinal, and A ∈ Vλ, B : A → Vλ, then ∏ x∈AB(x) ∈ Vλ,
+because every element of Vλ has cardinality < λ, so B is bounded in rank (by some µ < λ), and
+then the rank of ∏ x∈AB(x) is at most µ + 4 or so.
+6.3 Soundness
+Lemma 6.6 (Basics).
+• (Weakening) If Γ ⊣e : α and ⊣ Γ, ∆ ok, and (γ,δ) ∈ JΓ, ∆K, then JΓ, ∆ ⊣eKγ,δ = JΓ ⊣eKγ.
+• (Substitution) If Γ,x : α ⊣ e1 : β, Γ ⊣ e2 : α, γ ∈ JΓK, and z := JΓ ⊣ e2Kγ ∈ JΓ ⊣ αKγ, then
+JΓ ⊣e1[e2/x]Kγ = JΓ,x : α⊣e1K(γ,z).
+Proof. Straightforward. (In the substitution lemma, we are assuming soundness for e2, because we
+haven’t proven it yet.)
+Theorem 6.7 (Soundness).
+• If Γ ⊣α : P, then JΓ ⊣αKγ ⊆{•}.
+• If Γ ⊣e : α and lvl(Γ ⊣α) = 0, then JΓ ⊣eKγ = •.
+• If Γ ⊣e : α, then there exists an k such that if the κ sequence is k-correct, then for all γ ∈ JΓK,
+JΓ ⊣eKγ ∈ JΓ ⊣αKγ.
+• If Γ ⊣ e ≡ e′, then there exists an k such that if the κ sequence is k-correct, then for all
+γ ∈ JΓK, JΓ ⊣eKγ = JΓ ⊣e′Kγ.
+Proof. The proof is constructive for the value of k; it is essentially just the max of all universe
+numbers that appear in the course of the proof. We will not spend much time discussing it, but it
+is worth noting that we may have Γ ⊣ e : α where JαK is not a member of the expected universe,
+without assuming a higher value of k than the one that appears in the proof.
+37
+=== PAGE 38 ===
+(There is nothing surprising in this proof, except perhaps the fact that I took the trouble to write
+it down.)
+Part 1 is a special case of part 3, but does not require the k assumption. We will prove it in
+parallel with the other parts.
+For brevity of notation, we will adopt the convention that ¯α means JΓ ⊣ αKγ, ¯β(x) means
+JΓ,x : α⊣βK(γ,x), and so on, where Γ and γ are understood from context.
+• Weakening. We have JΓ ⊣ eKγ ∈ JΓ ⊣ βKγ by the IH, and JΓ,x : α ⊣ eK(γ,x) = JΓ ⊣ eKγ and
+JΓ,x : α ⊣ βK(γ,x) = JΓ ⊣ βKγ by the weakening lemma, so JΓ,x : α ⊣ eK(γ,x) ∈ JΓ,x : α ⊣
+βK(γ,x).
+• Conversion. Γ ⊣e : α and Γ ⊣α≡β. Then by the IH ¯e∈ ¯α = ¯β. Parts 1 and 2 follow from
+the ﬁrst IH, since lvl(Γ ⊣α) = lvl(Γ ⊣β).
+• Variable. JΓ,x : α ⊣ xK(γ,x) = x, so (γ,x) ∈ JΓ,x : αK implies x ∈ JΓ ⊣ αKγ = JΓ,x : α ⊣
+αK(γ,x) by the weakening lemma.
+• Universe. J⊣ UnK() = Un ∈ Un+1 = J⊣ Un+1K() since the U universes form a membership
+hierarchy. Parts 1 and 2 do not apply since Un+1 ⁄≡ P.
+• Proof application. Suppose Γ ⊣e1 : ∀x : α.β and Γ ⊣e2 : α. By the IH, ¯e1 = •∈⋂ x∈¯α ¯β(x)
+and ¯e2γ ∈ ¯α, so in particular JΓ ⊣e1 e2Kγ = •∈ ¯β( ¯e2) = JΓ ⊣β[e2/x]Kγ by the substitution
+lemma.
+• Type application. Suppose Γ ⊣e1 : Πx : α.β and Γ ⊣e2 : α. By the IH, ¯e1 ∈∏ x∈¯α ¯β(x) and
+¯e2γ ∈ ¯α, so JΓ ⊣e1 ·e2Kγ = ¯e1( ¯e2) ∈ ¯β( ¯e2) = JΓ ⊣β[e2/x]Kγ by the substitution lemma.
+• Proof lambda. Suppose Γ,x : α ⊣ e : β. By the IH, ¯e(x) = •∈ ¯β(x) for all x ∈ ¯α, so
+JΓ ⊣λx : α.eKγ = •∈⋂ x∈¯α ¯β(x).
+• Type lambda. Suppose Γ,x : α ⊣ e : β. By the IH, ¯e(x) ∈ ¯β(x) for all x ∈ ¯α. Thus
+JΓ ⊣ Λx : α.eKγ = (x∈ ¯α↦→ ¯e(x)) ∈∏ x∈¯α ¯β(x).
+• Forall. JΓ ⊣∀x : α.βKγ = {•}∩⋂ x∈¯α ¯β(x) ⊆{•}.
+• Pi. Suppose Γ ⊣α : Un1 and Γ,x : α⊣β : Un2 . By the IH, ¯α∈Un1 ⊆Uk and ¯β(x) ∈Un2 ⊆Uk
+for all x ∈ ¯α, where k = max(n1,n2). Therefore JΓ ⊣ Πx : α. βKγ = ∏ x∈¯α ¯β(x) ∈ Uk,
+provided that the κ sequence is k-correct, because if κk−1 is inaccessible then Uk is closed
+under dependent products.
+• ⊥: J⊣⊥K() = ∅⊆{•}.
+• rec⊥: JΓ ⊣ recC ⊥Kγ = ∅∈ JΓ ⊣⊥→CKγ = ∏ x∈∅ ¯C.
+• Σ: Assuming the κ sequence is k-correct where k = max(1,n1,n2), if ¯α ∈ Un1 ⊆ Uk and ¯β(x) ∈Un2 ⊆Uk for all x∈ ¯α, the family is bounded, so ∑ x∈¯α ¯β(x) ∈Uk.
+• Pair: If ¯e1 ∈ ¯α and ¯e2 ∈ JΓ ⊣β[e1/x]Kγ = ¯β( ¯e1), then JΓ ⊣ (e1,e2)Kγ = ( ¯e1, ¯e2) ∈∑ x∈¯α ¯β(x).
+• π1: If ¯e∈∑ x∈¯α ¯β(x), then JΓ ⊣π1 eKγ = π1(¯e) ∈ ¯α.
+• π2: If ¯e ∈ ∑ x∈¯α ¯β(x), then JΓ ⊣ π2 eKγ = π2(¯e) ∈ ¯β(π1(¯e)) = ¯β(JΓ ⊣ π1 eKγ) = JΓ ⊣
+β[π1 e/x]Kγ.
+• +: If k := max(1,n1,n2), and ¯α∈Un1 ⊆Uk and ¯β ∈Un2 ⊆Uk, then JΓ ⊣α + βKγ = ¯α⊔ ¯β ∈
+Uk, because rank(¯α⊔ ¯β) ≤ max(rank ¯α, rank ¯β) + 2 (when encoded as marked pairs), so Vλ is
+closed under disjoint unions whenever λ is a limit ordinal.
+• inl: If ¯e ∈ ¯α, then JΓ ⊣ inl eKγ = ι1(¯e) ∈ ¯α⊔ ¯β = JΓ ⊣ α + βKγ. (We don’t need the second
+IH.) inr is similar.
+38
+=== PAGE 39 ===
+• rec+: By the IH, ¯C : ¯α⊔ ¯β →Un.
+JΓ ⊣ recC ⊥ a bKγ ∈ ∏ x∈¯α⊔¯β ¯C(x) because it was deﬁned as a function such that JΓ ⊣
+recC ⊥abKγ(ι1(x)) = ¯a(x) ∈ ¯C(ι1(x)), and JΓ ⊣ recC ⊥abKγ(ι2(x)) = ¯b(x) ∈ ¯C(ι2(x)).
+• ulift: If ¯α∈Un and n≤n′, then JΓ ⊣ uliftn′ n αKγ = ¯α∈Un ⊆Un′ .
+• ↑ and ↓ are trivial from the IH.
+• ‖·‖: JΓ ⊣‖α‖Kγ = [¯α⁄= ∅] ⊆{•} (we don’t need the IH).
+• |·|: If ¯e∈ ¯α, then ¯α⁄= ∅ so JΓ ⊣|e|Kγ = •∈ [¯α⁄= ∅] = JΓ ⊣‖α‖Kγ.
+• rec||: To show JΓ ⊣ rec|| f Kγ = •∈ JΓ ⊣‖α‖→ CKγ, it suﬃces to show that if x ∈ [¯α ⁄= ∅]
+(i.e. ¯α⁄= ∅), then •∈ ¯C. Let y∈ ¯α. Then ¯f = •∈⋂ x∈¯α ¯C, so •∈ ¯C, using x := y.
+• W: Similar to the Σ case, assuming the κ sequence is k-correct where k = max(1,n1,n2),
+since we have already observed that Vλ where λ is inaccessible is closed under W-types.
+• sup : JΓ ⊣ sup af Kγ = (¯a, ¯f) ∈ Wx∈¯α ¯β(x) since ¯a∈ ¯α and ¯f : ¯β(¯a) → Wx∈¯α ¯β(x). (Application
+of the deﬁnition, IH, and substitution theorem.)
+• recW: Let W := JΓ ⊣ Wx : α.βKγ = Wx∈¯α ¯β(x). By the IH and applying the deﬁnitions,
+¯e := ¯e∈
+∏
+a∈¯α
+∏
+f:¯β(a)→W
+[ ∏
+b∈¯β(a)
+¯C(f(b))
+]
+→ ¯C(a,f).
+Now JΓ ⊣ recW eKγ = recW(W, ¯e) =: F is deﬁned as a function on W , so it suﬃces to
+check that F (w) ∈ ¯C(w) for all w ∈ W . By induction on w ∈ W , it suﬃces to check that
+F (a,f) ∈ ¯C(a,f) when a∈ ¯α and f : ¯β(a) →W satisﬁes F (f(b)) ∈ ¯C(f(b)) for all b∈ ¯β(a).
+Since F (a,f) = ¯e(a)(f)(F ◦f), and F ◦f ∈∏ b∈¯β(a) ¯C(f(b)) because F (f(b)) ∈ ¯C(f(b)) by
+assumption, we have ¯e(a)(f)(F ◦f) ∈ ¯C(a,f) as desired.
+• Equality: JΓ ⊣a = bKγ = [¯a = ¯b] ⊆{•} (we don’t need the IH).
+• reﬂ: JΓ ⊣ reﬂ aKγ = •∈ JΓ ⊣a = aKγ = [¯a = ¯a] because ¯a = ¯a (we don’t need the IH).
+• rec=: We have ¯a ∈ ¯α, ¯C : ¯α → Un, and ¯e ∈ ¯C(¯a) from the IH. To show Jrec= eKγ ∈ J∀b :
+α. a = b → C bKγ = ∏ b∈¯α ∏ h∈[¯a=b] ¯C(b), suppose b ∈ ¯α and h ∈ [¯a = b]. Then ¯a = b, so
+Jrec= eKγ(b)(h) = ¯e∈ ¯C(¯a) = ¯C(b).
+• acc: If ¯r : ¯α→ ¯α→U0 and ¯x∈ ¯α, then JΓ ⊣ accr xKγ = [x∈ acc(¯α, ¯r)] ⊆{•}.
+• introacc: If ¯x : ¯α and ¯f = •∈⋂ y∈¯α[•∈ (y, ¯x) ∈ ¯r] → [y ∈ acc(¯α, ¯r)] (applying the deﬁnitions
+and IH), then for all y∈ ¯α with (y, ¯x) ∈ ¯r, y∈ acc(¯α, ¯r), so ¯x is ¯r-accessible, i.e. ¯x∈ acc(¯α, ¯r).
+Thus, JΓ ⊣ introacc f xKγ = •∈ JΓ ⊣ accr xKγ = [¯x∈ acc(¯α, ¯r)].
+• recacc: We have ¯C : ¯α→Un, and
+¯e∈
+∏
+x∈¯α
+[∀y∈ ¯α, (y,x) ∈ ¯r→y∈ acc(¯α, ¯r)] →
+(∏
+y∈¯α
+[(y,x) ∈ ¯r] → ¯C(y)
+)
+→ ¯C(x).
+We want to show Jrecacc eKγ ∈ ∏ x∈¯α[x ∈ acc(¯α, ¯r)] → ¯C(x). It was deﬁned as a function
+on this domain, so let x ∈ ¯α and h ∈ [x ∈ acc(¯α, ¯r)]; then x ∈ acc(¯α, ¯r) and h = •,
+and Jrecacc eKγ(x)(h) = F (x) for the function F in the deﬁnition of recacc. We prove that
+F (x) ∈ ¯C(x) by induction on x∈ acc(¯α, ¯r).
+Suppose that for all y ∈ acc(¯α, ¯r), if (y,x) ∈ ¯r then F (y) ∈ ¯C(y). Then F (x) = ¯e(x)(•)(y ∈
+¯α ↦→ (h ∈ [(y,x) ∈ ¯r] ↦→ F (y))). Clearly x ∈ ¯α, and •∈ [(y,x) ∈ ¯r]. Also, (y ∈ ¯α ↦→ (h ∈
+[(y,x) ∈ ¯r] ↦→ F (y))) ∈∏ y∈¯α[(y,x) ∈ ¯r] → ¯C(y) because if y ∈ ¯α and h ∈ [(y,x) ∈ ¯r], then
+(y,x) ∈ ¯r so F (y) ∈ ¯C(y) by the IH. Thus F (x) ∈ ¯C(x).
+39
+=== PAGE 40 ===
+• Quotients. Suppose Γ ⊣ α : Un with n ≥ 1, and Γ ⊣ r : α → α → P. Let ∼ be the
+equivalence closure of ¯r. (We will assume this for the next few cases to do with quotients.)
+Then JΓ ⊣α/rKγ = ¯α/∼∈Un because ¯α/∼ is contained in the double powerset of ¯α∈ Un.
+• mk: Suppose additionally Γ ⊣ x : α, so ¯x ∈ ¯α from the IH. Then JΓ ⊣ mkr xKγ = [¯x]∼ ∈
+¯α/∼ = JΓ ⊣α/rKγ.
+• lift: Suppose Γ ⊣β : Un′ with n′≥ 1, and Γ ⊣f : α→β, and
+Γ ⊣h : ∀xy : α.Rxy→f x = f y. From the IH, ¯f : ¯α→ ¯β and
+¯h∈ ⋂
+x∈¯α
+⋂
+y∈¯α
+[(x,y) ∈ ¯r→ ¯f(x) = ¯f(y)].
+Therefore ∀x,y ∈ ¯α. (x,y) ∈ ¯r → ¯f(x) = ¯f(y), so since the property ¯f(x) = ¯f(y) is an
+equivalence relation that contains ¯r, we have x∼y→ ¯f(x) = ¯f(y), so there is a well deﬁned
+function F : ¯α/∼→ ¯β such that F ([x]∼) = ¯f(x), and JΓ ⊣ liftr β f hKγ was deﬁned to be this
+function. Thus JΓ ⊣ liftr β f hKγ ∈ JΓ ⊣α/r→βKγ.
+• sound: We want to verify that JΓ ⊣ soundrKγ = •∈ JΓ ⊣∀xy : α.r xy → mkr x = mkr yKγ,
+or after expansion,
+•∈
+⋂
+x∈¯α
+⋂
+y∈¯α
+[(x,y) ∈ ¯r→ [x]∼ = [y]∼].
+Let x,y∈ ¯α, and suppose (x,y) ∈ ¯r; then since ∼ contains ¯r, x∼y and hence [x]∼ = [y]∼.
+• propext: We want to verify that J⊣ propextK() = •∈ J⊣∀pq : P. (p↔q) →p = qK(). Suppose
+p,q ∈U0. Then p,q ⊆{•}. If •∈p↔•∈q, then either •∈p and •∈q, so p = {•} = q, or
+• /∈p,q, so p = ∅ = q.
+• choice: Let Γ ⊣ α : Un and Γ ⊣ h : ‖α‖. Then ¯h ∈ [¯α ⁄= ∅], so ¯α ⁄= ∅, and ¯α ∈ Un ⊆ Uω, so
+since ε is a choice function on Uω, JΓ ⊣ choice αhKγ = ε(¯α) ∈ ¯α.
+This completes the proof of parts 1-3; now we consider the equivalence rules, which only involves
+part 4.
+• Reﬂexivity, symmetry and transitivity follow since ¯e = ¯e′ is an equivalence relation.
+• Compatibility. This expresses the fact that each syntax constructor such as JΓ ⊣α + βKγ is
+deﬁned only in terms of JΓ ⊣ αKγ and JΓ ⊣ βKγ. When a case split on J𝓁K = 0 is done, by
+unique typing it must be the same for both sides (since e and e′ have the same type).
+• Proof beta. Suppose Γ,x : α ⊣ e : β and Γ ⊣ e′ : α, so that by the inductive hypothesis
+¯e(x) ∈ ¯β(x) for all x∈ ¯α, and ¯e′∈ ¯α. Then JΓ ⊣ (λx : α.e) e′Kγ = • = JΓ ⊣e[e′/x]Kγ because
+e[e′/x] is a proof (by part 2).
+• Type beta. Suppose Γ,x : α ⊣ e : β and Γ ⊣ e′ : α, so that by the inductive hypothesis
+¯e(x) ∈ ¯β(x) for all x ∈ ¯α, and ¯e′ ∈ ¯α. Then JΓ ⊣ (Λx : α. e) ·e′Kγ = (x ∈ ¯α ↦→ ¯e(x))(¯e′) =
+¯e(¯e′) = JΓ ⊣e[e′/x]Kγ by the substitution lemma.
+• Eta. Suppose Γ ⊣ e : Πy : α. β, so that by the inductive hypothesis ¯e ∈∏ y∈¯α ¯β(y). Then
+JΓ ⊣ Λx : α.e·xKγ = (x∈ ¯α↦→ ¯e(x)) = ¯e by function extensionality in ZFC.
+• Proof irrelevance. If Γ ⊣h,h′ : p : P, then by part 2 of the theorem, JΓ ⊣hKγ = • = JΓ ⊣h′Kγ.
+• Delta. If def c : α := e, then JΓ ⊣cKγ = JΓ ⊣eKγ by deﬁnition.
+• Zeta. If def c : α := e, then JΓ ⊣ let x : α := e1 in e2Kγ = JΓ ⊣e2[e1/x]Kγ by deﬁnition. (We
+don’t use the substitution lemma here because it is not necessarily true that Γ,x : α⊣e2 is
+well typed.)
+40
+=== PAGE 41 ===
+• Quotient iota. JΓ ⊣ liftr β f h (mkr a)Kγ = JΓ ⊣ liftr β f hKγ([¯a]∼) = ¯f(¯a) by deﬁnition (we
+showed it is well deﬁned given the assumptions on α,r,β,f,h already).
+• π1 iota. JΓ ⊣π1(a,b)Kγ = π1(¯a,¯b) = ¯a.
+• π2 iota. JΓ ⊣π2(a,b)Kγ = π2(¯a,¯b) = ¯b.
+• inl iota. JΓ ⊣ rec+ ab (inl x)Kγ = JΓ ⊣ rec+ abKγ(ι1(¯x)) = ¯a(¯x) = JΓ ⊣axKγ.
+• inr iota. JΓ ⊣ rec+ ab (inr x)Kγ = JΓ ⊣ rec+ abKγ(ι2(¯x)) = ¯b(¯x) = JΓ ⊣bxKγ.
+• ulift iota. JΓ ⊣↓↑xKγ = JΓ ⊣xKγ by deﬁnition.
+• W iota. Letting F := recW(Wx∈¯α ¯β(x), ¯e), we have JΓ ⊣ recW e (sup a f)Kγ = F (¯a, ¯f) =
+¯e(¯a)( ¯f)(F ◦ ¯f) on the one hand, and JΓ ⊣ e a f (λb : β[a/x]. recW e (f b))Kγ = ¯e(¯a)( ¯f)(b ∈
+¯β(¯a) ↦→F (f(b))) on the other; and F◦ ¯f = (b∈ ¯β(¯a) ↦→F (f(b))) because ¯β(¯a) is the domain
+of f.
+• = iota. JΓ ⊣ rec= eahKγ = ¯e by deﬁnition.
+• acc iota. If F : acc(¯α, ¯r) →V is the function deﬁned in recacc(¯α, ¯r, ¯e), then we have
+JΓ ⊣ recacc ex (introacc xf)Kγ = recacc(¯α, ¯r, ¯e)(x)(•) = F (x)
+= e(¯x)(•)(y∈ ¯α↦→ (h∈ [(y,x) ∈ ¯r] ↦→F (y))
+= e(¯x)( ¯f)(y∈ ¯α↦→ (h∈ [(y,x) ∈ ¯r] ↦→F (y))
+= JΓ ⊣exf (λ(y : α) (h : ry x). recacc ey (f y h))Kγ
+where ¯f = • because f is a proof.
+• ulift eta. JΓ ⊣↑↓xKγ = JΓ ⊣xKγ by deﬁnition.
+• Σ eta. If Γ ⊣p : Σx : α.β, then ¯p∈∑ x∈¯α ¯β(x), so ¯p = (x,y) is a pair, so JΓ ⊣ (π1 p,π2 p)Kγ =
+(π1(¯p),π2(¯p)) = (x,y) = ¯p.
+Corollary 6.8. Lean is consistent if ZFC + {there are n inaccessible cardinals | n ∈ ω} is. That
+is, there is no proof of ⊥ that is veriﬁed by the Lean kernel.
+Proof. Suppose ⊩e : ⊥ (the algorithmic typing judgment). Then ⊣e : ⊥ since algorithmic equality
+implies deﬁnitional equality. Let v be the universe valuation that sets every variable to 0, so
+⊣⟨e⟩v,· : ⊥ and let (κi)i∈ω be a cardinal sequence which is n-correct with n suﬃciently large to
+satisfy the assumption of theorem 6.7. Then J⊣⟨e⟩K() ∈ J⊣⊥K() = ∅, a contradiction.
+6.4 Type injectivity
+The semantics we have given for types collapses many types into the same ZFC set, somewhat by
+accident in the sense that ZFC does not track the complete construction of a type, so that types
+that the type theory thinks are not deﬁnitionally equal become equal in the ZFC interpretation.
+To resolve this, we will deﬁne a special set of “tagged” types, which will respect equality of types
+but are otherwise freely generated. This will allow us to have a ZFC analogue of unique typing.
+We will deﬁne a sequence of sets Tn ⊆ Un and simultaneously deﬁne a function LtM ∈ Un for
+t ∈ Tn, inductively generated by the clauses below. At n = 0, we have T0 = U0 and LpM = p for
+p∈T0. For n> 0:
+• (U,n− 1) ∈Tn, and L(U,n− 1)M = Tn−1 (where U is a literal character encoded in ZFC).
+41
+=== PAGE 42 ===
+• If A ∈ Tn, B : LAM → Tn, and B ∈ Un, ∏ x∈LAM B(x) ∈ Un, then (Π,A,B) ∈ Tn and
+L(Π,A,B)M = ∏ x∈LAMLB(x)M.
+• If A ∈ Tn, B : LAM → Tn, and B ∈ Un, ∑ x∈LAM B(x) ∈ Un, then (Σ,A,B) ∈ Tn and
+L(Σ,A,B)M = ∑ x∈LAMLB(x)M.
+• If A ∈ Tn, B : LAM → Tn, and B ∈ Un, Wx∈LAMB(x) ∈ Un, then (W,A,B) ∈ Tn and
+L(W,A,B)M = Wx∈LAMLB(x)M.
+• If A,B ∈Tn, then (+,A,B) ∈Tn and L(+,A,B)M = LAM ⊔ LBM.
+• If A∈Tm and m≤n, then (ulift,m,A) ∈Tn and L(ulift,m,A)M = LAM.
+It is an easy induction to show that Tn ⊆Un and LtM ∈Un if t∈Un.
+Now we change the interpretation of types to elements of Tn, and use x∈ LJΓ ⊣αKγM in place of
+x∈ JΓ ⊣αKγ to get the ZFC-elements of a type.
+• JΓ,x : αK = ∑ γ∈JΓKLJΓ ⊣αKγM
+• JΓ ⊣ UnKγ = (U,n)
+• JΓ ⊣ Πx : α.βKγ = (Π, JΓ ⊣αKγ, (x∈ LJΓ ⊣αKγM ↦→ JΓ,x : α⊣βK(γ,x)))
+• JΓ ⊣ Σx : α.βKγ = (Σ, JΓ ⊣αKγ, (x∈ LJΓ ⊣αKγM ↦→ JΓ,x : α⊣βK(γ,x)))
+• JΓ ⊣ Wx : α.βKγ = (W, JΓ ⊣αKγ, (x∈ LJΓ ⊣αKγM ↦→ JΓ,x : α⊣βK(γ,x)))
+• JΓ ⊣ uliftn mαKγ = (ulift,m, JΓ ⊣αKγ)
+• Other cases are the same as before, with x∈ LtM in place of x∈t when getting the elements
+of a type.
+Now the main part of the soundness theorem states:
+Theorem 6.9 (Soundness).
+• If Γ ⊣e : α, then there exists an k such that if the κ sequence is k-correct, then for all γ ∈ JΓK,
+JΓ ⊣eKγ ∈ LJΓ ⊣αKγM.
+• If Γ ⊣ e ≡ e′, then there exists an k such that if the κ sequence is k-correct, then for all
+γ ∈ JΓK, JΓ ⊣eKγ = JΓ ⊣e′Kγ.
+Proof. The proof is virtually unchanged from theorem 6.7, since LJΓ ⊣αKγM has the same meaning
+as JΓ ⊣αKγ in the original proof – none of the tags aﬀect any of the reasoning.
+We can recover some of unique typing as a consequence of this theorem, but not all of it. So for
+example, if Γ ⊣ Un ≡ Πx : α.β, and Γ is an inhabited context, say γ ∈ JΓK, then (U,n) = JΓ ⊣
+UnKγ = JΓ ⊣ Πx : α.βKγ = (Π,... ) which implies U = Π, which is false (here U and Π are distinct
+elements of a small alphabet). So Γ ⊣ Un ⁄≡ Πx : α.β. Compare this with the deﬁnitional inversion
+property Deﬁnition 1, proven in theorem 4.12, which does not require that Γ be inhabited. We also
+get weakened versions of the U-U and Π-Π clauses, where we learn that the arguments are only
+equal in the model, rather than deﬁnitionally equal.
+References
+[1] Bruno Barras. Sets in Coq, Coq in Sets. Journal of Formalized Reasoning, 3(1):29–48, 2010.
+42
+=== PAGE 43 ===
+[2] Bruno Barras and Benjamin Gr´egoire. On the Role of Type Decorations in the Calculus of
+Inductive Constructions. In International Workshop on Computer Science Logic, pages 151–
+166. Springer, 2005.
+[3] Bruno Barras and Benjamin Werner. Coq in Coq. Available on the WWW, 1997.
+[4] Yves Bertot and Pierre Cast´eran. Interactive Theorem Proving and Program Development:
+Coq’Art: The Calculus of Inductive Constructions. Springer Science & Business Media, 2013.
+[5] Alonzo Church. A Formulation of the Simple Theory of Types. The journal of symbolic logic,
+5(2):56–68, 1940.
+[6] Thierry Coquand and G´erard Huet. The Calculus of Constructions. PhD thesis, INRIA, 1986.
+[7] Leonardo de Moura, Soonho Kong, Jeremy Avigad, Floris Van Doorn, and Jakob von Raumer.
+The Lean Theorem Prover (system description). In International Conference on Automated
+Deduction, pages 378–388. Springer, 2015.
+[8] Peter Dybjer. Inductive Families. Formal aspects of computing, 6(4):440–465, 1994.
+[9] Maxime D´en`es. Propositional extensionality is inconsistent in Coq, Dec 2013.
+[10] Gottlob Frege. Begriﬀsschrift, a formula language, modeled upon that of arithmetic, for pure
+thought. From Frege to G¨odel: A source book in mathematical logic, 1931:1–82, 1879.
+[11] William A Howard. The formulae-as-types notion of construction. To HB Curry: essays on
+combinatory logic, lambda calculus and formalism, 44:479–490, 1980.
+[12] Gyesik Lee and Benjamin Werner. Proof-irrelevant model of cc with predicative induction and
+judgmental equality. arXiv preprint arXiv:1111.0123, 2011.
+[13] Zhaohui Luo. Ecc, an extended calculus of constructions. In Logic in Computer Science, 1989.
+LICS’89, Proceedings., Fourth Annual Symposium on, pages 386–395. IEEE, 1989.
+[14] Per Martin-L¨of. An Intuitionistic Theory of Types: Predicative Part. In Studies in Logic and
+the Foundations of Mathematics, volume 80, pages 73–118. Elsevier, 1975.
+[15] Per Martin-L¨of. Constructive Mathematics and Computer Programming. In Studies in Logic
+and the Foundations of Mathematics, volume 104, pages 153–175. Elsevier, 1982.
+[16] Simone Martini. Several types of types in programming languages. In International Conference
+on History and Philosophy of Computing, pages 216–227. Springer, 2015.
+[17] Alexandre Miquel and Benjamin Werner. The not so simple proof-irrelevant model of cc. In
+International Workshop on Types for Proofs and Programs, pages 240–258. Springer, 2002.
+[18] Ulf Norell. Dependently typed programming in Agda. In International School on Advanced
+Functional Programming, pages 230–266. Springer, 2008.
+[19] Christine Paulin-Mohring. Introduction to the Calculus of Inductive Constructions, 2015.
+[20] Robert Pollack. Polishing up the tait-martin-l¨of proof of the church-rosser theorem. 1995.
+[21] Willard V Quine. New Foundations for Mathematical Logic. The American mathematical
+monthly, 44(2):70–80, 1937.
+43
+=== PAGE 44 ===
+[22] The Univalent Foundations Program. Homotopy Type Theory: Univalent Foundations of Math-
+ematics. https://homotopytypetheory.org/book, Institute for Advanced Study, 2013.
+[23] Benjamin Werner. Sets in types, types in sets. In International Symposium on Theoretical
+Aspects of Computer Software, pages 530–546. Springer, 1997.
+[24] Alfred North Whitehead and Bertrand Russell. Principia Mathematica, volume 2. University
+Press, 1912.
+44

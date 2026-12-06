@@ -1,0 +1,964 @@
+=== PAGE 1 ===
+Cubical Assemblies, a Univalent and Impredicative
+Universe and a Failure of Propositional Resizing
+Taichi Uemura
+University of Amsterdam, Amsterdam, The Netherlands
+t.uemura@uva.nl
+Abstract
+We construct a model of cubical type theory with a univalent and impredicative universe in a
+category of cubical assemblies. We show that this impredicative universe in the cubical assembly
+model does not satisfy a form of propositional resizing.
+2012 ACM Subject Classiﬁcation Theory of computation → Type theory; Theory of computation
+→ Denotational semantics
+Keywords and phrases Cubical type theory, Realizability, Impredicative universe, Univalence, Propo-
+sitional resizing
+Digital Object Identiﬁer 10.4230/LIPIcs.TYPES.2018.7
+Funding This work is part of the research programme “The Computational Content of Homotopy
+Type Theory” with project number 613.001.602, which is ﬁnanced by the Netherlands Organisation
+for Scientiﬁc Research (NWO).
+Acknowledgements I would like to thank Benno van den Berg, Martijn den Besten and Andrew
+Swan for helpful discussions and comments, and Bas Spitters, Steve Awodey and the anonymous
+reviewer for their comments, questions and suggestions.
+1 Introduction
+Homotopy type theory [33] is an extension of Martin-Löf’s dependent type theory [29] with
+homotopy-theoretic ideas. The most important features are Voevodsky’s univalence axiom
+and higher inductive types which provide a novel synthetic way of proving theorems of
+abstract homotopy theory and formalizing mathematics in computer proof assistants [4].
+Ordinary homotopy type theory [33] uses a cumulative hierarchy of universes
+U0 : U1 : U2 : ...,
+but there is another choice of universes: one impredicative universe in the style of the
+Calculus of Constructions [13]. Here we say a universe U is impredicative if it is closed under
+dependent products along any type family: for any type A and function B : A →U, the
+dependent product ∏ x:AB(x) belongs to U. An interesting use of such an impredicative
+universe in homotopy type theory is the impredicative encoding of higher inductive types,
+proposed by Shulman [35], as well as ordinary inductive types in polymorphic type theory
+[19]. For instance, the unit circle S1 is encoded as ∏ X:U ∏ x:X x = x→X which has a base
+point and a loop on the point and satisﬁes the recursion principle in the sense of the HoTT
+book [33, Chapter 6]. Although the impredicative encoding of a higher inductive type does
+not satisfy the induction principle in general, some truncated higher inductive types have
+reﬁnements of the encodings satisfying the induction principle [36, 2].
+In this paper we construct a model of type theory with a univalent and impredicative
+universe to prove the consistency of that type theory. Impredicative universes are modeled
+in the category of assemblies or ω-sets [28, 32], while univalent universes are modeled in the
+categories of groupoids [21], simplicial sets [26] and cubical sets [5, 6]. Therefore, in order to
+© Taichi Uemura;
+licensed under Creative Commons License CC-BY
+24th International Conference on Types for Proofs and Programs (TYPES 2018).
+Editors: Peter Dybjer, José Espírito Santo, and Luís Pinto; Article No.7; pp.7:1–7:20
+Leibniz International Proceedings in Informatics
+Schloss Dagstuhl – Leibniz-Zentrum für Informatik, Dagstuhl Publishing, Germany
+=== PAGE 2 ===
+7:2 Cubical Assemblies
+construct a univalent and impredicative universe, it is natural to combine them and construct
+a model of type theory in the category of internal groupoids, simplicial or cubical objects
+in the category of assemblies. There has been an earlier attempt to obtain a univalent and
+impredicative universe by Stekelenburg [38] who took a simplicial approach. A diﬃculty
+with this approach is that the category of assemblies does not satisfy the axiom of choice or
+law of excluded middle, so it becomes harder to obtain a model structure on the category
+of simplicial objects. Another approach is taken by van den Berg [43] using groupoid-like
+objects, but his model has a dimension restriction. Our choice is the cubical objects in the
+category of assemblies, which we will call cubical assemblies. Since the model in cubical
+sets [5, 10] is expressed, informally, in a constructive metalogic, one would expect that their
+construction can be translated into the internal language of the category of assemblies. A
+similar approach is taken by Awodey, Frey and Hofstra [1, 15].
+Instead of a model of homotopy type theory itself, we construct a model of a variant of
+cubical type theory [10] in which the univalence axiom is provable. Orton and Pitts [30] gave
+a suﬃcient condition for modeling cubical type theory without universes of ﬁbrant types in
+an elementary topos equipped with an interval object I. Although the category of cubical
+assemblies is not an elementary topos, most of their proofs work in our setting because they
+use a dependent type theory as an internal language of a topos and the category of cubical
+assemblies is rich enough to interpret the type theory. For construction of the universe of
+ﬁbrant types, we can use the right adjoint to the exponential functor (I →−) in the same
+way as Licata, Orton, Pitts and Spitters [27].
+Voevodsky [45] has proposed the propositional resizing axiom [33, Section 3.5] which
+implies that every homotopy proposition is equivalent to some homotopy proposition in the
+smallest universe. The propositional resizing axiom can be seen as a form of impredicativity
+for homotopy propositions. Since the universe in the cubical assembly model is impredicative,
+one might expect that the cubical assembly model satisﬁes the propositional resizing axiom.
+Indeed, for a homotopy proposition A, we have an approximation A∗ of A by a homotopy
+proposition in U deﬁned as
+A∗ := ∏
+X:hProp
+(A→X) →X,
+where hProp is the universe of homotopy propositions in U, and A is equivalent to some
+homotopy proposition in U if and only if the function λaXh.ha : A→A∗ is an equivalence.
+However, the propositional resizing axiom fails in the cubical assembly model. We construct
+a homotopy proposition A such that the function A→A∗ is not an equivalence.
+We begin Section 2 by formulating the axioms for modeling cubical type theory given by
+Orton and Pitts [30, 31] in a weaker setting. In Section 3 we describe how to construct a
+model of cubical type theory under those axioms. In Section 4 we give a suﬃcient condition
+for presheaf models to satisfy those axioms. As an example of presheaf model we construct a
+model of cubical type theory in cubical assemblies in Section 5, and show that the cubical
+assembly model does not satisfy the propositional resizing axiom.
+2 The Orton-Pitts Axioms
+We will work in a model E of dependent type theory with
+dependent product types, dependent sum types, extensional identity types, unit type,
+disjoint ﬁnite coproducts and propositional truncation;
+a constant type ⊣ I, called an interval, with two constants ⊣ 0 : I and ⊣ 1 : I called
+end-points and two operators i,j : I ⊣i⊓j : I and i,j : I ⊣i⊔j : I called connections;
+=== PAGE 3 ===
+T. Uemura 7:3
+1. ¬(0 = 1)
+2. ∀i:I0 ⊓i = i⊓ 0 = 0 ∧ 1 ⊓i = i⊓ 1 = i
+3. ∀i:I0 ⊔i = i⊔ 0 = i∧ 1 ⊔i = i⊔ 1 = 1
+4. i : I ⊣i = 0 : Cof
+5. i : I ⊣i = 1 : Cof
+6. ϕ,ψ : Cof ⊣ϕ∨ψ : Cof
+7. ϕ : Cof,ψ : ϕ→ Cof ⊣∑ u:ϕψu : Cof
+8. ϕ : I → Cof ⊣∀i:Iϕi : Cof
+9. ∀ϕ,ψ:Cof (ϕ↔ψ) → (ϕ = ψ)
+10. ϕ : Cof,A : ϕ → U,B : U,f : ∏ u:ϕAu ∼= B ⊣ iea(ϕ,f) : ∑ ¯A:U{ ¯f : ¯A ∼= B |
+∀u:ϕ(Au,fu) = ( ¯A, ¯f)}
+Figure 1 The Orton-Pitts Axioms.
+a dependent right adjoint to the exponential functor (I →−) : E→E;
+a propositional universe ⊣ Cof whose inhabitants are called coﬁbrations;
+an impredicative universe ⊣U
+satisfying the axioms listed in Figure 1. In the rest of the section we explain these conditions
+in more detail.
+The dependent type theory we use is Martin-Löf’s extensional type theory [29]. The
+notion of model of dependent type theory we have in mind is categories with families [14]
+equipped with certain algebraic operators corresponding to the type formers. A category
+with families E consists of:
+a category E of contexts with a terminal object denoted by ·;
+a presheaf Γ ↦→E(Γ) : Eop → Set of types;
+a presheaf (Γ,A) ↦→E(Γ ⊣A) : El(E(−))op → Set of terms, where El(P ) is the category
+of elements for a presheaf P
+such that, for any context Γ ∈E and type A∈E(Γ), the presheaf
+(E/Γ)op ∋ (σ : ∆ → Γ) ↦→E(∆ ⊣Aσ) ∈ Set
+is representable, where Aσ denotes the element P (σ)(A) ∈P (∆) for a presheaf P, a morphism
+σ : ∆ → Γ and an element A∈P (Γ). We assume that any category with families E has a
+choice of a representing object for this presheaf denoted by πA : Γ.A → Γ and called the
+context extension of A. We also require that, for every context Γ ∈E, there exist types
+C0 ∈E(·),C1 ∈E(·.C0),...,Cn ∈E(·.C0.....Cn−1) and an isomorphism ·.C0.....Cn ∼= Γ.
+This means that, having dependent sum types, every context Γ can be thought of a closed
+type ⊣ Γ. Type formers are modeled by algebraic operators. For example, to model
+dependent product types, E has an operator Π that carries triples (Γ,A,B) consisting of a
+context Γ and types A∈E(Γ) and B ∈E(Γ.A) to types Π(Γ,A,B) ∈E(Γ) and a bijection
+l(Γ,A,B) : E(Γ ⊣ Π(Γ,A,B)) ∼= E(Γ.A ⊣ B). These operators must be stable under base
+changes, that is, for any morphism σ : ∆ → Γ, we have Π(Γ,A,B)σ = Π(∆,Aσ,Bσ) and
+l(Γ,A,B)σ = l(∆,Aσ,Bσ). All type-theoretic operations we introduce are required to be
+stable under base changes, unless otherwise stated. Note that there are alternative choices of
+notions of model of dependent type theory including categories with attributes [9] and split
+full comprehension categories [24]. Whichever model is chosen, we proceed entirely in its
+internal language.
+In dependent type theory, a type Γ ⊣ϕ is said to be a proposition, written Γ ⊣ϕ Prop, if
+Γ,u1,u2 : ϕ⊣u1 = u2 holds. For a proposition Γ ⊣ϕ, we say ϕ holds if there exists a (unique)
+TYPES 2018
+=== PAGE 4 ===
+7:4 Cubical Assemblies
+inhabitant of ϕ. For a type Γ ⊣A, its propositional truncation [3] is a proposition Γ ⊣‖A‖
+equipped with a constructor Γ,a : A⊣|a| : ‖A‖ such that, for every proposition Γ ⊣ϕ, the
+function Γ ⊣λfa.f(|a|) : (‖A‖→ϕ) → (A→ϕ) is an isomorphism. Propositions are closed
+under empty type, cartesian products and dependent products along arbitrary types, and
+we write ⊥,⊤,ϕ∧ψ,∀x:Aϕ(x) for 0, 1,ϕ×ψ,∏ x:Aϕ(x), respectively, when emphasizing
+that they are propositions. Also the identity type Id(A,a0,a1) is a proposition because it
+is extensional, and often written a0 = a1. The other logical operators are deﬁned using
+propositional truncation as ϕ∨ψ := ‖ϕ + ψ‖ and ∃x:Aϕ(x) := ‖∑ x:Aψ(x)‖. One can show
+that these logical operations satisfy the derivation rules of ﬁrst-order intuitionistic logic.
+Moreover, the type theory admits subset comprehension deﬁned as
+Γ ⊣{x : A|ϕ(x)} :=
+∑
+x:A
+ϕ(x)
+for a proposition Γ,x : A⊣ϕ(x).
+A ﬁnite coproduct A + B is said to be disjoint if the inclusions inl : A → A + B and
+inr : B →A + B are monic and ∀a:A∀b:Binl(a) ⁄= inr(b) holds. A proposition Γ ⊣ϕ is said to
+be decidable if Γ ⊣ϕ∨¬ϕ holds. If the coproduct 2 := 1 + 1 of two copies of the unit type
+is disjoint, then it is a decidable subobject classiﬁer: for every decidable proposition Γ ⊣ϕ,
+there exists a unique term Γ ⊣b : 2 such that Γ ⊣ϕ↔ (b = 1) holds. For readability we
+identify a boolean value b : 2 with the proposition b = 1.
+For a functor H : E→F between the underlying categories of categories with families
+E and F, a dependent right adjoint [7] to H consists of, for each context Γ ∈E and type
+A ∈F(HΓ), a type GΓA ∈E(Γ) and an isomorphism ϕA : F(HΓ ⊣ A) ∼= E(Γ ⊣ GΓA)
+that are stable under reindexing in the sense that, for any morphism σ : ∆ → Γ, we have
+(GΓA)σ = G∆(Aσ) and (ϕAa)σ = ϕAσ(aσ) for any a∈F(HΓ ⊣A). One can show that H
+preserves all colimits whenever it has a dependent right adjoint. As a consequence, assuming
+the exponential functor (I →−) has a dependent right adjoint, the interval I is connected
+∀ϕ:I→2(∀i:Iϕi) ∨ (∀i:I¬ϕi),
+which is postulated in [30] as an axiom.
+A universe (à la Tarski) is a type ⊣U equipped with a type U ⊣ elU. We often omit
+the subscript U and simply write el for elU if the universe is clear from the context. The
+universe U is said to be propositional if U ⊣ elU is a proposition. An impredicative universe
+is a universe U equipped with the following operations.
+A term A : U,B : el(A) →U ⊣∑U(A,B) : U equipped with an isomorphism A : U,B :
+el(A) →U ⊣e : el(∑U(A,B)) ∼= ∑ x:el(A) el(Bx).
+A term A : U,a0,a1 : el(A) ⊣ IdU(A,a0,a1) : U equipped with an isomorphism A :
+U,a0,a1 : el(A) ⊣e : el(IdU(A,a0,a1)) ∼= (a0 = a1).
+For every type Γ ⊣ A, a term Γ,B : el(A) → U ⊣ ∏U(A,B) : U equipped with an
+isomorphism Γ,B : el(A) →U ⊣e : el(∏U(A,B)) ∼= ∏ x:A el(Bx).
+One might want to require that el(∑U(A,B)) is equal to ∑ x:el(A) el(Bx) on the nose rather
+than up to isomorphism, but in the category of assemblies described in Section 5, the
+impredicative universe of partial equivalence relations does not satisfy this equation. For
+this reason, the distinction between terms A : U and types el(A) is necessary, but for
+readability we often identify a term A : U with the type el(A). For example, in Axiom 10
+some el’s should be inserted formally. Also Axiom 6 formally means that there exists a term
+ϕ,ψ : Cof ⊣∨Cof (ϕ,ψ) : Cof such that ϕ,ψ : Cof ⊣ el(∨Cof (ϕ,ψ)) ↔ (el(ϕ) ∨ el(ψ)) holds.
+=== PAGE 5 ===
+T. Uemura 7:5
+Almost all the axioms in Figure 1 are direct translations of those in [30, 31]. Strictly
+speaking, Axioms 4 to 8 are part of structures rather than axioms in our setting, because Cof
+is no longer a subobject of the subobject classiﬁer. Also Axiom 10, called the isomorphism
+extension axiom, is part of structures. As already mentioned, the connectedness of the interval
+I follows from the existence of the right adjoint to the exponential functor (I →−). We need
+Axiom 9, which asserts the extensionality of the propositional universe Cof, for ﬁbration
+structures on identity types. This axiom trivially holds in case that Cof is a subobject of the
+subobject classiﬁer in an elementary topos. We also note that Cof is closed under ⊥, ⊤ and
+∧ using Axioms 1, 5 and 7.
+3 Modeling Cubical Type Theory
+We describe how to construct a model of a variant of cubical type theory in our setting
+following Orton and Pitts [30]. Throughout the section E will be a model of dependent type
+theory satisfying the conditions explained in Section 2. Type-theoretic notations in this
+section are understood in the internal language of E.
+Cubical type theory is an extension of dependent type theory with an interval object [10,
+Section 3], the face lattice [10, Section 4.1], systems [10, Section 4.2], composition operations
+[10, Section 4.3] and the gluing operation [10, Section 6]. It also has several type formers
+including dependent product types, dependent sum types, path types [10, Section 3] and,
+optionally, identity types [10, Section 9.1]. We make some modiﬁcations to the original
+cubical type theory [10] in the same way as Orton and Pitts [30]. Major diﬀerences are as
+follows.
+1. In [10] the interval object I is a de Morgan algebra, while we only require that I is a path
+connection algebra.
+2. Due to the lack of de Morgan involution, we need composition operations in both directions
+“from 0 to 1” and “from 1 to 0”.
+In this section we will construct from E a new model of dependent type theory EF that
+supports all operations of cubical type theory.
+3.1 The Face Lattice and Systems
+The face lattice [10, Section 4.1] is modeled by the propositional universe Cof. Note that
+in [10] quantiﬁcation ∀i:Iϕ is not part of syntax and written as a disjunction of irreducible
+elements, and plays a crucial role for deﬁning composition operation for gluing. Since Cof
+need not admit quantiﬁer elimination, we explicitly require Axiom 8.
+We use the following operation for modeling systems [10, Section 4.2] which allows one to
+amalgamate compatible partial functions.
+▶ Proposition 1. One can derive an operation
+Γ ⊣A Γ ⊣ϕi Prop Γ,ui : ϕi ⊣ai(ui) : A
+Γ,u : ϕi,u′ : ϕj ⊣ai(u) = aj(u′) (i and j run over {1,...,n})
+Γ ⊣ [(u1 : ϕ1) ↦→a1(u1),..., (un : ϕn) ↦→an(un)] : ϕ1 ∨···∨ϕn →A
+such that Γ,v : ϕi ⊣ [(u1 : ϕ1) ↦→a1(u1),..., (un : ϕn) ↦→an(un)]v = ai(v) for i = 1,...,n.
+Proof. Let B denote the union of images of ai’s:
+Γ ⊣B := {a : A| (∃u1 :ϕ1 a1(u1) = a) ∨···∨ (∃un :ϕn an(un) = a)}.
+Then Γ ⊣B is a proposition because Γ,u : ϕi,u′ : ϕj ⊣ai(u) = aj(u′) for all i and j. Hence
+the function [a1,...,an] : ϕ1 + ··· + ϕn →B induces a function ‖ϕ1 + ··· + ϕn‖→B. ◀
+TYPES 2018
+=== PAGE 6 ===
+7:6 Cubical Assemblies
+3.2 Fibrations
+We regard the type of Boolean values 2 as a subtype of the interval I via the end-point
+inclusion [0, 1] : 2 ∼= 1 + 1 → I. We deﬁne a term e : 2 ⊣ ¯e : 2 as ¯0 = 1 and ¯1 = 0.
+▶ Deﬁnition 2. For a type Γ,i : I ⊣A(i), we deﬁne a type of composition structures as
+Γ ⊣ Compi(A(i)) := ∏
+e:2
+∏
+ϕ:Cof
+∏
+f:ϕ→
+∏
+i:I A(i)
+∏
+a:A(e)
+(∀u:ϕfue = a) →{a′ : A(¯e) |∀u:ϕfu¯e = a′}.
+In this notation, the variable i is considered to be bound.
+▶ Deﬁnition 3. For a type γ : Γ ⊣A(γ), we deﬁne a type of ﬁbration structures as
+⊣ Fib(A) :=
+∏
+p:I→Γ
+Compi(A(pi)).
+A ﬁbration is a type Γ ⊣A equipped with a global section ⊣α : Fib(A).
+For a ﬁbration structure α : Fib(A) on a type γ : Γ ⊣A(γ) and a morphism σ : ∆ → Γ,
+we deﬁne a ﬁbration structure ασ : Fib(Aσ) on δ : ∆ ⊣A(σ(δ)) as
+ασ = λp.α(σ◦p) :
+∏
+p:I→∆
+Compi(A(σ(pi))).
+Thus, for a ﬁbration (A,α) on Γ, we have its base change (Aσ,ασ) along a morphism
+σ : ∆ → Γ. With this base change operation we get a model EF of dependent type theory
+where
+the contexts are those of E;
+the types over Γ are ﬁbrations over Γ;
+the terms of a ﬁbration Γ ⊣A are terms of the underlying type Γ ⊣A in E
+together with a forgetful map EF →E. In the same way as Orton and Pitts [30], one can
+show the following.
+▶ Theorem 4. The model of dependent type theory EF supports:
+composition operations, path types and identity types; and
+dependent product types, dependent sum types, unit type and ﬁnite coproducts preserved
+by the forgetful map EF →E.
+We also introduce a class of objects that automatically carry ﬁbration structures.
+▶ Deﬁnition 5. A type ⊣A is said to be discrete if ∀f:I→A∀i:Ifi = f0 holds.
+▶ Proposition 6. If ⊣A is a discrete type, then it has a ﬁbration structure.
+Proof. Let e : 2, ϕ : Cof, f : ϕ→ I →A and a : A such that ∀u:ϕfue = a. Then a′ := a : A
+satisﬁes ∀u:ϕfu¯e = a′ by the discreteness. ◀
+3.3 Path Types and Identity Types
+For a type Γ ⊣ A and terms Γ ⊣ a0 : A and Γ ⊣ a1 : A, we deﬁne the path type Γ ⊣
+Path(A,a0,a1) to be
+Γ ⊣{p : I →A|p0 = a0 ∧p1 = a1}.
+=== PAGE 7 ===
+T. Uemura 7:7
+We also deﬁne the identity type Γ ⊣ Id(A,a0,a1) to be
+Γ ⊣
+∑
+p:Path(A,a0 ,a1 )
+{ϕ : Cof |ϕ→∀i:Ipi = a0}
+which is a variant of Swan’s construction [39]. Theorem 4 says that, if A has a ﬁbration
+structure, then so do Path(A,a0,a1) and Id(A,a0,a1).
+In the model EF, both path types and identity types admit the following introduction
+and elimination operations:
+Γ ⊣a : A
+Γ ⊣ reﬂa : P (A,a,a) P-intro
+Γ,x0 : A,x1 : A,z : P (A,x0,x1) ⊣C(z)
+Γ,x : A⊣c(x) : C(reﬂx) Γ ⊣a0 : A Γ ⊣a1 : A Γ ⊣p : P (A,a0,a1)
+Γ ⊣ indP(A)(C,c,p) : C(p) P-elim
+where P is either Path or Id. A diﬀerence between them is their computation rules. Identity
+types admit the judgmental computation rule like Martin-Löf’s identity types:
+Γ ⊣ indId(A)(C,c, reﬂa) = c(a)
+for a term Γ ⊣a : A. On the other hand, path types only admit the propositional computation
+rule: for a term Γ ⊣a : A, one can ﬁnd a term
+Γ ⊣H(C,c,a) : Path(C(a), indPath(A)(C,c, reﬂa),c(a)).
+Therefore, when interpreting homotopy type theory, which is based on Martin-Löf’s type
+theory, we use Id(A,a0,a1) rather than Path(A,a0,a1). However, it can be shown that
+Id(A,a0,a1) and Path(A,a0,a1) are equivalent, and thus we can replace Id(A,a0,a1) by
+simpler type Path(A,a0,a1) when analyzing the model EF (see, for instance, the deﬁnition
+of homotopy proposition in Section 5.1).
+3.4 Universes and Gluing
+For a type γ : Γ ⊣ A(γ), a ﬁbration structure on A corresponds to a term of the type
+p : I → Γ ⊣ C(A)(p) := Compi(A(pi)). We deﬁne a type Γ ⊣ FA := C(A)I, using the
+dependent right adjoint (−)I to the exponential functor (I →−). By deﬁnition a morphism
+σ : ∆ →∑ Γ FA corresponds to a pair (σ0,α) consisting of a morphism σ0 : ∆ → Γ and a
+ﬁbration structure ⊣α : ∏ p:I→∆ Compi(A(σ0(pi))).
+Using this construction for the universe U⊣ elU, we have a new universe UF := ∑ UF (el)
+together with a ﬁbration (A,α) : UF ⊣ elU F (A,α) := elU(A). By deﬁnition UF classiﬁes
+ﬁbrations whose underlying types belong to U.
+▶ Theorem 7. The universe UF is closed under dependent product types along arbitrary
+ﬁbrations, dependent sum types and path types. If Cof belongs to U, then UF is closed under
+identity types.
+Proof. By Theorem 4, it suﬃces to show that U is closed under those type constructors, but
+this is clear by deﬁnition. ◀
+TYPES 2018
+=== PAGE 8 ===
+7:8 Cubical Assemblies
+We describe the gluing operation on the universe UF following Orton and Pitts [30].
+For a proposition Γ ⊣ϕ, types Γ,u : ϕ⊣A(u) and Γ ⊣B and a function Γ,u : ϕ⊣f(u) :
+A(u) →B, we deﬁne a type Glue(ϕ,f) to be
+Γ ⊣ Glue(ϕ,f) :=
+∑
+a:
+∏
+u:ϕ A(u)
+{b : B |∀u:ϕf(u)(au) = b}.
+There is a canonical isomorphism Γ,u : ϕ ⊣ e(u) := λ(a,b).au : Glue(ϕ,f) ∼= A(u) with
+inverse λa.(λv.a,f(u)a).
+▶ Proposition 8. For γ : Γ ⊣ ϕ(γ) : Cof, γ : Γ,u : ϕ(γ) ⊣ A(u), γ : Γ ⊣ B(γ) and
+γ : Γ,u : ϕ(γ) ⊣ f(u) : A(u) → B, if A and B are ﬁbrations and f is an equivalence,
+then γ : Γ ⊣ Glue(ϕ(γ),f) has a ﬁbration structure preserved by the canonical isomorphism
+Γ,u : ϕ⊣e(u) : Glue(ϕ,f) ∼= A(u).
+Proof. The construction is similar to the deﬁnition of the composition operation for glue
+types [10, Section 6.2]. ◀
+Since the universe U is closed under type formers used in the deﬁnition of Glue(ϕ,f), we
+get a term
+ϕ : Cof,A : ϕ→U,B : U,f :
+∏
+u:ϕ
+A(u) →B ⊣ Glue(ϕ,f) : U
+such that ∏ u:ϕ Glue(ϕ,f) ∼= A(u). However, the gluing operation in cubical type theory [10,
+Section 6] requires that, assuming u : ϕ, Glue(ϕ,f) is equal to A(u) on the nose rather than
+up to isomorphism. So we use Axiom 10 and get a term
+ϕ : Cof,A : ϕ→U,B : U,f :
+∏
+u:ϕ
+A(u) →B ⊣ SGlue(ϕ,f) : U
+such that SGlue(ϕ,f) ∼= Glue(ϕ,f) and ∀u:ϕSGlue(ϕ,f) = A(u). By Proposition 8 we also
+have a term
+ϕ : Cof,A : ϕ→UF,B : UF,f : ∏
+u:ϕ
+A(u) ≃B ⊣ SGlue(ϕ,f) : UF
+such that SGlue(ϕ,f) ∼= Glue(ϕ,f) and ∀u:ϕSGlue(ϕ,f) = A(u). Hence the universe UF in
+the model EF supports the gluing operation. The composition operation for universes is
+deﬁned using the gluing operation [10, Section 7.1], so we have the following proposition.
+▶ Proposition 9. ⊣UF has a ﬁbration structure.
+Since the univalence axiom can be derived from the gluing operation [10, Section 7], we
+conclude that UF is a univalent and impredicative universe in the model of cubical type
+theory EF.
+4 Presheaf Models
+In this section we give a suﬃcient condition for a presheaf category to satisfy the conditions
+in Section 2. We will work in a model S of dependent type theory with dependent product
+types, dependent sum types, extensional identity types, unit type, disjoint ﬁnite coproducts
+and propositional truncation.
+=== PAGE 9 ===
+T. Uemura 7:9
+A category in S consists of:
+a type ⊣ C0 of objects;
+a type c0,c1 : C0 ⊣ C1(c0,c1) of morphisms;
+a term c : C0 ⊣ idc : C1(c,c) called identity;
+a term c0,c1,c2 : C0,g : C1(c1,c2),f : C1(c0,c1) ⊣gf : C1(c0,c2) called composition
+satisfying the standard axioms of category. We will simply write C and C(c0,c1) for C0 and
+C1(c0,c1) respectively. The notions of functor and natural transformation in S are deﬁned
+in the obvious way. For a category C in S, a presheaf on C consists of:
+a type c : C ⊣A(c);
+a term c0,c1 : C,σ : C(c0,c1),a : A(c1) ⊣aσ : A(c0) called (right) C-action
+satisfying aid = a and a(στ) = (aσ)τ. For presheaves A and B, a morphism f : A→B is a
+term c : C,a : A(c) ⊣f(a) : B(c) satisfying c0,c1 : C,σ : C(c0,c1),a : A(c1) ⊣f(aσ) = f(a)σ.
+For a presheaf A, its category of elements, written El(A), is deﬁned as
+⊣ El(A)0 := ∑ c:C0 A(c);
+(c0,a0), (c1,a1) : El(A)0 ⊣ El(A)1((c0,a0), (c1,a1)) := {σ : C1(c0,c1) |a1σ = a0}.
+There is a projection functor πA : El(A) → C.
+For a category C in S, we describe the presheaf model PSh(C) of dependent type theory.
+Contexts are interpreted as presheaves on C. For a context Γ, types on Γ are interpreted
+as presheaves on El(Γ). For a type Γ ⊣ A, terms of A are interpreted as sections of the
+projection πA : El(A) → El(Γ). For a type Γ ⊣A, the context extension Γ.A is interpreted
+as the presheaf c : C ⊣∑ γ:Γ(c) A(c,γ). This construction is also used for dependent sum
+types. The dependent product for a type Γ.A⊣B is the presheaf
+(c,γ) : El(Γ) ⊣{f :
+∏
+c′:C
+∏
+σ:C(c′,c)
+∏
+a:A(c′,γσ)
+B(c′,a) |
+∀c′,c′′:C∀σ:C(c′,c)∀τ:C(c′′,c′)∀a:A(c′,γσ)(fc′σa)τ = fc′′(στ)(aτ)}.
+Extensional identity types, unit type, disjoint ﬁnite coproducts and propositional truncation
+are pointwise.
+4.1 Lifting Universes
+We describe the Hofmann-Streicher lifting of a universe [20]. Let C be a category in S and U a
+universe in S. We deﬁne a universe [Cop,U] in PSh(C) as follows. The universe U can be seen
+as a category whose type of objects is U and type of morphisms is A,B : U ⊣ elU(A) → elU(B).
+For an object c : C, we deﬁne [Cop,U](c) to be the type of functors from (C/c)op to U. The
+C-action on [Cop,U] is given by precomposition. The type [Cop,U] ⊣ el[Cop ,U] in PSh(C) is
+deﬁned as (c,A) : El([Cop,U]) ⊣ el[Cop ,U](c,A) := elU(A(idc)).
+It is easy to show that, if U is an impredicative universe, then dependent product types,
+dependent sum types and extensional identity types in U can be lifted to those in [Cop,U]
+so that [Cop,U] is an impredicative universe in PSh(C). If U is a propositional universe in
+S, then [Cop,U] is a propositional universe in PSh(C).
+▶ Proposition 10. Let U be an impredicative universe and Cof a propositional universe in
+S. If they satisfy Axioms 6, 7, 9 and 10, then so do [Cop,U] and [Cop, Cof].
+Proof. We only check Axiom 10. The other axioms are easy to verify.
+We have to deﬁne a term ϕ : [Cop, Cof],A : ϕ → [Cop,U],B : [Cop,U],f : ∏ u:ϕAu ∼=
+B ⊣ (D(ϕ,f),g(ϕ,f)) : ∑ ¯A:[Cop ,U]{ ¯f : ¯A∼= B |∀u:ϕ(Au,fu) = ( ¯A, ¯f)} in PSh(C). It corre-
+sponds to a natural transformation that takes an object c : C, functors ϕ : (C/c)op → Cof, A :
+TYPES 2018
+=== PAGE 10 ===
+7:10 Cubical Assemblies
+El(ϕ)op →U and B : (C/c)op →U and an isomorphism f : A∼= Bπϕ of presheaves on El(ϕ)
+and returns a pair (D(c,ϕ,f),g(c,ϕ,f)) consisting of a functor D(c,ϕ,f) : (C/c)op →U
+and an isomorphism g(c,ϕ,f) : A∼= B of presheaves on (C/c)op such that D(c,ϕ,f)πϕ = A
+and g(c,ϕ,f)πϕ = f. Let σ : C(c′,c) be a morphism. Then we have ϕ(σ) : Cof,
+λu.A(σ,u) : ϕ(σ) →U, B(σ) : U and an isomorphism λu.f(σ,u) : ∏ u:ϕ(σ) A(σ,u) ∼= B(σ).
+By the isomorphism lifting on U, we have D(c,ϕ,f)(σ) : U and an isomorphism g(c,ϕ,f)(σ) :
+D(c,ϕ,f)(σ) ∼= B(σ) such that ∀u:ϕ(σ)(A(σ,u),f(σ,u)) = (D(c,ϕ,f)(σ),g(c,ϕ,f)(σ)). For
+the morphism part of the functor D(c,ϕ,f), let τ : C(c′′,c′) be another morphism. Then we
+deﬁne τ∗ : D(c,ϕ,f)(σ) →D(c,ϕ,f)(στ) to be the composition
+D(c,ϕ,f)(σ) B(σ) B(στ) D(c,ϕ,f)(στ).
+g(c,ϕ,f)(σ)
+∼=
+τ∗ g(c,ϕ,f)(στ)−1
+∼=
+By deﬁnition g(c,ϕ,f) becomes a natural isomorphism and (D(c,ϕ,f)πϕ,g(c,ϕ,f)πϕ) =
+(A,f). It is easy to see the naturality of (c,ϕ,f) ↦→ (D(c,ϕ,f),g(c,ϕ,f)). ◀
+4.2 Intervals
+Suppose a category C in S has ﬁnite products. A path connection algebra in C consists of an
+object I : C, morphisms δ0,δ1 : C(1, I) called end-points and morphisms µ0,µ1 : C(I × I, I)
+called connections satisfying µe(δe× I) = µe(I ×δe) = δe and µe(δ¯e× I) = µe(I ×δ¯e) = id for
+e∈{0, 1}.
+For a path connection algebra I in C, we have a representable presheaf yI on C. Since
+the Yoneda embedding is fully faithful and preserves ﬁnite products, yI has end-points and
+connections satisfying Axioms 2 and 3. The interval yI satisﬁes Axiom 1 if and only if
+∀c:Cδ0!c ⁄= δ1!c holds, where !c : C(c, 1) is the unique morphism into the terminal object.
+▶ Proposition 11. Let Cof be a propositional universe in S and suppose that, for every pair
+of objects c,c′ : C, the equality predicate on C(c,c′) belongs to Cof. Then, for every object
+c : C, the equality predicate on yc belongs to [Cop, Cof]. In particular, yI and [Cop, Cof] in
+PSh(C) satisfy Axioms 4 and 5.
+Proof. Because equality on a presheaf is pointwise. ◀
+▶ Proposition 12. For a functor f : C → D between categories in S, the precomposition
+functor f∗ : PSh(D) → PSh(C) has a dependent right adjoint f∗.
+Proof. For a context Γ in PSh(D) and a type f∗Γ ⊣ A in PSh(C), the type Γ ⊣ f∗A is
+given by the presheaf (d,γ) : El(Γ) ⊣ lim(c,σ):(f↓d) A(c,γσ). ◀
+▶ Proposition 13. Suppose that a category C in S has ﬁnite products. For an object c : C,
+the exponential functor (yc→−) : PSh(C) → PSh(C) is isomorphic to (−×c)∗.
+Proof. (yc→A)(c′) ∼= PSh(C)(yc′× yc,A) ∼= PSh(C)(y(c′×c),A) ∼= A(c′×c). ◀
+Hence the exponential functor (yI →−) has a dependent right adjoint. Proposition 13
+also implies Axiom 8 for the propositional universe [Cop, Cof]. Explicitly, ∀yI : (−×
+yI)∗[Cop, Cof] → [Cop, Cof] is a natural transformation that carries a functor ϕ : (C/c×
+I)op → Cof to λσ.ϕ(σ× I) : (C/c)op → Cof.
+=== PAGE 11 ===
+T. Uemura 7:11
+In summary, we have:
+▶ Theorem 14. Suppose:
+S is a model of dependent type theory with dependent product types, dependent sum
+types, extensional identity types, unit type, disjoint ﬁnite coproducts and propositional
+truncation;
+Cof is a propositional universe and U is an impredicative universe satisfying Axioms 6, 7,
+9 and 10;
+C is a category in S with ﬁnite products and the equality on C(c,c′) belongs to Cof for
+every pair of objects c,c′ : C;
+I is a path connection algebra in C;
+yI satisﬁes Axiom 1.
+Then the presheaf model PSh(C) together with propositional universe [Cop, Cof], impredicative
+universe [Cop,U] and interval yI satisﬁes all the axioms in Figure 1.
+4.3 Decidable Subobject Classiﬁer
+An example of the propositional universe Cof in Theorem 14 is the decidable subobject
+classiﬁer 2 which always satisﬁes Axioms 6, 7 and 9.
+▶ Proposition 15. In a model of dependent type theory with dependent product types, de-
+pendent sum types, extensional identity types, unit type, disjoint ﬁnite coproducts and
+propositional truncation, any universe U satisﬁes Axiom 10 with Cof = 2.
+Proof. Let ϕ : 2,A : ϕ→U,B : U,f : ∏ u:ϕAu∼= B. We deﬁne iea(ϕ,f) by case analysis
+on ϕ : 2 as iea(0,f) := (B, id) and iea(1,f) := (A∗,f∗) where ∗ is the unique element of a
+singleton type. ◀
+4.4 Categories of Cubes
+We present examples of internal categories C with a path connection algebra I satisfying
+the hypotheses of Theorem 14 with Cof = 2. Obvious choices of C are the category of
+free de Morgan algebras [10] and various syntactic categories of the language {0, 1,⊓,⊔} [8],
+but some inductive types and quotient types are required to construct these categories in
+dependent type theory. Although the motivating example of S, the category of assemblies
+described in Section 5, has inductive types and ﬁnite colimits, quotients are not well-behaved
+in general and we need to be careful in using quotients. Instead, we give examples deﬁnable
+only using natural numbers.
+Suppose S is a model of dependent type theory with dependent product types, dependent
+sum types, extensional identity types, unit type, disjoint ﬁnite coproducts, propositional
+truncation and natural numbers. We deﬁne a type of ﬁnite types n : N ⊣ Finn to be
+Finn = {k : N |k <n}. We deﬁne a category B as follows. Its object of objects is N. The
+morphisms m→n are functions (Finm → 2) → (Finn → 2). In the category B, the terminal
+object is 0 : N and the product of m and n is m + n. One can show, by induction, that
+every B(m,n) has decidable equality. B has a path connection algebra 1 : N together with
+end-points 0, 1 : (Fin0 → 2) → (Fin1 → 2) and connections min, max : (Fin1 → 2) × (Fin1 →
+2) → (Fin1 → 2). One can show that the category B satisﬁes the hypotheses of Theorem 14.
+Moreover, any subcategory of B that has the same ﬁnite products and contains the path
+connection algebra 1 satisﬁes the same condition. An example is the wide subcategory Bord
+of B where the morphisms are order-preserving functions (Finm → 2) → (Finn → 2).
+TYPES 2018
+=== PAGE 12 ===
+7:12 Cubical Assemblies
+4.5 Constant and Codiscrete Presheaves
+We show some properties of constant and codiscrete presheaves which will be used in Section 5.
+Let S be a model of dependent type theory satisfying the hypotheses of Theorem 14. For
+an object A ∈S, we deﬁne the constant presheaf ∆A to be ∆A(c) := A with the trivial
+C-action.
+▶ Proposition 16. Every constant presheaf ∆A is discrete.
+Proof. For every c : C, we have (yI → ∆A)(c) ∼= ∆A(c× I) = A by Proposition 13. ◀
+For a type Γ ⊣ A in S, we deﬁne the codiscrete presheaf ∆Γ ⊣∇A to be ∇A(c,γ) :=
+C(1,c) →A(γ) with composition as the C-action.
+▶ Proposition 17. Suppose that Cof = 2. Then for every type Γ ⊣A in S, the type ∆Γ ⊣∇A
+has a ﬁbration structure.
+Proof. Since ∆Γ is discrete, it suﬃces to show that ∇A(γ) has a ﬁbration structure for every
+γ : Γ. Thus we may assume that Γ is the empty context. We construct a term
+α :
+∏
+e:2
+∏
+ϕ:[Cop ,2]
+∏
+f:ϕ→I→∇A
+∏
+a:∇A
+(∀u:ϕfue = a) →{¯a : ∇A|∀u:ϕfu¯e = ¯a}
+in PSh(C). It corresponds to a natural transformation that takes an object c : C, an element
+e : 2, a functor ϕ : (C/c)op → 2, a natural transformation f : ∫ c′∈C(∑ σ:C(c′,c) ϕ(σ)) ×
+C(c′, I) →∇A(c′) and an element a : ∇A(c) such that ∀c′:C∀σ:C(c′,c)∀u:ϕ(σ)f(σ,u,e) = aσ
+and returns an element α(e,ϕ,f,a) : ∇A(c) such that ∀c′:C∀σ:C(c′,c)∀u:ϕ(σ)f(σ,u, ¯e) =
+α(e,ϕ,f,a)σ. We deﬁne α(e,ϕ,f,a) : C(1,c) →A as
+α(e,ϕ,f,a)(σ) :=
+{ f(σ,u, ¯e)(id1) if u : ϕ(σ) is found
+a(σ) otherwise
+for σ : C(1,c). Then by deﬁnition ∀c′:C∀σ:C(c′,c)∀u:ϕ(σ)f(σ,u, ¯e) = α(e,ϕ,f,a)σ. ◀
+▶ Proposition 18. Suppose that C(1, I) only contains 0 and 1, namely ∀σ:C(1,I)σ = 0∨σ = 1.
+Then for every type Γ ⊣A in S, there exists a term
+∆Γ ⊣p :
+∏
+a0 ,a1 :∇A
+Path(∇A,a0,a1)
+in PSh(C).
+Proof. We may assume that Γ is the empty context. The term p corresponds to a natural
+transformation that takes an object c : C, elements a0,a1 : ∇A(c) and a morphism i : C(c, I)
+and returns an element p(a0,a1,i) : ∇A(c) such that p(a0,a1, 0) = a0 and p(a0,a1, 1) = a1.
+We deﬁne p(a0,a1,i) : C(1,c) →A as
+p(a0,a1,i)(σ) :=
+{ a0(σ) if iσ = 0
+a1(σ) if iσ = 1
+for σ : C(1,c). Then by deﬁnition p(a0,a1, 0) = a0 and p(a0,a1, 1) = a1. ◀
+=== PAGE 13 ===
+T. Uemura 7:13
+5 A Failure of Propositional Resizing in Cubical Assemblies
+An assembly, also called an ω-set, is a set A equipped with a non-empty set EA(a) of natural
+numbers for every a∈A. When n∈EA(a), we say n is a realizer for a or n realizes a. A
+morphism f : A→B of assemblies is a function f : A→B between the underlying sets such
+that there exists a partial recursive function e such that, for any a∈A and n∈EA(a), the
+application en is deﬁned and belongs to EB(f(a)). In that case we say f is tracked by e or
+e is a tracker of f. We shall denote by Asm the category of assemblies and morphisms of
+assemblies. Note that assemblies can be deﬁned in terms of partial combinatory algebras
+instead of natural numbers and partial recursive functions [44], and that the rest of this
+section works for assemblies on any non-trivial partial combinatory algebra.
+The category Asm is a model of dependent type theory. Contexts are interpreted as
+assemblies. Types Γ ⊣A are interpreted as families of assemblies (A(γ) ∈ Asm)γ∈Γ indexed
+over the underlying set of Γ. Terms Γ ⊣a : A are interpreted as sections a∈∏ γ∈Γ A(γ) such
+that there exists a partial recursive function e such that, for any γ ∈ Γ and n∈EΓ(γ), the
+application en is deﬁned and belongs to EA(γ)(a(γ)). For a type Γ ⊣A, the context extension
+Γ.A is interpreted as an assembly (∑ γ∈Γ A(γ), (γ,a) ↦→{⟨n,m⟩|n∈EΓ(γ),m∈EA(γ)(a)})
+where ⟨n,m⟩ is a ﬁxed eﬀective encoding of tuples of natural numbers. It is known that
+Asm supports dependent product types, dependent sum types, extensional identity types,
+unit type, disjoint ﬁnite coproducts and natural numbers. See, for example, [44, 28, 25]. For
+a family of assemblies A over Γ, the propositional truncation ‖A‖ is the family
+‖A‖(γ) =
+{ {∗} if A(γ) ⁄= ∅
+∅ if A(γ) = ∅
+with realizers E‖A‖(γ)(∗) = ⋃ a∈A(γ) EA(γ)(a).
+It is also well-known that Asm has an impredicative universe PER. It is an assembly
+whose underlying set is the set of partial equivalence relations, namely symmetric and
+transitive relations, on N and the set of realizers of R is EPER(R) = {0}. The type PER ⊣
+elPER is deﬁned as elPER(R) = N/R, the set of R-equivalence classes on {n∈ N |R(n,n)}
+with realizers EN/R(ξ) = ξ. The universe PER classiﬁes modest families. An assembly A is
+said to be modest if EA(a) and EA(a′) are disjoint for distinct a,a′∈A. By deﬁnition N/R
+is modest for every R∈ PER. Conversely, for a modest assembly A, one can deﬁne a partial
+equivalence relation R such that A∼= N/R. For the impredicativity of PER, see [23, 28, 25].
+The category Asm satisﬁes the hypotheses of Theorem 14 with impredicative universe
+PER, propositional universe 2 and the internal category Bord deﬁned in Section 4.4. We
+will refer to the presheaf model of cubical type theory generated by these structures as the
+cubical assembly model.
+5.1 Propositional Resizing
+In cubical type theory, a type Γ ⊣ A is a homotopy proposition if the type Γ,a0,a1 : A ⊣
+Path(A,a0,a1) has an inhabitant. For a universe U, we deﬁne the universe of homotopy
+propositions as
+hPropU :=
+∑
+A:U
+∏
+a0 ,a1 :A
+Path(A,a0,a1).
+Following the HoTT book [33], we regard hPropU as a subtype of U.
+TYPES 2018
+=== PAGE 14 ===
+7:14 Cubical Assemblies
+The propositional resizing axiom [33, Section 3.5] asserts that, for nested universes U : U′,
+the inclusion hPropU → hPropU′ is an equivalence. When U is an impredicative universe, we
+deﬁne
+A : hPropU′ ⊣A∗ := ∏
+X:hPropU
+(A→X) →X : hPropU
+A : hPropU′ ⊣ηA := λa.λXf.fa : A→A∗.
+If ηA is an equivalence for any A : hPropU′, then the inclusion hPropU → hPropU′ is an
+equivalence by univalence. Conversely, if the inclusion hPropU → hPropU′ is an equivalence,
+then one can ﬁnd A′ : hPropU and e : A≃A′ from A : hPropU′. Then we have a function
+λα.e−1(αA′e) : A∗→A, and thus ηA is an equivalence because both A and A∗ are homotopy
+propositions. Note that the construction A↦→ (A∗,ηA) works for any homotopy proposition
+A and is independent of the choice of the upper universe U′. Therefore, we can formulate the
+propositional resizing axiom in cubical type theory with an impredicative universe as follows.
+▶ Axiom 19. For every homotopy proposition Γ ⊣A, the function Γ ⊣ηA : A→A∗ is an
+equivalence.
+We will show that the cubical assembly model does not satisfy Axiom 19.
+▶ Remark 20. We focus on resizing propositions into the impredicative universe. The cubical
+assembly model also has predicative universes, assuming the existence of Grothendieck
+universes in the metatheory. It remains an open question whether the predicative universes
+in the cubical assembly model satisfy the propositional resizing axiom.
+5.2 Uniform Objects
+The key idea to a counterexample to propositional resizing is the orthogonality of modest and
+uniform assemblies [44]: if X is modest and A is uniform and well-supported, then the map
+λxa.x : X → (A→X) is an isomorphism. Since the impredicative universe PER classiﬁes
+modest assemblies, ∏ X:PER(A→X) →X is always inhabited for a uniform, well-supported
+assembly A. We extend the notion of uniformity for internal presheaves in Asm.
+An assembly A is said to be uniform if ⋂ a∈AEA(a) is non-empty. We say an internal
+presheaf A on an internal category C is uniform if every A(c) is uniform. An internal presheaf
+A on C is said to be well-supported if the unique morphism into the terminal presheaf is
+regular epi. For an internal presheaf A, the following are equivalent:
+A is well-supported;
+‖A‖ is the terminal presheaf;
+there exists a partial recursive function e such that, for any c∈ C0 and n∈EC0 (c), there
+exists an a∈A(c) such that en is deﬁned and belongs to EA(a).
+By deﬁnition a modest assembly cannot distinguish elements with a common realizer,
+while elements of a uniform assembly have a common realizer. Thus a modest assembly
+“believes a uniform assembly has at most one element”. Formally, the following proposition
+holds.
+▶ Proposition 21. Let C be a category in Asm. For a uniform internal presheaf A on C
+and an internal functor X : Cop → PER, the precomposition function
+i∗ : (‖A‖→X) → (A→X)
+is an isomorphism, where i : A→‖A‖ is the constructor for propositional truncation. In
+particular, if, in addition, A is well-supported, then the function λxa.x : X → (A→X) is
+an isomorphism.
+=== PAGE 15 ===
+T. Uemura 7:15
+Proof. Since i is regular epi, i∗ is a monomorphism. Hence it suﬃces to show that i∗ is
+regular epi. Let kc denote a common realizer of A(c), namely kc ∈⋂ a∈A(c) E(a). Let c∈ C0
+be an object and x : yc×A → X a morphism of presheaves tracked by e. We have to
+show that there exists a morphism ˆx : yc×‖A‖→X such that ˆx◦ (yc×i) = x and that
+a tracker of ˆx is computable from the code of e. For any σ : c′→ c and a,a′∈ A(c′), we
+have enkc′ ∈ E(x(σ,a)) ∩E(x(σ,a′)) for some n ∈ E(σ). Since X(c′) is modest, we have
+x(σ,a) = x(σ,a′). Hence x induces a morphism of presheaves ˆx : yc×‖A‖→X tracked by
+e such that ˆx◦ (yc×i) = x. ◀
+▶ Theorem 22. Let Γ ⊣ A be a type in the cubical assembly model. Suppose that A is
+uniform and well-supported as an internal presheaf on El(Γ) and does not have a section.
+Then the function Γ ⊣η : A→A∗ is not an equivalence.
+Proof. By Proposition 21, we see that A∗ = ∏ X:hProp(A→X) →X has an inhabitant while
+A does not have an inhabitant by assumption. ◀
+▶ Theorem 23. Let Γ ⊣A be a type in Asm. Suppose that A is uniform and well-supported
+but does not have a section. Then the function ∆Γ ⊣η : ∇A→ (∇A)∗ is not an equivalence.
+Proof. By Theorem 22, it suﬃces to show that the type ∆Γ ⊣∇A is uniform and well-
+supported but does not have a section. For the uniformity, let kγ be a common realizer of
+A(γ) for γ ∈ Γ. For any object c∈ C and element γ ∈ Γ, the code of the constant function
+n↦→kγ is a common realizer of ∇A(c,γ) = C(1,c) →A(γ).
+For the well-supportedness, let e be a partial recursive function such that, for any γ
+and n∈EΓ(γ), there exists an a∈A(γ) such that en is deﬁned and belongs to EA(γ)(a).
+Then the function f mapping (n,x) to the code of the function y ↦→ ex realizes that ∇A
+is well-supported. Indeed, for any c ∈ C, n ∈ EC(c), γ ∈ Γ and x ∈ EΓ(γ), the code
+f(n,x) realizes the constant function C(1,c) ∋σ↦→a∈A(γ) for some a∈A(γ) such that
+ex∈EA(γ)(a).
+Finally ∇A does not have a section because ∇A(1) ∼= A and A does not have a section. ◀
+5.3 The Counterexample
+We deﬁne an assembly Γ to be (N,n↦→{m∈ N |m>n}) and a family of assemblies A on
+Γ as A(n) = ({m∈ N |m>n},m↦→{n,m}). Then A is uniform because every A(n) has
+a common realizer n. The identity function realizes that A is well-supported. To see that
+A does not have a section, suppose that a section f ∈∏ n∈Γ A(n) is tracked by a partial
+recursive function e. Then for any m > n, we have em ∈{n,f(n)}. This implies that
+m≤e(m + 1) ≤f(0) for any m, a contradiction. Note that this construction of Γ ⊣A works
+for any non-trivial partial combinatory algebra C because natural numbers can be eﬀectively
+encoded in C.
+Since Bord(1, I) ∼= 2 only contains end-points, the type ∆Γ ⊣∇A in the cubical assembly
+model is a ﬁbration and homotopy proposition by Propositions 17 and 18, while by Theorem 23
+the function ∆Γ ⊣η : ∇A→ (∇A)∗ is not an equivalence. Hence the propositional resizing
+axiom fails in the cubical assembly model.
+6 Conclusion and Future Work
+We have formulated the axioms for modeling cubical type theory in an elementary topos
+given by Orton and Pitts [30] in a weaker setting and explained how to construct a model of
+TYPES 2018
+=== PAGE 16 ===
+7:16 Cubical Assemblies
+cubical type theory in a category satisfying those axioms. As a striking example, we have
+constructed a model of cubical type theory with an impredicative and univalent universe in
+the category of cubical assemblies which is not an elementary topos. It has turned out that
+this impredicative universe in the cubical assembly model does not satisfy the propositional
+resizing axiom.
+There is a natural question: can we construct a model of type theory with a univalent and
+impredicative universe satisfying the propositional resizing axiom? One possible approach to
+this question is to consider a full subcategory of the category of cubical assemblies in which
+every homotopy proposition is equivalent to some modest family. Benno van den Berg [43]
+constructed a model of a variant of homotopy type theory with a univalent and impredicative
+universe of 0-types that satisﬁes the propositional resizing axiom. Roughly speaking he uses
+a category of degenerate trigroupoids in the category of partitioned assemblies [44], and
+thus the category of cubical partitioned assemblies is a candidate for such a full subcategory.
+However, the model given in [43] only supports weaker forms of identity types and dependent
+product types, and it is unclear whether it can be seen as a model of ordinary homotopy
+type theory.
+Higher inductive types are another important feature of homotopy type theory. One
+can construct some higher inductive types including propositional truncation in the cubical
+assembly model [42], internalizing the construction of higher inductive types in cubical sets
+[12] using W-types with reductions [41]. An open question, raised by Steve Awodey, is
+whether these higher inductive types are equivalent to their impredicative encodings.
+The cubical assembly model is a realizability-based model of type theory with higher
+dimensional structures, but it does not seem to be what should be called a realizability
+∞-topos, a higher dimensional analogue of a realizability topos [44]. One problem is that, in
+the cubical assembly model, realizers seem to play no role in its internal cubical type theory,
+because the existence of a realizer of a homotopy proposition does not imply the existence
+of a section of it. Indeed, the cubical assembly model does not satisfy Church’s Thesis [42]
+which holds in the eﬀective topos [22]. One can nevertheless ﬁnd a left exact localization of
+the cubical assembly model in which Church’s Thesis holds [42].
+Our construction of models of cubical type theory is a syntactic one following Orton
+and Pitts [30]. The original idea of using the internal language of a topos to construct
+models of cubical type theory was proposed by Coquand [11]. There are also semantic
+and categorical approaches. Frumin and van den Berg [16] presented a way of constructing
+a model structure on a full subcategory of an elementary topos with a path connection
+algebra, which is essentially same as the model structure on the category of ﬁbrant cubical
+sets described by Spitters [37]. Since they make no essential use of subobject classiﬁers,
+we conjecture that one can construct a model structure on a full subcategory of a suitable
+locally cartesian closed category with a path connection algebra. Sattler [34], based on his
+earlier work with Gambino [17], gave a construction of a right proper combinatorial model
+structure on a suitable category with an interval object. Although Gambino and Sattler
+use Garner’s small object argument [18] which requires the cocompleteness of underlying
+categories, their construction is expected to work for non-cocomplete categories such as the
+category of cubical assemblies using Swan’s small object argument over codomain ﬁbrations
+[40, 41].
+References
+1 Steve Awodey. Impredicative encodings in HoTT, 2017. Talk at the workshop “Computer-aided
+mathematical proof”. URL: http://www.newton.ac.uk/seminar/20170711090010001.
+=== PAGE 17 ===
+T. Uemura 7:17
+2 Steve Awodey, Jonas Frey, and Sam Speight. Impredicative Encodings of (Higher) Inductive
+Types. InProceedings of the 33rd Annual ACM/IEEE Symposium on Logic in Computer Science,
+LICS ’18, pages 76–85, New York, NY, USA, 2018. ACM. doi:10.1145/3209108.3209130.
+3 Steven Awodey and Andrej Bauer. Propositions As [Types]. J. Log. and Comput., 14(4):447–
+471, August 2004. doi:10.1093/logcom/14.4.447.
+4 Andrej Bauer, Jason Gross, Peter LeFanu Lumsdaine, Michael Shulman, Matthieu Sozeau,
+and Bas Spitters. The HoTT Library: A Formalization of Homotopy Type Theory in Coq. In
+Proceedings of the 6th ACM SIGPLAN Conference on Certiﬁed Programs and Proofs, CPP
+2017, pages 164–172, New York, NY, USA, 2017. ACM. doi:10.1145/3018610.3018615.
+5 Marc Bezem, Thierry Coquand, and Simon Huber. A Model of Type Theory in Cubical Sets. In
+Ralph Matthes and Aleksy Schubert, editors, 19th International Conference on Types for Proofs
+and Programs (TYPES 2013), volume 26 of Leibniz International Proceedings in Informatics
+(LIPIcs), pages 107–128, Dagstuhl, Germany, 2014. Schloss Dagstuhl–Leibniz-Zentrum fuer
+Informatik. doi:10.4230/LIPIcs.TYPES.2013.107.
+6 MarcBezem, ThierryCoquand, andSimonHuber. TheUnivalenceAxiominCubicalSets. Jour-
+nal of Automated Reasoning, 63(2):159–171, August 2019. doi:10.1007/s10817-018-9472-6.
+7 Lars Birkedal, Ranald Clouston, Bassel Mannaa, Rasmus Ejlers Møgelberg, Andrew M. Pitts,
+and Bas Spitters. Modal Dependent Type Theory and Dependent Right Adjoints, 2019.
+arXiv:1804.05236v3.
+8 Ulrik Buchholtz and Edward Morehouse. Varieties of Cubical Sets. In Peter Höfner, Damien
+Pous, and Georg Struth, editors, Relational and Algebraic Methods in Computer Science: 16th
+International Conference, RAMiCS 2017, Lyon, France, May 15-18, 2017, Proceedings, pages
+77–92. Springer International Publishing, Cham, 2017. doi:10.1007/978-3-319-57418-9_5.
+9 J.W. Cartmell. Generalised algebraic theories and contextual categories. PhD thesis, Oxford
+University, 1978.
+10 Cyril Cohen, Thierry Coquand, Simon Huber, and Anders Mörtberg. Cubical Type Theory:
+A Constructive Interpretation of the Univalence Axiom. In Tarmo Uustalu, editor, 21st
+International Conference on Types for Proofs and Programs (TYPES 2015), volume 69 of
+Leibniz International Proceedings in Informatics (LIPIcs), pages 5:1–5:34, Dagstuhl, Germany,
+2018. Schloss Dagstuhl–Leibniz-Zentrum fuer Informatik. doi:10.4230/LIPIcs.TYPES.2015.
+5.
+11 Thierry Coquand. Internal version of the uniform Kan ﬁlling condition, 2015. URL: http:
+//www.cse.chalmers.se/~coquand/shape.pdf.
+12 Thierry Coquand, Simon Huber, and Anders Mörtberg. On Higher Inductive Types in
+Cubical Type Theory. In Proceedings of the 33rd Annual ACM/IEEE Symposium on Logic
+in Computer Science, LICS ’18, pages 255–264, New York, NY, USA, 2018. ACM. doi:
+10.1145/3209108.3209197.
+13 Thierry Coquand and Gérard Huet. The Calculus of Constructions. Information and Compu-
+tation, 76(2):95–120, 1988. doi:10.1016/0890-5401(88)90005-3.
+14 Peter Dybjer. Internal Type Theory. In Stefano Berardi and Mario Coppo, editors, Types
+for Proofs and Programs: International Workshop, TYPES ’95 Torino, Italy, June 5–8,
+1995 Selected Papers, pages 120–134. Springer Berlin Heidelberg, Berlin, Heidelberg, 1996.
+doi:10.1007/3-540-61780-9_66.
+15 Jonas Frey. Towards a realizability model of homotopy type theory, 2017. Talk at CT 2017.
+URL: http://www.mat.uc.pt/~ct2017/slides/frey_j.pdf.
+16 Dan Frumin and Benno van den Berg. A homotopy-theoretic model of function extensionality
+in the eﬀective topos. Mathematical Structures in Computer Science, pages 1–27, 2018.
+doi:10.1017/S0960129518000142.
+17 Nicola Gambino and Christian Sattler. The Frobenius condition, right properness, and
+uniform ﬁbrations . Journal of Pure and Applied Algebra, 221(12):3027–3068, 2017. doi:
+10.1016/j.jpaa.2017.02.013.
+TYPES 2018
+=== PAGE 18 ===
+7:18 Cubical Assemblies
+18 Richard Garner. Understanding the Small Object Argument. Applied Categorical Structures,
+17(3):247–285, June 2009. doi:10.1007/s10485-008-9137-4.
+19 Jean-Yves Girard, Yves Lafont, and Paul Taylor. Proofs and Types, volume 7 of Cambridge
+Tracts in Theoretical Computer Science. Cambridge University Press, 1989. URL: http:
+//www.paultaylor.eu/stable/Proofs+Types.html.
+20 Martin Hofmann and Thomas Streicher. Lifting Grothendieck Universes, 1997. URL: http:
+//www.mathematik.tu-darmstadt.de/~streicher/NOTES/lift.pdf.
+21 Martin Hofmann and Thomas Streicher. The groupoid interpretation of type theory. In
+Twenty-ﬁve years of constructive type theory (Venice, 1995), volume 36 of Oxford Logic Guides,
+pages 83–111. Oxford Univ. Press, New York, 1998.
+22 J.M.E. Hyland. The Eﬀective Topos. In A.S. Troelstra and D. van Dalen, editors, The L. E.
+J. Brouwer Centenary Symposium, volume 110 of Studies in Logic and the Foundations of
+Mathematics, pages 165–216. Elsevier, 1982. doi:10.1016/S0049-237X(09)70129-6.
+23 J.M.E. Hyland. A small complete category. Annals of Pure and Applied Logic, 40(2):135–165,
+1988. doi:10.1016/0168-0072(88)90018-8.
+24 Bart Jacobs. Comprehension categories and the semantics of type dependency. Theoretical
+Computer Science, 107(2):169–207, 1993. doi:10.1016/0304-3975(93)90169-T.
+25 Bart Jacobs. Categorical Logic and Type Theory. Elsevier Science, 1st edition, 1999.
+26 Chris Kapulkin and Peter LeFanu Lumsdaine. The Simplicial Model of Univalent Foundations
+(after Voevodsky), 2018. arXiv:1211.2851v5.
+27 Daniel R. Licata, Ian Orton, Andrew M. Pitts, and Bas Spitters. Internal Universes in Models
+of Homotopy Type Theory. In Hélène Kirchner, editor, 3rd International Conference on Formal
+Structures for Computation and Deduction (FSCD 2018), volume 108 of Leibniz International
+Proceedings in Informatics (LIPIcs), pages 22:1–22:17, Dagstuhl, Germany, 2018. Schloss
+Dagstuhl–Leibniz-Zentrum fuer Informatik. doi:10.4230/LIPIcs.FSCD.2018.22.
+28 Giuseppe Longo and Eugenio Moggi. Constructive natural deduction and its “ω-set” in-
+terpretation. Mathematical Structures in Computer Science, 1(2):215–254, 1991. doi:
+10.1017/S0960129500001298.
+29 Per Martin-Löf. An Intuitionistic Theory of Types: Predicative Part. Studies in Logic and the
+Foundations of Mathematics, 80:73–118, 1975. doi:10.1016/S0049-237X(08)71945-1.
+30 Ian Orton and Andrew M. Pitts. Axioms for Modelling Cubical Type Theory in a Topos. In
+Jean-Marc Talbot and Laurent Regnier, editors, 25th EACSL Annual Conference on Computer
+Science Logic (CSL 2016), volume 62 of Leibniz International Proceedings in Informatics
+(LIPIcs), pages 24:1–24:19, Dagstuhl, Germany, 2016. Schloss Dagstuhl–Leibniz-Zentrum fuer
+Informatik. doi:10.4230/LIPIcs.CSL.2016.24.
+31 Ian Orton and Andrew M. Pitts. Axioms for Modelling Cubical Type Theory in a Topos.
+Logical Methods in Computer Science, 14, December 2018. doi:10.23638/LMCS-14(4:23)2018.
+32 Wesley Phoa. An introduction to ﬁbrations, topos theory, the eﬀective topos and modest
+sets. Technical Report ECS-LFCS-92-208, The University of Edinburgh, 2006. URL: http:
+//www.lfcs.inf.ed.ac.uk/reports/92/ECS-LFCS-92-208/.
+33 The Univalent Foundations Program. Homotopy Type Theory: Univalent Foundations of
+Mathematics. http://homotopytypetheory.org/book/, Institute for Advanced Study, 2013.
+34 Christian Sattler. The Equivalence Extension Property and Model Structures, 2017. arXiv:
+1704.06911v4.
+35 Michael Shulman. Higher Inductive Types via Impredicative Poly-
+morphism, 2011. URL: https://homotopytypetheory.org/2011/04/25/
+higher-inductive-types-via-impredicative-polymorphism/.
+36 Sam Speight. Impredicative Encodings of Inductive Types in Homotopy Type Theory. Mas-
+ter’s thesis, Carnegie Mellon University, 2017. URL: http://www.cs.ox.ac.uk/people/sam.
+speight/publications/sams-hott-thesis.pdf.
+37 Bas Spitters. Cubical sets and the topological topos, 2016. arXiv:1610.05270v1.
+38 Wouter Pieter Stekelenburg. Constructive Simplicial Homotopy, 2016. arXiv:1604.04746v1.
+=== PAGE 19 ===
+T. Uemura 7:19
+39 Andrew W. Swan. An Algebraic Weak Factorisation System on 01-Substitution Sets: A
+Constructive Proof. Journal of Logic & Analysis, 8:1–35, 2016. doi:10.4115/jla.2016.8.1.
+40 Andrew W. Swan. Lifting Problems in Grothendieck Fibrations, 2018. arXiv:1802.06718v1.
+41 Andrew W. Swan. W -Types with Reductions and the Small Object Argument, 2018. arXiv:
+1802.07588v1.
+42 Andrew W. Swan and Taichi Uemura. On Church’s Thesis in Cubical Assemblies, 2019.
+arXiv:1905.03014v1.
+43 Benno van den Berg. Univalent polymorphism, 2018. arXiv:1803.10113v2.
+44 Jaap van Oosten. Realizability: An Introduction to Its Categorical Side, volume 152 of Studies
+in Logic and the Foundations of Mathematics. Elsevier Science, San Diego, USA, 2008.
+45 Vladimir Voevodsky. A universe polymorphic type system, 2012. URL: https://ncatlab.
+org/ufias2012/files/Universe+polymorphic+type+sytem.pdf.
+A Details of Composition for Gluing and Universe
+We give explicit deﬁnitions of composition operations for gluing and universes described in
+Section 3.4.
+Before that, we introduce some notations. for a ﬁbration Γ,i : I ⊣A(i), one can derive
+the composition operation
+Γ ⊣e : 2
+Γ ⊣ϕ : Cof Γ,i : I ⊣f(i) : ϕ→A(i) Γ ⊣a : A(e) Γ,u : ϕ⊣f(e)u = a
+Γ ⊣ compi e(A(i),f(i),a) : A(¯e)
+such that Γ,u : ϕ ⊣ f(¯e)u = compi e(A(i),f(i),a). Concretely, for a ﬁbration structure
+α : Fib(A), we deﬁne
+γ : Γ ⊣ compi e(A(i),f(i),a) := α(λi.(γ,i),e,ϕ,λui.f(i)u,a).
+In the notation compi e(A(i),f(i),a), the variable i is considered to be bound. Usually we use
+the composition operation in the form of
+compi e(A(i), [(u1 : ϕ1) ↦→g1(u1,i),..., (un : ϕn) ↦→gn(un,i)],a)
+with a system [(u1 : ϕ1) ↦→g1(u1,i),..., (un : ϕn) ↦→gn(un,i)] : ϕ1 ∨···∨ϕn →A(i).
+A.1 Some Derived Notions and Operations
+We recall some notions and operations derivable in cubical type theory without gluing and
+universes.
+Composition operations are preserved by function application [10, Section 5.2]: one can
+derive an operation
+Γ,i : I ⊣h(i) : A(i) →B(i) Γ ⊣e : 2
+Γ ⊣ϕ : Cof Γ,i : I ⊣f(i) : ϕ→A(i) Γ ⊣a : A(e) Γ,u : ϕ⊣f(e)u = a
+Γ ⊣ presi e(h(i),f(i),a) : Path(B(¯e),c1,c2)
+such that Γ,u : ϕ,j : I ⊣h(¯e)(f(¯e)u) = presi e(h(i),f(i),a)j, where c1 = compi e(B(i),h(i) ◦
+f(i),h(e)a) and c2 = h(¯e)(compi e(A(i),f(i),a)).
+TYPES 2018
+=== PAGE 20 ===
+7:20 Cubical Assemblies
+Equivalences are characterized by a kind of extension property [10, Section 5.3]: for
+ﬁbrations Γ ⊣A and Γ ⊣B, one can derive an operation
+Γ ⊣f : A≃B
+Γ ⊣e : 2 Γ ⊣ϕ : Cof Γ ⊣b : B Γ ⊣p : ϕ→
+∑
+a:A
+Path(B,b,fa)
+Γ ⊣ equiv(f,p,b) :
+∑
+a:A
+Path(B,b,fa)
+such that Γ,u : ϕ⊣pu = equiv(f,p,b).
+For a ﬁbration Γ,i : I ⊣A(i), we deﬁne a function called transport Γ,e : 2 ⊣ tpi e(A(i)) :
+A(e) →A(¯e) to be tpi e(A(i))a = compi e(A(i), [],a). This function tpi e(A(i)) is an equivalence
+[10, Section 7.1].
+A.2 Gluing
+Proof of Proposition 8. Let p : I → Γ, e : 2, ψ : Cof, g : ψ →∏ i:I ∏ u:ϕ(pi) A(u), h : ψ →∏
+i:I B(pi), a : ∏ u:ϕ(pe) A(u) and b : B(pe), and suppose ∀v:ψ∀i:I∀u:ϕ(pi)f(u)(gviu) = hvi,
+∀u:ϕ(pe)f(u)(au) = b and ∀v:ψgve = a∧hve = b. We have to ﬁnd elements ¯a : ∏ u:ϕ(p¯e) A(u)
+and ¯b : B(p¯e) such that ∀u:ϕ(p¯e)f(u)(¯au) = ¯b and ∀v:ψgv¯e = ¯a∧hv¯e = ¯b. We deﬁne
+¯b1 := compi e(B(pi), [(v : ψ) ↦→hvi],b) : B(p¯e)
+δ := ∀i:Iϕ(pi) : Cof
+¯a1 := λw.compi e(A(wi), [(v : ψ) ↦→gvi(wi)],a(we)) : ∏
+w:δ
+A(w¯e)
+q :
+∏
+w:δ
+Path(¯b1,f(w¯e)(¯a1w))
+qw := presi e(f(wi), [(v : ψ) ↦→gvi(wi)],a(we))
+¯a :
+∏
+u:ϕ(p¯e)
+A(u)
+q2 :
+∏
+u:ϕ(p¯e)
+Path(¯b1,f(u)(¯au))
+(¯au,q2u) := equiv(f(u), [(w : δ) ↦→ (¯a1w,qw), (v : ψ) ↦→ (gv¯eu,λi.¯b1)],¯b1)
+¯b := compi 0(B(p¯e), [(u : ϕ(p¯e)) ↦→q2ui, (v : ψ) ↦→hv¯e],¯b1) : B(p¯e)
+Then one can derive that ¯b = q2u1 = f(u)(¯au) for u : ϕ(p¯e) and that ¯a = gv¯e and ¯b = hv¯e
+for v : ψ. Moreover, for every w : ∏ i:I ϕ(pi), we have ¯a(w¯e) = ¯a1w = compi e(A(wi), [(v :
+ψ) ↦→gvi(wi)],a(we)) which means the preservation of ﬁbration structure by the function
+Γ,u : ϕ⊣λ(a,b).au : Glue(ϕ,f) →A(u). ◀
+A.3 Universes
+Proof of Proposition 9. Let e : 2, ϕ : Cof, f : ϕ → I → UF and B : UF such that
+∀u:ϕfue = B. We have to ﬁnd a ¯B : UF such that ∀u:ϕfu¯e = ¯B. Let A := λu.fu¯e : ϕ→UF.
+We have an equivalence g := λu.tpi ¯e(fui) : ∏ u:ϕAu≃B. Let ¯B := SGlue(ϕ,g) : UF, then
+∀u:ϕfu¯e = Au = ¯B. ◀

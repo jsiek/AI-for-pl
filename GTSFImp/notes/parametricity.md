@@ -179,6 +179,48 @@ record Resizing : Set₂ where
 
 (Only `Prop` is resized; `Set₁` is never resized into `Set`.)
 
+**Soundness of the hypothesis.**  `Resizing` is consistent with
+Agda's `Prop`.  Example: in the set-theoretic model with excluded
+middle in the metatheory, every `P : Prop ℓ` denotes either `∅` or
+`{•}`, whatever `ℓ` is.  So `resize P` can denote `P` itself, and `up`
+and `down` are identities.  The sources (PDFs in `papers/`):
+
+- `Resizing` is propositional resizing: HoTT Book, §3.5,
+  Axiom 3.5.5 (p. 116).  The book states that the axiom is consistent
+  and follows from excluded middle (Exercise 3.10).  The book's form is
+  an equivalence of the types of propositions; ours is a logical
+  equivalence `up`/`down`, which is the same for proof-irrelevant
+  propositions.  (`hott2013-…`)
+- Agda's `Prop` is the strict-proposition sort of Gilbert, Cockx,
+  Sozeau and Tabareau (POPL 2019).  Their §4.2 (p. 3:15, "About
+  impredicativity and resizing rules") justifies an impredicative
+  strict `Prop` by propositional resizing, which "is justified by any
+  classical model of ETT ... because in such a model, every mere
+  proposition is either sEmpty or Unit and thus lives in the lowest
+  universe".  This is the closest match to our setting.
+  (`gilbert2019-…`)
+- Voevodsky introduced resizing rules (TYPES 2011, slides 20–24).  He
+  validates them in a set-theoretic model (ZFC with ω + 1 universes),
+  because a proposition denotes a set with at most one element.
+  (`voevodsky2011-…`)
+- Impredicative, proof-irrelevant `Prop` has set-theoretic models with
+  inaccessible cardinals: Werner, TACS 1997 (CIC with n universes
+  against ZFC with n inaccessibles); Miquel and Werner, TYPES 2002
+  (Theorem 3, soundness of the proof-irrelevant model of CC, whose
+  details are subtle); Barras, JFR 2010 (such models formalized in
+  Coq); Carneiro, MSc thesis 2019 (Lean's definitionally
+  proof-irrelevant `Prop` as `{0, 1}`, Corollary 6.8: Lean is
+  consistent if ZFC with n inaccessibles is, for every n).
+  (`werner1997-…`, `miquel2003-…`, `barras2010-…`, `carneiro2019-…`)
+- Resizing is not provable, which is why it is a hypothesis: Uemura,
+  TYPES 2018, §5, gives a model (cubical assemblies, with an
+  impredicative univalent universe) in which it fails.
+  (`uemura2019-…`)
+
+No paper gives a model of exactly Agda 2.8.0 with `--safe --prop`.  The
+argument above is the standard one, applied to the fragment the
+development uses.
+
 **Free theorem for `∀X. X ⇒ X`.**  Let `⊢ f ⦂ ∀X. X ⇒ X`, `V` a closed
 value of type `A`, and `(f ⦂∀ (X ⇒ X) [A]) · V` return `W`.  Then `W`
 is `V` wrapped in zero or more inert identity wrappers at `A`
@@ -482,9 +524,10 @@ parameter.  What the pilot surfaced:
    constructors would mention `𝒱`, which occurs negatively under the
    function clause), so every existential, conjunction and the closure
    `Close` are generic `Prop` types defined outside it.
-2. **Resizing at three places only**: the `⇒` and `∀` clauses (they
+2. **Resizing at four places only**: the `⇒` and `∀` clauses (they
    quantify over worlds, which live in `Set₁`, and the `∀` clause over
-   relations) and the value case of `ℰ` (it has an existential world).
+   relations), the value case of `ℰ` (it has an existential world) and
+   `Sealed` (it has an existential relation, the name pair's).
    Everything else is in `Prop` directly: Π over a `Set` into `Prop`
    stays in `Prop`.
 3. **No large elimination.**  Reduction, typing and term equality stay

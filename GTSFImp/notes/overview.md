@@ -819,19 +819,51 @@ Agda defines.
 
 ## Two-context type precision (Φ ⊢ A ⊑ B)
 
-The left type lives in `Δ`, the right type in `Δ′`, and
-`Φ : Corr Δ Δ′` says, for each left variable, whether it is `pair`ed
-with a right variable (`X⊑Y`), left-`only` (`X⊑★`, bound by a
-left-only `Λ` or `∀⊑`), or `dead` (bound by `∀⊑★`); `gonly` is used
-only inside the cast lemma.  The rules are those of Section 2, except
-that `X ⊑ Y` needs a pair, `X ⊑ ★` needs a left-only variable, and
-`∀⊑` does not shift the right type.  Example:
+The left type `A` and the right type `B` have separate type contexts,
+`Δ` and `Δ′`.  A correspondence `Φ` lists the left type variables and
+says how each relates to the right:
 
-    only [] ⊢ X ⊑ ★     only [] ⊢ X ⊑ ★
-    ------------------------------------ (⇒⊑⇒)
-    only [] ⊢ X ⇒ X ⊑ ★ ⇒ ★
-    ------------------------------------ (∀⊑)
-    [] ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
+    Φ  ::=  ∅ | Φ, X⊑Y | Φ, X⊑★ | Φ, X dead
+
+* `X⊑Y`: the left `X` is paired with the right `Y` (bound by `∀⊑∀`).
+* `X⊑★`: `X` is left-only, compared with `★` (bound by `∀⊑`, or by a
+  left-only `ΛX`).
+* `X dead`: `X` is compared with nothing (bound by `∀⊑★`).
+
+The left context `Δ` is all the variables of `Φ`; the right context
+`Δ′` is the `Y`s of its pairs.  (The Agda also has `gonly`, a left-only
+`X` beside a right `Y` that nothing pairs; it is used only inside the
+cast lemma.)
+
+The rules are those of Section 2, except for variables and the three
+rules that bind one:
+
+    (X⊑Y) ∈ Φ                  (X⊑★) ∈ Φ
+    ---------- (X⊑Y)           ---------- (X⊑★)
+    Φ ⊢ X ⊑ Y                  Φ ⊢ X ⊑ ★
+
+    Φ, X⊑Y ⊢ A ⊑ B
+    ------------------- (∀⊑∀)
+    Φ ⊢ ∀X.A ⊑ ∀Y.B
+
+    Φ, X⊑★ ⊢ A ⊑ B
+    --------------- (∀⊑)   A not a variable, X occurs in A
+    Φ ⊢ ∀X.A ⊑ B
+
+    Φ, X dead ⊢ A ⊑ ★
+    ------------------ (∀⊑★)   A ≠ ★
+    Φ ⊢ ∀X.A ⊑ ★
+
+`∀⊑` extends only the left context: `B` gains no variable.  Example:
+
+    X⊑★ ⊢ X ⊑ ★ (X⊑★)     X⊑★ ⊢ X ⊑ ★ (X⊑★)
+    ---------------------------------------- (⇒⊑⇒)
+    X⊑★ ⊢ X ⇒ X ⊑ ★ ⇒ ★
+    ---------------------------------------- (∀⊑)
+    ∅ ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
+
+In the Agda, `Φ : Corr Δ Δ′` is de Bruijn: `[]` is `∅`, and `pair Φ`,
+`only Φ`, `dead Φ` extend `Φ` with `X⊑Y`, `X⊑★`, `X dead`.
 
 The single-context relation of Section 2 allows `X ⊑ X` for every
 variable, which admits a counterexample to catch-up

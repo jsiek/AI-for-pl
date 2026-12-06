@@ -16,7 +16,8 @@ any typed value in the environment, not only λ, Λ and constants.
 Section 19: the general right-alone cast lemma (rows `rowInstR`,
 `rowGenPairR`) and upcast entries in the composite.  Section 20:
 graduality over runtime stores; the composite's environments are
-runtime values.
+runtime values.  Section 21: the composite's middle copy is computed
+from each entry's derivation, for every root but `∀⊑`.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1406,19 +1407,11 @@ finishes.  No replay is needed.
 
 **The composite with upcast entries** (`proof/Compose/FactorDyn.agda`).
 Example: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`, left value F, middle
-`F ⟨ gen (X! ↦ ？X) ↦ id ℕ ⟩` (a value: the head `↦` is inert).
-
-* `up r c ec ic` (`FactorDyn.agda`:76): an entry `A ⊑ A′` (r) whose
-  middle copy is the left value cast by an eager c : A ∼ A′ whose every
-  renaming is inert (head `↦`, `∀ᶜ`, `gen` or an injection; `funInert`,
-  130).  Inner casts are unrestricted, e.g. `id ℕ ↦ inst c` for
-  `x : ℕ⇒(∀X.X⇒X) ⊑ ℕ⇒(★⇒★)`.
-* `copy𝒢K`'s `up` case (182): reflexivity at `reflᵖ A`
-  (`fundamentalRT`, `valInv∀`; Section 20), then `castAtR` (`proof/LR/CompatCastR.agda`:117, the
-  closed `castLemmaR` at a `FundI` instance; its hypotheses `hypR`, 84,
-  are the right half of the two-sided cast's: freshness by the store's
-  leaves, base cases `varFundR`, 63), then `valInv∀` at r.
-  `forward₃`/`backward₃` are unchanged.
+`F ⟨ gen (X! ↦ ？X) ↦ id ℕ ⟩` (a value: the head `↦` is inert).  The
+entry kind `up r c ec ic` of this section, whose cast the caller
+supplied, is superseded by Section 21: the casts are computed from the
+entry's derivation, and the copy is related by `castAtR` and `valInv∀`
+as described here.
 
 **Open: an upcast whose head is `inst`.**  `x : (∀X. X⇒X) ⊑ ★⇒★`, left
 F: the only upcast is `F ⟨inst c⟩`, which is not a value; it takes
@@ -1501,3 +1494,62 @@ values.
 precision derivation `M ⊑ M′` is cast precision over source-shaped
 terms, and an environment entry upcast by an `inst`-headed cast
 (Section 19).
+
+## 21. The copy computed from the derivation (G1, proved)
+
+The composite takes any context `γ : PrecCtx (diag Δ)` whose entries
+are not rooted at `∀⊑` (`Copyable γ`); there is no `Kind` any more.
+The middle's copy of an entry `x : A ⊑ A′` is the left value V cast
+along the entry's own derivation r.
+
+**The upcast of a derivation** (`proof/Compose/Upcast.agda`).
+`up h r : μ ⊢ A ∼ ⌊ Φ ⌋ B` (160) and `down h r : ν ⊢ ⌊ Φ ⌋ B ∼ A`
+(213), for any `r : Φ ⊢ A ⊑ B` and any correspondence Φ, by mutual
+recursion on r; `⌊ Φ ⌋ B` is B embedded into the left context.  The
+environments send each left-only variable to `X∼★` (`UpEnv`, 43) or to
+`★∼X` (`DownEnv`).  Into `★` from a type that is neither `★` nor a
+variable, the upcast goes through a closed ground (`groundOf`, 138;
+`upG`, 198) and injects there; the downcast projects first (`downG`,
+252).  Both are eager (`eagerUp`, 309; `eagerDown`, 361).
+
+```text
+(∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ      up = gen (X! ↦ ？X) ↦ id ℕ
+ℕ⇒ℕ ⊑ ★                     up = (？ℕ ↦ ℕ!) !
+∀X. X⇒X ⊑ ★⇒★              up = inst (？X ↦ X!)
+∀X. X⇒X ⊑ ★                 up = (inst (？X ↦ X!)) !   ground ★⇒★
+```
+
+**The copy** (`proof/Compose/FactorDyn.agda`, `copyTm`, 177), by the
+root of r:
+
+```text
+root                        copy of V                    example
+★⊑★, ι⊑ι, X⊑Y               V
+⇒⊑⇒, ∀⊑∀, ι⊑★, ∀★⊑★         V ⟨ up r ⟩                   x : ℕ ⊑ ★: 3 ⟨ℕ!⟩
+⇒⊑★, ∀⊑★                    V ⟨ upG r ⟩ ⟨ G! ⟩           x : ℕ⇒ℕ ⊑ ★:
+                                                           F ⟨？ℕ ↦ ℕ!⟩ ⟨(★⇒★)!⟩
+bot-elim, bot⊑★             (vacuous: no value has type ∀X.X, no-bot-value)
+∀⊑                          excluded (Section 19, "Open")
+```
+
+In each non-vacuous row the copy is a value of the middle store: every
+cast in it is headed by `↦`, `∀ᶜ` or the injection of a ground.
+
+**Relatedness** (`Entry`, 206).  Reflexivity gives V against itself at
+`reflᵖ A` (`refl𝒱`: `fundamentalRT`, `valInv∀`).  Each cast is then
+one use of the general right cast alone at the `FundI` instance
+(`castAtR`, Section 19) followed by value inversion (`valInv∀`, Section
+12): `oneCast` (233) from `reflᵖ A` to r; `twoCasts` (248) through the
+intermediate derivation `⇒⊑⇒ p q` (for `⇒⊑★ p q`) or `∀⊑∀ p′` (for
+`∀⊑★ p`, with p's dead variable read as paired, `retarget★`, 115).
+`at` (272) dispatches on the root; `copy𝒢` (312) assembles `𝒢`.
+
+**The statement.**  `forward₃` (337) and `backward₃` (350) take
+`Copyable γ`, any `d : diag Δ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`, a left
+environment of values with eager casts typed in a runtime store
+(`LeftEnv`, 166), a `FundI`/`BoundI` instance, and parametricity's
+premises for `copy γ ηM V`.  Covered beyond Section 19: the roots
+`⇒⊑★` (`x : ℕ⇒ℕ ⊑ ★`), `∀⊑★` (`x : ∀X. ℕ⇒ℕ ⊑ ★`), `∀★⊑★`,
+`bot-elim`, `bot⊑★`, and every derivation below a covered root (an
+inner `∀⊑` too: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`); the casts are computed,
+not supplied.

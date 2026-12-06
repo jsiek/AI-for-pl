@@ -813,3 +813,137 @@ precise in the middle (`x : ℕ ⊑ ★`) would need the copy to be upcast
 (`1 ⟨ℕ!⟩` for `1`); that needs the one-sided right cast lemma, which
 `proof/LR/` narrowed to `？(id ★ ↦ id ★)`.  Environment values are
 syntactic (Section 9's class) for the same reason as there.
+
+## 13. Scoping: fundamental theorems for runtime stores (no proofs)
+
+**Goal, on the example.**  In the store `α := ℕ`,
+
+```text
+R = (ƛ z. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)   : ℕ ⇒ ℕ
+```
+
+should be related to itself by both relations.  Paper check under the
+natural world (α paired with itself, payloads related at ℕ): applied to
+related `(n, n)` at ℕ, both sides run
+`((ƛ z. z) · (n ↓ seal α ℕ)) ↑ unseal α ℕ —→ (n ↓ seal α ℕ) ↑ unseal α ℕ
+—→ n`, so the results are related at ℕ.  **No obstruction found**: no
+runtime term was found that is not related to itself under the natural
+world (Section 13.5).
+
+### 13.1 The world builder
+
+A runtime store `Σ = store-bind (… (store-bind store-empty A₁) …) Aₘ`
+binds name i to `Aᵢ : Ty (i − 1)`, a type over older names only
+(`TyStore.agda`:24), so recursion on the store is well founded.
+
+* **Parametricity** (`ParamWorld`).  `natW Σ k`: every name α paired
+  with itself (as `diagW`, `proof/Compose/Diag.agda`:95), with the
+  relation `PairRel A A (RA ρΣ A)` (`proof/Param/Pairs.agda`:72;
+  `RA` from `proof/Param/Comp.agda`), where `ρΣ` reads the older names
+  by the same construction.  Stratification: a pair in a world of stage
+  `k + 1` stores `Rel (k + 1)`, whose top component is `𝒱 k` at the
+  truncated world, so the recursion is on the stage first and the store
+  second; `PairRel-kripke` gives Kripke, `𝒱-down`/`mono𝒱`
+  (`proof/Param/Mono.agda`) give the rest.  `Paired (natW Σ k) id id`
+  by `diag-paired`.
+* **Graduality** (`proof/LR/World.agda`:240).  A world with left store
+  Σ, right scope and store Σ (`pid`), `ΣR = Σ`, and the tag of each name
+  α equal to `(just α , seals α [] [α] (desc (reflᵖ A) env envR))`:
+  the name is its own right partner, and its payloads are read by the
+  descriptor of the binding's reflexive precision, whose environment
+  gives the older names their own entries (recursion on the store).
+  `FundI` (`proof/LR/Semantic.agda`:63) would then hold for
+  `Δ := m` (all store names are the term's type variables), `ηL = ηR =
+  id`, with `tagP` by construction and `rsealP` from the right seal list
+  `[α]`.  Pre-existing names are thus treated exactly as the names
+  `Λ⊑Λ` creates (`proof/LR/CompatLam.agda`), except that their entries
+  are built from the store instead of from a clause's descriptor.
+
+### 13.2 Graduality: precision rules, or semantic reflexivity
+
+`proof/LR/CastPrecision.agda` has no rule for `↑`, `↓`, `blame` or a
+non-eager cast.  A precision judgment for runtime terms is not needed:
+reflexivity only needs `⊨`, which can be proved by induction on runtime
+*typing* (as `proof/Param/Fundamental.agda` does), reusing the
+compatibility lemmas rule by rule and adding three:
+
+* `blame`: the left blames; allowed by both directions (in `≻` the right
+  blames too, which `≻` allows when the left blames).  New, small.
+* `M ↑ c`, `M ↓ c` at a paired name, both sides converting at the same
+  name: the conversion lemma in mode pair
+  (`proof/LR/ConvLemma.agda`, `revC`/`conC`) does the reveal at a name
+  whose entry is in the world; it is stated for the `Λ` instances
+  (`proof/LR/ConvLambda.agda`) and needs restating for a conversion in
+  the term.  New, medium.
+* casts: `compat-⟨⟩` (`proof/LR/CompatCast.agda`:336) and the cast lemma
+  (`proof/LR/CastLemma.agda`:726, `Eager c → Eager c′`) need eager
+  casts.  Reachable runtime casts are eager (`β-∀` and `β-inst` keep
+  eagerness, `eager-close`; `β-⇒`, `ground`, `expand` split eager casts
+  into eager ones); a typed term with a non-eager cast is not reachable
+  from a compiled program.  Restricting the theorem to eager casts is
+  the cheap option.
+
+### 13.3 Source-shaped assumptions, file:line
+
+| place | assumption | tag |
+|---|---|---|
+| `proof/LR/Semantic.agda`:99–101 | `liftsᵗ`: every type variable bound to nothing | needs a new argument (typing in `Σ`) |
+| `proof/LR/Semantic.agda`:115 | `typedR` in `⟨ Δ′ , liftsᵗ Δ′ , … ⟩` | generalizes mechanically, given 13.1 |
+| `proof/LR/Semantic.agda`:63 (`FundI`) | type variables are store variables with entries | generalizes mechanically (13.1) |
+| `proof/LR/CompatBase.agda`:237–242 (`lifts-empty`, `lifts-ren`) | renaming out of `liftsᵗ` is a store renaming | needs a new argument (`StoreRen` of the bindings) |
+| `proof/LR/CompatBase.agda`:254–262 (`closeTyped`) | via `lifts-ren` | generalizes mechanically after the above |
+| `proof/LR/CompatLam.agda`:106, `proof/LR/CompatLamOnly.agda`:547 | `store-lift (liftsᵗ Δ′)` under `Λ` | generalizes mechanically (`store-lift Σ`) |
+| `proof/LR/Guarantee.agda`:118–148 (`w₀`, `fund₀`, `closedℰ`) | empty initial world | generalizes mechanically (start from the world of 13.1) |
+| `proof/LR/CastPrecision.agda` (whole) | no `↑`, `↓`, `blame`; eager casts | needs a new argument (13.2; semantic route) |
+| `proof/LR/Elaboration.agda`:135, 178 | compiled terms | unaffected (source programs) |
+| `proof/LR/Relation.agda`:165, 501, 666; `Monotone.agda`:231–263, 833–837; `IdentityCast.agda`:363–385, 704–711; `ConvClose.agda`:182–193, 446; `ConvLemma.agda`:1199–1242; `ConvRight.agda`:668–686 | `closedI`: the closed interpretation of `★`'s payloads, not a store assumption | unaffected |
+| `proof/LR/DropId.agda`:107–167 | examples at `w₀` | unaffected |
+| `proof/Param/Fundamental.agda`:43–66 | statement over `liftsᵗ Δ`; `⊢reveal`/`⊢conceal` via `sealFree↑`/`↓` | needs a new argument (seal/unseal cases) |
+| `proof/Param/CompatConv.agda`:43–60 (`lifts∌`, `sealFree↑`, `sealFree↓`) | no name bound, so conversions are seal-free | needs a new argument: a seal or unseal at a bound name |
+| `proof/Param/CompatConv.agda`:62, 73 (`compat-↑`, `compat-↓`) | `c : Conv↑ Δ A A` (identity conversions) | needs a new argument (compat at `seal α A`, `unseal α A` with the pair's `PairRel`; the kit of `proof/Param/RevealKit.agda` reads it) |
+| `proof/Param/Compat.agda`:122–150 (`Paired`, `Sem`) | names paired with *some* relation | needs a new argument: record that bound names carry `PairRel` of their binding |
+| `proof/Param/Closure.agda`:72–80, 181–187, 328–355; `ClosureR.agda`:180–189 | `SF↑-eq`: identity wrappers are seal-free | unaffected (identity wrappers only) |
+| `proof/Param/CompatTyAbs.agda` (`compat-Λ`) | `store-lift` body | generalizes mechanically |
+| `proof/Param/FreeKit.agda`:311, `FreeTheorems.agda`:98–322 | `∅ʷ` for closed programs | unaffected (consumers) |
+
+### 13.4 Size, as counts
+
+* Parametricity: 1 new world builder (`natW`, with its `Paired` and
+  Kripke facts: about 4 lemmas); `Sem` restated with the bound names'
+  relations (1 definition, and every compatibility lemma's statement
+  re-read: 12 lemmas, mostly unchanged proofs); 2 new compatibility
+  lemmas (seal, unseal); the fundamental theorem's two conversion cases
+  rewritten.  About 7 new lemmas, about 14 touched.
+* Graduality: 1 new world builder with entries from the store (about 5
+  lemmas: tags, `FundI` fields, `GoodI`, typing of the store); a
+  semantic fundamental theorem over runtime typing (1 new theorem, by
+  induction on typing, 13 cases, 10 of them existing compatibility
+  lemmas re-indexed from precision to typing); 3 new compatibility
+  lemmas (`blame`, reveal, conceal); `lifts-ren`/`closeTyped`
+  generalized (2).  About 10 new lemmas, about 15 touched.
+* No change to `proof/LR/Relation.agda`, `proof/LR/World.agda`,
+  `ParamRelation.agda` or `ParamWorld.agda` is expected.
+
+### 13.5 Risks
+
+* **Graduality reveal at a pre-existing name.**  The conversion lemma's
+  hypotheses (`ConvI`, `SealI`) were shaped by the `Λ` instances, where
+  the name is new and the reveal is the first thing that happens.  At a
+  runtime conversion the name is old, its entry is already in the
+  world, and other names created later may occur in the conversion's
+  type.  Freshness hypotheses (`NewRC`, the `nb′` of `ConvI-newP`) may
+  not hold as stated.  Unclear.
+* **Stage accounting for a runtime reveal in `≻`.**  A left
+  `conceal-reveal` is not counted in `≻`; paired names unseal on both
+  sides, so the right pays (R1).  Expected fine; to check against the R1
+  table of `notes/logrel-dgg.md`.
+* **Non-eager casts.**  If the theorem must cover every typed term (not
+  only reachable ones), the cast lemma needs non-eager casts, which it
+  was never designed for.  Unclear; avoidable by restricting to eager
+  casts.
+* **Identity wrappers in graduality.**  Runtime terms carry the
+  reflexive casts of `β-∀` and the seal-free conversions of reveals
+  (Sections 1 and 9 of `notes/parametricity.md`); graduality handles them
+  by `proof/LR/IdentityCast.agda` and the closure oracle
+  (`ConvClose`), so they are expected to be fine, but only on
+  relations `proof/LR/` itself built.

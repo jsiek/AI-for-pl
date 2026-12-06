@@ -6,15 +6,22 @@ module proof.Compose.FactorDyn (res : Resizing) where
 
 -- File Charter:
 --   * The composite with the middle copied from the left, when some
---     environment variables are less precise in the middle: a constant
---     of base type ι on the left at `ι ⊑ ★` (notes/merged-relation.md,
---     Section 14).
+--     environment variables are less precise in the middle
+--     (notes/merged-relation.md, Section 14).
 --   * A context is a list of kinds (`Kind`): `same A` (the entry
---     `A ⊑ A`, a typed Plain value copied as in `proof.Compose.Factor`) or
+--     `A ⊑ A`, a typed Plain value copied as in `proof.Compose.Factor`),
 --     `dyn ι` (the entry `ι ⊑ ★`, a constant κ on the left, its
---     injection `κ ⟨ ι ! ⟩` in the middle).  The upcast needs no cast
---     lemma: the relation at `ι ⊑ ★` is the injection itself
---     (`baseInj`).
+--     injection `κ ⟨ ι ! ⟩` in the middle; the relation at `ι ⊑ ★` is
+--     the injection itself), or `up r c` (the entry `A ⊑ A′` at r, a
+--     typed Plain value on the left, the middle's copy upcast by an
+--     eager cast c : A ∼ A′ that is a value cast after any renaming).
+--   * `up`, by example: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ` with
+--     c = `gen (X! ↦ ？X) ↦ id ℕ`, the middle holding `V ⟨ c ⟩`.  The
+--     copy is related to the left value by the general right cast alone
+--     (`proof.LR.CompatCastR`, `castAtR`) from `reflᵖ A`, then read as a
+--     value relation (`valInv∀`).  An upcast whose head is `inst`
+--     (`x : (∀X. X⇒X) ⊑ ★⇒★`) is not a value cast: `V ⟨ inst … ⟩`
+--     allocates before it is a value, so it is not an `up` entry.
 --   * `forward₃`, `backward₃`: as `forward₂`, `backward₂` over such
 --     contexts.
 
@@ -29,7 +36,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym;
 open import Types
 open import Primitives using (Const; constTy)
 open import Consistency using (_↪ᵗ_; _⊢_∼_; id; _!; idᶜ;
-  ∼★-ι-instance)
+  ∼★-ι-instance; Env∼; renameᵐᶜ; flipᵐ; _↦_)
+open import proof.LR.EagerCast using (Eager)
+open import proof.LR.CompatCastR using (castAtR)
 open import CastTerms using (Term; Subst; Value; blame; `_; $; _⟨_⟩;
   ⟨_,_,_⟩; _⊢_⦂_; ⊢$; ⊢⟨⟩; _《_》; Inert)
 open import Reduction using (StoreChanges; _—↠[_]_)
@@ -61,10 +70,13 @@ open Inert
 data Kind (Δ : TyCtx) : Set where
   same : Ty Δ → Kind Δ
   dyn : Base → Kind Δ
+  up : ∀ {A A′} {μ : Env∼ Δ} → diag Δ ⊢ A ⊑ A′ → (c : μ ⊢ A ∼ A′)
+    → Eager c → (∀ {Θ} (η : Δ ↪ᵗ Θ) → Inert (renameᵐᶜ η c)) → Kind Δ
 
 entryOf : ∀ {Δ} → Kind Δ → PrecEntry (diag Δ)
 entryOf (same A) = ⟪ A , A , reflᵖ A ⟫
 entryOf (dyn ι) = ⟪ ‵ ι , ★ , ι⊑★ ⟫
+entryOf (up {A} {A′} r c ec ic) = ⟪ A , A′ , r ⟫
 
 mixCtx : ∀ {Δ} → List (Kind Δ) → PrecCtx (diag Δ)
 mixCtx = map entryOf
@@ -85,6 +97,7 @@ Good : ∀ {Δ} → Kind Δ → Term Δ → Set
 Good {Δ} (same A) V =
   Value V × Plain V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ A)
 Good (dyn ι) V = Σ[ κ ∈ Const ] (V ≡ $ κ × constTy {0} κ ≡ ‵ ι)
+Good (up {A} r c ec ic) V = Good (same A) V
 
 LeftEnvK : ∀ {Δ} → List (Kind Δ) → (ℕ → Term Δ) → Set
 LeftEnvK ks V = ∀ {x K} → ks ∋ₖ x ⦂ K → Good K (V x)
@@ -97,6 +110,7 @@ injι ι = (id (‵ ι)) !
 copyOne : ∀ {Δ Θ} → Kind Δ → (Δ ↪ᵗ Θ) → Term Δ → Term Θ
 copyOne (same A) η V = close η `_ V
 copyOne (dyn ι) η V = close η `_ V ⟨ injι ι ⟩
+copyOne (up r c ec ic) η V = close η `_ (V ⟨ c ⟩)
 
 copy : ∀ {Δ Θ} → List (Kind Δ) → (Δ ↪ᵗ Θ) → (ℕ → Term Δ) → Subst Θ
 copy [] η V x = ` x
@@ -107,6 +121,13 @@ copy-∋ : ∀ {Δ Θ} {ks : List (Kind Δ)} {η : Δ ↪ᵗ Θ} {V x K}
   → ks ∋ₖ x ⦂ K → copy ks η V x ≡ copyOne K η (V x)
 copy-∋ Zₖ = refl
 copy-∋ (Sₖ x∈) = copy-∋ x∈
+
+-- an upcast with a function head is a value cast after any renaming
+-- (e.g. `gen (X! ↦ ？X) ↦ id ℕ`, from `(∀X. X⇒X)⇒ℕ` to `(★⇒★)⇒ℕ`)
+funInert : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′}
+    (c : flipᵐ μ ⊢ A′ ∼ A) (d : μ ⊢ B ∼ B′)
+  → ∀ {Θ} (η : Δ ↪ᵗ Θ) → Inert (renameᵐᶜ η (c ↦ d))
+funInert c d η = fun
 
 ------------------------------------------------------------------------
 -- Graduality relates the left environment to its copy
@@ -151,6 +172,26 @@ module _ {Δ} {ks : List (Kind Δ)} {V : ℕ → Term Δ} (env : LeftEnvK ks V)
       base ≺ n′ = refl , refl
       base ≻ zero = tt
       base ≻ (suc n′) = refl , refl
+    at (up r c ec ic) refl (s , pl , t) =
+      vc ηL , vM ,
+      closeTyped d n {γ = []} {σL = `_} {σR = `_} (⊢⟨⟩ t c) fi (λ ()) ,
+      valInv∀ r w (goodF fi) d (vc ηL) vM
+        (λ m → castAtR d m c ec (reflᵖ _) r fi (vc ηL) (vc ηM) (refl𝒱 m)
+          (closeTyped d m {γ = []} {σL = `_} {σR = `_} t fi (λ ())))
+        n
+      where
+      vc : ∀ {Θ} (η : Δ ↪ᵗ Θ) → Value (close η `_ (V x))
+      vc η = subst-preserves-Value `_
+        (renameᵗᵐ-preserves-Value η s)
+
+      vM : Value (copyOne (up r c ec ic) ηM (V x))
+      vM = vc ηM 《 ic ηM 》
+
+      -- the left value related to its copy before the cast
+      refl𝒱 : ∀ m → proof.LR.Relation.𝒱 d m (reflᵖ _) w δ
+        (close ηL `_ (V x)) (close ηM `_ (V x))
+      refl𝒱 = valInv∀ (reflᵖ _) w (goodF fi) d (vc ηL) (vc ηM)
+        (λ m → run (refl⊨ pl t) d m w ηL ηM δ fi `_ `_ (λ ()))
 
 ------------------------------------------------------------------------
 -- The composite over mixed contexts

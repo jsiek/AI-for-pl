@@ -1,3 +1,5 @@
+{-# OPTIONS --prop #-}
+
 module All where
 
 -- File Charter:
@@ -8,6 +10,7 @@ module All where
 --     no `proof/` module is listed here.
 --   * The top level is the audit surface: the definitions the theorem
 --     statements depend on, and the statements themselves.
+--   * `--prop`: the parametricity modules use it, and it is infective.
 ------------------------------------------------------------------------
 -- Baseline metatheory
 ------------------------------------------------------------------------
@@ -19,12 +22,21 @@ import ImprecisionProperties
 import ImprecisionComposition
 import ImprecisionConsistency
 import ConsistencyProperties
+import CompileTyping
 
 ------------------------------------------------------------------------
 -- The dynamic gradual guarantee (notes/logrel-dgg.md)
 ------------------------------------------------------------------------
 
 import GradualGuarantee
+
+------------------------------------------------------------------------
+-- Relational parametricity (notes/parametricity.md); --prop is
+-- infective, hence the option above
+------------------------------------------------------------------------
+
+import Parametricity
+import FreeTheorems
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)
@@ -35,3 +47,4 @@ import GradualTypeCheckExamples
 import ConsistencyExamples
 import SourceConsistencyExamples
 import GradualGuaranteeExamples
+import ParametricityExamples

@@ -14,9 +14,10 @@ module proof.Compose.Factor (res : Resizing) where
 --     so the only premise left is parametricity's, between the copy and
 --     the right environment σN: the left and right environments are
 --     related directly (`forward₂`, `backward₂`).
---   * Environments: each variable's value is a typed λ, Λ or constant
---     with a Plain body (`LeftEnv`), the type variables paired with
---     themselves (`diag`) and the term context reflexive (`reflCtx`).
+--   * Environments: each variable's value is a typed value with a
+--     Plain body (`LeftEnv`; any value, inert casts included,
+--     Section 18), the type variables paired with themselves (`diag`)
+--     and the term context reflexive (`reflCtx`).
 
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ)
@@ -47,7 +48,6 @@ open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Diag res using (Syn; value)
 open import proof.Compose.Refl using (diag; reflᵖ; reflCtx; Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
@@ -66,10 +66,10 @@ refl∋⁻ {Γ = A ∷ Γ} (Sᵖ x∈) with refl∋⁻ x∈
 -- The left environment and its copy
 ------------------------------------------------------------------------
 
--- each variable's value: a typed λ, Λ or constant, with a Plain body
+-- each variable's value: a typed value with a Plain body
 LeftEnv : ∀ {Δ} → TermCtx Δ → (ℕ → Term Δ) → Set
 LeftEnv {Δ} Γ V = ∀ {x B} → Γ TC.∋ x ⦂ B
-  → Syn (V x) × Plain (V x) × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V x ⦂ B)
+  → Value (V x) × Plain (V x) × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V x ⦂ B)
 
 module _ {Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ} (env : LeftEnv Γ V)
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
@@ -89,7 +89,7 @@ module _ {Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ} (env : LeftEnv Γ V)
     where
     vc : ∀ {Θ} (η : Δ ↪ᵗ Θ) → Value (close η `_ (V x))
     vc η = subst-preserves-Value `_
-      (renameᵗᵐ-preserves-Value η (value s t))
+      (renameᵗᵐ-preserves-Value η s)
 
 ------------------------------------------------------------------------
 -- The composite with the middle copied from the left

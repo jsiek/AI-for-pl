@@ -10,7 +10,7 @@ module proof.Compose.FactorDyn (res : Resizing) where
 --     of base type ι on the left at `ι ⊑ ★` (notes/merged-relation.md,
 --     Section 14).
 --   * A context is a list of kinds (`Kind`): `same A` (the entry
---     `A ⊑ A`, a syntactic value copied as in `proof.Compose.Factor`) or
+--     `A ⊑ A`, a typed Plain value copied as in `proof.Compose.Factor`) or
 --     `dyn ι` (the entry `ι ⊑ ★`, a constant κ on the left, its
 --     injection `κ ⟨ ι ! ⟩` in the middle).  The upcast needs no cast
 --     lemma: the relation at `ι ⊑ ★` is the injection itself
@@ -49,7 +49,6 @@ open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Diag res using (Syn; value)
 open import proof.Compose.Refl using (diag; reflᵖ; Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
@@ -84,7 +83,7 @@ mix∋⁻ {ks = K ∷ ks} (Sᵖ x∈) with mix∋⁻ x∈
 -- what the left holds at a variable of each kind
 Good : ∀ {Δ} → Kind Δ → Term Δ → Set
 Good {Δ} (same A) V =
-  Syn V × Plain V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ A)
+  Value V × Plain V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ A)
 Good (dyn ι) V = Σ[ κ ∈ Const ] (V ≡ $ κ × constTy {0} κ ≡ ‵ ι)
 
 LeftEnvK : ∀ {Δ} → List (Kind Δ) → (ℕ → Term Δ) → Set
@@ -134,7 +133,7 @@ module _ {Δ} {ks : List (Kind Δ)} {V : ℕ → Term Δ} (env : LeftEnvK ks V)
       where
       vc : ∀ {Θ} (η : Δ ↪ᵗ Θ) → Value (close η `_ (V x))
       vc η = subst-preserves-Value `_
-        (renameᵗᵐ-preserves-Value η (value s t))
+        (renameᵗᵐ-preserves-Value η s)
     at (dyn ι) refl (κ , eqV , eqT) rewrite eqV =
       $ κ , ($ κ 《 inj 》) ,
       typedᴿ ★ refl

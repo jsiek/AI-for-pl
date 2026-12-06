@@ -51,7 +51,7 @@ import proof.Compose.Diag
 import proof.Compose.Refl
 import proof.Compose.Factor
 import proof.Compose.FactorDyn
--- parametricity over runtime stores (proof.Param.FundamentalRT and its
+-- parametricity over runtime stores (proof.Param.Fundamental and its
 -- examples; notes/merged-relation.md, Section 17), likewise
 import proof.Param.RuntimeExamples
 

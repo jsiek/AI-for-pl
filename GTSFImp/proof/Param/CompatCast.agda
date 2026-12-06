@@ -5,9 +5,9 @@ open import Resizing using (Resizing)
 module proof.Param.CompatCast (res : Resizing) where
 
 -- File Charter:
---   * The compatibility lemma for casts (notes/parametricity.md,
---     Section 8): `compat-⟨⟩ : Sem Γ M A → (c : μ ⊢ A ∼ B)
---     → Sem Γ (M ⟨ c ⟩) B`, for a cast at any mode environment.
+--   * The cast lemma's hypotheses at a term's closing
+--     (notes/parametricity.md, Section 8), for `compatΣ-⟨⟩`
+--     (`proof.Param.CompatRT`) and the value form of the cast case.
 --   * The closing renames the cast's type variables to name pairs; as a
 --     closing environment that is the renaming (`subst-ren`).  Every
 --     variable is a name pair paired in the world (`Paired`), so the
@@ -76,11 +76,3 @@ readsᴺ {Δ = Δ} {m = m} {n = n} {μ = μ} {w = w} {ηL} {ηR} pr = record
     ★∼Xᵍ (trans (renameEnv∼-preserves η μ X) e) , ？-≅ hrefl
   fl η X e from★-cross =
     ★∼Xᶜ (trans (renameEnv∼-preserves η μ X) e) , ？-≅ hrefl
-
-compat-⟨⟩ : ∀ {Γ : TermCtx Δ} {M A B} {μ : Env∼ Δ} → Sem Γ M A
-  → (c : μ ⊢ A ∼ B) → Sem Γ (M ⟨ c ⟩) B
-compat-⟨⟩ {μ = μ} sM c k w ηL ηR γ γ′ pr g =
-  ℰ-bind k (cast _) (cast _) (sM k w ηL ηR γ γ′ pr g)
-    (Cont-≅ (≅-sym (subst-ren (toRenameᵗ ηL) (renameEnv∼-preserves ηL μ) c))
-      (≅-sym (subst-ren (toRenameᵗ ηR) (renameEnv∼-preserves ηR μ) c))
-      (castCont c (cast-lemma c) k (readsᴺ pr)))

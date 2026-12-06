@@ -5,10 +5,10 @@ open import Resizing using (Resizing)
 module proof.Param.CompatTyApp (res : Resizing) where
 
 -- File Charter:
---   * The compatibility lemma for type application
---     (notes/parametricity.md, Section 6):
---     `compat-• : Sem Γ L (`∀ C) → Sem Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)`.
---   * By the bind lemma at the frame `tyApp`; the value's `∀` clause is
+--   * Type application (notes/parametricity.md, Section 6): the
+--     continuation at the frame `tyApp` (`Cont-•`), used by
+--     `compatΣ-•` (`proof.Param.CompatRT`).
+--   * The value's `∀` clause is
 --     used in its own world at the types of A and the relation
 --     `RA ρ A` (𝒱⟦A⟧ρ), then compositionality (`ℰ-comp`) reads the body
 --     at C [ A ].
@@ -152,8 +152,3 @@ Cont-• (suc k) w ηL ηR C A =
   eqCR e = trans (sym (exts-wkR′ (leL e) (leR e) ρ C))
     (trans (cong (renameᵗ (extᵗ (wkFin (leR e)))) (extsᴺR ηL ηR C))
       (keepExt (leR e) _))
-
-compat-• : ∀ {Γ : TermCtx Δ} {L C A} → Sem Γ L (`∀ C)
-  → Sem Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)
-compat-• {C = C} {A} sL k w ηL ηR γ γ′ pr g =
-  ℰ-bind k _ _ (sL k w ηL ηR γ γ′ pr g) (Cont-• k w ηL ηR C A)

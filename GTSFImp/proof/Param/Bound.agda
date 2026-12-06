@@ -17,7 +17,7 @@ module proof.Param.Bound (res : Resizing) where
 --     itself, a bound name with `PairRel` of its binding read by `RA`
 --     (`natW-bound`, `natW-paired`).
 
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe as Maybe
@@ -42,7 +42,6 @@ open import proof.Param.Compat res using (nameE; ρᴺ; ρᴺ-↑; Paired)
 open import proof.Param.Comp res using (RA; RA-kripke; fromClose)
 open import proof.Param.Ren res using (mkPt; 𝒱-ren)
 open import proof.Param.CompatTyAbs res using (ρᴺ-keep)
-open import proof.Param.CompatConv res using (lifts∌)
 open import proof.Param.RevealSyntax res using (subst-wkL; subst-wkR)
 open import proof.Param.DiagWorld res using (diagW; diagPairs;
   diag-paired; diag-in)
@@ -206,6 +205,10 @@ Bound-lift e {ηL} {ηR} bd (S-lift∋ {X = Y} x refl) =
     (sym (ρᴺ-keep ηL ηR))
 
 -- a store of lifts binds nothing
+lifts∌ : ∀ Θ {X R} → liftsᵗ Θ ∋ X ⦂ R → ⊥
+lifts∌ zero ()
+lifts∌ (suc Θ) (S-lift∋ x eq) = lifts∌ Θ x
+
 Bound-lifts : ∀ {w : World k m n} {ηL : Δ ↪ᵗ m} {ηR : Δ ↪ᵗ n}
   → Bound w ηL ηR (liftsᵗ Δ)
 Bound-lifts {Δ = Δ} x = ⊥-elim (lifts∌ Δ x)

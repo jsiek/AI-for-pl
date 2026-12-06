@@ -7,7 +7,7 @@ module proof.Param.RuntimeExamples (res : Resizing) where
 -- File Charter:
 --   * The runtime terms of notes/merged-relation.md, Sections 13 and 15,
 --     related to themselves in the natural world of their store
---     (`proof.Param.FundamentalRT`, `proof.Param.ConvRT`).
+--     (`proof.Param.Fundamental`, `proof.Param.ConvRT`).
 --   * Store `β := 𝔹` (older), `α := ℕ` (newer).  The first term reads
 --     α behind an identity at β; the second seals at α and unseals at
 --     β, the mixed-name conversion outside the old conversion lemma
@@ -28,7 +28,7 @@ open import ParamWorld
 open import ParamRelation res
 open import proof.Param.Bound res using (natW; natW-bound; ρΘ)
 open import proof.Param.ConvRT res using (convRT↑)
-open import proof.Param.FundamentalRT res using (closedΣ)
+open import proof.Param.Fundamental res using (closedΣ)
 
 -- β := 𝔹, then α := ℕ
 Σ₂ : TyStore 2

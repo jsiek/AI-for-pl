@@ -9,7 +9,10 @@ the parametricity relation of `ParamRelation.agda` (#247,
 two existing relations is proved for closed programs
 (`ParametricGraduality.agda`).  Sections 1–6 record the earlier stop
 and the check of repair (B).  Section 17: the parametricity relation's
-fundamental theorem over runtime stores (repair (R2)) is proved.
+fundamental theorem over runtime stores (repair (R2)) is proved, and
+the old source-shaped theorem is its corollary.  Section 18: values are
+related in the given world (`fundamental𝒱`), so the composite takes
+any typed value in the environment, not only λ, Λ and constants.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1270,23 +1273,37 @@ which is the point of (R2).
 
 ### 17.3 The fundamental theorem
 
-`SemΣ Σ Γ M A` (`proof/Param/CompatRT.agda`:76) is `Sem` with
-`Bound w ηL ηR Σ` added.  Its compatibility lemmas are those of
-`Compat`, `CompatTyAbs`, `CompatTyApp`, `CompatCast` with `Bound`
-carried along, and `compatΣ-↑`/`compatΣ-↓` (114, 120) by `contConv`.
+`SemΣ Σ Γ M A` (`proof/Param/CompatRT.agda`:79) is `Sem` with
+`Bound w ηL ηR Σ` added.  Its compatibility lemmas carry `Bound` along,
+and `compatΣ-↑`/`compatΣ-↓` are `contConv`.
 
 ```text
 fundamentalΣ : ⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A → SemΣ Σ Γ M A
-                                     (proof/Param/FundamentalRT.agda:44)
-closedΣ : ⟨ Δ , Σ , [] ⟩ ⊢ M ⦂ A → ∀ k → ℰ k (natW Σ k) ρΘ A M M   (63)
+                                     (proof/Param/Fundamental.agda:68)
+closedΣ : ⟨ Δ , Σ , [] ⟩ ⊢ M ⦂ A → ∀ k → ℰ k (natW Σ k) ρΘ A M M  (145)
 ```
 
-The existing `fundamental` (store of lifts) is the instance
-`Σ = liftsᵗ Δ` with `Bound-lifts`; it is left as it is (statements
-unchanged), so the simply typed compatibility proofs now exist twice
-(Section 17.4, cleanup).
+**Cleanup (done).**  The source-shaped theorem is now a corollary:
 
-### 17.4 What remains (not started in Agda)
+```text
+fundamental : ⟨ Δ , liftsᵗ Δ , Γ ⟩ ⊢ M ⦂ A → Sem Γ M A        (131)
+fundamental d k w ηL ηR γ γ′ pr g =
+  fundamentalΣ d k w ηL ηR γ γ′ pr Bound-lifts g
+```
+
+and `closed` (136) is unchanged.  The old simply typed compatibility
+lemmas (`compat-var`, `compat-$`, `compat-blame`, `𝒱-ƛ`, `compat-ƛ`,
+`compat-·`, `compat-⊕` and their continuations in `Compat`; `𝒱-Λ`,
+`compat-Λ` in `CompatTyAbs`; `compat-•`; `compat-⟨⟩`; the whole of
+`CompatConv`: `sealFree↑`/`↓`, `compat-↑`/`↓`) are deleted;
+`FundamentalRT.agda` is merged into `Fundamental.agda`.  What stayed in
+those files are the store-independent helpers (`Sem`, `𝒢`, `Paired`,
+`𝒱-const`, `extend𝒢`, `Cont-app₂`, `Cont-prim₂`, `ρᴺ-keep`, `annBody`,
+`Cont-•`, `readsᴺ`); `lifts∌` moved to `proof/Param/Bound.agda`.  Every
+public statement (`Parametricity.agda`, `FreeTheorems.agda`) and every
+free-theorem example checks unchanged; net −320 lines.
+
+### 17.4 What remains
 
 * **Milestone B, graduality over runtime stores.**  Per Section 16.2:
   a runtime world for `proof/LR/` whose tags come from the world's
@@ -1298,28 +1315,66 @@ unchanged), so the simply typed compatibility proofs now exist twice
   runtime typing (1 theorem, 11 typing cases, of which `blame`,
   `↑`, `↓` are new and the cast case needs eager casts); `lifts-ren`
   and `closeTyped` generalized (2).
-* **Milestone C, lifting the syntactic-values restriction.**  The
-  parametricity half (`forward₁`/`backward₁` of
-  `proof/Compose/Diag.agda`, whose `refl𝒱`, line 106, covers λ, Λ and
-  constants) now has `fundamentalΣ`, but `Diag`'s `𝒢` needs `𝒱` in the
-  given world, and `fundamentalΣ` gives `ℰ`.  For a value whose closing
-  is a value, `ℰ`'s value clause gives `𝒱` only at some extension of
-  the world with the same stores (it may add pairs), so a value-level
-  form is needed: for λ, Λ, constants, conversions (`fun↑𝒱`, `all↑𝒱`,
-  `seal𝒱`, … in `ConvRT`, all at `𝒱`) it exists; for inert casts
-  (`V ⟨ c ↦ d ⟩`, `∀ᶜ`, `gen`, `G!`) the cast lemma is stated at `ℰ`
-  only.  Example: `x ↦ (λy. y) ⟨ id ℕ ↦ ℕ! ⟩` in the middle
-  environment.  Missing: a value-level cast lemma for inert casts
-  (about 4 lemmas, from `CastFun`, `CastAll`, `CastGen`, `CastInj`).
-  The graduality half (`Factor`, `FactorDyn`: σM copied from σL by
-  `refl⊨`, Plain terms only) needs Milestone B.
+* **Milestone C, lifting the syntactic-values restriction.**  Done:
+  Section 18.
 * **Milestone D, the right-only rows.**  `rowInstR` (template
   `proof/LR/Case6.agda`, 938 lines, plus `Replay.agda` obligations)
   and `rowGenPairR` (template `Case7.agda`, 1764 lines), then
   `forward₃`/`backward₃` extended to entries at `⇒` and `∀` types.
-* **Cleanup.**  `fundamental` (`proof/Param/Fundamental.agda`) is the
-  instance `Σ = liftsᵗ Δ` of `fundamentalΣ` with `Bound-lifts`; the old
-  simply typed compatibility proofs (`Compat`, `CompatTyAbs`,
-  `CompatTyApp`, `CompatCast`, `CompatConv`, about 300 lines) could
-  then be deleted, keeping their helpers.  Not done: it removes
-  existing lemma statements.
+* **Cleanup.**  Done (Section 17.3).
+
+## 18. Values related in the given world (Milestone C, proved)
+
+**Example.**  A middle environment whose value is an inert cast:
+
+```text
+middle  x : ℕ ⇒ ★ ⊢ x 3 : ★        σM = {x ↦ (λy. y) ⟨ id ℕ ↦ ℕ! ⟩}
+```
+
+Before, `refl𝒢` (`proof/Compose/Diag.agda`) related only a λ, a Λ or a
+constant to itself, so this σM was outside `forward₁`/`backward₁`.
+Now `(λy. y) ⟨ id ℕ ↦ ℕ! ⟩` is related to itself at `ℕ ⇒ ★` *in the
+given world*: applied to related `(n, n)`, both sides take `β-⇒`, run
+`(λy. y) (n ⟨id ℕ⟩)`, and inject the result at `ℕ`, which `𝒱` at `★`
+relates.  The point is "in the given world": the cast lemma
+(`proof/Param/CastLemma.agda`) concludes `ℰ`, whose value clause only
+gives `𝒱` in some future world (it may add pairs), and `𝒱` is not
+anti-monotone; `𝒢` asks for `𝒱` in the world itself.
+
+**Statements.**
+
+* `castV𝒱` (`proof/Param/CastValue.agda`:59): if c is inert and V, V′
+  are values related at A in w, then `V ⟨ c ⟩` and `V′ ⟨ c ⟩` (closed by
+  sL, sR, under the cast lemma's `Reads`) are related at B in w.  By
+  cases on `Inert c`: `fun` is `fun𝒱`, `all` is `all𝒱`, `genᵥ` is
+  `gen𝒱` (the closed source type is not `★`, as in `caseGen`), an
+  injection at a name is `nameTo𝒱` (`injVar𝒱`, 48), at `ι`, `★⇒★`,
+  `∀★` it is `tag𝒱ι`, `tag𝒱⇒`, `tag𝒱∀`.  All of them existed inside the
+  cast lemma's cases; no new proof obligation.
+* `fundamental𝒱` (`proof/Param/Fundamental.agda`:93): for a value V
+  typed in `⟨ Δ , Σ , Γ ⟩` (any runtime store Σ), the closings by
+  related environments in a world with `Paired` and `Bound` are related
+  by `𝒱` in that world.  By induction on `Value V`: λ (`𝒱Σ-ƛ`), Λ
+  (`𝒱Σ-Λ`), constants (`𝒱-const`), inert casts (`castV𝒱`, with
+  `readsᴺ`), conversion values `↑ (c ↦↑ d)`, `↑ ∀↑`, `↓ seal`,
+  `↓ (c ↦↓ d)`, `↓ ∀↓` (`fun↑𝒱`, `all↑𝒱`, `seal𝒱`, `fun↓𝒱`, `all↓𝒱`
+  of `proof/Param/ConvRT.agda`).
+* `ValEnv` (`proof/Compose/Diag.agda`:102) replaces `Syn`/`SynEnv`:
+  each environment value is the closing of *any* typed value in a
+  source-shaped context.  `refl𝒢` (109) is `fundamental𝒱` with
+  `Bound-lifts`; `forward₁`/`backward₁` (132, 146) take `ValEnv`.
+* `LeftEnv` (`proof/Compose/Factor.agda`:70) and `Good`
+  (`proof/Compose/FactorDyn.agda`:84) ask `Value` instead of `Syn`: any
+  `Plain` value (so an eager inert cast such as
+  `(λy. y) ⟨ id ℕ ↦ ℕ! ⟩` too), since graduality's `refl⊨` takes any
+  `Plain` term.
+
+**What is still restricted.**  The graduality half: σL's values must
+be `Plain` (no conversion, no `blame`, eager casts) and typed in a
+source-shaped context (`liftsᵗ Δ`), because `refl⊨` goes through cast
+precision, which has no rules for conversions.  Example outside:
+`(λz. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)` in the store `α := ℕ`.  That is
+Milestone B.  The parametricity half no longer restricts the values:
+`fundamental𝒱` covers every typed value in every runtime store, and
+`Diag` uses it at stores of lifts only because the graduality side
+fixes the middle's store that way.

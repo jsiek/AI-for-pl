@@ -17,6 +17,11 @@ module proof.Compose.Diag (res : Resizing) where
 --     variables are what remains: their values must be related by the
 --     parametricity relation, which is the parametricity theorem's own
 --     premise (Section 9 of the note).
+--   * An environment of typed values (`ValEnv`; any value, inert casts
+--     and conversion values included, Section 18) is related to itself
+--     (`refl𝒢`, by `fundamental𝒱`), so every graduality instance whose
+--     middle environment is one composes with the diagonal instance
+--     (`forward₁`, `backward₁`).
 
 open import Data.List using ([])
 open import Data.Nat using (ℕ)
@@ -26,11 +31,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ)
-open import CastTerms using (Term; Subst; Value; blame; ƛ_; Λ_; $; `_;
-  ⟨_,_,_⟩; _⊢_⦂_; ⊢ƛ; ⊢Λ; ⊢$)
+open import CastTerms using (Term; Subst; Value; blame; `_; ⟨_,_,_⟩;
+  _⊢_⦂_)
 open import TermCtx using (TermCtx; _∋_⦂_)
-open import proof.TermInTermSubst using (subst-preserves-Value)
-open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import proof.LR.Precision using (Corr; _⊢_⊑_)
 open import proof.LR.CastPrecision using (PrecCtx; _∣_⊢_⊑_⦂_⊑_∶_)
@@ -41,11 +44,10 @@ import proof.LR.Semantic as LS
 open import Resizing hiding (Resizing)
 open import ParamWorld using (Rel)
 import ParamWorld as PW
-open import proof.Param.Compat res using (Paired; paired; ρᴺ; 𝒱-ƛ;
-  𝒱-const)
+open import proof.Param.Compat res using (Paired; paired; ρᴺ)
 import proof.Param.Compat res as PC
-open import proof.Param.CompatTyAbs res using (𝒱-Λ)
-import proof.Param.Fundamental res as PF
+open import proof.Param.Bound res using (Bound-lifts)
+open import proof.Param.Fundamental res using (fundamental𝒱; cv)
 import ParamRelation res as PR
 open import proof.Param.Mono res using (substₚ)
 open import proof.Compose.Adequacy res using (ArrivesG)
@@ -95,48 +97,26 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {M : Term Δ} {M′ : Term Δ′}
 -- Term variables bound to syntactic values: reflexivity
 ------------------------------------------------------------------------
 
--- a λ, a Λ or a constant
-data Syn {Δ} : Term Δ → Set where
-  sƛ : ∀ {N} → Syn (ƛ N)
-  sΛ : ∀ {V} → Syn (Λ V)
-  s$ : ∀ {κ} → Syn ($ κ)
-
--- a typed syntactic value, closed by two name embeddings, is related to
--- itself in every world that pairs them
-refl𝒱 : ∀ {Δ} {V : Term Δ} {B} → Syn V → ⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ B
-  → ∀ k {m n} (w : PW.World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n)
-  → Paired w ηL ηR
-  → PR.𝒱 k w (ρᴺ ηL ηR) B (close ηL `_ V) (close ηR `_ V)
-refl𝒱 (sƛ {N}) (⊢ƛ d) k w ηL ηR pr =
-  𝒱-ƛ {N = N} (PF.fundamental d) k w ηL ηR `_ `_ pr (λ ())
-refl𝒱 (sΛ {V}) (⊢Λ v d) k w ηL ηR pr =
-  𝒱-Λ {V = V} v (PF.fundamental d) k w ηL ηR `_ `_ pr (λ ())
-refl𝒱 s$ (⊢$ κ) k w ηL ηR pr = 𝒱-const k w _ κ
-
-value : ∀ {Δ} {V : Term Δ} {B} → Syn V → ⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ B
-  → Value V
-value sƛ (⊢ƛ d) = ƛ _
-value sΛ (⊢Λ v d) = Λ v
-value s$ (⊢$ κ) = $ κ
-
--- the environment's values are closings of typed syntactic values
-SynEnv : ∀ {Δ Θ} → TermCtx Δ → Δ ↪ᵗ Θ → Subst Θ → Set
-SynEnv {Δ} Γ η σ = ∀ {x B} → Γ ∋ x ⦂ B
+-- the environment's values are closings of typed values (any value: a
+-- λ, a Λ, a constant, an inert cast or a conversion value)
+ValEnv : ∀ {Δ Θ} → TermCtx Δ → Δ ↪ᵗ Θ → Subst Θ → Set
+ValEnv {Δ} Γ η σ = ∀ {x B} → Γ ∋ x ⦂ B
   → Σ[ V ∈ Term Δ ]
-      (Syn V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ B) × σ x ≡ close η `_ V)
+      (Value V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ B) × σ x ≡ close η `_ V)
 
+-- such an environment is related to itself, in every world that pairs
+-- its names (`fundamental𝒱`, the value form of the fundamental theorem)
 refl𝒢 : ∀ {Δ Θ} {Γ : TermCtx Δ} {η : Δ ↪ᵗ Θ} {σ : Subst Θ}
-  → SynEnv Γ η σ
+  → ValEnv Γ η σ
   → ∀ k (w : PW.World k Θ Θ) → Paired w η η
   → PC.𝒢 k w (ρᴺ η η) Γ σ σ
 refl𝒢 {η = η} {σ} vals k w pr x∈ with vals x∈
-... | V , s , d , eq =
+... | V , v , d , eq =
   substₚ (λ U → (∥ Value U ∥ ∧ ∥ Value U ∥)
                 ∧ PR.𝒱 k w (ρᴺ η η) _ U U)
     (sym eq)
-    ((∣ vc ∣ , ∣ vc ∣) , refl𝒱 s d k w η η pr)
-  where
-  vc = subst-preserves-Value `_ (renameᵗᵐ-preserves-Value η (value s d))
+    ((∣ cv η `_ v ∣ , ∣ cv η `_ v ∣)
+     , fundamental𝒱 v d k w η η `_ `_ pr Bound-lifts (λ ()))
 
 module _ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M : Term Δ}
     {M′ : Term Δ′} {A : Ty Δ} {B : Ty Δ′} {p : Φ ⊢ A ⊑ B}
@@ -144,7 +124,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M : Term Δ}
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ′ ↪ᵗ storeR w)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (fi : FundI Φ w ηL ηM δ)
     (σL : Subst (ΔL w)) (σM : Subst (storeR w))
-    (vals : SynEnv (rightCtx γ) ηM σM)
+    (vals : ValEnv (rightCtx γ) ηM σM)
     (r : ∀ k → ℕ → Rel k) where
 
   -- the left returns: the middle returns, related to itself with the

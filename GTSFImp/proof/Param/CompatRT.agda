@@ -8,11 +8,14 @@ module proof.Param.CompatRT (res : Resizing) where
 --   * Semantic typing over a runtime store (notes/merged-relation.md,
 --     Section 17): `SemΣ Σ Γ M A` is `Sem` (`proof.Param.Compat`) with
 --     the store's bound names paired with their bindings (`Bound`).
---   * The compatibility lemmas for `SemΣ`, rule by rule.  The proofs are
---     those of `Compat`, `CompatTyAbs`, `CompatTyApp` and `CompatCast`
---     with `Bound` carried along (`Bound-wk`, `Bound-⌊⌋`, and
---     `Bound-lift` under a `Λ`); the conversions are the new cases, by
---     the conversion lemma (`proof.Param.ConvRT`).
+--   * The compatibility lemmas for `SemΣ`, rule by rule, with `Bound`
+--     carried along (`Bound-wk`, `Bound-⌊⌋`, and `Bound-lift` under a
+--     `Λ`); the conversions are the conversion lemma
+--     (`proof.Param.ConvRT`).  The source-shaped case (`Sem`, a store
+--     of lifts) is their instance with `Bound-lifts`
+--     (`proof.Param.Fundamental.fundamental`).
+--   * `𝒱Σ-ƛ`, `𝒱Σ-Λ`: the value forms at `λ` and `Λ`, in the given
+--     world.
 
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Nat using (ℕ; zero; suc)
@@ -85,14 +88,16 @@ SemΣ {Δ} Σ Γ M A = ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m)
 
 compatΣ-var : ∀ {Σ : TyStore Δ} {Γ : TermCtx Δ} {x A} → Γ ∋ x ⦂ A
   → SemΣ Σ Γ (` x) A
-compatΣ-var x∈ k w ηL ηR γ γ′ pr bd g =
-  compat-var x∈ k w ηL ηR γ γ′ pr g
+compatΣ-var x∈ k w ηL ηR γ γ′ pr bd g with g x∈
+compatΣ-var x∈ k w ηL ηR γ γ′ pr bd g | (∣ v ∣ , ∣ v′ ∣) , h =
+  ℰ-val k v v′ h
 
 compatΣ-$ : ∀ {Σ : TyStore Δ} {Γ : TermCtx Δ} κ → SemΣ Σ Γ ($ κ) (constTy κ)
-compatΣ-$ κ k w ηL ηR γ γ′ pr bd g = compat-$ κ k w ηL ηR γ γ′ pr g
+compatΣ-$ κ k w ηL ηR γ γ′ pr bd g =
+  ℰ-val k ($ κ) ($ κ) (𝒱-const k w _ κ)
 
 compatΣ-blame : ∀ {Σ : TyStore Δ} {Γ : TermCtx Δ} {A} → SemΣ Σ Γ blame A
-compatΣ-blame k w ηL ηR γ γ′ pr bd g = compat-blame k w ηL ηR γ γ′ pr g
+compatΣ-blame k w ηL ηR γ γ′ pr bd g = ℰ-blame k ↠-refl
 
 compatΣ-• : ∀ {Σ : TyStore Δ} {Γ : TermCtx Δ} {L C A}
   → SemΣ Σ Γ L (`∀ C) → SemΣ Σ Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)

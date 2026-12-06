@@ -91,15 +91,6 @@ marks each type variable `X⊑X` (it may only be compared with itself)
 or `X⊑★` (it may be compared with `★`).  At top level every variable
 is `X⊑X`: `A ⊑ B` is `idᵐ ⊢ A ⊑ B`.
 
-Example first.  The rule `∀⊑` lets a universal be less precise than
-its instance at `★`:
-
-        X⊑★ ⊢ X ⊑ ★  (X⊑★)      X⊑★ ⊢ X ⊑ ★  (X⊑★)
-        ---------------------------------------- (⇒⊑⇒)
-        X⊑★ ⊢ X ⇒ X ⊑ ★ ⇒ ★
-        ---------------------------------------- (∀⊑)
-        ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
-
 All the rules (`_⊢_⊑_` [Imprecision.agda:44](../Imprecision.agda)):
 
     ---------- (★⊑★)    ---------- (ι⊑ι)    ---------- (X⊑X)
@@ -127,7 +118,16 @@ All the rules (`_⊢_⊑_` [Imprecision.agda:44](../Imprecision.agda)):
     ------------------ (bot-elim)     -------------- (bot⊑★)
     μ ⊢ ∀X.X ⊑ ∀X.★                   μ ⊢ ∀X.X ⊑ ★
 
-Examples of the less obvious rules: `∀X. ℕ ⊑ ★` by `∀⊑★` (the body
+Example: the rule `∀⊑` lets a universal be less precise than
+its instance at `★`:
+
+        X⊑★ ⊢ X ⊑ ★  (X⊑★)      X⊑★ ⊢ X ⊑ ★  (X⊑★)
+        ---------------------------------------- (⇒⊑⇒)
+        X⊑★ ⊢ X ⇒ X ⊑ ★ ⇒ ★
+        ---------------------------------------- (∀⊑)
+        ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
+
+Other examples, of the less obvious rules: `∀X. ℕ ⊑ ★` by `∀⊑★` (the body
 does not use `X` at `★`), `∀X. ★ ⊑ ★` by `∀★⊑★`.  The last two rules
 exist so that consistency coincides with a common lower bound for the
 empty universal `∀X.X` (charter of `Imprecision.agda`).
@@ -152,16 +152,6 @@ would need `X ⊑ ★` at mode `X⊑X`).
 
 
 # 3. Consistency and casts
-
-Example first (`instId` [Example.agda:137](../Example.agda),
-`genId` [Example.agda:160](../Example.agda)):
-
-    inst (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
-    gen  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
-
-`inst` binds `X` in mode `X∼★`: `X` may be injected into `★` (`X!`)
-in positive positions and projected (`？X`) in negative ones, where
-the mode is flipped.  `gen` binds `X` in mode `★∼X`, the mirror.
 
 ## Modes
 
@@ -220,6 +210,16 @@ whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
 `gen` [Consistency.agda:293](../Consistency.agda),
 `∀ᶜ` [Consistency.agda:264](../Consistency.agda),
 `bot-intro` [Consistency.agda:305](../Consistency.agda).
+
+Examples (`instId` [Example.agda:137](../Example.agda),
+`genId` [Example.agda:160](../Example.agda)):
+
+    inst (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
+    gen  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
+
+`inst` binds `X` in mode `X∼★`: `X` may be injected into `★` (`X!`)
+in positive positions and projected (`？X`) in negative ones, where
+the mode is flipped.  `gen` binds `X` in mode `★∼X`, the mirror.
 
 Operations on casts used by reduction:
 
@@ -310,15 +310,6 @@ side condition: the bound variable must occur in the body's type.
 
 ## Source precision (M ⊑ M′)
 
-Example
-(`id-prec` [GradualGuaranteeExamples.agda:146](../GradualGuaranteeExamples.agda)):
-
-    (λx:ℕ. x) 3  ⊑  (λx:★. x) 3     at ℕ ⊑ ★  (by ι⊑★)
-
-A second example, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
-
-    ΛX. λx:X. x  ⊑  λx:★. x         at ∀X. X ⇒ X ⊑ ★ ⇒ ★
-
 The judgment `μ ∣ γ ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` carries the imprecision derivation
 `p : μ ⊢ A ⊑ B` of the two types
 (`_∣_⊢ᴳ_⊑_⦂_⊑_∶_` [GradualTermImprecision.agda:103](../GradualTermImprecision.agda)).
@@ -345,6 +336,15 @@ The rules, by name:
 Rule locations:
 `Λ⊑ᴳ` [GradualTermImprecision.agda:156](../GradualTermImprecision.agda),
 `[]⊑ᴳ` [GradualTermImprecision.agda:176](../GradualTermImprecision.agda).
+
+Examples
+(`id-prec` [GradualGuaranteeExamples.agda:146](../GradualGuaranteeExamples.agda)):
+
+    (λx:ℕ. x) 3  ⊑  (λx:★. x) 3     at ℕ ⊑ ★  (by ι⊑★)
+
+and, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
+
+    ΛX. λx:X. x  ⊑  λx:★. x         at ∀X. X ⇒ X ⊑ ★ ⇒ ★
 
 
 # 5. The cast calculus
@@ -376,13 +376,7 @@ Links: `Term` [CastTerms.agda:40](../CastTerms.agda),
 ## Generated conversions
 
 A type application wraps the body in a conversion generated from the
-body's type.  Examples:
-
-    〖 α , ℕ ↑ α ⇒ α 〗  =  seal α ℕ ↦↑ unseal α ℕ
-                             : Conv↑ (α ⇒ α) (ℕ ⇒ ℕ)
-
-    〖 β , 𝔹 ↑ (ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ) 〗
-        =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
+body's type.
 
 `〖 X , R ↑ B 〗` unseals `X` in positive positions and seals it in
 negative ones; `〖 X , R ↓ B 〗` is the mirror (it is
@@ -414,6 +408,14 @@ which is where the polarity flips.  The generator walks the whole type,
 so where `X` does not occur it leaves identity conversions such as
 `id↓ ℕ ↦↑ id↑ ℕ` rather than a single `id↑ (ℕ ⇒ ℕ)`; these matter for
 parametricity (Section 11).
+
+Examples:
+
+    〖 α , ℕ ↑ α ⇒ α 〗  =  seal α ℕ ↦↑ unseal α ℕ
+                             : Conv↑ (α ⇒ α) (ℕ ⇒ ℕ)
+
+    〖 β , 𝔹 ↑ (ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ) 〗
+        =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
 
 * `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
 * `makeConceal` [Conversion.agda:88](../Conversion.agda)
@@ -482,72 +484,6 @@ the cast's mode environment `μ` against anything: a cast carries its own modes.
 
 # 6. Reduction
 
-## A worked trace: sealing and unsealing through `gen`
-
-The program from Section 1 (`genExample` [Example.agda:163](../Example.agda)),
-with `c = α! ↦ ？α` after allocation:
-
-       ((λx. x) ⟨ gen (X! ↦ ？X) ⟩) ⦂∀ (X ⇒ X) [ℕ] · 42
-    —→[α:=ℕ]  ((λx. x) ⟨ c ⟩ ↑ (seal α ℕ ↦↑ unseal α ℕ)) · 42     β-gen
-    —→  (((λx. x) ⟨ c ⟩) · (42 ↓ seal α ℕ)) ↑ unseal α ℕ        β-reveal-⇒
-    —→  (((λx. x) · ((42 ↓ seal α ℕ) ⟨ α! ⟩)) ⟨ ？α ⟩)
-          ↑ unseal α ℕ                                         β-⇒
-    —→  ((42 ↓ seal α ℕ) ⟨ α! ⟩ ⟨ ？α ⟩) ↑ unseal α ℕ            β
-    —→  (42 ↓ seal α ℕ) ↑ unseal α ℕ                            tag-untag
-    —→  42                                                     conceal-reveal
-
-The `gen` variable stays in the cast as a runtime tag `α`; the
-allocation's reveal seals the argument at `α` (negative position) and
-unseals the result (positive position).  Agda checks the rule at every
-step (`genExample-rules` [Example.agda:281](../Example.agda), using
-`evalRules` [Eval.agda:547](../Eval.agda)), and each intermediate term
-above was compared with the evaluator's run (`evalTerms`).
-
-## A worked trace: `inst` allocates twice
-
-From `instExample` [Example.agda:140](../Example.agda), with `f = Λ (ƛ x)`,
-`v = 42⟨ℕ!⟩`, `r↑ = (seal β α ↦↑ unseal β α)` and
-`s↑ = (seal α ★ ↦↑ unseal α ★)`:
-
-       ((f ⟨ inst (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
-    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v)
-                ⟨ ？ℕ ⟩                                      β-inst
-    —→[β:=α]  ((((ƛ x) ↑ r↑) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
-    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩   β-⇒
-    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩             β-id
-    —→  ((((ƛ x) ↑ r↑) · (v ↓ seal α ★)) ↑ unseal α ★)
-          ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                   β-reveal-⇒
-    —→  ((((ƛ x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
-          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β-reveal-⇒
-    —→  (((v ↓ seal α ★ ↓ seal β α) ↑ unseal β α)
-          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β
-    —→  ((v ↓ seal α ★) ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩         conceal-reveal
-    —→  v ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                    conceal-reveal
-    —→  v ⟨ ？ℕ ⟩                                             β-id
-    —→  42                                                     tag-untag
-
-(`β-id` fires on the argument first because `ξ-·₂` reduces the
-argument `v ⟨ id ★ ⟩` before the application.)
-
-The `inst` variable is closed at `★` in the cast (`X!` became `id ★`)
-and is represented only by the seals of the allocation's reveal: the
-`ℕ` tag passes through the abstract boundary and the final projection
-succeeds (`Rationale.md`, "Instantiation closes consistency at star";
-the run confirms `(？X ↦ X!) [★/0]ᶜ = id ★ ↦ id ★`).  Agda checks the
-rule at every step (`instExample-rules` [Example.agda:285](../Example.agda)),
-and each term above was compared with the evaluator's run.
-
-A blaming run (`blameExample` [Example.agda:215](../Example.agda)): the
-non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `gen (gen …)` to
-`∀X.∀Y. X ⇒ Y ⇒ X` and run at `[ℕ] [𝔹] 42 true` returns its second argument,
-which carries `Y`'s tag; the result projection checks `X`'s tag, and
-`tag-untag-bad` blames.  The run takes 20 steps; Agda checks the rule at
-each (`blameExample-rules` [Example.agda:290](../Example.agda)): `β-gen`,
-`β-reveal-∀`, `β-gen` allocate `X` and `Y`; reveals and the
-`β-⇒`/`β` pairs pass `42` and `true` in under their seals and tags;
-`tag-untag-bad` fires on `true`'s `Y` tag against `？X`; three
-`blame-reveal` steps propagate blame out through the reveals.
-
 ## Pure reduction (M —→ N)
 
 `_—→_` [Reduction.agda:152](../Reduction.agda):
@@ -615,6 +551,72 @@ Design point: instantiation (`β-Λ`, `β-inst`, `β-gen`, `β-reveal-∀`,
 `β-conceal-∀`) allocates and wraps, but never blames and never runs a
 check; every check sits outside a suspended `gen` (`GenSafe`).
 
+## A worked trace: sealing and unsealing through `gen`
+
+The program from Section 1 (`genExample` [Example.agda:163](../Example.agda)),
+with `c = α! ↦ ？α` after allocation:
+
+       ((λx. x) ⟨ gen (X! ↦ ？X) ⟩) ⦂∀ (X ⇒ X) [ℕ] · 42
+    —→[α:=ℕ]  ((λx. x) ⟨ c ⟩ ↑ (seal α ℕ ↦↑ unseal α ℕ)) · 42     β-gen
+    —→  (((λx. x) ⟨ c ⟩) · (42 ↓ seal α ℕ)) ↑ unseal α ℕ        β-reveal-⇒
+    —→  (((λx. x) · ((42 ↓ seal α ℕ) ⟨ α! ⟩)) ⟨ ？α ⟩)
+          ↑ unseal α ℕ                                         β-⇒
+    —→  ((42 ↓ seal α ℕ) ⟨ α! ⟩ ⟨ ？α ⟩) ↑ unseal α ℕ            β
+    —→  (42 ↓ seal α ℕ) ↑ unseal α ℕ                            tag-untag
+    —→  42                                                     conceal-reveal
+
+The `gen` variable stays in the cast as a runtime tag `α`; the
+allocation's reveal seals the argument at `α` (negative position) and
+unseals the result (positive position).  Agda checks the rule at every
+step (`genExample-rules` [Example.agda:281](../Example.agda), using
+`evalRules` [Eval.agda:547](../Eval.agda)), and each intermediate term
+above was compared with the evaluator's run (`evalTerms`).
+
+## A worked trace: `inst` allocates twice
+
+From `instExample` [Example.agda:140](../Example.agda), with `f = Λ (ƛ x)`,
+`v = 42⟨ℕ!⟩`, `r↑ = (seal β α ↦↑ unseal β α)` and
+`s↑ = (seal α ★ ↦↑ unseal α ★)`:
+
+       ((f ⟨ inst (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
+    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v)
+                ⟨ ？ℕ ⟩                                      β-inst
+    —→[β:=α]  ((((ƛ x) ↑ r↑) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
+    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩   β-⇒
+    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩             β-id
+    —→  ((((ƛ x) ↑ r↑) · (v ↓ seal α ★)) ↑ unseal α ★)
+          ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                   β-reveal-⇒
+    —→  ((((ƛ x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
+          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β-reveal-⇒
+    —→  (((v ↓ seal α ★ ↓ seal β α) ↑ unseal β α)
+          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β
+    —→  ((v ↓ seal α ★) ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩         conceal-reveal
+    —→  v ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                    conceal-reveal
+    —→  v ⟨ ？ℕ ⟩                                             β-id
+    —→  42                                                     tag-untag
+
+(`β-id` fires on the argument first because `ξ-·₂` reduces the
+argument `v ⟨ id ★ ⟩` before the application.)
+
+The `inst` variable is closed at `★` in the cast (`X!` became `id ★`)
+and is represented only by the seals of the allocation's reveal: the
+`ℕ` tag passes through the abstract boundary and the final projection
+succeeds (`Rationale.md`, "Instantiation closes consistency at star";
+the run confirms `(？X ↦ X!) [★/0]ᶜ = id ★ ↦ id ★`).  Agda checks the
+rule at every step (`instExample-rules` [Example.agda:285](../Example.agda)),
+and each term above was compared with the evaluator's run.
+
+A blaming run (`blameExample` [Example.agda:215](../Example.agda)): the
+non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `gen (gen …)` to
+`∀X.∀Y. X ⇒ Y ⇒ X` and run at `[ℕ] [𝔹] 42 true` returns its second argument,
+which carries `Y`'s tag; the result projection checks `X`'s tag, and
+`tag-untag-bad` blames.  The run takes 20 steps; Agda checks the rule at
+each (`blameExample-rules` [Example.agda:290](../Example.agda)): `β-gen`,
+`β-reveal-∀`, `β-gen` allocate `X` and `Y`; reveals and the
+`β-⇒`/`β` pairs pass `42` and `true` in under their seals and tags;
+`tag-untag-bad` fires on `true`'s `Y` tag against `？X`; three
+`blame-reveal` steps propagate blame out through the reveals.
+
 ## Observations of a run
 
     Convergesᶜ M      =  M —↠ N for some N that is a value or blame
@@ -629,16 +631,6 @@ check; every check sits outside a suspended `gen` (`GenSafe`).
 
 
 # 7. Compilation
-
-Example (README; checked in `notes/ParamCounterexample.agda`):
-
-    (λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)
-      ~>  (ƛ h) · ((Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩)
-      —↠  (Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩
-
-The application inserts the reflexive cast at `∀X. X ⇒ X`; the run returns it as
-a value
-(`pass-result` [notes/ParamCounterexample.agda:101](ParamCounterexample.agda)).
 
 `compileᴱ` (`compileᴱ` [Elaborate.agda:36](../Elaborate.agda)) translates a
 typing derivation; a cast goes wherever the typing used consistency:
@@ -659,6 +651,16 @@ on a dynamic operator is always
 `dynamic-function-cast` [Elaborate.agda:33](../Elaborate.agda).
 `Compile.compile` is the same translation without `eager`, together with its
 typing.
+
+Example (README; checked in `notes/ParamCounterexample.agda`):
+
+    (λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)
+      ~>  (ƛ h) · ((Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩)
+      —↠  (Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩
+
+The application inserts the reflexive cast at `∀X. X ⇒ X`; the run returns it as
+a value
+(`pass-result` [notes/ParamCounterexample.agda:101](ParamCounterexample.agda)).
 
 **Eager normal form.** `eager` (`eager` [EagerCast.agda:117](../EagerCast.agda))
 rewrites every `gen (inst d)` to `inst (gen d̃)` (the two innermost variables
@@ -706,25 +708,6 @@ properties are in Sections 2 and 3.
 
 # 9. The dynamic gradual guarantee
 
-## Examples
-
-From `GradualGuaranteeExamples.agda`, each pair compiled by `compileᴱ`
-and run by `Eval`:
-
-* `(λx:ℕ. x) 3  ⊑  (λx:★. x) 3` at `ℕ ⊑ ★`. Left returns `3`; part 1 says the
-  right returns `3` or `3` injected; it returns `3 ⟨ ℕ! ⟩`
-  (`id-three` [GradualGuaranteeExamples.agda:185](../GradualGuaranteeExamples.agda)).
-* `(λx:ℕ. x) 3 + 1  ⊑  (λx:★. x) 3 + 1` at `ℕ ⊑ ℕ`. The right returns `4`; part
-  3 says the left returns the same constant
-  (`add-part3` [GradualGuaranteeExamples.agda:224](../GradualGuaranteeExamples.agda)).
-* The more precise program blames:
-
-      (λx:ℕ. x) ((λy:★. y) true)  ⊑  (λx:★. x) ((λy:★. y) true)
-
-  The left casts `true ⟨ 𝔹! ⟩` to `ℕ`, and `tag-untag-bad` blames; the right
-  returns `true ⟨ 𝔹! ⟩`. Part 3 at the right's run must take its blame branch
-  (`b-part3` [GradualGuaranteeExamples.agda:268](../GradualGuaranteeExamples.agda)).
-
 ## Statement
 
 `dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
@@ -743,6 +726,25 @@ The statement observes constants only, not the logical relation, so
 the relation stays out of the audit surface.  The relation itself
 relates final values at every type (`RelAt` in the proof).  The
 guarantee is stated for every typing derivation of `M` and `M′`.
+
+## Examples
+
+From `GradualGuaranteeExamples.agda`, each pair compiled by `compileᴱ`
+and run by `Eval`:
+
+* `(λx:ℕ. x) 3  ⊑  (λx:★. x) 3` at `ℕ ⊑ ★`. Left returns `3`; part 1 says the
+  right returns `3` or `3` injected; it returns `3 ⟨ ℕ! ⟩`
+  (`id-three` [GradualGuaranteeExamples.agda:185](../GradualGuaranteeExamples.agda)).
+* `(λx:ℕ. x) 3 + 1  ⊑  (λx:★. x) 3 + 1` at `ℕ ⊑ ℕ`. The right returns `4`; part
+  3 says the left returns the same constant
+  (`add-part3` [GradualGuaranteeExamples.agda:224](../GradualGuaranteeExamples.agda)).
+* The more precise program blames:
+
+      (λx:ℕ. x) ((λy:★. y) true)  ⊑  (λx:★. x) ((λy:★. y) true)
+
+  The left casts `true ⟨ 𝔹! ⟩` to `ℕ`, and `tag-untag-bad` blames; the right
+  returns `true ⟨ 𝔹! ⟩`. Part 3 at the right's run must take its blame branch
+  (`b-part3` [GradualGuaranteeExamples.agda:268](../GradualGuaranteeExamples.agda)).
 
 
 # 10. The logical relation for the DGG (proof/LR/)
@@ -1066,57 +1068,13 @@ says `refl∼ T` is related to the identity.
 
 Design note: [parametricity.md](parametricity.md).
 
-## Examples first
-
-From `ParametricityExamples.agda`, each run evaluated by `Eval`:
-
-    f = (ΛX. ƛ x. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩      : ∀X. X ⇒ X
-    g = ƛ y. y                                 : ℕ ⇒ ℕ
-    c = id ℕ ↦ id ℕ
-
-    f [ℕ] 3       —↠  3                    (exact)
-    f [ℕ ⇒ ℕ] g   —↠  g ⟨ c ⟩ ⟨ c ⟩         (up to identity wrappers)
-
-* `resultℕ` [ParametricityExamples.agda:115](../ParametricityExamples.agda)
-* `runFun-term` [ParametricityExamples.agda:130](../ParametricityExamples.agda)
-
-The second run, from [parametricity.md](parametricity.md), Section 1:
-
-       (f ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) · g
-    —→  ((Λ ƛ x) ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) ⟨ c ↦ c ⟩ · g          β-∀
-    —→[α:=ℕ⇒ℕ]  ((ƛ x) ↑ (seal α ↦↑ unseal α)) ⟨ c ↦ c ⟩ · g  β-Λ
-    —→  (((ƛ x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩    β-⇒
-    —↠  (g ⟨ c ⟩) ⟨ c ⟩                       reveal, β, unseal
-
-`β-∀` turns each leaf `id X` into `refl∼ (ℕ ⇒ ℕ) = c`, so the cast
-becomes `c ↦ c`; `c` is an inert function cast, so `g` comes back
-wrapped twice.  This is checked in
-`run-result` [notes/ParamCounterexample.agda:80](ParamCounterexample.agda).
-
-A second source of wrappers, with no casts at all
-(`run-result` [notes/ParamConvCounterexample.agda:62](ParamConvCounterexample.agda)):
-
-    k2 = ΛX. ΛY. ƛ x. ƛ y. x     : ∀X. ∀Y. X ⇒ Y ⇒ X
-
-    k2 [ℕ ⇒ ℕ] [𝔹] g true
-      —↠  g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)     (3 allocations)
-
-The second reveal is generated over `(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)`, in which `X`
-is already `ℕ ⇒ ℕ`; `〖 β , 𝔹 ↑ _ 〗` walks through `X`'s positions and
-leaves identity conversions there.
-
-**Decision (A′), as in the Agda.**  The language is unchanged; the
-relation reads a type variable up to inert identity casts and
-identity conversions.  The rejected alternative (C) would have changed
-`〖_,_↑_〗` to emit `id↑ C` where the variable does not occur, which
-touches type safety, `Eval` and the graduality proof.
-
 ## Free theorems
 
 "Returns" means "if the run reaches a value"; blame and divergence are
 allowed.  Each result is exact at base types and `★` (the `-atom`
-variants) and up to identity wrappers elsewhere.  Every theorem takes
-`res : Resizing`.
+variants) and up to identity wrappers elsewhere (`IdWrap`, defined
+under "Interpretations, identity wrappers, closure" below).  Every
+theorem takes `res : Resizing`.
 
 * `∀X. X ⇒ X`: if `f [A] V` returns `W`, then `W` is `V` up to identity wrappers
   (`free-id` [Parametricity.agda:52](../Parametricity.agda)); exactly `V` at an
@@ -1267,6 +1225,50 @@ Identity wrappers:
 * `IdStep` [ParamRelation.agda:143](../ParamRelation.agda)
 * `Close` [ParamRelation.agda:162](../ParamRelation.agda)
 * `IdWrap` [ParamRelation.agda:171](../ParamRelation.agda)
+
+Examples, from `ParametricityExamples.agda`, each run evaluated
+by `Eval`:
+
+    f = (ΛX. ƛ x. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩      : ∀X. X ⇒ X
+    g = ƛ y. y                                 : ℕ ⇒ ℕ
+    c = id ℕ ↦ id ℕ
+
+    f [ℕ] 3       —↠  3                    (exact)
+    f [ℕ ⇒ ℕ] g   —↠  g ⟨ c ⟩ ⟨ c ⟩         (up to identity wrappers)
+
+* `resultℕ` [ParametricityExamples.agda:115](../ParametricityExamples.agda)
+* `runFun-term` [ParametricityExamples.agda:130](../ParametricityExamples.agda)
+
+The second run, from [parametricity.md](parametricity.md), Section 1:
+
+       (f ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) · g
+    —→  ((Λ ƛ x) ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) ⟨ c ↦ c ⟩ · g          β-∀
+    —→[α:=ℕ⇒ℕ]  ((ƛ x) ↑ (seal α ↦↑ unseal α)) ⟨ c ↦ c ⟩ · g  β-Λ
+    —→  (((ƛ x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩    β-⇒
+    —↠  (g ⟨ c ⟩) ⟨ c ⟩                       reveal, β, unseal
+
+`β-∀` turns each leaf `id X` into `refl∼ (ℕ ⇒ ℕ) = c`, so the cast
+becomes `c ↦ c`; `c` is an inert function cast, so `g` comes back
+wrapped twice.  This is checked in
+`run-result` [notes/ParamCounterexample.agda:80](ParamCounterexample.agda).
+
+A second source of wrappers, with no casts at all
+(`run-result` [notes/ParamConvCounterexample.agda:62](ParamConvCounterexample.agda)):
+
+    k2 = ΛX. ΛY. ƛ x. ƛ y. x     : ∀X. ∀Y. X ⇒ Y ⇒ X
+
+    k2 [ℕ ⇒ ℕ] [𝔹] g true
+      —↠  g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)     (3 allocations)
+
+The second reveal is generated over `(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)`, in which `X`
+is already `ℕ ⇒ ℕ`; `〖 β , 𝔹 ↑ _ 〗` walks through `X`'s positions and
+leaves identity conversions there.
+
+**Decision (A′), as in the Agda.**  The language is unchanged; the
+relation reads a type variable up to inert identity casts and
+identity conversions.  The rejected alternative (C) would have changed
+`〖_,_↑_〗` to emit `id↑ C` where the variable does not occur, which
+touches type safety, `Eval` and the graduality proof.
 
 The closure is typed at `T`, `T′`: an untyped closure would put
 `W ⟨ ℕ! ⟩ ⟨ id ★ ↦ id ★ ⟩` into `𝒱⟦★⟧`.  Typed, it adds nothing at an

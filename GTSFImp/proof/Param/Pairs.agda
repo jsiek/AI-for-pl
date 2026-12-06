@@ -121,10 +121,6 @@ pair-unique : ∀ {E} {w : WorldOf E m n} {α α′ r r′}
   → PairIn w α α′ r → PairIn w α α′ r′ → r ≡ r′
 pair-unique {w = w} i j = cong rel (uniq (wf w) i j (inj₁ refl))
 
-lvl< : ∀ {m} (γ : Fin m) → lvl m γ < m
-lvl< {suc m} zero = ≤-refl
-lvl< {suc m} (suc γ) = m≤n⇒m≤1+n (lvl< γ)
-
 lvl≢ : ∀ {m} (γ : Fin m) → lvl m γ ≢ m
 lvl≢ γ eq = <-irrefl eq (lvl< γ)
 

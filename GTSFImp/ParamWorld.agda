@@ -15,9 +15,10 @@ module ParamWorld where
 --     proof that it is preserved by world extension.  This is plain
 --     structural recursion on k; truncation `⌊_⌋` projects every
 --     pair's relation, so it needs no function extensionality.
---   * A world's pairs always form a partial bijection (`wf`); `PairIn`
---     finds a pair; `_⊒_` is world extension: the stores grow and
---     pairs are added.
+--   * A world's pairs always form a partial bijection (`wf`) and name
+--     existing variables (`bnd`), so the next allocated names are in no
+--     pair (`fresh-new`); `PairIn` finds a pair; `_⊒_` is world
+--     extension: the stores grow and pairs are added.
 --   * Names are de Bruijn indices of the stores, newest first, as in
 --     `TyStore`; an allocation shifts the older names by one.  Store
 --     growth `m ≼ m′` acts on names, types and terms by one renaming
@@ -25,9 +26,10 @@ module ParamWorld where
 
 open import Data.Fin using (Fin; zero; suc)
 open import Data.List using (List; []; _∷_; _++_; map)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _<_)
+open import Data.Nat.Properties using (≤-refl; m≤n⇒m≤1+n; <-irrefl)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; sym)
 
 open import Types
 open import Consistency using (_↪ᵗ_; id↪ᵗ; skip; toRenameᵗ)
@@ -102,11 +104,19 @@ data WFPairs {E : Set₁} : List (Pair E) → Set₁ where
   wf-∷ : ∀ {p ps} → Fresh (ℓL p) (ℓR p) ps → WFPairs ps
     → WFPairs (p ∷ ps)
 
+-- the pairs name existing variables: their levels are below the
+-- store sizes, so a newly allocated name is in no pair (`fresh-new`)
+data Bounded {E : Set₁} (m n : ℕ) : List (Pair E) → Set₁ where
+  bnd-[] : Bounded m n []
+  bnd-∷ : ∀ {p ps} → ℓL p < m → ℓR p < n → Bounded m n ps
+    → Bounded m n (p ∷ ps)
+
 record WorldOf (E : Set₁) (m n : TyCtx) : Set₁ where
   constructor world
   field
     pairs : List (Pair E)
     wf : WFPairs pairs
+    bnd : Bounded m n pairs
 
 open WorldOf public
 
@@ -124,25 +134,56 @@ wf-map : ∀ {E F : Set₁} (f : E → F) {ps}
 wf-map f wf-[] = wf-[]
 wf-map f (wf-∷ {p = ⟪ a , b , r ⟫} x y) = wf-∷ (fresh-map f x) (wf-map f y)
 
+bnd-map : ∀ {E F : Set₁} (f : E → F) {ps}
+  → Bounded m n ps → Bounded m n (map (mapPair f) ps)
+bnd-map f bnd-[] = bnd-[]
+bnd-map f (bnd-∷ {p = ⟪ a , b , r ⟫} x y z) = bnd-∷ x y (bnd-map f z)
+
+bnd-sucL : ∀ {E : Set₁} {ps : List (Pair E)}
+  → Bounded m n ps → Bounded (suc m) n ps
+bnd-sucL bnd-[] = bnd-[]
+bnd-sucL (bnd-∷ x y z) = bnd-∷ (m≤n⇒m≤1+n x) y (bnd-sucL z)
+
+bnd-sucR : ∀ {E : Set₁} {ps : List (Pair E)}
+  → Bounded m n ps → Bounded m (suc n) ps
+bnd-sucR bnd-[] = bnd-[]
+bnd-sucR (bnd-∷ x y z) = bnd-∷ x (m≤n⇒m≤1+n y) (bnd-sucR z)
+
+lvl< : ∀ {m} (γ : Fin m) → lvl m γ < m
+lvl< {suc m} zero = ≤-refl
+lvl< {suc m} (suc γ) = m≤n⇒m≤1+n (lvl< γ)
+
 mapW : ∀ {E F : Set₁} → (E → F) → WorldOf E m n → WorldOf F m n
-mapW f (world ps wf) = world (map (mapPair f) ps) (wf-map f wf)
+mapW f (world ps wf bd) =
+  world (map (mapPair f) ps) (wf-map f wf) (bnd-map f bd)
 
 -- the world of a program that has not run
 ∅ʷ : ∀ {E} → WorldOf E 0 0
-∅ʷ = world [] wf-[]
+∅ʷ = world [] wf-[] bnd-[]
 
 -- allocations leave the pairs as they are
 allocL : ∀ {E} → WorldOf E m n → WorldOf E (suc m) n
-allocL (world ps wf) = world ps wf
+allocL (world ps wf bd) = world ps wf (bnd-sucL bd)
 
 allocR : ∀ {E} → WorldOf E m n → WorldOf E m (suc n)
-allocR (world ps wf) = world ps wf
+allocR (world ps wf bd) = world ps wf (bnd-sucR bd)
 
 -- link two names that no pair mentions
 pairW : ∀ {E} (w : WorldOf E m n) (α : Fin m) (α′ : Fin n) → E
   → Fresh (lvl m α) (lvl n α′) (pairs w) → WorldOf E m n
-pairW {m = m} {n = n} (world ps wf) α α′ r fr =
+pairW {m = m} {n = n} (world ps wf bd) α α′ r fr =
   world (⟪ lvl m α , lvl n α′ , r ⟫ ∷ ps) (wf-∷ fr wf)
+    (bnd-∷ (lvl< α) (lvl< α′) bd)
+
+-- the levels of names allocated next are in no pair
+fresh-new : ∀ {E} (w : WorldOf E m n) → Fresh m n (pairs w)
+fresh-new {m = m} {n = n} w = go (bnd w)
+  where
+  go : ∀ {ps} → Bounded m n ps → Fresh m n ps
+  go bnd-[] = fresh-[]
+  go (bnd-∷ x y z) =
+    fresh-∷ (λ eq → <-irrefl (sym eq) x) (λ eq → <-irrefl (sym eq) y)
+      (go z)
 
 infix 4 _⊒_
 

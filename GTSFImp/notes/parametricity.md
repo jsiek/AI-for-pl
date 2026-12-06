@@ -463,6 +463,13 @@ lemmas rather than by taste:
 - **A world's pairs always form a partial bijection** (a field of the
   world, not a hypothesis), because the function clause quantifies
   over every future world.
+- **A world's pairs name existing variables** (`bnd`: every level is
+  below the store size).  Without it, pairing the two names that `Λ`
+  allocates is impossible: the `∀` clause hands the proof an arbitrary
+  world `w′` at sizes `m′`, `n′`, and the new names have levels `m′`
+  and `n′`, which a pair of `w′` could already use.  With it,
+  `fresh-new w′ : Fresh m′ n′ (pairs w′)` gives `pairW`'s side
+  condition.
 
 | File | Contents | Status |
 |---|---|---|
@@ -528,7 +535,38 @@ seal are at the *same* stage (`var k w EI V V′ ⟹ V′ = U′ ↓ seal α′ 
 reads `sem T (＇α′) Rmid` with `Rmid(U, V′) = V′ = U′ ↓ seal α′ T′ ∧
 R≈(U, U′)`), followed by `revR` (middle to `sem T T′ R`).  The pair kit's
 seal direction at stage 1 needs `PairRel` to put nothing on the payload
-at stage 0 (as `topS` does for `SealedL`); change `PairRel` accordingly.
+at stage 0 (as `topS` does for `SealedL`); done.
+
+**Next steps, in order** (planned statements):
+
+1. *Type renaming of the relation*, needed for the `Λ` body, whose term
+   context is `⇑ᶜ Γ` (types renamed by `suc`) under the interpretation
+   `nameE α α′ ∷ ρ`:
+
+   ```text
+   𝒱-ren : (π : Δ ⇒ʳ Δ′) (ρ′ : Interp Δ′ m n) → (∀ X → lookup ρ X ≡ lookup ρ′ (π X))
+         → 𝒱 k w ρ A V V′ ⇔ 𝒱 k w ρ′ (renameᵗ π A) V V′      (and ℰ)
+   ```
+
+   by induction on the stage, then A; at `∀` with `extᵗ π` and
+   `E ∷ ρ`, and the annotations' equation `substᵗ (extsᵗ (σL ρ′))
+   (renameᵗ (extᵗ π) B) ≡ substᵗ (extsᵗ (σL ρ)) B` (`substᵗ-rename`).
+2. *`compat-Λ`* `: Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (∀ B)`: in the
+   `∀` clause at `w′, T, T′, R`, both sides step by `β-Λ`; pair the new
+   names in `pairW (allocR (allocL ⌊ w′ ⌋)) zero zero (restrictS (PairRel
+   (⇑ T) (⇑ T′) R) …) (fresh-new ⌊ w′ ⌋)`; the body by `Sem` at
+   `ρᴺ (keep …)` (`close-Λ`, `𝒢` via `mono𝒱` and `𝒱-ren`); then
+   `rev2ℰ`; then `ℰ-antiR`.
+3. *Closure lemma* (Section 5), by induction on the stage, then A:
+   `𝒱 k w ρ A V V′ → ℰ k w ρ A (V ⟨ c ⟩) V′` for a reflexive c at
+   `σL ρ A`, the same for seal-free `↑`/`↓`, and the right-hand mirror;
+   at a variable `VarRel-wrapL`/`-wrapR`; at `∀ᶜ` it needs `Refl c →
+   Refl (c [ C ]ᶜ)`; at `` `∀↑ `` it is `revLℰ kitSL` (left) or
+   `revRℰ kitSR` (right) at position 0 after the value's `∀` clause at
+   `(＇β, T₂′, SealedL …)`.
+4. Compositionality, type application, conversions in source-shaped
+   terms, the cast lemma, the fundamental theorem, `Parametricity.agda`,
+   examples (Sections 3, 5, 6).
 
 ## 9. Second stop: identity conversions (decided: A′)
 

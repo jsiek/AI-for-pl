@@ -1527,6 +1527,13 @@ the terms of the descriptors.
 Rows are the left cast's head; columns the right's.  "done" is proved;
 "open" is a field of `Rows`.
 
+**Status update:** this table records the state when the induction was
+first assembled.  Every row marked "open" below was closed later:
+the `gen` rows in "Two-sided `gen`" (`stepGen`, `caseGenGen`), and the
+rest in the sections after it.  `castLemma`
+(`proof/LR/CastInduction.agda`) now has no open hypotheses ("Nothing
+open", at the end of this note).
+
 | left | right | precision shape | status, what it needs |
 |---|---|---|---|
 | `id ★` | `id ★` | `★⊑★` | done |

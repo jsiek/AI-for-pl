@@ -7,11 +7,15 @@ module Eval where
 --     reduction witnesses suitable for executable examples and traces.
 --   * Intrinsic conversion endpoints determine polymorphic reveal/conceal
 --     reduct annotations without consulting typing derivations.
+--   * Reads a run back as the list of rules it fired and the list of its
+--     terms, so examples can check traces step by step.
 
 import Data.Fin as Fin
 open import Data.Fin.Properties using (_≟_)
+open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
+open import Data.Product using (Σ; _,_)
 open import Relation.Binary.PropositionalEquality using (refl; sym)
 open import Relation.Nullary using (yes; no)
 
@@ -471,3 +475,82 @@ eval : (gas : ℕ)
   → (M : Term zero)
   → Maybe (EvalOutcome M)
 eval = evalFrom store-empty
+
+------------------------------------------------------------------------
+-- Reading a trace: the rule fired at each step, and each term
+------------------------------------------------------------------------
+
+-- the redex rule of a step (congruence rules are looked through); the
+-- constructors are named after those of _—→_ and _—→[_]_
+data Rule : Set where
+  δ-⊕ β β-id β-⇒ β-∀ ground expand tag-untag tag-untag-bad
+    blame-bot-intro β-reveal-⇒ β-conceal-⇒ id-reveal id-conceal
+    conceal-reveal blame-·₁ blame-·₂ blame-• blame-⟨⟩ blame-reveal
+    blame-conceal blame-⊕₁ blame-⊕₂ : Rule
+  β-Λ β-inst β-gen β-reveal-∀ β-conceal-∀ : Rule
+
+pureRule : ∀ {Δ} {M N : Term Δ} → M —→ N → Rule
+pureRule (δ-⊕ _) = δ-⊕
+pureRule (β _) = β
+pureRule (β-id _) = β-id
+pureRule (β-⇒ _ _) = β-⇒
+pureRule (β-∀ _ _) = β-∀
+pureRule (ground _ _) = ground
+pureRule (expand _ _) = expand
+pureRule (tag-untag _) = tag-untag
+pureRule (tag-untag-bad _ _) = tag-untag-bad
+pureRule (blame-bot-intro _) = blame-bot-intro
+pureRule (β-reveal-⇒ _ _) = β-reveal-⇒
+pureRule (β-conceal-⇒ _ _) = β-conceal-⇒
+pureRule (id-reveal _) = id-reveal
+pureRule (id-conceal _) = id-conceal
+pureRule (conceal-reveal _) = conceal-reveal
+pureRule blame-·₁ = blame-·₁
+pureRule (blame-·₂ _) = blame-·₂
+pureRule blame-• = blame-•
+pureRule blame-⟨⟩ = blame-⟨⟩
+pureRule blame-reveal = blame-reveal
+pureRule blame-conceal = blame-conceal
+pureRule blame-⊕₁ = blame-⊕₁
+pureRule (blame-⊕₂ _) = blame-⊕₂
+
+stepRule : ∀ {Δ Δ′} {M : Term Δ} {χ : StoreChange Δ Δ′} {N : Term Δ′}
+  → M —→[ χ ] N → Rule
+stepRule (pure-step red) = pureRule red
+stepRule (β-Λ _) = β-Λ
+stepRule (β-inst _ _) = β-inst
+stepRule (β-gen _ _ _) = β-gen
+stepRule (β-reveal-∀ _) = β-reveal-∀
+stepRule (β-conceal-∀ _) = β-conceal-∀
+stepRule (ξ-·₁ red _) = stepRule red
+stepRule (ξ-·₂ _ red _) = stepRule red
+stepRule (ξ-• red _ _) = stepRule red
+stepRule (ξ-⟨⟩ red _) = stepRule red
+stepRule (ξ-reveal red _) = stepRule red
+stepRule (ξ-conceal red _) = stepRule red
+stepRule (ξ-⊕₁ red _) = stepRule red
+stepRule (ξ-⊕₂ _ red _) = stepRule red
+
+-- the rules of a run, in order
+traceRules : ∀ {Δ Δ′} {M : Term Δ} {χs : StoreChanges Δ Δ′} {N : Term Δ′}
+  → M —↠[ χs ] N → List Rule
+traceRules ↠-refl = []
+traceRules (↠-step red rest) = stepRule red ∷ traceRules rest
+
+-- the terms of a run, in order, each with its type context
+traceTerms : ∀ {Δ Δ′} {M : Term Δ} {χs : StoreChanges Δ Δ′} {N : Term Δ′}
+  → M —↠[ χs ] N → List (Σ TyCtx Term)
+traceTerms {Δ} {M = M} ↠-refl = (Δ , M) ∷ []
+traceTerms {Δ} {M = M} (↠-step red rest) = (Δ , M) ∷ traceTerms rest
+
+-- the rules fired by evaluating a closed term (nothing if out of gas)
+evalRules : (gas : ℕ) → Term zero → Maybe (List Rule)
+evalRules gas M with eval gas M
+evalRules gas M | nothing = nothing
+evalRules gas M | just r = just (traceRules (outcomeTrace r))
+
+-- the terms of the run of a closed term (nothing if out of gas)
+evalTerms : (gas : ℕ) → Term zero → Maybe (List (Σ TyCtx Term))
+evalTerms gas M with eval gas M
+evalTerms gas M | nothing = nothing
+evalTerms gas M | just r = just (traceTerms (outcomeTrace r))

@@ -1,0 +1,1471 @@
+# GTSFImp: the dynamic gradual guarantee and parametricity
+
+A briefing on what is proved in `GTSFImp/` (branch state = `origin/main`)
+and a map into the Agda.  Every link points at the line that defines
+the named thing; paths are relative to `GTSFImp/notes/`.
+
+Everything below is checked by `make check` in `GTSFImp/`, which runs
+`agda --safe All.agda` (with `--prop`) and a scan for postulates,
+holes and unsafe pragmas.  There are no postulates.
+
+
+# 1. Overview
+
+GTSFImp is a gradually typed System F in which
+
+* consistency `A ∼ B` is designed to agree with "having a common lower
+  bound in imprecision", where imprecision includes the rule `∀⊑`
+  that makes a universal less precise than its instance at `★`:
+
+      ∀X. X ⇒ X  ⊑  ★ ⇒ ★
+
+* a type application allocates a fresh type variable in a runtime type
+  store (there is no `ν` binder in terms); the polymorphic body sees
+  the new variable abstractly, and values crossing the boundary are
+  sealed and unsealed by conversions `↑` / `↓`.
+
+A concrete program that exercises all of this (from
+`genExample` [Example.agda:163](../Example.agda)):
+
+    ((λx:★. x) ⟨ gen (X! ↦ ？X) ⟩) [ℕ] 42   —↠   42
+
+The dynamic identity is cast to `∀X. X ⇒ X`; instantiating it at `ℕ`
+allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
+`α`, untagged, unsealed, and returned (trace in Section 6).
+
+**The two headline results.**
+
+1. The dynamic gradual guarantee:
+   `dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
+   Example: `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`; the left returns `3`, so the right must
+   return `3` or `3` injected into `★` (it returns `3 ⟨ ℕ! ⟩`).
+2. Relational parametricity for the cast calculus, with free theorems:
+   `parametricity` [Parametricity.agda:41](../Parametricity.agda) and the free
+   theorems in `FreeTheorems.agda`. Example: if `f : ∀X. X ⇒ X` and `f [ℕ] 3`
+   returns a value, that value is `3`.
+
+**What is new, in one paragraph.**  GTSFImp keeps the rule
+`∀X. X ⇒ X ⊑ ★ ⇒ ★` and proves, for one and the same cast calculus,
+the dynamic gradual guarantee (by a step-indexed Kripke logical
+relation in the style of New, Jamner and Ahmed, with two step-counting
+directions) and relational parametricity (by a second logical
+relation).  Instantiation is side-effect free: it allocates a type
+variable and wraps, but never runs a check and never blames.  Casts
+between `∀` and non-`∀` types carry `inst` and `gen` evidence.  The
+parametricity theorem is exact at base types and `★`
+and holds "up to inert identity wrappers" at other types; two checked
+counterexamples show why exactness fails there.  Both developments are
+`--safe`: the parametricity relation is `Prop`-valued and takes
+propositional resizing as a hypothesis (a record argument, not a
+postulate).
+
+Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
+(the design decisions), [parametricity.md](parametricity.md) and
+[logrel-dgg.md](logrel-dgg.md).
+
+
+# 2. Types and imprecision
+
+## Syntax
+
+    Type            A, B, C  ::=  X | ι | ★ | A ⇒ B | ∀X. A
+    Base type       ι        ::=  ℕ | 𝔹
+    Ground type     G, H     ::=  X | ι | ★ ⇒ ★ | ∀X. ★
+    Atomic type              ::=  X | ι | ★
+
+In Agda types are de Bruijn: `＇ X`, `‵ ι`, `★`, `A ⇒ B`, `` `∀ A ``.
+
+* `Ty` [Types.agda:46](../Types.agda)
+* `Ground` [Types.agda:187](../Types.agda)
+* `Atom` [Types.agda:218](../Types.agda)
+
+## Imprecision (μ ⊢ A ⊑ B)
+
+`A ⊑ B` means `A` is at least as precise as `B`.  The environment `μ`
+marks each type variable `X⊑X` (it may only be compared with itself)
+or `X⊑★` (it may be compared with `★`).  At top level every variable
+is `X⊑X`: `A ⊑ B` is `idᵐ ⊢ A ⊑ B`.
+
+Example first.  The rule `∀⊑` lets a universal be less precise than
+its instance at `★`:
+
+        X⊑★ ⊢ X ⊑ ★  (X⊑★)      X⊑★ ⊢ X ⊑ ★  (X⊑★)
+        ---------------------------------------- (⇒⊑⇒)
+        X⊑★ ⊢ X ⇒ X ⊑ ★ ⇒ ★
+        ---------------------------------------- (∀⊑)
+        ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
+
+All the rules (`_⊢_⊑_` [Imprecision.agda:44](../Imprecision.agda)):
+
+    ---------- (★⊑★)    ---------- (ι⊑ι)    ---------- (X⊑X)
+    μ ⊢ ★ ⊑ ★           μ ⊢ ι ⊑ ι           μ ⊢ X ⊑ X
+
+    μ ⊢ A ⊑ A′    μ ⊢ B ⊑ B′                μ, X⊑X ⊢ A ⊑ B
+    ------------------------ (⇒⊑⇒)          ------------------ (∀⊑∀)
+    μ ⊢ A ⇒ B ⊑ A′ ⇒ B′                     μ ⊢ ∀X.A ⊑ ∀X.B
+
+    μ ⊢ A ⊑ ★    μ ⊢ B ⊑ ★
+    ---------------------- (⇒⊑★)    ---------- (ι⊑★)
+    μ ⊢ A ⇒ B ⊑ ★                   μ ⊢ ι ⊑ ★
+
+    ---------- (X⊑★)  μ(X) = X⊑★
+    μ ⊢ X ⊑ ★
+
+    μ, X⊑★ ⊢ A ⊑ B
+    --------------- (∀⊑)  A not a variable, X occurs in A,
+    μ ⊢ ∀X.A ⊑ B          X not free in B
+
+    ------------- (∀★⊑★)      μ, X⊑X ⊢ A ⊑ ★
+    μ ⊢ ∀X.★ ⊑ ★              --------------- (∀⊑★)  A ≠ ★
+                              μ ⊢ ∀X.A ⊑ ★
+
+    ------------------ (bot-elim)     -------------- (bot⊑★)
+    μ ⊢ ∀X.X ⊑ ∀X.★                   μ ⊢ ∀X.X ⊑ ★
+
+Examples of the less obvious rules: `∀X. ℕ ⊑ ★` by `∀⊑★` (the body
+does not use `X` at `★`), `∀X. ★ ⊑ ★` by `∀★⊑★`.  The last two rules
+exist so that consistency coincides with a common lower bound for the
+empty universal `∀X.X` (charter of `Imprecision.agda`).
+
+Constructor locations: `∀⊑` [Imprecision.agda:84](../Imprecision.agda),
+`∀⊑★` [Imprecision.agda:95](../Imprecision.agda),
+`X⊑★` [Imprecision.agda:79](../Imprecision.agda).
+
+Properties (statements at top level, proofs in `proof/`):
+
+    Lemma (imprecise-star).  If A is closed then A ⊑ ★.
+    Lemma (⊑-unique).  Any two derivations of μ ⊢ A ⊑ B are equal.
+    Lemma (⊑-trans).  If μ ⊢ A ⊑ B and μ ⊢ B ⊑ C then μ ⊢ A ⊑ C.
+
+* `imprecise-star` [ImprecisionProperties.agda:17](../ImprecisionProperties.agda)
+* `⊑-unique` [ImprecisionProperties.agda:21](../ImprecisionProperties.agda)
+* `⊑-trans` [ImprecisionComposition.agda:14](../ImprecisionComposition.agda)
+
+Uniqueness matters later: the logical relation is indexed by
+derivations, and e.g. `∀X. X ⇒ X ⊑ ★` has exactly one (by `∀⊑`; `∀⊑★`
+would need `X ⊑ ★` at mode `X⊑X`).
+
+
+# 3. Consistency with evidence
+
+Example first (`instId` [Example.agda:137](../Example.agda),
+`genId` [Example.agda:160](../Example.agda)):
+
+    inst (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
+    gen  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
+
+`inst` binds `X` in mode `X∼★`: `X` may be injected into `★` (`X!`)
+in positive positions and projected (`？X`) in negative ones, where
+the mode is flipped.  `gen` binds `X` in mode `★∼X`, the mirror.
+
+## Modes
+
+    Mode        v  ::=  X∼X | X∼★ | ★∼X | ★∼X∼★
+    Env∼        μ  ::=  a vector of modes, one per type variable
+
+* `∀ᶜ` binds its variable at `X∼X` (`extᵐ`), `inst` at `X∼★`
+  (`instᵐ`), `gen` at `★∼X` (`genᵐ`).
+* A function's domain is checked under `flip μ`, which swaps `X∼★`
+  and `★∼X`.
+* At top level, `A ∼ B` is `idᶜ ⊢ A ∼ B`, where every free variable
+  is `★∼X∼★` ("cross" mode).
+* `Var∼` [Consistency.agda:28](../Consistency.agda), `Env∼` is a `Vec`, so equal
+  environments are equal as data (no function extensionality).
+
+## Evidence (μ ⊢ A ∼ B)
+
+    Evidence  c, d  ::=  id | c ↦ d | ∀ᶜ c | c ! | ？ c | inst c | gen c
+                       | bot-elim | bot-intro
+
+Rules (`_⊢_∼_` [Consistency.agda:250](../Consistency.agda)):
+
+    ---------- (id)   A atomic
+    μ ⊢ A ∼ A
+
+    flip μ ⊢ A′ ∼ A    μ ⊢ B ∼ B′            μ, X∼X ⊢ A ∼ B
+    ----------------------------- (↦)        ----------------- (∀ᶜ)
+    μ ⊢ A ⇒ B ∼ A′ ⇒ B′                      μ ⊢ ∀X.A ∼ ∀X.B
+
+    μ ⊢ A ∼ G
+    ---------- (!)   G ground, μ ⊢ G ∼★, A ≠ ★
+    μ ⊢ A ∼ ★
+
+    μ ⊢ G ∼ B
+    ---------- (？)  G ground, μ ⊢★∼ G, B ≠ ★
+    μ ⊢ ★ ∼ B
+
+    μ, X∼★ ⊢ A ∼ B
+    --------------- (inst)  A not a variable, X occurs in A,
+    μ ⊢ ∀X.A ∼ B            X not free in B, B ≠ ★
+
+    μ, ★∼X ⊢ A ∼ B
+    --------------- (gen)   B not a variable, X occurs in B,
+    μ ⊢ A ∼ ∀X.B            X not free in A, A ≠ ★
+
+    ------------------ (bot-elim)     ------------------ (bot-intro)
+    μ ⊢ ∀X.X ∼ ∀X.★                   μ ⊢ ∀X.★ ∼ ∀X.X
+
+The gates: `μ ⊢ G ∼★` holds for `★ ⇒ ★`, `ι`, `∀X.★`, and for a variable `X`
+whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
+(`_⊢_∼★` [Consistency.agda:153](../Consistency.agda)). Constructor locations:
+`inst` [Consistency.agda:285](../Consistency.agda),
+`gen` [Consistency.agda:293](../Consistency.agda),
+`∀ᶜ` [Consistency.agda:264](../Consistency.agda),
+`bot-intro` [Consistency.agda:305](../Consistency.agda).
+
+Operations on evidence used by reduction:
+
+* `refl∼ A`: the identity evidence at `A`, built from `id`, `↦`, `∀ᶜ`.
+  `refl∼` [Consistency.agda:668](../Consistency.agda)
+* `c [ C ]ᶜ`: substitute the type `C` for the `X∼X` variable of a
+  `∀ᶜ` body; each leaf `id X` becomes `refl∼ C`.  Example:
+  `(id X ↦ id X) [ ℕ ⇒ ℕ ]ᶜ = (id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id ℕ)`.
+  `_[_]ᶜ` [Consistency.agda:1449](../Consistency.agda)
+* `c [ ★/0 ]ᶜ`: close an `inst` body at `★`; `X!` becomes `id ★`.
+  Example: `(？X ↦ X!) [ ★/0 ]ᶜ = id ★ ↦ id ★`.
+  `close-instᶜ` [Consistency.agda:1347](../Consistency.agda)
+
+## Consistency and imprecision
+
+    Theorem (consistency-iff-common-lower).
+      If c : A ∼ B is cross-free then D ⊑ A and D ⊑ B for some D;
+      if D ⊑ A and D ⊑ B for some D then A ∼ B.
+
+`consistency-iff-common-lower` [ImprecisionConsistency.agda:17](../ImprecisionConsistency.agda).
+Example: `∀X. X ⇒ X ∼ ★ ⇒ ★` and the common lower bound is `∀X. X ⇒ X` itself.
+Cross-free (`CrossFree` [Consistency.agda:1485](../Consistency.agda)) means no
+gate uses the `★∼X∼★` mode. It is needed: with a free variable `X`, the
+declarative relation derives `X ∼ ★` by `(id X) !` through the cross gate, but
+`X` has no lower bound below `★` because `⊑` marks free variables `X⊑X`.
+
+`Consistency2.agda` defines an algorithmic consistency `A ∼ᵘ B` as
+"the selector `lower?` finds a common lower bound"; it is what the
+type checker uses.
+
+    Theorem (consistent-star).  If A is closed then A ∼ ★.
+    Theorem (consistency↔consistency2).
+      If c : A ∼ B is cross-free then A ∼ᵘ B; if A ∼ᵘ B then A ∼ B.
+
+* `_∼ᵘ_` [Consistency2.agda:417](../Consistency2.agda)
+* `consistent-star` [ConsistencyProperties.agda:19](../ConsistencyProperties.agda)
+* `consistency↔consistency2` [ConsistencyProperties.agda:22](../ConsistencyProperties.agda)
+
+
+# 4. The source language
+
+## Syntax and typing
+
+    Term   L, M, N  ::=  x | λx:A. M | L ·[ℓ] M | ΛX. V | M [A] | κ
+                       | L ⊕[op at ℓ] M
+    Value  V        ::=  λx:A. M | κ | ΛX. M
+
+The body of `ΛX. V` must be a value (so instantiation never runs
+computation).  Applications and primitives carry a label `ℓ`; the
+compiler drops it, and `blame` in the cast calculus has no label.
+
+* `GTerm` [GradualTerms.agda:39](../GradualTerms.agda)
+* `_∣_⊢_⦂_` [GradualTerms.agda:81](../GradualTerms.agda)
+
+Typing (`Δ ∣ Γ ⊢ M ⦂ A`), the rules that use consistency:
+
+    Γ ⊢ L ⦂ A ⇒ B    Γ ⊢ M ⦂ A′
+    --------------------------- (⊢·)   A ∼ A′
+    Γ ⊢ L ·[ℓ] M ⦂ B
+
+    Γ ⊢ L ⦂ ★    Γ ⊢ M ⦂ A′
+    ----------------------- (⊢·★)  A′ ∼ ★
+    Γ ⊢ L ·[ℓ] M ⦂ ★
+
+    Value V    Γ, X ⊢ V ⦂ A
+    ----------------------- (⊢Λ)   X occurs in A
+    Γ ⊢ ΛX. V ⦂ ∀X. A
+
+    Γ ⊢ M ⦂ ∀X. B
+    ----------------- (⊢•)
+    Γ ⊢ M [A] ⦂ B[A]
+
+    Γ ⊢ L ⦂ A    Γ ⊢ M ⦂ B
+    ------------------------------ (⊢⊕)  A ∼ arg(op), B ∼ arg(op)
+    Γ ⊢ L ⊕[op at ℓ] M ⦂ res(op)
+
+plus the usual rules for variables, `λ` and constants.  Note `⊢Λ`'s
+side condition: the bound variable must occur in the body's type.
+`GradualTypeCheck.agda` is a type checker for this judgment.
+
+## Source precision (M ⊑ M′)
+
+Example
+(`id-prec` [GradualGuaranteeExamples.agda:146](../GradualGuaranteeExamples.agda)):
+
+    (λx:ℕ. x) 3  ⊑  (λx:★. x) 3     at ℕ ⊑ ★  (by ι⊑★)
+
+A second example, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
+
+    ΛX. λx:X. x  ⊑  λx:★. x         at ∀X. X ⇒ X ⊑ ★ ⇒ ★
+
+The judgment `μ ∣ γ ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` carries the imprecision derivation
+`p : μ ⊢ A ⊑ B` of the two types
+(`_∣_⊢ᴳ_⊑_⦂_⊑_∶_` [GradualTermImprecision.agda:103](../GradualTermImprecision.agda)).
+The rules, by name:
+
+* `x⊑xᴳ`, `ƛ⊑ƛᴳ`, `κ⊑κᴳ`, `⊕⊑⊕ᴳ`: structural.
+* `·⊑·ᴳ` (both operators functions), `·⊑·★ᴳ` (left a function, right
+  at `★`), `·★⊑·★ᴳ` (both at `★`).
+* `Λ⊑Λᴳ`: both sides `Λ`, at `∀⊑∀`.
+* `Λ⊑ᴳ`: a left `ΛX. V` against any right term `N′`, at `∀⊑`; the
+  body is compared with `N′` under `X⊑★`:
+
+        X⊑★ ∣ γ′ ⊢ᴳ V ⊑ N′ ⦂ A ⊑ B ∶ p
+        ------------------------------------- (Λ⊑ᴳ)  A not a variable,
+        μ ∣ γ ⊢ᴳ ΛX. V ⊑ N′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p          X occurs in A
+
+* `[]⊑[]ᴳ`: both sides instantiate.  `[]⊑ᴳ`: only the left
+  instantiates, at a type `T ⊑ ★`:
+
+        M ⊑ M′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p    μ ⊢ T ⊑ ★
+        -------------------------------------- ([]⊑ᴳ)
+        M [T] ⊑ M′ ⦂ A[T] ⊑ B
+
+Rule locations:
+`Λ⊑ᴳ` [GradualTermImprecision.agda:156](../GradualTermImprecision.agda),
+`[]⊑ᴳ` [GradualTermImprecision.agda:176](../GradualTermImprecision.agda).
+
+
+# 5. The cast calculus
+
+## Syntax
+
+    Term       L, M, N  ::=  x | ƛ N | L · M | Λ V | M ⦂∀ B [A] | $κ
+                           | M ⊕[op] N | M ⟨ c ⟩ | M ↑ c | M ↓ c | blame
+    Conv↑      c        ::=  unseal X R | c↓ ↦↑ c↑ | ∀↑ c | id↑ A
+    Conv↓      c        ::=  seal X R   | c↑ ↦↓ c↓ | ∀↓ c | id↓ A
+    Store      Σ        ::=  ∅ | Σ, X | Σ, X := A
+
+* `ƛ` is unannotated; a type application `M ⦂∀ B [A]` records the body
+  `B` of the universal it instantiates.
+* `M ⟨ c ⟩` casts with consistency evidence `c : μ ⊢ A ∼ B`.
+* `M ↑ c` (reveal) and `M ↓ c` (conceal) are conversions:
+  `unseal X R : X ⇒↑ R` and `seal X R : R ⇒↓ X`.  The representation
+  `R` is recorded in the conversion.
+* A store entry is `X` (bound by an enclosing `Λ`, `store-lift`) or
+  `X := A` (allocated at run time, `store-bind`).  Reduction never
+  reads the store; only its size matters.
+
+Links: `Term` [CastTerms.agda:40](../CastTerms.agda),
+`Conv↑` [Conversion.agda:44](../Conversion.agda),
+`Conv↓` [Conversion.agda:58](../Conversion.agda),
+`TyStore` [TyStore.agda:15](../TyStore.agda).
+
+## Generated conversions
+
+A type application wraps the body in a conversion generated from the
+body's type.  Examples:
+
+    〖 α , ℕ ↑ α ⇒ α 〗  =  seal α ℕ ↦↑ unseal α ℕ
+                             : Conv↑ (α ⇒ α) (ℕ ⇒ ℕ)
+
+    〖 β , 𝔹 ↑ (ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ) 〗
+        =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
+
+`〖 X , R ↑ B 〗` unseals `X` in positive positions and seals it in
+negative ones (`makeConceal` is the mirror).  It walks the whole type,
+so where `X` does not occur it leaves identity conversions such as
+`id↓ ℕ ↦↑ id↑ ℕ`; these matter for parametricity (Section 11).
+
+* `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
+* `makeConceal` [Conversion.agda:88](../Conversion.agda)
+
+## Values
+
+    Value V, W  ::=  ƛ N | Λ V | $κ
+                   | V ⟨ c ⟩   if c is inert
+                   | V ↑ c     if c is  _ ↦↑ _  or  ∀↑ _
+                   | V ↓ c     if c is  seal X R,  _ ↦↓ _  or  ∀↓ _
+    Inert c     ::=  (id G) ! | c ↦ d | ∀ᶜ c | gen c   (c GenSafe)
+    GenSafe c   ::=  c ↦ d | ∀ᶜ c | inst c | gen c     (c GenSafe)
+
+`GenSafe` keeps a check that could fail (a projection) out from under a
+suspended `gen`; an `inst` may sit there because instantiation never
+fails (`Rationale.md`, "Instantiation does not perform observable
+computation").
+
+* `Value` [CastTerms.agda:126](../CastTerms.agda)
+* `Inert` [CastTerms.agda:85](../CastTerms.agda)
+* `GenSafe` [CastTerms.agda:62](../CastTerms.agda)
+
+## Typing (⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A)
+
+The rules that differ from System F
+(`_⊢_⦂_` [CastTerms.agda:174](../CastTerms.agda)):
+
+    Γ ⊢ M ⦂ A    c : μ ⊢ A ∼ B
+    -------------------------- (⊢⟨⟩)
+    Γ ⊢ M ⟨ c ⟩ ⦂ B
+
+    Γ ⊢ M ⦂ A    Σ ⊢↑ c        (c : Conv↑ A B)
+    ----------------------- (⊢reveal)
+    Γ ⊢ M ↑ c ⦂ B
+
+    Γ ⊢ M ⦂ A    Σ ⊢↓ c        (c : Conv↓ A B)
+    ----------------------- (⊢conceal)
+    Γ ⊢ M ↓ c ⦂ B
+
+    Value V    ⟨ Δ+1 , Σ, X , ⇑Γ ⟩ ⊢ V ⦂ A
+    ------------------------------------- (⊢Λ)
+    Γ ⊢ Λ V ⦂ ∀X. A
+
+    Γ ⊢ L ⦂ ∀X. C
+    ------------------------ (⊢•)
+    Γ ⊢ L ⦂∀ C [A] ⦂ C[A]
+
+    ------------------- (⊢blame)
+    Γ ⊢ blame ⦂ A
+
+`Σ ⊢↑ c` checks that every `unseal X R` in `c` has `Σ ∋ X ⦂ R`
+(`_⊢↑_` [Conversion.agda:128](../Conversion.agda)). The cast rule does not check
+the cast's mode environment `μ` against anything: a cast carries its own modes.
+
+
+# 6. Reduction
+
+## A worked trace: sealing and unsealing through `gen`
+
+The program from Section 1 (`genExample` [Example.agda:163](../Example.agda)),
+with `c = α! ↦ ？α` after allocation:
+
+       ((λx. x) ⟨ gen (X! ↦ ？X) ⟩) ⦂∀ (X ⇒ X) [ℕ] · 42
+    —→[α:=ℕ]  ((λx. x) ⟨ c ⟩ ↑ (seal α ℕ ↦↑ unseal α ℕ)) · 42     β-gen
+    —→  (((λx. x) ⟨ c ⟩) · (42 ↓ seal α ℕ)) ↑ unseal α ℕ        β-reveal-⇒
+    —→  (((λx. x) · ((42 ↓ seal α ℕ) ⟨ α! ⟩)) ⟨ ？α ⟩)
+          ↑ unseal α ℕ                                         β-⇒
+    —→  ((42 ↓ seal α ℕ) ⟨ α! ⟩ ⟨ ？α ⟩) ↑ unseal α ℕ            β
+    —→  (42 ↓ seal α ℕ) ↑ unseal α ℕ                            tag-untag
+    —→  42                                                     conceal-reveal
+
+The `gen` variable stays in the cast as a runtime tag `α`; the
+allocation's reveal seals the argument at `α` (negative position) and
+unseals the result (positive position).  Agda checks the rule at every
+step (`genExample-rules` [Example.agda:281](../Example.agda), using
+`evalRules` [Eval.agda:547](../Eval.agda)), and each intermediate term
+above was compared with the evaluator's run (`evalTerms`).
+
+## A worked trace: `inst` allocates twice
+
+From `instExample` [Example.agda:140](../Example.agda), with `f = Λ (ƛ x)`,
+`v = 42⟨ℕ!⟩`, `r = (seal β α ↦↑ unseal β α)` and
+`s = (seal α ★ ↦↑ unseal α ★)`:
+
+       ((f ⟨ inst (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
+    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s) ⟨ id ★ ↦ id ★ ⟩ · v)
+                ⟨ ？ℕ ⟩                                      β-inst
+    —→[β:=α]  ((((ƛ x) ↑ r) ↑ s) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
+    —→  ((((ƛ x) ↑ r) ↑ s) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩     β-⇒
+    —→  ((((ƛ x) ↑ r) ↑ s) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩               β-id
+    —→  ((((ƛ x) ↑ r) · (v ↓ seal α ★)) ↑ unseal α ★)
+          ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                   β-reveal-⇒
+    —→  ((((ƛ x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
+          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β-reveal-⇒
+    —→  (((v ↓ seal α ★ ↓ seal β α) ↑ unseal β α)
+          ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β
+    —→  ((v ↓ seal α ★) ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩         conceal-reveal
+    —→  v ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                    conceal-reveal
+    —→  v ⟨ ？ℕ ⟩                                             β-id
+    —→  42                                                     tag-untag
+
+(`β-id` fires on the argument first because `ξ-·₂` reduces the
+argument `v ⟨ id ★ ⟩` before the application.)
+
+The `inst` variable is closed at `★` in the cast (`X!` became `id ★`)
+and is represented only by the seals of the allocation's reveal: the
+`ℕ` tag passes through the abstract boundary and the final projection
+succeeds (`Rationale.md`, "Instantiation closes consistency at star";
+the run confirms `(？X ↦ X!) [★/0]ᶜ = id ★ ↦ id ★`).  Agda checks the
+rule at every step (`instExample-rules` [Example.agda:285](../Example.agda)),
+and each term above was compared with the evaluator's run.
+
+A blaming run (`blameExample` [Example.agda:215](../Example.agda)): the
+non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `gen (gen …)` to
+`∀X.∀Y. X ⇒ Y ⇒ X` and run at `[ℕ] [𝔹] 42 true` returns its second argument,
+which carries `Y`'s tag; the result projection checks `X`'s tag, and
+`tag-untag-bad` blames.  The run takes 20 steps; Agda checks the rule at
+each (`blameExample-rules` [Example.agda:290](../Example.agda)): `β-gen`,
+`β-reveal-∀`, `β-gen` allocate `X` and `Y`; reveals and the
+`β-⇒`/`β` pairs pass `42` and `true` in under their seals and tags;
+`tag-untag-bad` fires on `true`'s `Y` tag against `？X`; three
+`blame-reveal` steps propagate blame out through the reveals.
+
+## Pure reduction (M —→ N)
+
+`_—→_` [Reduction.agda:152](../Reduction.agda):
+
+    $κ ⊕[op] $κ′              —→  $κ″                           (δ-⊕)
+    (ƛ N) · V                 —→  N [ V ]                       (β)
+    V ⟨ id A ⟩                —→  V                             (β-id)
+    (V ⟨ c ↦ d ⟩) · W         —→  (V · (W ⟨ c ⟩)) ⟨ d ⟩         (β-⇒)
+    (V ⟨ ∀ᶜ c ⟩) ⦂∀ B [C]     —→  (V ⦂∀ A [C]) ⟨ c [ C ]ᶜ ⟩     (β-∀)
+    V ⟨ c ! ⟩                 —→  V ⟨ c ⟩ ⟨ (id G) ! ⟩          (ground)
+                                    if c : A ∼ G and A ≠ G
+    V ⟨ ？ c ⟩                —→  V ⟨ ？(id G) ⟩ ⟨ c ⟩          (expand)
+                                    if c : G ∼ B and G ≠ B
+    V ⟨ G! ⟩ ⟨ ？G ⟩          —→  V                             (tag-untag)
+    V ⟨ G! ⟩ ⟨ ？H ⟩          —→  blame         if G ≠ H        (tag-untag-bad)
+    V ⟨ bot-intro ⟩           —→  blame                         (blame-bot-intro)
+    (V ↑ (c ↦↑ d)) · W        —→  (V · (W ↓ c)) ↑ d             (β-reveal-⇒)
+    (V ↓ (c ↦↓ d)) · W        —→  (V · (W ↑ c)) ↓ d             (β-conceal-⇒)
+    V ↑ id↑ A                 —→  V                             (id-reveal)
+    V ↓ id↓ A                 —→  V                             (id-conceal)
+    (V ↓ seal X R) ↑ unseal X R  —→  V                          (conceal-reveal)
+
+plus blame propagation: `blame-·₁`, `blame-·₂`, `blame-•`, `blame-⟨⟩`,
+`blame-reveal`, `blame-conceal`, `blame-⊕₁`, `blame-⊕₂`.
+
+Tags at variables are compared by name: `tag-untag-bad` covers
+`V ⟨ α! ⟩ ⟨ ？β ⟩` with `α ≠ β`.  `β-∀` is the only rule that
+substitutes a type into a cast; it allocates nothing.
+
+## Store-changing reduction (M —→[ χ ] N)
+
+A step carries a store change `χ ::= keep | bind A`; `bind A` allocates
+a new variable `α := A` (de Bruijn index 0; older names shift).
+`_—→[_]_` [Reduction.agda:310](../Reduction.agda):
+
+    M —→ N
+    -------------- (pure-step)
+    M —→[keep] N
+
+    (Λ V) ⦂∀ B [A]          —→[bind A]  V ↑ 〖 α , A ↑ B 〗        (β-Λ)
+    V ⟨ inst c ⟩            —→[bind ★]  (V ⦂∀ A [α]) ↑ 〖 α , ★ ↑ A 〗
+                                          ⟨ c [ ★/0 ]ᶜ ⟩       (β-inst)
+    (V ⟨ gen c ⟩) ⦂∀ B [C]  —→[bind C]  V ⟨ c ⟩ ↑ 〖 α , C ↑ B 〗  (β-gen)
+                                          if GenSafe c
+    (V ↑ ∀↑ c) ⦂∀ B [A]     —→[bind A]  ((V ⦂∀ C [α]) ↑ c)
+                                          ↑ 〖 α , A ↑ B 〗      (β-reveal-∀)
+    (V ↓ ∀↓ c) ⦂∀ B [A]     —→[bind A]  ((V ⦂∀ C [α]) ↓ c)
+                                          ↑ 〖 α , A ↑ B 〗      (β-conceal-∀)
+
+(old terms on the right are shifted by `⇑`; `inst c : ∀X.A ∼ B`,
+`gen c : A ∼ ∀X.B`, `∀↑ c : Conv↑ (∀X.C) (∀X.B)`), and congruence
+rules `ξ-·₁`, `ξ-·₂`, `ξ-•`, `ξ-⟨⟩`, `ξ-reveal`, `ξ-conceal`, `ξ-⊕₁`,
+`ξ-⊕₂`, which carry `χ` and shift the parts that did not step.
+
+* `β-Λ` [Reduction.agda:318](../Reduction.agda)
+* `β-inst` [Reduction.agda:324](../Reduction.agda)
+* `β-gen` [Reduction.agda:335](../Reduction.agda)
+* `β-reveal-∀` [Reduction.agda:346](../Reduction.agda)
+* `β-conceal-∀` [Reduction.agda:355](../Reduction.agda)
+* `β-∀` [Reduction.agda:177](../Reduction.agda)
+* `M —↠[ χs ] N`, many steps with a list of store changes:
+  `_—↠[_]_` [Reduction.agda:441](../Reduction.agda)
+
+Design point: instantiation (`β-Λ`, `β-inst`, `β-gen`, `β-reveal-∀`,
+`β-conceal-∀`) allocates and wraps, but never blames and never runs a
+check; every check sits outside a suspended `gen` (`GenSafe`).
+
+## Observations of a run
+
+    Convergesᶜ M      =  M —↠ N for some N that is a value or blame
+    Divergesᶜ M       =  not (Convergesᶜ M)
+    DivergeOrBlameᶜ M =  every N with M —↠ N is blame or steps
+    ConstOrInj ι κ V  =  V is $κ, or V is $κ ⟨ c ! ⟩ injected at ι
+
+* `Convergesᶜ` [Reduction.agda:476](../Reduction.agda)
+* `Divergesᶜ` [Reduction.agda:481](../Reduction.agda)
+* `DivergeOrBlameᶜ` [Reduction.agda:485](../Reduction.agda)
+* `ConstOrInj` [Reduction.agda:494](../Reduction.agda)
+
+
+# 7. Compilation
+
+Example (README; checked in `notes/ParamCounterexample.agda`):
+
+    (λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)
+      ~>  (ƛ h) · ((Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩)
+      —↠  (Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩
+
+The application inserts the reflexive cast at `∀X. X ⇒ X`; the run returns it as
+a value
+(`pass-result` [notes/ParamCounterexample.agda:101](ParamCounterexample.agda)).
+
+`compileᴱ` (`compileᴱ` [Elaborate.agda:36](../Elaborate.agda)) translates a
+typing derivation; a cast goes wherever the typing used consistency:
+
+    ⟦ x ⟧                =  x
+    ⟦ λx:A. M ⟧          =  ƛ ⟦ M ⟧
+    ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ eager (sym e) ⟩)
+                              (⊢·, e : A ∼ A′)
+    ⟦ L ·[ℓ] M ⟧         =  (⟦ L ⟧ ⟨ ？(id ★ ↦ id ★) ⟩) · (⟦ M ⟧ ⟨ eager e ⟩)
+                              (⊢·★, e : A′ ∼ ★)
+    ⟦ ΛX. V ⟧            =  Λ ⟦ V ⟧
+    ⟦ M [A] ⟧            =  ⟦ M ⟧ ⦂∀ B [A]        (M : ∀X. B)
+    ⟦ κ ⟧                =  $κ
+    ⟦ L ⊕[op at ℓ] M ⟧   =  (⟦ L ⟧ ⟨ eager e₁ ⟩) ⊕[op] (⟦ M ⟧ ⟨ eager e₂ ⟩)
+
+Casts are inserted even when trivial (`3 ⟨ id ℕ ⟩`, removed by `β-id`). The cast
+on a dynamic operator is always
+`dynamic-function-cast` [Elaborate.agda:33](../Elaborate.agda).
+`Compile.compile` is the same translation without `eager`, together with its
+typing.
+
+**Eager normal form.** `eager` (`eager` [EagerCast.agda:117](../EagerCast.agda))
+rewrites every `gen (inst d)` to `inst (gen d̃)` (the two innermost variables
+exchanged), deriving the same judgment. Example: the compiled cast
+`inst (gen ((Z!) ↦ (？Y ↦ Y!))) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
+(`notes/cast-reachability.md`, row 1). Without it the more precise program could
+instantiate a paired variable before the less precise one does
+([logrel-dgg.md](logrel-dgg.md), Section 2). `proof/LR/EagerCast.agda` defines
+the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
+
+    Theorem (compileᴱ-⊢).  If Δ ∣ Γ ⊢ M ⦂ A then
+      ⟨ Δ , Σ , Γ ⟩ ⊢ compileᴱ M⊢ ⦂ A, for every store Σ.
+
+* `compileᴱ-⊢` [CompileTyping.agda:24](../CompileTyping.agda)
+* `compileᴱ-⊢-closed` [CompileTyping.agda:30](../CompileTyping.agda)
+
+
+# 8. Baseline metatheory
+
+    Theorem (progress).  If ⟨ Δ , Σ , ∅ ⟩ ⊢ M ⦂ A then M is a value,
+      or M —→[ χ ] N for some χ and N, or M = blame.
+
+    Theorem (preservation).  If ⟨ Δ , Σ , ∅ ⟩ ⊢ M ⦂ A and M —→[ χ ] N
+      then ⟨ Δ′ , χ ▷ Σ , ∅ ⟩ ⊢ N ⦂ χ ▷ A.  (multi-preservation: the
+      same for —↠.)
+
+    Theorem (det).  If M —→[ χ₁ ] N₁ and M —→[ χ₂ ] N₂ then the store
+      sizes, the store changes and the results agree.
+
+    Theorem (det-↠-value).  Two runs of M to values agree.
+
+    Theorem (↠-value-blame).  No M runs both to a value and to blame.
+
+* `progress` [TypeSafety.agda:24](../TypeSafety.agda)
+* `preservation` [TypeSafety.agda:32](../TypeSafety.agda)
+* `multi-preservation` [TypeSafety.agda:39](../TypeSafety.agda)
+* `det` [Determinism.agda:22](../Determinism.agda)
+* `det-↠-value` [Determinism.agda:30](../Determinism.agda)
+* `↠-value-blame` [Determinism.agda:38](../Determinism.agda)
+
+Results over different store sizes are compared as dependent pairs, so
+no heterogeneous equality is needed.  The imprecision and consistency
+properties are in Sections 2 and 3.
+
+
+# 9. The dynamic gradual guarantee
+
+## Examples
+
+From `GradualGuaranteeExamples.agda`, each pair compiled by `compileᴱ`
+and run by `Eval`:
+
+* `(λx:ℕ. x) 3  ⊑  (λx:★. x) 3` at `ℕ ⊑ ★`. Left returns `3`; part 1 says the
+  right returns `3` or `3` injected; it returns `3 ⟨ ℕ! ⟩`
+  (`id-three` [GradualGuaranteeExamples.agda:185](../GradualGuaranteeExamples.agda)).
+* `(λx:ℕ. x) 3 + 1  ⊑  (λx:★. x) 3 + 1` at `ℕ ⊑ ℕ`. The right returns `4`; part
+  3 says the left returns the same constant
+  (`add-part3` [GradualGuaranteeExamples.agda:224](../GradualGuaranteeExamples.agda)).
+* The more precise program blames:
+
+      (λx:ℕ. x) ((λy:★. y) true)  ⊑  (λx:★. x) ((λy:★. y) true)
+
+  The left casts `true ⟨ 𝔹! ⟩` to `ℕ`, and `tag-untag-bad` blames; the right
+  returns `true ⟨ 𝔹! ⟩`. Part 3 at the right's run must take its blame branch
+  (`b-part3` [GradualGuaranteeExamples.agda:268](../GradualGuaranteeExamples.agda)).
+
+## Statement
+
+`dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
+Let `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` be closed, and `M⊢`, `M′⊢` any typing
+derivations. Write `L = compileᴱ M⊢` and `R = compileᴱ M′⊢`.
+
+    1. If L —↠ V and V is a value, then R —↠ V′ for some value V′,
+       and if A = ι then V = $κ and ConstOrInj ι κ V′.
+    2. If Divergesᶜ L then Divergesᶜ R.
+    3. If R —↠ V′ and V′ is a value, then either L —↠ V for some
+       value V (and if B = ι then V = V′ = $κ for some κ), or
+       L —↠ blame.
+    4. If Divergesᶜ R then DivergeOrBlameᶜ L.
+
+The statement observes constants only, not the logical relation, so
+the relation stays out of the audit surface.  The relation itself
+relates final values at every type (`RelAt` in the proof).  The
+guarantee is stated for every typing derivation of `M` and `M′`.
+
+
+# 10. The logical relation for the DGG (proof/LR/)
+
+Design note: [logrel-dgg.md](logrel-dgg.md).  Its Sections 6.1 to 6.10
+are the first paper design; Section 6.11 replaces semantic relations
+by descriptors, and that is what the Agda defines.  Below is what the
+Agda defines.
+
+## Route
+
+    source precision  --(elaboration-preserves-precision)-->
+    cast-calculus precision  --(fundamental)-->
+    semantic judgment  --(closedℰ, adequacy)-->  dgg
+
+* `elaboration-preserves-precision` [proof/LR/Meta.agda:55](../proof/LR/Meta.agda)
+* `fundamental` [proof/LR/Fundamental.agda:21](../proof/LR/Fundamental.agda)
+* `dgg` [proof/LR/Guarantee.agda:434](../proof/LR/Guarantee.agda)
+
+## Two-context type precision (Φ ⊢ A ⊑ B)
+
+The left type lives in `Δ`, the right type in `Δ′`, and
+`Φ : Corr Δ Δ′` says, for each left variable, whether it is `pair`ed
+with a right variable (`X⊑Y`), left-`only` (`X⊑★`, bound by a
+left-only `Λ` or `∀⊑`), or `dead` (bound by `∀⊑★`); `gonly` is used
+only inside the cast lemma.  The rules are those of Section 2, except
+that `X ⊑ Y` needs a pair, `X ⊑ ★` needs a left-only variable, and
+`∀⊑` does not shift the right type.  Example:
+
+    only [] ⊢ X ⊑ ★     only [] ⊢ X ⊑ ★
+    ------------------------------------ (⇒⊑⇒)
+    only [] ⊢ X ⇒ X ⊑ ★ ⇒ ★
+    ------------------------------------ (∀⊑)
+    [] ⊢ ∀X. X ⇒ X ⊑ ★ ⇒ ★
+
+The single-context relation of Section 2 allows `X ⊑ X` for every
+variable, which admits a counterexample to catch-up
+(`notes/denotational-dgg.md`, Section 8, risk 4).
+
+* `Corr` [proof/LR/Precision.agda:45](../proof/LR/Precision.agda)
+* `_⊢_⊑_` [proof/LR/Precision.agda:122](../proof/LR/Precision.agda)
+
+## Cast-calculus term precision
+
+`Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`, rules `x⊑x`, `ƛ⊑ƛ`, `·⊑·`, `Λ⊑Λ`,
+`Λ⊑`, `•⊑•`, `•⊑`, `κ⊑κ`, `⊕⊑⊕`, and two cast rules:
+
+    M ⊑ M′ ⦂ C ⊑ C′ ∶ p    Φ ⊢ A ⊑ A′
+    --------------------------------- (⟨⟩⊑⟨⟩)  c : C ∼ A, c′ : C′ ∼ A′,
+    M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′               both eager
+
+    M ⊑ M′ ⦂ A ⊑ ★ ∶ p    Φ ⊢ A ⊑ ★ ⇒ ★
+    ---------------------------------------------- (⊑⟨⟩)
+    M ⊑ M′ ⟨ ？(id ★ ↦ id ★) ⟩ ⦂ A ⊑ ★ ⇒ ★
+
+The two-sided rule does not relate the casts to each other, only
+their types; the cast lemma has to cover every pair of eager casts at
+related types.
+
+* `_∣_⊢_⊑_⦂_⊑_∶_` [proof/LR/CastPrecision.agda:101](../proof/LR/CastPrecision.agda)
+* `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:164](../proof/LR/CastPrecision.agda)
+
+## Worlds and descriptors
+
+A world (`World` [proof/LR/World.agda:240](../proof/LR/World.agda)) has the left
+store size `ΔL`, a right scope `ΔR`, a right store `storeR` that is a prefix of
+the scope (the rest is reserved for allocations the right will replay), the
+right store's contents `ΣR`, and for each left store variable a **tag
+descriptor**: optionally the right variable that tags too, and an entry for the
+payloads. Worlds are syntax and live in `Set`. Extension `w′ ⊒ w`
+(`_⊒_` [proof/LR/World.agda:262](../proof/LR/World.agda)) embeds the stores in
+order and keeps every old tag, renamed.
+
+A **descriptor** (`Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)) is a
+two-context precision derivation with an environment: `desc p env envR`. Each
+left variable's entry (`Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda))
+is
+
+    seals X Xs Ys c
+
+left seals `X, Xs` (outermost first), right wrappers `Ys` (`rseal Y`
+or `rtag Y`), and a descriptor `c` for the contents.  Examples from the
+charter of `Desc.agda`:
+
+    shared variable                  seals Xl [] [ rseal Xr ] c
+    left-only variable               seals Xl [] [] c
+    after a right inst               seals σ [] [ rseal β′ , rseal α′ ] c
+    after a right gen                seals β [] [ rtag α′ , rseal α′ ] c
+
+An interpretation
+(`Interp` [proof/LR/Relation.agda:106](../proof/LR/Relation.agda)) gives each
+left variable a left type `δl X`, each right variable a right type `δr Y`, and
+each left variable a leaf: `syn e` (an entry, read on demand) or `sem R` (a
+semantic relation `RelΩ`, built by a `∀` clause for its bound variable, defined
+only below the clause's stage).
+
+## The value relation 𝒱ᵈₙ⟦ p ⟧ δ w Vl Vr
+
+Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)): `≺`
+counts the left program's steps, `≻` the right program's. The relation is
+`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda), by recursion on the
+stage and on `p`. The main clauses:
+
+    𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr      =  Vl = Vr = $κ for some κ
+    𝒱ᵈₙ⟦ X⊑Y ⟧, ⟦ X⊑★ ⟧   =  the leaf of X: an entry (peel the seals,
+                              then read the contents one stage down,
+                              or by G at stage n in ≻ when there is
+                              no right wrapper) or a semantic
+                              relation at stage n
+    𝒱≺ₙ⟦ ★⊑★ ⟧ Vl Vr      =  star: Vl = W ⟨ G! ⟩, and by G
+                                 X:      the tag descriptor of X
+                                 ι:      W = $κ, Vr = $κ ⟨ ι! ⟩
+                                 ★ ⇒ ★:  Vr = Wr ⟨ (★⇒★)! ⟩ and
+                                         𝒱ₙ₋₁⟦ ★⇒★ ⊑ ★⇒★ ⟧ W Wr
+                                 ∀★:     the ∀★ payload, stage n − 1
+    𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Vr  =  for all w′ ⊒ w, n′ ≤ n, values Wl, Wr
+                              (Wr typed) with 𝒱ᵈₙ′⟦ p ⟧ Wl Wr:
+                              ℰᵈₙ′⟦ q ⟧ (Vl · Wl) (Vr · Wr)
+    𝒱≺ₙ⟦ ⇒⊑★ p q ⟧ Vl Vr  =  Vr = Wr ⟨ (★⇒★)! ⟩ and the ⇒⊑⇒ clause
+                              of p, q relates Vl, Wr
+    𝒱≺ₙ⟦ ι⊑★ ⟧ Vl Vr      =  Vl = $κ and Vr = $κ ⟨ ι! ⟩
+    𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr    =  for all w′ ⊒ w, n′ ≤ n, well-formed sealed
+                              descriptors c:
+                              ℰᵈₙ′⟦ p ⟧ under δ, X ↦ (leftTy c,
+                              rightTy c, leaf of c below n′) of
+                              (Vl ⦂∀ _ [leftTy c]) (Vr ⦂∀ _ [rightTy c])
+    𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr     =  for all w′ ⊒ w, n′ ≤ n, sealed descriptors
+                              c whose right values have type ★:
+                              ℰᵈₙ′⟦ p ⟧ (Vl ⦂∀ _ [leftTy c]) Vr
+                              (only the left instantiates; into ★ in
+                              ≺ the clause also fixes the ground at
+                              which Vr is injected, injOf)
+    𝒱ᵈₙ⟦ bot-elim ⟧, ⟦ bot⊑★ ⟧  =  empty
+
+The clause names: `funRel`, `funStar`, `allPair`, `allOnly`,
+`allOnlyG`, `allDeadStar` (for `∀⊑★`), `starAll` (for `∀★⊑★`, also
+`★`'s `∀★` payload).
+
+* `funRel` [proof/LR/Relation.agda:506](../proof/LR/Relation.agda)
+* `allPair` [proof/LR/Relation.agda:564](../proof/LR/Relation.agda)
+* `allOnly` [proof/LR/Relation.agda:591](../proof/LR/Relation.agda)
+* `star` [proof/LR/Relation.agda:479](../proof/LR/Relation.agda)
+* `entry` [proof/LR/Relation.agda:449](../proof/LR/Relation.agda)
+
+**The guard convention for `≻`.**  In `≻` the left's steps are not
+counted, and left-only operations (a projection `？X`, a reveal, an
+instantiation) happen at precisions whose right type is `★`.  So every
+relation whose right type is `★` is read through a guarded relation
+`G` (`G` [proof/LR/Relation.agda:395](../proof/LR/Relation.agda)):
+
+    G 0 p          =  everything
+    G (k+1) ★⊑★    =  star at k + 1 (payloads read at k)
+    G (k+1) ι⊑★    =  Vl = $κ and Vr = $κ ⟨ ι! ⟩
+    G (k+1) ⇒⊑★    =  funStar at k
+    G (k+1) X⊑★    =  the leaf at k + 1
+    G (k+1) ∀⊑     =  injOf and allOnlyG at k + 1 (the new variable's
+                      leaf one stage down)
+    G (k+1) ∀★⊑★, ∀⊑★  =  starAll, allDeadStar at k
+
+`G` reads the same stage only through tags and entries, which peel a
+seal from the left term, so the definition is well founded.
+
+## The expression relation
+
+`ℰᵍ` [proof/LR/Relation.agda:289](../proof/LR/Relation.agda) (and `ℰ d n p w δ`
+= `ℰᵍ d n w (𝒱≤ d _ p _ (δ ↑ _))`):
+
+    ℰ≺ₙ Ml Mr  holds if one of
+      * Ml takes n steps (runs out);
+      * Ml —→^k blame with k < n;
+      * Ml —→^k Vl, Mr —↠ Vr, k + n′ = n, and Vl, Vr are related
+        at stage n′ in a world over the two final stores.
+
+    ℰ≻ₙ Ml Mr  holds if one of
+      * Mr takes n steps;
+      * Ml —↠ blame (any number of steps);
+      * Ml —↠ Vl, Mr —→^k Vr, k + n′ = n, and Vl, Vr related at n′.
+
+A right `blame` is never allowed unless the left also blames.
+
+## The fundamental lemma
+
+The semantic judgment `Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p`
+(`_∣_⊨_⊑_⦂_⊑_∶_` [proof/LR/Semantic.agda:112](../proof/LR/Semantic.agda)) says:
+the right term is typed, and for every direction, stage `n`, world `w`,
+embeddings `ηL`, `ηR` of the term's type variables into the stores,
+interpretation `δ` satisfying `FundI`, and closing substitutions related by `𝒢`,
+
+    ℰᵈₙ⟦ p ⟧ δ w (close ηL σL M) (close ηR σR M′).
+
+`FundI` (`FundI` [proof/LR/Semantic.agda:63](../proof/LR/Semantic.agda)) fixes
+the fundamental lemma's interpretations: every type variable is a store
+variable, every leaf a syntactic entry, a paired variable's store variable is
+tagged by its partner, a left-only one by no right variable. `𝒢`
+(`𝒢` [proof/LR/Semantic.agda:89](../proof/LR/Semantic.agda)) relates the
+substitutions pointwise, right values typed.
+
+    Theorem (fundamental).
+      If Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p then Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p.
+
+`fundamental` [proof/LR/Fundamental.agda:21](../proof/LR/Fundamental.agda), one
+compatibility lemma per rule: `compat-x`, `compat-κ`, `compat-ƛ`, `compat-·`,
+`compat-⊕`, `compat-Λ⊑Λ`, `compat-Λ⊑`, `compat-•⊑•`, `compat-•⊑`, `compat-⟨⟩`,
+`compat-⊑⟨⟩`. The hardest are:
+
+* `compat-Λ⊑` [proof/LR/CompatLamOnly.agda:541](../proof/LR/CompatLamOnly.agda):
+  a left-only `Λ`.
+* `compat-•⊑` [proof/LR/CompatTyApp.agda:424](../proof/LR/CompatTyApp.agda): a
+  left-only type application, via the substitution lemma
+  (`𝒱-tyapp` [proof/LR/SubstLemma.agda:1318](../proof/LR/SubstLemma.agda) for
+  `•⊑•`).
+* `compat-⟨⟩`, via the cast lemma.
+
+Supporting lemmas: Kripke monotonicity and downward closure
+(`proof/LR/Monotone.agda`), the bind lemma
+(`ℰ-bind` [proof/LR/Expression.agda:495](../proof/LR/Expression.agda)), backward
+reduction
+(`ℰ-anti-≺` [proof/LR/Expression.agda:157](../proof/LR/Expression.agda) and
+`ℰ-anti-≻`), uniqueness of two-context derivations
+(`proof/LR/PrecisionUnique.agda`).
+
+## The cast lemma
+
+`CastLemma` [proof/LR/CastLemma.agda:726](../proof/LR/CastLemma.agda): for eager
+casts `c : ν ⊢ C ∼ A` and `c′ : ν′ ⊢ C′ ∼ A′`, derivations `p : C ⊑ C′` and
+`r : A ⊑ A′`, and hypotheses `h` about the interpretation
+(`CastHyp` [proof/LR/CastLemma.agda:247](../proof/LR/CastLemma.agda)),
+
+    if Vl, Vr are values and 𝒱ᵈₙ⟦ p ⟧ Vl Vr (Vr typed) then
+       ℰᵈₙ⟦ r ⟧ (Vl ⟨ c closed by δl ⟩) (Vr ⟨ c′ closed by the right ⟩).
+
+It is proved by well-founded recursion on `castSize c + castSize c′`
+(`castLemma` [proof/LR/CastInduction.agda:821](../proof/LR/CastInduction.agda)),
+dispatching on the left cast's head
+(`step` [proof/LR/CastInduction.agda:802](../proof/LR/CastInduction.agda)) and
+then on the right's:
+
+* `id`: from the variables' hypotheses (`rowId`).
+* `↦` against `↦`, `c′ !`, `？ c′`: both `β-⇒`, or the right's
+  `ground` / `expand` step first (`case↦↦`, `case↦!`, `case↦？`).
+* `∀ᶜ` against `∀ᶜ` (`caseAllPair`, `caseAllOnly`), `inst` (case 6,
+  `case6R` [proof/LR/Case6.agda:932](../proof/LR/Case6.agda); and `∀instOnly` by
+  closing the right's `inst` at `★` first, below), `gen` (case 7,
+  `case7` [proof/LR/Case7.agda:1328](../proof/LR/Case7.agda)), `↦`, `c′ !`,
+  `？ c′`.
+* `!` against `!` (`case!!`); `？` against `？` (`case？？`).
+* `inst` against `inst`
+  (`caseInstInst` [proof/LR/CaseInstInst.agda:502](../proof/LR/CaseInstInst.agda):
+  both allocate `★`, the pair clause, the pair reveal, the hypothesis at the
+  bodies closed at `★`), or a left-only `inst` against a moving right cast (case
+  4, `caseInstOnly`).
+* `gen` against `gen`
+  (`caseGenGen` [proof/LR/CaseGenGen.agda:825](../proof/LR/CaseGenGen.agda),
+  case 1), `gen` against a right value cast or `inst` (case 5, `CaseGen`), and
+  `genInstPair`.
+* `bot-elim` (empty: no closed value of `∀X.X`) and `bot-intro` (the
+  left blames).
+* Many rows are impossible by the shapes of precision
+  (`proof/LR/Positions.agda`).
+
+The two rows that blocked longest, left `∀ᶜ` or `gen` against a right
+`inst` into `∀⊑∀`, are closed by one lemma ([outer-replay.md](outer-replay.md)):
+close the right's `inst` at `★` first (`closeQ`, which turns the
+paired variable into a left-only one), then apply the induction
+hypothesis at the closed right cast; the replay of the right's run
+sits inside a value-level lemma `V6`.
+
+* `closeQ` [proof/LR/CaseBClose.agda:103](../proof/LR/CaseBClose.agda)
+* `V6` [proof/LR/CaseBClose.agda:143](../proof/LR/CaseBClose.agda)
+
+The rows were found to be reachable by compiled programs
+([cast-reachability.md](cast-reachability.md)); for example the right cast
+`inst (gen ((Z!) ↦ (？Y ↦ Y!)))` arises from
+`(λf:∀Z. Z ⇒ ★ ⇒ ★. f[ℕ] 3 true) (h ∀Y. ★ ⇒ Y ⇒ Y)`. The right cast alone (rule
+`⊑⟨⟩`) needs only `？(id ★ ↦ id ★)`
+(`castLemmaR` [proof/LR/CastLemmaR.agda:34](../proof/LR/CastLemmaR.agda)); the
+left cast alone is
+`castLemmaL` [proof/LR/CastInductionL.agda:187](../proof/LR/CastInductionL.agda).
+
+## The conversion lemmas
+
+A reveal turns values related with `X` read as a store variable into
+values related with `X` read as its representation; a conceal goes
+back (`RevC` [proof/LR/ConvMain.agda:828](../proof/LR/ConvMain.agda)):
+
+    if 𝒱ᵈₖ⟦ p ⟧ δs Vl Vr then
+       ℰᵈₖ⟦ p ⟧ δt (Vl ↑ 〖 α , R ↑ A 〗) (the right's reveal of Vr)
+
+by induction on `p`
+(`revC` [proof/LR/ConvMain.agda:947](../proof/LR/ConvMain.agda),
+`conC` [proof/LR/ConvMain.agda:998](../proof/LR/ConvMain.agda)); at `★` the
+right is not converted (`rev★`, `con★`). The converted variable can be paired,
+left-only, dead, or none (a store variable no variable of `Φ` stands for).
+Because generated conversions leave identity proxies where the variable does not
+occur, every other leaf must be closed under such conversions; this closure (the
+"oracle", `Oracle` [proof/LR/ConvLemma.agda:369](../proof/LR/ConvLemma.agda),
+established at every bound by
+`oracle-all` [proof/LR/ConvClose.agda:2153](../proof/LR/ConvClose.agda)) and the
+lemma are proved together by induction on the stage bound. The identity-cast
+lemma
+(`identityCast` [proof/LR/IdentityCast.agda:923](../proof/LR/IdentityCast.agda))
+says `refl∼ T` is related to the identity.
+
+## From the fundamental lemma to the guarantee
+
+* `closedℰ` [proof/LR/Guarantee.agda:139](../proof/LR/Guarantee.agda): at
+  `Φ = []`, the initial world and the empty interpretation, related closed
+  programs are in `ℰᵈₙ` for both directions and every `n`.
+* Adequacy, by determinism. If the left reaches `V` in `k` steps,
+  `ℰ≺ (k + n + 1)` can only be its third disjunct, so the right reaches a value
+  related at stage `n`
+  (`rightOf` [proof/LR/Guarantee.agda:270](../proof/LR/Guarantee.agda));
+  `leftOf` is the mirror in `≻`, where the left may blame. Divergence (parts 2
+  and 4) is the contrapositive of convergence on the other side.
+* The observation at a base type is read off `𝒱` at stage 0: at
+  `ι⊑ι` both values are `$κ`, at `ι⊑★` (in `≺`) the right value is
+  `$κ ⟨ ι! ⟩`, and into a base type only `ι⊑ι` applies.
+
+
+# 11. Parametricity
+
+Design note: [parametricity.md](parametricity.md).
+
+## Examples first
+
+From `ParametricityExamples.agda`, each run evaluated by `Eval`:
+
+    f = (ΛX. ƛ x. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩      : ∀X. X ⇒ X
+    g = ƛ y. y                                 : ℕ ⇒ ℕ
+    c = id ℕ ↦ id ℕ
+
+    f [ℕ] 3       —↠  3                    (exact)
+    f [ℕ ⇒ ℕ] g   —↠  g ⟨ c ⟩ ⟨ c ⟩         (up to identity wrappers)
+
+* `resultℕ` [ParametricityExamples.agda:115](../ParametricityExamples.agda)
+* `runFun-term` [ParametricityExamples.agda:130](../ParametricityExamples.agda)
+
+The second run, from [parametricity.md](parametricity.md), Section 1:
+
+       (f ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) · g
+    —→  ((Λ ƛ x) ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) ⟨ c ↦ c ⟩ · g          β-∀
+    —→[α:=ℕ⇒ℕ]  ((ƛ x) ↑ (seal α ↦↑ unseal α)) ⟨ c ↦ c ⟩ · g  β-Λ
+    —→  (((ƛ x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩    β-⇒
+    —↠  (g ⟨ c ⟩) ⟨ c ⟩                       reveal, β, unseal
+
+`β-∀` turns each leaf `id X` into `refl∼ (ℕ ⇒ ℕ) = c`, so the cast
+becomes `c ↦ c`; `c` is an inert function cast, so `g` comes back
+wrapped twice.  This is checked in
+`run-result` [notes/ParamCounterexample.agda:80](ParamCounterexample.agda).
+
+A second source of wrappers, with no casts at all
+(`run-result` [notes/ParamConvCounterexample.agda:62](ParamConvCounterexample.agda)):
+
+    k2 = ΛX. ΛY. ƛ x. ƛ y. x     : ∀X. ∀Y. X ⇒ Y ⇒ X
+
+    k2 [ℕ ⇒ ℕ] [𝔹] g true
+      —↠  g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)     (3 allocations)
+
+The second reveal is generated over `(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)`, in which `X`
+is already `ℕ ⇒ ℕ`; `〖 β , 𝔹 ↑ _ 〗` walks through `X`'s positions and
+leaves identity conversions there.
+
+**Decision (A′), as in the Agda.**  The language is unchanged; the
+relation reads a type variable up to inert identity casts and
+identity conversions.  The rejected alternative (C) would have changed
+`〖_,_↑_〗` to emit `id↑ C` where the variable does not occur, which
+touches type safety, `Eval` and the graduality proof.
+
+## Free theorems
+
+"Returns" means "if the run reaches a value"; blame and divergence are
+allowed.  Each result is exact at base types and `★` (the `-atom`
+variants) and up to identity wrappers elsewhere.  Every theorem takes
+`res : Resizing`.
+
+* `∀X. X ⇒ X`: if `f [A] V` returns `W`, then `W` is `V` up to identity wrappers
+  (`free-id` [Parametricity.agda:52](../Parametricity.agda)); exactly `V` at an
+  atomic `A` (`free-id-atom` [Parametricity.agda:60](../Parametricity.agda));
+  also for compiled source programs
+  (`free-id-compileᴱ` [Parametricity.agda:68](../Parametricity.agda)).
+* `∀X. X ⇒ X ⇒ X`: `f [A] a b` returns `a` or `b`
+  (`free-choice` [FreeTheorems.agda:81](../FreeTheorems.agda)). Example:
+  `sel [ℕ] 1 2` returns `1`
+  (`runSel-term` [ParametricityExamples.agda:183](../ParametricityExamples.agda)).
+  Relationally, for any `P` with `P a a′` and `P b b′`, the result at `A′` is
+  related by `P`
+  (`free-choice-rel` [FreeTheorems.agda:53](../FreeTheorems.agda)). Example:
+  with `P = {(1, true), (2, false)}`, `sel [𝔹] true false` returns `true`
+  (`resultSel𝔹` [ParametricityExamples.agda:212](../ParametricityExamples.agda)).
+* `∀X. ∀Y. X ⇒ Y ⇒ X`: `f [A] [B] a b` returns `a`
+  (`free-k` [FreeTheorems.agda:129](../FreeTheorems.agda)). Example:
+  `k2 [ℕ ⇒ ℕ] [𝔹] g true` returns `g` in two identity conversions
+  (`runK-term` [ParametricityExamples.agda:237](../ParametricityExamples.agda)).
+* `∀X. X ⇒ ι`: `f [A] a` and `f [A′] a′` return the same constant
+  (`free-const` [FreeTheorems.agda:152](../FreeTheorems.agda)). Example:
+  `konst [ℕ] 3` returns `true`, so `konst [ℕ ⇒ ℕ] g` returns `true`
+  (`runKonst-term` [ParametricityExamples.agda:261](../ParametricityExamples.agda)).
+* `∀X. X`: `f [A]` never returns a value
+  (`free-empty` [FreeTheorems.agda:167](../FreeTheorems.agda)). Example:
+  `(ΛX. 0 ⟨ ℕ! ⟩) ⟨ bot-intro ⟩ [ℕ]` blames
+  (`bottom-blames` [ParametricityExamples.agda:290](../ParametricityExamples.agda)).
+* `∀X. (X ⇒ X) ⇒ X ⇒ X`: `f [A] (λx. x) z` returns `z`
+  (`free-iter-id` [FreeTheorems.agda:197](../FreeTheorems.agda)). Example:
+  `twice [ℕ] (λx. x) 3` returns `3`
+  (`resultTwice` [ParametricityExamples.agda:315](../ParametricityExamples.agda)).
+
+Not stated: "`f` returns" (e.g. `Λ (ƛ (ƛ blame)) : ∀X. X ⇒ X ⇒ X`
+blames at every instance), and iteration with an arbitrary step
+function `s` (it would need `s` related to itself at `X ⇒ X`, a
+hypothesis about the internal relation; only the identity is proved
+related, `idRel`).
+
+## The fundamental theorem
+
+    Theorem (parametricity).  If ⟨ 0 , ∅ , ∅ ⟩ ⊢ M ⦂ A then for every
+      stage k, ℰ k ∅ʷ ∅ᴵ A M M.
+
+    Theorem (parametricity-compileᴱ).  If 0 ∣ [] ⊢ M ⦂ A then for
+      every k, ℰ k ∅ʷ ∅ᴵ A (compileᴱ M⊢) (compileᴱ M⊢).
+
+* `parametricity` [Parametricity.agda:41](../Parametricity.agda)
+* `parametricity-compileᴱ` [Parametricity.agda:46](../Parametricity.agda)
+* The open form:
+  `fundamental` [proof/Param/Fundamental.agda:42](../proof/Param/Fundamental.agda),
+  for terms typed in a source-shaped store (`liftsᵗ Δ`: every type variable
+  bound by an enclosing `Λ`), conclusion `Sem Γ M A`
+  (`Sem` [proof/Param/Compat.agda:146](../proof/Param/Compat.agda)): for every
+  stage, world, pair of embeddings of the term's type variables as name pairs
+  that are paired in the world
+  (`Paired` [proof/Param/Compat.agda:122](../proof/Param/Compat.agda)), and
+  related closing substitutions, the two closings are in `ℰ`.
+
+## Resizing, and why it is a hypothesis
+
+    record Resizing : Set₂ where
+      resize : Prop₁ → Prop
+      up     : P → resize P
+      down   : resize P → P
+
+`Resizing` [Resizing.agda:22](../Resizing.agda). The `∀` clause quantifies over
+worlds (in `Set₁`) and over relations, so it lands in `Prop₁`; `resize` brings
+it back to `Prop`. Resizing is used at four places only: the `⇒` and `∀`
+clauses, the value case of `ℰ` (an existential world), and `Sealed` (an
+existential relation). Only `Prop₁` is resized into `Prop`; `Set₁` is never
+resized into `Set`.
+
+Soundness ([parametricity.md](parametricity.md), Section 3,
+"Soundness of the hypothesis"): in the set-theoretic model with
+excluded middle, every proposition denotes `∅` or `{•}`, so `resize P`
+can denote `P` and `up`, `down` are identities.  This is propositional
+resizing (HoTT Book, Axiom 3.5.5, consistent and implied by excluded
+middle); Gilbert, Cockx, Sozeau and Tabareau (POPL 2019, Section 4.2)
+justify an impredicative strict `Prop` the same way; Werner, Miquel and
+Werner, Barras, and Carneiro give set-theoretic models of
+impredicative proof-irrelevant `Prop`.  It is not provable (Uemura
+gives a model where it fails), hence a hypothesis.  No paper gives a
+model of exactly Agda 2.8.0 with `--safe --prop`.
+
+## Worlds: stratified, with name pairs
+
+A world (`WorldOf` [ParamWorld.agda:119](../ParamWorld.agda)) at store sizes
+`m`, `n` is a list of pairs `⟪ ℓL , ℓR , r ⟫` of names, given by level (position
+from the oldest, which allocation never changes), each with a relation, and two
+invariants: the pairs form a partial bijection (`wf`) and name existing
+variables (`bnd`). So allocation leaves the pairs alone (`allocL`, `allocR`),
+and the next allocated names are in no pair (`fresh-new`); `pairW` links two
+names.
+
+The relations are stratified by stage
+(`Rel` [ParamWorld.agda:213](../ParamWorld.agda)):
+
+    Rel 0        =  ⊤
+    Rel (k + 1)  =  Rel k × (relation reading a World k, Kripke)
+    World k      =  worlds whose pairs carry Rel k
+    ⌊ w ⌋        :  World (k + 1) → World k   (proj₁ on every pair)
+
+Why: `inst` at `★ ⇒ ★` allocates `α := ★` with relation `𝒱⟦★⟧`, and a
+name created later can tag a value the instantiated function then
+receives at `α`, so the world must store relations that read the
+world.  `World → Prop` inside the world type is not strictly positive
+(and would be Cantor-inconsistent even with resizing); stratifying by
+the stage is plain structural recursion, and truncation is a
+projection, so no function extensionality is needed.
+
+* `World` [ParamWorld.agda:231](../ParamWorld.agda)
+* `_⊒_` [ParamWorld.agda:196](../ParamWorld.agda): the stores grow and pairs are
+  added in front.
+* `pairW` [ParamWorld.agda:177](../ParamWorld.agda)
+
+## Interpretations, identity wrappers, closure
+
+An entry is `sem T T′ R κ`: the variable's left and right types and a Kripke
+semantic relation (`SemRel` [ParamRelation.agda:54](../ParamRelation.agda),
+`Entry` [ParamRelation.agda:66](../ParamRelation.agda)). An interpretation is a
+`Vec` of entries (`Interp` [ParamRelation.agda:71](../ParamRelation.agda)), so
+pointwise equal interpretations are equal. A name pair `(α, α′)` of the world is
+read as the entry `sem (＇α) (＇α′) (SealedS ℓ ℓ′)`.
+
+Identity wrappers:
+
+    Refl c        c built from id, ↦, ∀ᶜ only (= refl∼ T)
+    SealFree c    a conversion built from id↑, id↓, ↦↑, ↦↓, ∀↑, ∀↓
+                  (no seal, no unseal)
+    IdStep T V W  W = V ⟨ c ⟩, V ↑ c or V ↓ c with one inert
+                  identity wrapper whose source type is T
+    IdWrap T V W  W is V under zero or more IdSteps at T
+
+    P V V′
+    --------------------- (base)
+    Close T T′ P V V′
+
+    IdStep T V W    Close T T′ P V V′
+    --------------------------------- (wrapL)
+    Close T T′ P W V′
+
+    IdStep T′ V′ W′    Close T T′ P V V′
+    ------------------------------------ (wrapR)
+    Close T T′ P V W′
+
+* `Refl` [ParamRelation.agda:113](../ParamRelation.agda)
+* `SealFree↑` [ParamRelation.agda:125](../ParamRelation.agda)
+* `IdStep` [ParamRelation.agda:143](../ParamRelation.agda)
+* `Close` [ParamRelation.agda:162](../ParamRelation.agda)
+* `IdWrap` [ParamRelation.agda:171](../ParamRelation.agda)
+
+The closure is typed at `T`, `T′`: an untyped closure would put
+`W ⟨ ℕ! ⟩ ⟨ id ★ ↦ id ★ ⟩` into `𝒱⟦★⟧`.  Typed, it adds nothing at an
+atomic type, which is why the free theorems are exact there.  The
+alternative (A), closing under identity casts only, is refuted by the
+`k2` run above.
+
+## The relation 𝒱 k w ρ A V V′ and ℰ k w ρ A M M′
+
+Both `Prop`-valued (`𝒱` [ParamRelation.agda:235](../ParamRelation.agda),
+`ℰ` [ParamRelation.agda:291](../ParamRelation.agda)). Stage 0 relates
+everything; stage `k + 1` includes stage `k` at `⌊ w ⌋`, so downward closure
+holds by definition. At stage `k + 1`, besides `𝒱 k ⌊w⌋ ρ A V V′`:
+
+    ι        V = V′ = $κ with κ : ι
+    ★        V = W ⟨ G! ⟩, V′ = W′ ⟨ G′! ⟩, and payload k w G G′ W W′:
+               ι, ι:          ι = ι′ and W = W′ = $κ with κ : ι
+               ★⇒★, ★⇒★:      𝒱 k ⌊w⌋ ∅ (★ ⇒ ★) W W′
+               ∀★, ∀★:        𝒱 k ⌊w⌋ ∅ (∀X.★) W W′
+               α, α′:         Sealed w α α′ W W′
+               otherwise:     false
+    X        var k w (ρ X) V V′  =  Close T T′ (R (k+1) w T T′) V V′
+               where ρ X = sem T T′ R
+    A ⇒ B    resize (for all w′ ⊒ w and values W, W′ with
+               𝒱 (k+1) w′ A W W′:  ℰ (k+1) w′ B (V · W) (V′ · W′))
+    ∀X. B    resize (for all w′ ⊒ w, types T, T′, and Kripke R:
+               ℰ (k+1) w′ (ρ, X ↦ sem T T′ R) B
+                 (V ⦂∀ _ [T]) (V′ ⦂∀ _ [T′]))
+
+    Sealed w α α′ V V′  =  resize (some r with (α, α′, r) paired in w,
+                           V = U ↓ seal α T, V′ = U′ ↓ seal α′ T′, and
+                           r reads (T, T′, U, U′) at ⌊ w ⌋)
+
+    ℰ (k+1) w ρ A M M′  =
+         (if M is a value then resize (M′ —↠ V′, a value, and some
+            w′ ⊒ w with the same left store has 𝒱 (k+1) w′ A M V′))
+       ∧ (if M = blame then M′ —↠ blame)
+       ∧ (if M —→[χ] M₁ then ℰ k (⌊w⌋ after χ) A M₁ M′)
+
+`ℰ` is guarded by the left program's steps only; one direction
+suffices because the free theorems relate a program to itself.  A
+stuck left term is related to anything.
+
+* `Sealed` [ParamRelation.agda:208](../ParamRelation.agda)
+* `SealedS` [ParamRelation.agda:218](../ParamRelation.agda)
+* `payload` [ParamRelation.agda:270](../ParamRelation.agda)
+
+## The main lemmas (proof/Param/)
+
+* Kripke monotonicity:
+  `mono𝒱` [proof/Param/Mono.agda:225](../proof/Param/Mono.agda).
+* Values, blame and anti-reduction in `ℰ`:
+  `ℰ-antiR` [proof/Param/Expr.agda:135](../proof/Param/Expr.agda) (right steps
+  are free and forget right allocations and pairs) and `ℰ-antiL`.
+* Bind: `ℰ-bind` [proof/Param/Bind.agda:126](../proof/Param/Bind.agda);
+  one-sided
+  `ℰ-bindL` [proof/Param/BindSide.agda:91](../proof/Param/BindSide.agda),
+  `ℰ-bindR` [proof/Param/BindSide.agda:190](../proof/Param/BindSide.agda).
+* Pairs record representation types:
+  `PairRel` [proof/Param/Pairs.agda:72](../proof/Param/Pairs.agda) (needed
+  because `conceal-reveal` fires only when the seal's and the unseal's types
+  agree).
+* Reveal and conceal, one-sided and generic in a kit:
+  `revL` [proof/Param/Reveal.agda:372](../proof/Param/Reveal.agda),
+  `concL` [proof/Param/Reveal.agda:401](../proof/Param/Reveal.agda),
+  `revR` [proof/Param/RevealR.agda:490](../proof/Param/RevealR.agda); two-sided
+  at a name pair:
+  `rev2ℰ` [proof/Param/RevealPair.agda:218](../proof/Param/RevealPair.agda).
+  Shape of `revL`:
+
+      SetupL ρI ρO i α T → kit at i → 𝒱 k w ρI B V V′
+        → ℰ k w ρO B (V ↑ 〖 α , T ↑ σL ρI B 〗) V′
+
+  (`ρI` reads position `i` as `＇α`, `ρO` as `T`.)  At `∀` the left
+  allocates `β` and the lemma is applied twice, at `i + 1` and at `0`.
+* Closure under identity wrappers:
+  `wrapLℰ` [proof/Param/Closure.agda:206](../proof/Param/Closure.agda),
+  `wrapRℰ` [proof/Param/ClosureR.agda:55](../proof/Param/ClosureR.agda);
+  `Refl c` gives `Refl (c [ C ]ᶜ)`
+  (`Refl-[]` [proof/Param/Closure.agda:118](../proof/Param/Closure.agda)). At an
+  identity `∀↑` wrapper the closure lemma uses the one-sided reveal.
+* Type renaming of the relation:
+  `𝒱-ren` [proof/Param/Ren.agda:103](../proof/Param/Ren.agda).
+* Compositionality:
+  `ℰ-comp` [proof/Param/Comp.agda:306](../proof/Param/Comp.agda),
+  `ℰ (ρ, X ↦ 𝒱⟦A⟧ρ) B M M′` gives `ℰ ρ (B [A]) M M′`, with
+  `RA` [proof/Param/Comp.agda:225](../proof/Param/Comp.agda) (`𝒱⟦A⟧ρ` as a
+  semantic relation) and
+  `fromClose` [proof/Param/Comp.agda:253](../proof/Param/Comp.agda) (`Close`
+  adds nothing to `RA`, the place where decision (A′) is used).
+* Compatibility:
+  `compat-Λ` [proof/Param/CompatTyAbs.agda:224](../proof/Param/CompatTyAbs.agda)
+  (both sides `β-Λ`, pair the new names, `rev2ℰ`),
+  `compat-•` [proof/Param/CompatTyApp.agda:156](../proof/Param/CompatTyApp.agda),
+  `compat-↑` [proof/Param/CompatConv.agda:62](../proof/Param/CompatConv.agda)
+  (conversions in source-shaped terms are seal-free),
+  `compat-⟨⟩` [proof/Param/CompatCast.agda:80](../proof/Param/CompatCast.agda).
+* The cast lemma, by induction on `castSize`:
+  `CastLemma` [proof/Param/CastVar.agda:399](../proof/Param/CastVar.agda)
+  (statement),
+  `cast-lemma` [proof/Param/CastLemma.agda:98](../proof/Param/CastLemma.agda);
+  the polymorphic cases:
+  - `case∀` [proof/Param/CastAll.agda:303](../proof/Param/CastAll.agda): `β-∀`
+    on both sides; the opened
+    cast `c [T]ᶜ` has `refl∼ T` leaves, handled by the closure lemma.
+    This is the case that failed before decision (A′).
+  - `caseGen` [proof/Param/CastGen.agda:317](../proof/Param/CastGen.agda):
+    `β-gen` on both sides, the
+    new names paired with `PairRel T T′ R`, then `rev2ℰ`.
+  - `caseInst` [proof/Param/CastInst.agda:352](../proof/Param/CastInst.agda):
+    `β-inst` on both sides,
+    the names paired with `PairRel ★ ★ (RA ρ ★)`, the value's `∀`
+    clause at the pair, `rev2ℰ`, `ℰ-comp`, then the lemma at
+    `c [ ★/0 ]ᶜ` (no larger, hence induction on size).
+  - `X!` at a name pair: related at `★` through the world's pair; `？X`:
+    the partial bijection gives "both untag or both blame".
+* Free-theorem kit:
+  `instℰ` [proof/Param/FreeKit.agda:238](../proof/Param/FreeKit.agda) (type
+  application at an arbitrary entry, for any term related at `∀`, so `f` need
+  not be a value),
+  `adequate` [proof/Param/FreeKit.agda:308](../proof/Param/FreeKit.agda) (the
+  left run to a value gives a related right run),
+  `idRel` [proof/Param/FreeKit.agda:182](../proof/Param/FreeKit.agda).
+
+
+# 12. What is unusual about the proofs
+
+Each point with the place in the Agda or notes that supports it.
+
+* **`∀⊑` and parametricity together.**  `∀X. X ⇒ X ⊑ ★ ⇒ ★` is a rule
+  of imprecision (Section 2), consistency is "common lower bound", and
+  both the guarantee and parametricity hold for the same calculus.
+  The calculus pays with `inst` / `gen` evidence, and the guarantee
+  with the eager normal form of compiled casts (Section 7).
+
+* **Runtime type allocation instead of `ν`.**  A type application
+  allocates `α := A` in a global store (`β-Λ`, `β-inst`, `β-gen`,
+  `β-reveal-∀`, `β-conceal-∀`); terms have no `ν` binder.  Reduction
+  never reads the store, so in both logical relations a store is just
+  its size.  Instantiation is side-effect free: it allocates and wraps
+  but never blames (Section 6).
+
+* **An observational guarantee.**  The public statement observes only
+  constants (`ConstOrInj` in part 1, equal constants in part 3), not
+  the logical relation, so the audit surface is the language and the
+  compiler, not the relation.  The proof relates final values at every
+  type.  Example: part 1 at `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3` says exactly
+  "3 or 3 injected".
+
+* **Descriptors instead of semantic relations (DGG).**  The `∀`
+  clauses must quantify over relations, and the fundamental lemma
+  instantiates them with `𝒱⟦ q ⟧`.  A `Set`-valued relation quantified
+  inside `Set` lands in `Set₁`, so with `--safe` and no impredicative
+  universe `𝒱⟦ q ⟧` would not be among the relations quantified over.
+  The DGG relation therefore quantifies over **descriptors**, first
+  order syntax (a precision derivation plus an environment of seal
+  lists), and builds the new variable's semantic leaf from the
+  descriptor at stages below the clause's own.  Worlds then hold tag
+  descriptors and need no staging ([logrel-dgg.md](logrel-dgg.md),
+  Section 6.11).
+
+* **`Prop` plus resizing as a hypothesis (parametricity).**  The
+  parametricity relation instead keeps genuinely semantic relations:
+  it is `Prop`-valued, and the quantifications over worlds and
+  relations are resized from `Prop₁` to `Prop` by a record argument
+  `res : Resizing`, so the development stays `--safe` and postulate
+  free.  Two different answers to the same impredicativity problem
+  live side by side.
+
+* **Stratified worlds.**  Parametricity worlds must store relations
+  that read worlds.  `Rel (k+1) = Rel k × (World k → … → Prop)` is
+  structural recursion on the stage, avoiding the non-positive (and
+  Cantor-inconsistent) `World → Prop` inside `World`; truncation
+  `⌊_⌋` is a projection.
+
+* **Two step-counting directions.**  The DGG uses two expression
+  relations (`≺` counts the left's steps, `≻` the right's), as in New,
+  Jamner and Ahmed, because the guarantee is asymmetric in blame and
+  divergence.  In `≻` every relation into `★` is guarded (`G`), since
+  left-only casts, reveals and instantiations at `★` are not counted.
+
+* **Identity-wrapper closure as a relation-only repair.**  Two checked
+  counterexamples (`f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩`; `k2` returns
+  `g` in identity conversions) show that exact parametricity fails at
+  non-atomic instances in this calculus.  The fix changes only the
+  relation (`Close`, `IdWrap`), not the language or the DGG proof.  The
+  observable content is unchanged: identity wrappers behave as the
+  identity in every context ([parametricity.md](parametricity.md),
+  Section 1, "What the example does not show").
+
+* **Exactness where it can hold.**  Free theorems are exact at base
+  types and `★` (`-atom` variants) because the typed closure adds no
+  wrapper at an atomic type; elsewhere "up to identity wrappers".
+  Blame and divergence are always allowed outcomes, so `∀X. X` reads
+  as "every instance blames or diverges".
+
+* **No function extensionality.**  Mode environments (`Env∼`) and
+  parametricity interpretations are vectors; order-preserving
+  embeddings are canonical (`ε↪ᵗ` for the empty context), so the
+  renaming laws hold on the nose; world truncation is a projection.
+  The `--prop` pilot found that interpretations as functions made
+  `∅ᴵ ↑ᴵ ⊒-refl` differ from `∅ᴵ` (no η on an empty domain).
+
+* **Findings of the `--prop` pilot** ([parametricity.md](parametricity.md),
+  Section 7): `𝒱`, `ℰ`, `var`, `payload` are mutually recursive
+  *functions*, so no data type may be defined inside the block (its
+  constructors would mention `𝒱` negatively); existentials,
+  conjunction and `Close` are generic `Prop` types defined outside.
+  Reduction, typing and term equality stay in `Set`; results read off
+  the relation are squashed (`∥ IdWrap … ∥`) and use `Prop` equality
+  `≐`.  `--prop` is infective, so `All.agda` needs it.
+
+* **Rows proved, not assumed.**  The cast lemma's induction has no
+  open hypotheses; the two longest-blocked rows were shown reachable by
+  compiled programs before being proved
+  ([cast-reachability.md](cast-reachability.md),
+  [outer-replay.md](outer-replay.md)).  A proposed redefinition of the
+  `∀` clauses was checked on paper and rejected
+  ([decoupled-forall.md](decoupled-forall.md)).
+
+
+# 13. Where to start reading the Agda
+
+1. `README.md`, then this file.
+2. The language: `Types.agda`, `Imprecision.agda`, `Consistency.agda`
+   (to `_⊢_∼_` and `refl∼`), `CastTerms.agda`, `Conversion.agda`,
+   `Reduction.agda`.  Run the examples in `Example.agda`.
+3. The compiler: `Elaborate.agda`, `EagerCast.agda`.
+4. The statements: `GradualGuarantee.agda`, `Parametricity.agda`,
+   `FreeTheorems.agda`, and their examples
+   `GradualGuaranteeExamples.agda`, `ParametricityExamples.agda`.
+5. Parametricity relation: `Resizing.agda`, `ParamWorld.agda`,
+   `ParamRelation.agda`, then `proof/Param/Fundamental.agda` and the
+   `Compat*` and `Cast*` files it imports.
+6. DGG relation: `proof/LR/Precision.agda`, `proof/LR/Desc.agda`,
+   `proof/LR/World.agda`, `proof/LR/Relation.agda`,
+   `proof/LR/Semantic.agda`, `proof/LR/Fundamental.agda`,
+   `proof/LR/Guarantee.agda`; the cast lemma's dispatch is
+   `proof/LR/CastInduction.agda`.
+7. The two counterexamples: `notes/ParamCounterexample.agda`,
+   `notes/ParamConvCounterexample.agda` (evaluation by `refl`).
+
+`proof/DGG/` holds an earlier simulation-based attempt at the
+guarantee (cast-term imprecision with world rebasing; much of
+`Rationale.md` is about it); the guarantee on main is proved through
+`proof/LR/`.
+
+
+# 14. In progress: parametric graduality
+
+A composition of the two results is in progress on draft PR #250 and
+is **not** on main: "parametric graduality", a relation that relates
+programs across precision (a more precise and a less precise program)
+under arbitrary relations at the type variables, combining the two
+relations above.  Nothing in this file depends on it, and none of its
+files are linked here.

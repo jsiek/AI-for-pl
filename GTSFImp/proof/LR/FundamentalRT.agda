@@ -17,10 +17,12 @@ module proof.LR.FundamentalRT where
 --     Σ (`closeTypedΣ`).  New: `↑` and `↓` (the conversion lemma
 --     `convRT↑`, `convRT↓` of `proof.LR.ConvRT`) and `blame` (the left
 --     blames).
+--   * `BoundI-lifts`: in a store of lifts `BoundI` is `FundI`, so the
+--     theorem covers the source-shaped terms too.
 --   * `closedRT`: a closed term typed in Σ is related to itself in the
 --     runtime world of Σ (`proof.LR.WorldRT`).
 
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
@@ -82,8 +84,8 @@ open import proof.LR.ConvMain using (allPair-from; ℰ-pairI; pre∀)
 open import proof.LR.ConvLambda using (preI; σI; FreshI-store; tagsLRT;
   okBindLRT; module LamPair)
 open import proof.LR.Case7 using (pair→𝒱)
-open import proof.LR.ConvRT using (BoundI; ΣB; BoundI-↑; BoundI-lift;
-  convRT↑; convRT↓; ren↑; ren↓; renR↑; renR↓)
+open import proof.LR.ConvRT using (BoundI; goodB; lB; rB; ΣB; sealB;
+  BoundI-↑; BoundI-lift; convRT↑; convRT↓; ren↑; ren↓; renR↑; renR↓)
 open import proof.LR.WorldRT using (natW; δΣ; natFund; natBound)
 
 private
@@ -599,3 +601,14 @@ closedRT {Σ = Σ} {M} {A} eM tM d n =
   close-id : close id↪ᵗ `_ M ≡ M
   close-id = trans (subst-id `_ (λ x → refl) (renameᵗᵐ id↪ᵗ M))
     (renameᵗᵐ-id M)
+
+-- a store of lifts binds no name: the fundamental lemma's
+-- interpretations satisfy BoundI there, so `fundamentalRT` covers the
+-- source-shaped judgments too
+BoundI-lifts : ∀ {w ηL ηR} {δ : Interp Δ Δ (ΔL w) (ΔR w)}
+  → FundI (diag Δ) w ηL ηR δ → BoundI (liftsᵗ Δ) w ηL ηR δ
+goodB (BoundI-lifts f) = goodF f
+lB (BoundI-lifts f) = δl≡ f
+rB (BoundI-lifts f) = δr≡ f
+ΣB (BoundI-lifts {w = w} {ηR = ηR} f) = lifts-ren (toRenameᵗ ηR) (ΣR w)
+sealB (BoundI-lifts f) x e = ⊥-elim (lifts-empty x)

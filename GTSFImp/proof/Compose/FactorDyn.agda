@@ -10,7 +10,8 @@ module proof.Compose.FactorDyn (res : Resizing) where
 --     of base type ι on the left at `ι ⊑ ★` (notes/merged-relation.md,
 --     Section 14).
 --   * A context is a list of kinds (`Kind`): `same A` (the entry
---     `A ⊑ A`, a typed Plain value copied as in `proof.Compose.Factor`) or
+--     `A ⊑ A`, a value with eager casts typed in a runtime store,
+--     copied as in `proof.Compose.Factor`) or
 --     `dyn ι` (the entry `ι ⊑ ★`, a constant κ on the left, its
 --     injection `κ ⟨ ι ! ⟩` in the middle).  The upcast needs no cast
 --     lemma: the relation at `ι ⊑ ★` is the injection itself
@@ -27,6 +28,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym;
   subst)
 
 open import Types
+open import TyStore using (TyStore)
 open import Primitives using (Const; constTy)
 open import Consistency using (_↪ᵗ_; _⊢_∼_; id; _!; idᶜ;
   ∼★-ι-instance)
@@ -40,16 +42,17 @@ open import proof.LR.CastPrecision using (PrecCtx; PrecEntry; ⟪_,_,_⟫;
   _∋ᵖ_⦂_; Zᵖ; Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
 open import proof.LR.World using (World; ΔL; ΔR; storeR; ΣR)
 open import proof.LR.Relation using (≺; ≻; Interp; Typedᴿ; typedᴿ)
-open import proof.LR.Semantic using (FundI; close; liftsᵗ; rightCtx; run)
+open import proof.LR.Semantic using (FundI; close; rightCtx)
 import proof.LR.Semantic as LS
-open import proof.LR.CompatBase using (goodF; closeTyped)
+open import proof.LR.CompatBase using (goodF; closeTypedΣ)
+open import proof.LR.ConvRT using (BoundI; ΣB)
+open import proof.LR.FundamentalRT using (Eagerᵗ; fundamentalRT; runRT)
 open import Resizing hiding (Resizing)
 import ParamWorld as PW
 open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Refl using (Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
 open Inert
@@ -81,13 +84,13 @@ mix∋⁻ {ks = K ∷ ks} (Sᵖ x∈) with mix∋⁻ x∈
 ... | K′ , y∈ , eq = K′ , Sₖ y∈ , eq
 
 -- what the left holds at a variable of each kind
-Good : ∀ {Δ} → Kind Δ → Term Δ → Set
-Good {Δ} (same A) V =
-  Value V × Plain V × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V ⦂ A)
-Good (dyn ι) V = Σ[ κ ∈ Const ] (V ≡ $ κ × constTy {0} κ ≡ ‵ ι)
+Good : ∀ {Δ} → TyStore Δ → Kind Δ → Term Δ → Set
+Good {Δ} Σ (same A) V =
+  Value V × Eagerᵗ V × (⟨ Δ , Σ , [] ⟩ ⊢ V ⦂ A)
+Good Σ (dyn ι) V = Σ[ κ ∈ Const ] (V ≡ $ κ × constTy {0} κ ≡ ‵ ι)
 
-LeftEnvK : ∀ {Δ} → List (Kind Δ) → (ℕ → Term Δ) → Set
-LeftEnvK ks V = ∀ {x K} → ks ∋ₖ x ⦂ K → Good K (V x)
+LeftEnvK : ∀ {Δ} → TyStore Δ → List (Kind Δ) → (ℕ → Term Δ) → Set
+LeftEnvK Σ ks V = ∀ {x K} → ks ∋ₖ x ⦂ K → Good Σ K (V x)
 
 -- the injection of a base type into ★
 injι : ∀ {Θ} (ι : Base) → idᶜ {Θ} ⊢ ‵ ι ∼ ★
@@ -112,24 +115,28 @@ copy-∋ (Sₖ x∈) = copy-∋ x∈
 -- Graduality relates the left environment to its copy
 ------------------------------------------------------------------------
 
-module _ {Δ} {ks : List (Kind Δ)} {V : ℕ → Term Δ} (env : LeftEnvK ks V)
+module _ {Δ} {Σ : TyStore Δ} {ks : List (Kind Δ)} {V : ℕ → Term Δ}
+    (env : LeftEnvK Σ ks V)
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
-    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ) where
+    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
+    (bi : BoundI Σ w ηL ηM δ) where
 
   copy𝒢K : ∀ d n
     → LS.𝒢 d n (mixCtx ks) w δ (λ x → close ηL `_ (V x)) (copy ks ηM V)
   copy𝒢K d n {x} x∈ with mix∋⁻ x∈
   ... | K , y∈ , eq rewrite copy-∋ {η = ηM} {V = V} y∈ = at K eq (env y∈)
     where
-    at : ∀ K {A B p} → ⟪ A , B , p ⟫ ≡ entryOf K → Good K (V x)
+    at : ∀ K {A B p} → ⟪ A , B , p ⟫ ≡ entryOf K → Good Σ K (V x)
       → Value (close ηL `_ (V x)) × Value (copyOne K ηM (V x))
         × proof.LR.Relation.𝒱ᵀ d n p w δ (close ηL `_ (V x))
             (copyOne K ηM (V x))
-    at (same A) refl (s , pl , t) =
+    at (same A) refl (s , ea , t) =
       vc ηL , vc ηM ,
-      closeTyped d n {γ = []} {σL = `_} {σR = `_} t fi (λ ()) ,
+      closeTypedΣ d n {γ = []} {σL = `_} {σR = `_} t (ΣB bi) fi (λ ()) ,
       valInv∀ (reflᵖ _) w (goodF fi) d (vc ηL) (vc ηM)
-        (λ m → run (refl⊨ pl t) d m w ηL ηM δ fi `_ `_ (λ ())) n
+        (λ m → runRT (fundamentalRT ea t) d m w ηL ηM δ fi bi `_ `_
+                 (λ ()))
+        n
       where
       vc : ∀ {Θ} (η : Δ ↪ᵗ Θ) → Value (close η `_ (V x))
       vc η = subst-preserves-Value `_
@@ -159,9 +166,10 @@ module _ {Δ} {ks : List (Kind Δ)} {V : ℕ → Term Δ} (env : LeftEnvK ks V)
 module _ {Δ} {ks : List (Kind Δ)} {M M′ : Term Δ} {A B : Ty Δ}
     {p : diag Δ ⊢ A ⊑ B}
     (d : diag Δ ∣ mixCtx ks ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p)
-    {V : ℕ → Term Δ} (env : LeftEnvK ks V)
+    {Σ : TyStore Δ} {V : ℕ → Term Δ} (env : LeftEnvK Σ ks V)
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
     (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
+    (bi : BoundI Σ w ηL ηM δ)
     {n₀ : ℕ} (ηN : Δ ↪ᵗ n₀) (σN : Subst n₀) where
 
   private
@@ -181,7 +189,7 @@ module _ {Δ} {ks : List (Kind Δ)} {M M′ : Term Δ} {A B : Ty Δ}
            ∧ (∀ k → ArrivesG k (ρᴺ ηM ηN) B V′ (close ηN σN M′)))
   forward₃ wP pr gP =
     open-forward d w ηL ηM δ fi σL σM wP ηN σN
-      (copy𝒢K env w ηL ηM δ fi ≺) pr gP
+      (copy𝒢K env w ηL ηM δ fi bi ≺) pr gP
 
   backward₃ : (wQ : ∀ k → PW.World k n₀ (storeR w))
     → (∀ k → Paired (wQ k) ηN ηM)
@@ -196,4 +204,4 @@ module _ {Δ} {ks : List (Kind Δ)} {M M′ : Term Δ} {A B : Ty Δ}
   backward₃ wQ pr gP =
     open-backward d w ηL ηM δ fi σL σM
       (λ k → PW.world [] PW.wf-[] PW.bnd-[]) ηN σN
-      (copy𝒢K env w ηL ηM δ fi ≻) wQ pr gP
+      (copy𝒢K env w ηL ηM δ fi bi ≻) wQ pr gP

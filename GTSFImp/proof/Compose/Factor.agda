@@ -8,16 +8,20 @@ module proof.Compose.Factor (res : Resizing) where
 --   * The composite with the middle environment built from the left one
 --     (notes/merged-relation.md, Section 12): σM is σL's values, closed
 --     by the middle's names instead of the left's.
---   * Graduality relates σL to this copy by reflexivity (`refl⊨`,
---     `proof.Compose.Refl`) and value inversion (`valInv∀`,
---     `proof.Compose.ValInv`), with the right copy typed (`closeTyped`);
+--   * Graduality relates σL to this copy by the fundamental theorem over
+--     runtime typing (`fundamentalRT`, `proof.LR.FundamentalRT`) and
+--     value inversion (`valInv∀`, `proof.Compose.ValInv`), with the
+--     right copy typed (`closeTypedΣ`);
 --     so the only premise left is parametricity's, between the copy and
 --     the right environment σN: the left and right environments are
 --     related directly (`forward₂`, `backward₂`).
---   * Environments: each variable's value is a typed value with a
---     Plain body (`LeftEnv`; any value, inert casts included,
---     Section 18), the type variables paired with themselves (`diag`)
---     and the term context reflexive (`reflCtx`).
+--   * Environments: each variable's value is a value with eager casts,
+--     typed in a runtime store Σ (`LeftEnv`; conversions, seals of
+--     names Σ binds, and inert casts included; notes/merged-relation.md,
+--     Sections 17.4 and 18), whose names the world binds as Σ does
+--     (`BoundI`; for a store of lifts this is `FundI`, `BoundI-lifts`),
+--     the type variables paired with themselves (`diag`) and the term
+--     context reflexive (`reflCtx`).
 
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ)
@@ -26,6 +30,7 @@ open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Types
+open import TyStore using (TyStore)
 open import Consistency using (_↪ᵗ_)
 open import TermCtx using (TermCtx; Z; S)
 import TermCtx as TC
@@ -39,17 +44,17 @@ open import proof.LR.CastPrecision using (PrecCtx; ⟪_,_,_⟫; _∋ᵖ_⦂_; Z�
   Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
 open import proof.LR.World using (World; ΔL; ΔR; storeR)
 open import proof.LR.Relation using (≺; ≻; Interp; 𝒱ᵀ)
-open import proof.LR.Semantic using (FundI; close; liftsᵗ; rightCtx; run;
-  reflCtx)
+open import proof.LR.Semantic using (FundI; close; rightCtx; reflCtx)
 import proof.LR.Semantic as LS
-open import proof.LR.CompatBase using (goodF; closeTyped)
+open import proof.LR.CompatBase using (goodF; closeTypedΣ)
+open import proof.LR.ConvRT using (BoundI; ΣB)
+open import proof.LR.FundamentalRT using (Eagerᵗ; fundamentalRT; runRT)
 open import Resizing hiding (Resizing)
 import ParamWorld as PW
 open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Refl using (Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
 ------------------------------------------------------------------------
@@ -67,14 +72,16 @@ refl∋⁻ {Γ = A ∷ Γ} (Sᵖ x∈) with refl∋⁻ x∈
 -- The left environment and its copy
 ------------------------------------------------------------------------
 
--- each variable's value: a typed value with a Plain body
-LeftEnv : ∀ {Δ} → TermCtx Δ → (ℕ → Term Δ) → Set
-LeftEnv {Δ} Γ V = ∀ {x B} → Γ TC.∋ x ⦂ B
-  → Value (V x) × Plain (V x) × (⟨ Δ , liftsᵗ Δ , [] ⟩ ⊢ V x ⦂ B)
+-- each variable's value: a value with eager casts, typed in Σ
+LeftEnv : ∀ {Δ} → TyStore Δ → TermCtx Δ → (ℕ → Term Δ) → Set
+LeftEnv {Δ} Σ Γ V = ∀ {x B} → Γ TC.∋ x ⦂ B
+  → Value (V x) × Eagerᵗ (V x) × (⟨ Δ , Σ , [] ⟩ ⊢ V x ⦂ B)
 
-module _ {Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ} (env : LeftEnv Γ V)
+module _ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ}
+    (env : LeftEnv Σ Γ V)
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
-    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ) where
+    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
+    (bi : BoundI Σ w ηL ηM δ) where
 
   -- graduality relates the left environment to its copy
   copy𝒢 : ∀ d n
@@ -82,11 +89,12 @@ module _ {Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ} (env : LeftEnv Γ V)
         (λ x → close ηM `_ (V x))
   copy𝒢 d n {x} x∈ with refl∋⁻ x∈
   ... | y∈ , refl with env y∈
-  ... | s , pl , t =
+  ... | s , ea , t =
     vc ηL , vc ηM ,
-    closeTyped d n {γ = []} {σL = `_} {σR = `_} t fi (λ ()) ,
+    closeTypedΣ d n {γ = []} {σL = `_} {σR = `_} t (ΣB bi) fi (λ ()) ,
     valInv∀ (reflᵖ _) w (goodF fi) d (vc ηL) (vc ηM)
-      (λ m → run (refl⊨ pl t) d m w ηL ηM δ fi `_ `_ (λ ())) n
+      (λ m → runRT (fundamentalRT ea t) d m w ηL ηM δ fi bi `_ `_ (λ ()))
+      n
     where
     vc : ∀ {Θ} (η : Δ ↪ᵗ Θ) → Value (close η `_ (V x))
     vc η = subst-preserves-Value `_
@@ -99,9 +107,10 @@ module _ {Δ} {Γ : TermCtx Δ} {V : ℕ → Term Δ} (env : LeftEnv Γ V)
 module _ {Δ} {Γ : TermCtx Δ} {M M′ : Term Δ} {A B : Ty Δ}
     {p : diag Δ ⊢ A ⊑ B}
     (d : diag Δ ∣ reflCtx Γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p)
-    {V : ℕ → Term Δ} (env : LeftEnv Γ V)
+    {Σ : TyStore Δ} {V : ℕ → Term Δ} (env : LeftEnv Σ Γ V)
     (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
     (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
+    (bi : BoundI Σ w ηL ηM δ)
     {n₀ : ℕ} (ηN : Δ ↪ᵗ n₀) (σN : Subst n₀) where
 
   private
@@ -122,7 +131,7 @@ module _ {Δ} {Γ : TermCtx Δ} {M M′ : Term Δ} {A B : Ty Δ}
            ∧ (∀ k → ArrivesG k (ρᴺ ηM ηN) B V′ (close ηN σN M′)))
   forward₂ wP pr gP =
     open-forward d w ηL ηM δ fi σL σM wP ηN σN
-      (copy𝒢 env w ηL ηM δ fi ≺) pr gP
+      (copy𝒢 env w ηL ηM δ fi bi ≺) pr gP
 
   -- the right returns: the middle returns a related value, and the left
   -- returns or blames
@@ -139,4 +148,4 @@ module _ {Δ} {Γ : TermCtx Δ} {M M′ : Term Δ} {A B : Ty Δ}
   backward₂ wQ pr gP =
     open-backward d w ηL ηM δ fi σL σM
       (λ k → PW.world [] PW.wf-[] PW.bnd-[]) ηN σN
-      (copy𝒢 env w ηL ηM δ fi ≻) wQ pr gP
+      (copy𝒢 env w ηL ηM δ fi bi ≻) wQ pr gP

@@ -1,0 +1,313 @@
+=== PAGE 1 ===
+Resizing Rules - their use and semantic
+justiﬁcation
+Talk by Vladimir Voevodsky
+from Institute for Advanced Study in Princeton, NJ.
+September 11 , 2011
+1
+=== PAGE 2 ===
+A resizing rule is an introduction rule which gives the user an ability
+to place an object which a priory belongs to a universe [U2] into a
+smaller universe [U1] by proving some property of this object.
+Just as the univalence axiom may be seen as a generalization of exten-
+sionality axioms resizing rules may be seen as generalizations of impred-
+icativity conditions.
+The need for resizing rules ﬁrst arises in the univalent approach to the
+formalization of mathematical notions due to the use of a deﬁned type
+[hProp] instead of the declared type [Prop].
+2
+=== PAGE 3 ===
+Disclaimer: I could not ﬁnd an example of a situation where the use
+of such a rule would be completely unavoidable.
+What is clear however is that without some such rules things get ex-
+tremely complicated and to properly experiment with the arising com-
+plexity one needs full universe polymorphism and explicit control over
+universe variables in the system neither of which is currently available
+in Coq.
+3
+=== PAGE 4 ===
+Let me start by recalling some fundamental deﬁnitions and notations of
+the univalent approach.
+4
+=== PAGE 5 ===
+(* Identity Types. Idenity types are introduced in Coq.Init.Datatypes by
+the line: *) 
+Inductive identity ( A : Type ) ( a : A ) : A -> Type :=
+  identity_refl : identity _ a a . 
+(* We introduce our notation: *)
+Notation paths := identity .
+Notation idpath := identity_refl .
+(* We also introduce our version of dependent sum in the form of 
+a record to enable the use of the machinery of canonical structures with
+it: *)
+Record total2 { T: Type } ( P: T -> Type ) := 
+  tpair { pr21 : T ; pr22 : P pr21 } . 
+Implicit Arguments tpair [ T ] .
+5
+=== PAGE 6 ===
+(* Contractible types *)
+Definition iscontr ( T : Type ) := 
+  total2 ( fun cntr : T => forall t : T , paths t cntr ) .
+(* h-levels of types *)
+Fixpoint isofhlevel ( n : nat ) ( X : Type ) :=
+match n with
+O => iscontr X |
+S m => forall x x' : X , isofhlevel m ( paths x x' )
+end .
+(* Types of h-level 1 - "propositions" *)
+Definition isaprop  := isofhlevel 1 .
+Definition hProp := total2 ( fun X : Type => isaprop X ) .
+Lemma proofirrelevance ( X : Type ) ( is : isaprop X ) : forall x x' : X
+, paths x x' .  
+Lemma invproofirrelevance ( X : Type ) ( ee : forall x x' : X , paths x
+x' ) : isaprop X .
+(* Types of h-level 2 - "sets" *)
+Definition isaset := isofhlevel 2 . 
+Lemma uip { X : Type } ( is : isaset X ) { x x' : X } ( e e' : paths x
+x' ) : paths e e' .
+Lemma invuip { X : Type } ( uipx : forall x x' : X , forall e e' : paths
+x x' , paths e e' ) : isaset X .
+Definition hSet:= total2 (fun X : Type => isaset X ) .
+6
+=== PAGE 7 ===
+(* Contractible types *)
+Definition iscontr ( T : Type ) := 
+  total2 ( fun cntr : T => forall t : T , paths t cntr ) .
+(* h-levels of types *)
+Fixpoint isofhlevel ( n : nat ) ( X : Type ) :=
+match n with
+O => iscontr X |
+S m => forall x x' : X , isofhlevel m ( paths x x' )
+end .
+(* Types of h-level 1 - "propositions" *)
+Definition isaprop  := isofhlevel 1 .
+Definition hProp := total2 ( fun X : Type => isaprop X ) .
+Lemma proofirrelevance ( X : Type ) ( is : isaprop X ) : forall x x' : X
+, paths x x' .  
+Lemma invproofirrelevance ( X : Type ) ( ee : forall x x' : X , paths x
+x' ) : isaprop X .
+(* Types of h-level 2 - "sets" *)
+Definition isaset := isofhlevel 2 . 
+Lemma uip { X : Type } ( is : isaset X ) { x x' : X } ( e e' : paths x
+x' ) : paths e e' .
+Lemma invuip { X : Type } ( uipx : forall x x' : X , forall e e' : paths
+x x' , paths e e' ) : isaset X .
+Definition hSet:= total2 (fun X : Type => isaset X ) .
+7
+=== PAGE 8 ===
+In the discussion of resizing rules I will use a hypothetical modiﬁcation
+of Coq type system with the additional ”pseudo-type” [Univ] whose
+terms are names of universes and with full universe polymorphism of all
+deﬁnitions.
+In such a version of Coq language the deﬁnitions of [hProp] and [hSet]
+given above take the form:
+Deﬁnition hProp (U:Univ) := total2 ( fun X:U⇒isaprop X ).
+Deﬁnition hSet (U:Univ) := total2 ( fun X:U⇒isaset X ).
+8
+=== PAGE 9 ===
+Hence, for two universes [U1 U2] we have diﬀerent types of propositions
+and of sets in [U1] and [U2] respectively.
+We know from standard paradoxes that we must distinguish between
+sets in [U1] and sets in [U1]. However the standard practice of type
+theory (impredicativity of [Prop]) suggests that it is safe to identify the
+types of propositions in diﬀerent universes and also to consider the type
+of propositions in any universe as a member of the smallest universe
+[UU].
+9
+=== PAGE 10 ===
+This can be achieved through the following resizing rules:
+RR1 Γ ⊣ is : isaprop X Γ ⊣ X : U U
+RR2 U : U niv ⊣ (hP rop U ) : U U
+While these rules do not make the types of propositions in diﬀerent
+universes to be deﬁnitionally equal they allow one to consider only the
+type [hProp UU] in all constructions.
+10
+=== PAGE 11 ===
+To illustrate how these rules aﬀect the behavior of various constructions
+let me start with the [hProp] analog of [inhabited].
+Informally speaking, we want, for any [U:Univ] and [X:U] to construct
+a term [ishinh X] of [hProp] and a function [hinhpr:X→ishinh X] which
+is universal among functions from [X] to propositions.
+Deﬁnition ishinh (U U’:Univ)(X:U) :=
+forall P:hProp U’, (X→P)→P .
+Deﬁnition hinhpr (U U’:Univ)(X:U) :=
+fun x⇒fun P⇒fun f:X→P⇒f x.
+11
+=== PAGE 12 ===
+Let me ﬁrst make a comment on the universe parameters of ishinh.
+The ﬁrst of these two parameters is ”polymorphic” i.e. if [U1⊂U2] then
+the universe polymorphism rules imply that for [X : U1] one has [ishinh
+U1 U’ X = ishinh U2 U’ X] where = is deﬁnitional equality.
+The second universe parameter is not polymorphic in this sense. For
+[U1’<U2’] there is a function [ishinh U U1’ X → ishinh U U2’ X] but this
+function is not even an equivalence unless resizing rules are assumed.
+Let us now compare other properties of this construction depending on
+whether we assume RR1 and RR2 or not.
+12
+=== PAGE 13 ===
+Without resizing rules:
+• Universe level: [ishinh U U’ X] is a proposition typed to [max U
+U’+1].
+• Universality property: projection to [ishinh U U’ X] is universal
+for functions to types in [hProp U’].
+With RR1 RR2:
+• Universe level: [ishinh U U’ X] is a proposition typed to [UU] for
+any [U U’].
+• Universality property: projection to [ishinh U UU X’] is universal
+for functions to types in [hProp U’] for all [U’].
+13
+=== PAGE 14 ===
+Let us now consider a more complicated construction - the set-quotient
+of a type by a relation. Here we have two diﬀerent deﬁnitions. The
+ﬁrst one is just a type-theoretic reformulation of the usual deﬁnition of
+quotient as the set of equivalence classes.
+Let [X:U1] be a type and [R:X→X→hProp U2] a relation on [X]. Let
+[A:X→hProp U1’] be a subtype of [X]. We ﬁrst deﬁne a property [iseq-
+class R A].
+The ﬁrst component of this property is that the carrier of [A] which is de-
+ﬁned as [total2 ( fun x⇒A x)] is non-empty. For this we use our [ishinh]
+relative to a universe [U2’]. The other two components of this prop-
+erty are straightforward and we obtains a deﬁnition [iseqclass R A U2’]
+of being an equivalence class which depends on one non-polymorphic
+universe parameter.
+14
+=== PAGE 15 ===
+Taking the type of subtypes which are equivalence classes we get set-
+quotient of [X] with respect to a [R]:
+Deﬁnition setquot (U1 U2 U1’ U2’:Univ)(X:U1)(R:X→X→hProp U2)
+:= total2 (fun A:X→hProp U1’⇒iseqclass R A U2’).
+Again [U1 U2] are polymorphic universe parameters and [U1’ U2’] are
+non-polymorphic ones.
+The main properties of this construction with and without resizing rules
+compare as follows.
+15
+=== PAGE 16 ===
+Without resizing rules:
+• Universe level: [setquot U1 U2 U1’ U2’ X R ] is a set typed to
+[max U1 U2 U1’+1 U2’+1].
+• Universality property: not provable.
+With RR1 and RR2:
+• Universe level: [setquot U1 U2 U1’ U2’ X R] is a set typed to [U1]
+for any [U2 U1’ U2’].
+• Universality property (existence and uniqueness): the projection
+to [setquot U1 UU UU UU X R] is universal for functions to sets
+in all universes which are compatible with [R] .
+16
+=== PAGE 17 ===
+There is another construction of [setquot] which is computationally bet-
+ter than the one given above. It proceeds as follows. First one deﬁnes a
+type [compfun X R Y] of functions from [X] to [Y] compatible with the
+relation [R]. Evaluation deﬁnes a function:
+ﬀ X R U1’:X→forall Y:hSet U1’, (( compfun X R Y )→Y)
+Using [ishinh U2’] we can deﬁne the image of this function and we set
+Deﬁnition setquot’ (U1 U2 U1’ U2’:Univ)(X:U1)(R:X→X→hProp U2)
+:= Im U2’ ( ﬀ X R U1’ ).
+Again we have two polymorphic and two non-polymorphic universe pa-
+rameters. The properties of this construction with and without the rules
+RR1 and RR2 compare as follows:
+17
+=== PAGE 18 ===
+Without resizing rules:
+• Universe level: [setquot’ U1 U2 U1’ U2’ X R] is a set typed to
+[max U1 U2 U1’+1 U2’+1].
+• Universality property (existence): for functions to sets in [U1’]
+compatible with [R].
+• Universal property (uniqueness): for functions to sets [U2’].
+With RR1 and RR2 :
+• Universe level: [setquot U1 U2 U1’ U2’ X R] is a set typed to
+[max U1 U1’+1].
+• Universality property (existence): for functions to sets in [U’]
+compatible with [R] for all [U’].
+• Universal property (uniqueness): for functions to sets in [U’] for
+all [U’].
+18
+=== PAGE 19 ===
+The previous slide shows that the rules RR1 RR2 are not quite suﬃcient
+to make [setquot’] to be really well behaved since it is still typed to a
+universe whose level depends on [U1’]. There is also an issue with how
+the universality property is proved for [setquot’] for universes larger than
+[U1’]. To make this deﬁnition to work smoothly one needs yet another
+resizing rule:
+(RR3) U : U niv Γ ⊣ X1 : U Γ ⊣ is : isaset X2 Γ ⊣ f : surjection X1 X2
+Γ ⊣ X2 : U
+19
+=== PAGE 20 ===
+Let me outline now a set-theoretic model which satisﬁes the rules RR1-
+RR3. Being set-theoretic, this model does not satisfy the univalence
+axiom. I expect it to be possible to construct a modiﬁcation of the
+univalent model which both satisﬁes the univalence axiom and justiﬁes
+the resizing rules but so far it is work in progress.
+I would also like to make an informal conjecture that resizing rules which
+are semantically justiﬁable do not aﬀect normalization properties of the
+theory.
+20
+=== PAGE 21 ===
+The model takes values in a category of sets C deﬁned relative to ZFC
+with ω + 1 universes i.e. there is an inﬁnite sequence of universes Ui
+such that Ui ∈ Ui+1 a universe Uω which contains all of the Ui’s and a
+universe Uω+1.
+The set of objects of C is the set Uω+1. Morphisms between are functions
+between sets.
+21
+=== PAGE 22 ===
+Being a category of sets this category is locally cartesian closed (lcc).
+Therefore the general machinery developed in my ”Notes on Type Theo-
+ries” for construction of models of type theory in lcc categories is applica-
+ble. This machinery requires one to ﬁx ﬁrst a ”universe” in the category
+i.e. a morphism p : ˜U → U . For any such morphism one constructs a
+well-deﬁned up to a canonical isomorphism contextual category (in the
+sense of Thomas Streicher) denoted CC(C, p).
+Various type theoretic structures on CC(C, p) such as dependent sums,
+dependent products, Martin-Lof identity types and universes can be
+introduced by specifying appropriate pull-back squares based on p.
+22
+=== PAGE 23 ===
+In our case we take U to be the set of isomorphism classes of well-ordered
+sets in Uω and ˜U to be the set of pairs of such a class and an element in
+its canonical representative with p being the forgetting function.
+The diagram required for the deﬁnition of relevant type-theoretic struc-
+tures on CC(C, p) are all easily constructed using axiom of choice.
+Important for us point is how we interpret universes of the type system.
+To do it we send the i-th universe of the type system U Ui to the set of
+isomorphism classes of well ordered sets in Ui.
+23
+=== PAGE 24 ===
+Let us see now how this model justiﬁes the resizing rules:
+RR1 If [X] satisﬁes the condition [isaprop] then so does the set M (X)
+which it is mapped to by the model and therefore M (X) is either
+empty or has one element. In each case there is only one isomorphism
+class of well orderings on M (X) and it belongs to all Ui’s.
+RR2 The model of [hProp U Ui] is the set of isomorphism classes of sets
+in Ui which satisfy [isaprop]. By the previous comment this is a two
+element set for any U Ui which has only one up to an isomorphism
+well-ordering and belongs to all U Uj’s.
+RR3 The fact that RR3 holds in this model follows from a simple ar-
+gument based on the fact that if f : X → Y is a surjection then
+cardinality of Y is ≤ cardinality of X.
+24
+=== PAGE 25 ===
+Here are few more examples of resizing rules which are validated by the
+well-ordered sets model and are expected to be validated by the modiﬁed
+univalent model:
+(RR0) U : U niv Γ ⊣ X1 : U Γ ⊣ is : id X1 X2
+Γ ⊣ X2 : U
+(RR4) U : U niv Γ ⊣ X : U Γ ⊣ (ΣX′:U ishinh ( id X X′)) : U
+(RR5) U : U niv Γ ⊣ X1 : U Γ ⊣ is : weq X1 X2
+Γ ⊣ X2 : U
+25
+=== PAGE 26 ===
+One can also consider a resizing rule of the form:
+U1 U2 : U niv Γ ⊣ X1 : U1
+Γ ⊣ X1 : U2
+This rule is clearly equivalent to [ Type : Type ] rule and therefore is not
+justiﬁable by any model with values in a consistent theory. In practice
+however it might be reasonable to give the user of a system an option
+to introduce any resizing rules just as we let the user to introduce any
+axioms.
+26
+=== PAGE 27 ===
+There will be a full year program on Univalent Foundations at the
+Institute for Advanced Study in 2012-2013 co-organized by Steve
+Awodey, Thierry Coquand and myself. For information on the
+program see http://www.math.ias.edu.
+27

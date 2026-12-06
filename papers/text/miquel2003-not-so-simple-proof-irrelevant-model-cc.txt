@@ -1,0 +1,736 @@
+=== PAGE 1 ===
+The not so simple proof-irrelevant model of CC
+Alexandre Miquel1 and Benjamin Werner2
+1 Laboratoire de Recherche en Informatique, Universit´e Paris-Sud, F - 91 405
+ORSAY cedex, France
+Alexandre.Miquel@lri.fr
+2 INRIA-Rocquencourt, BP 105, F - 78 153 LE CHESNAY cedex, France
+Benjamin.Werner@inria.fr
+Abstract. It is well-known that the Calculus of Constructions (CC)
+bears a simple set-theoretical model in which proof-terms are mapped
+onto a single object—a property which is known as proof-irrelevance. In
+this paper, we show that when going into the (generally omitted) techni-
+cal details, this naive model raises several unexpected diﬃculties related
+to the interpretation of the impredicative level, especially for the sound-
+ness property which is surprisingly diﬃcult to be given a correct proof
+in this simple framework. We propose a way to tackle these diﬃculties,
+thus giving a (more) detailed elementary consistency proof of CC with-
+out going back to a translation to Fω . We also discuss some possible
+alternatives and possible extensions of our construction.
+1 Introduction
+Typed λ-calculi essentially describe the deﬁnition and the interaction of func-
+tions. When building a model for a type system, the denotation of A → B
+corresponds to a set of mappings from the denotations of A to the denotations
+of B. The idea of set-theoretical models is to simply choose the set of all such
+(set-theoretical) functions.
+Such models are not very interesting from the proof-theoretical point of view
+but they have at least the virtue of simplicity. The validity of an axiom or an
+extension of the type system in this model is generally easy to justify. This point
+alone is important enough in modern complex type theories as implemented
+in proof-processing tools (Coq, Lego, PVS, NuPRL, Agda. . . ), especially when
+dealing with formalizations of pieces of mathematics which can require some
+axiomatization.
+Some of these type theories are impredicative, meaning a proposition may be
+formed by quantiﬁcation over all propositions. Technically, this means they are
+extensions of Girard’s system F [11]. As pointed out by Reynolds [17], the only
+way to give a set-theoretic account for system F (and thus its extensions) is to
+identify all elements of a given type in the denotation. Thus types are either
+interpreted by the empty set, or a singleton with a canonical element.
+The Calculus of Constructions (CC) is one of the most well-known extensions
+of system F . In CC, a type is a term which is either of type ∗ or of type 2. Types
+=== PAGE 2 ===
+of type ∗ are impredicative, that is ∀x : ∗ . x is also of type ∗. On the other hand,
+quantiﬁcation over 2 is prohibited for building objects of type 2. One therefore
+talks of the impredicative level for objects of type ∗ and their elements, and of
+the predicative level for objects of type 2 and their elements. This distinction of
+diﬀerent levels is kept in extensions of CC with additional universes and inductive
+types.
+There are two ways to look at the Calculus of Constructions and most of
+its extensions. In the ﬁrst, the objects are deﬁned on the impredicative level;
+this is typically the case when integers are deﬁned impredicatively as Church
+numerals. In this vision, the calculus is essentially an impredicative variant of
+Martin-L¨of’s type theories. In the second, objects are axiomatized or deﬁned on
+the predicative level; the impredicative level is therefore entirely dedicated to
+propositions and proofs. This amounts to view the calculus as an extension of
+Church’s Higher-Order Logic (HOL) with proofs as objects.
+Since any set-theoretical model will identify the Church numerals 0 and 1, it
+is clearly not interesting for the ﬁrst vision of CC. It is however interesting for
+the second case; indeed, set-theoretical models are the easiest way to prove the
+coherence of CC, and many of its extensions provided these extensions take place
+on the predicative level and bear interpretations as sets. Such interpretations are
+called proof-irrelevant, since the content of the proof object is not relevant to the
+interpretation. We can also mention that proof-irrelevance can have some other
+positive side eﬀects, we try to give a hint in to that respect in the conclusion.
+Indeed, it has been repeatedly pointed out that the trivial boolean model of
+system F can be extended to the Calculus of Constructions, with a standard set-
+theoretical interpretation of the predicative level(s). However, maybe because it
+was not considered interesting, little attention has been paid to the details of its
+deﬁnition. In the next section, we try to explicitate some non trivial diﬃculties
+when doing so, mainly in the interaction of the predicative and impredicative
+levels.
+In section three we give a slight reformulation of CC which allows us to tackle
+the soundness proof in section 4. We end up by discussing some alternative
+solutions and some consequences.
+In what follows, we try to be as precise as possible, but for the usual choice
+between de Bruijn indices and named variables. Both choices require speciﬁc
+technical developments (see respectively [5] and [15]). We believe the present
+work can be ﬁtted in both formalization styles.
+2 A problematic proof-irrelevant model
+2.1 The Calculus of Constructions
+In the following, we shall assume that the calculus of constructions (CC) and
+more generally the theory of pure type systems (PTS) is familiar to the reader.
+We will denote by ∗ and 2 the two sorts of CC, which are related by the axiom
+=== PAGE 3 ===
+∗ : 2 and by the four rules
+(∗, ∗) (propositions)
+(2, ∗) (polymorphism)
+(∗, 2) (dependent types)
+(2, 2) (type constructors)
+The syntax of raw-terms is given by
+Sorts s ::= ∗ | 2
+Terms t, u, T, U ::= x | s | Πx : T . U | λx : T . t | tu.
+In the following, we shall denote by t{x := u} the term obtained by substi-
+tuting the term u to each free occurrence of the variable x in t. The one step
+β-reduction is deﬁned as usual and will be denoted by →β . Its reﬂexive and
+transitive closure is denoted by ↠β , and the β-conversion equivalence by =β .
+As in any other PTS [3], the β-reduction enjoys the Church-Rosser property :
+If t1 =β t2, then there exists t′ such that t1 ↠β t′ and t2 ↠β t′.
+Typing contexts are given by
+Contexts Γ ::= [] | Γ ; [x : T ]
+We will not recall the typing rules of CC that can be found in [7, 9, 3], and we
+will just mention the subject-reduction property:
+If Γ ⊣ t : T and t ↠β t′, then Γ ⊣ t′ : T .
+2.2 Deﬁning the model
+The proof-irrelevant model of CC is based on the simple idea that each type-
+theoretical construct should be interpreted by its obvious set-theoretical equiv-
+alent. In this way, the dependent product Πx : T . Ux (we add the subscript x
+in Ux to emphasize the dependency) is interpreted by the generalized cartesian
+product
+∏
+x∈T
+Ux =
+{
+f function; Dom(f ) = T ∧ ∀x ∈ T f (x) ∈ Ux
+}
+,
+the λ-abstraction λx : T . tx is interpreted by the set-theoretical abstraction that
+will be denoted by (x∈T ↦→ tx) in the following, and the application tu is inter-
+preted by the function application t(u) of set-theory.
+=== PAGE 4 ===
+Interpreting proofs and propositions The delicate point here is of course the inter-
+pretation of proof-terms and propositions. In order to achieve proof-irrelevance,
+all proof-terms have to be interpreted by a single object •, and consequently,
+propositions have to be interpreted either by the empty set ∅ (‘falsity’) or by
+the singleton {•} (‘truth’), so that we naturally recover the classical interpreta-
+tion of propositions as truth-values.
+Let us recall that in CC, the sort ∗ is impredicative, since the dependent
+product Πx : T . Ux of a family of propositions Ux indexed by some type T is
+still a proposition, even if T has type 2. Regarding this point, it is important
+to notice that interpreting naively the dependent product as the generalized
+cartesian product of set theory is not completely sound. Indeed, if (Ux)x∈T is
+a family of sets indexed by some set T such that Ux = ∅ or Ux = {•} for all
+x ∈ T , then it is easy to check that
+∏
+x∈T
+Ux =
+{
+∅ if Ux = ∅ for some x ∈ T{
+(x∈T ↦→ •)
+}
+if Ux = {•} for all x ∈ T
+so that in the second case, we do not obtain the expected singleton {•}, but
+another singleton that contains the constant function mapping • to any x ∈ T .
+Identifying constant proof-functions To keep a uniform interpretation of the de-
+pendent product (remember that the PTS-style syntax of CC makes no distinc-
+tion between the diﬀerent kinds of dependent product), the last remark shows
+that we have to identify all the constant functions of the form (x∈T ↦→ •) with
+the object • itself. (Since the problem we want to point out comes from this
+identiﬁcation, it is worth to say a few words about it.) Therefore, let us set
+lam(f ) =
+{
+• if f (x) = • for all x ∈ Dom(f )
+f otherwise
+for any function f (the notation lam(f ) being undeﬁned otherwise). Intuitively,
+the operator lam acts as a very simple encoding mechanism that replaces any
+constant function of the form (x∈T ↦→ •) by the proof-object • itself, and that
+leaves f unchanged otherwise. To prevent undesirable identiﬁcations, we have to
+assume that
+Convention 1 — The proof-object • is not a set-theoretical function3.
+Symmetrically, the corresponding decoding operation is performed through the
+function application by setting
+app(u, x) =
+{
+• if u = •
+u(x) otherwise
+3 Taking • ≡ {∅} is a possible choice which ﬁts all conventions throughout the article.
+Indeed, the empty set is not the set-theoretical code of pair (usually encoded as
+{{a}; {a; b}}), hence the singleton {∅} is not the code of a set-theoretical function.
+=== PAGE 5 ===
+so that the proof-object • now behaves as a constant function mapping any
+object of the universe to • itself. Notice that the notation app(u, x) is deﬁned
+when either u = • or u is a function and x ∈ Dom(u), and that both cases are
+disjoint due to our convention. It is then straightforward to check that
+Fact 2 — For any function f and for any object x ∈ Dom(f ), the notation
+app(lam(f ), x) is deﬁned and
+app(lam(f ), x) = f (x) .
+At this point, it is important to notice that the domain of f is completely lost
+via the encoding f ↦→ lam(f ) when f is a constant function returning the proof-
+object. As a consequence, the notation app(lam(f ), x) may be deﬁned whereas
+f (x) is not, which is the case when f is a constant function returning the proof-
+object and when x /∈ Dom(f ). This remark will have a crucial importance when
+we will consider the problem of soundness of β-reduction in paragraph 2.4.
+Finally, since we only want to work with encoded functions throughout the
+model construction, it is convenient to also deﬁne a modiﬁed cartesian product
+ˆ∏
+x∈T
+Ux =
+{
+lam(f ); f ∈
+∏
+x∈T
+Ux
+}
+in which all the expected functions are replaced by their encoded form.
+Interpreting the predicative sort To interpret the sort 2, we simply have to
+consider a set U such that
+1. ∅ ∈ U, {•} ∈ U and
+{
+∅; {•}
+}
+∈ U;
+2. U is closed under the (modiﬁed) generalized cartesian product, that is
+T ∈ U ∧ (∀x ∈ T Ux ∈ U) ⇒ ˆ∏
+x∈T
+Ux ∈ U
+for any family of sets (Ux)x∈T .
+A very simple candidate for U is the denumerable set Vω of all hereditarily ﬁnite
+sets. (To fulﬁll the ﬁrst condition, we have to assume that the proof-object • is
+hereditarily ﬁnite.) Notice that if we choose U = Vω , we then obtain a model of
+CC in which the denotations of all types are ﬁnite (thus refuting the possibility
+of building any provably inﬁnite data type in the formalism). On the other hand,
+it is also possible to choose U such that U contains at least an inﬁnite set (for
+instance ω), but in this case, the set U can only be built under the assumption
+of the existence of an inaccessible cardinal—that cannot be derived in Zermelo-
+Fraenkel set theory [13].
+=== PAGE 6 ===
+2.3 Deﬁning the interpretation function
+The interpretation function is organized as follows:
+– To each context Γ we associate a set /llbracketΓ /rrbracket of Γ -valuations, that is lists of
+objects of the form (· · · ((nil, α1), α2) · · · , αn) where n is the length of Γ .
+(Consing is performed rightwards as for contexts.)
+– To each pair (Γ, t) formed by a context Γ and a term t, we associate a
+function /llbracketΓ ⊣ t/rrbracket which is partially deﬁned on /llbracketΓ /rrbracket (i.e. a function which is
+deﬁned on a subset of /llbracketΓ /rrbracket).
+Since the denotations /llbracketΓ /rrbracket and /llbracketΓ ⊣ t/rrbracket will be deﬁned by mutual induction on
+the size of their argument, we have to precise what we mean by the size of a
+context Γ and what we mean by the size of a pair Γ ⊣ t:
+– The size |t| of a term t is (recursively) deﬁned as the sum of the sizes of its
+immediate subterms plus 1. (In particular, |t| ≥ 1 for any term t.)
+– The size of a context Γ = [x1 : T1; . . . ; xn : Tn] is deﬁned by
+|Γ | = |T1| + · · · + |Tn| + 1/2 .
+– The size of a pair Γ ⊣ t (where Γ = [x1 : T1; . . . ; xn : Tn]) is deﬁned by
+|Γ ⊣ t| = |T1| + · · · + |Tn| + |t| = |Γ | + |t| − 1/2 .
+The ‘±1/2’ in the deﬁnitions of |Γ | and |Γ ⊣ t| simply ensure that we have the
+strict inequalities |Γ ⊣ t| < |Γ ; [x : t]| and |Γ | < |Γ ⊣ t| for all Γ and for all t.
+(These functions thus take their values in the set of positive semi-integers, which
+is still well-ordered.)
+For each context Γ , the set /llbracketΓ /rrbracket is deﬁned by the following equations:
+/llbracket[]/rrbracket = {nil}
+/llbracketΓ ; [x : T ]/rrbracket =
+{
+(γ, α); γ ∈ /llbracketΓ /rrbracket ∧ /llbracketΓ ⊣ T /rrbracketγ deﬁned ∧ α ∈ /llbracketΓ ⊣ T /rrbracketγ
+}
+Finally, the interpretation /llbracketΓ ⊣ t/rrbracket of a term t in a context Γ is deﬁned for
+all γ ∈ /llbracketΓ /rrbracket by:
+/llbracketΓ ⊣ ∗/rrbracketγ =
+{
+∅; {•}
+}
+/llbracketΓ ⊣ 2/rrbracketγ = U
+/llbracketΓ ⊣ x/rrbracket(···(nil,α1)··· ,αn) = αi (if x is the i-th declared variable in Γ )
+/llbracketΓ ⊣ Πx : T . U /rrbracketγ = ˆ∏
+α∈/llbracketΓ ⊣ T /rrbracketγ
+/llbracketΓ ; [x : T ] ⊣ U /rrbracket(γ,α)
+/llbracketΓ ⊣ λx : T . t/rrbracketγ = lam
+(
+α∈/llbracketΓ ⊣ T /rrbracketγ ↦→ /llbracketΓ ; [x : T ] ⊣ t/rrbracket(γ,α)
+)
+/llbracketΓ ⊣ tu/rrbracketγ = app
+(
+/llbracketΓ ⊣ t/rrbracketγ , /llbracketΓ ⊣ u/rrbracketγ
+)
+(Notice that /llbracketΓ /rrbracket is always deﬁned before /llbracketΓ ⊣ t/rrbracket.) It is important to make precise
+the cases where the denotation /llbracketΓ ⊣ t/rrbracketγ is deﬁned:
+=== PAGE 7 ===
+– /llbracketΓ ⊣ ∗/rrbracketγ and /llbracketΓ ⊣ 2/rrbracketγ are always deﬁned.
+– /llbracketΓ ⊣ x/rrbracketγ is deﬁned if x is declared in Γ .
+– /llbracketΓ ⊣ Πx : T . U /rrbracketγ is deﬁned if /llbracketΓ ⊣ T /rrbracketγ is deﬁned and /llbracketΓ ; [x : T ] ⊣ U /rrbracket(γ,α)
+is deﬁned for all α ∈ /llbracketΓ ⊣ T /rrbracketγ .
+– /llbracketΓ ⊣ λx : T . t/rrbracketγ is deﬁned if /llbracketΓ ⊣ T /rrbracketγ is deﬁned and /llbracketΓ ; [x : T ] ⊣ t/rrbracket(γ,α) is
+deﬁned for all α ∈ /llbracketΓ ⊣ T /rrbracketγ .
+– /llbracketΓ ⊣ tu/rrbracketγ is deﬁned when /llbracketΓ ⊣ t/rrbracketγ and /llbracketΓ ⊣ u/rrbracketγ are deﬁned, and when
+either /llbracketΓ ⊣ t/rrbracketγ = • or /llbracketΓ ⊣ t/rrbracketγ is a function and /llbracketΓ ⊣ u/rrbracketγ belongs to its
+domain.
+Let us denote by Γ ; ∆ (resp. γ, δ) the concatenation of contexts (resp. valu-
+ations). We can now prove the following property:
+Lemma 1 (Substitutivity). — Let Γ be a context and let u and U be terms
+such that /llbracketΓ ⊣ u/rrbracketγ ∈ /llbracketΓ ⊣ U /rrbracketγ for some γ ∈ /llbracketΓ /rrbracket (by assuming that both
+members of the former equality are deﬁned). Then for any term t such that
+/llbracketΓ ; [x : U ] ⊣ t/rrbracket(γ,/llbracketΓ ⊣ u/rrbracketγ ) is deﬁned, the denotation /llbracketΓ ⊣ t{x := u}/rrbracketγ is deﬁned
+and
+/llbracketΓ ⊣ t{x := u}/rrbracketγ = /llbracketΓ ; [x : U ] ⊣ t/rrbracket(γ,/llbracketΓ ⊣ u/rrbracketγ ) .
+Proof. Let α = /llbracketΓ ⊣ u/rrbracketγ (Γ , u, U and γ being ﬁxed for the rest of the proof). To
+prove the expected implication, one has to strengthen its statement as follows.
+Let P (∆) be the predicate deﬁned by
+P (∆) ≡
+∀δ (γ, α), δ ∈ /llbracketΓ ; [x : T ]; ∆/rrbracket ⇒ γ, δ ∈ /llbracketΓ ; ∆{x := u}/rrbracket
+for all context ∆, and Q(∆ ⊣ t) the predicate deﬁned by
+Q(∆ ⊣ t) ≡
+∀δ, t (γ, α), δ ∈ /llbracketΓ ; [x : U ]; ∆/rrbracket ∧ /llbracketΓ ; [x : U ]; ∆ ⊣ t/rrbracket(γ,α),δ deﬁned
+⇒ /llbracketΓ ; ∆{x := u} ⊣ t{x := u}/rrbracketγ,δ deﬁned ∧
+/llbracketΓ ; ∆{x := u} ⊣ t{x := u}/rrbracketγ,δ = /llbracketΓ ; [x : U ]; ∆ ⊣ t/rrbracket(γ,α),δ
+for all pair (∆, t) formed by a context ∆ and a term t. The assertions P (∆) and
+Q(∆ ⊣ t) are then proved for each ∆ and t by a mutual induction on the size
+of their argument. (In particular, P (∆) is proved before Q(∆, t) for all t.) The
+expected result is then given by Q([], t). ⊓⊔
+2.4 The unattainable soundness
+We now come to our main problem, which is to prove the soundness property
+that can be formulated as follows:
+If Γ ⊣ t : T , then for all γ ∈ /llbracketΓ /rrbracket the denotations /llbracketΓ ⊣ t/rrbracketγ and /llbracketΓ ⊣ T /rrbracketγ
+are deﬁned and /llbracketΓ ⊣ t/rrbracketγ ∈ /llbracketΓ ⊣ T /rrbracketγ .
+=== PAGE 8 ===
+The natural way to prove this property is to proceed by induction over the
+derivation of the judgement Γ ⊣ t : T . When writing down the proof completely,
+it appears that all the cases successfully pass the test, except for the conversion
+rule
+(Conv) Γ ⊣ t : T Γ ⊣ T ′ : s Γ ⊣ t : T ′ T ′=β T
+In this case, we know (by the induction hypothesis) that for a given valuation
+γ ∈ /llbracketΓ /rrbracket, the denotations /llbracketΓ ⊣ t/rrbracketγ , /llbracketΓ ⊣ T /rrbracketγ and /llbracketΓ ⊣ T ′/rrbrackets are deﬁned, and
+that
+/llbracketΓ ⊣ t/rrbracketγ ∈ /llbracketΓ ⊣ T /rrbracketγ and /llbracketΓ ⊣ T ′/rrbracketγ ∈ /llbracketΓ ⊣ s/rrbracketγ .
+To be able to conclude, we ﬁrst have to check that /llbracketΓ ⊣ T /rrbracketγ = /llbracketΓ ⊣ T ′/rrbracketγ —
+which seems quite plausible since the terms T and T ′ are convertible. However,
+we have to do it very carefully: since our interpretation function is partial, it
+could be possible that some of the intermediate conversion steps between T
+and T ′ bears no denotation (in the context Γ and for the valuation γ) although
+the denotations /llbracketΓ ⊣ T /rrbracketγ and /llbracketΓ ⊣ T ′/rrbracketγ are deﬁned.
+To escape this uncomfortable situation, it is natural to rely on the Church-
+Rosser property by considering the following plausible property:
+Conjecture 1 (Soundness of β-reduction). — If the denotation /llbracketΓ ⊣ t/rrbracketγ is deﬁned
+for some γ ∈ /llbracketΓ /rrbracket, and if t →β t′, then /llbracketΓ ⊣ t′/rrbracketγ is deﬁned and
+/llbracketΓ ⊣ t′/rrbracketγ = /llbracketΓ ⊣ t/rrbracketγ .
+It is clear that the latter proposition entails the equality /llbracketΓ ⊣ T /rrbracketγ = /llbracketΓ ⊣ T ′/rrbracketγ
+under the assumption T =β T ′ (this is obvious from the Church-Rosser prop-
+erty). Unfortunately, the conjecture 1 is wrong, as illustrated by the following
+counter-example:
+A counter-example to the conjecture 1 Let us consider a closed term T : ∗ such
+that /llbracket[] ⊣ T /rrbracket = {•}. (We can take for instance T = ΠX : ∗ . X → X.) Let us
+now consider the ill-typed term t = (λx : T . x)∗ (i.e. the identity function on T
+applied to the sort ∗). We have
+/llbracket[] ⊣ λx : T . x/rrbracket = lam
+(
+α∈{•} ↦→ α
+)
+= •,
+so that
+/llbracket[] ⊣ t/rrbracket = app(•, /llbracket[] ⊣ ∗/rrbracket) = • .
+Of course, the term t reduces to the term t′ = ∗, whose denotation is deﬁned and
+diﬀerent from •. Intuitively, this counter-example can be understood as follows:
+1. First, we have built a function f (i.e. the identity function) on a very simple
+domain (the singleton {•}). Since this function is constant and returns the
+proof-object • on its domain, the encoding mechanism f ↦→ lam(f ) replaced
+this function by the proof-object • itself, thus forgetting all information
+about the domain of f .
+=== PAGE 9 ===
+2. When we applied the object • = lam(f ) to an arbitrary object x (here the
+denotation of ∗), we obtained the proof-object as a result—since the proof-
+object behaves as a constant function on the whole universe. Of course,
+the object x had been chosen outside the domain of f , so that the result is
+meaningless. (And here diﬀerent from the denotation of the β-reduced term.)
+It is easy to build several variations on this counter-exemple, in order to get two
+terms t and t′ such that t →β t′ and:
+– /llbracketΓ ⊣ t/rrbracketγ and /llbracketΓ ⊣ t′/rrbracketγ are deﬁned and diﬀerent; or
+– /llbracketΓ ⊣ t/rrbracketγ is deﬁned and /llbracketΓ ⊣ t′/rrbracketγ is undeﬁned; or
+– /llbracketΓ ⊣ t/rrbracketγ is undeﬁned and /llbracketΓ ⊣ t′/rrbracketγ is deﬁned.
+However, our counter-example strongly relies on the fact that t is ill-typed,
+and it would be more desirable to replace the (wrong) conjecture 1 by :
+Conjecture 2 (Soundness of β-reduction). — If the denotation /llbracketΓ ⊣ t/rrbracketγ is deﬁned
+for some γ ∈ /llbracketΓ /rrbracket, if t →β t′ and if t is well-typed in Γ , then /llbracketΓ ⊣ t′/rrbracketγ is deﬁned
+and
+/llbracketΓ ⊣ t′/rrbracketγ = /llbracketΓ ⊣ t/rrbracketγ .
+Of course, it is clear that in order to prove this conjecture, we need the
+soundness property. . . that needs this conjecture to be proved! From this, it
+appears that there is no obvious way to prove the soundness property for the
+‘simple’ model we presented in this section.
+Independence w.r.t. the encoding It is important to understand that the prob-
+lem we presented is not due to the precise encoding/decoding mechanism we
+introduced in paragraph 2.2, but to the fact that the identiﬁcation of all proof-
+terms requires to forget the domain of the corresponding functions. In particular,
+P. Aczel presents in [1] another mechanism (for the same purpose) which is based
+on the following deﬁnitions
+• = ∅
+lam(f ) =
+{
+(x, z); x ∈ Dom(f ) ∧ z ∈ f (x)
+}
+app(u, x) =
+{
+z; (x, z) ∈ u
+}
+and it is easy to check that our counter-example works exactly the same way
+with these new deﬁnitions.4
+Another possibility is to introduce an undeﬁned object so that the interpre-
+tation function becomes total. For that, we simply have to set
+/llbracketΓ ⊣ M N /rrbracketγ = undeﬁned
+when either
+4 It is interesting to notice that this alternative encoding of functions is very close to
+the encoding of Scott-continuous (or stable) functions by their traces in the theory
+of concrete Scott-domains (or in the theory of coherence spaces) [12].
+=== PAGE 10 ===
+– the denotation of M is neither a function nor the proof object, or
+– the denotation of M is a set-theoretical function whose domain does not
+contain the denotation of N .
+The other equations deﬁning the interpretation function have then to be adapted
+in order to propagate the undeﬁned object when one of the subterms is itself
+denoted by the undeﬁned object (whose behaviour is the one of an exception).
+However, considering a partial interpretation function (as we did above) or
+a total interpretation function with an undeﬁned object is only a matter of
+presentation, and it is easy to check that the counter-example still holds in this
+alternative presentation.
+3 The sorted type system
+3.1 Deﬁnition
+As we have seen, the problem lies not so much in the deﬁnition of the model, but
+in stating the subject-reduction property for the interpretation. This property is
+indeed true for well-typed terms but well-typedness is a too restrictive condition
+in order for the soundness proof to go through. In order to keep the simplicity of
+the construction, we propose a looser condition for subject reduction, building
+on the fact that in a functional PTS (like CC) every well-typed term has at most
+one sort.
+The sort of any term is given unambiguously once the sorts of its free variables
+are known. We therefore build the model for a sorted version of the type system.
+This idea is due to Geuvers [10] (and is also used in [20] for more syntactical
+purposes).
+Deﬁnition 1. The deﬁnition of terms is unchanged, but we take a set of vari-
+ables indexed by the sorts. In other words, we can describe the algebra of sorted
+terms by:
+s ::= ∗ | 2
+t ::= xs | tt | λxs : t.t | Πxs : t.t | s
+where x ranges over some usual set of variables.
+An important point is that α-conversion does not allow renaming of sorts, that
+is λx∗ : ∗.x∗ and λx2 : ∗.x are not α-convertible5. Of course, the deﬁnitions of
+substitution, β-conversion and its properties remain unchanged.
+A consequence of the Church-Rosser property is that:
+Corollary 1 (Uniqueness of Type Formation).
+If Πxs : A . B =β Πxs′ : A′ . B′, then s = s′,A =β A′ and B =β B′{x′ s := xs}.
+5 This is indeed more natural in a de Bruijn style formalization.
+=== PAGE 11 ===
+We write Γ ⊣s t : T for the sorted typing judgements. The rules for ⊣s are
+the sames as for ⊣ with exception of the rule Weak in which we require the sort
+of the variable to match the type of its type.
+Deﬁnition 2 (The sorted typing rules).
+The typing rules for the sorted calculus of constructions are:
+[] ⊣s ∗ : 2 (Axiom) Γ ⊣s A : B Γ ⊣s xs : T (xs : T ) ∈ Γ (Var)
+Γ ⊣s T1 : s1 Γ ; [xs : T1] ⊣s T2 : s2
+Γ ⊣s Πxs : T1.T2 : s2
+(Pi)
+Γ ; [xs : A] ⊣s t : B Γ ; [xs : A] ⊣s B : s′
+Γ ⊣s λxs : A.t : Πxs : A.B (Lam)
+Γ ⊣s t : Πxs : A.B Γ ⊣s u : A
+Γ ⊣s tu : B{xs := u} (App)
+Γ ⊣s t : T Γ ⊣s A : s
+Γ ; [xs : A] ⊣s t : T (Weak)
+Γ ⊣s t : A Γ ⊣s B : s
+Γ ⊣s t : B A =β B (Conv)
+3.2 Basic Metatheory
+This presentation is essentially equivalent to the standard PTS one. The basic
+metatheory is similar to the usual one, but has to be done in the correct order.
+Lemma 2. If Γ ⊣s t : T is derivable, then so is Γ ⊣ t : T .
+Proof. This is a trivial induction over the structure of the derivation, since the
+rules for ⊣s are more restrictive than the rules for ⊣.
+The two following lemmas are proved exactly as their counterparts for regular
+PTSs, by induction over typing derivation.
+Lemma 3 (Substitution). If Γ ; [xs : A]∆ ⊣s t : T and Γ ⊣s u : A are deriv-
+able, then so is Γ ∆{xs := u} ⊣s t{xs := u} : T {xs := u}.
+Lemma 4 (Stripping or Inversion).
+=== PAGE 12 ===
+If Γ ⊣s xs : T then there exist T ′ and s′ such that (xs : T ′) ∈ Γ ,
+T =β T ′, Γ ⊣s T : s′ and Γ ⊣s T ′ : s.
+If Γ ⊣s λxs : A.t : T then there exist B, s′ and s′′ such that: Γ ⊣s A : s,
+Γ ; [xs : A] ⊣s B : s′′, Γ ; [xs : A] ⊣s t : B, Γ ⊣s T ′ : s′
+and T =β Πxs : A.B.
+If Γ ⊣s Πxs : A.B : T then there exists s′ such that T =β s′ and
+Γ ; [xs : A] ⊣s B : s′.
+Furthermore, T = s′ or Γ ⊣s T : s′′ for some s′′.
+If Γ ⊣s tu : T then there exist s, A and B such that
+Γ ⊣s t : Πxs : A.B, Γ ⊣s u : A, T =β B{xs := u}.
+Furthermore T = B{xs := u} or Γ ⊣s T : s′
+for some s′.
+Γ ⊣s 2 : T is not possible.
+If Γ ⊣s ∗ : T then T = 2 or T =β 2 and Γ ⊣s T : s for some s.
+Using stripping, we can prove the two next results by induction over t (actually
+over the size of |t| + |Γ |). Again the proofs are quasi-identical to the ones for
+regular PTSs, in particular when proving subject reduction, one needs to consider
+also reductions inside contexts for induction loading.
+Corollary 2 (Type uniqueness). If Γ ⊣s t : T and Γ ⊣s t : T ′, then T =β T ′.
+Lemma 5 (Subject reduction). If Γ ⊣s t : T and t →β t′, then Γ ⊣s t′ : T .
+3.3 Sorting terms and reductions
+Using the marking of variables, we are able to deﬁne sorts even for non-typed
+terms. This is the key for a convenient restriction of β-reduction.
+Deﬁnition 3. The sort s(t) of a term t is (partially) deﬁned by the following
+equations :
+s(xs) ≡ s s(λxs′ : T.u) ≡ s(u)
+s(tu) ≡ s(t) s(Πxs′ : T.u) ≡ s(u)
+A term is called a proof-term if its sort is ∗, it is called a predicate if its sort is
+2.
+Lemma 6. Well-typed terms are well-sorted; more precisely: If Γ ⊣s t : T , then
+either T = 2 or Γ ⊣s T : s(t).
+Proof. By induction over the typing derivation. The cases of the rules Axiom,
+Var, Pi, Lam and Weak are trivial.
+In the case of App the conclusion is Γ ⊣s tu : B{xs := u}. We know that
+Γ ⊣s Πxs : A . B : s(t), which ensures that Γ ; [xs : A] ⊣s B : s(t) by stripping.
+Since Γ ⊣s u : A, we have Γ ⊣s B{xs := u} : s(t) by substitution.
+The case of Conv is more interesting. The conclusion is Γ ⊣s t : B; we know
+that B cannot be 2, since it is well-typed. Therefore A is also diﬀerent from
+2 and thus Γ ⊣ A : s(t). By Church-Rosser, A and B have a common reduct
+=== PAGE 13 ===
+C. By subject-reduction, we know that Γ ⊣s C : s(t) (C is a reduct of A) and
+Γ ⊣s C : s (C is a reduct of B). By type uniqueness s =β s(t) which implies
+s = s(t) and so Γ ⊣ B : s(t).
+Deﬁnition 4. A β-reduction (resp. a sequence of β-reductions) is well-sorted
+iﬀ the reduced redex(es) is (are) of the form (λxs : A.t u) with s(u) = s.
+Lemma 7. If t reduces to t′ by a well-sorted reduction and s(t) is deﬁned, then
+so is s(t′) and s(t) = s(t′).
+Proof. By easy induction over the body of the reduced redex.
+Lemma 8. Any β-reduction of a well-typed term is well-sorted.
+Proof. Consider a redex (λxs : A.t u) well-typed in some context Γ . Using
+stripping one easily checks that Γ ⊣s A : s and Γ ⊣s u : A.
+Lemma 9. If there exists a derivation of Γ ⊣ t : T , then there exists a mapping
+σ from the (sorted) variables to themselves, such that Γ {σ} ⊣s t{σ} : T {σ} is
+derivable.
+Proof. When dealing with named variables, one ﬁrst shows that derivable judge-
+ments are stable by α-conversion.
+The lemma then is proved by induction over the typing derivation. In order
+for the induction to go through, one proves that the mapping is unique (modulo
+α-conversion). This is ensured by the type uniqueness property for regular PTSs,
+ensuring there is only one way to chose the sort of each variable.
+4 Model Construction
+We use the same set U as in section 2 and the interpretations /llbracketΓ /rrbracket and /llbracketΓ ⊣s t/rrbracket
+are deﬁned using the same well-founded order as in 2.3. We however do not need
+the coding/decoding operators anymore. Instead, it is easy to proceed by case
+over the sort of the interpreted term.
+=== PAGE 14 ===
+The functions /llbracketΓ /rrbracket and /llbracketΓ ⊣s t/rrbracket are deﬁned by:
+/llbracket[]/rrbracket ≡ {nil}
+/llbracketΓ ; [x : t]/rrbracket ≡ {(γ, α); γ ∈ /llbracketΓ /rrbracket ∧ α ∈ /llbracketΓ ⊣s t/rrbracketγ }
+if p is a proof-term:
+/llbracketΓ ⊣s p/rrbracketγ ≡ •
+in other cases:
+/llbracketΓ ⊣s ∗/rrbracketγ ≡ {∅; {•}}
+/llbracketΓ ⊣s 2/rrbracketγ ≡ U
+/llbracketΓ ⊣s x2/rrbracket(...(α1,α2),...αn) ≡ αi if x2 is the ith declared variable Γ
+/llbracketΓ ⊣s tu/rrbracketγ ≡ /llbracketΓ ⊣s t/rrbracketγ (/llbracketΓ ⊣s u/rrbracketγ )
+/llbracketΓ ⊣s λxs : A.t/rrbracketγ ≡ α ∈ /llbracketΓ ⊣s A/rrbracketγ ↦→ /llbracketΓ ; [xs : A] ⊣s t/rrbracket(γ,α)
+if B is a predicate:
+/llbracketΓ ⊣s Πxs : A.B/rrbracketγ ≡
+⋂
+α∈/llbracketΓ ⊣s A/rrbracketγ
+/llbracketΓ ; [xs : A] ⊣s B/rrbracket(γ,α)
+if B is not a predicate:
+/llbracketΓ ⊣s Πxs : A.B/rrbracketγ ≡ Πα∈/llbracketΓ ⊣s A/rrbracketγ /llbracketΓ ⊣s B/rrbracket(α,γ)
+In the above, the interpretation of the predicate Πxs : A.B is not empty if
+/llbracketΓ ⊣s A/rrbracketγ is. A more explicit formulation would be:
+/llbracketΓ ⊣s Πxs : A.B/rrbracketγ ≡ {f ∈ {•}|∀α ∈ /llbracketΓ ⊣s A/rrbracketγ . f ∈ /llbracketΓ ; [xs : A] ⊣s B/rrbracket(γ,α)}.
+Like in 2, the use of set-theoretical function application for deﬁning /llbracketΓ ⊣s tu/rrbracket
+makes these deﬁnitions partial. The conditions for being deﬁned are similar, but
+for the proof-terms.
+Lemma 10 (substitutivity). Let u be a term of sort s. Suppose /llbracketΓ ⊣s t/rrbracketγ ∈
+/llbracketΓ ⊣s A/rrbracketγ and write α ≡ /llbracketΓ ⊣s t/rrbracketγ . Suppose (γ, α), δ ∈ /llbracketΓ ; [xs : A]∆/rrbracket. If
+/llbracketΓ ; [xs : A]∆ ⊣s u/rrbracket(γ,α),δ is deﬁned, then
+/llbracketΓ ; [xs : A]∆ ⊣s u/rrbracket(γ,α),δ = /llbracketΓ ∆{xs := t} ⊣s u{xs := t}/rrbracketγ,δ .
+The proof is similar to lemma 1.
+Lemma 11 (soundness for reduction). If /llbracketΓ ⊣s t/rrbracketγ is deﬁned, if t →β t′
+by a well-sorted reduction, then /llbracketΓ ⊣s t′/rrbracketγ is deﬁned and
+/llbracketΓ ⊣s t/rrbracketγ = /llbracketΓ ⊣s t′/rrbracketγ .
+Proof. We proceed by structural induction over t. The only interesting cases are
+when t is reduced at the root.
+– If t is a proof term, then so is t′ (by lemma 7). Thus /llbracketΓ ⊣s t/rrbracketγ = /llbracketΓ ⊣s t′/rrbracketγ =
+•.
+=== PAGE 15 ===
+– If t = (λx∗ : A.u p) with p a proof-term, then /llbracketΓ ⊣s p/rrbracketγ = • and the result
+is an easy instance of the substitutivity lemma.
+– If t = (λx2 : A.u v), and u and v are no proof-terms, then /llbracketΓ ⊣s λx2 : A.u/rrbracketγ
+is a function of domain /llbracketΓ ⊣s A/rrbracketγ . Since /llbracketΓ ⊣s t/rrbracketγ is deﬁned, we know
+that /llbracketΓ ⊣s v/rrbracketγ ∈ /llbracketΓ ⊣s A/rrbracketγ . The result follows easily by the substitutivity
+lemma.
+Of course, as already pointed out, the previous lemma is not true for non-
+well-sorted reductions.
+Theorem 3 (Soundness). If Γ ⊣s t : T is derivable, then:
+– /llbracketΓ /rrbracket is deﬁned,
+– for any γ ∈ /llbracketΓ /rrbracket, /llbracketΓ ⊣s t/rrbracketγ and /llbracketΓ ⊣s T /rrbracketγ are deﬁned and /llbracketΓ ⊣s t/rrbracketγ ∈
+/llbracketΓ ⊣s T /rrbracketγ .
+Proof. We proceed by induction over the typing derivation. We detail some cases.
+Axiom This is trivial since {∅; {•}} ∈ U.
+Var Trivial.
+Pi Let us distinguish two cases: the ﬁrst where T2 is a predicate and the sec-
+ond where it is not. If T2 is a predicate, then s2 = ∗ and thus for all
+γ ∈ /llbracketΓ /rrbracket and α ∈ /llbracketΓ ⊣s T1/rrbracketγ we have /llbracketΓ ; [x : T1] ⊣s t2/rrbracket(γ, α) and thus⋂
+α∈/llbracketΓ ⊣s T1/rrbracketγ /llbracketΓ ⊣s T2/rrbracket(γ,α) is either ∅ or {•}.
+If T2 is not a predicate, then the result follows from the closure of U with
+respect to dependent product.
+Lambda Again, the ﬁrst case is when B is a predicate and thus λxs : A.t is a proof.
+Then /llbracketΓ ⊣s λxs : A.t/rrbracketγ is deﬁned and equal to •. We are left with checking
+that /llbracketΓ ⊣s Πxs : A.B/rrbracketγ is indeed not empty and equal to •. This is the
+case since for any α ∈ /llbracketΓ ⊣s A/rrbracketγ the induction hypothesis ensures us that
+• = /llbracketΓ ; [xs : A] ⊣s t/rrbracket(γ,α) ∈ /llbracketΓ ; [x : A] ⊣s B/rrbracket(γ,α).
+If B is not a predicate, then t is not a proof-term and /llbracketΓ ⊣s λxs : A.t/rrbracketγ
+is interpreted by the set-theoretical function. Since /llbracketΓ ⊣s Πxs : A.B/rrbracketγ
+is deﬁned as the dependent product, the result follows from the induction
+hypothesis.
+App If B is a predicate and t a proof-term, then
+/llbracketΓ ⊣s Πxs : A.B/rrbracketγ =
+⋂
+α∈/llbracketΓ ⊣s A/rrbracketγ
+/llbracketΓ ; [xs : A] ⊣s B/rrbracket(γ,α)
+and it contains • by induction hypothesis. Thus
+• = /llbracketΓ ⊣s (t u)/rrbracketγ ∈ /llbracketΓ ; [xs : A] ⊣s B/rrbracket(/llbracketΓ ⊣s u/rrbracketγ ,γ) = /llbracketΓ ⊣s B{xs := u}/rrbracketγ .
+Conv This is a consequence of the previous lemma.
+Corollary 3. There is no term t such that [] ⊣s t : Πx2 : ∗x2 or [] ⊣ t : Πx : ∗x.
+=== PAGE 16 ===
+5 Discussion
+We have been able to build a proof-irrelevant model by making the stratiﬁcation
+hidden in the usual PTS presentation explicit. We have tried to do this in an as
+light way as possible, avoiding a tedious stratiﬁcation of the syntax where proofs,
+predicates and kinds are deﬁned by mutual induction. Let us mention some
+applications and possible extensions to this work, as well as some alternative
+ways to proceed.
+5.1 Extensions and Axioms
+A particular useful application of set-theoretical models is the validation of ax-
+ioms. In particular, Barbanera and Berardi’s work [4] states that any model
+validating the excluded middle is necessarily proof-irrelevant. In addition to be-
+ing proof-irrelevant, set-theoretical models are simple enough to easily validate
+a large class of axioms.
+It therefore seems reasonable to have such a model at hand for theories ac-
+tually used in proof-checkers. The recent work of Chicli, Pottier and Simpson [6]
+showed that unpleasant surprises are always possible when this is not the case.
+More generally, we believe that theories forbidding the excluded middle (i.e.
+which are not sub-classical) are indeed very delicate to handle.
+Another advantage of interpretations like the one studied in this paper are
+that they can often deal with extensions carried out on the predicative level,
+or levels. Inductive types in 2 can be interpreted as inductive sets, PTS style
+universes by large enough sets provided one assumes the existence of enough
+inaccessible cardinals. In that respect, this work can be seen as a cleaning-up of
+the encoding of Coq’s type theory (without the impredicative sort Set) which is
+sketched in [19].
+On the other hand, one should mention that adding the subsumption rule
+Γ ⊣ T : ∗
+Γ ⊣ T : 2
+to the system cannot be handled easily in our setting and could indeed become
+problematic when combined with other extensions.
+5.2 Judgemental Equality
+It is quite easy to see that, even if the presentations of section 2 and 4 diﬀer, the
+deﬁned denotations are actually equal for well-typed terms and types. That is,
+the problem presented in section 2 is mainly a circularity in the proof between
+the general soundness of the model and the soundness of β-reduction.
+Another way to break this circularity is to consider judgemental equality,
+following Martin-L¨of [14]. In this case, the β-conversion side condition in the
+Conv rule is replaced by an explicit judgement of the form Γ ⊣ A = B : s.
+This corresponds to another style of presentation of type theories, where well-
+typedness is re-checked after every single step of β-reduction or expansion. When
+=== PAGE 17 ===
+modeling such theories, it is possible to prove soundness for the model and with
+respect to judgemental equality in a single mutual induction. This is done by
+Streicher [18] using a presentation involving a form of judgemental equality. As
+pointed out to us, one may notice that he also uses two diﬀerent interpretations
+of the universal quantiﬁcation depending of the predicative/impredicative level.
+There is however a price to pay. Without going into details, it appears that
+the diﬃculty is then shifted to the (syntactic) subject-reduction property. This
+is not too surprising, considering that the derivations with judgemental equality
+can be almost arbitrarly larger than their counter-parts in the PTS style (this last
+point is of course crucial in implemented proof-checkers). Actually, establishing
+the equivalence of impredicative type theories with judgemental equality with
+their PTS style counter-parts seems related to the strong normalization property,
+which is notoriously more complex.
+5.3 Typed reduction
+This last remark is also illustrated by the interpretation carried out by Melli`es
+and Werner in [16]. In this work, the semantic interpretation is carried out for
+a very restricted version of β-reduction, for which soundness is not problem-
+atic. The equivalence with conventional PTSs however is proved after strong
+normalization and heavily relies on the latter property.
+5.4 Proof-Irrelevance per se
+Let us ﬁnally mention another, non-axiomatic, extension of CC which is validated
+by the simple model. It is possible to relax the rule Conv by adding the following
+coercion : t =β u for any proof-terms t and u. That β-conversion is not to be
+checked inside proof-terms. The aﬀerent type system is obviously validated by the
+constructed model. This relaxed conversion rule is particularly interesting when
+objects live in the predicative level. In [2], Altenkirch presents such a system
+together with a categorical model; he shows that proof-irrelevance combined
+with η-conversion in the conversion rule entails the extentionality principle for
+functions.
+There seem to be several practical uses for such a feature. Suppose one deﬁnes
+some type nat : 2 describing natural numbers together with the usual ≤ relation,
+such that i ≤ j : ∗ if i, j : nat. An array of size n + 1 can be modelized as a
+function
+ar : Πi : nat.0 ≤ i → i ≤ n → nat.
+Doing so in the usual setting, one has to add some conditions stating that
+(ar i p1 p2) does not depend upon the form of p1 and p2. Furthermore, these con-
+ditions have to be invoqued every time the array is accessed, causing a dramatic
+increase of the proof-terms. This gets drasticly simpliﬁed in the proof-irrelevant
+version of the type theory. Notice that practical type-checking for such theories is
+indeed much simpler if proof-terms are tagged in the style of the sorted system.
+We believe the study and use of such explicitly proof-irrelevant type theories
+can be a very fruitful topic.
+=== PAGE 18 ===
+Acknowledgement
+The idea for the counter-example of soundness came up in a discussion of the
+ﬁrst author with Thierry Coquand, who expressed doubts about the usual proof-
+irrelevant models. Anonymous referees expressed several useful remarks and com-
+ments.
+References
+1. P. Aczel. ”On relating type theories and set theories”, in Types for Proofs and
+Programs, edited by Altenkirch, Naraschewski and Reus, Proceedings of Types
+’98, LNCS 1657 (1999).
+2. T. Altenkirch. ”Extensional Equality in Intensional Type Theory”. In Proceedings
+of the fourteenth Annual IEEE Symposium on Logic in Computer Science, IEEE,
+1999.
+3. H. Barendregt. Lambda Calculi with Types. Technical Report 91-19, Catholic
+University Nijmegen, 1991. In Handbook of Logic in Computer Science, Vol II,
+Elsevier, 1992.
+4. F. Barbanera, S. Berardi. ”Proof-irrelevance out of Excluded Middle and Choice
+in the Calculus of Constructions.” Journal of Functional Programming, vol.6(3),
+519-525, 1996.
+5. B. Barras and B. Werner. Coq in Coq. Manuscript.
+6. L. Chicli, L. Pottier and C. Simpson. ”Quotient Types in Coq”. Presentation at
+the TYPES’01 Workshop, Nijmegen, 2001.
+7. Th. Coquand. Une Th´eorie des Constructions. Th`ese de Doctorat, Universit´e
+Paris 7, janvier 1985.
+8. Th. Coquand. Metamathematical Investigations of a Calculus of Constructions.
+In P. Oddifredi (editor), Logic and Computer Science. Academic Press, 1990.
+Rapport de recherche INRIA 1088.
+9. Th. Coquand and G. Huet.The Calculus of Constructions.Information and Com-
+putation, 76(2/3), 1988.
+10. H. Geuvers. Logics and Type Systems. PhD Thesis, Katholieke Universiteit Ni-
+jmegen, 1993.
+11. J.-Y. Girard. Interpr´etation fonctionnelle et ´elimination des coupures de
+l’arithm´etique d’ordre sup´erieur, Th`ese d’´Etat, Universit´e Paris 7, 1972.
+12. J.-Y. Girard. Translation and appendices Y. Lafont and P. Taylor. Proofs and
+Types, Cambridge Tracts in Theoretical Computer Science 7. Cambridge Tracts
+in Theoretical Computer Science 7. Cambridge University Press, 1989.
+13. J.-L. Krivine. Th´eorie des ensembles. Cassini, Paris, 1998.
+14. P. Martin-L¨of. Intuitionistic Type Theory. Studies in Proof Theory, Bibliopolis,
+1984.
+15. J. McKinna and R. Pollack. ”Pure Type Systems formalized”, in TLCA’93,
+M. Bezem and J. F. Groote Eds, LNCS 664, Springer-Verlag, Berlin, 1993.
+16. P.-A. Melli`es and B. Werner. ”A Generic Normalization Proof for Pure Type
+System” in TYPES’96, E. Gimenez and C. Paulin-Mohring Eds, LNCS 1512,
+Springer-Verlag, Berlin, 1998.
+17. J. Reynolds. ”Polymorphism is not Set-Theoretic”, Semantics of Data Types.
+G. Kahn, D. B. MacQueen and G. Plotkin Eds. LNCS 173, pp. 145-156, Springer-
+Verlag, Berlin, 1984.
+=== PAGE 19 ===
+18. T. Streicher. Semantics of Type Theory. Progress in Theoretical Computer Sci-
+ence. Birkhaeuser Verlag, Basel 1991.
+19. B. Werner. ”Sets in Types, Types in Sets”. In, M. Abadi and T. Itoh (Eds),
+Theoretical Aspects of Computer Science, TACS’97, LNCS 1281, Springer-Verlag,
+1997.
+20. B. Werner. Une Th´eorie des Constructions Inductives. Th`ese de Doctorat, Uni-
+versit´e Paris 7, 1994.

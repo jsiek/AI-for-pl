@@ -13,21 +13,20 @@ module proof.LR.CastInductionR where
 --     `bot-elim`, which relates nothing), `↦` (`funR`: from `⇒⊑⇒` by
 --     `proof.LR.CaseRFun`, from `∀⊑` by `proof.LR.CaseROnly`), `∀ᶜ`
 --     (`proof.LR.CaseRAll`), `!` (`proof.LR.CaseRInj`), `？`
---     (`proof.LR.CaseRProj`), `gen` into `∀⊑` (`proof.LR.CaseRGen`).
+--     (`proof.LR.CaseRProj`), `gen` (`proof.LR.CaseRGen`; from `∀⊑` to
+--     `∀⊑∀`, case 7 without the left `∀ᶜ`, `proof.LR.CaseRGenPair`),
+--     `inst` (`proof.LR.CaseRInst`: the right's instantiation closed at
+--     `★` first, then the lemma at `c [ ★/0 ]ᶜ`).
 --   * A left-only `∀` on both sides against a right value cast (`↦`,
 --     `∀ᶜ`, `gen`) is proved by recursion on the derivation with the
 --     same cast (`MainOR`); against `!` and `？` the lift to the ground
 --     keeps the left `∀`, so the lemma at the smaller cast takes it.
---   * Open, the fields of `RowsR`, each with the hypothesis below its
---     cast's size: `inst` (case 6 without the left `∀ᶜ`), and `gen` from
---     `∀⊑` to `∀⊑∀` (case 7 without the left `∀ᶜ`, `GenPairR`).
 
 open import Data.Empty using (⊥-elim)
-open import Data.Fin using (zero; suc)
 open import Data.Nat using (ℕ; zero; suc; _<_; s≤s)
 open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; n<1+n)
 open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≢_; refl)
+open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Types
 open import Consistency
@@ -51,7 +50,9 @@ open import proof.LR.CaseRFun using (caseFunR)
 open import proof.LR.CaseRHyp using (ιι-at; varR₀)
 open import proof.LR.CaseROnly using (module MainOR)
 open import proof.LR.CaseRAll using (allR)
-open import proof.LR.CaseRGen using (GenPairR; genR)
+open import proof.LR.CaseRGen using (genR)
+open import proof.LR.CaseRGenPair using (rowGenPairR)
+open import proof.LR.CaseRInst using (rowInstR)
 open import proof.LR.CaseRInj using (injR)
 open import proof.LR.CaseRProj using (projR)
 
@@ -131,42 +132,25 @@ funR c d e ih dr n (∀⊑ a z p₁) (∀⊑ a′ z′ r₁) w h pC pA vl vr hyp
     (λ s v → v 《 fun 》)
 
 ------------------------------------------------------------------------
--- The open heads
-------------------------------------------------------------------------
-
-record RowsR : Set₁ where
-  field
-    rowInstR : ∀ {Δ′} {ν′ : Env∼ Δ′} {A : Ty (suc Δ′)} {B : Ty Δ′}
-        ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
-        (c : instᵐ ν′ ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★)
-      → StepR ((inst c) B≢★)
-    -- a right `gen` from `∀⊑` to `∀⊑∀` (case 7 without the left `∀ᶜ`)
-    rowGenPairR : GenPairR
-
-------------------------------------------------------------------------
 -- The induction
 ------------------------------------------------------------------------
 
-module _ (rows : RowsR) where
+stepR : ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ A′ : Ty Δ′} (c′ : ν′ ⊢ C′ ∼ A′)
+  → StepR c′
+stepR (id a) e ih = rowIdR a
+stepR (c ↦ d) e ih dr n p r = funR c d e ih dr n p r
+stepR (∀ᶜ c) (e-∀ e) ih = allR c (ih c e (n<1+n (castSize c)))
+stepR (c !) (e-! e) ih = injR c (ih c e (n<1+n (castSize c)))
+stepR (？ c) (e-？ e) ih = projR c (ih c e (n<1+n (castSize c)))
+stepR ((inst c) B≢★) = rowInstR c B≢★
+stepR ((gen c) A≢★) e ih = genR rowGenPairR c A≢★ e ih
+stepR bot-elim e ih = caseBotElimR
+stepR bot-intro e ih = caseBotIntroR
 
-  open RowsR rows
+belowR : ∀ k → BelowR k
+belowR zero c′ e ()
+belowR (suc k) c′ e (s≤s le) =
+  stepR c′ e (λ c″ e″ lt → belowR k c″ e″ (≤-trans lt le))
 
-  stepR : ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ A′ : Ty Δ′} (c′ : ν′ ⊢ C′ ∼ A′)
-    → StepR c′
-  stepR (id a) e ih = rowIdR a
-  stepR (c ↦ d) e ih dr n p r = funR c d e ih dr n p r
-  stepR (∀ᶜ c) (e-∀ e) ih = allR c (ih c e (n<1+n (castSize c)))
-  stepR (c !) (e-! e) ih = injR c (ih c e (n<1+n (castSize c)))
-  stepR (？ c) (e-？ e) ih = projR c (ih c e (n<1+n (castSize c)))
-  stepR ((inst c) B≢★) = rowInstR c B≢★
-  stepR ((gen c) A≢★) e ih = genR rowGenPairR c A≢★ e ih
-  stepR bot-elim e ih = caseBotElimR
-  stepR bot-intro e ih = caseBotIntroR
-
-  belowR : ∀ k → BelowR k
-  belowR zero c′ e ()
-  belowR (suc k) c′ e (s≤s le) =
-    stepR c′ e (λ c″ e″ lt → belowR k c″ e″ (≤-trans lt le))
-
-  castLemmaR : CastLemmaR
-  castLemmaR c′ e = stepR c′ e (belowR (castSize c′))
+castLemmaR : CastLemmaR
+castLemmaR c′ e = stepR c′ e (belowR (castSize c′))

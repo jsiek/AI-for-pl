@@ -54,6 +54,10 @@ import proof.Compose.FactorDyn
 -- parametricity over runtime stores (proof.Param.Fundamental and its
 -- examples; notes/merged-relation.md, Section 17), likewise
 import proof.Param.RuntimeExamples
+-- the general right cast alone (proof.LR.CastInductionR, `castLemmaR`,
+-- for the composite's entries at ⇒ and ∀ types; notes/merged-relation.md,
+-- Section 16.3), likewise
+import proof.LR.CastInductionR
 
 open Resizing.Resizing res
 

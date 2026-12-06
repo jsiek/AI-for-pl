@@ -8,7 +8,7 @@ module proof.LR.CaseRGen where
 --         `genValue`), with the lemma at the same cast and the bodies
 --         (recursion on the derivation);
 --       - `∀⊑` to `∀⊑∀` (case 7 without the left `∀ᶜ`): a parameter
---         (`GenPairR`), open;
+--         (`GenPairR`), proved in `proof.LR.CaseRGenPair`;
 --       - a source `∀⊑∀` is impossible: into `∀⊑∀` the `gen`'s variable
 --         sits where the source pairs X, below a `★` of the source
 --         (`genPairR`); into `∀⊑` the `gen` keeps the source's binder
@@ -18,7 +18,7 @@ module proof.LR.CaseRGen where
 --   * Shapes, by example.  Right `gen (id ★ ↦ ？Y)` from `★→★` to
 --     `∀Y.★→Y`, left type `∀X.∀Y.X→Y`: X is left-only on both sides
 --     (`MainOR`), and its bodies `∀Y.X→Y` go from `⊑ ★→★` to
---     `⊑ ∀Y.★→Y`, Y paired in the target: the open `GenPairR` row, whose
+--     `⊑ ∀Y.★→Y`, Y paired in the target: the `GenPairR` row, whose
 --     smallest instance is left `Λ ƛ x` against
 --     `(ƛ y) ⟨gen ((Y!) ↦ (？Y))⟩` from `∀X.X→X ⊑ ★→★` to
 --     `∀X.X→X ⊑ ∀Y.Y→Y`.
@@ -81,7 +81,7 @@ nonVarVar ()
 -- A right `gen`, by the shapes
 ------------------------------------------------------------------------
 
--- the open row: case 7 without the left `∀ᶜ`
+-- the row of `proof.LR.CaseRGenPair`: case 7 without the left `∀ᶜ`
 GenPairR : Set₁
 GenPairR = ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ : Ty Δ′} {D : Ty (suc Δ′)}
     ⦃ Dnv : NonVar D ⦄ ⦃ zD : zero ∈ᵗ D ⦄

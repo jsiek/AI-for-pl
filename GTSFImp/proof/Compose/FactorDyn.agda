@@ -6,11 +6,14 @@ module proof.Compose.FactorDyn (res : Resizing) where
 
 -- File Charter:
 --   * The composite with the middle copied from the left, over any
---     precision context of the reflexive correspondence whose entries
---     are not rooted at a left-only `∀` (notes/merged-relation.md,
---     Sections 14, 19 and 21).
---   * The copy of an entry `x : A ⊑ A′` is the left value upcast along
---     the entry's own derivation (`proof.Compose.Upcast`), by its root:
+--     correspondence Φ and any precision context whose entries are not
+--     rooted at a left-only `∀`, with left environment values over Φ's
+--     paired variables (notes/merged-relation.md, Sections 14, 19, 21
+--     and 23).
+--   * The copy of an entry `x : A ⊑ A′` (A the embedding of A₀) is the
+--     left value upcast along the entry's own derivation, unembedded
+--     (`proof.Compose.Restrict`, `unembed`; `proof.Compose.Upcast`), by
+--     its root:
 --       `★⊑★`, `ι⊑ι`, `X⊑Y`        the value itself;
 --       `⇒⊑⇒`, `∀⊑∀`, `ι⊑★`, `∀★⊑★` the value cast by the upcast, whose
 --                                  head is `↦`, `∀ᶜ` or an injection
@@ -24,10 +27,12 @@ module proof.Compose.FactorDyn (res : Resizing) where
 --     (`NotOnlyRoot`): its upcast `inst c` allocates before it is a
 --     value, and a copy that instantiates at each use is not related
 --     (notes/merged-relation.md, Section 22, the counterexample).
---   * Each copy is related to the left value by reflexivity
---     (`fundamentalRT`, `valInv∀`), then once per cast by the general
+--   * Each copy is related to the left value at the reflexive
+--     correspondence on the paired variables (`Entry`): reflexivity
+--     (`fundamentalRT`, `valInv∀`), then once per cast the general
 --     right cast alone (`proof.LR.CompatCastR`, `castAtR`) and value
---     inversion (`oneCast`, `twoCasts`).
+--     inversion (`oneCast`, `twoCasts`).  The relation moves to Φ along
+--     the embedding (`𝒱back`: `𝒱-ren`, uniqueness of precision).
 --   * `forward₃`, `backward₃`: as `forward₂`, `backward₂` over such
 --     contexts.
 
@@ -38,7 +43,8 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong;
+  subst)
 
 open import Types
 open import TyStore using (TyStore)
@@ -52,15 +58,18 @@ open import CastTerms using (Term; Subst; Value; blame; `_; _⟨_⟩;
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import proof.TermInTermSubst using (subst-preserves-Value)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
-  renameᵗ-pointwise-id)
+  renameᵗ-pointwise-id; renameᵗ-id)
 open import proof.TypeSafety.Progress using (no-bot-value)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision using (PrecCtx; PrecEntry; ⟪_,_,_⟫;
-  leftTy; precTy; _∋ᵖ_⦂_; Zᵖ; Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
+  leftTy; rightTy; precTy; _∋ᵖ_⦂_; Zᵖ; Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
+open import proof.LR.PrecisionSubst using (CRen; renᵖ)
+open import proof.LR.PrecisionUnique using (⊑-unique)
+open import proof.LR.SubstLemma using (𝒱-ren; 𝒱-substR; to)
 open import proof.LR.World using (World; ΔL; ΔR; storeR)
 open import proof.LR.Relation using (≺; ≻; Dir; Interp; δr; 𝒱; 𝒱ᵀ;
   Typedᴿ)
-open import proof.LR.Semantic using (FundI; close; rightCtx)
+open import proof.LR.Semantic using (FundI; close; rightCtx; noOrphan)
 import proof.LR.Semantic as LS
 open import proof.LR.CompatBase using (goodF; closeTypedΣ)
 open import proof.LR.ConvRT using (BoundI; ΣB)
@@ -74,19 +83,15 @@ open import proof.Compose.Open res using (open-forward; open-backward)
 open import proof.Compose.ValInv using (valInv∀)
 open import proof.Compose.Upcast using (UpEnv; upEnv; up; upG; eagerUp;
   eagerUpG; ⌊_⌋)
+open import proof.Compose.Restrict using (diag-no-only; diag-↔; unembed;
+  embedR; restrictI; restrictRen; restrictF)
+open import proof.DGG.CenterRename using (_∘↪_)
 
 open Inert
 
 ------------------------------------------------------------------------
 -- The reflexive correspondence
 ------------------------------------------------------------------------
-
-diag-no-only : ∀ {Δ} {X : TyVar Δ} → diag Δ ∋ X only → ⊥
-diag-no-only {Δ = suc Δ} (only-pair o) = diag-no-only o
-
-diag-↔ : ∀ {Δ} {X Y : TyVar Δ} → diag Δ ∋ X ↔ Y → Y ≡ X
-diag-↔ ↔-here = refl
-diag-↔ (↔-pair x) = cong fsuc (diag-↔ x)
 
 diagUp : ∀ {Δ} → UpEnv (diag Δ) (idᶜ {Δ})
 diagUp = upEnv (λ o → ⊥-elim (diag-no-only o))
@@ -163,9 +168,6 @@ Copyable γ = ∀ {x e} → γ ∋ᵖ x ⦂ e → NotOnlyRoot (precTy e)
 Good : ∀ {Δ} → TyStore Δ → Ty Δ → Term Δ → Set
 Good {Δ} Σ A V = Value V × Eagerᵗ V × (⟨ Δ , Σ , [] ⟩ ⊢ V ⦂ A)
 
-LeftEnv : ∀ {Δ} → TyStore Δ → PrecCtx (diag Δ) → (ℕ → Term Δ) → Set
-LeftEnv Σ γ V = ∀ {x e} → γ ∋ᵖ x ⦂ e → Good Σ (leftTy e) (V x)
-
 -- the injections of the grounds `★⇒★` and `∀★`
 injFun : ∀ {Δ} → idᶜ {Δ} ⊢ ★ ⇒ ★ ∼ ★
 injFun = (id ★ ↦ id ★) !
@@ -188,16 +190,6 @@ copyTm r@∀★⊑★ V = V ⟨ upD r ⟩
 copyTm r@(∀⊑★ ns p) V = V ⟨ upG diagUp r nonstar-∀ nonvar-all ⟩ ⟨ injAll ⟩
 copyTm bot-elim V = V
 copyTm bot⊑★ V = V
-
-copy : ∀ {Δ Θ} → PrecCtx (diag Δ) → (Δ ↪ᵗ Θ) → (ℕ → Term Δ) → Subst Θ
-copy [] η V x = ` x
-copy (e ∷ γ) η V zero = close η `_ (copyTm (precTy e) (V zero))
-copy (e ∷ γ) η V (suc x) = copy γ η (λ y → V (suc y)) x
-
-copy-∋ : ∀ {Δ Θ} {γ : PrecCtx (diag Δ)} {η : Δ ↪ᵗ Θ} {V x A B p}
-  → γ ∋ᵖ x ⦂ ⟪ A , B , p ⟫ → copy γ η V x ≡ close η `_ (copyTm p (V x))
-copy-∋ Zᵖ = refl
-copy-∋ (Sᵖ x∈) = copy-∋ x∈
 
 ------------------------------------------------------------------------
 -- One entry: the left value against its copy
@@ -300,39 +292,156 @@ module Entry {Δ} {Σ : TyStore Δ} {V : Term Δ} {A : Ty Δ}
   at d bot⊑★ tt n = ⊥-elim (no-bot-value s t)
 
 ------------------------------------------------------------------------
+-- Left environments over the paired variables
+------------------------------------------------------------------------
+
+-- the left value at an entry: a value over Φ's paired variables (the
+-- right context Δ′), whose type the entry's left type embeds
+record LeftVal {Δ Δ′} (Φ : Corr Δ Δ′) (Σ : TyStore Δ′) (e : PrecEntry Φ)
+    : Set where
+  constructor leftVal
+  field
+    ty₀ : Ty Δ′
+    ty≡ : leftTy e ≡ renameᵗ (embed Φ) ty₀
+    val : Term Δ′
+    good : Good Σ ty₀ val
+
+open LeftVal public
+
+data LeftEnv {Δ Δ′} {Φ : Corr Δ Δ′} (Σ : TyStore Δ′) : PrecCtx Φ → Set
+    where
+  [] : LeftEnv Σ []
+  _∷_ : ∀ {e γ} → LeftVal Φ Σ e → LeftEnv Σ γ → LeftEnv Σ (e ∷ γ)
+
+module _ {Δ Δ′} {Φ : Corr Δ Δ′} {Σ : TyStore Δ′} where
+
+  -- the entry's derivation, unembedded
+  base : (∀ {Y} → Φ ∋ Y orphan → ⊥) → ∀ {e : PrecEntry Φ}
+    (l : LeftVal Φ Σ e)
+    → diag Δ′ ⊢ ty₀ l ⊑ rightTy e
+  base no {⟪ A , B , r ⟫} l =
+    unembed no (subst (λ T → Φ ⊢ T ⊑ B) (ty≡ l) r)
+
+  -- the left values, and the middle's copies
+  valAt : ∀ {γ : PrecCtx Φ} → LeftEnv Σ γ → ℕ → Term Δ′
+  valAt [] x = ` x
+  valAt (l ∷ env) zero = val l
+  valAt (l ∷ env) (suc x) = valAt env x
+
+  copyAt : (∀ {Y} → Φ ∋ Y orphan → ⊥) → ∀ {γ : PrecCtx Φ} → LeftEnv Σ γ
+    → ℕ
+    → Term Δ′
+  copyAt no [] x = ` x
+  copyAt no (l ∷ env) zero = copyTm (base no l) (val l)
+  copyAt no (l ∷ env) (suc x) = copyAt no env x
+
+------------------------------------------------------------------------
+-- From the paired variables back to Φ
+------------------------------------------------------------------------
+
+notOnlyRen : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {no : ∀ {Y} → Φ ∋ Y orphan → ⊥}
+  {A B} (r₀ : diag Δ′ ⊢ A ⊑ B)
+  → NotOnlyRoot (renᵖ (embedR no) r₀) → NotOnlyRoot r₀
+notOnlyRen ★⊑★ t = tt
+notOnlyRen ι⊑ι t = tt
+notOnlyRen (X⊑Y x) t = tt
+notOnlyRen (⇒⊑⇒ p q) t = tt
+notOnlyRen (∀⊑∀ p) t = tt
+notOnlyRen (⇒⊑★ p q) t = tt
+notOnlyRen ι⊑★ t = tt
+notOnlyRen (X⊑★ x) t = tt
+notOnlyRen (∀⊑ Anv z p) ()
+notOnlyRen ∀★⊑★ t = tt
+notOnlyRen (∀⊑★ ns p) t = tt
+notOnlyRen bot-elim t = tt
+notOnlyRen bot⊑★ t = tt
+
+module _ {Δ Δ′} {Φ : Corr Δ Δ′} (no : ∀ {Y} → Φ ∋ Y orphan → ⊥)
+    {A₀ : Ty Δ′} {B : Ty Δ′} (r : Φ ⊢ renameᵗ (embed Φ) A₀ ⊑ B) where
+
+  private
+    r₀ : diag Δ′ ⊢ A₀ ⊑ B
+    r₀ = unembed no r
+
+    -- the renamed derivation is r
+    back≡ : subst (λ T → Φ ⊢ renameᵗ (embed Φ) A₀ ⊑ T) (renameᵗ-id B)
+              (renᵖ (embedR no) r₀) ≡ r
+    back≡ = ⊑-unique _ r
+
+  notOnlyBack : NotOnlyRoot r → NotOnlyRoot r₀
+  notOnlyBack t = notOnlyRen r₀ (sub (renameᵗ-id B) _ (subst NotOnlyRoot
+    (sym≡ back≡) t))
+    where
+    sym≡ : ∀ {a b : Φ ⊢ renameᵗ (embed Φ) A₀ ⊑ B} → a ≡ b → b ≡ a
+    sym≡ refl = refl
+
+    sub : ∀ {T T′} (eq : T ≡ T′) (q : Φ ⊢ renameᵗ (embed Φ) A₀ ⊑ T)
+      → NotOnlyRoot (subst (λ T₁ → Φ ⊢ renameᵗ (embed Φ) A₀ ⊑ T₁) eq q)
+      → NotOnlyRoot q
+    sub refl q t′ = t′
+
+  𝒱back : ∀ d n {w} (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {L R}
+    → 𝒱 d n r₀ w (restrictI Φ δ) L R → 𝒱 d n r w δ L R
+  𝒱back d n {w} δ {L} {R} v =
+    subst (λ q → 𝒱 d n q w δ L R) back≡
+      (to (𝒱-substR d n (renameᵗ-id B) (renᵖ (embedR no) r₀) w)
+        (to (𝒱-ren d n (embedR no) r₀ w (restrictRen no δ)) v))
+
+------------------------------------------------------------------------
 -- Graduality relates the left environment to its copy
 ------------------------------------------------------------------------
 
-module _ {Δ} {Σ : TyStore Δ} {γ : PrecCtx (diag Δ)} (cp : Copyable γ)
-    {V : ℕ → Term Δ} (env : LeftEnv Σ γ V)
-    (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
-    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
-    (bi : BoundI Σ w ηL ηM δ) where
+module _ {Δ Δ′} {Φ : Corr Δ Δ′} {Σ : TyStore Δ′} {γ : PrecCtx Φ}
+    (cp : Copyable γ) (env : LeftEnv Σ γ)
+    (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ′ ↪ᵗ storeR w)
+    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (fi : FundI Φ w ηL ηM δ)
+    (bi : BoundI Σ w (ηL ∘↪ embedᶜ Φ) ηM (restrictI Φ δ)) where
+
+  private
+    no = noOrphan fi
+    ηL′ = ηL ∘↪ embedᶜ Φ
+
+    -- one entry
+    entry : ∀ d n {A B} {r : Φ ⊢ A ⊑ B} (l : LeftVal Φ Σ ⟪ A , B , r ⟫)
+      → NotOnlyRoot r
+      → Value (close ηL′ `_ (val l))
+        × Value (close ηM `_ (copyTm (base no l) (val l)))
+        × 𝒱ᵀ d n r w δ (close ηL′ `_ (val l))
+            (close ηM `_ (copyTm (base no l) (val l)))
+    entry d n {r = r} (leftVal A₀ refl V₀ (s , ea , t)) nr
+        with Entry.at s ea t w ηL′ ηM (restrictI Φ δ) (restrictF fi) bi d
+               (unembed no r) (notOnlyBack no r nr) n
+    ... | vl , vr , ty , v = vl , vr , ty , 𝒱back no r d n δ v
+
+    go : ∀ d n {γ′ : PrecCtx Φ} (env′ : LeftEnv Σ γ′) → Copyable γ′
+      → LS.𝒢 d n γ′ w δ (λ x → close ηL′ `_ (valAt env′ x))
+          (λ x → close ηM `_ (copyAt no env′ x))
+    go d n (l ∷ env′) cp′ Zᵖ = entry d n l (cp′ Zᵖ)
+    go d n (l ∷ env′) cp′ (Sᵖ x∈) = go d n env′ (λ y∈ → cp′ (Sᵖ y∈)) x∈
 
   copy𝒢 : ∀ d n
-    → LS.𝒢 d n γ w δ (λ x → close ηL `_ (V x)) (copy γ ηM V)
-  copy𝒢 d n {x} {p = p} x∈ rewrite copy-∋ {η = ηM} {V = V} x∈
-      with env x∈
-  ... | s , ea , t = Entry.at s ea t w ηL ηM δ fi bi d p (cp x∈) n
+    → LS.𝒢 d n γ w δ (λ x → close (ηL ∘↪ embedᶜ Φ) `_ (valAt env x))
+        (λ x → close ηM `_ (copyAt (noOrphan fi) env x))
+  copy𝒢 d n = go d n env cp
 
 ------------------------------------------------------------------------
 -- The composite over such contexts
 ------------------------------------------------------------------------
 
-module _ {Δ} {γ : PrecCtx (diag Δ)} (cp : Copyable γ)
-    {M M′ : Term Δ} {A B : Ty Δ} {p : diag Δ ⊢ A ⊑ B}
-    (d : diag Δ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p)
-    {Σ : TyStore Δ} {V : ℕ → Term Δ} (env : LeftEnv Σ γ V)
-    (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ ↪ᵗ storeR w)
-    (δ : Interp Δ Δ (ΔL w) (ΔR w)) (fi : FundI (diag Δ) w ηL ηM δ)
-    (bi : BoundI Σ w ηL ηM δ)
-    {n₀ : ℕ} (ηN : Δ ↪ᵗ n₀) (σN : Subst n₀) where
+module _ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} (cp : Copyable γ)
+    {M : Term Δ} {M′ : Term Δ′} {A : Ty Δ} {B : Ty Δ′} {p : Φ ⊢ A ⊑ B}
+    (d : Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p)
+    {Σ : TyStore Δ′} (env : LeftEnv Σ γ)
+    (w : World) (ηL : Δ ↪ᵗ ΔL w) (ηM : Δ′ ↪ᵗ storeR w)
+    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (fi : FundI Φ w ηL ηM δ)
+    (bi : BoundI Σ w (ηL ∘↪ embedᶜ Φ) ηM (restrictI Φ δ))
+    {n₀ : ℕ} (ηN : Δ′ ↪ᵗ n₀) (σN : Subst n₀) where
 
   private
     σL : Subst (ΔL w)
-    σL = λ x → close ηL `_ (V x)
+    σL = λ x → close (ηL ∘↪ embedᶜ Φ) `_ (valAt env x)
     σM : Subst (storeR w)
-    σM = copy γ ηM V
+    σM = λ x → close ηM `_ (copyAt (noOrphan fi) env x)
 
   forward₃ : (wP : ∀ k → PW.World k (storeR w) n₀)
     → (∀ k → Paired (wP k) ηM ηN)

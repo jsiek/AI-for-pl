@@ -19,6 +19,8 @@ graduality over runtime stores; the composite's environments are
 runtime values.  Section 21: the composite's middle copy is computed
 from each entry's derivation, for every root but `∀⊑`.  Section 22: at
 a `∀⊑` root the eta-expanded copy is refuted by a checked run.
+Section 23: the composite over any correspondence, for left
+environments over the paired variables.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1521,7 +1523,7 @@ variable, the upcast goes through a closed ground (`groundOf`, 138;
 ∀X. X⇒X ⊑ ★                 up = (inst (？X ↦ X!)) !   ground ★⇒★
 ```
 
-**The copy** (`proof/Compose/FactorDyn.agda`, `copyTm`, 177), by the
+**The copy** (`proof/Compose/FactorDyn.agda`, `copyTm`, 179), by the
 root of r:
 
 ```text
@@ -1537,24 +1539,24 @@ bot-elim, bot⊑★             (vacuous: no value has type ∀X.X, no-bot-value
 In each non-vacuous row the copy is a value of the middle store: every
 cast in it is headed by `↦`, `∀ᶜ` or the injection of a ground.
 
-**Relatedness** (`Entry`, 206).  Reflexivity gives V against itself at
+**Relatedness** (`Entry`, 198).  Reflexivity gives V against itself at
 `reflᵖ A` (`refl𝒱`: `fundamentalRT`, `valInv∀`).  Each cast is then
 one use of the general right cast alone at the `FundI` instance
 (`castAtR`, Section 19) followed by value inversion (`valInv∀`, Section
-12): `oneCast` (233) from `reflᵖ A` to r; `twoCasts` (248) through the
+12): `oneCast` (225) from `reflᵖ A` to r; `twoCasts` (240) through the
 intermediate derivation `⇒⊑⇒ p q` (for `⇒⊑★ p q`) or `∀⊑∀ p′` (for
-`∀⊑★ p`, with p's dead variable read as paired, `retarget★`, 115).
-`at` (272) dispatches on the root; `copy𝒢` (312) assembles `𝒢`.
+`∀⊑★ p`, with p's dead variable read as paired, `retarget★`, 120).
+`at` (264) dispatches on the root; `copy𝒢` (422) assembles `𝒢`.
 
-**The statement.**  `forward₃` (337) and `backward₃` (350) take
-`Copyable γ`, any `d : diag Δ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`, a left
-environment of values with eager casts typed in a runtime store
-(`LeftEnv`, 166), a `FundI`/`BoundI` instance, and parametricity's
-premises for `copy γ ηM V`.  Covered beyond Section 19: the roots
-`⇒⊑★` (`x : ℕ⇒ℕ ⊑ ★`), `∀⊑★` (`x : ∀X. ℕ⇒ℕ ⊑ ★`), `∀★⊑★`,
-`bot-elim`, `bot⊑★`, and every derivation below a covered root (an
-inner `∀⊑` too: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`); the casts are computed,
-not supplied.
+**The statement** (Section 23 states it over any correspondence).  For
+`Φ = diag Δ`, `forward₃` and `backward₃` take `Copyable γ`, any
+`d : diag Δ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`, a left environment of values
+with eager casts typed in a runtime store, a `FundI`/`BoundI` instance,
+and parametricity's premises for the copies.  Covered beyond Section
+19: the roots `⇒⊑★` (`x : ℕ⇒ℕ ⊑ ★`), `∀⊑★` (`x : ∀X. ℕ⇒ℕ ⊑ ★`),
+`∀★⊑★`, `bot-elim`, `bot⊑★`, and every derivation below a covered root
+(an inner `∀⊑` too: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`); the casts are
+computed, not supplied.
 
 ## 22. A `∀⊑` root: the eta-expanded copy is refuted (G2, stopped)
 
@@ -1610,3 +1612,84 @@ already relates V to `V ⟨inst c′⟩` by `ℰ`; its value clause gives
   and `FundI`/`BoundI` along it;
 * state `forward₃`/`backward₃` at that world, with σM over its store,
   so parametricity's premises are about the copies there.
+
+## 23. Any correspondence (G3)
+
+**Example.**  One left-only variable X (`Φ = only (diag 0)`: left
+context `X`, right context empty), as in the body of a left-only `Λ`
+(source syntax; the cast-calculus terms are their elaborations):
+
+```text
+x : ℕ⇒ℕ ⊑ ★   ⊢   λz:X. x 3  ⊑  λz:★. x 3        (covered)
+left    x ↦ λn. n + 1
+middle  x ↦ (λn. n + 1) ⟨？ℕ ↦ ℕ!⟩ ⟨(★⇒★)!⟩
+
+y : X⇒X ⊑ ★⇒★ ⊢   y        ⊑  y                 (open: the left type
+left    y ↦ λz. z                                   mentions X)
+```
+
+**What each kind of variable of Φ means for the composite.**
+
+* `pair`: as before; the middle has the partner.
+* `gonly`: cannot appear.  `FundI` requires that no right variable is
+  an orphan (`noOrphan`), and `gonly Φ` always has one (`orph-here`),
+  so no `FundI (gonly Φ)` instance exists and the composite is
+  vacuous there.  No precision rule binds it; it belongs to the cast
+  lemma.
+* `dead`: no precision rule relates a dead variable (`X⊑Y` needs a
+  pair, `X⊑★` a left-only one), so it occurs in no type of γ, of M's
+  derivation, or of the entries.  Only a left environment value's code
+  could mention its store name; the covered case excludes that.
+* `only`: occurs in M and may occur in the entries' left types
+  (`y : X⇒X ⊑ ★⇒★` above).
+
+**What changes.**  `FundI Φ` is already general (left-only variables
+tagged `(nothing , entry)`).  `BoundI` and graduality's runtime
+reflexivity (`fundamentalRT`) are stated for the reflexive
+correspondence; they are used at the restriction of the instance to
+Φ's paired variables (`restrictI`, `restrictF`,
+`proof/Compose/Restrict.agda`:196, 208).  Parametricity's side
+(`Paired`, `ρᴺ`, `PC.𝒢`) is over the middle context Δ′ only: no
+change.
+
+**Proved: left environments over the paired variables**
+(`proof/Compose/FactorDyn.agda`).  Each entry carries a value over Δ′
+whose type the entry's left type embeds (`LeftVal`, 300; `LeftEnv`,
+311): `leftTy ≡ embed Φ A₀`.  The left closing is through the
+embedding, `close (ηL ∘↪ embedᶜ Φ)`.
+
+* `unembed` (`Restrict.agda`:185, by `unren`, 114): a derivation
+  `Φ ⊢ embed A₀ ⊑ B` gives `diag Δ′ ⊢ A₀ ⊑ B` (the entry's root is
+  kept).  The copy is Section 21's at that derivation (`base`, 319;
+  `copyAt`, 331).
+* Relatedness at the paired variables by Section 21's `Entry` at the
+  restricted instance, then back to Φ by `𝒱-ren` along the embedding
+  (`embedR`, `Restrict.agda`:188) and uniqueness of precision
+  (`𝒱back`, 383; `notOnlyBack`, 371 for the root).
+* `forward₃` (446), `backward₃` (459): any Φ, any
+  `d : Φ ∣ γ ⊢ M ⊑ M′`, `Copyable γ`, a `LeftEnv`, `FundI Φ`, and
+  `BoundI` at the restricted instance.  For `Φ = diag Δ` the entries'
+  `ty₀` is the left type itself (`⌊diag⌋`).
+
+**Open: entries that mention a left-only variable.**  `y : X ⊑ ★` with
+left value `W ↓ seal α R` (α the store name of X), or
+`y : X⇒ℕ ⊑ ★⇒ℕ` with `λz. (z ↑ unseal α ℕ) + 1`.  The middle copy is a
+term over Δ′, so it must erase α: the copy of `W ↓ seal α R` is the
+copy of W at `R ⊑ ★`, and the copy of `λz. (z ↑ unseal α ℕ) + 1` is
+`λz. (z ⟨？ℕ⟩) + 1`.  Relating them needs
+
+* a fixed reading of α's leaf: `FundI` only says its tag is
+  `(nothing , ent X)`, for an arbitrary entry; a hypothesis like
+  `BoundI`'s `SealB` for left-only names ("sealed at α, the payload
+  related at `R ⊑ ★`"), and
+* an erasure counterpart of `fundamentalRT`: every typed left value
+  related to its α-erasure at the derivation `A ⊑ A[★/X]`, with
+  compatibility lemmas for `seal α`/`unseal α` against casts at `★`.
+
+Neither is in the development; no counterexample was found.  The same
+erasure, at source-shaped (Plain) values, would also give `∀⊑` roots a
+copy with no allocation (Section 22's `U ⟨gen c⟩` copied as `U` with
+identity casts: in `notes/EtaCopyCounterexample.agda`'s program the
+middle with `x ↦ U` returns, as with the once-instantiated copy,
+`erased-returns`), through the rules `Λ⊑`
+and `⟨⟩⊑⟨⟩` of cast precision and the fundamental lemma at Φ.

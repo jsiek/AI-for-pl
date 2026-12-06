@@ -20,7 +20,9 @@ module notes.EtaCopyCounterexample where
 --     left value and the eta copy (if left returns, the middle would
 --     return).
 --   * The copy instantiated once, before the middle program runs
---     (`P = x ⟨inst⟩`, run to a value), returns (`once-returns`).
+--     (`P = x ⟨inst⟩`, run to a value), returns (`once-returns`); so
+--     does the copy that erases the binder, U itself at `★ ⇒ ★ ⇒ ★`
+--     (`erased-returns`; Section 23).
 
 open import Data.Bool using (Bool; true; false)
 open import Data.Fin using (zero)
@@ -99,6 +101,9 @@ eta-⊢ = fromJust (type-check-expect 0 [] (middleᴳ etaCopy) ★) is-just
 once-⊢ : 0 G.∣ [] ⊢ middleᴳ onceCopy ⦂ ★
 once-⊢ = fromJust (type-check-expect 0 [] (middleᴳ onceCopy) ★) is-just
 
+erased-⊢ : 0 G.∣ [] ⊢ middleᴳ U ⦂ ★
+erased-⊢ = fromJust (type-check-expect 0 [] (middleᴳ U) ★) is-just
+
 -- the run returns a value (does not blame)
 returns : ∀ {M : Term 0} → EvalOutcome M → Bool
 returns (returned r) = true
@@ -121,3 +126,6 @@ middle-blames = refl
 
 once-returns : map returns (eval 300 (compileᴱ once-⊢)) ≡ just true
 once-returns = refl
+
+erased-returns : map returns (eval 300 (compileᴱ erased-⊢)) ≡ just true
+erased-returns = refl

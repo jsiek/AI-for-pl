@@ -10,19 +10,20 @@ module proof.Param.Compat (res : Resizing) where
 --     (notes/parametricity.md, Section 6): variables, constants,
 --     blame, `λ`, application and primitive operators.
 --   * A term is closed (`proof.LR.Semantic.close`) by renaming its type
---     variables to name pairs of the world (`ρᴺ ηL ηR`) and substituting
---     related values for its term variables (`𝒢`).
+--     variables to name pairs of the world (`ρᴺ ηL ηR`), paired in the
+--     world (`Paired`), and substituting related values for its term
+--     variables (`𝒢`).
 
 open import Data.Bool using (Bool)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List using (List; []; _∷_)
 import Data.Vec
 open import Data.Vec using (Vec; tabulate; lookup; map)
 open import Data.Vec.Properties using (tabulate-cong)
 open import Data.Fin using (Fin; zero; suc)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; cong; cong₂; sym; trans)
+  using (_≡_; refl; cong; cong₂; sym; trans; subst₂)
 
 open import Types
 open import Primitives
@@ -37,6 +38,7 @@ open import proof.Param.Wk
 open import proof.Param.Mono res
 open import proof.Param.Expr res
 open import proof.Param.Bind res
+open import proof.Param.Pairs res using (PairIn-⌊⌋)
 open import proof.LR.Frame using (Frame; plug; app₁; app₂; prim₁; prim₂)
 open import proof.LR.Semantic using (close)
 open import proof.LR.CompatSubst using (close-ren; close-β; _•ᵗ_)
@@ -116,11 +118,35 @@ map-tab {suc Δ} f g =
   → ρ ≡ ρ′ → 𝒢 k w ρ Γ γ γ′ → 𝒢 k w ρ′ Γ γ γ′
 𝒢-cast refl g = g
 
+-- the term's type variables are name pairs paired in the world
+record Paired {k} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n)
+    : Set₁ where
+  constructor paired
+  field
+    pairedAt : ∀ X → Σ (Rel k) (PairIn w (toRenameᵗ ηL X) (toRenameᵗ ηR X))
+
+open Paired public
+
+Paired-wk : ∀ {w : World k m n} {w′ : World k m′ n′} (e : w′ ⊒ w)
+  {ηL : Δ ↪ᵗ m} {ηR : Δ ↪ᵗ n}
+  → Paired w ηL ηR → Paired w′ (emb (leL e) ∘↪ ηL) (emb (leR e) ∘↪ ηR)
+Paired-wk {w′ = w′} e {ηL} {ηR} pr = paired λ X →
+  proj₁ (pairedAt pr X)
+  , subst₂ (λ a b → PairIn w′ a b (proj₁ (pairedAt pr X)))
+      (sym (toRenameᵗ-∘ (emb (leL e)) ηL X))
+      (sym (toRenameᵗ-∘ (emb (leR e)) ηR X))
+      (PairIn-wk e (proj₂ (pairedAt pr X)))
+
+Paired-⌊⌋ : ∀ {w : World (suc k) m n} {ηL : Δ ↪ᵗ m} {ηR : Δ ↪ᵗ n}
+  → Paired w ηL ηR → Paired ⌊ w ⌋ ηL ηR
+Paired-⌊⌋ {w = w} pr = paired λ X →
+  proj₁ (proj₁ (pairedAt pr X)) , PairIn-⌊⌋ {w = w} (proj₂ (pairedAt pr X))
+
 -- semantic typing
 Sem : TermCtx Δ → Term Δ → Ty Δ → Prop₁
 Sem {Δ} Γ M A = ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n)
   (γ : Subst m) (γ′ : Subst n)
-  → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
+  → Paired w ηL ηR → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
   → ℰ k w (ρᴺ ηL ηR) A (close ηL γ M) (close ηR γ′ M)
 
 ------------------------------------------------------------------------
@@ -128,8 +154,8 @@ Sem {Δ} Γ M A = ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ �
 ------------------------------------------------------------------------
 
 compat-var : ∀ {Γ : TermCtx Δ} {x A} → Γ ∋ x ⦂ A → Sem Γ (` x) A
-compat-var x∈ k w ηL ηR γ γ′ g with g x∈
-compat-var x∈ k w ηL ηR γ γ′ g | (∣ v ∣ , ∣ v′ ∣) , h = ℰ-val k v v′ h
+compat-var x∈ k w ηL ηR γ γ′ pr g with g x∈
+compat-var x∈ k w ηL ηR γ γ′ pr g | (∣ v ∣ , ∣ v′ ∣) , h = ℰ-val k v v′ h
 
 𝒱-const : ∀ k (w : World k m n) (ρ : Interp Δ m n) κ
   → 𝒱 k w ρ (constTy κ) ($ κ) ($ κ)
@@ -140,10 +166,10 @@ compat-var x∈ k w ηL ηR γ γ′ g | (∣ v ∣ , ∣ v′ ∣) , h = ℰ-va
   𝒱-const k ⌊ w ⌋ ρ (κ𝔹 b) , (κ𝔹 b , (refl , (refl , refl)))
 
 compat-$ : ∀ {Γ : TermCtx Δ} κ → Sem Γ ($ κ) (constTy κ)
-compat-$ κ k w ηL ηR γ γ′ g = ℰ-val k ($ κ) ($ κ) (𝒱-const k w _ κ)
+compat-$ κ k w ηL ηR γ γ′ pr g = ℰ-val k ($ κ) ($ κ) (𝒱-const k w _ κ)
 
 compat-blame : ∀ {Γ : TermCtx Δ} {A} → Sem Γ blame A
-compat-blame k w ηL ηR γ γ′ g = ℰ-blame k ↠-refl
+compat-blame k w ηL ηR γ γ′ pr g = ℰ-blame k ↠-refl
 
 ------------------------------------------------------------------------
 -- λ
@@ -166,11 +192,12 @@ extend𝒢 {k = k} e ηL ηR g v v′ hW (S {A = A′} x∈) | vs , h =
 
 𝒱-ƛ : ∀ {Γ : TermCtx Δ} {A B N} → Sem (A ∷ Γ) N B
   → ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n) γ γ′
-  → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
+  → Paired w ηL ηR → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
   → 𝒱 k w (ρᴺ ηL ηR) (A ⇒ B) (close ηL γ (ƛ N)) (close ηR γ′ (ƛ N))
-𝒱-ƛ sN zero w ηL ηR γ γ′ g = tt
-𝒱-ƛ {Γ = Γ} {A = A} {B} {N} sN (suc k) w ηL ηR γ γ′ g =
-  𝒱-ƛ {Γ = Γ} {A = A} {B} {N} sN k ⌊ w ⌋ ηL ηR γ γ′ (𝒢-down g)
+𝒱-ƛ sN zero w ηL ηR γ γ′ pr g = tt
+𝒱-ƛ {Γ = Γ} {A = A} {B} {N} sN (suc k) w ηL ηR γ γ′ pr g =
+  𝒱-ƛ {Γ = Γ} {A = A} {B} {N} sN k ⌊ w ⌋ ηL ηR γ γ′ (Paired-⌊⌋ pr)
+    (𝒢-down g)
   , up (λ {m′} {n′} → fun′ {m′} {n′})
   where
   fun′ : ∀ {m′ n′} (w₁ : World (suc k) m′ n′) (e : w₁ ⊒ w)
@@ -189,12 +216,14 @@ extend𝒢 {k = k} e ηL ηR g v v′ hW (S {A = A′} x∈) | vs , h =
           (sN k ⌊ w₁ ⌋ (emb (leL e) ∘↪ ηL) (emb (leR e) ∘↪ ηR)
             (W •ᵗ (λ x → wkTm (leL e) (γ x)))
             (W′ •ᵗ (λ x → wkTm (leR e) (γ′ x)))
+            (Paired-⌊⌋ (Paired-wk e pr))
             (extend𝒢 e ηL ηR g v v′ hW))))
 
 compat-ƛ : ∀ {Γ : TermCtx Δ} {A B N} → Sem (A ∷ Γ) N B
   → Sem Γ (ƛ N) (A ⇒ B)
-compat-ƛ {Γ = Γ} {A} {B} {N} sN k w ηL ηR γ γ′ g =
-  ℰ-val k (ƛ _) (ƛ _) (𝒱-ƛ {Γ = Γ} {A} {B} {N} sN k w ηL ηR γ γ′ g)
+compat-ƛ {Γ = Γ} {A} {B} {N} sN k w ηL ηR γ γ′ pr g =
+  ℰ-val k (ƛ _) (ƛ _)
+    (𝒱-ƛ {Γ = Γ} {A} {B} {N} sN k w ηL ηR γ γ′ pr g)
 
 ------------------------------------------------------------------------
 -- Application
@@ -212,11 +241,11 @@ Cont-app₂ (suc k) w ρ v v′ (h₀ , hf) =
 -- the operator is being evaluated: then evaluate the argument
 Cont-app₁ : ∀ {Γ : TermCtx Δ} {A B M} → Sem Γ M A
   → ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n) γ γ′
-  → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
+  → Paired w ηL ηR → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
   → Cont k w (ρᴺ ηL ηR) (A ⇒ B) B
       (app₁ (close ηL γ M)) (app₁ (close ηR γ′ M))
-Cont-app₁ sM zero w ηL ηR γ γ′ g = tt
-Cont-app₁ {Γ = Γ} {A = A} {B} {M} sM (suc k) w ηL ηR γ γ′ g =
+Cont-app₁ sM zero w ηL ηR γ γ′ pr g = tt
+Cont-app₁ {Γ = Γ} {A = A} {B} {M} sM (suc k) w ηL ηR γ γ′ pr g =
   up (λ {m₁} {n₁} w₁ e V V′ v v′ hV →
        ℰ-bind (suc k) (app₂ V v) (app₂ V′ v′)
          (ℰ-cong (sym (ρᴺ-↑ e ηL ηR))
@@ -224,16 +253,17 @@ Cont-app₁ {Γ = Γ} {A = A} {B} {M} sM (suc k) w ηL ηR γ γ′ g =
            (sym (close-ren (emb (leR e)) ηR γ′ M))
            (sM (suc k) w₁ (emb (leL e) ∘↪ ηL) (emb (leR e) ∘↪ ηR)
              (λ x → wkTm (leL e) (γ x)) (λ x → wkTm (leR e) (γ′ x))
-             (𝒢-cast (ρᴺ-↑ e ηL ηR) (𝒢-mono e g))))
+             (Paired-wk e pr) (𝒢-cast (ρᴺ-↑ e ηL ηR) (𝒢-mono e g))))
          (Cont-app₂ (suc k) w₁ _ v v′ hV))
-  , Cont-app₁ {Γ = Γ} {A} {B} {M} sM k ⌊ w ⌋ ηL ηR γ γ′ (𝒢-down g)
+  , Cont-app₁ {Γ = Γ} {A} {B} {M} sM k ⌊ w ⌋ ηL ηR γ γ′ (Paired-⌊⌋ pr)
+      (𝒢-down g)
 
 compat-· : ∀ {Γ : TermCtx Δ} {A B L M} → Sem Γ L (A ⇒ B) → Sem Γ M A
   → Sem Γ (L · M) B
-compat-· {Γ = Γ} {A} {B} {L} {M} sL sM k w ηL ηR γ γ′ g =
+compat-· {Γ = Γ} {A} {B} {L} {M} sL sM k w ηL ηR γ γ′ pr g =
   ℰ-bind k (app₁ (close ηL γ M)) (app₁ (close ηR γ′ M))
-    (sL k w ηL ηR γ γ′ g)
-    (Cont-app₁ {Γ = Γ} {A} {B} {M} sM k w ηL ηR γ γ′ g)
+    (sL k w ηL ηR γ γ′ pr g)
+    (Cont-app₁ {Γ = Γ} {A} {B} {M} sM k w ηL ηR γ γ′ pr g)
 
 ------------------------------------------------------------------------
 -- Primitive operators
@@ -284,11 +314,11 @@ Cont-prim₂ (suc k) w ρ and𝔹 v v′ (h₀ , (κ , (refl , (refl , t)))) =
 -- the left operand is being evaluated: then evaluate the right one
 Cont-prim₁ : ∀ {Γ : TermCtx Δ} {M} op → Sem Γ M (primArgTy op)
   → ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n) γ γ′
-  → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
+  → Paired w ηL ηR → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
   → Cont k w (ρᴺ ηL ηR) (primArgTy op) (primResultTy op)
       (prim₁ op (close ηL γ M)) (prim₁ op (close ηR γ′ M))
-Cont-prim₁ op sM zero w ηL ηR γ γ′ g = tt
-Cont-prim₁ {Γ = Γ} {M} op sM (suc k) w ηL ηR γ γ′ g =
+Cont-prim₁ op sM zero w ηL ηR γ γ′ pr g = tt
+Cont-prim₁ {Γ = Γ} {M} op sM (suc k) w ηL ηR γ γ′ pr g =
   up (λ {m₁} {n₁} w₁ e V V′ v v′ hV →
        ℰ-bind (suc k) (prim₂ V v op) (prim₂ V′ v′ op)
          (ℰ-cong (sym (ρᴺ-↑ e ηL ηR))
@@ -296,14 +326,15 @@ Cont-prim₁ {Γ = Γ} {M} op sM (suc k) w ηL ηR γ γ′ g =
            (sym (close-ren (emb (leR e)) ηR γ′ M))
            (sM (suc k) w₁ (emb (leL e) ∘↪ ηL) (emb (leR e) ∘↪ ηR)
              (λ x → wkTm (leL e) (γ x)) (λ x → wkTm (leR e) (γ′ x))
-             (𝒢-cast (ρᴺ-↑ e ηL ηR) (𝒢-mono e g))))
+             (Paired-wk e pr) (𝒢-cast (ρᴺ-↑ e ηL ηR) (𝒢-mono e g))))
          (Cont-prim₂ (suc k) w₁ _ op v v′ hV))
-  , Cont-prim₁ {Γ = Γ} {M} op sM k ⌊ w ⌋ ηL ηR γ γ′ (𝒢-down g)
+  , Cont-prim₁ {Γ = Γ} {M} op sM k ⌊ w ⌋ ηL ηR γ γ′ (Paired-⌊⌋ pr)
+      (𝒢-down g)
 
 compat-⊕ : ∀ {Γ : TermCtx Δ} {L M} op
   → Sem Γ L (primArgTy op) → Sem Γ M (primArgTy op)
   → Sem Γ (L ⊕[ op ] M) (primResultTy op)
-compat-⊕ {Γ = Γ} {L} {M} op sL sM k w ηL ηR γ γ′ g =
+compat-⊕ {Γ = Γ} {L} {M} op sL sM k w ηL ηR γ γ′ pr g =
   ℰ-bind k (prim₁ op (close ηL γ M)) (prim₁ op (close ηR γ′ M))
-    (sL k w ηL ηR γ γ′ g)
-    (Cont-prim₁ {Γ = Γ} {M} op sM k w ηL ηR γ γ′ g)
+    (sL k w ηL ηR γ γ′ pr g)
+    (Cont-prim₁ {Γ = Γ} {M} op sM k w ηL ηR γ γ′ pr g)

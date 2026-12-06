@@ -62,6 +62,11 @@ data _≼_ : ℕ → ℕ → Set where
   ≼-refl : ∀ {m} → m ≼ m
   ≼-step : ∀ {m n} → m ≼ n → m ≼ suc n
 
+-- every store grows from the empty one
+0≼ : ∀ m → 0 ≼ m
+0≼ zero = ≼-refl
+0≼ (suc m) = ≼-step (0≼ m)
+
 emb : m ≼ m′ → m ↪ᵗ m′
 emb ≼-refl = id↪ᵗ
 emb (≼-step p) = skip (emb p)

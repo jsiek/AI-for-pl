@@ -61,9 +61,9 @@ mutual
 
 compat-↑ : ∀ {Γ : TermCtx Δ} {M A} {c : Conv↑ Δ A A}
   → SealFree↑ c → Sem Γ M A → Sem Γ (M ↑ c) A
-compat-↑ {A = A} sf sM k w ηL ηR γ γ′ g =
+compat-↑ {A = A} sf sM k w ηL ηR γ γ′ pr g =
   ℰ-bindL k (reveal _)
-    (ℰ-bindR k (reveal _) (sM k w ηL ηR γ γ′ g)
+    (ℰ-bindR k (reveal _) (sM k w ηL ηR γ γ′ pr g)
       (contWrapR k (ρᴺ ηL ηR) A
         (wf-up (sym (substᴺR ηL ηR A))
           (SealFree↑-ren (toRenameᵗ ηR) sf))))
@@ -72,9 +72,9 @@ compat-↑ {A = A} sf sM k w ηL ηR γ γ′ g =
 
 compat-↓ : ∀ {Γ : TermCtx Δ} {M A} {c : Conv↓ Δ A A}
   → SealFree↓ c → Sem Γ M A → Sem Γ (M ↓ c) A
-compat-↓ {A = A} sf sM k w ηL ηR γ γ′ g =
+compat-↓ {A = A} sf sM k w ηL ηR γ γ′ pr g =
   ℰ-bindL k (conceal _)
-    (ℰ-bindR k (conceal _) (sM k w ηL ηR γ γ′ g)
+    (ℰ-bindR k (conceal _) (sM k w ηL ηR γ γ′ pr g)
       (contWrapR k (ρᴺ ηL ηR) A
         (wf-down (sym (substᴺR ηL ηR A))
           (SealFree↓-ren (toRenameᵗ ηR) sf))))

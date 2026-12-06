@@ -155,5 +155,5 @@ Cont-• (suc k) w ηL ηR C A =
 
 compat-• : ∀ {Γ : TermCtx Δ} {L C A} → Sem Γ L (`∀ C)
   → Sem Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)
-compat-• {C = C} {A} sL k w ηL ηR γ γ′ g =
-  ℰ-bind k _ _ (sL k w ηL ηR γ γ′ g) (Cont-• k w ηL ηR C A)
+compat-• {C = C} {A} sL k w ηL ηR γ γ′ pr g =
+  ℰ-bind k _ _ (sL k w ηL ηR γ γ′ pr g) (Cont-• k w ηL ηR C A)

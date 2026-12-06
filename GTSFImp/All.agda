@@ -34,36 +34,7 @@ import GradualGuarantee
 -- infective, hence the option above
 ------------------------------------------------------------------------
 
-import ParamRelation
-import proof.Param.Wk
-import proof.Param.Mono
-import proof.Param.Expr
-import proof.Param.PlugInv
-import proof.Param.Bind
-import proof.Param.BindSide
-import proof.Param.Compat
-import proof.Param.Pairs
-import proof.Param.Pilot
-import proof.Param.RevealSyntax
-import proof.Param.RevealKit
-import proof.Param.Reveal
-import proof.Param.RevealR
-import proof.Param.RevealPair
-import proof.Param.Ren
-import proof.Param.CompatTyAbs
-import proof.Param.Closure
-import proof.Param.ClosureR
-import proof.Param.Comp
-import proof.Param.CompatTyApp
-import proof.Param.CompatConv
-import proof.Param.CastVar
-import proof.Param.CastFun
-import proof.Param.CastTag
-import proof.Param.CastInj
-import proof.Param.CastAll
-import proof.Param.CastGen
-import proof.Param.CastInst
-import proof.Param.CastLemma
+import Parametricity
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)
@@ -74,3 +45,4 @@ import GradualTypeCheckExamples
 import ConsistencyExamples
 import SourceConsistencyExamples
 import GradualGuaranteeExamples
+import ParametricityExamples

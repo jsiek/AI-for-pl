@@ -114,9 +114,6 @@ stepLe : StoreChange m n → m ≼ n
 stepLe keep = ≼-refl
 stepLe (bind A) = ≼-step ≼-refl
 
-0≼ : ∀ m → 0 ≼ m
-0≼ zero = ≼-refl
-0≼ (suc m) = ≼-step (0≼ m)
 
 ------------------------------------------------------------------------
 -- Worlds

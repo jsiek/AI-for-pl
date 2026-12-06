@@ -17,12 +17,12 @@ module proof.Param.CompatTyAbs (res : Resizing) where
 
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.List as L
 open import Data.Vec using (Vec; []; _∷_; lookup; tabulate)
 open import Data.Vec.Properties using (tabulate-cong)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; cong; cong₂; sym; trans; subst)
+  using (_≡_; refl; cong; cong₂; sym; trans; subst; subst₂)
 
 open import Types
 open import Consistency using (_↪ᵗ_; keep; skip; id↪ᵗ; toRenameᵗ)
@@ -43,7 +43,7 @@ open import proof.Param.RevealSyntax res using (∉-step; σL-wk; σR-wk; wkTy-s
 open import proof.Param.RevealPair res using (rev2ℰ)
 open import proof.LR.Semantic using (close)
 open import proof.LR.CompatSubst using (close-Λ)
-open import proof.DGG.CenterRename using (_∘↪_)
+open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst
   using (renameᵗᵐ-preserves-Value; toRename-id-eq)
 open import proof.TermInTermSubst using (subst-preserves-Value)
@@ -105,11 +105,11 @@ annBodyR ρ B = substᵗ-cong B f
 
 𝒱-Λ : ∀ {Γ : TermCtx Δ} {V B} → Value V → Sem (⇑ᶜ Γ) V B
   → ∀ k {m n} (w : World k m n) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n) γ γ′
-  → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
+  → Paired w ηL ηR → 𝒢 k w (ρᴺ ηL ηR) Γ γ γ′
   → 𝒱 k w (ρᴺ ηL ηR) (`∀ B) (close ηL γ (Λ V)) (close ηR γ′ (Λ V))
-𝒱-Λ v sV zero w ηL ηR γ γ′ g = tt
-𝒱-Λ {Γ = Γ} {V} {B} v sV (suc k) {m} {n} w ηL ηR γ γ′ g =
-  𝒱-Λ {Γ = Γ} {V} {B} v sV k ⌊ w ⌋ ηL ηR γ γ′ (𝒢-down g)
+𝒱-Λ v sV zero w ηL ηR γ γ′ pr g = tt
+𝒱-Λ {Γ = Γ} {V} {B} v sV (suc k) {m} {n} w ηL ηR γ γ′ pr g =
+  𝒱-Λ {Γ = Γ} {V} {B} v sV k ⌊ w ⌋ ηL ηR γ γ′ (Paired-⌊⌋ pr) (𝒢-down g)
   , up (λ {m′} {n′} → all′ {m′} {n′})
   where
   ρ = ρᴺ ηL ηR
@@ -203,17 +203,30 @@ annBodyR ρ B = substᵗ-cong B f
           (fst (𝒱-ren k suc (mkPt (λ X → refl)) A)
             (𝒱-cong eq↑ refl refl (mono𝒱 k e₃ ρ A (𝒱-down A h))))
 
+    -- the new names are paired, the old ones are moved along e₃
+    pr₁ : Paired w₂ ηL₁ ηR₁
+    pr₁ = paired pa
+      where
+      pa : ∀ X → Σ (Rel k) (PairIn w₂ (toRenameᵗ ηL₁ X) (toRenameᵗ ηR₁ X))
+      pa zero = r , here
+      pa (suc X) =
+        proj₁ (pairedAt (Paired-⌊⌋ pr) X)
+        , subst₂ (λ a b → PairIn w₂ a b (proj₁ (pairedAt (Paired-⌊⌋ pr) X)))
+            (cong suc (sym (toRenameᵗ-∘ (emb pL) ηL X)))
+            (cong suc (sym (toRenameᵗ-∘ (emb pR) ηR X)))
+            (PairIn-wk e₃ (proj₂ (pairedAt (Paired-⌊⌋ pr) X)))
+
     body : ℰ k w₂ (nameE zero zero ∷ ρr) B bL′ bR′
     body = ℰ-cong eqB (sym (close-Λ (emb pL) ηL γ V))
       (sym (close-Λ (emb pR) ηR γ′ V))
-      (sV k w₂ ηL₁ ηR₁ γ₁ γ₁′ g₁)
+      (sV k w₂ ηL₁ ηR₁ γ₁ γ₁′ pr₁ g₁)
 
 compat-Λ : ∀ {Γ : TermCtx Δ} {V B} → Value V → Sem (⇑ᶜ Γ) V B
   → Sem Γ (Λ V) (`∀ B)
-compat-Λ {Γ = Γ} {V} {B} v sV k w ηL ηR γ γ′ g =
+compat-Λ {Γ = Γ} {V} {B} v sV k w ηL ηR γ γ′ pr g =
   ℰ-val k
     (Λ subst-preserves-Value (liftˢ γ)
       (renameᵗᵐ-preserves-Value (keep ηL) v))
     (Λ subst-preserves-Value (liftˢ γ′)
       (renameᵗᵐ-preserves-Value (keep ηR) v))
-    (𝒱-Λ {Γ = Γ} {V} {B} v sV k w ηL ηR γ γ′ g)
+    (𝒱-Λ {Γ = Γ} {V} {B} v sV k w ηL ηR γ γ′ pr g)

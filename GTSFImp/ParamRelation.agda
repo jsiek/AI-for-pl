@@ -167,6 +167,11 @@ data Close {m n} (T : Ty m) (T′ : Ty n) (P : Term m → Term n → Prop)
   wrapR : ∀ {V V′ W′}
     → IdStep T′ V′ W′ → Close T T′ P V V′ → Close T T′ P V W′
 
+-- W is V wrapped in zero or more inert identity wrappers at T
+data IdWrap {m} (T : Ty m) (V : Term m) : Term m → Set where
+  unwrapped : IdWrap T V V
+  wrapped : ∀ {W W′} → IdWrap T V W → IdStep T W W′ → IdWrap T V W′
+
 ------------------------------------------------------------------------
 -- Shapes of values
 ------------------------------------------------------------------------

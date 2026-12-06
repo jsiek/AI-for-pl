@@ -35,6 +35,18 @@ import GradualGuarantee
 ------------------------------------------------------------------------
 
 import ParamRelation
+import proof.Param.Wk
+import proof.Param.Mono
+import proof.Param.Expr
+import proof.Param.PlugInv
+import proof.Param.Bind
+import proof.Param.BindSide
+import proof.Param.Compat
+import proof.Param.Pairs
+import proof.Param.Pilot
+import proof.Param.RevealSyntax
+import proof.Param.RevealKit
+import proof.Param.Reveal
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

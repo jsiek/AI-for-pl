@@ -476,15 +476,57 @@ lemmas rather than by taste:
 | `proof/Param/Compat.agda` | `Sem`, `𝒢`; compatibility for variables, constants, blame, `λ`, application, primitives | done |
 | `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma | done |
 | `proof/Param/Pairs.agda` | stored relations (`restrictS`), the pair relation recording representation types (`PairRel`, Kripke), uniqueness of a pair's relation and of a name's partner, reading and making sealed pairs | done |
+| `proof/Param/BindSide.agda` | one-sided bind lemmas: a frame on the left only (`ℰ-bindL`), on the right only (`ℰ-bindR`); the continuation may change the interpretation | done |
+| `proof/Param/RevealSyntax.agda` | generated conversions at a type without the variable are seal-free identities (`replaceTy-∉`, `sf↑`, `sf↓`); freshness under renaming; weakened interpretations; `SetupL` (the shape of a left reveal at position i) and the reveal's target type (`SetupL-subst`) | done |
+| `proof/Param/RevealKit.agda` | `KitL`, the interface at the revealed position; `VarRel` (the relation at a variable, all stages); `unsealV`, `sealV`; `SealedL` and its kit `kitSL` (a name of the left side alone) | done |
+| `proof/Param/Reveal.agda` | the one-sided left reveal and conceal lemmas `revL`, `concL`, `revLℰ`, `concLℰ`, at any position, for any kit | done |
+| — | right reveal (`revR`, `concR`, `KitR`, `kitSR`), the pair kit, `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
 entries `sem (＇α) (＇α′) (SealedS ℓ ℓ′)` (`ParamRelation`,
 `SealedS-kripke` and `Close-var` in `Mono`); pair relations record
-their representation types (`PairRel`).  Existing infrastructure to
-reuse for the reveal lemma: `proof/LR/ConvSyntax.agda`
-(`〖〗-self`, `〖〗-other`, `〖〗-rename`, `replaceTy-subst`).
-| — | reveal/conceal lemma, compositionality, closure lemma, `Λ` and type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
-| `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
+their representation types (`PairRel`).
+
+**The left reveal lemma as proved** (`proof/Param/Reveal.agda`).  The
+lemma is one-sided, and generic in a kit `K : KitL` that says how the
+relation at the revealed position reads sealed values:
+
+```text
+revL  : SetupL ρI ρO i α T → Sp K k w α T (ρI i) (ρO i)
+      → 𝒱 k w ρI B V V′ → ℰ k w ρO B (V ↑ 〖 α , T ↑ σL ρI B 〗) V′
+concL : SetupL ρI ρO i α T → Sp K k w α T (ρI i) (ρO i)
+      → 𝒱 k w ρO B W W′ → ℰ k w ρI B (W ↓ makeConceal α T (σL ρI B)) W′
+```
+
+`SetupL` says: ρI reads i as `＇α`, ρO reads it as T, they agree
+elsewhere (and on all right types), and α occurs neither in T nor in
+another position's left type.  The kit gives, at the top stage only,
+"ρI's relation at i holds of V, V′ ⟹ V = U ↓ seal α T and ρO's relation
+holds of U, V′ one stage down" and the converse for sealing (which may
+use the stage below, never the stage above).  At `∀` the left allocates
+β; the value's `∀` clause is used at `(＇β, T₂′, SealedL β T₂ R₂)`, and
+the lemma is applied twice: at i + 1 with K, then at 0 with `kitSL`.
+So the one-sided reveal of the closure lemma is `revL kitSL`.
+
+**Next, the right lemma** (same file layout, mirror image):
+
+```text
+revR  : SetupR ρI ρO i α′ T′ → Sp K k w α′ T′ (ρI i) (ρO i)
+      → 𝒱 k w ρI B V V′ → ℰ k w ρO B V (V′ ↑ 〖 α′ , T′ ↑ σR ρI B 〗)
+concR : … → 𝒱 k w ρO B W W′ → ℰ k w ρI B W (W′ ↓ makeConceal α′ T′ (σR ρI B))
+```
+
+proved with `ℰ-bindR`; right steps are free, so the kit's unseal and
+seal are at the *same* stage (`var k w EI V V′ ⟹ V′ = U′ ↓ seal α′ T′
+∧ var k w EO V U′`).  At `∀` the right allocates β′ (`ℰ-antiR` along
+`allocR`), the value's `∀` clause is used at `(T₂, ＇β′, SealedR …)`.
+
+**Then `Λ`** = `revL` with a pair kit (ρI reads `nameE α α′`, the middle
+reads `sem T (＇α′) Rmid` with `Rmid(U, V′) = V′ = U′ ↓ seal α′ T′ ∧
+R≈(U, U′)`), followed by `revR` (middle to `sem T T′ R`).  The pair kit's
+seal direction at stage 1 needs `PairRel` to put nothing on the payload
+at stage 0 (as `topS` does for `SealedL`); change `PairRel` accordingly.
 
 ## 9. Second stop: identity conversions (decided: A′)
 

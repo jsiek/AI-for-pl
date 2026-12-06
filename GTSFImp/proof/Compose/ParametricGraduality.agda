@@ -44,6 +44,9 @@ open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
 open import proof.Compose.Adequacy res
+-- the open-term composite has no public statement yet; it is checked
+-- through this import
+import proof.Compose.Open
 
 open Resizing.Resizing res
 

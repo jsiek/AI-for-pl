@@ -488,3 +488,97 @@ middle's types), so an argument where the middle has `★` must be related
 to the right's at `★` by the parametricity relation.  In `cross-k` the
 second arguments are `3` on both sides, and the theorem places no
 condition on them beyond that.
+
+## 8. The composite for open terms
+
+Jeremy: the open-term limitation of Section 7 was premature; settle
+what is possible, decide the audit surface later.  Proved in
+`proof/Compose/Open.agda` (no top-level wrapper; checked through
+`proof/Compose/ParametricGraduality.agda`'s import).
+
+**Example.**  One paired type variable X, two term variables:
+
+```text
+left    X; x:X, n:ℕ ⊢ (λz:ℕ. x) n : X
+middle  X; x:X, n:★ ⊢ (λz:★. x) n : X        left ⊑ middle (n: ℕ ⊑ ★)
+```
+
+A shared middle closing: the middle store is `[α′]` and X is `α′`.
+
+```text
+graduality world    left store [α], α tagged by α′ with X's entry
+  σL = {x ↦ U ↓ seal α,  n ↦ 3}      σM = {x ↦ U′ ↓ seal α′, n ↦ 3 ⟨ℕ!⟩}
+parametricity world left store [α′] (the middle's), right store [β],
+  (α′, β) paired with a relation R, (U′, U″) ∈ R
+  σN = {x ↦ U″ ↓ seal β, n ↦ 3 ⟨ℕ!⟩}
+```
+
+`open-forward`: the left closing returns `U ↓ seal α`, so the middle
+returns `U′ ↓ seal α′`, and the right closing of the *middle term*
+returns `U″ ↓ seal β`, related to the middle's at every stage.
+
+**Statements** (`proof/Compose/Open.agda`):
+
+* `both` (line 75): a cast-precision derivation
+  `Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p` gives `Φ ∣ γ ⊨ M ⊑ M′` and
+  `Sem (rightCtx γ) M′ B`.  No separate typing of the middle is needed:
+  the graduality judgment carries it (`typedR`), in exactly the context
+  that `proof/Param/`'s fundamental theorem takes (`liftsᵗ Δ′`).
+* `open-forward` (line 139).  Given the derivation; a graduality
+  instance, world w, `ηL`, `ηM : Δ′ ↪ᵗ storeR w`, δ with `FundI Φ w ηL
+  ηM δ`, closings `σL`, `σM`, `𝒢 ≺ n γ w δ σL σM` for every n; a
+  parametricity world `wP k` for every k with left store `storeR w`, an
+  embedding `ηN`, `Paired (wP k) ηM ηN` and
+  `𝒢 k (wP k) (ρᴺ ηM ηN) (rightCtx γ) σM σN`: if `close ηL σL M`
+  returns, then `close ηM σM M′` returns `V′` and, for every k,
+  `close ηN σN M′` returns a value related to `V′` at stage k + 1 under
+  `ρᴺ ηM ηN` weakened to the final stores (`ArrivesG`).
+* `open-backward` (line 156).  The same graduality instance with
+  `𝒢 ≻`, and a parametricity instance with the middle on the *right*
+  (`Paired (wQ k) ηN ηM`, `𝒢 k (wQ k) (ρᴺ ηN ηM) … σN σM`): if
+  `close ηN σN M′` returns, then for every k the middle returns a value
+  related to it, and `close ηL σL M` returns or blames.
+* `midRun` (line 90), `leftRes` (line 104): the observations of
+  `proof/LR/`'s `ℰ` in any world (`proof.LR.Guarantee` reads them only
+  in the initial world); `adequateG` (`proof/Compose/Adequacy.agda`):
+  adequacy of `ParamRelation.ℰ` in any world and interpretation.
+
+**Can a middle closing always be shared?**  The two conditions are on
+different worlds and meet only in the middle store, its embedding and
+its values:
+
+* graduality: `ηM` is the middle's store variables in the world's
+  *right* store; `FundI` constrains the *left* store's tags (`tagP`:
+  the left name of X is tagged by X's middle name) and the entries; the
+  middle's values are typed in the world's right store typing `ΣR`
+  (`𝒱ᵀ`);
+* parametricity: `ηM` is the middle's store variables in the world's
+  *left* store; `Paired` pairs each with a right name.
+
+Nothing in one condition mentions the other's world, and both read the
+middle's type variables as store variables of the same store, so they
+line up whenever the store, embedding and values agree; allocation
+order and `liftsᵗ` play no role (both judgments rename the term's
+variables into the store and substitute values, by the same `close`).
+What is not proved is that every graduality instance *extends* to a
+composite one: that needs middle values related to some right values by
+the parametricity relation, which holds when they are themselves
+closings of well-typed terms (by `proof/Param/`'s fundamental theorem),
+but not for arbitrary values related by `𝒱ᵀ`.  So the shared closing is
+a hypothesis, as above; for closed programs (Section 7) it always holds.
+No obstruction was found.
+
+**Divergence.**  By contraposition: if the closing `(ηN, σN)` of `M′`
+diverges, then the left closing of `M` does not return
+(`open-forward`); if the left closing of `M` diverges, then the closing
+`(ηN, σN)` of `M′` does not return (`open-backward`: it would make the
+left return or blame).
+
+**Contexts.**  There is no separate congruence lemma: term precision is
+closed under contexts by its rules, so for `C ⊑ C′` (a derivation for
+the plugged terms `C[M] ⊑ C′[M′]`) the theorem applies to that
+derivation directly, and the right side is a closing of the plugged
+middle `C′[M′]`.  The right side is always a closing of the middle
+*term*: the parametricity judgment `Sem` relates two closings of one
+term, so a right term N different from the middle enters only through
+its free variables (as `σN`), or through a `∀` clause as in `cross-k`.

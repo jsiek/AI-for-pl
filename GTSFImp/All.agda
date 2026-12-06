@@ -51,6 +51,8 @@ import proof.Param.RevealR
 import proof.Param.RevealPair
 import proof.Param.Ren
 import proof.Param.CompatTyAbs
+import proof.Param.Closure
+import proof.Param.ClosureR
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

@@ -491,7 +491,9 @@ lemmas rather than by taste:
 | `proof/Param/RevealPair.agda` | the two-sided reveal and conceal of a name pair at position 0 (`rev2ℰ`, `conc2ℰ`): `revLℰ` with the pair kit `kitP` (to `MidE`: payload on the left, sealed on the right), then `revRℰ` with `kitSR`; `PairRel` puts nothing on the payload at stage 0 (`topS`, in `Pairs`) | done |
 | `proof/Param/Ren.agda` | type renaming of the relation: `𝒱-ren`, `ℰ-ren` (both directions, for any renaming π with `Pt π ρ ρ′`: ρ reads X as ρ′ reads π X) | done |
 | `proof/Param/CompatTyAbs.agda` | ``compat-Λ : Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (`∀ B)`` | done |
-| — | closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/Closure.agda` | the closure lemma, left: `wrapLℰ : WrapF (σL ρ A) F → Value V → Value V′ → 𝒱 k w ρ A V V′ → ℰ k w ρ A (plug F V) V′`, for any identity wrapper frame F (a reflexive cast, a seal-free `↑` or `↓`, inert or not); `wrapL𝒱` for inert ones; `Refl-[]` (`Refl c → Refl (c [ C ]ᶜ)`) | done |
+| `proof/Param/ClosureR.agda` | the closure lemma, right: `wrapRℰ`, `wrapR𝒱` | done |
+| — | compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -559,7 +561,8 @@ at stage 0 (as `topS` does for `SealedL`); done.
    (⇑ T) (⇑ T′) R) …) (fresh-new ⌊ w′ ⌋)`; the body by `Sem` at
    `ρᴺ (keep …)` (`close-Λ`, `𝒢` via `mono𝒱` and `𝒱-ren`); then
    `rev2ℰ`; then `ℰ-antiR`.
-3. *Closure lemma* (Section 5), by induction on the stage, then A:
+3. (done, `Closure`, `ClosureR`) *Closure lemma* (Section 5), by
+   induction on the stage, then A:
    `𝒱 k w ρ A V V′ → ℰ k w ρ A (V ⟨ c ⟩) V′` for a reflexive c at
    `σL ρ A`, the same for seal-free `↑`/`↓`, and the right-hand mirror;
    at a variable `VarRel-wrapL`/`-wrapR`; at `∀ᶜ` it needs `Refl c →

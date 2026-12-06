@@ -13,15 +13,15 @@ module proof.Param.CastLemma (res : Resizing) where
 --     variable the closings' casts are reflexive), `bot-intro` (both
 --     sides blame) and `bot-elim` (the left is stuck, so the expression
 --     relation holds).  From other files: `↦` (`proof.Param.CastFun`),
---     `!` and `？` (`proof.Param.CastInj`).
---   * The cases `∀ᶜ`, `gen` and `inst` are the parameters of the module
---     `Induction`, in the form of an induction step.
+--     `!` and `？` (`proof.Param.CastInj`), `∀ᶜ`
+--     (`proof.Param.CastAll`), `gen` (`proof.Param.CastGen`) and `inst`
+--     (`proof.Param.CastInst`).
+--   * `cast-lemma`: the lemma at every cast.
 
 open import Data.Empty using (⊥)
-import Data.Fin
 open import Data.Nat using (ℕ; zero; suc; _≤_; s≤s; _+_)
 open import Data.Nat.Properties using (≤-refl; ≤-trans; m≤m+n; m≤n+m)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Types
 open import Consistency
@@ -34,6 +34,9 @@ open import proof.Param.Expr res
 open import proof.Param.CastVar res
 open import proof.Param.CastFun res using (caseFun)
 open import proof.Param.CastInj res using (caseInj; caseProj)
+open import proof.Param.CastAll res using (case∀)
+open import proof.Param.CastGen res using (caseGen)
+open import proof.Param.CastInst res using (caseInst)
 open import proof.Consistency using (castSize)
 open import proof.LR.CastSubst using (castSize-close-≤)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
@@ -70,40 +73,27 @@ caseBotElim (suc k) w ρ sL sR r v v′ h =
   , (λ ())
   , (λ χ M s → absurdₚ (botStuck v s))
 
-module Induction
-    (case∀ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ∼ B} → CastLemma c → CastLemma (∀ᶜ c))
-    (caseGen : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
-      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : Data.Fin.zero ∈ᵗ B ⦄
-      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B} {ne : A ≢ ★}
-      → CastLemma c → CastLemma (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c ne))
-    (caseInst : ∀ {Δ} {μ : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
-      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : Data.Fin.zero ∈ᵗ A ⦄
-      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B} {ne : B ≢ ★}
-      → CastLemma (c [ ★/0 ]ᶜ) → CastLemma (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c ne))
-  where
+go : ∀ s {μ : Env∼ Δ} {A B : Ty Δ} (c : μ ⊢ A ∼ B) → castSize c ≤ s
+  → CastLemma c
+go s (id a) le = caseId a
+go s bot-intro le = caseBotIntro
+go s bot-elim le = caseBotElim
+go zero (c ↦ d) ()
+go (suc s) (c ↦ d) (s≤s le) =
+  caseFun {c = c} {d = d} (go s c (≤-trans (m≤m+n _ _) le))
+    (go s d (≤-trans (m≤n+m _ _) le))
+go zero (∀ᶜ c) ()
+go (suc s) (∀ᶜ c) (s≤s le) = case∀ {c = c} (go s c le)
+go zero (c !) ()
+go (suc s) (c !) (s≤s le) = caseInj {c = c} (go s c le)
+go zero (？ c) ()
+go (suc s) (？ c) (s≤s le) = caseProj {c = c} (go s c le)
+go zero (gen_ c ne) ()
+go (suc s) (gen_ c ne) (s≤s le) = caseGen {c = c} {ne = ne} (go s c le)
+go zero (inst_ c ne) ()
+go (suc s) (inst_ c ne) (s≤s le) =
+  caseInst {c = c} {ne = ne}
+    (go s (c [ ★/0 ]ᶜ) (≤-trans (castSize-close-≤ c) le))
 
-  go : ∀ s {μ : Env∼ Δ} {A B : Ty Δ} (c : μ ⊢ A ∼ B) → castSize c ≤ s
-    → CastLemma c
-  go s (id a) le = caseId a
-  go s bot-intro le = caseBotIntro
-  go s bot-elim le = caseBotElim
-  go zero (c ↦ d) ()
-  go (suc s) (c ↦ d) (s≤s le) =
-    caseFun {c = c} {d = d} (go s c (≤-trans (m≤m+n _ _) le))
-      (go s d (≤-trans (m≤n+m _ _) le))
-  go zero (∀ᶜ c) ()
-  go (suc s) (∀ᶜ c) (s≤s le) = case∀ {c = c} (go s c le)
-  go zero (c !) ()
-  go (suc s) (c !) (s≤s le) = caseInj {c = c} (go s c le)
-  go zero (？ c) ()
-  go (suc s) (？ c) (s≤s le) = caseProj {c = c} (go s c le)
-  go zero (gen_ c ne) ()
-  go (suc s) (gen_ c ne) (s≤s le) = caseGen {c = c} {ne = ne} (go s c le)
-  go zero (inst_ c ne) ()
-  go (suc s) (inst_ c ne) (s≤s le) =
-    caseInst {c = c} {ne = ne}
-      (go s (c [ ★/0 ]ᶜ) (≤-trans (castSize-close-≤ c) le))
-
-  cast-lemma : ∀ {μ : Env∼ Δ} {A B : Ty Δ} (c : μ ⊢ A ∼ B) → CastLemma c
-  cast-lemma c = go (castSize c) c ≤-refl
+cast-lemma : ∀ {μ : Env∼ Δ} {A B : Ty Δ} (c : μ ⊢ A ∼ B) → CastLemma c
+cast-lemma c = go (castSize c) c ≤-refl

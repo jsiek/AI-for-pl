@@ -60,6 +60,9 @@ import proof.Param.CastVar
 import proof.Param.CastFun
 import proof.Param.CastTag
 import proof.Param.CastInj
+import proof.Param.CastAll
+import proof.Param.CastGen
+import proof.Param.CastInst
 import proof.Param.CastLemma
 
 ------------------------------------------------------------------------

@@ -499,8 +499,11 @@ lemmas rather than by taste:
 | `proof/Param/CastVar.agda` | the cast lemma's statement `CastLemma c` (casts read through closings `sL`, `sR`), its hypotheses `Reads` (reflexive casts at `id X`; every variable of mode other than `X∼X` a name pair paired in the world, `Tag`), `Reads` one stage down, flipped and in a future world; `castCont`; base cases `idBoth`, `nameTo𝒱`, `nameFromℰ` | done |
 | `proof/Param/CastFun.agda` | the `↦` case | done |
 | `proof/Param/CastTag.agda`, `proof/Param/CastInj.agda` | the `!` and `？` cases: names, and the grounds `ι`, `★ ⇒ ★`, `∀ ★` (identity, or `ground`/`expand` on both sides) | done |
-| `proof/Param/CastLemma.agda` | the induction on `castSize`; `id`, `bot-intro`, `bot-elim` proved; `∀ᶜ`, `gen`, `inst` are the parameters of module `Induction` | done, three cases open |
-| — | the cases `∀ᶜ`, `gen`, `inst`; `compat-⟨⟩`; the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/CastAll.agda` | the `∀ᶜ` case: `β-∀` on both sides; the opened cast `c [ T ]ᶜ` is c read through a closing with `refl∼ T` at 0 (`Open.castEq`); `Reads-cons` (Reads at one more entry); `clauseW` (a value's `∀` clause at any stage) | done |
+| `proof/Param/CastGen.agda` | the `gen` case: `β-gen` on both sides, the new names paired with `PairRel T T′ R`, the body cast with variable 0 the name pair (`Tag`), then `rev2ℰ`; the closed cast is a `gen` (`var-src-occ`) | done |
+| `proof/Param/CastInst.agda` | the `inst` case: `β-inst` on both sides, the new names paired with `PairRel ★ ★ (RA ρ ★)`, the value's `∀` clause at the pair, `rev2ℰ`, `ℰ-comp`, then the lemma at `c [ ★/0 ]ᶜ` (`Cl.castR`, `Reads-agree`) | done |
+| `proof/Param/CastLemma.agda` | the induction on `castSize`; `id`, `bot-intro`, `bot-elim`; `cast-lemma` at every cast | done |
+| — | `compat-⟨⟩`; the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic

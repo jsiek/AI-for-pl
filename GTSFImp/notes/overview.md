@@ -51,7 +51,7 @@ relation in the style of New, Jamner and Ahmed, with two step-counting
 directions) and relational parametricity (by a second logical
 relation).  Instantiation is side-effect free: it allocates a type
 variable and wraps, but never runs a check and never blames.  Casts
-between `∀` and non-`∀` types carry `inst` and `gen` evidence.  The
+between `∀` and non-`∀` types are `inst` and `gen` casts.  The
 parametricity theorem is exact at base types and `★`
 and holds "up to inert identity wrappers" at other types; two checked
 counterexamples show why exactness fails there.  Both developments are
@@ -146,7 +146,7 @@ derivations, and e.g. `∀X. X ⇒ X ⊑ ★` has exactly one (by `∀⊑`; `∀
 would need `X ⊑ ★` at mode `X⊑X`).
 
 
-# 3. Consistency with evidence
+# 3. Consistency and casts
 
 Example first (`instId` [Example.agda:137](../Example.agda),
 `genId` [Example.agda:160](../Example.agda)):
@@ -172,9 +172,12 @@ the mode is flipped.  `gen` binds `X` in mode `★∼X`, the mirror.
 * `Var∼` [Consistency.agda:28](../Consistency.agda), `Env∼` is a `Vec`, so equal
   environments are equal as data (no function extensionality).
 
-## Evidence (μ ⊢ A ∼ B)
+## Casts (μ ⊢ A ∼ B)
 
-    Evidence  c, d  ::=  id | c ↦ d | ∀ᶜ c | c ! | ？ c | inst c | gen c
+A derivation of `μ ⊢ A ∼ B` is a **cast**; the cast calculus applies
+it to a term as `M ⟨ c ⟩`.  Variables `c`, `d` range over casts.
+
+    Cast      c, d  ::=  id | c ↦ d | ∀ᶜ c | c ! | ？ c | inst c | gen c
                        | bot-elim | bot-intro
 
 Rules (`_⊢_∼_` [Consistency.agda:250](../Consistency.agda)):
@@ -213,9 +216,9 @@ whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
 `∀ᶜ` [Consistency.agda:264](../Consistency.agda),
 `bot-intro` [Consistency.agda:305](../Consistency.agda).
 
-Operations on evidence used by reduction:
+Operations on casts used by reduction:
 
-* `refl∼ A`: the identity evidence at `A`, built from `id`, `↦`, `∀ᶜ`.
+* `refl∼ A`: the identity cast at `A`, built from `id`, `↦`, `∀ᶜ`.
   `refl∼` [Consistency.agda:668](../Consistency.agda)
 * `c [ C ]ᶜ`: substitute the type `C` for the `X∼X` variable of a
   `∀ᶜ` body; each leaf `id X` becomes `refl∼ C`.  Example:
@@ -336,15 +339,16 @@ Rule locations:
 ## Syntax
 
     Term       L, M, N  ::=  x | ƛ N | L · M | Λ V | M ⦂∀ B [A] | $κ
-                           | M ⊕[op] N | M ⟨ c ⟩ | M ↑ c | M ↓ c | blame
-    Conv↑      c        ::=  unseal X R | c↓ ↦↑ c↑ | ∀↑ c | id↑ A
-    Conv↓      c        ::=  seal X R   | c↑ ↦↓ c↓ | ∀↓ c | id↓ A
+                           | M ⊕[op] N | M ⟨ c ⟩ | M ↑ c↑ | M ↓ c↓ | blame
+    Conv↑      c↑, d↑   ::=  unseal X R | c↓ ↦↑ d↑ | ∀↑ c↑ | id↑ A
+    Conv↓      c↓, d↓   ::=  seal X R   | c↑ ↦↓ d↓ | ∀↓ c↓ | id↓ A
     Store      Σ        ::=  ∅ | Σ, X | Σ, X := A
 
 * `ƛ` is unannotated; a type application `M ⦂∀ B [A]` records the body
   `B` of the universal it instantiates.
-* `M ⟨ c ⟩` casts with consistency evidence `c : μ ⊢ A ∼ B`.
-* `M ↑ c` (reveal) and `M ↓ c` (conceal) are conversions:
+* `M ⟨ c ⟩` applies the cast `c : μ ⊢ A ∼ B`.
+* `M ↑ c↑` (reveal) and `M ↓ c↓` (conceal) are conversions; a
+  variable over conversions always carries its arrow, `c↑` or `c↓`:
   `unseal X R : X ⇒↑ R` and `seal X R : R ⇒↓ X`.  The representation
   `R` is recorded in the conversion.
 * A store entry is `X` (bound by an enclosing `Λ`, `store-lift`) or
@@ -379,8 +383,8 @@ so where `X` does not occur it leaves identity conversions such as
 
     Value V, W  ::=  ƛ N | Λ V | $κ
                    | V ⟨ c ⟩   if c is inert
-                   | V ↑ c     if c is  _ ↦↑ _  or  ∀↑ _
-                   | V ↓ c     if c is  seal X R,  _ ↦↓ _  or  ∀↓ _
+                   | V ↑ c↑    if c↑ is  _ ↦↑ _  or  ∀↑ _
+                   | V ↓ c↓    if c↓ is  seal X R,  _ ↦↓ _  or  ∀↓ _
     Inert c     ::=  (id G) ! | c ↦ d | ∀ᶜ c | gen c   (c GenSafe)
     GenSafe c   ::=  c ↦ d | ∀ᶜ c | inst c | gen c     (c GenSafe)
 
@@ -402,13 +406,13 @@ The rules that differ from System F
     -------------------------- (⊢⟨⟩)
     Γ ⊢ M ⟨ c ⟩ ⦂ B
 
-    Γ ⊢ M ⦂ A    Σ ⊢↑ c        (c : Conv↑ A B)
+    Γ ⊢ M ⦂ A    Σ ⊢↑ c↑       (c↑ : Conv↑ A B)
     ----------------------- (⊢reveal)
-    Γ ⊢ M ↑ c ⦂ B
+    Γ ⊢ M ↑ c↑ ⦂ B
 
-    Γ ⊢ M ⦂ A    Σ ⊢↓ c        (c : Conv↓ A B)
+    Γ ⊢ M ⦂ A    Σ ⊢↓ c↓       (c↓ : Conv↓ A B)
     ----------------------- (⊢conceal)
-    Γ ⊢ M ↓ c ⦂ B
+    Γ ⊢ M ↓ c↓ ⦂ B
 
     Value V    ⟨ Δ+1 , Σ, X , ⇑Γ ⟩ ⊢ V ⦂ A
     ------------------------------------- (⊢Λ)
@@ -421,7 +425,7 @@ The rules that differ from System F
     ------------------- (⊢blame)
     Γ ⊢ blame ⦂ A
 
-`Σ ⊢↑ c` checks that every `unseal X R` in `c` has `Σ ∋ X ⦂ R`
+`Σ ⊢↑ c↑` checks that every `unseal X R` in `c↑` has `Σ ∋ X ⦂ R`
 (`_⊢↑_` [Conversion.agda:128](../Conversion.agda)). The cast rule does not check
 the cast's mode environment `μ` against anything: a cast carries its own modes.
 
@@ -452,16 +456,16 @@ above was compared with the evaluator's run (`evalTerms`).
 ## A worked trace: `inst` allocates twice
 
 From `instExample` [Example.agda:140](../Example.agda), with `f = Λ (ƛ x)`,
-`v = 42⟨ℕ!⟩`, `r = (seal β α ↦↑ unseal β α)` and
-`s = (seal α ★ ↦↑ unseal α ★)`:
+`v = 42⟨ℕ!⟩`, `r↑ = (seal β α ↦↑ unseal β α)` and
+`s↑ = (seal α ★ ↦↑ unseal α ★)`:
 
        ((f ⟨ inst (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
-    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s) ⟨ id ★ ↦ id ★ ⟩ · v)
+    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v)
                 ⟨ ？ℕ ⟩                                      β-inst
-    —→[β:=α]  ((((ƛ x) ↑ r) ↑ s) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
-    —→  ((((ƛ x) ↑ r) ↑ s) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩     β-⇒
-    —→  ((((ƛ x) ↑ r) ↑ s) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩               β-id
-    —→  ((((ƛ x) ↑ r) · (v ↓ seal α ★)) ↑ unseal α ★)
+    —→[β:=α]  ((((ƛ x) ↑ r↑) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
+    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩   β-⇒
+    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩             β-id
+    —→  ((((ƛ x) ↑ r↑) · (v ↓ seal α ★)) ↑ unseal α ★)
           ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                   β-reveal-⇒
     —→  ((((ƛ x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
           ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β-reveal-⇒
@@ -510,8 +514,8 @@ each (`blameExample-rules` [Example.agda:290](../Example.agda)): `β-gen`,
     V ⟨ G! ⟩ ⟨ ？G ⟩          —→  V                             (tag-untag)
     V ⟨ G! ⟩ ⟨ ？H ⟩          —→  blame         if G ≠ H        (tag-untag-bad)
     V ⟨ bot-intro ⟩           —→  blame                         (blame-bot-intro)
-    (V ↑ (c ↦↑ d)) · W        —→  (V · (W ↓ c)) ↑ d             (β-reveal-⇒)
-    (V ↓ (c ↦↓ d)) · W        —→  (V · (W ↑ c)) ↓ d             (β-conceal-⇒)
+    (V ↑ (c↓ ↦↑ d↑)) · W      —→  (V · (W ↓ c↓)) ↑ d↑           (β-reveal-⇒)
+    (V ↓ (c↑ ↦↓ d↓)) · W      —→  (V · (W ↑ c↑)) ↓ d↓           (β-conceal-⇒)
     V ↑ id↑ A                 —→  V                             (id-reveal)
     V ↓ id↓ A                 —→  V                             (id-conceal)
     (V ↓ seal X R) ↑ unseal X R  —→  V                          (conceal-reveal)
@@ -538,13 +542,13 @@ a new variable `α := A` (de Bruijn index 0; older names shift).
                                           ⟨ c [ ★/0 ]ᶜ ⟩       (β-inst)
     (V ⟨ gen c ⟩) ⦂∀ B [C]  —→[bind C]  V ⟨ c ⟩ ↑ 〖 α , C ↑ B 〗  (β-gen)
                                           if GenSafe c
-    (V ↑ ∀↑ c) ⦂∀ B [A]     —→[bind A]  ((V ⦂∀ C [α]) ↑ c)
+    (V ↑ ∀↑ c↑) ⦂∀ B [A]    —→[bind A]  ((V ⦂∀ C [α]) ↑ c↑)
                                           ↑ 〖 α , A ↑ B 〗      (β-reveal-∀)
-    (V ↓ ∀↓ c) ⦂∀ B [A]     —→[bind A]  ((V ⦂∀ C [α]) ↓ c)
+    (V ↓ ∀↓ c↓) ⦂∀ B [A]    —→[bind A]  ((V ⦂∀ C [α]) ↓ c↓)
                                           ↑ 〖 α , A ↑ B 〗      (β-conceal-∀)
 
 (old terms on the right are shifted by `⇑`; `inst c : ∀X.A ∼ B`,
-`gen c : A ∼ ∀X.B`, `∀↑ c : Conv↑ (∀X.C) (∀X.B)`), and congruence
+`gen c : A ∼ ∀X.B`, `∀↑ c↑ : Conv↑ (∀X.C) (∀X.B)`), and congruence
 rules `ξ-·₁`, `ξ-·₂`, `ξ-•`, `ξ-⟨⟩`, `ξ-reveal`, `ξ-conceal`, `ξ-⊕₁`,
 `ξ-⊕₂`, which carry `χ` and shift the parts that did not step.
 
@@ -1190,9 +1194,9 @@ read as the entry `sem (＇α) (＇α′) (SealedS ℓ ℓ′)`.
 Identity wrappers:
 
     Refl c        c built from id, ↦, ∀ᶜ only (= refl∼ T)
-    SealFree c    a conversion built from id↑, id↓, ↦↑, ↦↓, ∀↑, ∀↓
+    SealFree c↑   a conversion built from id↑, id↓, ↦↑, ↦↓, ∀↑, ∀↓
                   (no seal, no unseal)
-    IdStep T V W  W = V ⟨ c ⟩, V ↑ c or V ↓ c with one inert
+    IdStep T V W  W = V ⟨ c ⟩, V ↑ c↑ or V ↓ c↓ with one inert
                   identity wrapper whose source type is T
     IdWrap T V W  W is V under zero or more IdSteps at T
 
@@ -1345,7 +1349,7 @@ Each point with the place in the Agda or notes that supports it.
 * **`∀⊑` and parametricity together.**  `∀X. X ⇒ X ⊑ ★ ⇒ ★` is a rule
   of imprecision (Section 2), consistency is "common lower bound", and
   both the guarantee and parametricity hold for the same calculus.
-  The calculus pays with `inst` / `gen` evidence, and the guarantee
+  The calculus pays with `inst` / `gen` casts, and the guarantee
   with the eager normal form of compiled casts (Section 7).
 
 * **Runtime type allocation instead of `ν`.**  A type application

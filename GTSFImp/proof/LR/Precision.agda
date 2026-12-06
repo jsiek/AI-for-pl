@@ -456,3 +456,24 @@ back eqμ I.bot⊑★ (＇ Y) ()
 back eqμ I.bot⊑★ (‵ ι) ()
 back eqμ I.bot⊑★ (B₁ ⇒ B₂) ()
 back eqμ I.bot⊑★ (`∀ B₀) ()
+
+------------------------------------------------------------------------
+-- Reflexive precision
+------------------------------------------------------------------------
+
+-- every type variable paired with itself
+diag : (Δ : TyCtx) → Corr Δ Δ
+diag zeroℕ = []
+diag (sucℕ Δ) = pair (diag Δ)
+
+diag∋ : ∀ {Δ} (X : TyVar Δ) → diag Δ ∋ X ↔ X
+diag∋ {sucℕ Δ} zero = ↔-here
+diag∋ {sucℕ Δ} (suc X) = ↔-pair (diag∋ X)
+
+-- the reflexive derivation
+reflᵖ : ∀ {Δ} (A : Ty Δ) → diag Δ ⊢ A ⊑ A
+reflᵖ (＇ X) = X⊑Y (diag∋ X)
+reflᵖ (‵ ι) = ι⊑ι
+reflᵖ ★ = ★⊑★
+reflᵖ (A ⇒ B) = ⇒⊑⇒ (reflᵖ A) (reflᵖ B)
+reflᵖ (`∀ A) = ∀⊑∀ (reflᵖ A)

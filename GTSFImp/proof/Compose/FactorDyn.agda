@@ -35,7 +35,7 @@ open import CastTerms using (Term; Subst; Value; blame; `_; $; _⟨_⟩;
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import proof.TermInTermSubst using (subst-preserves-Value)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import proof.LR.Precision using (_⊢_⊑_; ι⊑★)
+open import proof.LR.Precision using (_⊢_⊑_; ι⊑★; diag; reflᵖ)
 open import proof.LR.CastPrecision using (PrecCtx; PrecEntry; ⟪_,_,_⟫;
   _∋ᵖ_⦂_; Zᵖ; Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
 open import proof.LR.World using (World; ΔL; ΔR; storeR; ΣR)
@@ -49,7 +49,7 @@ open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Refl using (diag; reflᵖ; Plain; refl⊨)
+open import proof.Compose.Refl using (Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
 open Inert

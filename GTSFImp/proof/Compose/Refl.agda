@@ -4,9 +4,8 @@ module proof.Compose.Refl where
 --   * Reflexivity of cast-calculus precision (`proof.LR.CastPrecision`)
 --     and hence of the graduality relation (notes/merged-relation.md,
 --     Section 11).
---   * `diag Δ`: every type variable paired with itself; `reflᵖ A`: the
---     reflexive two-context precision derivation `diag Δ ⊢ A ⊑ A`;
---     `reflCtx Γ`: a term context related to itself.
+--   * `reflCtx Γ`: a term context related to itself, at the reflexive
+--     precisions `reflᵖ A` (`proof.LR.Precision`).
 --   * `Plain M`: M has no conversion, no `blame`, and only eager casts,
 --     the terms precision speaks about (the image of `compileᴱ`,
 --     `compileᴱ-plain`).
@@ -33,23 +32,8 @@ open import proof.LR.Semantic using (_∣_⊨_⊑_⦂_⊑_∶_; liftsᵗ)
 open import proof.LR.Fundamental using (fundamental)
 
 ------------------------------------------------------------------------
--- Reflexive type precision
+-- Reflexive term contexts
 ------------------------------------------------------------------------
-
-diag : (Δ : TyCtx) → Corr Δ Δ
-diag zero = []
-diag (suc Δ) = pair (diag Δ)
-
-diag∋ : ∀ {Δ} (X : TyVar Δ) → diag Δ ∋ X ↔ X
-diag∋ {suc Δ} zero = ↔-here
-diag∋ {suc Δ} (suc X) = ↔-pair (diag∋ X)
-
-reflᵖ : ∀ {Δ} (A : Ty Δ) → diag Δ ⊢ A ⊑ A
-reflᵖ (＇ X) = X⊑Y (diag∋ X)
-reflᵖ (‵ ι) = ι⊑ι
-reflᵖ ★ = ★⊑★
-reflᵖ (A ⇒ B) = ⇒⊑⇒ (reflᵖ A) (reflᵖ B)
-reflᵖ (`∀ A) = ∀⊑∀ (reflᵖ A)
 
 reflCtx : ∀ {Δ} → TermCtx Δ → PrecCtx (diag Δ)
 reflCtx = map (λ A → ⟪ A , A , reflᵖ A ⟫)

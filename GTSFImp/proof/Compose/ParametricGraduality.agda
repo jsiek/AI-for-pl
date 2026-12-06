@@ -54,6 +54,9 @@ import proof.Compose.FactorDyn
 -- parametricity over runtime stores (proof.Param.Fundamental and its
 -- examples; notes/merged-relation.md, Section 17), likewise
 import proof.Param.RuntimeExamples
+-- graduality over runtime stores (notes/merged-relation.md, Section 16.2),
+-- likewise
+import proof.LR.ConvRT
 
 open Resizing.Resizing res
 

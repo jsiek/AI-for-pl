@@ -33,15 +33,14 @@ open C using ()
             _⦂∀_[_] to _⦂∀ᵀ_[_]; $ to $ᵀ;
             _⊕[_]_ to _⊕ᵀ[_]_; _⟨_⟩ to _⟨ᵀ_⟩)
 open import Compile using (compile; compile-value)
+open import Elaborate using (dynamic-function-cast)
 open import proof.ImprecisionConsistency
-  using (rename-occurs; toRenameᵗ-injective; ty-all-injective)
+  using (toRenameᵗ-injective; ty-all-injective)
+open import TypeRenaming using (rename-occurs)
 open import proof.TypeInTermSubst
   using (renameCtx-wk-eq; renameᵗ-wk-eq; renameCtx-keep-shift;
          rename-openᵗ; toRename-keep-eq;
          toRename-wk-eq; renameᵗᵐ-preserves-Value)
-
-dynamic-function-cast : ∀ {Δ} → _∼_ {Δ} ★ (★ ⇒ ★)
-dynamic-function-cast = ？ (id ★ ↦ id ★)
 
 lookup-uniqueᴳ : ∀ {Δ} {Γ : TermCtx Δ} {x A B}
   → Γ T.∋ x ⦂ A

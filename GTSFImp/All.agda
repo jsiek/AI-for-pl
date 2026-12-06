@@ -39,6 +39,13 @@ import Parametricity
 import FreeTheorems
 
 ------------------------------------------------------------------------
+-- Graduality and parametricity composed (notes/merged-relation.md,
+-- Section 7)
+------------------------------------------------------------------------
+
+import ParametricGraduality
+
+------------------------------------------------------------------------
 -- Example suites (nothing imports these)
 ------------------------------------------------------------------------
 
@@ -48,3 +55,4 @@ import ConsistencyExamples
 import SourceConsistencyExamples
 import GradualGuaranteeExamples
 import ParametricityExamples
+import ParametricGradualityExamples

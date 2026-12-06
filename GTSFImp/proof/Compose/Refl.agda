@@ -4,8 +4,8 @@ module proof.Compose.Refl where
 --   * Reflexivity of cast-calculus precision (`proof.LR.CastPrecision`)
 --     and hence of the graduality relation (notes/merged-relation.md,
 --     Section 11).
---   * `reflCtx Γ`: a term context related to itself, at the reflexive
---     precisions `reflᵖ A` (`proof.LR.Precision`).
+--   * `reflCtx Γ` (`proof.LR.Semantic`): a term context related to itself,
+--     at the reflexive precisions `reflᵖ A` (`proof.LR.Precision`).
 --   * `Plain M`: M has no conversion, no `blame`, and only eager casts,
 --     the terms precision speaks about (the image of `compileᴱ`,
 --     `compileᴱ-plain`).
@@ -28,24 +28,9 @@ import GradualTerms as G
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.EagerCast using (Eager; eager-eager)
-open import proof.LR.Semantic using (_∣_⊨_⊑_⦂_⊑_∶_; liftsᵗ)
+open import proof.LR.Semantic using (_∣_⊨_⊑_⦂_⊑_∶_; liftsᵗ; reflCtx;
+  refl∋; refl-lift)
 open import proof.LR.Fundamental using (fundamental)
-
-------------------------------------------------------------------------
--- Reflexive term contexts
-------------------------------------------------------------------------
-
-reflCtx : ∀ {Δ} → TermCtx Δ → PrecCtx (diag Δ)
-reflCtx = map (λ A → ⟪ A , A , reflᵖ A ⟫)
-
-refl∋ : ∀ {Δ} {Γ : TermCtx Δ} {x A}
-  → Γ TermCtx.∋ x ⦂ A → reflCtx Γ ∋ᵖ x ⦂ ⟪ A , A , reflᵖ A ⟫
-refl∋ Z = Zᵖ
-refl∋ (S x∈) = Sᵖ (refl∋ x∈)
-
-refl-lift : ∀ {Δ} (Γ : TermCtx Δ) → LiftPair (reflCtx Γ) (reflCtx (⇑ᶜ Γ))
-refl-lift [] = lp-[]
-refl-lift (A ∷ Γ) = lp-∷ (refl-lift Γ)
 
 ------------------------------------------------------------------------
 -- The terms precision speaks about

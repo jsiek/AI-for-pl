@@ -39,7 +39,8 @@ open import proof.LR.CastPrecision using (PrecCtx; ⟪_,_,_⟫; _∋ᵖ_⦂_; Z�
   Sᵖ; _∣_⊢_⊑_⦂_⊑_∶_)
 open import proof.LR.World using (World; ΔL; ΔR; storeR)
 open import proof.LR.Relation using (≺; ≻; Interp; 𝒱ᵀ)
-open import proof.LR.Semantic using (FundI; close; liftsᵗ; rightCtx; run)
+open import proof.LR.Semantic using (FundI; close; liftsᵗ; rightCtx; run;
+  reflCtx)
 import proof.LR.Semantic as LS
 open import proof.LR.CompatBase using (goodF; closeTyped)
 open import Resizing hiding (Resizing)
@@ -48,7 +49,7 @@ open import proof.Param.Compat res using (Paired; ρᴺ)
 import proof.Param.Compat res as PC
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-open import proof.Compose.Refl using (reflCtx; Plain; refl⊨)
+open import proof.Compose.Refl using (Plain; refl⊨)
 open import proof.Compose.ValInv using (valInv∀)
 
 ------------------------------------------------------------------------

@@ -10,11 +10,16 @@ The goal is the same as for picol and huffman: `semax_prog` for the
 whole program, memory safety and leak freedom at `main`'s return, every
 internal funspec the agent's.  **The garbage collector is off for the
 first proof** (owner, 2026-12-06): objects live until `freeVM`.  The
-collector is 133 lines in 11 functions (`memory.c`, `table.c`'s
+collector was 133 lines in 11 functions (`memory.c`, `table.c`'s
 `markTable` and `tableRemoveWhite`, `compiler.c`'s
-`markCompilerRoots`).
+`markCompilerRoots`); fix 7 removes it.
 
-## The tests (`run_tests.py`, `run_asan.py`)
+The program verified is `c/` (upstream's sources with fixes 1-10
+below, each change commented `// Ariadne fix N`), `trusted.c` (the one
+trusted function) and `clox_vst.c` (the single translation unit given
+to clightgen), as `../huffman/`.  `upstream/` is never edited.
+
+## The tests (`run_tests.py`, `run_asan.py`, `diff_upstream.py`)
 
 `run_tests.py CLOX` is a port of upstream's Dart runner
 (`upstream/test.dart`) for its "clox" suite: the 246 programs under
@@ -27,13 +32,34 @@ crash or sanitizer report.
 
 `run_asan.py [SRC]` builds clox three ways and runs the suite on each:
 plain `gcc -O2`; ASan + UBSan + LSan; and the same with
-`DEBUG_STRESS_GC` (a collection at every allocation).
+`DEBUG_STRESS_GC` (a collection at every allocation).  If `SRC` has no
+collector (no `#undef DEBUG_STRESS_GC` in `common.h`, as `c/`) the
+stress build is skipped with a note; `SRC/../trusted.c` is linked in
+if it exists.
 
-Result on upstream (2026-12-06): 246/246 in each of the three builds,
-no sanitizer or leak report.  The suite has no test of the two bugs
-below; `repro/c1_stack_overflow.lox` is C1's.
+`diff_upstream.py` builds `upstream/c` plain and `c/` + `trusted.c`
+with ASan + UBSan + LSan, runs all 265 programs under `upstream/test`
+(`scanning/`, `expressions/` and the 11 benchmarks included) on both,
+and requires the same standard output, standard error and exit status
+(for the benchmarks only standard error and status: they print
+timings) and no sanitizer report; the same for three command lines
+(the REPL on standard input, a usage error, a missing file).  Then it
+runs the two bug reproducers on `c/`, expecting the fixed behavior.
 
-## Bugs
+Results (2026-12-06):
+
+- upstream, `run_asan.py`: 246/246 in each of the three builds, no
+  sanitizer or leak report.
+- `c/`, `run_asan.py c`: 246/246 plain, 246/246 ASan; stress skipped
+  (no collector).
+- `diff_upstream.py`: 270 passed, 0 failed (265 programs, 3 command
+  lines, 2 reproducers).  So fixes 3-10 change no output byte on the
+  suite, and fix 3's checks never fire on it.
+- `gcc -std=c99 -Wall -Wextra -pedantic` on `c/*.c trusted.c`: the 13
+  warnings upstream has (unused `canAssign` in 11 parse functions,
+  unused `argCount` and `args` in `clockNative`), no new one.
+
+## Bugs (fixed in `c/`)
 
 - **C1. The value stack overflows.**  `push` (`vm.c:150`) stores at
   `vm.stackTop` with no bound; `STACK_MAX` is 64 × 256 = 16,384
@@ -51,35 +77,218 @@ below; `repro/c1_stack_overflow.lox` is C1's.
   store to misaligned address 0x7ffc00000000000b` (the overflow has
   overwritten `vm.stackTop`, which follows `vm.stack`).  A single
   expression nested 20,000 deep (`print true == (true == (...));`)
-  does the same.
+  does the same.  `repro/c1_stack_overflow.lox` is this program.
+  Fixed (fix 1): `Stack overflow.`, a stack trace of 62 `[line 1] in
+  f()` and `[line 2] in script`, status 70.
 - **C2. A file whose size `ftell` cannot tell overflows the source
   buffer.**  `readFile` (`main.c:34`): if `ftell` fails it returns -1,
   so `fileSize` is `SIZE_MAX`, `malloc(fileSize + 1)` is `malloc(0)`,
   and `fread` writes the whole input into it.
   `echo 'print 1;' | clox /dev/stdin`: plain build aborts (status 134,
-  heap corruption).
+  heap corruption).  Fixed (fix 2): prints `1`, status 0.
 
-## What VST cannot verify as it stands (`../../ariadne/vst_ready.py`)
+## Fixes
 
-Each file preprocessed against musl's headers, then `vst_ready`:
+`c/` is a copy of `upstream/c/*.c,*.h` without `debug.c`/`debug.h`
+(the disassembler, compiled out upstream: `common.h` `#undef`s every
+`DEBUG_*` switch); its `#include "debug.h"` lines and `#ifdef DEBUG_*`
+blocks are deleted.  Diff against `upstream/c` (`git diff --no-index
+--numstat`, `debug.*` excluded): +677 −1,016 lines, in every file:
+`vm.c` +326 −336, `scanner.c` +90 −63, `compiler.c` +63 −65,
+`value.c` +56 −43, `main.c` +38 −24, `value.h` +28 −99, `object.c` +26
+−29, `object.h` +16 −16, `table.c` +9 −26, `memory.c` +6 −255, and
+2-28 lines in each of the other eight files.  Non-blank, non-comment
+lines: 2,454 upstream (without `debug.*`), 2,430 in `c/`.
 
-| What | Where | Why it blocks VST |
-|---|---|---|
-| `Token` returned or passed by value | `scanner.c` (rejected by clightgen), `compiler.c` (rejected) | clightgen without `-fstruct-passing`; VST has no struct arguments |
-| NaN boxing (`NAN_BOXING`, on upstream) | `value.h`: `OBJ_VAL(obj)` is `SIGN_BIT \| QNAN \| (uint64_t)(uintptr_t)obj`, `AS_OBJ` masks it back | a pointer cast to an integer has no integer value in CompCert's memory model, so the `\|` is undefined |
-| `Value` by value (if NaN boxing is off) | `push(Value)`, `valuesEqual(Value, Value)`, `printValue(Value)`, ... | as `Token` |
-| variadic `runtimeError` and `printf`/`fprintf`/`vfprintf` | `vm.c`, `value.c`, `object.c`, `compiler.c`, `main.c` | no VST rule for variadic calls |
-| `switch` without `default` | `run`, `printObject`, `freeObject`, `blackenObject` | an unmatched case is `FF` in VST: `run` would need every byte it reads as an opcode to be one |
-| `stdin`, `stderr` used, not defined | `main.c`, `vm.c` | no permission on an undefined global (picol and huffman define them in `*_vst.c`) |
-| `clockNative`'s address taken | `initVM` | a callback: needs `func_ptr'` (as huffman's `SFComp`) |
+**Fix 1 (C1): `push` checks the bound** (`vm.c`).  If `vm.stackTop ==
+vm.stack + STACK_MAX`, `push` reports the runtime error "Stack
+overflow." (the message, then the stack trace, as every runtime error)
+and calls `exit(70)`.  Leak freedom is required only at `main`'s
+return, so the exit needs no cleanup.  No program that ran before
+behaves differently.
 
-`debug.c` (the disassembler) and the `DEBUG_*` code are compiled out
-upstream (`common.h` `#undef`s them) and are not part of the verified
-program.
+**Fix 2 (C2): `readFile` reads until end of file** (`main.c`).  No
+`fseek`/`ftell`/`rewind`: a 1,024-byte buffer from `realloc(NULL,
+...)`, filled with `fread` and doubled with `realloc` while `fread`
+returns all it was asked for; a short count ends the loop.  Doubling is
+refused (and reported as out of memory) past `SIZE_MAX / 2`.  Pipes and
+`/dev/stdin` work.  Upstream's messages and status 74 stay for a file
+that cannot be opened and for out of memory (one helper, `fileError`,
+writes them).  Behavior change: a read error now ends the input like
+end of file, so "Could not read file" is gone; telling the two apart
+needs `ferror`, a libc function with no spec yet (the owner preferred
+no new libc function).
 
-External functions: `clock`, `exit`, `fclose`, `fgets`, `fopen`,
-`fprintf`, `fputs`, `fread`, `free`, `fseek`, `ftell`, `memcmp`,
-`memcpy`, `printf`, `realloc`, `rewind`, `strlen`, `strtod`,
-`vfprintf`.  Already with specs: `realloc`, `fopen`, `fclose`,
-`fputs`, `fread`, `fgets`, `fseek`, `exit`, `strtod` (trusted);
-`memcpy`, `strlen` (verified, `../../libc/`).
+**Fix 3: the VM checks the bytecode** (`vm.c`).  The VM no longer
+trusts its compiler where memory safety depends on it.  One checked
+reader per kind of operand, before `run`: `readByte` (`ip` is within
+the chunk's code), `readShort`, `readConstant` (index below the
+constants' count), `readString` (that constant is a string: every name
+operand), `readUpvalue` (index below the closure's `upvalueCount`, and
+the upvalue set), and `jump` (the target stays within the code; jumps
+and loops).  In `run`, `CHECK(ok)` reports the runtime error "Invalid
+bytecode." and returns `INTERPRET_RUNTIME_ERROR` if `ok` is false;
+`NEED(n)` checks that the frame has `n` values on the stack (from its
+slot 0) before every pop and peek, local slot (`slot < vm.stackTop -
+frame->slots`) and captured local; tag checks precede the casts the
+compiler guarantees: `OP_GET_SUPER`'s and `OP_SUPER_INVOKE`'s
+superclass, `OP_INHERIT`'s subclass, `OP_CLOSURE`'s function constant,
+and `OP_METHOD`'s class and method (a closure: so every value in a
+class's `methods` table is a closure, as `call(AS_CLOSURE(...))`
+assumes).  `run`'s `switch` has a `default:` (not an opcode).  Also:
+the stack trace prints a line only for an instruction inside the chunk
+(`[line 0]` otherwise, which no frame reaches); `interpret` returns a
+runtime error if `call` cannot push the script's frame; and `hack()`
+(it called `run()` with no frame, to silence an unused-function
+warning in the book's scanning chapter) is deleted.  The other
+`switch`es without `default` get `default: break;`: `printObject`,
+`freeObject`, `printValue`, and in `scanner.c` `identifierType`'s
+three and `scanToken`'s.  The differential test shows no check fires
+on the suite.
+
+```c
+/* upstream */                       /* c/ */
+case OP_GET_LOCAL: {                 case OP_GET_LOCAL: {
+  uint8_t slot = READ_BYTE();          uint8_t slot;
+  push(frame->slots[slot]);            READ_BYTE(slot);  /* readByte */
+  break;                               NEED(slot + 1);
+}                                      push(&frame->slots[slot]);
+                                       break;
+                                     }
+```
+
+**Fix 4: no NaN boxing** (`common.h`, `value.h`, `value.c`).
+`NAN_BOXING` is not defined and its code is deleted: a pointer cast to
+an integer has no integer value in CompCert's memory model.  `Value`
+is a struct with no union (VST's support for unions is weak): fields
+`type`, `boolean`, `number`, `obj`, always all four set (`setValue`).
+The `IS_`/`AS_` macros keep their names (`AS_NUMBER(v)` is
+`(v).number`).  Output unchanged (`%g` of the same doubles; equality as
+before: numbers by `==`, objects by identity).
+
+**Fix 5: no struct by value, no struct assignment** (`value.[ch]`,
+`chunk.[ch]`, `object.[ch]`, `table.[ch]`, `scanner.[ch]`, `compiler.c`,
+`vm.[ch]`).  `Value` and `Token` are passed as pointers and
+returned through out-parameters: `push(const Value*)`, `Value* pop()`
+(the popped slot, read before the next push), `peek` returns `Value*`,
+`valuesEqual`, `printValue`, `printObject`, `writeValueArray`,
+`addConstant`, `tableSet`, `newBoundMethod`, `isFalsey`, `callValue`
+take pointers, `NativeFn` stores its result through a third parameter,
+`scanToken(Token*)` and the scanner's token builders store into
+`*token`, `addLocal`/`namedVariable` take `Token*`.  A struct
+assignment or compound literal would become `__builtin_memcpy_aligned`
+in clightgen's output, which VST does not handle, so values and tokens
+are copied field by field (`copyValue`, `copyToken`) and built by
+`setValue` through the macros `BOOL_VAL(dst, b)`, `NIL_VAL(dst)`,
+`NUMBER_VAL(dst, n)`, `OBJ_VAL(dst, o)`.  `syntheticToken` now sets
+every field (it left `type` and `line` uninitialized, and `copyToken`
+reads them).  The comment is once per function or hunk.
+
+```c
+/* upstream */                       /* c/ */
+case OP_EQUAL: {                     case OP_EQUAL: {
+  Value b = pop();                     NEED(2);
+  Value a = pop();                     Value* b = pop();
+  push(BOOL_VAL(valuesEqual(a, b)));   Value* a = pop();
+  break;                               BOOL_VAL(&value, valuesEqual(a, b));
+}                                      push(&value);
+                                       break;
+                                     }
+```
+
+**Fix 6: no variadic function or call** (`vm.c`, `compiler.c`,
+`value.c`, `object.c`, `main.c`).  `runtimeError(message)` takes one
+string; `nameError(message, name)` writes "Undefined variable
+'NAME'." and "Undefined property 'NAME'."; `arityError(arity,
+argCount)` writes "Expected A arguments but got N." (also the
+"Expected 0 arguments" case); all three end with `errorTrace`, the
+stack trace.  `printf`/`fprintf`/`vfprintf` are replaced by `fputs`,
+`fwrite` (for `%.*s` in `errorAt`), `printInt` (`value.c`: an `int` in
+decimal, verified, not trusted) and the trusted `fmt_number`
+(`trusted.c`, `snprintf(buf, n, "%g", v)`, `fmt_double`'s spec with
+"%g"; a 32-byte buffer).  Output bytes unchanged.
+
+```c
+/* upstream */
+runtimeError("Undefined variable '%s'.", name->chars);
+fprintf(stderr, "[line %d] in ", function->chunk.lines[instruction]);
+/* c/ */
+nameError("Undefined variable '", name);
+fputs("[line ", stderr);
+printInt(stderr, ... function->chunk.lines[instruction] ...);
+fputs("] in ", stderr);
+```
+
+**Fix 7: no garbage collector** (`memory.c`, `memory.h`, `table.c`,
+`table.h`, `compiler.c`, `compiler.h`, `object.h`, `object.c`, `vm.h`,
+`vm.c`).  `reallocate` no longer collects; `markObject`, `markValue`,
+`markArray`, `blackenObject`, `markRoots`, `traceReferences`, `sweep`,
+`collectGarbage`, `tableRemoveWhite`, `markTable`,
+`markCompilerRoots`, the gray stack, `bytesAllocated`, `nextGC` and
+`Obj`'s `isMarked` are deleted, with `DEBUG_STRESS_GC` and
+`DEBUG_LOG_GC`.  Objects live until `freeVM` frees the object list
+(interned strings stay in `vm.strings` until then too).  The
+`push`/`pop` pairs that only protected objects from the collector
+stay.
+
+**Fix 8: the standard streams defined** (`clox_vst.c`): `stdin`,
+`stdout`, `stderr` as musl's `&__stdin_FILE` etc., as
+`huffman_vst.c`.
+
+**Fix 9: `int main(void)`** (`clox_vst.c`): clox's `main(argc, argv)`
+is renamed `clox_main` (proved for every `argv`); `main` calls
+`clox_main(1, {"clox", NULL})`, the REPL on standard input.
+
+**Fix 10: one translation unit** (`scanner.c`, `compiler.c`): the
+static functions whose names clash when all files are compiled
+together are renamed: `scanner.c`'s `advance`, `peek`, `match`,
+`number`, `string` are `scanAdvance`, `scanPeek`, `scanMatch`,
+`scanNumber`, `scanString` (comment once, at the top of the file), and
+`compiler.c`'s `call` is `call_` (as its `and_`, `or_`, `super_`,
+`this_`).
+
+## VST readiness (`../../ariadne/vst_ready.py`)
+
+Upstream, each file preprocessed against musl's headers, then
+`vst_ready`:
+
+| What | Where | Why it blocks VST | Fix |
+|---|---|---|---|
+| `Token` returned or passed by value | `scanner.c` (rejected by clightgen), `compiler.c` (rejected) | clightgen without `-fstruct-passing`; VST has no struct arguments | 5 |
+| NaN boxing (`NAN_BOXING`, on upstream) | `value.h`: `OBJ_VAL(obj)` is `SIGN_BIT \| QNAN \| (uint64_t)(uintptr_t)obj`, `AS_OBJ` masks it back | a pointer cast to an integer has no integer value in CompCert's memory model, so the `\|` is undefined | 4 |
+| `Value` by value (if NaN boxing is off) | `push(Value)`, `valuesEqual(Value, Value)`, `printValue(Value)`, ... | as `Token` | 5 |
+| variadic `runtimeError` and `printf`/`fprintf`/`vfprintf` | `vm.c`, `value.c`, `object.c`, `compiler.c`, `main.c` | no VST rule for variadic calls | 6 |
+| `switch` without `default` | `run`, `printObject`, `freeObject`, `blackenObject` | an unmatched case is `FF` in VST: `run` would need every byte it reads as an opcode to be one | 3 (7) |
+| `stdin`, `stderr` used, not defined | `main.c`, `vm.c` | no permission on an undefined global (picol and huffman define them in `*_vst.c`) | 8 |
+| `clockNative`'s address taken | `initVM` | a callback: needs `func_ptr'` (as huffman's `SFComp`) | stays |
+
+`clox_vst.c` (2026-12-06), preprocessed with `gcc -E -P -std=c99
+-nostdinc` and `-I` each of `../huffman/targets.toml`'s `includes`
+plus `-I c`: clightgen `-normalize` succeeds with no message, and
+`vst_ready` finds only
+
+- `address taken`: `clockNative` in `initVM` (the native-function
+  callback);
+- `extern global`: `__stdin_FILE`, `__stdout_FILE`, `__stderr_FILE`
+  (musl's `FILE` objects, which the stream pointers point to; the
+  same in `huffman_vst.c`).
+
+No variadic call or definition, no struct parameter or result, no
+`switch` without `default`, no `goto`.  The Clight has no call of
+`__builtin_memcpy_aligned` (only its standard declaration).  Not
+reported by `vst_ready`, which looks only inside function bodies: the
+parse table `rules[]` (`compiler.c`) holds the addresses of 13 parse
+functions (`grouping`, `call_`, `dot`, `unary`, `binary`, `variable`,
+`string`, `number`, `and_`, `literal`, `or_`, `super_`, `this_`),
+called through `ParseFn` in `parsePrecedence`; like `clockNative`
+they need `func_ptr'` specs.
+
+External functions of the verified program: `clock`, `exit`,
+`fclose`, `fgets`, `fopen`, `fputs`, `fread`, `free`, `fwrite`,
+`memcmp`, `memcpy`, `realloc`, `strlen`, `strtod`, and the trusted
+`fmt_number` (`trusted.c`).  Gone: `fprintf`, `printf`, `vfprintf`,
+`fseek`, `ftell`, `rewind`, `malloc`.  Already with specs (`../../libc/`):
+`realloc`, `fopen`, `fclose`, `fputs`, `fread`, `fgets`, `fwrite`,
+`exit`, `strtod`, `fmt_double` (trusted); `memcpy`, `strlen`
+(verified).  Not in `../../libc/specs/` yet: `clock`, `memcmp`, `free`,
+`fmt_number` (`fmt_double`'s, with "%g").

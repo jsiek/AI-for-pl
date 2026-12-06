@@ -27,7 +27,7 @@ GTSFImp is a gradually typed System F in which
 A concrete program that exercises all of this (from
 `genExample` [Example.agda:163](../Example.agda)):
 
-    ((λx:★. x) ⟨ gen (X! ↦ ？X) ⟩) [ℕ] 42   —↠   42
+    ((λx:★. x) ⟨ gen X. (X! ↦ ？X) ⟩) [ℕ] 42   —↠   42
 
 The dynamic identity is cast to `∀X. X ⇒ X`; instantiating it at `ℕ`
 allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
@@ -74,7 +74,10 @@ Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
     Atomic type              ::=  X | ι | ★
     Type context    Δ        ::=  ∅ | Δ, X
 
-In Agda types are de Bruijn: `＇ X`, `‵ ι`, `★`, `A ⇒ B`, `` `∀ A ``.
+This file writes every variable and binder with a name (`∀X. A`,
+`λx. N`, `ΛX. V`, `inst X. c`, ...) and substitution as `A[X:=B]`,
+`N[x:=V]` and `c[X:=B]`.  The Agda uses de Bruijn indices instead:
+types are `＇ X`, `‵ ι`, `★`, `A ⇒ B`, `` `∀ A ``.
 A type context `Δ` is just the number of type variables in scope
 (`TyCtx = ℕ`), and `Ty Δ` is the types whose free variables are
 below `Δ`.
@@ -172,36 +175,44 @@ would need `X ⊑ ★` at mode `X⊑X`).
 A derivation of `μ ⊢ A ∼ B` is a **cast**; the cast calculus applies
 it to a term as `M ⟨ c ⟩`.  Variables `c`, `d` range over casts.
 
-    Cast      c, d  ::=  id | c ↦ d | ∀ᶜ c | c ! | ？ c | inst c | gen c
+    Cast      c, d  ::=  id | c ↦ d | ∀ᶜX. c | c ! | ？ c | inst X. c
+                       | gen X. c
                        | bot-elim | bot-intro
 
 Rules (`_⊢_∼_` [Consistency.agda:250](../Consistency.agda)):
 
-    ---------- (id)   A atomic
-    μ ⊢ A ∼ A
+    ------------- (id)   A atomic
+    μ ⊢ id : A ∼ A
 
-    flip μ ⊢ A′ ∼ A    μ ⊢ B ∼ B′            μ, X∼X ⊢ A ∼ B
-    ----------------------------- (↦)        ----------------- (∀ᶜ)
-    μ ⊢ A ⇒ B ∼ A′ ⇒ B′                      μ ⊢ ∀X.A ∼ ∀X.B
+    flip μ ⊢ c : A′ ∼ A    μ ⊢ d : B ∼ B′
+    ------------------------------------- (↦)
+    μ ⊢ c ↦ d : A ⇒ B ∼ A′ ⇒ B′
 
-    μ ⊢ A ∼ G
-    ---------- (!)   G ground, μ ⊢ G ∼★, A ≠ ★
-    μ ⊢ A ∼ ★
+    μ, X∼X ⊢ c : A ∼ B
+    -------------------------- (∀ᶜ)
+    μ ⊢ ∀ᶜX. c : ∀X.A ∼ ∀X.B
 
-    μ ⊢ G ∼ B
-    ---------- (？)  G ground, μ ⊢★∼ G, B ≠ ★
-    μ ⊢ ★ ∼ B
+    μ ⊢ c : A ∼ G
+    -------------- (!)   G ground, μ ⊢ G ∼★, A ≠ ★
+    μ ⊢ c ! : A ∼ ★
 
-    μ, X∼★ ⊢ A ∼ B
-    --------------- (inst)  A not a variable, X occurs in A,
-    μ ⊢ ∀X.A ∼ B            X not free in B, B ≠ ★
+    μ ⊢ c : G ∼ B
+    -------------- (？)  G ground, μ ⊢★∼ G, B ≠ ★
+    μ ⊢ ？ c : ★ ∼ B
 
-    μ, ★∼X ⊢ A ∼ B
-    --------------- (gen)   B not a variable, X occurs in B,
-    μ ⊢ A ∼ ∀X.B            X not free in A, A ≠ ★
+    μ, X∼★ ⊢ c : A ∼ B
+    ------------------------ (inst)  A not a variable, X occurs in A,
+    μ ⊢ inst X. c : ∀X.A ∼ B          X not free in B, B ≠ ★
 
-    ------------------ (bot-elim)     ------------------ (bot-intro)
-    μ ⊢ ∀X.X ∼ ∀X.★                   μ ⊢ ∀X.★ ∼ ∀X.X
+    μ, ★∼X ⊢ c : A ∼ B
+    ------------------------ (gen)   B not a variable, X occurs in B,
+    μ ⊢ gen X. c : A ∼ ∀X.B           X not free in A, A ≠ ★
+
+    ----------------------------- (bot-elim)
+    μ ⊢ bot-elim : ∀X.X ∼ ∀X.★
+
+    ----------------------------- (bot-intro)
+    μ ⊢ bot-intro : ∀X.★ ∼ ∀X.X
 
 The gates: `μ ⊢ G ∼★` holds for `★ ⇒ ★`, `ι`, `∀X.★`, and for a variable `X`
 whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
@@ -214,8 +225,8 @@ whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
 Examples (`instId` [Example.agda:137](../Example.agda),
 `genId` [Example.agda:160](../Example.agda)):
 
-    inst (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
-    gen  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
+    inst X. (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
+    gen X.  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
 
 `inst` binds `X` in mode `X∼★`: `X` may be injected into `★` (`X!`)
 in positive positions and projected (`？X`) in negative ones, where
@@ -225,12 +236,14 @@ Operations on casts used by reduction:
 
 * `refl∼ A`: the identity cast at `A`, built from `id`, `↦`, `∀ᶜ`.
   `refl∼` [Consistency.agda:668](../Consistency.agda)
-* `c [ C ]ᶜ`: substitute the type `C` for the `X∼X` variable of a
-  `∀ᶜ` body; each leaf `id X` becomes `refl∼ C`.  Example:
-  `(id X ↦ id X) [ ℕ ⇒ ℕ ]ᶜ = (id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id ℕ)`.
+* `c[X:=C]`, for the body `c` of `∀ᶜX. c` (`X` at `X∼X`): substitute
+  the type `C` for `X`; each leaf `id X` becomes `refl∼ C`.  Example:
+  `(id X ↦ id X)[X:=ℕ ⇒ ℕ] = (id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id ℕ)`.
   `_[_]ᶜ` [Consistency.agda:1449](../Consistency.agda)
-* `c [ ★/0 ]ᶜ`: close an `inst` body at `★`; `X!` becomes `id ★`.
-  Example: `(？X ↦ X!) [ ★/0 ]ᶜ = id ★ ↦ id ★`.
+* `c[X:=★]`, for the body `c` of `inst X. c` (`X` at `X∼★`): close
+  `X` at `★`; `X!` becomes `id ★`.
+  Example: `(？X ↦ X!)[X:=★] = id ★ ↦ id ★`.  In the Agda this is a
+  separate operation, `c [ ★/0 ]ᶜ`:
   `close-instᶜ` [Consistency.agda:1347](../Consistency.agda)
 
 ## Consistency and imprecision
@@ -274,7 +287,8 @@ compiler drops it, and `blame` in the cast calculus has no label.
     Term context  Γ  ::=  ∅ | Γ, x:A
 
 In Agda a term context is a list of types over `Δ`
-(`TermCtx Δ = List (Ty Δ)`), with variables as de Bruijn indices.
+(`TermCtx Δ = List (Ty Δ)`), with variables as de Bruijn indices;
+here they are named, `x:A`.
 The source typing judgment is `Δ ∣ Γ ⊢ M ⦂ A`: `Δ` gives the type
 variables in scope and `Γ` the types of the term variables.
 
@@ -298,7 +312,7 @@ Typing (`Δ ∣ Γ ⊢ M ⦂ A`), the rules that use consistency:
 
     Γ ⊢ M ⦂ ∀X. B
     ----------------- (⊢•)
-    Γ ⊢ M [A] ⦂ B[A]
+    Γ ⊢ M [A] ⦂ B[X:=A]
 
     Γ ⊢ L ⦂ A    Γ ⊢ M ⦂ B
     ------------------------------ (⊢⊕)  A ∼ arg(op), B ∼ arg(op)
@@ -331,7 +345,7 @@ The rules, by name:
 
         M ⊑ M′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p    μ ⊢ T ⊑ ★
         -------------------------------------- ([]⊑ᴳ)
-        M [T] ⊑ M′ ⦂ A[T] ⊑ B
+        M [T] ⊑ M′ ⦂ A[X:=T] ⊑ B
 
 Rule locations:
 `Λ⊑ᴳ` [GradualTermImprecision.agda:156](../GradualTermImprecision.agda),
@@ -351,20 +365,21 @@ and, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
 
 ## Syntax
 
-    Term       L, M, N  ::=  x | ƛ N | L · M | Λ V | M ⦂∀ B [A] | $κ
+    Term       L, M, N  ::=  x | λx. N | L · M | ΛX. V | M ⦂∀X.B [A]
+                           | $κ
                            | M ⊕[op] N | M ⟨ c ⟩ | M ↑ c↑ | M ↓ c↓ | blame
-    Conv↑      c↑, d↑   ::=  unseal X R | c↓ ↦↑ d↑ | ∀↑ c↑ | id↑ A
-    Conv↓      c↓, d↓   ::=  seal X R   | c↑ ↦↓ d↓ | ∀↓ c↓ | id↓ A
+    Conv↑      c↑, d↑   ::=  unseal X R | c↓ ↦↑ d↑ | ∀↑X. c↑ | id↑ A
+    Conv↓      c↓, d↓   ::=  seal X R   | c↑ ↦↓ d↓ | ∀↓X. c↓ | id↓ A
     Store      Σ        ::=  ∅ | Σ, X | Σ, X := A
 
-* `ƛ` is unannotated; a type application `M ⦂∀ B [A]` records the body
-  `B` of the universal it instantiates.
+* `λx. N` has no type annotation; a type application `M ⦂∀X.B [A]`
+  records the universal `∀X.B` that it instantiates.
 * `M ⟨ c ⟩` applies the cast `c : μ ⊢ A ∼ B`.
 * `M ↑ c↑` (reveal) and `M ↓ c↓` (conceal) are conversions; a
   variable over conversions always carries its arrow, `c↑` or `c↓`:
   `unseal X R : X ⇒↑ R` and `seal X R : R ⇒↓ X`.  The representation
   `R` is recorded in the conversion.
-* A store entry is `X` (bound by an enclosing `Λ`, `store-lift`) or
+* A store entry is `X` (bound by an enclosing `ΛX`, `store-lift`) or
   `X := A` (allocated at run time, `store-bind`).  Reduction never
   reads the store; only its size matters.
 
@@ -393,17 +408,18 @@ The two are defined by mutual recursion on `B`:
     〖 X , R ↑ ι 〗        =  id↑ ι
     〖 X , R ↑ ★ 〗        =  id↑ ★
     〖 X , R ↑ A ⇒ B 〗    =  〖 X , R ↓ A 〗 ↦↑ 〖 X , R ↑ B 〗
-    〖 X , R ↑ ∀Y. A 〗    =  ∀↑ 〖 X , R ↑ A 〗
+    〖 X , R ↑ ∀Y. A 〗    =  ∀↑Y. 〖 X , R ↑ A 〗
 
     〖 X , R ↓ X 〗        =  seal X R
     〖 X , R ↓ Y 〗        =  id↓ Y                 if Y ≠ X
     〖 X , R ↓ ι 〗        =  id↓ ι
     〖 X , R ↓ ★ 〗        =  id↓ ★
     〖 X , R ↓ A ⇒ B 〗    =  〖 X , R ↑ A 〗 ↦↓ 〖 X , R ↓ B 〗
-    〖 X , R ↓ ∀Y. A 〗    =  ∀↓ 〖 X , R ↓ A 〗
+    〖 X , R ↓ ∀Y. A 〗    =  ∀↓Y. 〖 X , R ↓ A 〗
 
-In the `∀` cases Agda shifts `X` and `R` under the binder (`Fin.suc X`,
-`⇑ᵗ R`).  The function case swaps to the other function on the domain,
+In the `∀` cases `Y` is chosen distinct from `X` and not free in `R`
+(the Agda shifts `X` and `R` under the binder, `Fin.suc X`, `⇑ᵗ R`).
+The function case swaps to the other function on the domain,
 which is where the polarity flips.  The generator walks the whole type,
 so where `X` does not occur it leaves identity conversions such as
 `id↓ ℕ ↦↑ id↑ ℕ` rather than a single `id↑ (ℕ ⇒ ℕ)`; these matter for
@@ -423,12 +439,12 @@ Examples:
 
 ## Values
 
-    Value V, W  ::=  ƛ N | Λ V | $κ
+    Value V, W  ::=  λx. N | ΛX. V | $κ
                    | V ⟨ c ⟩   if c is inert
                    | V ↑ c↑    if c↑ is  _ ↦↑ _  or  ∀↑ _
                    | V ↓ c↓    if c↓ is  seal X R,  _ ↦↓ _  or  ∀↓ _
-    Inert c     ::=  (id G) ! | c ↦ d | ∀ᶜ c | gen c   (c GenSafe)
-    GenSafe c   ::=  c ↦ d | ∀ᶜ c | inst c | gen c     (c GenSafe)
+    Inert c     ::=  (id G) ! | c ↦ d | ∀ᶜX. c | gen X. c   (c GenSafe)
+    GenSafe c   ::=  c ↦ d | ∀ᶜX. c | inst X. c | gen X. c (c GenSafe)
 
 `GenSafe` keeps a check that could fail (a projection) out from under a
 suspended `gen`; an `inst` may sit there because instantiation never
@@ -444,10 +460,10 @@ computation").
 A cast-calculus context `⟨ Δ , Σ , Γ ⟩` has three parts: the type
 context `Δ`; a store `Σ` with one entry per type variable of `Δ`
 (`TyStore Δ`, so the store's size is `Δ`); and a term context `Γ`
-over `Δ`, as in the source.  Extending it under a `Λ` adds a lifted
-entry `X` (`⇑ᵉᵗ`), while an allocation adds `X := A` (`_,ˢ_`); both
-shift `Γ`.  In the rules below `Γ ⊢ M ⦂ A` abbreviates
-`⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
+over `Δ`, as in the source.  Going under `ΛX` adds `X` to `Δ` and a
+lifted entry `X` to `Σ` (`⇑ᵉᵗ`), while an allocation adds `α` to `Δ`
+and `α := A` to `Σ` (`_,ˢ_`); in the Agda both also shift `Γ`.  In
+the rules below `Γ ⊢ M ⦂ A` abbreviates `⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
 
 * `Ctx` [CastTerms.agda:142](../CastTerms.agda)
 
@@ -466,13 +482,13 @@ The rules that differ from System F
     ----------------------- (⊢conceal)
     Γ ⊢ M ↓ c↓ ⦂ B
 
-    Value V    ⟨ Δ+1 , Σ, X , ⇑Γ ⟩ ⊢ V ⦂ A
+    Value V    ⟨ Δ, X , Σ, X , Γ ⟩ ⊢ V ⦂ A
     ------------------------------------- (⊢Λ)
-    Γ ⊢ Λ V ⦂ ∀X. A
+    Γ ⊢ ΛX. V ⦂ ∀X. A
 
     Γ ⊢ L ⦂ ∀X. C
     ------------------------ (⊢•)
-    Γ ⊢ L ⦂∀ C [A] ⦂ C[A]
+    Γ ⊢ L ⦂∀X.C [A] ⦂ C[X:=A]
 
     ------------------- (⊢blame)
     Γ ⊢ blame ⦂ A
@@ -489,10 +505,11 @@ the cast's mode environment `μ` against anything: a cast carries its own modes.
 `_—→_` [Reduction.agda:152](../Reduction.agda):
 
     $κ ⊕[op] $κ′              —→  $κ″                           (δ-⊕)
-    (ƛ N) · V                 —→  N [ V ]                       (β)
+    (λx. N) · V               —→  N[x:=V]                       (β)
     V ⟨ id A ⟩                —→  V                             (β-id)
     (V ⟨ c ↦ d ⟩) · W         —→  (V · (W ⟨ c ⟩)) ⟨ d ⟩         (β-⇒)
-    (V ⟨ ∀ᶜ c ⟩) ⦂∀ B [C]     —→  (V ⦂∀ A [C]) ⟨ c [ C ]ᶜ ⟩     (β-∀)
+    (V ⟨ ∀ᶜX. c ⟩) ⦂∀X.B [C]  —→  (V ⦂∀X.A [C]) ⟨ c[X:=C] ⟩      (β-∀)
+                                    if ∀ᶜX. c : ∀X.A ∼ ∀X.B
     V ⟨ c ! ⟩                 —→  V ⟨ c ⟩ ⟨ (id G) ! ⟩          (ground)
                                     if c : A ∼ G and A ≠ G
     V ⟨ ？ c ⟩                —→  V ⟨ ？(id G) ⟩ ⟨ c ⟩          (expand)
@@ -516,25 +533,32 @@ substitutes a type into a cast; it allocates nothing.
 ## Store-changing reduction (M —→[ χ ] N)
 
 A step carries a store change `χ ::= keep | bind A`; `bind A` allocates
-a new variable `α := A` (de Bruijn index 0; older names shift).
+a fresh type variable `α` with `α := A`.  Each rule below allocates
+one fresh `α`.
 `_—→[_]_` [Reduction.agda:310](../Reduction.agda):
 
     M —→ N
     -------------- (pure-step)
     M —→[keep] N
 
-    (Λ V) ⦂∀ B [A]          —→[bind A]  V ↑ 〖 α , A ↑ B 〗        (β-Λ)
-    V ⟨ inst c ⟩            —→[bind ★]  (V ⦂∀ A [α]) ↑ 〖 α , ★ ↑ A 〗
-                                          ⟨ c [ ★/0 ]ᶜ ⟩       (β-inst)
-    (V ⟨ gen c ⟩) ⦂∀ B [C]  —→[bind C]  V ⟨ c ⟩ ↑ 〖 α , C ↑ B 〗  (β-gen)
-                                          if GenSafe c
-    (V ↑ ∀↑ c↑) ⦂∀ B [A]    —→[bind A]  ((V ⦂∀ C [α]) ↑ c↑)
-                                          ↑ 〖 α , A ↑ B 〗      (β-reveal-∀)
-    (V ↓ ∀↓ c↓) ⦂∀ B [A]    —→[bind A]  ((V ⦂∀ C [α]) ↓ c↓)
-                                          ↑ 〖 α , A ↑ B 〗      (β-conceal-∀)
+    (ΛX. V) ⦂∀X.B [A]
+      —→[bind A]  V[X:=α] ↑ 〖 α , A ↑ B[X:=α] 〗              (β-Λ)
+    V ⟨ inst X. c ⟩
+      —→[bind ★]  ((V ⦂∀X.A [α]) ↑ 〖 α , ★ ↑ A[X:=α] 〗)
+                    ⟨ c[X:=★] ⟩                              (β-inst)
+    (V ⟨ gen X. c ⟩) ⦂∀X.B [C]
+      —→[bind C]  V ⟨ c[X:=α] ⟩ ↑ 〖 α , C ↑ B[X:=α] 〗        (β-gen)
+                    if GenSafe c
+    (V ↑ ∀↑X. c↑) ⦂∀X.B [A]
+      —→[bind A]  ((V ⦂∀X.C [α]) ↑ c↑[X:=α])
+                    ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-reveal-∀)
+    (V ↓ ∀↓X. c↓) ⦂∀X.B [A]
+      —→[bind A]  ((V ⦂∀X.C [α]) ↓ c↓[X:=α])
+                    ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-conceal-∀)
 
-(old terms on the right are shifted by `⇑`; `inst c : ∀X.A ∼ B`,
-`gen c : A ∼ ∀X.B`, `∀↑ c↑ : Conv↑ (∀X.C) (∀X.B)`), and congruence
+(here `inst X. c : ∀X.A ∼ B`, `gen X. c : A ∼ ∀X.B`,
+`∀↑X. c↑ : Conv↑ (∀X.C) (∀X.B)`, and `α` is fresh; in the Agda `α` is
+de Bruijn index 0 and the old parts are shifted), and congruence
 rules `ξ-·₁`, `ξ-·₂`, `ξ-•`, `ξ-⟨⟩`, `ξ-reveal`, `ξ-conceal`, `ξ-⊕₁`,
 `ξ-⊕₂`, which carry `χ` and shift the parts that did not step.
 
@@ -556,7 +580,7 @@ check; every check sits outside a suspended `gen` (`GenSafe`).
 The program from Section 1 (`genExample` [Example.agda:163](../Example.agda)),
 with `c = α! ↦ ？α` after allocation:
 
-       ((λx. x) ⟨ gen (X! ↦ ？X) ⟩) ⦂∀ (X ⇒ X) [ℕ] · 42
+       ((λx. x) ⟨ gen X. (X! ↦ ？X) ⟩) ⦂∀X.(X ⇒ X) [ℕ] · 42
     —→[α:=ℕ]  ((λx. x) ⟨ c ⟩ ↑ (seal α ℕ ↦↑ unseal α ℕ)) · 42     β-gen
     —→  (((λx. x) ⟨ c ⟩) · (42 ↓ seal α ℕ)) ↑ unseal α ℕ        β-reveal-⇒
     —→  (((λx. x) · ((42 ↓ seal α ℕ) ⟨ α! ⟩)) ⟨ ？α ⟩)
@@ -574,19 +598,19 @@ above was compared with the evaluator's run (`evalTerms`).
 
 ## A worked trace: `inst` allocates twice
 
-From `instExample` [Example.agda:140](../Example.agda), with `f = Λ (ƛ x)`,
+From `instExample` [Example.agda:140](../Example.agda), with `f = ΛX. λx. x`,
 `v = 42⟨ℕ!⟩`, `r↑ = (seal β α ↦↑ unseal β α)` and
 `s↑ = (seal α ★ ↦↑ unseal α ★)`:
 
-       ((f ⟨ inst (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
-    —→[α:=★]  (((f ⦂∀ (X⇒X) [α]) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v)
+       ((f ⟨ inst X. (？X ↦ X!) ⟩) · v) ⟨ ？ℕ ⟩
+    —→[α:=★]  (((f ⦂∀X.(X⇒X) [α]) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v)
                 ⟨ ？ℕ ⟩                                      β-inst
-    —→[β:=α]  ((((ƛ x) ↑ r↑) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
-    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩   β-⇒
-    —→  ((((ƛ x) ↑ r↑) ↑ s↑) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩             β-id
-    —→  ((((ƛ x) ↑ r↑) · (v ↓ seal α ★)) ↑ unseal α ★)
+    —→[β:=α]  ((((λx. x) ↑ r↑) ↑ s↑) ⟨ id ★ ↦ id ★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
+    —→  ((((λx. x) ↑ r↑) ↑ s↑) · (v ⟨ id ★ ⟩)) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩   β-⇒
+    —→  ((((λx. x) ↑ r↑) ↑ s↑) · v) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩             β-id
+    —→  ((((λx. x) ↑ r↑) · (v ↓ seal α ★)) ↑ unseal α ★)
           ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                                   β-reveal-⇒
-    —→  ((((ƛ x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
+    —→  ((((λx. x) · (v ↓ seal α ★ ↓ seal β α)) ↑ unseal β α)
           ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β-reveal-⇒
     —→  (((v ↓ seal α ★ ↓ seal β α) ↑ unseal β α)
           ↑ unseal α ★) ⟨ id ★ ⟩ ⟨ ？ℕ ⟩                     β
@@ -602,12 +626,12 @@ The `inst` variable is closed at `★` in the cast (`X!` became `id ★`)
 and is represented only by the seals of the allocation's reveal: the
 `ℕ` tag passes through the abstract boundary and the final projection
 succeeds (`Rationale.md`, "Instantiation closes consistency at star";
-the run confirms `(？X ↦ X!) [★/0]ᶜ = id ★ ↦ id ★`).  Agda checks the
+the run confirms `(？X ↦ X!)[X:=★] = id ★ ↦ id ★`).  Agda checks the
 rule at every step (`instExample-rules` [Example.agda:285](../Example.agda)),
 and each term above was compared with the evaluator's run.
 
 A blaming run (`blameExample` [Example.agda:215](../Example.agda)): the
-non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `gen (gen …)` to
+non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `gen X. gen Y. …` to
 `∀X.∀Y. X ⇒ Y ⇒ X` and run at `[ℕ] [𝔹] 42 true` returns its second argument,
 which carries `Y`'s tag; the result projection checks `X`'s tag, and
 `tag-untag-bad` blames.  The run takes 20 steps; Agda checks the rule at
@@ -636,13 +660,13 @@ each (`blameExample-rules` [Example.agda:290](../Example.agda)): `β-gen`,
 typing derivation; a cast goes wherever the typing used consistency:
 
     ⟦ x ⟧                =  x
-    ⟦ λx:A. M ⟧          =  ƛ ⟦ M ⟧
+    ⟦ λx:A. M ⟧          =  λx. ⟦ M ⟧
     ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ eager (sym e) ⟩)
                               (⊢·, e : A ∼ A′)
     ⟦ L ·[ℓ] M ⟧         =  (⟦ L ⟧ ⟨ ？(id ★ ↦ id ★) ⟩) · (⟦ M ⟧ ⟨ eager e ⟩)
                               (⊢·★, e : A′ ∼ ★)
-    ⟦ ΛX. V ⟧            =  Λ ⟦ V ⟧
-    ⟦ M [A] ⟧            =  ⟦ M ⟧ ⦂∀ B [A]        (M : ∀X. B)
+    ⟦ ΛX. V ⟧            =  ΛX. ⟦ V ⟧
+    ⟦ M [A] ⟧            =  ⟦ M ⟧ ⦂∀X.B [A]        (M : ∀X. B)
     ⟦ κ ⟧                =  $κ
     ⟦ L ⊕[op at ℓ] M ⟧   =  (⟦ L ⟧ ⟨ eager e₁ ⟩) ⊕[op] (⟦ M ⟧ ⟨ eager e₂ ⟩)
 
@@ -655,17 +679,18 @@ typing.
 Example (README; checked in `notes/ParamCounterexample.agda`):
 
     (λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)
-      ~>  (ƛ h) · ((Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩)
-      —↠  (Λ ƛ x) ⟨ ∀ᶜ (id X ↦ id X) ⟩
+      ~>  (λh. h) · ((ΛX. λx. x) ⟨ ∀ᶜX. (id X ↦ id X) ⟩)
+      —↠  (ΛX. λx. x) ⟨ ∀ᶜX. (id X ↦ id X) ⟩
 
 The application inserts the reflexive cast at `∀X. X ⇒ X`; the run returns it as
 a value
 (`pass-result` [notes/ParamCounterexample.agda:101](ParamCounterexample.agda)).
 
 **Eager normal form.** `eager` (`eager` [EagerCast.agda:117](../EagerCast.agda))
-rewrites every `gen (inst d)` to `inst (gen d̃)` (the two innermost variables
-exchanged), deriving the same judgment. Example: the compiled cast
-`inst (gen ((Z!) ↦ (？Y ↦ Y!))) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
+rewrites every `gen Y. inst X. d` to `inst X. gen Y. d`, deriving the
+same judgment (in the Agda, `d` is renamed to exchange the two de Bruijn
+variables). Example: the compiled cast
+`inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!)) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
 (`notes/cast-reachability.md`, row 1). Without it the more precise program could
 instantiate a paired variable before the less precise one does
 ([logrel-dgg.md](logrel-dgg.md), Section 2). `proof/LR/EagerCast.agda` defines
@@ -870,10 +895,10 @@ stage and on `p`. The main clauses:
                               descriptors c:
                               ℰᵈₙ′⟦ p ⟧ under δ, X ↦ (leftTy c,
                               rightTy c, leaf of c below n′) of
-                              (Vl ⦂∀ _ [leftTy c]) (Vr ⦂∀ _ [rightTy c])
+                              (Vl ⦂∀X._ [leftTy c]) (Vr ⦂∀X._ [rightTy c])
     𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr     =  for all w′ ⊒ w, n′ ≤ n, sealed descriptors
                               c whose right values have type ★:
-                              ℰᵈₙ′⟦ p ⟧ (Vl ⦂∀ _ [leftTy c]) Vr
+                              ℰᵈₙ′⟦ p ⟧ (Vl ⦂∀X._ [leftTy c]) Vr
                               (only the left instantiates; into ★ in
                               ≺ the clause also fixes the ground at
                               which Vr is injected, injOf)
@@ -1017,7 +1042,7 @@ sits inside a value-level lemma `V6`.
 
 The rows were found to be reachable by compiled programs
 ([cast-reachability.md](cast-reachability.md)); for example the right cast
-`inst (gen ((Z!) ↦ (？Y ↦ Y!)))` arises from
+`inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!))` arises from
 `(λf:∀Z. Z ⇒ ★ ⇒ ★. f[ℕ] 3 true) (h ∀Y. ★ ⇒ Y ⇒ Y)`. The right cast alone (rule
 `⊑⟨⟩`) needs only `？(id ★ ↦ id ★)`
 (`castLemmaR` [proof/LR/CastLemmaR.agda:34](../proof/LR/CastLemmaR.agda)); the
@@ -1107,7 +1132,7 @@ theorem takes `res : Resizing`.
   `twice [ℕ] (λx. x) 3` returns `3`
   (`resultTwice` [ParametricityExamples.agda:315](../ParametricityExamples.agda)).
 
-Not stated: "`f` returns" (e.g. `Λ (ƛ (ƛ blame)) : ∀X. X ⇒ X ⇒ X`
+Not stated: "`f` returns" (e.g. `ΛX. λx. λy. blame : ∀X. X ⇒ X ⇒ X`
 blames at every instance), and iteration with an arbitrary step
 function `s` (it would need `s` related to itself at `X ⇒ X`, a
 hypothesis about the internal relation; only the identity is proved
@@ -1126,7 +1151,7 @@ related, `idRel`).
 * The open form:
   `fundamental` [proof/Param/Fundamental.agda:42](../proof/Param/Fundamental.agda),
   for terms typed in a source-shaped store (`liftsᵗ Δ`: every type variable
-  bound by an enclosing `Λ`), conclusion `Sem Γ M A`
+  bound by an enclosing `ΛX`), conclusion `Sem Γ M A`
   (`Sem` [proof/Param/Compat.agda:146](../proof/Param/Compat.agda)): for every
   stage, world, pair of embeddings of the term's type variables as name pairs
   that are paired in the world
@@ -1197,7 +1222,7 @@ semantic relation (`SemRel` [ParamRelation.agda:54](../ParamRelation.agda),
 `Entry` [ParamRelation.agda:66](../ParamRelation.agda)). An interpretation is a
 `Vec` of entries (`Interp` [ParamRelation.agda:71](../ParamRelation.agda)), so
 pointwise equal interpretations are equal. A name pair `(α, α′)` of the world is
-read as the entry `sem (＇α) (＇α′) (SealedS ℓ ℓ′)`.
+read as the entry `sem α α′ (SealedS ℓ ℓ′)`.
 
 Identity wrappers:
 
@@ -1229,8 +1254,8 @@ Identity wrappers:
 Examples, from `ParametricityExamples.agda`, each run evaluated
 by `Eval`:
 
-    f = (ΛX. ƛ x. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩      : ∀X. X ⇒ X
-    g = ƛ y. y                                 : ℕ ⇒ ℕ
+    f = (ΛX. λx. x) ⟨ ∀ᶜX. (id X ↦ id X) ⟩     : ∀X. X ⇒ X
+    g = λy. y                                  : ℕ ⇒ ℕ
     c = id ℕ ↦ id ℕ
 
     f [ℕ] 3       —↠  3                    (exact)
@@ -1241,13 +1266,15 @@ by `Eval`:
 
 The second run, from [parametricity.md](parametricity.md), Section 1:
 
-       (f ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) · g
-    —→  ((Λ ƛ x) ⦂∀ (X ⇒ X) [ℕ ⇒ ℕ]) ⟨ c ↦ c ⟩ · g          β-∀
-    —→[α:=ℕ⇒ℕ]  ((ƛ x) ↑ (seal α ↦↑ unseal α)) ⟨ c ↦ c ⟩ · g  β-Λ
-    —→  (((ƛ x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩    β-⇒
+       (f ⦂∀X.(X ⇒ X) [ℕ ⇒ ℕ]) · g
+    —→  ((ΛX. λx. x) ⦂∀X.(X ⇒ X) [ℕ ⇒ ℕ]) ⟨ c ↦ c ⟩ · g     β-∀
+    —→[α:=ℕ⇒ℕ]  ((λx. x) ↑ (seal α ↦↑ unseal α)) ⟨ c ↦ c ⟩ · g
+                                                          β-Λ
+    —→  (((λx. x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩  β-⇒
     —↠  (g ⟨ c ⟩) ⟨ c ⟩                       reveal, β, unseal
 
-`β-∀` turns each leaf `id X` into `refl∼ (ℕ ⇒ ℕ) = c`, so the cast
+`β-∀` substitutes `ℕ ⇒ ℕ` for `X`, turning each leaf `id X` into
+`refl∼ (ℕ ⇒ ℕ) = c`, so the cast
 becomes `c ↦ c`; `c` is an inert function cast, so `g` comes back
 wrapped twice.  This is checked in
 `run-result` [notes/ParamCounterexample.agda:80](ParamCounterexample.agda).
@@ -1255,7 +1282,7 @@ wrapped twice.  This is checked in
 A second source of wrappers, with no casts at all
 (`run-result` [notes/ParamConvCounterexample.agda:62](ParamConvCounterexample.agda)):
 
-    k2 = ΛX. ΛY. ƛ x. ƛ y. x     : ∀X. ∀Y. X ⇒ Y ⇒ X
+    k2 = ΛX. ΛY. λx. λy. x       : ∀X. ∀Y. X ⇒ Y ⇒ X
 
     k2 [ℕ ⇒ ℕ] [𝔹] g true
       —↠  g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)     (3 allocations)
@@ -1296,7 +1323,7 @@ holds by definition. At stage `k + 1`, besides `𝒱 k ⌊w⌋ ρ A V V′`:
                𝒱 (k+1) w′ A W W′:  ℰ (k+1) w′ B (V · W) (V′ · W′))
     ∀X. B    resize (for all w′ ⊒ w, types T, T′, and Kripke R:
                ℰ (k+1) w′ (ρ, X ↦ sem T T′ R) B
-                 (V ⦂∀ _ [T]) (V′ ⦂∀ _ [T′]))
+                 (V ⦂∀X.B [T]) (V′ ⦂∀X.B [T′]))
 
     Sealed w α α′ V V′  =  resize (some r with (α, α′, r) paired in w,
                            V = U ↓ seal α T, V′ = U′ ↓ seal α′ T′, and
@@ -1342,19 +1369,19 @@ stuck left term is related to anything.
       SetupL ρI ρO i α T → kit at i → 𝒱 k w ρI B V V′
         → ℰ k w ρO B (V ↑ 〖 α , T ↑ σL ρI B 〗) V′
 
-  (`ρI` reads position `i` as `＇α`, `ρO` as `T`.)  At `∀` the left
+  (`ρI` reads the variable at position `i` as `α`, `ρO` as `T`.)  At `∀` the left
   allocates `β` and the lemma is applied twice, at `i + 1` and at `0`.
 * Closure under identity wrappers:
   `wrapLℰ` [proof/Param/Closure.agda:206](../proof/Param/Closure.agda),
   `wrapRℰ` [proof/Param/ClosureR.agda:55](../proof/Param/ClosureR.agda);
-  `Refl c` gives `Refl (c [ C ]ᶜ)`
+  `Refl c` gives `Refl (c[X:=C])`
   (`Refl-[]` [proof/Param/Closure.agda:118](../proof/Param/Closure.agda)). At an
   identity `∀↑` wrapper the closure lemma uses the one-sided reveal.
 * Type renaming of the relation:
   `𝒱-ren` [proof/Param/Ren.agda:103](../proof/Param/Ren.agda).
 * Compositionality:
   `ℰ-comp` [proof/Param/Comp.agda:306](../proof/Param/Comp.agda),
-  `ℰ (ρ, X ↦ 𝒱⟦A⟧ρ) B M M′` gives `ℰ ρ (B [A]) M M′`, with
+  `ℰ (ρ, X ↦ 𝒱⟦A⟧ρ) B M M′` gives `ℰ ρ (B[X:=A]) M M′`, with
   `RA` [proof/Param/Comp.agda:225](../proof/Param/Comp.agda) (`𝒱⟦A⟧ρ` as a
   semantic relation) and
   `fromClose` [proof/Param/Comp.agda:253](../proof/Param/Comp.agda) (`Close`
@@ -1373,7 +1400,7 @@ stuck left term is related to anything.
   the polymorphic cases:
   - `case∀` [proof/Param/CastAll.agda:303](../proof/Param/CastAll.agda): `β-∀`
     on both sides; the opened
-    cast `c [T]ᶜ` has `refl∼ T` leaves, handled by the closure lemma.
+    cast `c[X:=T]` has `refl∼ T` leaves, handled by the closure lemma.
     This is the case that failed before decision (A′).
   - `caseGen` [proof/Param/CastGen.agda:317](../proof/Param/CastGen.agda):
     `β-gen` on both sides, the
@@ -1382,7 +1409,7 @@ stuck left term is related to anything.
     `β-inst` on both sides,
     the names paired with `PairRel ★ ★ (RA ρ ★)`, the value's `∀`
     clause at the pair, `rev2ℰ`, `ℰ-comp`, then the lemma at
-    `c [ ★/0 ]ᶜ` (no larger, hence induction on size).
+    `c[X:=★]` (no larger, hence induction on size).
   - `X!` at a name pair: related at `★` through the world's pair; `？X`:
     the partial bijection gives "both untag or both blame".
 * Free-theorem kit:

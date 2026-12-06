@@ -17,7 +17,8 @@ Section 19: the general right-alone cast lemma (rows `rowInstR`,
 `rowGenPairR`) and upcast entries in the composite.  Section 20:
 graduality over runtime stores; the composite's environments are
 runtime values.  Section 21: the composite's middle copy is computed
-from each entry's derivation, for every root but `∀⊑`.
+from each entry's derivation, for every root but `∀⊑`.  Section 22: at
+a `∀⊑` root the eta-expanded copy is refuted by a checked run.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1413,7 +1414,8 @@ supplied, is superseded by Section 21: the casts are computed from the
 entry's derivation, and the copy is related by `castAtR` and `valInv∀`
 as described here.
 
-**Open: an upcast whose head is `inst`.**  `x : (∀X. X⇒X) ⊑ ★⇒★`, left
+**Open: an upcast whose head is `inst`** (Section 22: the eta-expanded
+copy is refuted).  `x : (∀X. X⇒X) ⊑ ★⇒★`, left
 F: the only upcast is `F ⟨inst c⟩`, which is not a value; it takes
 `β-inst` (allocating α′ := ★ in the middle store) and only then runs to
 a value P.  Graduality's `𝒢` asks the middle's value in `storeR w`,
@@ -1529,7 +1531,7 @@ root                        copy of V                    example
 ⇒⊑★, ∀⊑★                    V ⟨ upG r ⟩ ⟨ G! ⟩           x : ℕ⇒ℕ ⊑ ★:
                                                            F ⟨？ℕ ↦ ℕ!⟩ ⟨(★⇒★)!⟩
 bot-elim, bot⊑★             (vacuous: no value has type ∀X.X, no-bot-value)
-∀⊑                          excluded (Section 19, "Open")
+∀⊑                          excluded (Section 22)
 ```
 
 In each non-vacuous row the copy is a value of the middle store: every
@@ -1553,3 +1555,58 @@ premises for `copy γ ηM V`.  Covered beyond Section 19: the roots
 `bot-elim`, `bot⊑★`, and every derivation below a covered root (an
 inner `∀⊑` too: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`); the casts are computed,
 not supplied.
+
+## 22. A `∀⊑` root: the eta-expanded copy is refuted (G2, stopped)
+
+**Counterexample** (`notes/EtaCopyCounterexample.agda`, checked by
+running the elaborated programs).  The entry and the left value:
+
+```text
+x : ∀X. X ⇒ ★ ⇒ X  ⊑  ★ ⇒ ★ ⇒ ★                (root ∀⊑)
+U = λa:★. λb:★. b a                            left value: U ⟨gen c⟩,
+                                               c = X! ↦ id★ ↦ ？X
+B₁(A) = λz:★. (λ_:A. z) (g 2 (λz₂:★. z))
+left    (λg:ℕ⇒★⇒ℕ. g 1 B₁(ℕ)) (x [ℕ])          returns 1
+middle  (λg:★⇒★⇒★. g 1 B₁(★)) x,
+        x ↦ λy. (x ⟨inst c′⟩) y   (eta copy)    blames
+middle  same, x ↦ the value x ⟨inst c′⟩ ran to  returns
+```
+
+* Left: `x [ℕ]` allocates one name β, and g is called twice, the second
+  call inside the first call's callback.  The first call tags its
+  argument 1 at β (`X!` in c); the second call's callback returns that
+  tagged value, and the second call untags it at β (`？X`): it succeeds,
+  and the left returns 1 (`left-returns`, `left-value`).
+* Middle with the eta copy: each call runs `x ⟨inst c′⟩` again, so the
+  first call tags at γ₁ and the second untags at γ₂ ≠ γ₁: tag mismatch,
+  blame (`middle-blames`).
+* So the eta copy is not related to the left value: if it were, `copy𝒢`
+  would hold and graduality (`open-forward`'s `midRun`) would make the
+  middle return.  The same holds for any copy that instantiates at each
+  use; one left instantiation is shared by all uses.
+* Middle with the copy instantiated once, before the program runs
+  (`x ↦ P` where `x ⟨inst c′⟩ —↠ P`, allocating α, γ in the middle
+  store): returns (`once-returns`).
+
+**Paper check of the brief's corner cases.**  Under `∀⊑` the body's
+target is never a base type or a variable: `A ⊑ ι` forces `A = ι`,
+against `X ∈ A`; `A ⊑ Y` forces A to be a variable, against `NonVar A`.
+After a `∀Y` prefix (`∀⊑∀`) the inner target can be `★` at a variable
+body, and that case is not vacuous: `x : ∀X. ∀Y. X ⊑ ∀Y. ★` has the
+value `(Λ 3⟨ℕ!⟩) ⟨gen (∀ᶜ (？X))⟩` (every full instantiation of it
+blames).  These are moot once the eta copy is refuted.
+
+**What would cover `∀⊑` roots** (not attempted; a change of the
+composite's statement).  The copy instantiated once is the value P the
+upcast `V ⟨inst c′⟩` runs to, which lives in a middle store extended by
+the run's allocations.  `castAtR` (Section 19, through `rowInstR`)
+already relates V to `V ⟨inst c′⟩` by `ℰ`; its value clause gives
+`𝒱 r V P` in the run's arrival world.  The composite would then:
+
+* build the middle store and world by running each `∀⊑` entry's upcast
+  in turn (determinism fixes P, the store changes and the arrival world
+  at every stage: `det-value-run`, `Steps-func`);
+* move the earlier entries' relations to the later world (`𝒱-mono`)
+  and `FundI`/`BoundI` along it;
+* state `forward₃`/`backward₃` at that world, with σM over its store,
+  so parametricity's premises are about the copies there.

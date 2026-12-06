@@ -23,7 +23,7 @@ module proof.Compose.FactorDyn (res : Resizing) where
 --   * A left-only `∀` root (`x : ∀X. X⇒X ⊑ ★⇒★`) is excluded
 --     (`NotOnlyRoot`): its upcast `inst c` allocates before it is a
 --     value, and a copy that instantiates at each use is not related
---     (notes/merged-relation.md, Section 21, the counterexample).
+--     (notes/merged-relation.md, Section 22, the counterexample).
 --   * Each copy is related to the left value by reflexivity
 --     (`fundamentalRT`, `valInv∀`), then once per cast by the general
 --     right cast alone (`proof.LR.CompatCastR`, `castAtR`) and value

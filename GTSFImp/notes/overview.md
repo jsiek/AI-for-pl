@@ -574,12 +574,30 @@ did not step).
 * `β-reveal-∀` [Reduction.agda:346](../Reduction.agda)
 * `β-conceal-∀` [Reduction.agda:355](../Reduction.agda)
 * `β-∀` [Reduction.agda:177](../Reduction.agda)
-* `M —↠[ χs ] N`, many steps with a list of store changes:
-  `_—↠[_]_` [Reduction.agda:441](../Reduction.agda)
 
 Design point: instantiation (`β-Λ`, `β-inst`, `β-gen`, `β-reveal-∀`,
 `β-conceal-∀`) allocates and wraps, but never blames and never runs a
 check; every check sits outside a suspended `gen` (`GenSafe`).
+
+## Multi-step reduction (M —↠[ χs ] N)
+
+A run records the list of its store changes, in order:
+
+    χs  ::=  [] | χ ∷ χs
+
+    ---------------- (↠-refl)
+    M —↠[ [] ] M
+
+    M —→[ χ ] N    N —↠[ χs ] P
+    --------------------------- (↠-step)
+    M —↠[ χ ∷ χs ] P
+
+Each step's change applies to the store left by the steps before it,
+so a variable allocated by an earlier step may appear in later
+changes (in the `inst` trace below, `α := ★` and then `β := α`).
+`M —↠ N` means `M —↠[ χs ] N` for some `χs`.
+
+* `_—↠[_]_` [Reduction.agda:441](../Reduction.agda)
 
 ## A worked trace: sealing and unsealing through `gen`
 

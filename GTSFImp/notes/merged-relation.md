@@ -1058,3 +1058,130 @@ started, per the order (graduality's risk first decides the design).
 
 The "values must be syntactic" restriction of Diag/Factor stays until
 Gap 2 is done.
+
+## 16. Repair (R2) and the open right-only rows: paper checks
+
+Jeremy chose (R2) for Gap 2 and asked for the two right-only rows for
+Gap 1.  This section checks both on paper and fixes the statements; the
+Agda is not written yet (Section 16.4).
+
+### 16.1 The two terms of Section 15
+
+Store `β := 𝔹` (older), `α := ℕ` (newer).  The natural world pairs each
+name with itself; the pair carries "sealed at the name, payloads related
+at its binding" (`PairRel A A (RA ρ A)`, `proof/Param/Pairs.agda`:72;
+for graduality the entry `seals α [] [α] (desc (reflᵖ A) …)`).
+
+**First term**, `V : β ⇒ α` related to itself:
+
+```text
+V ↑ (id↓ (＇β) ↦↑ unseal α ℕ)            : β ⇒ ℕ
+applied to (W, W′) related at β (sealed at β, payloads related at 𝔹):
+—→ (V · (W ↓ id↓ (＇β))) ↑ unseal α ℕ      β-reveal-⇒
+—→ (V · W) ↑ unseal α ℕ                    id-conceal    (β's position: an identity step)
+—↠ (U ↓ seal α ℕ) ↑ unseal α ℕ             V's clause: results sealed at α
+—→ U                                       conceal-reveal: α's entry gives U, U′ related at ℕ
+```
+
+Each name is read through its own entry; nothing about α being new is
+used.  Stages: in `≺` the left's steps are counted and the reads are one
+stage down after a counted step; in `≻` the right takes the same steps
+(the right's `conceal-reveal` pays for reading α's entry one stage
+down, R1).  Holds.
+
+**Second term**, `W : α ⇒ β` related to itself:
+
+```text
+W ↑ (seal α ℕ ↦↑ unseal β 𝔹)             : ℕ ⇒ 𝔹
+applied to (n, n) at ℕ:
+—→ (W · (n ↓ seal α ℕ)) ↑ unseal β 𝔹       β-reveal-⇒
+   (n ↓ seal α ℕ, n ↓ seal α ℕ) related at α: payloads related at ℕ (writing α's entry)
+—↠ (U ↓ seal β 𝔹) ↑ unseal β 𝔹             W's clause: results sealed at β
+—→ U                                       β's entry gives U, U′ related at 𝔹
+```
+
+Holds; the two names are read and written independently.
+
+### 16.2 (R2), the statements
+
+Parametricity (`proof/Param/`), for a conversion typed in a runtime
+store `Σ : TyStore Δ` whose names are the interpretation's variables:
+
+```text
+Bound w ηL ηR Σ  =  every X with Σ ∋ X ⦂ R has its pair (ηL X, ηR X) in w,
+                    carrying PairRel (R closed) (R closed) (RA ρ₀ R) as
+                    created (ρ₀ = ρᴺ at the creation stores, ρ its weakening)
+convRT↑ : Bound w ηL ηR Σ → Σ ⊢↑ c → Value V → Value V′
+        → 𝒱 k w (ρᴺ ηL ηR) A V V′
+        → ℰ k w (ρᴺ ηL ηR) B (V ↑ rename↑ ηL c) (V′ ↑ rename↑ ηR c)
+convRT↓ : the same for Σ ⊢↓ c and ↓
+```
+
+by mutual induction on the typing of c (`Conversion.agda`:128–163):
+
+* `unseal X R`: `Close-var`, `SealedS`, then `Sealed-use`
+  (`proof/Param/Pairs.agda`) at the stored relation, `conceal-reveal`
+  on both sides, `fromClose` (`proof/Param/Comp.agda`:253) to `𝒱` at R;
+* `seal X R`: the value `V ↓ seal α R` is in `𝒱` at `＇X` by
+  `Sealed-make` from `𝒱` at R one stage down;
+* `id↑`/`id↓`: one identity step (`id-reveal`/`id-conceal`);
+* `↦↑`/`↦↓`: the wrapped value is a function value; its function clause
+  in a future world runs `β-reveal-⇒` and binds the argument's opposite
+  conversion (the other lemma) and the result's (this lemma), as
+  `dec⇒`/`wrapLℰ` do for identity wrappers (`proof/Param/Closure.agda`);
+* `` `∀↑ ``/`` `∀↓ ``: the body is typed in `store-lift Σ`
+  (`Conversion.agda`:140), so its own variable is never sealed or
+  unsealed; at the instantiation `β-reveal-∀` allocates a fresh pair and
+  reveals it with a generated conversion, which is the existing reveal
+  lemma (`proof/Param/Reveal.agda`, `RevealPair.agda`); the body's
+  conversion is this lemma under one more name.
+
+Then `SemΣ Σ Γ M A` (as `Sem`, `proof/Param/Compat.agda`:146, plus
+`Bound`), the fundamental theorem over `⟨ Δ , Σ , Γ ⟩` with `compat-↑`,
+`compat-↓` by `convRT↑`, `convRT↓`, and a natural-world builder `natW Σ`
+(diagonal pairs carrying `PairRel`, Section 13.1) giving `Bound`.
+
+Graduality (`proof/LR/`): the same induction with the world's tags as
+entries; `unseal` reads the entry one stage down (counted on both
+sides), `seal` builds it; `↦` by the existing function-proxy pattern
+(`FunConv`, `proof/LR/ConvLemma.agda`); `∀` by the existing pair
+reveal (`PairRev`) at the fresh name.  `ConvI`/`FreshP` are not used,
+so the freshness obstruction of Section 15 does not arise.
+
+### 16.3 The right-only rows (Gap 1)
+
+* **`rowInstR`**, example `x : (∀X. X⇒X) ⊑ ★⇒★`, left `F`, middle
+  `F ⟨inst c⟩`.  It is case 6 (left `∀ᶜ`, right `inst`,
+  `proof/LR/Case6.agda`) with no left cast: the right allocates
+  `α′ := ★` at the cast; the goal's left-only clause, at the left's
+  later instantiation `F [T]`, uses the hypothesis's pair clause (from
+  `F ⊑ F`, reflexivity) at `(T, ＇α′, "sealed at α′, then the goal's
+  leaf")`, with the right's run replayed from the store after α′
+  (`proof/LR/Replay.agda`).  The left takes no `β-∀` step, which only
+  removes case 6's left wrapper.  Expected to hold; the replay is the
+  bulk of the work.
+* **`rowGenPairR`**, example `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`, the upcast
+  `gen (X! ↦ ？X) ↦ id ℕ`: applied, the right casts its argument by the
+  `gen` alone, from `★⇒★` to `∀X. X⇒X`, against a left argument at
+  `∀X. X⇒X`: a right `gen` against a left value at `∀⊑∀` from `∀⊑`
+  (`∀X. X⇒X ⊑ ★⇒★` to `∀X. X⇒X ⊑ ∀X. X⇒X`).  It is case 7
+  (`proof/LR/Case7.agda`, left `∀ᶜ`, right `gen`) with no left cast:
+  at the pair clause `(T, T′, R)` the right's `β-gen` allocates
+  `α′ := T′`; the hypothesis's left-only clause at T, with the leaf
+  "tagged and sealed by α′, then R" (one stage down behind the right
+  wrapper).  Expected to hold.
+
+### 16.4 Status and counts
+
+Not written in Agda in this round.  Counts, from the templates:
+
+| piece | new lemmas | template (lines) |
+|---|---|---|
+| Param `Bound`, `Bound-wk`, `Bound-lift`, `natW` | 4 | `Pairs.agda` (176), `Diag.agda` |
+| Param `convRT↑`/`convRT↓` (5 cases each) | 2, with ~6 helpers | `Closure.agda` (429), `Reveal.agda` (738) |
+| Param `SemΣ`, fundamental over `Σ` | 1 + 12 compat lemmas restated | `Compat.agda` (340), `Fundamental.agda` |
+| LR conversion lemma by induction | 2, with ~8 helpers | `ConvLemma.agda` (5028, of which `FunConv`/`PairRev` reused) |
+| LR runtime world, `FundI` | ~5 | `Semantic.agda`, `CompatBase.agda` |
+| LR semantic fundamental over runtime typing | 1 + 13 cases (10 existing compat lemmas re-indexed), `blame` new | `Fundamental.agda`, `CompatTerm.agda` |
+| `rowInstR` | 1 + replay obligations | `Case6.agda` (938), `Replay.agda` (444) |
+| `rowGenPairR` | 1 | `Case7.agda` (1764) |

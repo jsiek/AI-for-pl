@@ -582,3 +582,123 @@ middle `C′[M′]`.  The right side is always a closing of the middle
 *term*: the parametricity judgment `Sem` relates two closings of one
 term, so a right term N different from the middle enters only through
 its free variables (as `σN`), or through a `∀` clause as in `cross-k`.
+
+## 9. Discharging the shared closing
+
+Proved in `proof/Compose/Diag.agda` (checked through
+`proof/Compose/ParametricGraduality.agda`'s import).
+
+**Example.**  Section 8's pair, with `x` bound to a λ:
+
+```text
+left    X; x:X⇒X ⊢ (λz:ℕ. x) 3 : X ⇒ X
+middle  X; x:X⇒X ⊢ (λz:★. x) 3⟨ℕ!⟩ : X ⇒ X
+σM = {x ↦ λy. y}   (the closing, by X's middle name α′, of λy:X. y)
+```
+
+The diagonal world pairs `α′` with itself under any relation `r`;
+`λy. y` is related to itself at `α′ ⇒ α′` there (`refl𝒱`, from
+`proof/Param/`'s `𝒱-ƛ`).  So if the left closing returns, the middle
+returns `V′`, and `V′` is related to itself at `X ⇒ X` with `X` read
+through `r`, for every choice of `r`: no parametricity hypothesis is
+left.
+
+**Statements** (`proof/Compose/Diag.agda`):
+
+* `diagW` (line 95), `diag-paired` (line 98): for any store Θ and any
+  relations `r ℓ`, the world pairing every name of Θ with itself; every
+  embedding `η` is `Paired` with itself there.  So `Paired` can always
+  be met.
+* `forward₀` (line 118), `backward₀` (line 130): for a derivation with
+  no term variables (`γ = []`), every graduality instance composes with
+  the diagonal parametricity instance at any relations `r`; no
+  hypothesis beyond the graduality instance (both `𝒢`s are vacuous).
+* `Syn` (line 147), `refl𝒱` (line 154): a λ, a Λ or a constant, typed
+  in a source-shaped context with no term variables and closed by two
+  name embeddings, is related to itself in every world that pairs them.
+* `SynEnv` (line 171), `refl𝒢` (line 176): an environment whose values
+  are such closings (by the middle's own `ηM`) is related to itself.
+* `forward₁` (line 200), `backward₁` (line 214): for any derivation,
+  any graduality instance whose middle environment is a `SynEnv`
+  composes with the diagonal instance at any relations `r`; the only
+  hypothesis left is graduality's own `𝒢` (left and middle
+  environments related).
+
+**The boundary of the class, and why.**  `refl𝒱` needs the value
+relation at the *same* world.  `proof/Param/`'s fundamental theorem
+gives the expression relation; for a value its value case supplies `𝒱`
+only at some future world, which does not give `𝒱` at the world itself.
+`𝒱-ƛ`, `𝒱-Λ` and `𝒱-const` do give it, hence the class.  Outside it:
+
+* inert-cast values (`V ⟨ c ↦ d ⟩`, `V ⟨ G ! ⟩`, `gen`): related to
+  themselves by `compat-⟨⟩` as expressions only;
+* values in a runtime store (names bound to types, e.g. after `β-Λ`)
+  with seal or unseal conversions: `proof/Param/`'s fundamental theorem
+  covers source-shaped stores (`liftsᵗ`, seal-free conversions) only.
+  Example: `ƛ z. z ↑ unseal α ℕ : α ⇒ ℕ` in the store `α := ℕ`.
+
+Neither is a counterexample: no value related by graduality's `𝒱ᵀ` was
+found whose middle cannot be related by parametricity to anything.
+`ƛ z. z ↑ unseal α ℕ` is related to itself when `α` is paired with
+itself under "sealed, payloads related at ℕ" (the relation `PairRel`
+records); proving it in general needs a fundamental theorem of the
+parametricity relation for runtime stores, which the development does
+not have.  The right closing need not be the middle itself:
+`open-forward`/`open-backward` take any `(ηN, σN)` related to the
+middle, which is parametricity's own premise (related environments).
+
+## 10. Does the composite miss free theorems that (B) would give?
+
+**No gap found.**  Example of the reduction:
+
+```text
+left   (λf:∀X. X⇒ℕ⇒X. (λu:ℕ. f [ℕ] 3 4) (f [ℕ] 1 2)) F
+right  (λf:∀X. X⇒★⇒X. (λu:𝔹. f [ℕ] 3 4⟨ℕ!⟩) (f [𝔹] true 2⟨ℕ!⟩)) F′
+```
+
+The right instantiates `f` at a different type at one of two sites.
+Statement wanted: if the left returns, the right returns the same as
+the left's second site.  The right is not a closing of a middle term
+for the left: the two programs are not related by precision (`ℕ ⋢ 𝔹` at
+`u`'s binder and at the type argument).  The same holds for (B): its
+fundamental theorem is indexed by a precision pair `M ⊑ N` and relates
+closings of exactly those two terms, so (B) does not relate them
+either.  Both reach the statement the same way, by abstracting the
+difference into a variable:
+
+```text
+G  = ΛZ. λa:Z. (λf. (λu:Z. f [ℕ] 3 4) (f [Z] a 2)) F
+G′ = ΛZ. λa:Z. (λf. (λu:Z. f [ℕ] 3 4⟨ℕ!⟩) (f [Z] a 2⟨ℕ!⟩)) F′
+left′ = G [ℕ] 1  ⊑  middle = G′ [ℕ] 1,   right = G′ [𝔹] true
+```
+
+(`cross-k`'s route: the `∀` clause at `(ℕ, 𝔹, {(1, true)})`.)  What
+neither development has is a lemma that `left′` behaves as `left`
+(β-expansion at a type application; in GTSFImp `G [ℕ]` reveals through
+conversions, so the two runs differ syntactically).  That lemma is
+about the language, not about the relations, and (B) would need it
+too.
+
+**Where (B) is stronger, and why it reduces.**  (B)'s premise relates
+the two environments `(σL, σN)` directly; the composite needs a middle
+environment `σM` with `σL ⊑ σM` (graduality) and `σM ~ σN`
+(parametricity).  Example (one paired X, `γ = [x : X ⊑ X]`,
+`M = M′ = (λy. y) x`, X read as `(ℕ, 𝔹, R)` with `R = {(1, true)}`):
+
+```text
+(B)          σL = {x ↦ 1 ↓ seal α ℕ},   σN = {x ↦ true ↓ seal β 𝔹}
+composite    σM = {x ↦ 1 ↓ seal α′ ℕ},  α tagged by α′ with the entry for ℕ ⊑ ℕ,
+             (α′, β) paired with {(1, true)}
+```
+
+The middle copies the left's instance and values, upcast where the
+middle's type is less precise.  This factorization needs each relation
+to be reflexive at the copied values: graduality at `σL` against its
+own upcast, parametricity at the middle's values (`refl𝒢` for the
+`Syn` class, Section 9).  Graduality reflexivity of values is not in
+`proof/LR/`: it relates terms by a precision *derivation*, and the
+development has no reflexivity of cast precision (`M ⊑ M`) nor a lemma
+for a right upcast alone (`⊑⟨⟩` was narrowed to one cast).  So every
+(B) statement about precision-related programs reduces to the
+composite plus reflexivity lemmas; the composite is not weaker in what
+it can state, only in what the development proves about environments.

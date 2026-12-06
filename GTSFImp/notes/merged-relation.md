@@ -1317,10 +1317,9 @@ free-theorem example checks unchanged; net −320 lines.
   and `closeTyped` generalized (2).
 * **Milestone C, lifting the syntactic-values restriction.**  Done:
   Section 18.
-* **Milestone D, the right-only rows.**  `rowInstR` (template
-  `proof/LR/Case6.agda`, 938 lines, plus `Replay.agda` obligations)
-  and `rowGenPairR` (template `Case7.agda`, 1764 lines), then
-  `forward₃`/`backward₃` extended to entries at `⇒` and `∀` types.
+* **Milestone D, the right-only rows.**  The rows are proved
+  (Section 19); `forward₃`/`backward₃` at entries at `⇒` and `∀`
+  types are what remains.
 * **Cleanup.**  Done (Section 17.3).
 
 ## 18. Values related in the given world (Milestone C, proved)
@@ -1378,3 +1377,38 @@ Milestone B.  The parametricity half no longer restricts the values:
 `fundamental𝒱` covers every typed value in every runtime store, and
 `Diag` uses it at stores of lifts only because the graduality side
 fixes the middle's store that way.
+
+## 19. The right cast alone, in general (Milestone D, rows proved)
+
+**Example** (`rowGenPairR`).  Left `Λ ƛ x`, right
+`(ƛ y) ⟨gen ((Y!) ↦ (？Y))⟩`, from `∀X.X⇒X ⊑ ★⇒★` (X left-only) to
+`∀X.X⇒X ⊑ ∀Y.Y⇒Y` (X paired).  At a clause `(T, T₀, R)` of the target's
+pair value the left instantiates without a step; the right takes
+`β-gen`, allocating α′ := T₀; the hypothesis's left-only clause is read
+at T with the leaf "tagged and sealed by α′, then R"; the lemma at the
+`gen`'s body (a smaller cast) runs inside the right's reveal of α′.
+
+**Example** (`rowInstR`).  Left `Λ ƛ x` at `∀X.X⇒X`, right
+`(Λ ƛ y) ⟨inst c⟩`, c from `Y⇒Y` to `★⇒★`, from `∀X.X⇒X ⊑ ∀Y.Y⇒Y` to
+`∀X.X⇒X ⊑ ★⇒★`.  The right takes `β-inst` (α′ := ★) and runs its
+revealed instantiation to a value P; the value-level case 6
+(`proof/LR/CaseBV6.agda`, `v6`) relates the left value to P at the
+source closed at ★; the lemma at `c [ ★/0 ]ᶜ` (smaller, eager)
+finishes.  No replay is needed.
+
+**Statements.**
+
+* The general right-alone induction deleted in 1afb0020 is restored
+  (`proof/LR/CastInductionR.agda`, `CaseR*.agda`; imports renamed, no
+  other change), and its two open fields are proved: `rowGenPairR`
+  (`proof/LR/CaseRGenPair.agda`:877; case 7's `Main` without the left
+  `∀ᶜ`, with right-only base cases `genFromBaseR`, `genToBaseR` and
+  `VarIR-extG`, `VarIR-extGF`) and `rowInstR`
+  (`proof/LR/CaseRInst.agda`:260; `CaseBClose.RightInst` without the
+  left cast).
+* `castLemmaR : CastLemmaR` (`proof/LR/CastInductionR.agda`:155) is
+  closed: for every eager right cast c′, values related at the source
+  derivation give the left value against `Vr ⟨ c′ ⟩` in `ℰ` at the
+  target derivation, under the hypotheses `CastHypR`.
+* The rule `⊑⟨⟩` of `proof/LR/CastPrecision.agda` is unchanged (still
+  only `？(id ★ ↦ id ★)`); the general lemma is for the composite.

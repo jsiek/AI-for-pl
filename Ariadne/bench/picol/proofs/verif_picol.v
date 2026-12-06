@@ -6,6 +6,7 @@ Require Import Picol.picol_defs Picol.verif_libc Picol.verif_util Picol.verif_pa
   Picol.verif_retcodes Picol.verif_core_cmds Picol.verif_cmds Picol.verif_control
   Picol.verif_proc Picol.verif_main Picol.verif_pstring Picol.verif_strutil Picol.verif_cmdexpr
   Picol.verif_evalutil Picol.verif_callproc Picol.verif_globs Picol.verif_pmain Picol.verif_expr Picol.verif_evalutil2 Picol.verif_eval.
+Require Import Picol.ariadne_tactics.
 
 (* Gprog is defined in picol_defs.v (frozen specs of spec_picol.v + ours). *)
 
@@ -19,25 +20,6 @@ Ltac ext_ret :=
   match goal with r: option val |- _ => destruct r end; try contradiction;
   unfold eval_id in H1; simpl in H1; subst.
 
-(* VST's semax_func_cons, without the (here very slow) attempts to close
-   the body goal by unification; uses the tycontext_subVG fact instead. *)
-Ltac my_sfc L :=
-  repeat (eapply semax_func_cons_ext_vacuous; [reflexivity | reflexivity | LookupID | LookupB |]);
-  try_prove_tycontext_subVG L;
-  eapply semax_func_cons;
-    [ reflexivity
-    | repeat apply Forall_cons; try apply Forall_nil; try computable; reflexivity
-    | unfold var_sizes_ok; repeat constructor; try (simpl; rep_lia)
-    | reflexivity | LookupID | LookupB
-    | eapply (@semax_body_subsumption' _ _ _ _ _ _ _ _ L);
-        [ first [ apply cspecs_sub_refl
-                | split3; red; apply @sub_option_get;
-                  repeat (apply Forall_cons; [reflexivity | ]); apply Forall_nil ]
-        | repeat (apply Forall_cons; [ reflexivity | ]); apply Forall_nil
-        | apply tycontext_sub_i99; assumption ]
-    | ];
-  repeat (eapply semax_func_cons_ext_vacuous; [reflexivity | reflexivity | LookupID | LookupB |]);
-  try apply semax_func_nil.
 
 Transparent peq.
 Lemma prog_correct: semax_prog prog tt Vprog Gprog.
@@ -65,51 +47,51 @@ Proof.
   Opaque peq.
   semax_func_cons body_free.
   semax_func_cons body_exit.
-  my_sfc body_xrealloc.
-  my_sfc body_xstrdup.
-  my_sfc body_fmt_append.
-  my_sfc body_fmt_str3.
-  my_sfc body_fmt_int.
+  fast_sfc body_xrealloc.
+  fast_sfc body_xstrdup.
+  fast_sfc body_fmt_append.
+  fast_sfc body_fmt_str3.
+  fast_sfc body_fmt_int.
   semax_func_cons body_fmt_double.
-  my_sfc body_picolInitParser.
-  my_sfc body_picolParseSep.
-  my_sfc body_picolParseEol.
-  my_sfc body_picolParseCommand.
-  my_sfc body_picolParseVar.
-  my_sfc body_picolParseBrace.
-  my_sfc body_picolParseString.
-  my_sfc body_picolParseComment.
-  my_sfc body_picolGetToken.
-  my_sfc body_picolInitInterp.
-  my_sfc body_picolSetResult.
-  my_sfc body_picolGetVar.
-  my_sfc body_picolSetVar.
-  my_sfc body_picolGetCommand.
-  my_sfc body_picolRegisterCommand.
-  my_sfc body_picolEval.
-  my_sfc body_picolExpr.
-  my_sfc body_picolExprExpansion.
-  my_sfc body_picolArityErr.
-  my_sfc body_picolCommandExpr.
-  my_sfc body_picolCommandSet.
-  my_sfc body_picolCommandPuts.
-  my_sfc body_picolCommandIf.
-  my_sfc body_picolCommandWhile.
-  my_sfc body_picolCommandRetCodes.
-  my_sfc body_picolDropCallFrame.
-  my_sfc body_picolFreeInterp.
-  my_sfc body_picolCallProcFail.
-  my_sfc body_picolCommandCallProc.
-  my_sfc body_picolCommandProc.
-  my_sfc body_picolCommandReturn.
-  my_sfc body_picolRegisterCoreCommands.
-  my_sfc body_picol_main.
-  my_sfc body_strlen.
-  my_sfc body___strchrnul.
-  my_sfc body_strchr.
-  my_sfc body_strcmp.
-  my_sfc body_memcpy.
-  my_sfc body_isupper.
-  my_sfc body___isupper_l.
-  my_sfc body_main.
+  fast_sfc body_picolInitParser.
+  fast_sfc body_picolParseSep.
+  fast_sfc body_picolParseEol.
+  fast_sfc body_picolParseCommand.
+  fast_sfc body_picolParseVar.
+  fast_sfc body_picolParseBrace.
+  fast_sfc body_picolParseString.
+  fast_sfc body_picolParseComment.
+  fast_sfc body_picolGetToken.
+  fast_sfc body_picolInitInterp.
+  fast_sfc body_picolSetResult.
+  fast_sfc body_picolGetVar.
+  fast_sfc body_picolSetVar.
+  fast_sfc body_picolGetCommand.
+  fast_sfc body_picolRegisterCommand.
+  fast_sfc body_picolEval.
+  fast_sfc body_picolExpr.
+  fast_sfc body_picolExprExpansion.
+  fast_sfc body_picolArityErr.
+  fast_sfc body_picolCommandExpr.
+  fast_sfc body_picolCommandSet.
+  fast_sfc body_picolCommandPuts.
+  fast_sfc body_picolCommandIf.
+  fast_sfc body_picolCommandWhile.
+  fast_sfc body_picolCommandRetCodes.
+  fast_sfc body_picolDropCallFrame.
+  fast_sfc body_picolFreeInterp.
+  fast_sfc body_picolCallProcFail.
+  fast_sfc body_picolCommandCallProc.
+  fast_sfc body_picolCommandProc.
+  fast_sfc body_picolCommandReturn.
+  fast_sfc body_picolRegisterCoreCommands.
+  fast_sfc body_picol_main.
+  fast_sfc body_strlen.
+  fast_sfc body___strchrnul.
+  fast_sfc body_strchr.
+  fast_sfc body_strcmp.
+  fast_sfc body_memcpy.
+  fast_sfc body_isupper.
+  fast_sfc body___isupper_l.
+  fast_sfc body_main.
 Qed.

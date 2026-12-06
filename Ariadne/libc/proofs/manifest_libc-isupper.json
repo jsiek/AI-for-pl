@@ -3,6 +3,7 @@
  "verdict": "PROVED",
  "recheck": "python3 Ariadne/ariadne/cli.py check libc-isupper Ariadne/libc/proofs",
  "inputs_sha256": {
+  "ariadne_tactics.v": "26589ccef914b8884350d400ccdefce9eda9f8d2baa25c6c47eadb47b705233c",
   "isupper.c": "3f4d1c4923195f84ca05dc11eeedccda61f2778471b31b7a498ebd71f28ffc80",
   "spec_isupper.v": "0bc132b1eb17f08030348b734e11f540407d8d461de7a0d3cc4e09fcbb665fa4",
   "verif_isupper.v": "d2ec6d77c99c79531e74ebe387afff23732caf15ee251c6c1bc40b26b8b43842"
@@ -12,10 +13,10 @@
  ],
  "target_sha256": "94cafe9ec450258db9903519ab4fb0fd3813dc049395c451a53f47df130adb76",
  "policy_sha256": {
-  "libc/targets.toml": "754932d0d1807f4207c55076f4c09e70c30b64c11ef39bc082b9d7aee7650d2d",
+  "libc/targets.toml": "5760eff5dc89ff993ec20377abb26f3788e17f12b957fce264717240f3228107",
   "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
-  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
-  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/check.py": "2bcf91d0c12727cbe413d4f0b11c7f1b061068ac0a598c4a26df6e40f87c25fa",
+  "ariadne/targets.py": "50d30e2373daf380ef5e150c5a51b717ccfd44f1accfba48c1f92af13c24c0ec",
   "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
   "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
  },

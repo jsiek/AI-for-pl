@@ -64,6 +64,11 @@ script into it).  The VST and Rocq sources are in the image under
 `/home/rocq/.opam/4.14.2/lib/coq/user-contrib/VST` and
 `/home/rocq/.opam/4.14.2/lib/rocq*/`; read them with the tool.
 `example/` is a small complete VST proof (`good.c`, `verif_good.v`).
+`ariadne_tactics.v` (given, imported with `Require Import
+{lib}.ariadne_tactics.`) has tactics earlier proofs needed: read it
+first.  For example `fast_sfc` steps through `prog_correct` where VST's
+`semax_func_cons` runs out of memory, and `fast_remove_localdef_temp`
+stops `forward` from hanging on temporaries with similar names.
 
 ## Rules
 
@@ -121,6 +126,21 @@ exit $rc
 """
 
 
+def other_runs(run):
+    """Every path under runs/ that is not the run, its tool, meter and
+    stderr, or a directory containing it: other targets' runs, this
+    target's other runs, and a split run's other groups."""
+    root = os.path.join(ARIADNE, "runs")
+    out, d = [], root
+    for part in os.path.relpath(run, root).split(os.sep):
+        for name in sorted(os.listdir(d)):
+            p = os.path.join(d, name)
+            if p != os.path.join(d, part) and not p.startswith(run):
+                out.append(p)
+        d = os.path.join(d, part)
+    return out
+
+
 def command(run, tool, usd, turns, prompt, frozen):
     allowed = [f"Bash({tool} *)", f"Read(/{run}/**)", f"Write(/{run}/**)",
                f"Edit(/{run}/**)"]
@@ -130,11 +150,7 @@ def command(run, tool, usd, turns, prompt, frozen):
         for d in ("Ariadne/bench", "Ariadne/libc", "Ariadne/vst",
                   "Ariadne/q10"):
             denied += [f"{t}(/{r}/{d}/**)" for t in ("Read", "Edit", "Write")]
-    parent = os.path.dirname(run)
-    for name in sorted(os.listdir(parent)) if os.path.isdir(parent) else []:
-        other = os.path.join(parent, name)
-        if other.startswith(run):     # the run, its tool, meter, stderr
-            continue
+    for other in other_runs(run):
         pat = f"/{other}/**" if os.path.isdir(other) else f"/{other}"
         denied += [f"{t}({pat})" for t in ("Read", "Edit", "Write")]
     denied += [f"{t}(/{run}/{f})" for f in frozen for t in ("Edit", "Write")]
@@ -160,7 +176,8 @@ def usage_usd(u):
 
 
 def run_session(cmd, run, n, env, meter, before, cap, seconds):
-    """One session.  Returns (the result event or None, the end reason)."""
+    """One session.  Returns (the result event or None, the end reason,
+    the meter's estimate of the session's cost)."""
     usage, current = {}, None
     out, end = None, "no JSON result"
     keep = open(os.path.join(run, "stream_%d.jsonl" % n), "w")
@@ -204,7 +221,15 @@ def run_session(cmd, run, n, env, meter, before, cap, seconds):
             keep.close()
     if out is None and p.returncode == -9:
         end = "timeout"
-    return out, end
+    return out, end, sum(map(usage_usd, usage.values()))
+
+
+def meter_reading(meter):
+    """The total of the meter file `[spent so far: about $X of $Y]`, or None."""
+    try:
+        return float(open(meter).read().split("$")[1].split()[0])
+    except (OSError, IndexError, ValueError):
+        return None
 
 
 def merge_usage(total, mu):
@@ -260,32 +285,66 @@ def task_text(t, tool, usd, note):
                          {k: v for k, v in t.items() if isinstance(v, str)})
     files = [f for f in targets.checked_files(t) if f.endswith(".v")]
     common = COMMON.replace("{usd:.2f}", "%.2f" % usd).replace(
-        "{compile}", compile_lines(t, tool, files)).replace("{tool}", tool)
+        "{compile}", compile_lines(t, tool, files)).replace(
+        "{tool}", tool).replace("{lib}", t["lib"])
     return body.replace("{tool}", tool) + (note or "") + common
 
 
-def run(name, usd=None, previous=None, note=None, turns=2000,
-        seconds=10 * 3600, ledger_path=budget.PATH, dry_run=False):
+def stage(name, usd=None, previous=None, note=None, run=None):
+    """Create the run directory (default runs/NAME/run-<time>), its tool
+    and TASK.md; no model call.  Returns the run's context for execute."""
     t = targets.load(name)
     usd = usd or t["cap_usd"]
-    run = os.path.join(ARIADNE, "runs", name.replace("/", "_"),
-                       time.strftime("run-%Y%m%d-%H%M%S"))
+    run = run or os.path.join(ARIADNE, "runs", name.replace("/", "_"),
+                              time.strftime("run-%Y%m%d-%H%M%S"))
     previous = previous and os.path.abspath(previous)
     tool, frozen = setup(t, run, previous)
     text = task_text(t, tool, usd, note)
     open(os.path.join(run, "TASK.md"), "w").write(text)
+    return {"name": name, "usd": usd, "run": run, "tool": tool,
+            "frozen": frozen, "text": text}
+
+
+def fence(ctx, turns=2000):
+    """The agent's command and environment, fenced to the run (built when
+    the run starts, so other runs staged by then are denied too); also
+    written to fence.json."""
+    run, tool = ctx["run"], ctx["tool"]
     prompt = "Read TASK.md in this directory and do the task it describes.\n\n"
-    cmd = command(run, tool, usd, turns, prompt + text, frozen)
+    cmd = command(run, tool, ctx["usd"], turns, prompt + ctx["text"],
+                  ctx["frozen"])
     env = dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(run),
                GIT_DIR=os.path.join(run, ".no-git"))
-    fence = {"target": name, "cwd": run, "tool": tool,
-             "tool_script": tool_script(run), "command": cmd,
-             "files": sorted(os.path.relpath(os.path.join(d, f), run)
-                             for d, _, fs in os.walk(run) for f in fs)}
-    json.dump(fence, open(os.path.join(run, "fence.json"), "w"), indent=1)
+    f = {"target": ctx["name"], "cwd": run, "tool": tool,
+         "tool_script": tool_script(run), "command": cmd,
+         "files": sorted(os.path.relpath(os.path.join(d, x), run)
+                         for d, _, fs in os.walk(run) for x in fs)}
+    json.dump(f, open(os.path.join(run, "fence.json"), "w"), indent=1)
+    return cmd, env, f
+
+
+def run(name, usd=None, previous=None, note=None, turns=2000,
+        seconds=10 * 3600, ledger_path=budget.PATH, dry_run=False):
+    ctx = stage(name, usd, previous, note)
     if dry_run:
-        return {"run": run, "fence": {k: v for k, v in fence.items()
-                                      if k != "command"}}
+        f = fence(ctx, turns)[2]
+        return {"run": ctx["run"], "fence": {k: v for k, v in f.items()
+                                             if k != "command"}}
+    return execute(ctx, turns, seconds, ledger_path)
+
+
+# one check at a time: parallel runs (split.py) share the machine
+CHECK_LOCK = threading.Lock()
+
+
+def execute(ctx, turns=2000, seconds=10 * 3600, ledger_path=budget.PATH,
+            done=None):
+    """Run the agent on a staged run, metered and charged to the ledger,
+    with restarts while the proof is open.  `done(check)`, if given,
+    also ends the run (a split group: its own lemmas proved)."""
+    name, usd, run, tool = ctx["name"], ctx["usd"], ctx["run"], ctx["tool"]
+    text, frozen = ctx["text"], ctx["frozen"]
+    cmd, env, _ = fence(ctx, turns)
     ledger = budget.Ledger(ledger_path)
     gate = ledger.reserve("prover", MODEL, usd)
     json.dump(gate, open(os.path.join(run, "budget_gate.json"), "w"), indent=1)
@@ -296,10 +355,11 @@ def run(name, usd=None, previous=None, note=None, turns=2000,
     try:
         while True:
             left_s = seconds - (time.time() - t0)
-            out, end = run_session(cmd, run, len(sessions) + 1, env, meter,
-                                   spent, usd, left_s)
+            out, end, est = run_session(cmd, run, len(sessions) + 1, env,
+                                        meter, spent, usd, left_s)
             cost = out and out.get("total_cost_usd")
-            sessions.append({"end": end, "usd": cost,
+            sessions.append({"end": end, "usd": cost if out else est,
+                             "estimated": not out,
                              "meter": open(meter).read().strip()
                              if os.path.exists(meter) else None,
                              "num_turns": out and out.get("num_turns")})
@@ -307,9 +367,16 @@ def run(name, usd=None, previous=None, note=None, turns=2000,
                 merge_usage(mu, budget.by_model(out, MODEL))
                 spent += cost or 0
                 answer = out.get("result") or ""
-            s = checker.check(name, run)
+            else:
+                # killed or no JSON result: charge the meter's estimate,
+                # priced from the stream (the ledger never sees it otherwise)
+                merge_usage(mu, {MODEL: {"cost_usd": est}})
+                spent += est
+            with CHECK_LOCK:
+                s = checker.check(name, run)
             left = usd - spent
-            if (s["verdict"] == "PROVED" or end != "success" or out is None
+            if (s["verdict"] == "PROVED" or (done and done(s))
+                    or end != "success" or out is None
                     or left < MIN_LEFT_USD or len(sessions) > MAX_PRODS
                     or seconds - (time.time() - t0) < 600):
                 break
@@ -318,8 +385,16 @@ def run(name, usd=None, previous=None, note=None, turns=2000,
                           PROD.format(spent=spent, usd=usd,
                                       check="check_%s.json" % name) + text, frozen)
     except BaseException:
-        if not sessions:
+        # interrupted: charge what the meter last read (sessions that
+        # finished, plus the one cut off), or release if nothing ran
+        total = meter_reading(meter)
+        if total is None and not sessions:
             ledger.release(gate["id"])
+        else:
+            if total and total > spent:
+                merge_usage(mu, {MODEL: {"cost_usd": total - spent}})
+            ledger.charge("prover", mu, est_usd=usd, model=MODEL,
+                          reservation=gate["id"])
         raise
     c = ledger.charge("prover", mu, est_usd=usd, model=MODEL,
                       reservation=gate["id"])

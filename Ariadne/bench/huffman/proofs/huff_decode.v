@@ -5,34 +5,12 @@ Require Import VST.floyd.proofauto.
 Require Import VST.floyd.library.
 Require Import Huffman.huffman_full Huffman.spec_huffman Huffman.huff_defs Huffman.huff_lemmas.
 Require Import VST.msl.iter_sepcon.
+Require Import Huffman.ariadne_tactics.
 #[export] Existing Instance NullExtension.Espec.
 Local Open Scope logic.
 
-(* VST's simplify_remove_localdef_temp decides identifier equality with
-   simpl, which takes exponential time on identifiers with a long common
-   prefix (dataBytes / dataBytesOut, bufin / bufinlen).  Decide it with
-   vm_compute instead. *)
-Lemma dec_rlt_false : forall a b (T : Type) (x y : T),
-  Pos.eqb a b = false -> (if rlt_ident_eq a b then x else y) = y.
-Proof.
-  intros. destruct (rlt_ident_eq a b); auto. subst. rewrite Pos.eqb_refl in H. discriminate.
-Qed.
-
-Lemma dec_rlt_true : forall a b (T : Type) (x y : T),
-  Pos.eqb a b = true -> (if rlt_ident_eq a b then x else y) = x.
-Proof.
-  intros. apply Pos.eqb_eq in H. destruct (rlt_ident_eq a b); auto. contradiction.
-Qed.
-
-Local Ltac simplify_remove_localdef_temp ::=
-  match goal with |- context [remove_localdef_temp ?i ?L] =>
-    let u := constr:(remove_localdef_temp i L) in
-    let u' := eval lazy delta [remove_localdef_temp] beta iota in u in
-    let u' := eval lazy zeta in u' in
-    change u with u'
-  end;
-  repeat first [ rewrite dec_rlt_false by (vm_compute; reflexivity)
-               | rewrite dec_rlt_true by (vm_compute; reflexivity) ].
+(* forward without the slow identifier comparison (ariadne_tactics.v) *)
+Local Ltac simplify_remove_localdef_temp ::= fast_remove_localdef_temp.
 
 (* a load of an unsigned char holding a known byte *)
 Ltac fwd_u := forward; try solve [entailer!;

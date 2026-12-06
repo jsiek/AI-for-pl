@@ -1,0 +1,26 @@
+{
+ "target": "huffman",
+ "verdict": "NOT PROVED",
+ "recheck": "python3 Ariadne/ariadne/cli.py check huffman Ariadne/bench/sglib_vst/clients",
+ "inputs_sha256": {},
+ "proof_files": [
+  "verif_huffman.v"
+ ],
+ "target_sha256": "67346f2e0dbcb4f27ba06df256b2bb296f05e5030b713003230421f18cc161bc",
+ "policy_sha256": {
+  "bench/huffman/targets.toml": "6ac7c1900e8bd6cecbf91b8b7261e8ffdf551d7ff6d5e52052642c4ae56bc4d0",
+  "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
+  "ariadne/check.py": "2bcf91d0c12727cbe413d4f0b11c7f1b061068ac0a598c4a26df6e40f87c25fa",
+  "ariadne/targets.py": "50d30e2373daf380ef5e150c5a51b717ccfd44f1accfba48c1f92af13c24c0ec",
+  "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
+  "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
+ },
+ "trusted": [],
+ "axioms_beyond_vst": null,
+ "tools": {
+  "coqc": "The Rocq Prover, version 9.0.1",
+  "clightgen": "The CompCert CompCert AST generator, version 3.17",
+  "coqchk": "The Rocq Proof Checker, version 9.0.1",
+  "image": "ariadne-vst:dev sha256:5f1898b5f3f95e4fc067a0c1a6d3bb8286580b1ecbaec1f14ebd10596be82d3d"
+ }
+}

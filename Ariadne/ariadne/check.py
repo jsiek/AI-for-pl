@@ -167,7 +167,7 @@ def check(name, proof_dir, coqchk=True):
     files = proof_list(t, d)
     s["proof_files"] = files
     bad = [f for f in files if not re.fullmatch(r"\w+\.v", f)
-           or f in t["files"] or not os.path.exists(os.path.join(d, f))]
+           or f in targets.files(t) or not os.path.exists(os.path.join(d, f))]
     if bad or not files or files[-1] != t["proof"]:
         s["violations"].append("proof files: bad or missing %s, or the last "
                                "is not %s" % (bad, t["proof"]))
@@ -317,7 +317,7 @@ def finish(d, s, t, files):
               indent=1)
     work = os.path.join(d, "check_" + t["name"])
     inputs = {f: sha(os.path.join(work, f)) for f in sorted(os.listdir(work))
-              if f in t["files"] or f in files}
+              if f in targets.files(t) or f in files}
     m = {"target": t["name"], "verdict": s["verdict"],
          "recheck": "python3 Ariadne/ariadne/cli.py check %s %s" % (
              t["name"], os.path.relpath(d, os.path.dirname(ARIADNE))),

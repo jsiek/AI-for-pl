@@ -4,18 +4,8 @@ Require Import Huffman.huffman_full Huffman.spec_huffman Huffman.huff_defs.
 Require Export Huffman.huff_globs.
 Require Import VST.msl.iter_sepcon.
 #[export] Existing Instance NullExtension.Espec.
+Require Export Huffman.ariadne_tactics.
 Local Open Scope logic.
-
-Ltac ext_ret_tac :=
-  intros; repeat (rewrite exp_unfold; let p := fresh "p" in Intros p);
-  rewrite <- insert_local; rewrite lower_andp;
-  apply derives_extract_prop; let HH := fresh "HH" in intro HH;
-  destruct HH as [HH1 HH2]; unfold_lift in HH1; unfold_lift in HH2;
-  match goal with r : option val |- _ => destruct r end; try contradiction;
-  unfold eval_id in HH1; simpl in HH1; subst.
-
-Ltac ext_side :=
-  solve [ext_ret_tac; simpl force_val; apply prop_right; simpl; auto].
 
 Lemma Vptrofs_long : forall z, Vptrofs (Ptrofs.repr z) = Vlong (Int64.repr z).
 Proof.

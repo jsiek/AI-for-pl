@@ -702,3 +702,56 @@ for a right upcast alone (`⊑⟨⟩` was narrowed to one cast).  So every
 (B) statement about precision-related programs reduces to the
 composite plus reflexivity lemmas; the composite is not weaker in what
 it can state, only in what the development proves about environments.
+
+## 11. Graduality reflexivity
+
+Proved in `proof/Compose/Refl.agda` (checked through
+`proof/Compose/ParametricGraduality.agda`'s import).
+
+**Example.**  `K = Λ Λ ƛ x. ƛ y. x` at `∀X. ∀Y. X ⇒ Y ⇒ X`, and the
+compiled `(λh:∀X. X⇒X. h) (ΛX. λx:X. x)`: each is more precise than
+itself, `K ⊑ K` at `∀⊑∀ (∀⊑∀ (⇒⊑⇒ X⊑Y (⇒⊑⇒ X⊑Y X⊑Y)))` with every
+variable paired with itself, and hence related to itself by the
+graduality relation at every direction, stage, world and closing.
+
+**Statements** (`proof/Compose/Refl.agda`):
+
+* `diag` (line 39), `reflᵖ` (line 47): every variable paired with
+  itself; `reflᵖ A : diag Δ ⊢ A ⊑ A`.
+* `Plain` (line 70): no conversion, no `blame`, only eager casts: the
+  terms that cast precision has rules for.  `compileᴱ-plain` (line 81):
+  every compiled source program is `Plain`.
+* `refl⊑` (line 102): a `Plain` term typed in `⟨ Δ , liftsᵗ Δ , Γ ⟩` at
+  A is in `diag Δ ∣ reflCtx Γ ⊢ M ⊑ M ⦂ A ⊑ A ∶ reflᵖ A`.
+* `refl⊨` (line 121): hence `diag Δ ∣ reflCtx Γ ⊨ M ⊑ M ⦂ A ⊑ A ∶ reflᵖ A`
+  (graduality's fundamental theorem).
+
+No right-only upcast lemma was needed: reflexivity uses the two-sided
+cast rule with the same cast on both sides.
+
+**Where reflexivity stops (stop).**  Cast precision has no rule for a
+conversion, for `blame`, or for a cast that is not eager.  Example:
+
+```text
+(ƛ z. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)       typed at ℕ ⇒ ℕ in the store α := ℕ
+```
+
+which a type application leaves behind (`β-Λ`).  No derivation
+`M ⊑ M` exists for it, so `refl⊨` does not apply; and it is typed in a
+runtime store, outside the source-shaped contexts of both fundamental
+theorems.  Semantically it is related to itself; proving that needs the
+two fundamental theorems for runtime terms, which neither development
+has.
+
+**The factorization is not finished.**  Copying the left environment
+to the middle (`σM := σL`, environment types equal on both sides) needs
+graduality's `𝒢` between `σL` and its copy, i.e. `𝒱ᵀ` of each value
+with itself *at the given world*.  `refl⊨` gives `ℰ`; for two values,
+`proof/LR/`'s `ℰ` arrives at a world rebuilt from the (empty) runs, with
+tags fixed only by the extension condition, so `𝒱` at the original
+world needs an inversion lemma (the rebuilt world equals the given one
+up to identity embeddings, then `𝒱-resp`/monotonicity), which
+`proof/LR/` does not have (its adequacy reads values at the arrival
+world, `proof.LR.Guarantee.RelAt`).  The other factorization
+(`σM := σN`, middle = right) is `forward₁`/`backward₁` of Section 9,
+already proved for syntactic right environments.

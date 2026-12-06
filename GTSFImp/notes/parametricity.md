@@ -9,7 +9,9 @@ reflexive casts, and reveals and conceals wrap them in identity
 conversions.  **Decision (Jeremy): (A′), the relation reads a type
 variable up to identity casts and identity conversions (Section 2);
 the language and PR #238 are unchanged.**  Phase 2 (the `--prop`
-pilot, Section 7) succeeded; Phase 3 is in progress (Section 8).
+pilot, Section 7) succeeded; Phase 3 is done (Section 8): the
+fundamental theorem and the free theorem for `∀X. X ⇒ X` are proved
+(`Parametricity.agda`).
 Section 3 states the theorems, Section 4 gives the relation, Section 5
 the paper check of the cast cases.
 
@@ -188,8 +190,36 @@ is `V` wrapped in zero or more inert identity wrappers at `A`
 The proof instantiates the ∀ clause at `T = T′ = A` with
 `R = {(V, V)}`; its conclusion is `R≈(W, W′)`, a `Prop`, so the public
 statement squashes "`W` is `V` up to identity wrappers" into `Prop`.
-At base types the conclusion `W ≡ V` follows in `Set`, since a squashed
-proof of a decidable statement can be unsquashed.
+At an atomic `A` the conclusion is the `Prop` equality `W ≐ V`.
+
+**As proved** (`Parametricity.agda`; `X ⇒ X` is `＇ zero ⇒ ＇ zero`):
+
+```agda
+parametricity : (res : Resizing) {M : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ M ⦂ A
+  → (k : ℕ) → PR.ℰ res k ∅ʷ (PR.∅ᴵ res) A M M
+
+free-id : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m} {W : Term m}
+  {F V : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero) → Value F
+  → Value V
+  → (F ⦂∀ (＇ zero ⇒ ＇ zero) [ A ]) · V —↠[ χs ] W → Value W
+  → ∥ PR.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) V) W ∥
+
+free-id-atom : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F V : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero) → Value F
+  → Atom A → Value V
+  → (F ⦂∀ (＇ zero ⇒ ＇ zero) [ A ]) · V —↠[ χs ] W → Value W
+  → W ≐ wkTm (0≼ m) V
+```
+
+The open form is `proof.Param.Fundamental.fundamental :
+⟨ Δ , liftsᵗ Δ , Γ ⟩ ⊢ M ⦂ A → Sem Γ M A`, where `Sem` closes the term
+with name pairs paired in the world (`Paired`) and related values
+(`𝒢`).  `V` need not be typed: `R = {(V, V)}` relates it to itself at
+any `A`.  A closed `A` has no type variable, so the atomic case is a
+base type or `★`.
 
 ## 4. The relation
 
@@ -408,7 +438,7 @@ Planned, as worked out while proving the done part:
 
 ## 7. `--prop` findings
 
-The pilot (`proof/Param/Pilot.agda`) defines nothing of its own about
+The pilot (now `proof/Param/FreeId.agda`) defined nothing of its own about
 the relation: it uses `ParamRelation` as is, assumes only the bind
 lemma at an application (a module parameter), and derives the free
 theorem for `∀X. X ⇒ X`:
@@ -481,7 +511,7 @@ lemmas rather than by taste:
 | `proof/Param/Expr.agda` | values and blame in `ℰ`; prepending left and right steps | done |
 | `proof/Param/PlugInv.agda`, `proof/Param/Bind.agda` | step inversion under a frame; the bind lemma | done |
 | `proof/Param/Compat.agda` | `Sem`, `𝒢`; compatibility for variables, constants, blame, `λ`, application, primitives | done |
-| `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma | done |
+| `proof/Param/FreeId.agda` | the `∀X. X ⇒ X` free theorem from typing (`free-id`, `free-id-atom`): adequacy, `bind-app`, `val𝒱` (a closed value related as an expression is related as a value) | done |
 | `proof/Param/Pairs.agda` | stored relations (`restrictS`), the pair relation recording representation types (`PairRel`, Kripke), uniqueness of a pair's relation and of a name's partner, reading and making sealed pairs | done |
 | `proof/Param/BindSide.agda` | one-sided bind lemmas: a frame on the left only (`ℰ-bindL`), on the right only (`ℰ-bindR`); the continuation may change the interpretation | done |
 | `proof/Param/RevealSyntax.agda` | generated conversions at a type without the variable are seal-free identities (`replaceTy-∉`, `sf↑`, `sf↓`); freshness under renaming; weakened interpretations; `SetupL` (the shape of a left reveal at position i) and the reveal's target type (`SetupL-subst`) | done |
@@ -503,7 +533,10 @@ lemmas rather than by taste:
 | `proof/Param/CastGen.agda` | the `gen` case: `β-gen` on both sides, the new names paired with `PairRel T T′ R`, the body cast with variable 0 the name pair (`Tag`), then `rev2ℰ`; the closed cast is a `gen` (`var-src-occ`) | done |
 | `proof/Param/CastInst.agda` | the `inst` case: `β-inst` on both sides, the new names paired with `PairRel ★ ★ (RA ρ ★)`, the value's `∀` clause at the pair, `rev2ℰ`, `ℰ-comp`, then the lemma at `c [ ★/0 ]ᶜ` (`Cl.castR`, `Reads-agree`) | done |
 | `proof/Param/CastLemma.agda` | the induction on `castSize`; `id`, `bot-intro`, `bot-elim`; `cast-lemma` at every cast | done |
-| — | `compat-⟨⟩`; the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/CompatCast.agda` | `compat-⟨⟩`: the closing is the renaming to the name pairs (`subst-ren`), whose `Reads` hold because the names are paired (`readsᴺ`) | done |
+| `proof/Param/Fundamental.agda` | `fundamental : ⟨ Δ , liftsᵗ Δ , Γ ⟩ ⊢ M ⦂ A → Sem Γ M A`, by induction on typing; `closed` | done |
+| `Parametricity.agda`, `ParametricityExamples.agda` | the public statements (`parametricity`, `free-id`, `free-id-atom`) and the free theorem on evaluated runs (`f [ℕ] 3` returns `3`; `f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩`) | done |
+| — | a corollary for `compileᴱ` output: needs a cast-calculus typing lemma for `compileᴱ` (`⟨ 0 , store-empty , [] ⟩ ⊢ compileᴱ M⊢ ⦂ A`), which the development does not have yet | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -646,7 +679,7 @@ at stage 0 (as `topS` does for `SealedL`); done.
      `V = $ true ⟨ ℕ ! ⟩` the old `𝒱⟦★⟧(V, V)` held, but
      `V ⟨ ？ ℕ ⟩ —→ $ true` on both sides and
      `($ true, $ true) ∉ 𝒱⟦ℕ⟧`, so the `？` case was false.
-   - (needed for `compat-⟨⟩`, not yet made) `Sem` must assume that the
+   - (made, for `compat-⟨⟩`) `Sem` assumes that the
      name pairs `(ηL X, ηR X)` of the term's type variables are paired
      in the world.  Example: `y ⟨ ？ X ⟩` with `y : ★` at
      `γ y = W ⟨ β ! ⟩`, `γ′ y = W′ ⟨ α′ ! ⟩`, `(β, α′)` paired,

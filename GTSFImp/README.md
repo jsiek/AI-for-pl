@@ -54,6 +54,7 @@ evaluator.  `Rationale.md` explains the design decisions.
 | File | Theorem |
 |---|---|
 | `GradualGuarantee.agda` | `dynamic-gradual-guarantee` (below) |
+| `Parametricity.agda` | `parametricity`: a closed well-typed cast-calculus term is related to itself by the parametricity relation (`ParamRelation.agda`); `free-id` and `free-id-atom`: the free theorem for `∀X. X ⇒ X` (below).  Each takes `Resizing` (`Resizing.agda`) as a hypothesis |
 | `TypeSafety.agda` | `progress`: a closed well-typed term is a value, takes a step, or is `blame`; `preservation` and `multi-preservation`: steps preserve typing in the changed store |
 | `Determinism.agda` | `det`: a term's step and its store change are unique; `det-↠-value`: two runs to values agree; `↠-value-blame`: no term both returns a value and blames |
 | `ImprecisionProperties.agda` | `imprecise-star`: every closed type is `⊑ ★`; `⊑-unique`: imprecision derivations are unique |
@@ -75,6 +76,15 @@ programs at types `A ⊑ B`, compiled by `compileᴱ`.
 For example, `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`: the left returns `3` and
 the right returns `3` injected into `★`.
 
+**Parametricity** (`notes/parametricity.md`).  Let `f` be a closed
+value of type `∀X. X ⇒ X` in the cast calculus.  If `f [A] V` returns
+`W`, then `W` is `V` wrapped in zero or more inert identity wrappers at
+`A` (reflexive casts and conversions without seals), and `W` is `V`
+itself when `A` is a base type or `★`.  For example, with
+`f = (ΛX. λx. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩` (what `compileᴱ` produces for
+`(λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)`): `f [ℕ] 3` returns `3`, and
+`f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩` with `c = id ℕ ↦ id ℕ`.
+
 ## Layout
 
 ### Directories
@@ -83,7 +93,7 @@ the right returns `3` injected into `★`.
 |---|---|
 | `.` (top level) | Language definitions, public theorem statements, examples |
 | `proof/` | Proofs of the public theorems; checked by Agda, not needed for auditing |
-| `notes/` | Design notes for the dynamic gradual guarantee |
+| `notes/` | Design notes for the dynamic gradual guarantee and for parametricity |
 | `experimental/` | Self-contained experiments with alternative presentations; not part of the development (see its `README.md`) |
 | `alt/` | An alternative term syntax; not part of the development |
 
@@ -111,9 +121,12 @@ Language definitions:
 | `TypeRenaming.agda` | Type-renaming operations that `EagerCast` computes with |
 | `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for |
 | `Eval.agda` | Fuel-bounded evaluator |
+| `Resizing.agda` | The resizing hypothesis and the `Prop` connectives of the parametricity relation |
+| `ParamWorld.agda` | Worlds of the parametricity relation: stratified relations and pairs of names |
+| `ParamRelation.agda` | The parametricity relation `𝒱`, `ℰ`, identity wrappers (`IdStep`, `IdWrap`) and their closure (`Close`) |
 
-Theorem statements: `GradualGuarantee.agda`, `TypeSafety.agda`,
-`Determinism.agda`, `ImprecisionProperties.agda`,
+Theorem statements: `GradualGuarantee.agda`, `Parametricity.agda`,
+`TypeSafety.agda`, `Determinism.agda`, `ImprecisionProperties.agda`,
 `ImprecisionComposition.agda`, `ImprecisionConsistency.agda`,
 `ConsistencyProperties.agda` (see the table above).
 
@@ -126,6 +139,7 @@ Examples:
 | `ConsistencyExamples.agda` | Consistency derivations for a polymorphic type |
 | `SourceConsistencyExamples.agda` | Dynamic code inside polymorphic source programs: typing, compilation, success and blame |
 | `GradualGuaranteeExamples.agda` | The guarantee applied to concrete program pairs, including one where the more precise program blames |
+| `ParametricityExamples.agda` | The free theorem for `∀X. X ⇒ X` at `ℕ` (exact) and at `ℕ ⇒ ℕ` (up to identity wrappers), on evaluated runs |
 
 Other files: `All.agda` imports every top-level module; `Rationale.md`
 explains the design decisions; `Makefile` runs the checks.

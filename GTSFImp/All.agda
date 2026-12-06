@@ -22,6 +22,7 @@ import ImprecisionProperties
 import ImprecisionComposition
 import ImprecisionConsistency
 import ConsistencyProperties
+import CompileTyping
 
 ------------------------------------------------------------------------
 -- The dynamic gradual guarantee (notes/logrel-dgg.md)
@@ -35,6 +36,7 @@ import GradualGuarantee
 ------------------------------------------------------------------------
 
 import Parametricity
+import FreeTheorems
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

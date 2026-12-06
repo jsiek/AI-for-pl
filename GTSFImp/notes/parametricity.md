@@ -11,7 +11,9 @@ variable up to identity casts and identity conversions (Section 2);
 the language and PR #238 are unchanged.**  Phase 2 (the `--prop`
 pilot, Section 7) succeeded; Phase 3 is done (Section 8): the
 fundamental theorem and the free theorem for `∀X. X ⇒ X` are proved
-(`Parametricity.agda`).
+(`Parametricity.agda`), as are classic free theorems for five more
+types (`FreeTheorems.agda`, Section 10) and the typing lemma for
+`compileᴱ` (`CompileTyping.agda`).
 Section 3 states the theorems, Section 4 gives the relation, Section 5
 the paper check of the cast cases.
 
@@ -201,14 +203,14 @@ parametricity : (res : Resizing) {M : Term 0} {A : Ty 0}
 
 free-id : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m} {W : Term m}
   {F V : Term 0} {A : Ty 0}
-  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero) → Value F
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero)
   → Value V
   → (F ⦂∀ (＇ zero ⇒ ＇ zero) [ A ]) · V —↠[ χs ] W → Value W
   → ∥ PR.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) V) W ∥
 
 free-id-atom : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
   {W : Term m} {F V : Term 0} {A : Ty 0}
-  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero) → Value F
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero)
   → Atom A → Value V
   → (F ⦂∀ (＇ zero ⇒ ＇ zero) [ A ]) · V —↠[ χs ] W → Value W
   → W ≐ wkTm (0≼ m) V
@@ -219,7 +221,26 @@ The open form is `proof.Param.Fundamental.fundamental :
 with name pairs paired in the world (`Paired`) and related values
 (`𝒢`).  `V` need not be typed: `R = {(V, V)}` relates it to itself at
 any `A`.  A closed `A` has no type variable, so the atomic case is a
-base type or `★`.
+base type or `★`.  `F` need not be a value: the type application is
+handled by the bind lemma (`proof/Param/FreeKit.agda`, `instℰ`).
+
+**For compiled source programs** (`Parametricity.agda`, with the typing
+lemma `CompileTyping.compileᴱ-⊢`):
+
+```agda
+parametricity-compileᴱ : (res : Resizing) {M : GTerm 0} {A : Ty 0}
+  → (M⊢ : 0 ∣ [] ⊢ M ⦂ A)
+  → (k : ℕ)
+  → PR.ℰ res k ∅ʷ (PR.∅ᴵ res) A (compileᴱ M⊢) (compileᴱ M⊢)
+
+free-id-compileᴱ : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F : GTerm 0} {V : Term 0} {A : Ty 0}
+  → (F⊢ : 0 ∣ [] ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero))
+  → Value V
+  → (compileᴱ F⊢ ⦂∀ (＇ zero ⇒ ＇ zero) [ A ]) · V —↠[ χs ] W
+  → Value W
+  → ∥ PR.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) V) W ∥
+```
 
 ## 4. The relation
 
@@ -438,7 +459,9 @@ Planned, as worked out while proving the done part:
 
 ## 7. `--prop` findings
 
-The pilot (now `proof/Param/FreeId.agda`) defined nothing of its own about
+The pilot (`proof/Param/FreeId.agda`, since folded into
+`proof/Param/FreeKit.agda` and `proof/Param/FreeTheorems.agda`) defined
+nothing of its own about
 the relation: it uses `ParamRelation` as is, assumes only the bind
 lemma at an application (a module parameter), and derives the free
 theorem for `∀X. X ⇒ X`:
@@ -511,7 +534,9 @@ lemmas rather than by taste:
 | `proof/Param/Expr.agda` | values and blame in `ℰ`; prepending left and right steps | done |
 | `proof/Param/PlugInv.agda`, `proof/Param/Bind.agda` | step inversion under a frame; the bind lemma | done |
 | `proof/Param/Compat.agda` | `Sem`, `𝒢`; compatibility for variables, constants, blame, `λ`, application, primitives | done |
-| `proof/Param/FreeId.agda` | the `∀X. X ⇒ X` free theorem from typing (`free-id`, `free-id-atom`): adequacy, `bind-app`, `val𝒱` (a closed value related as an expression is related as a value) | done |
+| `proof/Param/FreeKit.agda` | tools for free theorems: relations between closed terms (`LiftR`, `var-lift`), the identity function at `A ⇒ A` (`idRel`), type application at any entry (`instℰ`, by `Cont-tyApp`), adequacy recording the right run (`adequate`), reading results back (`readVar`, `readBase`, `readEmpty`), `bind-app` | done |
+| `proof/Param/FreeTheorems.agda` | `∀X. X ⇒ X` (`ident`, behind `free-id`), and the free theorems of Section 10 | done |
+| `proof/CompileTyping.agda`, `CompileTyping.agda` | `compileᴱ` preserves typing, for every type store | done |
 | `proof/Param/Pairs.agda` | stored relations (`restrictS`), the pair relation recording representation types (`PairRel`, Kripke), uniqueness of a pair's relation and of a name's partner, reading and making sealed pairs | done |
 | `proof/Param/BindSide.agda` | one-sided bind lemmas: a frame on the left only (`ℰ-bindL`), on the right only (`ℰ-bindR`); the continuation may change the interpretation | done |
 | `proof/Param/RevealSyntax.agda` | generated conversions at a type without the variable are seal-free identities (`replaceTy-∉`, `sf↑`, `sf↓`); freshness under renaming; weakened interpretations; `SetupL` (the shape of a left reveal at position i) and the reveal's target type (`SetupL-subst`) | done |
@@ -535,8 +560,7 @@ lemmas rather than by taste:
 | `proof/Param/CastLemma.agda` | the induction on `castSize`; `id`, `bot-intro`, `bot-elim`; `cast-lemma` at every cast | done |
 | `proof/Param/CompatCast.agda` | `compat-⟨⟩`: the closing is the renaming to the name pairs (`subst-ren`), whose `Reads` hold because the names are paired (`readsᴺ`) | done |
 | `proof/Param/Fundamental.agda` | `fundamental : ⟨ Δ , liftsᵗ Δ , Γ ⟩ ⊢ M ⦂ A → Sem Γ M A`, by induction on typing; `closed` | done |
-| `Parametricity.agda`, `ParametricityExamples.agda` | the public statements (`parametricity`, `free-id`, `free-id-atom`) and the free theorem on evaluated runs (`f [ℕ] 3` returns `3`; `f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩`) | done |
-| — | a corollary for `compileᴱ` output: needs a cast-calculus typing lemma for `compileᴱ` (`⟨ 0 , store-empty , [] ⟩ ⊢ compileᴱ M⊢ ⦂ A`), which the development does not have yet | to do |
+| `Parametricity.agda`, `FreeTheorems.agda`, `ParametricityExamples.agda` | the public statements (`parametricity`, `parametricity-compileᴱ`, `free-id`, `free-id-atom`, `free-id-compileᴱ`; Section 10) and every free theorem on an evaluated run (`f [ℕ] 3` returns `3`; `f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩`, and so does the compiled source program) | done |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -755,3 +779,54 @@ Options:
   graduality proof).
 
 Jeremy chose (A′) (Section 2).
+
+## 10. Classic free theorems
+
+`FreeTheorems.agda` (proofs in `proof/Param/FreeTheorems.agda`).  Each
+theorem instantiates the fundamental theorem's `∀` clause with a
+relation chosen as on paper, applies the arguments by the bind lemma,
+and follows the left run (adequacy).  "Returns" means: if the run
+reaches a value.  Results are exact at base types and `★`, up to
+identity wrappers elsewhere.  The examples are in
+`ParametricityExamples.agda`, each evaluated by `Eval.eval`.
+
+| `f : ∀X. …` | relation | if `f […] …` returns `W` | example |
+|---|---|---|---|
+| `X ⇒ X ⇒ X` | `{(a, a), (b, b)}` | `W` is `a` or `b` (`free-choice`) | `sel [ℕ] 1 2` returns `1` |
+| `X ⇒ X ⇒ X` | any `P` between closed terms | `f [A′] a′ b′` returns `W′`, `W`, `W′` related by `P` (`free-choice-rel`) | with `P = {(1, true), (2, false)}`: `sel [𝔹] true false` returns `true` |
+| `∀Y. X ⇒ Y ⇒ X` | `{(a, a)}`, and everything at `Y` | `W` is `a` (`free-k`) | `k2 [ℕ ⇒ ℕ] [𝔹] g true` returns `g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)` |
+| `X ⇒ ι` | `{(a, a′)}` between `A`, `A′` | `W` is a constant `κ`, and `f [A′] a′` returns `κ` (`free-const`) | `konst [ℕ] 3` returns `true`; so `konst [ℕ ⇒ ℕ] g` returns `true` |
+| `X` | `∅` | impossible (`free-empty`) | `(ΛX. 0 ⟨ ℕ ! ⟩) ⟨ bot-intro ⟩ [ℕ]` blames |
+| `(X ⇒ X) ⇒ X ⇒ X` | `{(z, z)}`; `λx. x` preserves it | `W` is `z` (`free-iter-id`) | `twice [ℕ] (λx. x) 3` returns `3` |
+
+The relational forms (`…-rel`) relate a program at `A` with any
+relation to the same program at `A′`, and give the right run's value;
+`free-choice-rel` with a graph is the naturality form.
+
+Two lemmas carry all six: `instℰ` (type application at an arbitrary
+entry, for any term related at `∀ C`: the bind lemma at `tyApp`, the
+value's `∀` clause, and type renaming to keep the outer
+interpretation) and `adequate` (the left run to a value gives a right
+run to a value related at stage 1).  Because of `instℰ`, no theorem
+needs `f` to be a value, so each applies to compiled source programs
+(`compileᴱ` output is typed by `CompileTyping.compileᴱ-⊢`).
+
+**What does not hold, or is not stated.**
+
+- *Exactness at non-atomic types.*  `k2 [ℕ ⇒ ℕ] [𝔹] g true` returns
+  `g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)`, not `g` (Section 9).
+- *"f returns".*  Blame and divergence are allowed, so none of the
+  theorems says that a run returns.  Example:
+  `Λ (ƛ (ƛ blame)) : ∀X. X ⇒ X ⇒ X` blames at every instance, and is
+  well typed (`⊢blame`).  The ∀X. X theorem is the honest form of
+  "∀X. X is empty": its instances blame or diverge, as
+  `(ΛX. 0 ⟨ ℕ ! ⟩) ⟨ bot-intro ⟩ [ℕ]` does.
+- *Iteration with an arbitrary step function.*  The Church-numeral
+  theorem "`f [A] s z` returns `sⁿ z`" needs `s` related to itself at
+  `X ⇒ X` under the chosen relation.  That hypothesis is about the
+  internal relation: `s` must accept arguments in the closure (wrapped
+  in identity wrappers) and in every larger store.  Stating it in terms
+  of runs needs a converse of adequacy (run behaviour implies `ℰ`),
+  which the development does not have; only the identity step
+  (`idRel`) is proved related, hence `free-iter-id`.
+

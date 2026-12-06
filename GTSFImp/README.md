@@ -38,6 +38,7 @@ type variables, and `blame`.
 **Compilation** (`Compile.agda`, `Elaborate.agda`): `compileᴱ`
 translates a typed source program into the cast calculus, inserting a
 cast in normal form wherever consistency was used.
+`CompileTyping.agda` proves that it preserves typing.
 
 **Reduction** (`Reduction.agda`, `TyStore.agda`): call-by-value
 reduction `M —→[ χ ] N` over a type store.  A type application
@@ -54,7 +55,9 @@ evaluator.  `Rationale.md` explains the design decisions.
 | File | Theorem |
 |---|---|
 | `GradualGuarantee.agda` | `dynamic-gradual-guarantee` (below) |
-| `Parametricity.agda` | `parametricity`: a closed well-typed cast-calculus term is related to itself by the parametricity relation (`ParamRelation.agda`); `free-id` and `free-id-atom`: the free theorem for `∀X. X ⇒ X` (below).  Each takes `Resizing` (`Resizing.agda`) as a hypothesis |
+| `Parametricity.agda` | `parametricity`: a closed well-typed cast-calculus term is related to itself by the parametricity relation (`ParamRelation.agda`); `parametricity-compileᴱ`: so is every closed well-typed source program compiled by `compileᴱ`; `free-id` and `free-id-atom`: the free theorem for `∀X. X ⇒ X` (below); `free-id-compileᴱ`: the same for a compiled source program.  Each takes `Resizing` (`Resizing.agda`) as a hypothesis |
+| `FreeTheorems.agda` | Classic free theorems (below) for `∀X. X ⇒ X ⇒ X` (`free-choice`, relationally `free-choice-rel`), `∀X. ∀Y. X ⇒ Y ⇒ X` (`free-k`), `∀X. X ⇒ ι` (`free-const`), `∀X. X` (`free-empty`) and `∀X. (X ⇒ X) ⇒ X ⇒ X` (`free-iter-id`); each takes `Resizing` |
+| `CompileTyping.agda` | `compileᴱ-⊢`: `compileᴱ` preserves typing, `Δ ∣ Γ ⊢ M ⦂ A` gives `⟨ Δ , Σ , Γ ⟩ ⊢ compileᴱ M⊢ ⦂ A` for every type store `Σ`; `compileᴱ-⊢-closed`: the closed case in the empty store |
 | `TypeSafety.agda` | `progress`: a closed well-typed term is a value, takes a step, or is `blame`; `preservation` and `multi-preservation`: steps preserve typing in the changed store |
 | `Determinism.agda` | `det`: a term's step and its store change are unique; `det-↠-value`: two runs to values agree; `↠-value-blame`: no term both returns a value and blames |
 | `ImprecisionProperties.agda` | `imprecise-star`: every closed type is `⊑ ★`; `⊑-unique`: imprecision derivations are unique |
@@ -83,7 +86,24 @@ value of type `∀X. X ⇒ X` in the cast calculus.  If `f [A] V` returns
 itself when `A` is a base type or `★`.  For example, with
 `f = (ΛX. λx. x) ⟨ ∀ᶜ (id X ↦ id X) ⟩` (what `compileᴱ` produces for
 `(λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)`): `f [ℕ] 3` returns `3`, and
-`f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩` with `c = id ℕ ↦ id ℕ`.
+`f [ℕ ⇒ ℕ] g` returns `g ⟨ c ⟩ ⟨ c ⟩` with `c = id ℕ ↦ id ℕ`.  `f` need not be a
+value, so the theorem applies to compiled source programs directly
+(`free-id-compileᴱ`).
+
+**Free theorems** (`FreeTheorems.agda`), in the style of Wadler's
+"Theorems for free!".  Each is derived from `parametricity` with the
+relation chosen as on paper.  "Returns" means: if the run reaches a
+value; blame and divergence are allowed outcomes.  Each result is
+exact at base types and `★`, and up to identity wrappers elsewhere.
+
+| Type of `f` | Relation | Theorem | Example (`ParametricityExamples.agda`) |
+|---|---|---|---|
+| `∀X. X ⇒ X ⇒ X` | `{(a, a), (b, b)}` | `f [A] a b` returns `a` or `b` | `sel [ℕ] 1 2` returns `1` |
+| `∀X. X ⇒ X ⇒ X` | any `P` with `P a a′`, `P b b′` | if `f [A] a b` returns `W`, then `f [A′] a′ b′` returns some `W′` with `P W W′` | `sel [ℕ] 1 2` returns `1`, so `sel [𝔹] true false` returns `true` (`P = {(1, true), (2, false)}`) |
+| `∀X. ∀Y. X ⇒ Y ⇒ X` | `{(a, a)}` at `X`, everything at `Y` | `f [A] [B] a b` returns `a` | `k2 [ℕ ⇒ ℕ] [𝔹] g true` returns `g` in two identity conversions |
+| `∀X. X ⇒ ι` | `{(a, a′)}` between `A` and `A′` | `f [A] a` and `f [A′] a′` return the same constant | `konst [ℕ] 3` returns `true`, so `konst [ℕ ⇒ ℕ] g` returns `true` |
+| `∀X. X` | the empty relation | `f [A]` never returns a value | `(ΛX. 0 ⟨ ℕ ! ⟩) ⟨ bot-intro ⟩ [ℕ]` blames |
+| `∀X. (X ⇒ X) ⇒ X ⇒ X` | `{(z, z)}`, the identity preserves it | `f [A] (λx. x) z` returns `z` | `twice [ℕ] (λx. x) 3` returns `3` |
 
 ## Layout
 
@@ -126,7 +146,7 @@ Language definitions:
 | `ParamRelation.agda` | The parametricity relation `𝒱`, `ℰ`, identity wrappers (`IdStep`, `IdWrap`) and their closure (`Close`) |
 
 Theorem statements: `GradualGuarantee.agda`, `Parametricity.agda`,
-`TypeSafety.agda`, `Determinism.agda`, `ImprecisionProperties.agda`,
+`FreeTheorems.agda`, `CompileTyping.agda`, `TypeSafety.agda`, `Determinism.agda`, `ImprecisionProperties.agda`,
 `ImprecisionComposition.agda`, `ImprecisionConsistency.agda`,
 `ConsistencyProperties.agda` (see the table above).
 
@@ -139,7 +159,7 @@ Examples:
 | `ConsistencyExamples.agda` | Consistency derivations for a polymorphic type |
 | `SourceConsistencyExamples.agda` | Dynamic code inside polymorphic source programs: typing, compilation, success and blame |
 | `GradualGuaranteeExamples.agda` | The guarantee applied to concrete program pairs, including one where the more precise program blames |
-| `ParametricityExamples.agda` | The free theorem for `∀X. X ⇒ X` at `ℕ` (exact) and at `ℕ ⇒ ℕ` (up to identity wrappers), on evaluated runs |
+| `ParametricityExamples.agda` | The free theorems on evaluated runs: `∀X. X ⇒ X` at `ℕ` (exact) and at `ℕ ⇒ ℕ` (up to identity wrappers), also for a compiled source program; one example per theorem of `FreeTheorems.agda` (table above) |
 
 Other files: `All.agda` imports every top-level module; `Rationale.md`
 explains the design decisions; `Makefile` runs the checks.

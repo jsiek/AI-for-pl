@@ -56,7 +56,7 @@ import proof.Compose.FactorDyn
 import proof.Param.RuntimeExamples
 -- graduality over runtime stores (notes/merged-relation.md, Section 16.2),
 -- likewise
-import proof.LR.ConvRT
+import proof.LR.RuntimeExamples
 
 open Resizing.Resizing res
 

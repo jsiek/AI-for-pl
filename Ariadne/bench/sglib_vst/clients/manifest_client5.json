@@ -5,6 +5,7 @@
  "inputs_sha256": {
   "CLIENT_SURVEY.md": "2be3a28ee22febe319a0f9c0fb86a3a8b3d9decb592e0189130ea9b927e291d4",
   "SPEC.md": "16e0bb54c1665f52888bb0ba88f3809e6e07832b7d870880c9cbc9990f1e6d10",
+  "ariadne_tactics.v": "26589ccef914b8884350d400ccdefce9eda9f8d2baa25c6c47eadb47b705233c",
   "client5.c": "e45d1615c2407c3caccc5b178072d436861e1d8e089642ec05bd67c00cef48f3",
   "lib_client5.v": "b023b53b316b8b7c322da110e0df9fc878efafab7a104c99d8aed9b6411a4035",
   "spec_client5.v": "c5f182626492c10522e6db6a2fba4d1e40b44d0dcc35c7405c428337ea6111aa",
@@ -17,8 +18,8 @@
  "policy_sha256": {
   "bench/sglib_vst/clients/targets.toml": "1ff9fb8d72e86635db52ca7c1b2e332ae9de15d566fbfb3619ae130537658fea",
   "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
-  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
-  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/check.py": "2bcf91d0c12727cbe413d4f0b11c7f1b061068ac0a598c4a26df6e40f87c25fa",
+  "ariadne/targets.py": "50d30e2373daf380ef5e150c5a51b717ccfd44f1accfba48c1f92af13c24c0ec",
   "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
   "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63"
  },

@@ -274,6 +274,15 @@ and the sglib proofs, with no model calls.
 - The meter's gap is explained: the output tokens arrive only in each
   response's `message_delta`. The new meter reads them there.
 
+**Status (2026-12-06), after huffman.**
+- The policy file is `POLICY.md` (§6 step 4).
+- §6 step 5 is `cli.py split` (`ariadne/split.py`): one metered run
+  per group of functions, in parallel, then a merge and the check.
+- Every session is now charged, including one cut off before its
+  result (before: $0 if an earlier session had ended).
+- The tactics huffman's and picol's proofs needed are shared in
+  `vst/ariadne_tactics.v`, a frozen file of every run directory.
+
 ## 6. Next steps
 
 ### Tool and process, in order

@@ -150,13 +150,21 @@ def file_text(spec):
     return spec.get("prefix", "") + text
 
 
+TACTICS = {"ariadne_tactics.v": {"copy": "vst/ariadne_tactics.v"}}
+
+
+def files(t):
+    """The target's frozen files: the shared tactics, then its own."""
+    return dict(TACTICS, **t.get("files", {}))
+
+
 def frozen_files(t):
     """{name: text} of the target's frozen files."""
-    return {name: file_text(spec) for name, spec in t.get("files", {}).items()}
+    return {name: file_text(spec) for name, spec in files(t).items()}
 
 
 def checked_files(t):
-    return [n for n, s in t.get("files", {}).items() if s.get("check", True)]
+    return [n for n, s in files(t).items() if s.get("check", True)]
 
 
 def modules(t, files):

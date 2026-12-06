@@ -9,8 +9,12 @@ python3 Ariadne/ariadne/cli.py list                        # the 20 targets
 python3 Ariadne/ariadne/cli.py ready FILE.c                # VST readiness, free
 python3 Ariadne/ariadne/cli.py check picol Ariadne/bench/picol/proofs
 python3 Ariadne/ariadne/cli.py run picol --usd 50 [--from RUN] [--note F]
+python3 Ariadne/ariadne/cli.py split huffman PLAN --from DIR [--dry-run]
 python3 Ariadne/ariadne/check_all.py                       # every kept proof
 ```
+
+Every model call that proves goes through `run` or `split`, which
+meter it and charge `runs/budget.json` (`../POLICY.md`, "Metering").
 
 ## Targets (`targets.py`)
 
@@ -76,6 +80,49 @@ meter missed them and read 19% low).  If the agent stops with the
 proof open and money left, the run starts it again (at most 3 times).
 The stream, without per-token deltas, is kept as `stream_N.jsonl`.
 
+The ledger is charged every session: its `total_cost_usd` when it ends
+with a result, otherwise (cut off by the time limit, a crash, or an
+interrupt of the runner) the meter's estimate from the stream.  Before
+2026-12-06 a session cut off after an earlier one had ended was charged
+$0.  The fence denies every other path under `runs/`: other targets'
+runs, this target's other runs, and a split run's other groups.
+
+## A split run (`split.py`)
+
+One run per group of functions, in parallel, from the same starting
+proof; a group stops when its own `body_` lemmas are `Qed`.  The plan,
+for example:
+
+```toml
+usd = 15.0                       # per group
+[[group]]
+name = "codes"
+file = "huff_codes.v"            # the one proof file the group writes
+functions = ["reverse_bits", "new_code", "build_symbol_encoder"]
+[[group]]
+name = "decode"
+file = "huff_decode.v"
+functions = ["memread", "read_code_table", "huffman_decode_file"]
+```
+
+`runs/NAME/split-<time>/start/` is the starting proof with every
+group's file already in `proof_files.txt` and imported by the proof
+file, so each group's edits to shared files are only its stub removals
+and its own specs; `merged/` is the three-way merge of the groups'
+files against `start/`, then the check.  `summary.json` gives each
+group's cost and lemmas, the merge conflicts, the total cost and the
+verdict.  The rules each group gets are in `split.py` (`NOTE`) and
+`../POLICY.md`.
+
+## Shared tactics (`../vst/ariadne_tactics.v`)
+
+A frozen file in every run directory (`targets.files`), imported with
+`Require Import LIB.ariadne_tactics.` (LIB the target's `lib`, e.g.
+`Huffman`): `fast_sfc` (`prog_correct` without
+VST's out-of-memory step), `fast_remove_localdef_temp` (`forward`
+without the exponential identifier comparison), `ext_ret_tac` and
+`ext_side` (the side goals of external functions in `prog_correct`).
+
 ## VST readiness (`vst_ready.py`)
 
 From clightgen's output, before any paid run: reachable `goto`,
@@ -94,5 +141,6 @@ reading.
 ```
 python3 test_vst_ready.py     # clightgen in the image; a minute
 python3 test_check.py         # 7 cases, Coq in the image
+python3 test_split.py         # merge, staging, the meter (fake claude)
 python3 lint/test_post_lint.py
 ```

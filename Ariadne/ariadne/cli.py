@@ -8,9 +8,12 @@ pre-pass, for every target (`targets.toml` files; `list` shows them).
     python3 Ariadne/ariadne/cli.py check NAME PROOF_DIR [--no-coqchk]
     python3 Ariadne/ariadne/cli.py run NAME [--usd N] [--from RUN_DIR]
                                        [--note FILE] [--dry-run]
+    python3 Ariadne/ariadne/cli.py split NAME PLAN --from DIR [--dry-run]
 
 `check` writes PROOF_DIR/check_NAME.json and manifest_NAME.json; `run`
-creates runs/NAME/run-<time>/ (paid: owner-approved budgets only).
+creates runs/NAME/run-<time>/, `split` runs/NAME/split-<time>/ with one
+run per group of PLAN in parallel (split.py); both are metered and
+charged to runs/budget.json (paid: owner-approved budgets only).
 """
 import argparse
 import json
@@ -21,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
 import session  # noqa: E402
+import split  # noqa: E402
 import targets  # noqa: E402
 import vst_ready  # noqa: E402
 
@@ -46,6 +50,11 @@ def main(argv):
     p.add_argument("--turns", type=int, default=2000)
     p.add_argument("--seconds", type=int, default=10 * 3600)
     p.add_argument("--dry-run", action="store_true")
+    q = sub.add_parser("split")
+    q.add_argument("name")
+    q.add_argument("plan")
+    q.add_argument("--from", dest="previous", metavar="DIR", required=True)
+    q.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "list":
         for n, t in sorted(targets.all_targets().items()):
@@ -68,6 +77,9 @@ def main(argv):
                          indent=1))
         print("verdict:", s["verdict"], s["violations"])
         return 0 if s["verdict"] == "PROVED" else 1
+    elif a.cmd == "split":
+        s = split.run(a.name, a.plan, a.previous, dry_run=a.dry_run)
+        print(json.dumps(s, indent=1))
     else:
         note = a.note and open(a.note).read()
         s = session.run(a.name, a.usd, a.previous, note, a.turns, a.seconds,

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Re-check every kept proof with the merged checker (no model calls):
 the libc units (libc/proofs/), sglib's library and 13 clients
-(bench/sglib_vst/, bench/sglib_vst/clients/) and picol
-(bench/picol/proofs/), four at a time.  Prints one line per target and
-exits 1 unless all are PROVED.
+(bench/sglib_vst/, bench/sglib_vst/clients/), picol
+(bench/picol/proofs/) and huffman (bench/huffman/proofs/), four at a
+time.  Prints one line per target and exits 1 unless all are PROVED.
 
     python3 Ariadne/ariadne/check_all.py [NAME ...]
 """
@@ -16,7 +16,8 @@ sys.path.insert(0, HERE)
 import check  # noqa: E402
 import targets  # noqa: E402
 
-KEPT = {"picol": "bench/picol/proofs", "dllist": "bench/sglib_vst"}
+KEPT = {"picol": "bench/picol/proofs", "huffman": "bench/huffman/proofs",
+        "dllist": "bench/sglib_vst"}
 
 
 def proof_dir(name):

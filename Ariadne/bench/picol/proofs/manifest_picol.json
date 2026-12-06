@@ -3,6 +3,7 @@
  "verdict": "PROVED",
  "recheck": "python3 Ariadne/ariadne/cli.py check picol Ariadne/bench/picol/proofs",
  "inputs_sha256": {
+  "ariadne_tactics.v": "26589ccef914b8884350d400ccdefce9eda9f8d2baa25c6c47eadb47b705233c",
   "picol.c": "2a6f8d90b9e81074f1463d45df0523d8ba3de4fc65a438a9c3a437dd5bf60c4d",
   "picol_defs.v": "7ec4e2d39bfd4dddc505abef15a43be00893bce85710665714fb149bc47e0d2c",
   "picol_full.c": "af2bfeaafe86d490edb7a3034f4836a6304c6bf21a5b727e06d6aab7a0b00105",
@@ -27,7 +28,7 @@
   "verif_parse.v": "8582d05b8fced5eb1354f41350cf8b55a9906006e204fd9d4ca90b80065cb123",
   "verif_parse2.v": "fe26996b26ca1d37a769f00eeb79142dadc02b74977945983412ac0224d8b317",
   "verif_parse3.v": "61480b78f653b575273a198106946a9e31c134aca84f5c259f02368076c0a72e",
-  "verif_picol.v": "fce57418b0f91b66d77406073dbcef32df3c82b3c24fe25043d33c2885ff851e",
+  "verif_picol.v": "4762d980fa629336cfb176e61a66e3092c1d4b6c840b6d5f2244d2e356955e6e",
   "verif_pmain.v": "640e854d587a1ebc6f28196f8c64f33a7a96357baaa191cfc788af299e631451",
   "verif_proc.v": "9eed7e1fc5939f0b6e4b2d245bbdf9647bafeac681481f1b9d9fb59eb4524bdc",
   "verif_pstring.v": "ea29be19e77b5937330426207b22cda184bdf37efa7f69928f937c26c1756a91",
@@ -70,8 +71,8 @@
  "policy_sha256": {
   "bench/picol/targets.toml": "501f02fd57570e30d8197cc2ffcf53e6c266298b3d65f876c07ce2fd49b2a60d",
   "vst/smoke/coqchk_axioms.txt": "0238653531ad5e705c56d8b16d54a92910bc880b2747235c8f965ad3ebfa8c81",
-  "ariadne/check.py": "670738c8df4246592fd9f3c3499c724cf61fa9f83bca2a31440d143f63341b85",
-  "ariadne/targets.py": "1ded1b33bd225a0c3368b86ddc41168715cdd43ae87e530c0fc413d20eee3c4e",
+  "ariadne/check.py": "2bcf91d0c12727cbe413d4f0b11c7f1b061068ac0a598c4a26df6e40f87c25fa",
+  "ariadne/targets.py": "50d30e2373daf380ef5e150c5a51b717ccfd44f1accfba48c1f92af13c24c0ec",
   "ariadne/lint/post_lint.py": "f5a91de24d709bf5f566060d53bc9eb521f01489eedfdaafb99689d893dc3be5",
   "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63",
   "bench/picol/proofs/proof_files.txt": "234b9e7693b2822e5f79957a5c2834d5b9d4c007faa0ee9675ea3c9c836a31b7"

@@ -33,7 +33,7 @@ open import ParamWorld
 open import ParamRelation res
 open import proof.Param.Wk
 open import proof.Param.Mono res
-open import proof.Param.Pairs res using (lvl-inj)
+open import proof.Param.Pairs res using (lvl-inj; topS; topS-wk; topS-ty)
 
 open Resizing.Resizing res
 
@@ -106,7 +106,7 @@ record KitL : Set₂ where
       → Sp (suc k) w α T EI EO → var k w EI V V′
       → ∃ₚ[ U ∈ Term m ] (V ≐ U ↓ seal α T ∧ top k ⌊ w ⌋ EO U V′)
     sp-seal : ∀ {k m n} {w : World (suc k) m n} {α T EI EO W W′}
-      → Sp (suc k) w α T EI EO → top k ⌊ w ⌋ EO W W′
+      → Sp (suc k) w α T EI EO → var k w EO W W′ → top k ⌊ w ⌋ EO W W′
       → var k w EI (W ↓ seal α T) W′
 
 open KitL public
@@ -128,17 +128,11 @@ module _ (K : KitL) where
     → VarRel k w EI (W ↓ seal α T) W′
   sealV zero sp h = tt
   sealV (suc k) sp (h₀ , h) =
-    sealV k (sp-down K sp) h₀ , sp-seal K sp (VarRel-top k h₀)
+    sealV k (sp-down K sp) h₀ , sp-seal K sp h (VarRel-top k h₀)
 
 ------------------------------------------------------------------------
 -- A name of the left side alone
 ------------------------------------------------------------------------
-
--- the payload relation one stage down (nothing at stage 0)
-topS : SemRel → (k : ℕ) → World k m n → Ty m → Ty n → Term m → Term n
-  → Prop
-topS R zero w T S′ U V′ = ⊤ₚ
-topS R (suc k) w T S′ U V′ = Close T S′ (R (suc k) w T S′) U V′
 
 -- sealed at the left name of level ℓ, at the type T₀ weakened
 SealedL : ℕ → Ty m₀ → SemRel → SemRel
@@ -150,18 +144,6 @@ SealedL {m₀} ℓ T₀ R (suc k) {m} {n} w A S′ V V′ =
 
 ≡→≐ : ∀ {ℓ} {A : Set ℓ} {x y : A} → x ≡ y → x ≐ y
 ≡→≐ refl = refl
-
-topS-wk : ∀ {R : SemRel} → Kripke R → ∀ k {w : World k m n}
-  {w′ : World k m′ n′} (e : w′ ⊒ w) {T S′ U V′}
-  → topS R k w T S′ U V′
-  → topS R k w′ (wkTy (leL e) T) (wkTy (leR e) S′) (wkTm (leL e) U)
-      (wkTm (leR e) V′)
-topS-wk κ zero e h = tt
-topS-wk κ (suc k) e h = Close-wk e κ h
-
-topS-ty : ∀ {R : SemRel} k {w : World k m n} {T T₁ S′ U V′}
-  → T ≡ T₁ → topS R k w T S′ U V′ → topS R k w T₁ S′ U V′
-topS-ty k refl h = h
 
 SealedL-kripke : ∀ ℓ (T₀ : Ty m₀) {R : SemRel} → Kripke R
   → Kripke (SealedL ℓ T₀ R)
@@ -259,7 +241,7 @@ kitSL = record
     | U , (eq , t) = U , (eq , top-topS k t)
 
   sealS : ∀ {k m n} {w : World (suc k) m n} {α T EI EO W W′}
-    → SpSL (suc k) w α T EI EO → top k ⌊ w ⌋ EO W W′
+    → SpSL (suc k) w α T EI EO → var k w EO W W′ → top k ⌊ w ⌋ EO W W′
     → var k w EI (W ↓ seal α T) W′
-  sealS {k = k} {α = α} {W = W} (spsl T₀ p R κR S′ refl refl refl) t =
+  sealS {k = k} {α = α} {W = W} (spsl T₀ p R κR S′ refl refl refl) h t =
     base (α , (p , (W , (refl , (refl , (refl , topS-top k t))))))

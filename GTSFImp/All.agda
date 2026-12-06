@@ -48,6 +48,7 @@ import proof.Param.RevealSyntax
 import proof.Param.RevealKit
 import proof.Param.Reveal
 import proof.Param.RevealR
+import proof.Param.RevealPair
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

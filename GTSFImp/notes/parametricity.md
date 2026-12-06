@@ -481,7 +481,8 @@ lemmas rather than by taste:
 | `proof/Param/RevealKit.agda` | `KitL`, the interface at the revealed position; `VarRel` (the relation at a variable, all stages); `unsealV`, `sealV`; `SealedL` and its kit `kitSL` (a name of the left side alone) | done |
 | `proof/Param/Reveal.agda` | the one-sided left reveal and conceal lemmas `revL`, `concL`, `revLℰ`, `concLℰ`, at any position, for any kit | done |
 | `proof/Param/RevealR.agda` | the one-sided right lemmas `revR`, `concR`, `revRℰ`, `concRℰ`; `SetupR`, `KitR`, `SealedR` and its kit `kitSR` | done |
-| — | the pair kit and `PairRel` at stage 0, `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/RevealPair.agda` | the two-sided reveal and conceal of a name pair at position 0 (`rev2ℰ`, `conc2ℰ`): `revLℰ` with the pair kit `kitP` (to `MidE`: payload on the left, sealed on the right), then `revRℰ` with `kitSR`; `PairRel` puts nothing on the payload at stage 0 (`topS`, in `Pairs`) | done |
+| — | `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -523,7 +524,7 @@ seal are at the *same* stage (`var k w EI V V′ ⟹ V′ = U′ ↓ seal α′ 
 ∧ var k w EO V U′`).  At `∀` the right allocates β′ (`ℰ-antiR` along
 `allocR`), the value's `∀` clause is used at `(T₂, ＇β′, SealedR …)`.
 
-**Then `Λ`** = `revL` with a pair kit (ρI reads `nameE α α′`, the middle
+**`Λ`** (the reveal is done: `rev2ℰ`) = `revL` with a pair kit (ρI reads `nameE α α′`, the middle
 reads `sem T (＇α′) Rmid` with `Rmid(U, V′) = V′ = U′ ↓ seal α′ T′ ∧
 R≈(U, U′)`), followed by `revR` (middle to `sem T T′ R`).  The pair kit's
 seal direction at stage 1 needs `PairRel` to put nothing on the payload

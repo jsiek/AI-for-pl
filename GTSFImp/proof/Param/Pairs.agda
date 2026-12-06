@@ -10,6 +10,7 @@ module proof.Param.Pairs (res : Resizing) where
 --     to the stages below a world's (`restrictS`).  A pair created at
 --     representation types `T₀`, `T₀′` with relation `R` stores
 --     `PairRel T₀ T₀′ R`: the seals' types are those types, weakened,
+--     and from stage 1 on (`topS`)
 --     and the payloads are related by `R` up to identity wrappers.
 --   * A world's pairs are a partial bijection, so a name pair has one
 --     relation (`pair-unique`) and a name has one partner
@@ -49,10 +50,29 @@ restrictS : (S : SemRel) → Kripke S → (k : ℕ) → Rel k
 restrictS S κ zero = tt₁
 restrictS S κ (suc k) = restrictS S κ k , (S k ,ₘ κ k)
 
+-- a payload relation as stored: nothing at stage 0, where it is never
+-- read (unsealing is a step), so sealing at stage 1 needs nothing
+topS : SemRel → (k : ℕ) → World k m n → Ty m → Ty n → Term m → Term n
+  → Prop
+topS R zero w T S′ U V′ = ⊤ₚ
+topS R (suc k) w T S′ U V′ = Close T S′ (R (suc k) w T S′) U V′
+
+topS-wk : ∀ {R : SemRel} → Kripke R → ∀ k {m′ n′} {w : World k m n}
+  {w′ : World k m′ n′} (e : w′ ⊒ w) {T S′ U V′}
+  → topS R k w T S′ U V′
+  → topS R k w′ (wkTy (leL e) T) (wkTy (leR e) S′) (wkTm (leL e) U)
+      (wkTm (leR e) V′)
+topS-wk κ zero e h = tt
+topS-wk κ (suc k) e h = Close-wk e κ h
+
+topS-ty : ∀ {R : SemRel} k {w : World k m n} {T T₁ S′ U V′}
+  → T ≡ T₁ → topS R k w T S′ U V′ → topS R k w T₁ S′ U V′
+topS-ty k refl h = h
+
 PairRel : Ty m₀ → Ty n₀ → SemRel → SemRel
 PairRel {m₀} {n₀} T₀ T₀′ R k {m} {n} w T T′ U U′ =
   ∃ₚ[ p ∈ m₀ ≼ m ] ∃ₚ[ q ∈ n₀ ≼ n ]
-    (T ≐ wkTy p T₀ ∧ T′ ≐ wkTy q T₀′ ∧ Close T T′ (R k w T T′) U U′)
+    (T ≐ wkTy p T₀ ∧ T′ ≐ wkTy q T₀′ ∧ topS R k w T T′ U U′)
 
 ≡-≐′ : ∀ {ℓ} {A : Set ℓ} {x y : A} → x ≡ y → x ≐ y
 ≡-≐′ refl = refl
@@ -62,7 +82,7 @@ PairRel-kripke : (T₀ : Ty m₀) (T₀′ : Ty n₀) {R : SemRel} → Kripke R
 PairRel-kripke T₀ T₀′ κR k e (p , (q , (refl , (refl , c)))) =
   ≼-trans p (leL e) , (≼-trans q (leR e) ,
     (≡-≐′ (wkTy-trans p (leL e) T₀) ,
-      (≡-≐′ (wkTy-trans q (leR e) T₀′) , Close-wk e κR c)))
+      (≡-≐′ (wkTy-trans q (leR e) T₀′) , topS-wk κR k e c)))
 
 ------------------------------------------------------------------------
 -- Pairs in a world

@@ -493,7 +493,10 @@ lemmas rather than by taste:
 | `proof/Param/CompatTyAbs.agda` | ``compat-Λ : Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (`∀ B)`` | done |
 | `proof/Param/Closure.agda` | the closure lemma, left: `wrapLℰ : WrapF (σL ρ A) F → Value V → Value V′ → 𝒱 k w ρ A V V′ → ℰ k w ρ A (plug F V) V′`, for any identity wrapper frame F (a reflexive cast, a seal-free `↑` or `↓`, inert or not); `wrapL𝒱` for inert ones; `Refl-[]` (`Refl c → Refl (c [ C ]ᶜ)`) | done |
 | `proof/Param/ClosureR.agda` | the closure lemma, right: `wrapRℰ`, `wrapR𝒱` | done |
-| — | compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/Comp.agda` | compositionality: `RA ρ A` (𝒱⟦A⟧ρ as a semantic relation, recording types and values), `EA ρ A` its entry, `ℰ-comp : ℰ k w (ρ ,ᴵ EA ρ A) B M M′ → ℰ k w ρ (B [ A ]ᵗ) M M′`; generally `𝒱-subst`/`ℰ-subst` for a sound substitution (`SubstOK`) | done |
+| `proof/Param/CompatTyApp.agda` | ``compat-• : Sem Γ L (`∀ C) → Sem Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)`` | done |
+| `proof/Param/CompatConv.agda` | conversions in source-shaped terms are seal-free (`sealFree↑`, `sealFree↓` over `liftsᵗ Δ`); `compat-↑`, `compat-↓` by the closure lemma on both sides | done |
+| — | the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -569,9 +572,35 @@ at stage 0 (as `topS` does for `SealedL`); done.
    Refl (c [ C ]ᶜ)`; at `` `∀↑ `` it is `revLℰ kitSL` (left) or
    `revRℰ kitSR` (right) at position 0 after the value's `∀` clause at
    `(＇β, T₂′, SealedL …)`.
-4. Compositionality, type application, conversions in source-shaped
-   terms, the cast lemma, the fundamental theorem, `Parametricity.agda`,
-   examples (Sections 3, 5, 6).
+4. (done, `Comp`, `CompatTyApp`, `CompatConv`) Compositionality, type
+   application, conversions in source-shaped terms.  Type application
+   uses the value's `∀` clause in its own world at the types of A with
+   `RA ρ A`; `Close` adds nothing to `RA` (`fromClose`, by the closure
+   lemma), which is where decision A′ is used.
+5. *The cast lemma* (Section 5), next.  Planned statement, for a cast
+   `c : μ ⊢ A ∼ B` of the program, closed by the interpretation:
+
+   ```text
+   cast-lemma : NamesOK μ ρ     -- every variable whose mode is not X∼X
+                                -- is read by ρ as a name pair nameE α α′
+     → 𝒱 k w ρ A V V′ → Value V → Value V′
+     → ℰ k w ρ B (V ⟨ c closed by σL ρ ⟩) (V′ ⟨ c closed by σR ρ ⟩)
+   ```
+
+   by induction on the stage, then c (with `ground`/`expand` factoring
+   as in `proof/LR/CastLemma.agda`).  Cases: `id`, `↦` (bind lemma),
+   `X !`/`？X` at a name pair (the world's pair; partial bijection for
+   `？X`), `inst c` (both allocate `α := ★`; pair with `RA ∅ ★`; the
+   value's `∀` clause at the name pair; `rev2ℰ`; the lemma on
+   `c [★/0]ᶜ`), `gen c` (both allocate at `T`, `T′`; pair with `R`;
+   `rev2ℰ`), `∀ᶜ c` (`β-∀` on both sides; the lemma on `c [ T ]ᶜ` with
+   the bound variable read semantically; its `id X` leaves are
+   reflexive at T, handled by `wrapLℰ`/`wrapRℰ`), `bot-intro` (both
+   blame), `bot-elim` (stuck, vacuous).  Then `compat-⟨⟩`.
+6. The fundamental theorem by induction on typing (all compatibility
+   lemmas other than casts are done: variables, constants, blame, `λ`,
+   application, primitives, `Λ`, type application, `↑`, `↓`), the
+   top-level `Parametricity.agda`, the `∀X. X ⇒ X` examples.
 
 ## 9. Second stop: identity conversions (decided: A′)
 

@@ -53,6 +53,9 @@ import proof.Param.Ren
 import proof.Param.CompatTyAbs
 import proof.Param.Closure
 import proof.Param.ClosureR
+import proof.Param.Comp
+import proof.Param.CompatTyApp
+import proof.Param.CompatConv
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

@@ -874,23 +874,52 @@ variable, which admits a counterexample to catch-up
 
 ## Cast-calculus term precision
 
-`Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`, rules `x⊑x`, `ƛ⊑ƛ`, `·⊑·`, `Λ⊑Λ`,
-`Λ⊑`, `•⊑•`, `•⊑`, `κ⊑κ`, `⊕⊑⊕`, and two cast rules:
+The judgment is `Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`: under the
+correspondence `Φ` and a context `γ` of entries `x : A ⊑ A′`, `M`
+is at least as precise as `M′`, at the types `A ⊑ B` with derivation
+`p : Φ ⊢ A ⊑ B`.  The rules `x⊑x`, `ƛ⊑ƛ`, `·⊑·`, `Λ⊑Λ`, `•⊑•`, `κ⊑κ`
+and `⊕⊑⊕` are congruences: both sides have the same form, and the
+types are related by the matching precision rule (`Λ⊑Λ` extends `Φ`
+with `X⊑Y`).  The other four rules are not congruences.
 
-    M ⊑ M′ ⦂ C ⊑ C′ ∶ p    Φ ⊢ A ⊑ A′
-    --------------------------------- (⟨⟩⊑⟨⟩)  c : C ∼ A, c′ : C′ ∼ A′,
-    M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′               both eager
+A `Λ` on the left alone, at `∀⊑` (the term-level counterpart of the
+type rule `∀⊑`):
 
-    M ⊑ M′ ⦂ A ⊑ ★ ∶ p    Φ ⊢ A ⊑ ★ ⇒ ★
-    ---------------------------------------------- (⊑⟨⟩)
-    M ⊑ M′ ⟨ ？(id ★ ↦ id ★) ⟩ ⦂ A ⊑ ★ ⇒ ★
+    Φ, X⊑★ ∣ γ ⊢ V ⊑ N′ ⦂ A ⊑ B ∶ p
+    ------------------------------------- (Λ⊑)   V a value,
+    Φ ∣ γ ⊢ ΛX. V ⊑ N′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p          A not a variable,
+                                                  X occurs in A
+
+A type application on the left alone, at a type `T ⊑ ★`:
+
+    Φ ∣ γ ⊢ M ⊑ M′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p    Φ ⊢ T ⊑ ★
+    ---------------------------------------------- (•⊑)
+    Φ ∣ γ ⊢ M ⦂∀X.A [T] ⊑ M′ ⦂ A[X:=T] ⊑ B ∶ r
+
+(for any `r : Φ ⊢ A[X:=T] ⊑ B`).  Casts on both sides, at any eager
+casts whose types are related:
+
+    Φ ∣ γ ⊢ M ⊑ M′ ⦂ C ⊑ C′ ∶ p    Φ ⊢ A ⊑ A′
+    ------------------------------------------ (⟨⟩⊑⟨⟩)   c : C ∼ A,
+    Φ ∣ γ ⊢ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′                c′ : C′ ∼ A′,
+                                                        both eager
+
+A cast on the right alone, only the one that elaboration inserts on an
+operator of type `★`:
+
+    Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ ★ ∶ p    Φ ⊢ A ⊑ ★ ⇒ ★
+    ------------------------------------------------- (⊑⟨⟩)
+    Φ ∣ γ ⊢ M ⊑ M′ ⟨ ？(id ★ ↦ id ★) ⟩ ⦂ A ⊑ ★ ⇒ ★
 
 The two-sided rule does not relate the casts to each other, only
 their types; the cast lemma has to cover every pair of eager casts at
 related types.
 
 * `_∣_⊢_⊑_⦂_⊑_∶_` [proof/LR/CastPrecision.agda:101](../proof/LR/CastPrecision.agda)
+* `Λ⊑` [proof/LR/CastPrecision.agda:128](../proof/LR/CastPrecision.agda)
+* `•⊑` [proof/LR/CastPrecision.agda:144](../proof/LR/CastPrecision.agda)
 * `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:164](../proof/LR/CastPrecision.agda)
+* `⊑⟨⟩` [proof/LR/CastPrecision.agda:176](../proof/LR/CastPrecision.agda)
 
 ## Worlds and descriptors
 

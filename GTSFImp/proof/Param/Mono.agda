@@ -297,8 +297,8 @@ mutual
   payload-wk k e (inj-view (‵ ι) g a U refl)
     (inj-view (＇ X′) g′ a′ U′ refl) ()
   payload-wk k e (inj-view (‵ ι) g a U refl)
-    (inj-view (‵ ι′) g′ a′ U′ refl) (eq , (κ , (refl , refl))) =
-    eq , (κ , (refl , refl))
+    (inj-view (‵ ι′) g′ a′ U′ refl) (eq , (κ , (refl , (refl , t)))) =
+    eq , (κ , (refl , (refl , t)))
   payload-wk k e (inj-view (‵ ι) g a U refl)
     (inj-view ★⇒★ g′ a′ U′ refl) ()
   payload-wk k e (inj-view (‵ ι) g a U refl)

@@ -266,7 +266,7 @@ mutual
     → ∀ {G : Ty m} {G′ : Ty n} → Ground G → Ground G′
     → Term m → Term n → Prop
   payload k w (‵ ι) (‵ ι′) W W′ =
-    ι ≐ ι′ ∧ ∃ₚ[ κ ∈ Const ] (W ≐ $ κ ∧ W′ ≐ $ κ)
+    ι ≐ ι′ ∧ ∃ₚ[ κ ∈ Const ] (W ≐ $ κ ∧ W′ ≐ $ κ ∧ constTy {0} κ ≐ ‵ ι)
   payload k w (‵ ι) ★⇒★ W W′ = ⊥ₚ
   payload k w (‵ ι) ∀★ W W′ = ⊥ₚ
   payload k w (‵ ι) (＇ α′) W W′ = ⊥ₚ

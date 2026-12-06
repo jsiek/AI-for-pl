@@ -257,7 +257,7 @@ definition) together with:
 | type | related values at stage `suc k` |
 |---|---|
 | `ι` | `$ κ`, `$ κ` with `κ : ι` |
-| `★` | `W ⟨ G ! ⟩`, `W′ ⟨ G′ ! ⟩`: equal base grounds and equal constants; or both `★ ⇒ ★`, or both `∀ ★`, payloads in `𝒱 k ⌊w⌋`; or names `α`, `α′` paired in `w`, payloads sealed at `α`, `α′` and related by the pair's relation at `⌊w⌋` |
+| `★` | `W ⟨ G ! ⟩`, `W′ ⟨ G′ ! ⟩`: equal base grounds and equal constants of that base type; or both `★ ⇒ ★`, or both `∀ ★`, payloads in `𝒱 k ⌊w⌋`; or names `α`, `α′` paired in `w`, payloads sealed at `α`, `α′` and related by the pair's relation at `⌊w⌋` |
 | `X`, `name α α′` | `U ↓ seal α T`, `U′ ↓ seal α′ T′`, `(α, α′)` paired in `w`, payloads related by the pair's relation at `⌊w⌋`, `T`, `T′` |
 | `X`, `sem T T′ R` | `R≈ (suc k) w T T′ V V′` |
 | `A ⇒ B` | for every `w′ ⊒ w` and arguments in `𝒱 (suc k) w′ A`, the applications are in `ℰ (suc k) w′ B` |
@@ -496,7 +496,11 @@ lemmas rather than by taste:
 | `proof/Param/Comp.agda` | compositionality: `RA ρ A` (𝒱⟦A⟧ρ as a semantic relation, recording types and values), `EA ρ A` its entry, `ℰ-comp : ℰ k w (ρ ,ᴵ EA ρ A) B M M′ → ℰ k w ρ (B [ A ]ᵗ) M M′`; generally `𝒱-subst`/`ℰ-subst` for a sound substitution (`SubstOK`) | done |
 | `proof/Param/CompatTyApp.agda` | ``compat-• : Sem Γ L (`∀ C) → Sem Γ (L ⦂∀ C [ A ]) (C [ A ]ᵗ)`` | done |
 | `proof/Param/CompatConv.agda` | conversions in source-shaped terms are seal-free (`sealFree↑`, `sealFree↓` over `liftsᵗ Δ`); `compat-↑`, `compat-↓` by the closure lemma on both sides | done |
-| — | the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/CastVar.agda` | the cast lemma's statement `CastLemma c` (casts read through closings `sL`, `sR`), its hypotheses `Reads` (reflexive casts at `id X`; every variable of mode other than `X∼X` a name pair paired in the world, `Tag`), `Reads` one stage down, flipped and in a future world; `castCont`; base cases `idBoth`, `nameTo𝒱`, `nameFromℰ` | done |
+| `proof/Param/CastFun.agda` | the `↦` case | done |
+| `proof/Param/CastTag.agda`, `proof/Param/CastInj.agda` | the `!` and `？` cases: names, and the grounds `ι`, `★ ⇒ ★`, `∀ ★` (identity, or `ground`/`expand` on both sides) | done |
+| `proof/Param/CastLemma.agda` | the induction on `castSize`; `id`, `bot-intro`, `bot-elim` proved; `∀ᶜ`, `gen`, `inst` are the parameters of module `Induction` | done, three cases open |
+| — | the cases `∀ᶜ`, `gen`, `inst`; `compat-⟨⟩`; the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -597,6 +601,57 @@ at stage 0 (as `topS` does for `SealedL`); done.
    the bound variable read semantically; its `id X` leaves are
    reflexive at T, handled by `wrapLℰ`/`wrapRℰ`), `bot-intro` (both
    blame), `bot-elim` (stuck, vacuous).  Then `compat-⟨⟩`.
+   **Status (as proved).**  The statement is over the cast's own
+   context Δ, with the casts read through closing environments:
+
+   ```text
+   CastLemma c = ∀ k w ρ sL sR → Reads w ρ sL sR
+     → Value V → Value V′ → 𝒱 k w ρ A V V′
+     → ℰ k w ρ B (V ⟨ subst∼ sL c ⟩) (V′ ⟨ subst∼ sR c ⟩)
+   ```
+
+   The induction is on `castSize c`, not on c, so that `inst` uses
+   the lemma at `c [ ★/0 ]ᶜ` (no larger, `castSize-close-≤`) under the
+   same ρ; then no variable is ever read as `★`, and at a ground
+   without variables the cast's other type is the ground on both sides
+   or on neither (`NoStar`).  Proved: `id`, `↦`, `!`, `？`,
+   `bot-intro`, `bot-elim` (stuck, so vacuous: no typing hypothesis
+   was needed).  Open, as the parameters `case∀`, `caseGen`,
+   `caseInst` of `proof.Param.CastLemma.Induction`:
+
+   ```text
+   case∀    : CastLemma c → CastLemma (∀ᶜ c)
+   caseGen  : CastLemma c → CastLemma (gen c)
+   caseInst : CastLemma (c [ ★/0 ]ᶜ) → CastLemma (inst c)
+   ```
+
+   Each needs the closings of the reduct's cast as a `subst∼` of c
+   (resp. `c [ ★/0 ]ᶜ`) at an extended environment: for `∀ᶜ`, the
+   environment that reads 0 as `refl∼ T` and `suc X` as `sL`'s casts
+   renamed into the future world, and `c₁ [ T ]ᶜ ≅ᶜ subst∼ it c` by
+   `rns`, `subst-subst` and `seq-fuse` (`proof.LR.CastSubst`, as in
+   graduality's `CastL`); then `castCont c` binds the value's `∀`
+   clause with the cast.  `gen` is `compat-Λ` with the body cast
+   (variable 0 the new name pair, mode `★∼X`, a `Tag`); `inst` pairs
+   the new names with `RA ∅ᴵ ★`, uses the value's `∀` clause at the
+   pair, `rev2ℰ`, compositionality (`ℰ-comp`) to `A [ ★ ]ᵗ`, then the
+   lemma at `c [ ★/0 ]ᶜ`.
+
+   **Two definition changes forced by the proof.**
+
+   - `payload` at `ι` now records `constTy κ ≐ ‵ ι`.  Example: with
+     `V = $ true ⟨ ℕ ! ⟩` the old `𝒱⟦★⟧(V, V)` held, but
+     `V ⟨ ？ ℕ ⟩ —→ $ true` on both sides and
+     `($ true, $ true) ∉ 𝒱⟦ℕ⟧`, so the `？` case was false.
+   - (needed for `compat-⟨⟩`, not yet made) `Sem` must assume that the
+     name pairs `(ηL X, ηR X)` of the term's type variables are paired
+     in the world.  Example: `y ⟨ ？ X ⟩` with `y : ★` at
+     `γ y = W ⟨ β ! ⟩`, `γ′ y = W′ ⟨ α′ ! ⟩`, `(β, α′)` paired,
+     `ηL X = α ≠ β`, `ηR X = α′`, `α` unpaired: the left blames, the
+     right returns `W′`.  `Tag` carries this pairing for the cast
+     lemma; `compat-Λ` pairs its names, so the hypothesis is
+     preserved.
+
 6. The fundamental theorem by induction on typing (all compatibility
    lemmas other than casts are done: variables, constants, blame, `λ`,
    application, primitives, `Λ`, type application, `↑`, `↓`), the

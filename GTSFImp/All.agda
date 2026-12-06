@@ -56,6 +56,11 @@ import proof.Param.ClosureR
 import proof.Param.Comp
 import proof.Param.CompatTyApp
 import proof.Param.CompatConv
+import proof.Param.CastVar
+import proof.Param.CastFun
+import proof.Param.CastTag
+import proof.Param.CastInj
+import proof.Param.CastLemma
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

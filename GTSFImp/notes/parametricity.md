@@ -475,6 +475,14 @@ lemmas rather than by taste:
 | `proof/Param/PlugInv.agda`, `proof/Param/Bind.agda` | step inversion under a frame; the bind lemma | done |
 | `proof/Param/Compat.agda` | `Sem`, `𝒢`; compatibility for variables, constants, blame, `λ`, application, primitives | done |
 | `proof/Param/Pilot.agda` | the pilot: adequacy and the `∀X. X ⇒ X` free theorem from an assumed bind lemma | done |
+| `proof/Param/Pairs.agda` | stored relations (`restrictS`), the pair relation recording representation types (`PairRel`, Kripke), uniqueness of a pair's relation and of a name's partner, reading and making sealed pairs | done |
+
+Representation changes of Section 6 done: name pairs are semantic
+entries `sem (＇α) (＇α′) (SealedS ℓ ℓ′)` (`ParamRelation`,
+`SealedS-kripke` and `Close-var` in `Mono`); pair relations record
+their representation types (`PairRel`).  Existing infrastructure to
+reuse for the reveal lemma: `proof/LR/ConvSyntax.agda`
+(`〖〗-self`, `〖〗-other`, `〖〗-rename`, `replaceTy-subst`).
 | — | reveal/conceal lemma, compositionality, closure lemma, `Λ` and type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 

@@ -72,9 +72,14 @@ Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
     Base type       ι        ::=  ℕ | 𝔹
     Ground type     G, H     ::=  X | ι | ★ ⇒ ★ | ∀X. ★
     Atomic type              ::=  X | ι | ★
+    Type context    Δ        ::=  ∅ | Δ, X
 
 In Agda types are de Bruijn: `＇ X`, `‵ ι`, `★`, `A ⇒ B`, `` `∀ A ``.
+A type context `Δ` is just the number of type variables in scope
+(`TyCtx = ℕ`), and `Ty Δ` is the types whose free variables are
+below `Δ`.
 
+* `TyCtx` [Types.agda:21](../Types.agda)
 * `Ty` [Types.agda:46](../Types.agda)
 * `Ground` [Types.agda:187](../Types.agda)
 * `Atom` [Types.agda:218](../Types.agda)
@@ -266,7 +271,15 @@ The body of `ΛX. V` must be a value (so instantiation never runs
 computation).  Applications and primitives carry a label `ℓ`; the
 compiler drops it, and `blame` in the cast calculus has no label.
 
+    Term context  Γ  ::=  ∅ | Γ, x:A
+
+In Agda a term context is a list of types over `Δ`
+(`TermCtx Δ = List (Ty Δ)`), with variables as de Bruijn indices.
+The source typing judgment is `Δ ∣ Γ ⊢ M ⦂ A`: `Δ` gives the type
+variables in scope and `Γ` the types of the term variables.
+
 * `GTerm` [GradualTerms.agda:39](../GradualTerms.agda)
+* `TermCtx` [TermCtx.agda:13](../TermCtx.agda)
 * `_∣_⊢_⦂_` [GradualTerms.agda:81](../GradualTerms.agda)
 
 Typing (`Δ ∣ Γ ⊢ M ⦂ A`), the rules that use consistency:
@@ -372,11 +385,12 @@ body's type.  Examples:
         =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
 
 `〖 X , R ↑ B 〗` unseals `X` in positive positions and seals it in
-negative ones; `makeConceal X R B` is the mirror.  Writing `B[X:=R]`
+negative ones; `〖 X , R ↓ B 〗` is the mirror (it is
+`makeConceal X R B` in the Agda).  Writing `B[X:=R]`
 for `B` with `X` replaced by `R` (`replaceTy`):
 
-    〖 X , R ↑ B 〗    : Conv↑ B (B[X:=R])
-    makeConceal X R B : Conv↓ (B[X:=R]) B
+    〖 X , R ↑ B 〗  :  Conv↑ B (B[X:=R])
+    〖 X , R ↓ B 〗  :  Conv↓ (B[X:=R]) B
 
 The two are defined by mutual recursion on `B`:
 
@@ -384,15 +398,15 @@ The two are defined by mutual recursion on `B`:
     〖 X , R ↑ Y 〗        =  id↑ Y                 if Y ≠ X
     〖 X , R ↑ ι 〗        =  id↑ ι
     〖 X , R ↑ ★ 〗        =  id↑ ★
-    〖 X , R ↑ A ⇒ B 〗    =  makeConceal X R A ↦↑ 〖 X , R ↑ B 〗
+    〖 X , R ↑ A ⇒ B 〗    =  〖 X , R ↓ A 〗 ↦↑ 〖 X , R ↑ B 〗
     〖 X , R ↑ ∀Y. A 〗    =  ∀↑ 〖 X , R ↑ A 〗
 
-    makeConceal X R X        =  seal X R
-    makeConceal X R Y        =  id↓ Y              if Y ≠ X
-    makeConceal X R ι        =  id↓ ι
-    makeConceal X R ★        =  id↓ ★
-    makeConceal X R (A ⇒ B)  =  〖 X , R ↑ A 〗 ↦↓ makeConceal X R B
-    makeConceal X R (∀Y. A)  =  ∀↓ (makeConceal X R A)
+    〖 X , R ↓ X 〗        =  seal X R
+    〖 X , R ↓ Y 〗        =  id↓ Y                 if Y ≠ X
+    〖 X , R ↓ ι 〗        =  id↓ ι
+    〖 X , R ↓ ★ 〗        =  id↓ ★
+    〖 X , R ↓ A ⇒ B 〗    =  〖 X , R ↑ A 〗 ↦↓ 〖 X , R ↓ B 〗
+    〖 X , R ↓ ∀Y. A 〗    =  ∀↓ 〖 X , R ↓ A 〗
 
 In the `∀` cases Agda shifts `X` and `R` under the binder (`Fin.suc X`,
 `⇑ᵗ R`).  The function case swaps to the other function on the domain,
@@ -403,6 +417,7 @@ parametricity (Section 11).
 
 * `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
 * `makeConceal` [Conversion.agda:88](../Conversion.agda)
+  (written `〖_,_↓_〗` here)
 
 ## Values
 
@@ -423,6 +438,16 @@ computation").
 * `GenSafe` [CastTerms.agda:62](../CastTerms.agda)
 
 ## Typing (⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A)
+
+A cast-calculus context `⟨ Δ , Σ , Γ ⟩` has three parts: the type
+context `Δ`; a store `Σ` with one entry per type variable of `Δ`
+(`TyStore Δ`, so the store's size is `Δ`); and a term context `Γ`
+over `Δ`, as in the source.  Extending it under a `Λ` adds a lifted
+entry `X` (`⇑ᵉᵗ`), while an allocation adds `X := A` (`_,ˢ_`); both
+shift `Γ`.  In the rules below `Γ ⊢ M ⦂ A` abbreviates
+`⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
+
+* `Ctx` [CastTerms.agda:142](../CastTerms.agda)
 
 The rules that differ from System F
 (`_⊢_⦂_` [CastTerms.agda:174](../CastTerms.agda)):

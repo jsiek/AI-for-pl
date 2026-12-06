@@ -1,0 +1,490 @@
+# A logical relation for graduality and parametricity: design note
+
+Issue #249, PR #250.  A third logical relation for GTSFImp, next to the
+graduality relation of `proof/LR/` (#238, `notes/logrel-dgg.md`) and
+the parametricity relation of `ParamRelation.agda` (#247,
+`notes/parametricity.md`), which both stay as they are.
+
+**Current status: Section 7.**  (B) is paused; the composition of the
+two existing relations is proved for closed programs
+(`ParametricGraduality.agda`).  Sections 1–6 record the earlier stop
+and the check of repair (B).
+
+**Earlier status: stopped at the paper check (Section 3).**  The relation as
+specified (indexed by precision, the guarantee's blame direction, every
+type variable read through an arbitrary `Prop`-valued Kripke relation
+chosen at allocation, worlds of semantic relations stratified by stage
+as in `ParamWorld.agda` and in New, Jamner and Ahmed) works in the
+direction `≺`, which counts the left program's steps.  In the direction
+`≻`, which counts the right program's steps and which the guarantee's
+parts 3 and 4 need, the `∀⊑` clause fails: a left-only variable that a
+left `gen` tags must be read at the stage it was tagged at, and a
+stratified world cannot store a relation that is read at its own stage.
+The counterexample is a pair of programs (Section 3); its core is
+checked in `notes/MergedStageCounterexample.agda`.  Section 4 gives
+three candidate repairs, each on that example.  No relation Agda was
+written; the decision is Jeremy's.
+
+## 1. The relation, by example
+
+Notation as in `notes/logrel-dgg.md`: `d ∈ {≺, ≻}` is the direction,
+`n` the stage, `w` the world, `δ` the interpretation of the precision
+derivation's type variables.  `p : A ⊑ B` is a two-context derivation
+(`proof/LR/Precision.agda`), so a left variable is paired (`X ⊑ Y`),
+left-only (`X ⊑ ★`, bound by `∀⊑`) or dead (bound by `∀⊑★`).
+
+**Example 1 (mixed types, from the issue).**
+
+```text
+M  = (λx:ℕ. x) 3            ↠  3
+M′ = (λx:★. x) (3 ⟨ℕ !⟩)    ↠  3 ⟨ℕ !⟩
+```
+
+At `ι⊑★` the left is a constant and the right the same constant
+injected: `(3, 3 ⟨ℕ !⟩)` is related at `ℕ ⊑ ★` in both directions (in
+`≻` under the guard, Section 2).  The parametricity relation has no
+such clause; the graduality relation has it (`baseInj`).
+
+**Example 2 (blame, from the issue).**
+
+```text
+M  = (λx:ℕ. x) ((λy:★. y) true)   ↠  blame
+M′ = (λx:★. x) ((λy:★. y) true)   ↠  true ⟨𝔹 !⟩
+```
+
+`ℰ≺` relates them: the left blames within the stage, and then nothing
+is asked of the right.  `ℰ≻` relates them: a left blame in any number
+of steps is allowed.
+
+**Example 3 (parametricity is the reflexive case).**  `f = Λ (ƛ x. x)`
+against itself at `∀X. X ⇒ X ⊑ ∀X. X ⇒ X` (`∀⊑∀`, `X ⊑ X`).  The `∀⊑∀`
+clause hands the proof two types and an arbitrary relation; take `ℕ`,
+`𝔹` and `R = {(1, true)}`:
+
+```text
+   (f ⦂∀ (X⇒X) [ℕ]) · 1
+—→ ((ƛ x. x) ↑ (seal α ℕ ↦↑ unseal α ℕ)) · 1      β-Λ, α := ℕ
+—→ ((ƛ x. x) · (1 ↓ seal α ℕ)) ↑ unseal α ℕ        β-reveal-⇒
+—→ (1 ↓ seal α ℕ) ↑ unseal α ℕ                     β
+—→ 1                                               conceal-reveal
+```
+
+and on the right `true` the same way, with `α′ := 𝔹`.  The world pairs
+`(α, α′)` with `R`; values at `X` are sealed by the pair, so the
+function body cannot inspect them, and the results `(1, true)` are in
+`R`.  Up to blame this is the free theorem of `Parametricity.agda`: if
+the left blames, `ℰ≺` asks nothing of the right, where #247 asks the
+right to blame too.  Example of the difference: the relation as
+designed does not rule out a pair in which `f [ℕ] 1` blames and
+`f [𝔹] true` returns, although no such `f` exists.
+
+**Example 4 (the `∀⊑` rule).**  `f = Λ (ƛ x. x) : ∀X. X ⇒ X` against
+`g = ƛ y. y : ★ ⇒ ★` at `∀X. X ⇒ X ⊑ ★ ⇒ ★` (`∀⊑`, X left-only).
+The clause instantiates the left alone, at any `T` and any relation ℓ
+between values of `T` and values of `★`:
+
+```text
+left   (f ⦂∀ (X⇒X) [ℕ]) · 1    ↠  1
+right  g · (1 ⟨ℕ !⟩)             ↠  1 ⟨ℕ !⟩
+```
+
+With `T = ℕ` and `ℓ = {(1, 1 ⟨ℕ !⟩)}` both results are related by ℓ.
+The left's allocation `α := ℕ` has no partner: α is left-only.
+
+## 2. The clauses as designed
+
+The graduality relation's clauses (`proof/LR/Relation.agda`, notes
+Sections 6.5 and 7) with every descriptor replaced by a semantic
+relation, in the style of `ParamRelation.agda`:
+
+| precision | related values at stage n |
+|---|---|
+| `ι⊑ι` | `$ κ`, `$ κ` |
+| `★⊑★` | both injections; equal base grounds and constants; `★⇒★` or `∀★` with payloads at stage n − 1; a left name α: the relation the world stores for α, at stage n − 1 in `⌊ w ⌋`, on the payload and on the right value (untagged if α has a right partner α′, as is) |
+| `X⊑Y`, `X⊑★` | X's leaf, the relation δ gives it, up to identity wrappers (`ParamRelation.Close`, decision A′ of #247) |
+| `⇒⊑⇒` | in every future world, related arguments (the right one typed) give applications in `ℰ` |
+| `⇒⊑★`, `ι⊑★`, `∀★⊑★`, `∀⊑★` | the right is injected at the ground, payload by the corresponding clause; in `≻` one stage down (the guard of logrel-dgg Section 6.6) |
+| `∀⊑∀` | in every future world, at all `T`, `T′` (`T′` in the right store) and every Kripke relation R: the two instantiations in `ℰ`, X's leaf R |
+| `∀⊑` | in every future world, at all `T` and every Kripke relation ℓ: the left instantiation against the right value itself in `ℰ`, X's leaf ℓ; into `★`, the right is injected at the ground the body predicts (`injOf`) |
+| `bot-elim`, `bot⊑★` | empty |
+
+Worlds are `ParamWorld`'s stratified worlds with the graduality
+relation's right scope (replay, `proof/LR/World.agda`, Design (W)) and
+right store typing: a world of stage `n` stores, for each left name, its
+right partner (if any) and a relation at the stages below `n`
+(`Rel n`); `⌊ w ⌋` drops the top component.  `ℰ≺` and `ℰ≻` are
+`proof/LR/Relation.agda`'s `ℰᵍ`, `Prop`-valued, with `Resizing` at the
+three places of `ParamRelation` (the function and `∀` clauses and the
+arrival world).
+
+In `≺` this goes through on paper: every left-only operation is counted
+(a left untag `tag-untag` is a step), so a name's stored relation can be
+read one stage down, as in `ParamRelation.Sealed`.  In `≻` the paired
+clauses go through the same way (the right untags and unseals too, and
+its steps are counted).  The left-only clause in `≻` is the stop.
+
+## 3. The stop: a left-only variable in `≻`
+
+**The programs.**  `idDyn = λy:★. y`.
+
+```text
+arg   = (λh:∀Y. Y ⇒ ★. h [★ ⇒ ★] idDyn) idDyn                 : ★
+left  = (λf:∀X. X ⇒ X. (f [★]) arg) idDyn                     : ★
+right = (λf:★ ⇒ ★.     f arg)       idDyn                     : ★
+```
+
+`left ⊑ right` by `∀⊑` at `∀X. X ⇒ X ⊑ ★ ⇒ ★`, then `•⊑` at `X := ★`
+(`f [★] ⊑ f`), then `·⊑·` with `arg ⊑ arg`.  Compiled, the left `f` is
+`g = (ƛ y. y) ⟨ gen (X! ↦ ？X) ⟩`, and `arg`'s `h` is
+`(ƛ y. y) ⟨ gen (Y! ↦ id ★) ⟩`.
+
+**The left run** (`left-allocs`: two allocations, α then β):
+
+```text
+   (g ⦂∀ (X⇒X) [★]) · arg
+—→ ((ƛ y. y) ⟨α! ↦ ？α⟩ ↑ (seal α ★ ↦↑ unseal α ★)) · arg      β-gen, α := ★
+—→* … · u        arg allocates β := ★ ⇒ ★ (h's instantiation) and returns
+                 u = (idDyn ↓ seal β (★⇒★)) ⟨β !⟩
+—→ ((ƛ y. y) ⟨α! ↦ ？α⟩ · (u ↓ seal α ★)) ↑ unseal α ★         β-reveal-⇒
+—→ (((ƛ y. y) · ((u ↓ seal α ★) ⟨α!⟩)) ⟨？α⟩) ↑ unseal α ★    β-⇒
+—→ ((u ↓ seal α ★) ⟨α!⟩ ⟨？α⟩) ↑ unseal α ★                    β
+—→ (u ↓ seal α ★) ↑ unseal α ★                                 tag-untag
+—→ u                                                           conceal-reveal
+```
+
+**The right run** (`right-allocs`: one allocation, β′):
+
+```text
+(ƛ y. y) · arg′  —→*  (ƛ y. y) · u′  —→  u′        u′ = (idDyn ↓ seal β′ (★⇒★)) ⟨β′ !⟩
+```
+
+The two `h [★ ⇒ ★]` are related by `•⊑•`, so `(β, β′)` is a name pair
+whose stored relation is `𝒱≻⟦★⇒★ ⊑ ★⇒★⟧`, which depends on the stage.
+
+**The relation along the run, in `≻`** (the stage counts right steps;
+the left's steps are free).  Inside the `∀⊑` clause for `g`:
+
+| | left | right | related at | stage |
+|---|---|---|---|---|
+| 1 | `u` | `u′` | X's leaf ℓ | n |
+| 2 | `(u ↓ seal α ★) ⟨α!⟩` | `u′` | `★⊑★`: α's stored relation `t_α` | n |
+| 3 | the same, returned by `ƛ y. y` | `u′`, returned by `ƛ y. y` | `★⊑★` | n − 1 |
+| 4 | `u` | `u′` | X's leaf ℓ | n − 1 |
+
+* Rows 1→2 (seal, tag) and 3→4 (untag, unseal) are left steps only, so
+  they keep the stage.  Row 2 reads α's stored relation at stage
+  n − 1 in `⌊ w ⌋`, because that is all a world of stage n can store
+  (`Rel n`).  So the clause's proof for `g` (the cast lemma's case 5)
+  needs `ℓ(n)(w) ⊆ t_α⁽ⁿ⁻¹⁾(⌊w⌋)` and `t_α⁽ⁿ⁻²⁾(⌊w₁⌋) ⊆ ℓ(n−1)(w₁)`, for
+  every argument and every future world (the function clause quantifies
+  over both, and the hypothesis about `ƛ y. y` may return any related
+  pair).  Hence ℓ at stage k + 1 is determined by `⌊ w ⌋`: ℓ must be a
+  *later* relation.
+* `•⊑` (`f [★] ⊑ f`) instantiates the clause and must read the result
+  at `★ ⇒ ★ ⊑ ★ ⇒ ★`.  X occurs on both sides of the arrow, so ℓ must be
+  exactly `𝒱≻⟦★⊑★⟧`.
+* `𝒱≻⟦★⊑★⟧(n)(w)(u, u′)` is the pair `(β, β′)`'s relation, stage n − 1
+  component, on `(idDyn, idDyn)` at `⌊ w ⌋`.  That component is in `w`
+  and not in `⌊ w ⌋`; `t_α` was stored when α was allocated, before β
+  existed, so it cannot hold it either.  Two futures of the clause's
+  world that differ only in that component have the same truncation and
+  disagree on row 1.  So no later ℓ is `𝒱≻⟦★⊑★⟧`, and no ℓ at all
+  serves both case 5 and `•⊑`.
+
+**Checked** (`notes/MergedStageCounterexample.agda`, with `ParamWorld`
+and `ParamRelation` as they are): two worlds of stage 1 with one name
+pair each, relations `⊤` and `⊥` at the top, have the same truncation
+(`same-truncation`, `refl`), and the payload clause of `★`
+(`ParamRelation.Sealed`) holds in the first and fails in the second
+(`sealedT`, `notSealedF`), so no relation of the truncated world is that
+clause (`not-later`).  The same file compiles and runs `left` and
+`right`: both return a value (`left-returns`, `right-returns`), the
+left after two allocations, the right after one (`left-allocs`,
+`right-allocs`).
+
+**Why `proof/LR/` does not have the problem.**  Its tags are
+descriptors, syntax that is interpreted at whatever stage it is read
+at.  α's tag there is the entry `seals α [] [] (desc ★⊑★ [] [])`, and
+the `★` clause reads it at stage n in the current world by peeling the
+left term (`entry`, `G`; well founded on the left term's size).  The
+semantic paper design of `notes/logrel-dgg.md` (Sections 6.4 and 6.6)
+made the left-only leaf in `≻` "▷ (tag)" and claimed `𝒱≻⟦q⟧` is guarded
+for every `q : T ⊑ ★`; with stratified worlds that claim fails at
+`★⊑★`, as above.  The switch to descriptors (Section 6.11) hid it.
+
+**What is not affected.**  `≺`: row 3→4's `tag-untag` is a counted
+step there, so `t_α := ℓ` read one stage down works, and `•⊑`
+instantiates ℓ unguarded.  Paired variables in either direction: the
+right untags and unseals as well, and its counted step pays for the
+stage.  Left-only variables behind a right wrapper in `≻` (the cast
+lemma's case 7, `(W′ ↓ seal α′) ⟨α′!⟩` on the right): the right's
+untag pays, as in `proof/LR/`'s `laterΩ` (D-1).  `Λ`-bound left-only
+variables: never tagged.  So the stop is exactly: a left-only variable,
+created by a left `gen` (or reached by one), with no right wrapper, in
+`≻`.
+
+## 4. Candidate repairs, on the example
+
+**(A) Split by direction.**  `≺` is the new relation, semantic at every
+variable; `≻` is `proof/LR/`'s relation, unchanged.  The fundamental
+theorem is the pair of the two fundamental lemmas.
+
+* On the example, in `≻`: α's tag is the descriptor entry above and X's
+  leaf is `leafG (desc ★⊑★)`, both read at stage n in `w`, so row 2 sees
+  `(β, β′)`'s stage n − 1 relation and rows 1–4 hold (this is
+  `proof/LR/CaseLGen.agda` and `CompatTyApp`, already proved).  In `≺`
+  every left step is counted; with `t_α := ℓ = 𝒱≺⟦★⊑★⟧`, row 2 at stage
+  m reads `ℓ(m−1)(⌊w⌋)`, which row 1 gives by downward closure, and the
+  untag of row 3→4 is itself a counted step, so row 4 is needed exactly
+  at the stage and world that row 3's read gives.
+* Corollaries: parametricity is `≺` at `A ⊑ A` (the form of
+  `Parametricity.parametricity`, blame weakened); the guarantee's parts
+  1 and 2 from `≺`, parts 3 and 4 from `proof.LR.Guarantee` as now.
+* Cost: the semantic proofs for `≺` only.  Loss: `≻` is not parametric,
+  so "one relation" holds for `≺` only.
+
+**(B) Hybrid `≻`.**  In `≻`, left-only names' tags, and left-only
+leaves with no right wrapper, stay descriptors (read at the same stage
+by peeling); paired variables and left-only leaves behind a right
+wrapper are semantic.  A descriptor entry gets one more kind: "sealed by
+a world name pair, payload by the pair's stored relation", read one
+stage down (the right unseals too).  `≺` as in (A).
+
+* On the example: α's tag is the descriptor `desc ★⊑★`, read at stage n
+  in `w`; the payload `u` is tagged by the semantic pair `(β, β′)`,
+  whose relation the descriptor's `★` reads at stage n − 1 from `w`.
+  Rows 1–4 hold.
+* Cost: `proof/LR/`'s `≻` proofs adapted to semantic pairs.  Loss: in
+  `≻`, the `∀⊑` clause quantifies over descriptors, so left-only
+  variables are not read through arbitrary relations there.
+
+**(C) Two-level stages in `≻`.**  Stages `(n, s)`, ordered
+lexicographically; worlds stratified by them.  `n` counts right steps;
+`s` pays for uncounted left-only tag reads; the relation at stage `n` is
+"at `(n, s)` for every `s`".  At `(n, s)` the `★` clause reads a paired
+name at `(n − 1, ·)` and a left-only name at `(n, s − 2)`; a left-only
+leaf is `ℓ(n, s)(w) = L(n, s − 1)(⌊ w ⌋₍ₙ,ₛ₋₁₎)`.
+
+* On the example: `⌊ w ⌋₍ₙ,ₛ₋₁₎` keeps every relation of main stage
+  n − 1, including `(β, β′)`'s, so `𝒱≻⟦★⊑★⟧(n, s)` is a function of it
+  and `•⊑` takes L to be that function.  Row 1→2 goes from `(n, s)` to a
+  read at `(n, s − 2)` (downward closure); row 3→4 costs one sub-stage,
+  which "for every s" absorbs; row 2→3 is the right's step, from main
+  stage n to n − 1.
+* Cost: a new world stratification (recursion on `ω²`), and its own
+  paper check of every case.  Gain: arbitrary relations at every
+  variable in both directions, as specified.
+
+Not a repair: counting the left's untags in `≻`.  Part 3 of the
+guarantee needs `ℰ≻` to constrain the left whenever the right returns;
+a left that runs out of counted untags would satisfy `ℰ≻` without
+returning.
+
+## 5. Theorem statements, for when the design is decided
+
+For any of (A)–(C), with `Resizing` as a module parameter:
+
+```text
+fundamental : Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p      (proof/LR/CastPrecision)
+  → Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p                 (both directions)
+
+dynamic-gradual-guarantee : the statement of GradualGuarantee.agda
+
+parametricity : (M⊢ : 0 ∣ [] ⊢ M ⦂ A) → ∀ n
+  → ℰ ≺ n (refl⊑ A) w₀ ∅ (compileᴱ M⊢) (compileᴱ M⊢)
+```
+
+`refl⊑ A : pairs Δ ⊢ A ⊑ A` is new (every variable paired); `M ⊑ M`
+for a typed source program needs source precision to be reflexive
+(`GradualTermImprecision` has no such lemma yet), then
+`elaboration-preserves-precision`.  The audit surface: the statement
+needs `proof/LR/Precision.agda` (two-context precision) and
+`proof/LR/CastPrecision.agda` at the top level, or a top-level
+statement over source precision only, as `GradualGuarantee.agda` does.
+
+## 6. Is a left-only variable's relation forced? (check for repair B)
+
+Jeremy's decision (PR #250): one relation, with `∀⊑`; (A) is out.
+Claim to check before (B): a left-only variable never needs a chosen
+relation; at `f [T]` against the right's `★` its relation is forced to
+be the relation at `T ⊑ ★`.
+
+**Result: true without a right wrapper, false behind one.**  The
+literal claim fails at the cast lemma's case 7.  There the leaf is the
+relation of a variable present on both sides, behind the right's tag
+and seal, so it is still not a relation chosen for the left-only
+variable itself.
+
+**Case 7, the exception.**  Left
+`(ƛ y. y) ⟨gen (X! ↦ ？X)⟩ ⟨∀ᶜ (id X ↦ id X)⟩`, right
+`(ƛ y. y) ⟨gen (X! ↦ ？X)⟩`, from `∀X. X⇒X ⊑ ★⇒★` (`∀⊑`, X left-only)
+to `∀X. X⇒X ⊑ ∀X. X⇒X` (`∀⊑∀`).  The goal's pair clause hands the
+proof `ℕ`, `𝔹` and an arbitrary R, say `{(1, true)}`.  Applied to `1`
+and `true`:
+
+```text
+left   β-∀, then the inner β-gen, α := ℕ:  1 ↓ seal α ℕ, tagged α!, …
+right  β-gen, α′ := 𝔹:  ƛ y. y receives (true ↓ seal α′ 𝔹) ⟨α′!⟩
+```
+
+The hypothesis is the source's `∀⊑` clause at `T = ℕ`.  Its leaf for X
+must relate `1` to `(true ↓ seal α′ 𝔹) ⟨α′!⟩`: right tagged and sealed
+by α′, payload related by R.  `𝒱⟦ℕ ⊑ ★⟧` relates `1` only to
+`1 ⟨ℕ!⟩`, so the leaf is not the relation at `T ⊑ ★`.  (`proof/LR/`
+uses `sdesc [] [rtag α′ , rseal α′] c` here, c the goal's descriptor;
+its deleted `Case7Probe` checked this leaf.)  R belongs to a variable
+present on both sides, and the right wrapper pays the one stage that
+reading a stored relation costs in `≻` (`laterΩ`, D-1), so the stop of
+Section 3 does not arise: α's tag is a descriptor with the two right
+wrappers around "the relation the world stores for α′", read one stage
+down.  This needs the world to store relations for names a right `gen`
+allocates (in `proof/LR/` right names have no entries).  The `∀ᶜ` /
+`inst` row from `∀⊑` to `∀⊑∀` (`∀instOnly`, `notes/outer-replay.md`)
+has the same shape: a right `gen` inside the right cast, its name around
+the goal's pair relation.
+
+**Every place a left-only clause is used** (`proof/LR/`'s cases, which
+the merged relation repeats):
+
+| use | leaf | forced? |
+|---|---|---|
+| `•⊑` (fundamental lemma), `f [T] ⊑ f` | `𝒱⟦q : T ⊑ ★⟧` | yes |
+| case 4, left `inst` | `𝒱⟦★⊑★⟧` (X := ★) | yes |
+| case 6, `∀ᶜ` / `inst`, `∀⊑∀` to `∀⊑` | the goal's leaf (the pair clause gets "sealed by α′, then it") | passed through |
+| `∀ᶜ` against `∀ᶜ`, `↦`, `gen`, `inst`, `∀⊑` to `∀⊑`; `Λ⊑`'s replays | the goal's leaf | passed through |
+| case 7, `∀instOnly` (`∀⊑` to `∀⊑∀`) | a right `gen` name's wrappers around the goal's pair relation | no; behind a right wrapper |
+| producers: `Λ⊑`, case 5 (left `gen`) | proved for every leaf offered | — |
+
+So every chain of left-only leaves ends at `•⊑` or case 4 (forced) or
+at case 7 (a pair relation behind a right wrapper).
+
+**Reflexive derivations have no left-only variable.**  `⊑-unique`
+(`proof/LR/PrecisionUnique.agda`; `ImprecisionProperties.⊑-unique` for
+single-context precision) refutes `∀⊑∀` against `∀⊑` at the same types,
+so the only derivation of `A ⊑ A` is the all-`∀⊑∀` one.  In `M ⊑ M`
+after `compileᴱ` every type pair is `C ⊑ C`, hence reflexive, and the
+cast lemma's recursion stays at reflexive casts (`gen`/`gen` and
+`inst`/`inst` pair their names).  So the parametricity corollary never
+reads a left-only clause; it uses pair clauses with arbitrary R only.
+
+**Both directions.**  Which leaves the proofs pass is the same in `≺`
+and `≻`, so the table holds in both.  In `≺` it does not matter: the
+semantic left-only clause works there (Section 3, "What is not
+affected"), so `≺` keeps arbitrary relations at every variable.
+
+**(B), stated so that it covers case 7.**  In `≻` a left-only leaf is
+either a descriptor read at the same stage (`leafG`), or right wrappers
+of a right name around the relation the world stores for that name,
+read one stage down.  Variables on both sides, and every variable in
+`≺`, take arbitrary Kripke relations.  Descriptor entries gain one
+kind: a world name (left, right or pair) whose payload is read by the
+world's stored relation, one stage down.
+
+**(B) loses nothing against (C).**  The public theorems have the same
+statements: the guarantee of `GradualGuarantee.agda`, the reflexive
+parametricity, and the fundamental theorem read at closed programs.
+The two relations differ only in the `≻` `∀⊑` clause, which (C) proves
+for every relation and (B) for the leaves of the table.  Nothing outside
+the relation reads that clause, and every consumer inside the proofs
+instantiates it at one of those leaves.  So (C)'s stronger clause gives
+no theorem that (B)'s does not.
+
+## 7. Composition of the existing relations
+
+Jeremy's decision: pause (B); test whether composing the two relations
+on main gives the same results.  It does, for closed programs; proved in
+`ParametricGraduality.agda` (proofs `proof/Compose/`).
+
+**The example** (`cross-k`, programs in `CrossPrograms.agda`).  For
+every `F ⊑ F′` at `∀X. ∀Y. X ⇒ Y ⇒ X`:
+
+```text
+left    F  [ℕ ⇒ ℕ] [ℕ] (λx:ℕ. x) 3
+middle  F′ [ℕ ⇒ ℕ] [★] (λx:ℕ. x) 3       left ⊑ middle (Y: ℕ ⊑ ★)
+right   F′ [𝔹 ⇒ 𝔹] [★] (λx:𝔹. x) 3       middle ~ right: X ↦ R
+R = {(λx:ℕ. x, λx:𝔹. x)} (compiled, with their argument casts); at Y
+anything
+```
+
+If the left returns, then the right returns `λx:𝔹. x` (as compiled) up
+to identity wrappers.  The left and the right differ in `F`'s precision,
+in X's type argument, and in the precision of Y's.  The chain:
+
+1. the left returns, so the middle returns (`dynamic-gradual-guarantee`,
+   part 1);
+2. the middle and the right are related by the parametricity relation
+   (`free-k-rel`, at R), so the right returns a value related by R to
+   the middle's, up to identity wrappers.
+
+`ParametricGradualityExamples.agda` runs it with
+`K = ΛX. ΛY. λx:X. λy:Y. x` on both sides (`K ⊑ K` by `Λ⊑Λᴳ`).
+
+The example asked for, `f = ΛX. λx:X. λy:X. x ⊑ f′ = ΛX. λx:X. λy:★. x`,
+is not a precision pair: `∀⊑∀` binds X with `X ⊑ X` (`extᵐ`), and
+`X ⊑ ★` needs a left-only X (`X⊑★` checks `μ X ≡ X⊑★`).  Making a
+paired variable `★` in one place is exactly what precision forbids (it
+would break parametricity).  So `cross-k` varies Y's precision through
+its type argument (`ℕ ⊑ ★` by `[]⊑[]ᴳ`) instead.
+
+**The composite.**  `M` (left) and `N` (right) are related when there is
+a middle `M′` with `M ⊑ M′` (source precision, compiled) and `M′`
+related to `N` by `ParamRelation.ℰ` at every stage, at some type C under
+some closed interpretation ρ.  The middle is the less precise program;
+it is well typed, so parametricity applies to it.
+
+* *Left returns* (`parametric-graduality-forward`): the guarantee's
+  part 1 gives the middle's run to `V′`; adequacy of `ℰ` at every stage
+  (`proof/Compose/Adequacy.agda`, `adequateK`) gives, for every k, a run
+  of N to `N′` with `𝒱 (k + 1)` relating `V′` and `N′` under ρ weakened
+  to the final stores.  Any type, higher order included: the relation
+  is `𝒱` itself, so `free-k-rel`'s reading-back applies at a variable.
+* *Right returns* (`parametric-graduality-backward`): with N on the
+  left of the parametricity relation (the fundamental theorem gives
+  both orders: choose the converse relation), adequacy gives the
+  middle's run; the guarantee's part 3, at that run, gives a left value
+  or a left blame.  No determinism argument is needed beyond the one
+  inside `adequacy`: the middle's run is the one adequacy produced.
+* *Divergence*: by contraposition of the two value parts.  If the right
+  returns, the left returns or blames; if the left returns, the right
+  returns.  A middle that blames is not covered by the public guarantee
+  (its part 3 is about a returning right side), so "left diverges, so
+  right diverges or blames" is not stated.
+* *Stages*: both relations hold at every stage, and the composite never
+  compares their stages: the guarantee is used only through its
+  observational statement, the parametricity relation through
+  `adequateK` at each k separately.
+
+**Alignment, where it could fail, and why it does not here.**
+
+* *Worlds and allocation.*  The two relations have different worlds
+  (descriptor tags and replay scopes in `proof/LR/`, stratified name
+  pairs in `ParamWorld`).  The composite never builds a world for both:
+  the middle is a closed program, its run is shared, and each relation
+  is read at its own empty world.
+* *The middle's type environment.*  Open terms would need the middle's
+  type variables read as `Φ`'s right variables (store variables `ηR`
+  with entries in `proof/LR/`'s world) and as `Param`'s name pairs
+  (paired in `ParamWorld`).  Both read them as store variables of the
+  same store, so a shared closing exists; but the open statement is the
+  conjunction of the two fundamental theorems at a shared middle
+  closing, and stating it puts `proof/LR/`'s semantic judgment (`FundI`,
+  `𝒢`, worlds with `Prefix`) on the audit surface.  The public theorems
+  are for closed programs, as `GradualGuarantee.agda` is.
+* *Free type variables, `lifts Δ`.*  Closed programs have none; type
+  generality comes from `∀` types and from ρ (any closed interpretation,
+  arbitrary Kripke relations at its variables).
+* *`∀⊑` (left-only variables).*  They occur only in `M ⊑ M′`, where the
+  guarantee handles them; the parametricity relation sees only the
+  middle, which has no left-only variables.  So the composite needs no
+  relation for them at all, and the stop of Section 3 does not arise.
+
+**Gaps.**  None for the closed-program theorems: the guarantee (as
+stated) and parametricity at `A ⊑ A` hold separately, and the composite
+adds cross-precision free theorems such as `cross-k`.  What the
+composite is not: a single relation closed under program contexts with
+the right's relations chosen directly against the left's types.  A
+relation chosen for the right must relate the middle's values (at the
+middle's types), so an argument where the middle has `★` must be related
+to the right's at `★` by the parametricity relation.  In `cross-k` the
+second arguments are `3` on both sides, and the theorem places no
+condition on them beyond that.

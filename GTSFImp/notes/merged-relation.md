@@ -1283,7 +1283,43 @@ closedΣ : ⟨ Δ , Σ , [] ⟩ ⊢ M ⦂ A → ∀ k → ℰ k (natW Σ k) ρΘ
 
 The existing `fundamental` (store of lifts) is the instance
 `Σ = liftsᵗ Δ` with `Bound-lifts`; it is left as it is (statements
-unchanged), so the simply typed compatibility proofs now exist twice.
-Deleting the old ones in favour of the `SemΣ` versions is a follow-up
-(it changes `Sem`'s definition, which `proof/Compose/` and
-`FreeKit` use).
+unchanged), so the simply typed compatibility proofs now exist twice
+(Section 17.4, cleanup).
+
+### 17.4 What remains (not started in Agda)
+
+* **Milestone B, graduality over runtime stores.**  Per Section 16.2:
+  a runtime world for `proof/LR/` whose tags come from the world's
+  `ΣR` (about 5 lemmas: tags, the `FundI` fields, `GoodI`, typing of
+  the store); a conversion lemma by induction on the conversion's
+  typing with the world's tags as entries, reusing `FunConv` and
+  `PairRev` (2 mutual lemmas, about 8 helpers; template
+  `proof/LR/ConvLemma.agda`); a semantic fundamental theorem over
+  runtime typing (1 theorem, 11 typing cases, of which `blame`,
+  `↑`, `↓` are new and the cast case needs eager casts); `lifts-ren`
+  and `closeTyped` generalized (2).
+* **Milestone C, lifting the syntactic-values restriction.**  The
+  parametricity half (`forward₁`/`backward₁` of
+  `proof/Compose/Diag.agda`, whose `refl𝒱`, line 106, covers λ, Λ and
+  constants) now has `fundamentalΣ`, but `Diag`'s `𝒢` needs `𝒱` in the
+  given world, and `fundamentalΣ` gives `ℰ`.  For a value whose closing
+  is a value, `ℰ`'s value clause gives `𝒱` only at some extension of
+  the world with the same stores (it may add pairs), so a value-level
+  form is needed: for λ, Λ, constants, conversions (`fun↑𝒱`, `all↑𝒱`,
+  `seal𝒱`, … in `ConvRT`, all at `𝒱`) it exists; for inert casts
+  (`V ⟨ c ↦ d ⟩`, `∀ᶜ`, `gen`, `G!`) the cast lemma is stated at `ℰ`
+  only.  Example: `x ↦ (λy. y) ⟨ id ℕ ↦ ℕ! ⟩` in the middle
+  environment.  Missing: a value-level cast lemma for inert casts
+  (about 4 lemmas, from `CastFun`, `CastAll`, `CastGen`, `CastInj`).
+  The graduality half (`Factor`, `FactorDyn`: σM copied from σL by
+  `refl⊨`, Plain terms only) needs Milestone B.
+* **Milestone D, the right-only rows.**  `rowInstR` (template
+  `proof/LR/Case6.agda`, 938 lines, plus `Replay.agda` obligations)
+  and `rowGenPairR` (template `Case7.agda`, 1764 lines), then
+  `forward₃`/`backward₃` extended to entries at `⇒` and `∀` types.
+* **Cleanup.**  `fundamental` (`proof/Param/Fundamental.agda`) is the
+  instance `Σ = liftsᵗ Δ` of `fundamentalΣ` with `Bound-lifts`; the old
+  simply typed compatibility proofs (`Compat`, `CompatTyAbs`,
+  `CompatTyApp`, `CompatCast`, `CompatConv`, about 300 lines) could
+  then be deleted, keeping their helpers.  Not done: it removes
+  existing lemma statements.

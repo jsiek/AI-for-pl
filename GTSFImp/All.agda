@@ -47,6 +47,7 @@ import proof.Param.Pilot
 import proof.Param.RevealSyntax
 import proof.Param.RevealKit
 import proof.Param.Reveal
+import proof.Param.RevealR
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

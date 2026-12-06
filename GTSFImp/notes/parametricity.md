@@ -480,7 +480,8 @@ lemmas rather than by taste:
 | `proof/Param/RevealSyntax.agda` | generated conversions at a type without the variable are seal-free identities (`replaceTy-∉`, `sf↑`, `sf↓`); freshness under renaming; weakened interpretations; `SetupL` (the shape of a left reveal at position i) and the reveal's target type (`SetupL-subst`) | done |
 | `proof/Param/RevealKit.agda` | `KitL`, the interface at the revealed position; `VarRel` (the relation at a variable, all stages); `unsealV`, `sealV`; `SealedL` and its kit `kitSL` (a name of the left side alone) | done |
 | `proof/Param/Reveal.agda` | the one-sided left reveal and conceal lemmas `revL`, `concL`, `revLℰ`, `concLℰ`, at any position, for any kit | done |
-| — | right reveal (`revR`, `concR`, `KitR`, `kitSR`), the pair kit, `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/RevealR.agda` | the one-sided right lemmas `revR`, `concR`, `revRℰ`, `concRℰ`; `SetupR`, `KitR`, `SealedR` and its kit `kitSR` | done |
+| — | the pair kit and `PairRel` at stage 0, `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -509,7 +510,7 @@ use the stage below, never the stage above).  At `∀` the left allocates
 the lemma is applied twice: at i + 1 with K, then at 0 with `kitSL`.
 So the one-sided reveal of the closure lemma is `revL kitSL`.
 
-**Next, the right lemma** (same file layout, mirror image):
+**The right lemma** (`proof/Param/RevealR.agda`, done, mirror image):
 
 ```text
 revR  : SetupR ρI ρO i α′ T′ → Sp K k w α′ T′ (ρI i) (ρO i)

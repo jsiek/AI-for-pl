@@ -947,3 +947,114 @@ compatibility lemmas rule by rule and adding three:
   by `proof/LR/IdentityCast.agda` and the closure oracle
   (`ConvClose`), so they are expected to be fine, but only on
   relations `proof/LR/` itself built.
+
+## 14. Gap 1: a less precise middle environment
+
+Proved in `proof/Compose/FactorDyn.agda` for base types into `★`.
+
+**Example.**
+
+```text
+left    x:ℕ ⊢ M      σL = {x ↦ 3}
+middle  x:★ ⊢ M′     σM = {x ↦ 3 ⟨ℕ!⟩}      (x : ℕ ⊑ ★)
+right   x:★ ⊢ M′     σN = {x ↦ 3 ⟨ℕ!⟩}, or any value related to it at ★
+```
+
+The middle's value is the left's constant injected.  No cast lemma is
+needed: graduality's relation at `ι ⊑ ★` is that injection itself
+(`baseInj`, in `≻` under the guard).
+
+**Statements** (`proof/Compose/FactorDyn.agda`):
+
+* `Kind` (line 62), `mixCtx` (line 70): an environment entry is
+  `same A` (`A ⊑ A`) or `dyn ι` (`ι ⊑ ★`).
+* `Good` (line 85), `LeftEnvK` (line 90): at `same A` a typed syntactic
+  value with a `Plain` body; at `dyn ι` a constant of type ι.
+* `copy` (line 102): the middle's environment (the left's value closed
+  by the middle's names, injected at `dyn` entries).
+* `copy𝒢K` (line 120): graduality's `𝒢` between the left environment and
+  `copy`, every direction and stage.
+* `forward₃` (line 174), `backward₃` (line 187): the composite over such
+  contexts; only parametricity's premise (copy against σN) is left.
+
+**Not done: the general right-only upcast.**  Upcasting a value at a
+function type or a `∀` type needs a cast on the right alone that is not
+`？(id ★ ↦ id ★)`, and these are exactly the rows `proof/LR/` left open
+when it narrowed the rule (the deleted `CastInductionR`, open fields
+`rowInstR` and `rowGenPairR`; logrel-dgg, "The right cast alone").
+Examples of where the copy needs them:
+
+```text
+x : (∀X. X⇒X) ⊑ ★⇒★        the upcast is inst (…)                rowInstR
+x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ  the upcast is gen (X! ↦ ？X) ↦ id ℕ:
+                            its domain is a right-only gen          rowGenPairR
+```
+
+No counterexample was found: both are expected to hold (the left-only
+counterparts, cases 4 and 5, are proved), but they are not proved.
+Non-diagonal type-variable correspondences (left-only variables) fall
+under the same rows.
+
+## 15. Gap 2: runtime stores (stopped at the main risk)
+
+**The freshness hypotheses do not hold at pre-existing names, as
+stated.**  `proof/LR/ConvLemma.agda`'s conversion lemma asks every
+*other* leaf of the interpretation to be closed under conversions at the
+converted variable (`ConvI`, line 749, through `FreshP`, line 338), and
+`FreshP` quantifies only over variables that are new for the leaf's world
+(`NewL e β`, line 311; on the right `NewRC`, line 315).  At a conversion
+in a runtime term, the converted variable already exists in the world
+where the other leaves live.
+
+**Concrete term.**  Store `β := 𝔹` (older), `α := ℕ` (newer); values
+`V : β ⇒ α`.
+
+```text
+V ↑ 〖 α , ℕ ↑ ＇β ⇒ ＇α 〗  =  V ↑ (id↓ (＇β) ↦↑ unseal α ℕ)      : β ⇒ ℕ
+```
+
+The conversion lemma at α needs `FreshP` of β's leaf at the conversion
+at α, i.e. with `NewL e α` for an extension e out of the world where
+β's leaf lives.  That world already contains α, so `NewL e α` is false
+for every e, and the hypothesis cannot be supplied.  (The relation does
+hold: at β's position the conversion is `id↓ (＇β)`, an identity step.)
+
+A second gap of the same kind: a typed conversion may mix names, e.g.
+in the same store
+
+```text
+W ↑ (seal α ℕ ↦↑ unseal β 𝔹)      : ℕ ⇒ 𝔹,   W : α ⇒ β
+```
+
+which is not a generated conversion `〖 γ , R ↑ T 〗` at a single name,
+so the conversion lemma does not apply to it at all.  Reduction never
+produces such a term (each reveal is at one name), but typing allows it.
+
+**Candidate repairs, on the two terms.**
+
+* **(R1) Weaken `FreshP` at store-variable leaves.**  Every leaf of the
+  runtime world (13.1) is an entry at a store variable, whose type is
+  atomic, so a conversion at another name passes over it as `id↑`/`id↓`,
+  one identity step, with no freshness needed.  Ask `ConvI` for this
+  weaker hypothesis at such leaves.  On the first term: β's position is
+  `id↓ (＇β)`, closed by one `id-conceal` step.  Does not handle the
+  second term.
+* **(R2) A conversion lemma by induction on the typed conversion**, with
+  each name's world entry (paired with itself, payloads at its binding):
+  `unseal γ R` reads γ's entry, `seal γ R` writes it, `↦↑`/`↦↓` split as
+  in `β-reveal-⇒`/`β-conceal-⇒`, `` `∀↑ `` allocates as `β-reveal-∀`.
+  Handles both terms: on the second, the argument is sealed at α (α's
+  entry), the result unsealed at β (β's entry).  New lemma, of the size
+  of `proof/LR/ConvMain.agda`.
+* **(R3) Restrict to reachable runtime terms** (single-name generated
+  conversions) and use (R1).  Covers the first term and every term
+  reduction produces; excludes the second.
+
+Parametricity's side has the analogous gap but no freshness issue:
+`proof/Param/CompatConv.agda`'s `compat-↑`/`compat-↓` cover only
+seal-free conversions; (R2)'s induction is the natural repair there too,
+reading pairs through `PairRel` (`proof/Param/Pairs.agda`).  Not
+started, per the order (graduality's risk first decides the design).
+
+The "values must be syntactic" restriction of Diag/Factor stays until
+Gap 2 is done.

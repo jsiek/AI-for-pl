@@ -24,17 +24,20 @@ module proof.LR.Semantic where
 --     (`liftsᵗ`): an application's argument needs it, since the function
 --     clause takes typed right arguments only (Section 7, "Typing the
 --     right"), and typing is not unique (`ƛ` is unannotated).
+--   * The reflexive term context (`reflCtx`): each variable at the
+--     reflexive precision of its type (`reflᵖ`).
 
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Types
 open import TyStore using (TyStore; store-empty; store-lift)
 open import TermCtx using (TermCtx)
+import TermCtx
 open import Consistency using (_↪ᵗ_; toRenameᵗ)
 open import CastTerms using (Term; Subst; Value; subst; renameᵗᵐ; _⊢_⦂_;
   ⟨_,_,_⟩)
@@ -102,6 +105,26 @@ liftsᵗ (suc Θ) = store-lift (liftsᵗ Θ)
 
 rightCtx : {Φ : Corr Δ Δ′} → PrecCtx Φ → TermCtx Δ′
 rightCtx = map rightTy
+
+------------------------------------------------------------------------
+-- Reflexive term contexts
+------------------------------------------------------------------------
+
+reflCtx : TermCtx Δ → PrecCtx (diag Δ)
+reflCtx = map (λ A → ⟪ A , A , reflᵖ A ⟫)
+
+refl∋ : ∀ {Γ : TermCtx Δ} {x A}
+  → Γ TermCtx.∋ x ⦂ A → reflCtx Γ ∋ᵖ x ⦂ ⟪ A , A , reflᵖ A ⟫
+refl∋ TermCtx.Z = Zᵖ
+refl∋ (TermCtx.S x∈) = Sᵖ (refl∋ x∈)
+
+refl-lift : (Γ : TermCtx Δ) → LiftPair (reflCtx Γ) (reflCtx (TermCtx.⇑ᶜ Γ))
+refl-lift [] = lp-[]
+refl-lift (A ∷ Γ) = lp-∷ (refl-lift Γ)
+
+rightCtx-refl : (Γ : TermCtx Δ) → rightCtx (reflCtx Γ) ≡ Γ
+rightCtx-refl [] = refl
+rightCtx-refl (A ∷ Γ) = cong (A ∷_) (rightCtx-refl Γ)
 
 ------------------------------------------------------------------------
 -- The semantic judgment

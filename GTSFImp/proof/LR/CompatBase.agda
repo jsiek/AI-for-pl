@@ -9,7 +9,9 @@ module proof.LR.CompatBase where
 --         stage (`𝒢-mono`, `𝒢-down`), and extend by a related pair
 --         (`𝒢-ext`);
 --       - a closed right term is typed in the world's right store
---         (`closeTyped`), from the open typing and the typed values;
+--         (`closeTyped`, and `closeTypedΣ` for a typing in a store whose
+--         names the right store binds alike), from the open typing and
+--         the typed values;
 --       - the function clause as `𝒱` (`𝒱⇒`, `⇒𝒱`), the base type clause
 --         (`𝒱ι`), which compute only at a known direction.
 
@@ -251,15 +253,16 @@ lifts-ren ρ Σ x∈ = ⊥-elim (lifts-empty x∈)
     (trans (subst-varᵗ (λ Y → toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) B)
       (sym (renameᵗ-comp (toRenameᵗ ηR) (toRenameᵗ (ιʷ w)) B)))
 
-closeTyped : ∀ d n {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {w ηL ηR}
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} {M′ B}
-  → ⟨ Δ′ , liftsᵗ Δ′ , rightCtx γ ⟩ ⊢ M′ ⦂ B
+-- typed in a store Σ′ whose entries the right store has, along ηR
+closeTypedΣ : ∀ d n {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {w ηL ηR}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} {Σ′ : TyStore Δ′} {M′ B}
+  → ⟨ Δ′ , Σ′ , rightCtx γ ⟩ ⊢ M′ ⦂ B
+  → StoreRename (toRenameᵗ ηR) Σ′ (ΣR w)
   → FundI Φ w ηL ηR δ → 𝒢 d n γ w δ σL σR
   → Typedᴿ w (substᵗ (δr δ) B) (close ηR σR M′)
-closeTyped d n {γ = γ} {w} {ηR = ηR} {σR = σR} {B = B} t f G =
+closeTypedΣ d n {γ = γ} {w} {ηR = ηR} {σR = σR} {B = B} t hΣ f G =
   typedᴿ (renameᵗ (toRenameᵗ ηR) B) (δr-ty f B)
-    (typing-subst wf
-      (typing-renameᵗ {rho = ηR} (lifts-ren (toRenameᵗ ηR) (ΣR w)) t))
+    (typing-subst wf (typing-renameᵗ {rho = ηR} hΣ t))
   where
   wf : SubstWf (storeR w) (ΣR w) (renameCtx (toRenameᵗ ηR) (rightCtx γ))
     [] σR
@@ -270,6 +273,15 @@ closeTyped d n {γ = γ} {w} {ηR = ηR} {σR = σR} {B = B} t f G =
       (renameᵗ-injective (toRenameᵗ-injective (ιʷ w))
         (trans (sym eq) (δr-ty f B₀)))
       t₀
+
+-- in Δ′'s store of lifts
+closeTyped : ∀ d n {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {w ηL ηR}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} {M′ B}
+  → ⟨ Δ′ , liftsᵗ Δ′ , rightCtx γ ⟩ ⊢ M′ ⦂ B
+  → FundI Φ w ηL ηR δ → 𝒢 d n γ w δ σL σR
+  → Typedᴿ w (substᵗ (δr δ) B) (close ηR σR M′)
+closeTyped d n {w = w} {ηR = ηR} t =
+  closeTypedΣ d n t (lifts-ren (toRenameᵗ ηR) (ΣR w))
 
 ------------------------------------------------------------------------
 -- Clauses at a known direction

@@ -58,6 +58,9 @@ import proof.Param.RuntimeExamples
 -- for the composite's entries at ⇒ and ∀ types; notes/merged-relation.md,
 -- Section 16.3), likewise
 import proof.LR.CastInductionR
+-- graduality over runtime stores (notes/merged-relation.md, Section 16.2),
+-- likewise
+import proof.LR.RuntimeExamples
 
 open Resizing.Resizing res
 

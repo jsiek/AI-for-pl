@@ -8,7 +8,8 @@ the parametricity relation of `ParamRelation.agda` (#247,
 **Current status: Section 7.**  (B) is paused; the composition of the
 two existing relations is proved for closed programs
 (`ParametricGraduality.agda`).  Sections 1–6 record the earlier stop
-and the check of repair (B).
+and the check of repair (B).  Section 17: the parametricity relation's
+fundamental theorem over runtime stores (repair (R2)) is proved.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1185,3 +1186,104 @@ Not written in Agda in this round.  Counts, from the templates:
 | LR semantic fundamental over runtime typing | 1 + 13 cases (10 existing compat lemmas re-indexed), `blame` new | `Fundamental.agda`, `CompatTerm.agda` |
 | `rowInstR` | 1 + replay obligations | `Case6.agda` (938), `Replay.agda` (444) |
 | `rowGenPairR` | 1 | `Case7.agda` (1764) |
+
+## 17. Parametricity over runtime stores (Milestone A, proved)
+
+Repair (R2) for parametricity, as fixed in Section 16.2, is proved.
+Both terms of Section 15 are related to themselves:
+
+```text
+store  β := 𝔹 (older), α := ℕ (newer)
+term₁  (λx:β. 3 ↓ seal α ℕ) ↑ (id↓ (＇β) ↦↑ unseal α ℕ)       : β ⇒ ℕ
+term₂  (λx:α. true ↓ seal β 𝔹) ↑ (seal α ℕ ↦↑ unseal β 𝔹)    : ℕ ⇒ 𝔹
+term₀  (λz. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)  (store α := ℕ)   : ℕ ⇒ ℕ
+```
+
+`proof/Param/RuntimeExamples.agda`: `rel₁`, `rel₂`, `rel₀` give
+`∀ k → ℰ k (natW Σ k) ρΘ A term term` (lines 82, 94, 108); `conv₁`,
+`conv₂` (lines 59, 64) give the conversions of *any* values related at
+`β ⇒ α` (resp. `α ⇒ β`).  `term₂` is the mixed-name conversion that the
+graduality conversion lemma does not cover (Section 15).
+
+### 17.1 What a bound name carries
+
+`BoundAt w ρ α α′ R` (`proof/Param/Bound.agda`:68): the pair (α, α′)
+is in w with some relation S, and
+
+* `use`: from stage 1 on, `S` relates `T, T′, U, U′` only if
+  `T = R` closed on the left, `T′ = R` closed on the right, `U`, `U′`
+  are values, and `𝒱` at R relates them (in every weakening);
+* `make`: `𝒱` at R (values) gives `S` at the closed types.
+
+This is the property form of Section 16.2's "`PairRel (R closed)
+(R closed) (RA ρ₀ R)` as created": the natural world's relation is that
+`PairRel` (`natS`, line 250), and `natW-bound` (line 272) proves its
+`use` and `make` (by `fromClose`).  Stating the properties instead of
+the relation makes weakening (`BoundAt-wk`), truncation and the shift
+under a binder (`BoundAt-ext`, by `𝒱-ren`) one lemma each, with no
+creation-time stores to track.
+
+`Bound w ηL ηR Σ` (line 174): every `Σ ∋ X ⦂ R` has
+`BoundAt w (ρᴺ ηL ηR) (ηL X) (ηR X) R`.  Preserved by extension
+(`Bound-wk`, 178), truncation (`Bound-⌊⌋`, 186), and the binder of a `Λ`
+or a `∀` conversion after both allocations (`Bound-lift`, 194: the body
+is typed in `store-lift Σ`, so the new name needs nothing); vacuous for
+`liftsᵗ Δ` (`Bound-lifts`, 209).
+
+`natW Σ k` (line 265) is the diagonal world (`diagW`, moved from
+`proof/Compose/Diag.agda` to `proof/Param/DiagWorld.agda` so that
+`proof/Param/` does not depend on `proof/Compose/`) with relation
+`natS ρΘ (bindingAt Σ (ofLvl Θ ℓ))` at level ℓ; `natW-paired` (268),
+`natW-bound` (272).
+
+### 17.2 The conversion lemma
+
+`proof/Param/ConvRT.agda`:338, 352:
+
+```text
+convRT↑ : ∀ k → Σ ⊢↑ c → Bound w ηL ηR Σ → Value V → Value V′
+  → 𝒱 k w (ρᴺ ηL ηR) A V V′
+  → ℰ k w (ρᴺ ηL ηR) B (V ↑ rename↑ ηL c) (V′ ↑ rename↑ ηR c)
+convRT↓ : the same for Σ ⊢↓ c and ↓
+```
+
+by mutual induction on the conversion's typing, with `contConv↑`,
+`contConv↓` (368, 383: the conversion as a `Cont` in every future world):
+
+* `unseal X R` (`unsealℰ`): stage 1 is trivially related (the left is
+  neither a value nor blame); from stage 2, `Close-var`, `Sealed-use`
+  at X's pair, the pair's `use` (types and `𝒱` at R one stage down),
+  `conceal-reveal` on both sides;
+* `seal X R` (`seal𝒱`): `Sealed-make` with the pair's `make`;
+* `id`: one identity step on each side;
+* `↦↑`/`↦↓` (`app↑`, `app↓`): `β-reveal-⇒`/`β-conceal-⇒` on both
+  sides, then the argument's opposite conversion (the other lemma) and
+  the result's (`contConv`) bound;
+* `` `∀↑ ``/`` `∀↓ `` (`instGen`, line 238): both sides allocate at the
+  instance (`β-reveal-∀`/`β-conceal-∀`); the new pair is created with
+  `PairRel T T′ R` exactly as in `compat-Λ`; the value's `∀` clause is
+  used at the new pair, the body's conversion bound under `keep η`
+  (`Bound-lift`), and the pair revealed by `rev2ℰ`.
+
+No freshness hypothesis: each name is read through its own pair,
+which is the point of (R2).
+
+### 17.3 The fundamental theorem
+
+`SemΣ Σ Γ M A` (`proof/Param/CompatRT.agda`:76) is `Sem` with
+`Bound w ηL ηR Σ` added.  Its compatibility lemmas are those of
+`Compat`, `CompatTyAbs`, `CompatTyApp`, `CompatCast` with `Bound`
+carried along, and `compatΣ-↑`/`compatΣ-↓` (114, 120) by `contConv`.
+
+```text
+fundamentalΣ : ⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A → SemΣ Σ Γ M A
+                                     (proof/Param/FundamentalRT.agda:44)
+closedΣ : ⟨ Δ , Σ , [] ⟩ ⊢ M ⦂ A → ∀ k → ℰ k (natW Σ k) ρΘ A M M   (63)
+```
+
+The existing `fundamental` (store of lifts) is the instance
+`Σ = liftsᵗ Δ` with `Bound-lifts`; it is left as it is (statements
+unchanged), so the simply typed compatibility proofs now exist twice.
+Deleting the old ones in favour of the `SemΣ` versions is a follow-up
+(it changes `Sem`'s definition, which `proof/Compose/` and
+`FreeKit` use).

@@ -7,11 +7,10 @@ module proof.Compose.Diag (res : Resizing) where
 -- File Charter:
 --   * Discharging the parametricity side of the open composite
 --     (`proof.Compose.Open`; notes/merged-relation.md, Section 9).
---   * `Paired` can always be met: the diagonal world `diagW r Θ` pairs
---     every name of a store Θ with itself, name ℓ with the relation r ℓ
---     (any relations, chosen per name and per stage).  Every embedding η
---     of the term's type variables is then paired with itself
---     (`diag-paired`).
+--   * `Paired` can always be met: the diagonal world `diagW r Θ`
+--     (`proof.Param.DiagWorld`) pairs every name of a store Θ with
+--     itself, name ℓ with the relation r ℓ (any relations, chosen per
+--     name and per stage).
 --   * With no term variables (γ = []) both `𝒢`s are vacuous, so every
 --     graduality instance composes with the diagonal parametricity
 --     instance, at any relations (`forward₀`, `backward₀`).  Term
@@ -19,12 +18,8 @@ module proof.Compose.Diag (res : Resizing) where
 --     parametricity relation, which is the parametricity theorem's own
 --     premise (Section 9 of the note).
 
-open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n; <-irrefl;
-  _≟_; ≤∧≢⇒<)
-open import Relation.Nullary using (yes; no)
+open import Data.List using ([])
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
@@ -44,9 +39,7 @@ open import proof.LR.Relation using (≺; ≻; Interp)
 open import proof.LR.Semantic using (FundI; close; liftsᵗ; rightCtx)
 import proof.LR.Semantic as LS
 open import Resizing hiding (Resizing)
-open import ParamWorld using (Pair; ⟪_,_,_⟫; Fresh; fresh-[]; fresh-∷;
-  WFPairs; wf-[]; wf-∷; Bounded; bnd-[]; bnd-∷; world; Rel; lvl; lvl<;
-  _∈ₚ_; here; there)
+open import ParamWorld using (Rel)
 import ParamWorld as PW
 open import proof.Param.Compat res using (Paired; paired; ρᴺ; 𝒱-ƛ;
   𝒱-const)
@@ -57,48 +50,7 @@ import ParamRelation res as PR
 open import proof.Param.Mono res using (substₚ)
 open import proof.Compose.Adequacy res using (ArrivesG)
 open import proof.Compose.Open res using (open-forward; open-backward)
-
-------------------------------------------------------------------------
--- The diagonal world
-------------------------------------------------------------------------
-
-diagPairs : ∀ {E : Set₁} → (ℕ → E) → ℕ → List (Pair E)
-diagPairs r zero = []
-diagPairs r (suc Θ) = ⟪ Θ , Θ , r Θ ⟫ ∷ diagPairs r Θ
-
-diag-fresh : ∀ {E : Set₁} (r : ℕ → E) Θ {ℓ} → Θ ≤ ℓ
-  → Fresh ℓ ℓ (diagPairs r Θ)
-diag-fresh r zero le = fresh-[]
-diag-fresh r (suc Θ) le =
-  fresh-∷ ne ne (diag-fresh r Θ (≤-trans (n≤1+n Θ) le))
-  where
-  ne : _ ≡ Θ → _
-  ne refl = <-irrefl refl le
-
-diag-wf : ∀ {E : Set₁} (r : ℕ → E) Θ → WFPairs (diagPairs r Θ)
-diag-wf r zero = wf-[]
-diag-wf r (suc Θ) = wf-∷ (diag-fresh r Θ ≤-refl) (diag-wf r Θ)
-
-diag-bnd : ∀ {E : Set₁} (r : ℕ → E) Θ {Θ′} → Θ ≤ Θ′
-  → Bounded Θ′ Θ′ (diagPairs r Θ)
-diag-bnd r zero le = bnd-[]
-diag-bnd r (suc Θ) le =
-  bnd-∷ le le (diag-bnd r Θ (≤-trans (n≤1+n Θ) le))
-
-diag-in : ∀ {E : Set₁} (r : ℕ → E) Θ {ℓ} → ℓ < Θ
-  → ⟪ ℓ , ℓ , r ℓ ⟫ ∈ₚ diagPairs r Θ
-diag-in r (suc Θ) {ℓ} (s≤s le) with ℓ ≟ Θ
-... | yes refl = here
-... | no ne = there (diag-in r Θ (≤∧≢⇒< le ne))
-
--- every name of Θ paired with itself, name ℓ with r ℓ
-diagW : ∀ {k} → (ℕ → Rel k) → (Θ : ℕ) → PW.World k Θ Θ
-diagW r Θ = world (diagPairs r Θ) (diag-wf r Θ) (diag-bnd r Θ ≤-refl)
-
-diag-paired : ∀ {k Δ Θ} (r : ℕ → Rel k) (η : Δ ↪ᵗ Θ)
-  → Paired (diagW r Θ) η η
-diag-paired {Θ = Θ} r η =
-  paired λ X → r (lvl Θ (toRenameᵗ η X)) , diag-in r Θ (lvl< _)
+open import proof.Param.DiagWorld res using (diagW; diag-paired)
 
 ------------------------------------------------------------------------
 -- No term variables: the composite without hypotheses

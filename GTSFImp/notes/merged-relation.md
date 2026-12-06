@@ -296,3 +296,90 @@ for a typed source program needs source precision to be reflexive
 needs `proof/LR/Precision.agda` (two-context precision) and
 `proof/LR/CastPrecision.agda` at the top level, or a top-level
 statement over source precision only, as `GradualGuarantee.agda` does.
+
+## 6. Is a left-only variable's relation forced? (check for repair B)
+
+Jeremy's decision (PR #250): one relation, with `∀⊑`; (A) is out.
+Claim to check before (B): a left-only variable never needs a chosen
+relation; at `f [T]` against the right's `★` its relation is forced to
+be the relation at `T ⊑ ★`.
+
+**Result: true without a right wrapper, false behind one.**  The
+literal claim fails at the cast lemma's case 7.  There the leaf is the
+relation of a variable present on both sides, behind the right's tag
+and seal, so it is still not a relation chosen for the left-only
+variable itself.
+
+**Case 7, the exception.**  Left
+`(ƛ y. y) ⟨gen (X! ↦ ？X)⟩ ⟨∀ᶜ (id X ↦ id X)⟩`, right
+`(ƛ y. y) ⟨gen (X! ↦ ？X)⟩`, from `∀X. X⇒X ⊑ ★⇒★` (`∀⊑`, X left-only)
+to `∀X. X⇒X ⊑ ∀X. X⇒X` (`∀⊑∀`).  The goal's pair clause hands the
+proof `ℕ`, `𝔹` and an arbitrary R, say `{(1, true)}`.  Applied to `1`
+and `true`:
+
+```text
+left   β-∀, then the inner β-gen, α := ℕ:  1 ↓ seal α ℕ, tagged α!, …
+right  β-gen, α′ := 𝔹:  ƛ y. y receives (true ↓ seal α′ 𝔹) ⟨α′!⟩
+```
+
+The hypothesis is the source's `∀⊑` clause at `T = ℕ`.  Its leaf for X
+must relate `1` to `(true ↓ seal α′ 𝔹) ⟨α′!⟩`: right tagged and sealed
+by α′, payload related by R.  `𝒱⟦ℕ ⊑ ★⟧` relates `1` only to
+`1 ⟨ℕ!⟩`, so the leaf is not the relation at `T ⊑ ★`.  (`proof/LR/`
+uses `sdesc [] [rtag α′ , rseal α′] c` here, c the goal's descriptor;
+its deleted `Case7Probe` checked this leaf.)  R belongs to a variable
+present on both sides, and the right wrapper pays the one stage that
+reading a stored relation costs in `≻` (`laterΩ`, D-1), so the stop of
+Section 3 does not arise: α's tag is a descriptor with the two right
+wrappers around "the relation the world stores for α′", read one stage
+down.  This needs the world to store relations for names a right `gen`
+allocates (in `proof/LR/` right names have no entries).  The `∀ᶜ` /
+`inst` row from `∀⊑` to `∀⊑∀` (`∀instOnly`, `notes/outer-replay.md`)
+has the same shape: a right `gen` inside the right cast, its name around
+the goal's pair relation.
+
+**Every place a left-only clause is used** (`proof/LR/`'s cases, which
+the merged relation repeats):
+
+| use | leaf | forced? |
+|---|---|---|
+| `•⊑` (fundamental lemma), `f [T] ⊑ f` | `𝒱⟦q : T ⊑ ★⟧` | yes |
+| case 4, left `inst` | `𝒱⟦★⊑★⟧` (X := ★) | yes |
+| case 6, `∀ᶜ` / `inst`, `∀⊑∀` to `∀⊑` | the goal's leaf (the pair clause gets "sealed by α′, then it") | passed through |
+| `∀ᶜ` against `∀ᶜ`, `↦`, `gen`, `inst`, `∀⊑` to `∀⊑`; `Λ⊑`'s replays | the goal's leaf | passed through |
+| case 7, `∀instOnly` (`∀⊑` to `∀⊑∀`) | a right `gen` name's wrappers around the goal's pair relation | no; behind a right wrapper |
+| producers: `Λ⊑`, case 5 (left `gen`) | proved for every leaf offered | — |
+
+So every chain of left-only leaves ends at `•⊑` or case 4 (forced) or
+at case 7 (a pair relation behind a right wrapper).
+
+**Reflexive derivations have no left-only variable.**  `⊑-unique`
+(`proof/LR/PrecisionUnique.agda`; `ImprecisionProperties.⊑-unique` for
+single-context precision) refutes `∀⊑∀` against `∀⊑` at the same types,
+so the only derivation of `A ⊑ A` is the all-`∀⊑∀` one.  In `M ⊑ M`
+after `compileᴱ` every type pair is `C ⊑ C`, hence reflexive, and the
+cast lemma's recursion stays at reflexive casts (`gen`/`gen` and
+`inst`/`inst` pair their names).  So the parametricity corollary never
+reads a left-only clause; it uses pair clauses with arbitrary R only.
+
+**Both directions.**  Which leaves the proofs pass is the same in `≺`
+and `≻`, so the table holds in both.  In `≺` it does not matter: the
+semantic left-only clause works there (Section 3, "What is not
+affected"), so `≺` keeps arbitrary relations at every variable.
+
+**(B), stated so that it covers case 7.**  In `≻` a left-only leaf is
+either a descriptor read at the same stage (`leafG`), or right wrappers
+of a right name around the relation the world stores for that name,
+read one stage down.  Variables on both sides, and every variable in
+`≺`, take arbitrary Kripke relations.  Descriptor entries gain one
+kind: a world name (left, right or pair) whose payload is read by the
+world's stored relation, one stage down.
+
+**(B) loses nothing against (C).**  The public theorems have the same
+statements: the guarantee of `GradualGuarantee.agda`, the reflexive
+parametricity, and the fundamental theorem read at closed programs.
+The two relations differ only in the `≻` `∀⊑` clause, which (C) proves
+for every relation and (B) for the leaves of the table.  Nothing outside
+the relation reads that clause, and every consumer inside the proofs
+instantiates it at one of those leaves.  So (C)'s stronger clause gives
+no theorem that (B)'s does not.

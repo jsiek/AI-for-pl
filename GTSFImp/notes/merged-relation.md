@@ -13,6 +13,10 @@ fundamental theorem over runtime stores (repair (R2)) is proved, and
 the old source-shaped theorem is its corollary.  Section 18: values are
 related in the given world (`fundamental𝒱`), so the composite takes
 any typed value in the environment, not only λ, Λ and constants.
+Section 19: the general right-alone cast lemma (rows `rowInstR`,
+`rowGenPairR`) and upcast entries in the composite.  Section 20:
+graduality over runtime stores; the composite's environments are
+runtime values.
 
 **Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
@@ -1306,16 +1310,7 @@ free-theorem example checks unchanged; net −320 lines.
 
 ### 17.4 What remains
 
-* **Milestone B, graduality over runtime stores.**  Per Section 16.2:
-  a runtime world for `proof/LR/` whose tags come from the world's
-  `ΣR` (about 5 lemmas: tags, the `FundI` fields, `GoodI`, typing of
-  the store); a conversion lemma by induction on the conversion's
-  typing with the world's tags as entries, reusing `FunConv` and
-  `PairRev` (2 mutual lemmas, about 8 helpers; template
-  `proof/LR/ConvLemma.agda`); a semantic fundamental theorem over
-  runtime typing (1 theorem, 11 typing cases, of which `blame`,
-  `↑`, `↓` are new and the cast case needs eager casts); `lifts-ren`
-  and `closeTyped` generalized (2).
+* **Milestone B, graduality over runtime stores.**  Done: Section 20.
 * **Milestone C, lifting the syntactic-values restriction.**  Done:
   Section 18.
 * **Milestone D, the right-only rows.**  Proved, and the composite
@@ -1369,15 +1364,10 @@ anti-monotone; `𝒢` asks for `𝒱` in the world itself.
   `(λy. y) ⟨ id ℕ ↦ ℕ! ⟩` too), since graduality's `refl⊨` takes any
   `Plain` term.
 
-**What is still restricted.**  The graduality half: σL's values must
-be `Plain` (no conversion, no `blame`, eager casts) and typed in a
-source-shaped context (`liftsᵗ Δ`), because `refl⊨` goes through cast
-precision, which has no rules for conversions.  Example outside:
-`(λz. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)` in the store `α := ℕ`.  That is
-Milestone B.  The parametricity half no longer restricts the values:
-`fundamental𝒱` covers every typed value in every runtime store, and
-`Diag` uses it at stores of lifts only because the graduality side
-fixes the middle's store that way.
+**What is still restricted.**  Superseded by Section 20: the
+graduality half now takes any value with eager casts typed in a runtime
+store Σ (given `BoundI`).  What stays source-shaped is the precision
+derivation `M ⊑ M′` itself (cast precision has no conversion rules).
 
 ## 19. The right cast alone, in general (Milestone D, rows proved)
 
@@ -1418,13 +1408,13 @@ finishes.  No replay is needed.
 Example: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`, left value F, middle
 `F ⟨ gen (X! ↦ ？X) ↦ id ℕ ⟩` (a value: the head `↦` is inert).
 
-* `up r c ec ic` (`FactorDyn.agda`:73): an entry `A ⊑ A′` (r) whose
+* `up r c ec ic` (`FactorDyn.agda`:76): an entry `A ⊑ A′` (r) whose
   middle copy is the left value cast by an eager c : A ∼ A′ whose every
   renaming is inert (head `↦`, `∀ᶜ`, `gen` or an injection; `funInert`,
-  127).  Inner casts are unrestricted, e.g. `id ℕ ↦ inst c` for
+  130).  Inner casts are unrestricted, e.g. `id ℕ ↦ inst c` for
   `x : ℕ⇒(∀X.X⇒X) ⊑ ℕ⇒(★⇒★)`.
-* `copy𝒢K`'s `up` case (175): reflexivity at `reflᵖ A` (`refl⊨`,
-  `valInv∀`), then `castAtR` (`proof/LR/CompatCastR.agda`:117, the
+* `copy𝒢K`'s `up` case (182): reflexivity at `reflᵖ A`
+  (`fundamentalRT`, `valInv∀`; Section 20), then `castAtR` (`proof/LR/CompatCastR.agda`:117, the
   closed `castLemmaR` at a `FundI` instance; its hypotheses `hypR`, 84,
   are the right half of the two-sided cast's: freshness by the store's
   leaves, base cases `varFundR`, 63), then `valInv∀` at r.
@@ -1440,3 +1430,74 @@ Candidate repairs (not attempted): the eta-expanded copy
 `ƛy. (F ⟨inst c⟩) · y` (a value in w; needs a lemma from the
 `rowInstR` argument), or a middle environment built after the copies'
 allocations (the composite's w the arrival world).
+
+## 20. Graduality over runtime stores (Milestone B, proved)
+
+**Example.**  Store `β := 𝔹` (older), `α := ℕ` (newer):
+
+```text
+term₂ = (λx. true ↓ seal β 𝔹) ↑ (seal α ℕ ↦↑ unseal β 𝔹)    : ℕ ⇒ 𝔹
+```
+
+is related to itself by the graduality relation in the runtime world
+`natW Σ₂`, at `reflᵖ (ℕ ⇒ 𝔹)`, in both directions and at every stage
+(`rel₂`, `proof/LR/RuntimeExamples.agda`:97).  This is the mixed-name
+conversion of Section 15 that the old conversion lemma did not cover;
+`term₁ = (λx. 3 ↓ seal α ℕ) ↑ (id↓ (＇β) ↦↑ unseal α ℕ)` (`rel₁`, 85,
+the freshness obstruction of Section 15) and Section 13's
+`(λz. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)` (`rel₀`, 111) are checked too;
+`conv₁`, `conv₂` (62, 67) give the two conversions for any related
+values.
+
+**Statements.**
+
+* `BoundI Σ w ηL ηR δ` (`proof/LR/ConvRT.agda`:135): every name Σ binds
+  to R satisfies `SealB`: in every future world its leaf holds exactly of
+  values sealed at the name whose payloads are related at `reflᵖ R` one
+  stage down; and the right store binds the names as Σ does.  The
+  property form (as Param's `BoundAt`, Section 17.1) makes extension
+  (`BoundI-↑`, 166) and the binder of a `Λ` or `∀` conversion
+  (`BoundI-lift`, 356) one lemma each.
+* `convRT↑`, `convRT↓` (`proof/LR/ConvRT.agda`:554, 573): repair (R2)
+  for graduality, by mutual induction on `Σ ⊢↑ c` / `Σ ⊢↓ c`:
+  `unseal` reads the leaf (`unsealℰ`), `seal` writes it, `id` is one
+  identity step, `↦` binds the argument's and the result's conversions,
+  `∀` allocates on both sides and reveals the new names with the
+  existing `revC` (`ConvI-newP` only at the freshly allocated name).
+  `ConvI`/`FreshP` are never used at a pre-existing name, so the
+  obstruction of Section 15 does not arise (risk 1 of Section 13.5 is
+  resolved).
+* `natW Σ` (`proof/LR/WorldRT.agda`:269): left and right store Σ, each
+  name its own right partner, the tag of a name bound to A the entry
+  `seals α [] [rseal α] (desc (reflᵖ A) env envR)`; `natFund` (413)
+  gives `FundI`, `natBound` (380) gives `BoundI`, `natSeal` (209) is the
+  general lemma that such an entry satisfies `SealB`.  A name bound by
+  an enclosing `Λ` gets a placeholder entry that no typed conversion
+  reads.
+* `fundamentalRT` (`proof/LR/FundamentalRT.agda`:572): a term typed in
+  `⟨ Δ , Σ , Γ ⟩` whose casts are eager (`Eagerᵗ`) satisfies
+  `Σ ∣ Γ ⊨ᴿ M ⦂ A` (121: related to itself at the reflexive derivation,
+  every direction, stage, `FundI` instance with `BoundI`, related
+  closings).  The compatibility lemmas are re-indexed from precision to
+  typing (`•` by `tyAppPair`, casts by `castAt`); `↑`, `↓` by
+  `convRT`, and `blame`.  `closedRT` (590): the closed instance in
+  `natW Σ`.  `BoundI-lifts` (608): at a store of lifts `BoundI` follows
+  from `FundI`, so the source-shaped case is an instance.
+* The composite: `LeftEnv Σ Γ V` (`proof/Compose/Factor.agda`:76) and
+  `Good Σ` (`proof/Compose/FactorDyn.agda`:99) ask a value with eager
+  casts typed in any runtime store Σ (`Plain` and source-shaped typing
+  are no longer asked); `copy𝒢`/`copy𝒢K` use `fundamentalRT`, and the
+  composites take `BoundI` as one more argument.  Example now covered:
+  a left environment `x ↦ (λz. z) ↑ (seal α ℕ ↦↑ unseal α ℕ)` in the
+  store `α := ℕ`.
+* Moved for the dependency order: `diag`, `diag∋`, `reflᵖ` to
+  `proof/LR/Precision.agda`; `reflCtx`, `refl∋`, `refl-lift` to
+  `proof/LR/Semantic.agda`; `closeTyped` is the `liftsᵗ` instance of
+  the new `closeTypedΣ` (`proof/LR/CompatBase.agda`).  `refl⊨`
+  (`proof/Compose/Refl.agda`, Section 11) is no longer used by the
+  composite; it is kept as the source-shaped statement of Section 11.
+
+**What is open.**  Nothing in Milestone B.  In the composite: the
+precision derivation `M ⊑ M′` is cast precision over source-shaped
+terms, and an environment entry upcast by an `inst`-headed cast
+(Section 19).

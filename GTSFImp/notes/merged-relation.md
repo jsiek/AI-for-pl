@@ -5,7 +5,12 @@ graduality relation of `proof/LR/` (#238, `notes/logrel-dgg.md`) and
 the parametricity relation of `ParamRelation.agda` (#247,
 `notes/parametricity.md`), which both stay as they are.
 
-**Status: stopped at the paper check (Section 3).**  The relation as
+**Current status: Section 7.**  (B) is paused; the composition of the
+two existing relations is proved for closed programs
+(`ParametricGraduality.agda`).  Sections 1–6 record the earlier stop
+and the check of repair (B).
+
+**Earlier status: stopped at the paper check (Section 3).**  The relation as
 specified (indexed by precision, the guarantee's blame direction, every
 type variable read through an arbitrary `Prop`-valued Kripke relation
 chosen at allocation, worlds of semantic relations stratified by stage
@@ -383,3 +388,103 @@ for every relation and (B) for the leaves of the table.  Nothing outside
 the relation reads that clause, and every consumer inside the proofs
 instantiates it at one of those leaves.  So (C)'s stronger clause gives
 no theorem that (B)'s does not.
+
+## 7. Composition of the existing relations
+
+Jeremy's decision: pause (B); test whether composing the two relations
+on main gives the same results.  It does, for closed programs; proved in
+`ParametricGraduality.agda` (proofs `proof/Compose/`).
+
+**The example** (`cross-k`, programs in `CrossPrograms.agda`).  For
+every `F ⊑ F′` at `∀X. ∀Y. X ⇒ Y ⇒ X`:
+
+```text
+left    F  [ℕ ⇒ ℕ] [ℕ] (λx:ℕ. x) 3
+middle  F′ [ℕ ⇒ ℕ] [★] (λx:ℕ. x) 3       left ⊑ middle (Y: ℕ ⊑ ★)
+right   F′ [𝔹 ⇒ 𝔹] [★] (λx:𝔹. x) 3       middle ~ right: X ↦ R
+R = {(λx:ℕ. x, λx:𝔹. x)} (compiled, with their argument casts); at Y
+anything
+```
+
+If the left returns, then the right returns `λx:𝔹. x` (as compiled) up
+to identity wrappers.  The left and the right differ in `F`'s precision,
+in X's type argument, and in the precision of Y's.  The chain:
+
+1. the left returns, so the middle returns (`dynamic-gradual-guarantee`,
+   part 1);
+2. the middle and the right are related by the parametricity relation
+   (`free-k-rel`, at R), so the right returns a value related by R to
+   the middle's, up to identity wrappers.
+
+`ParametricGradualityExamples.agda` runs it with
+`K = ΛX. ΛY. λx:X. λy:Y. x` on both sides (`K ⊑ K` by `Λ⊑Λᴳ`).
+
+The example asked for, `f = ΛX. λx:X. λy:X. x ⊑ f′ = ΛX. λx:X. λy:★. x`,
+is not a precision pair: `∀⊑∀` binds X with `X ⊑ X` (`extᵐ`), and
+`X ⊑ ★` needs a left-only X (`X⊑★` checks `μ X ≡ X⊑★`).  Making a
+paired variable `★` in one place is exactly what precision forbids (it
+would break parametricity).  So `cross-k` varies Y's precision through
+its type argument (`ℕ ⊑ ★` by `[]⊑[]ᴳ`) instead.
+
+**The composite.**  `M` (left) and `N` (right) are related when there is
+a middle `M′` with `M ⊑ M′` (source precision, compiled) and `M′`
+related to `N` by `ParamRelation.ℰ` at every stage, at some type C under
+some closed interpretation ρ.  The middle is the less precise program;
+it is well typed, so parametricity applies to it.
+
+* *Left returns* (`parametric-graduality-forward`): the guarantee's
+  part 1 gives the middle's run to `V′`; adequacy of `ℰ` at every stage
+  (`proof/Compose/Adequacy.agda`, `adequateK`) gives, for every k, a run
+  of N to `N′` with `𝒱 (k + 1)` relating `V′` and `N′` under ρ weakened
+  to the final stores.  Any type, higher order included: the relation
+  is `𝒱` itself, so `free-k-rel`'s reading-back applies at a variable.
+* *Right returns* (`parametric-graduality-backward`): with N on the
+  left of the parametricity relation (the fundamental theorem gives
+  both orders: choose the converse relation), adequacy gives the
+  middle's run; the guarantee's part 3, at that run, gives a left value
+  or a left blame.  No determinism argument is needed beyond the one
+  inside `adequacy`: the middle's run is the one adequacy produced.
+* *Divergence*: by contraposition of the two value parts.  If the right
+  returns, the left returns or blames; if the left returns, the right
+  returns.  A middle that blames is not covered by the public guarantee
+  (its part 3 is about a returning right side), so "left diverges, so
+  right diverges or blames" is not stated.
+* *Stages*: both relations hold at every stage, and the composite never
+  compares their stages: the guarantee is used only through its
+  observational statement, the parametricity relation through
+  `adequateK` at each k separately.
+
+**Alignment, where it could fail, and why it does not here.**
+
+* *Worlds and allocation.*  The two relations have different worlds
+  (descriptor tags and replay scopes in `proof/LR/`, stratified name
+  pairs in `ParamWorld`).  The composite never builds a world for both:
+  the middle is a closed program, its run is shared, and each relation
+  is read at its own empty world.
+* *The middle's type environment.*  Open terms would need the middle's
+  type variables read as `Φ`'s right variables (store variables `ηR`
+  with entries in `proof/LR/`'s world) and as `Param`'s name pairs
+  (paired in `ParamWorld`).  Both read them as store variables of the
+  same store, so a shared closing exists; but the open statement is the
+  conjunction of the two fundamental theorems at a shared middle
+  closing, and stating it puts `proof/LR/`'s semantic judgment (`FundI`,
+  `𝒢`, worlds with `Prefix`) on the audit surface.  The public theorems
+  are for closed programs, as `GradualGuarantee.agda` is.
+* *Free type variables, `lifts Δ`.*  Closed programs have none; type
+  generality comes from `∀` types and from ρ (any closed interpretation,
+  arbitrary Kripke relations at its variables).
+* *`∀⊑` (left-only variables).*  They occur only in `M ⊑ M′`, where the
+  guarantee handles them; the parametricity relation sees only the
+  middle, which has no left-only variables.  So the composite needs no
+  relation for them at all, and the stop of Section 3 does not arise.
+
+**Gaps.**  None for the closed-program theorems: the guarantee (as
+stated) and parametricity at `A ⊑ A` hold separately, and the composite
+adds cross-precision free theorems such as `cross-k`.  What the
+composite is not: a single relation closed under program contexts with
+the right's relations chosen directly against the left's types.  A
+relation chosen for the right must relate the middle's values (at the
+middle's types), so an argument where the middle has `★` must be related
+to the right's at `★` by the parametricity relation.  In `cross-k` the
+second arguments are `3` on both sides, and the theorem places no
+condition on them beyond that.

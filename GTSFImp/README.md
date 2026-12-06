@@ -57,6 +57,7 @@ evaluator.  `Rationale.md` explains the design decisions.
 | `GradualGuarantee.agda` | `dynamic-gradual-guarantee` (below) |
 | `Parametricity.agda` | `parametricity`: a closed well-typed cast-calculus term is related to itself by the parametricity relation (`ParamRelation.agda`); `parametricity-compileᴱ`: so is every closed well-typed source program compiled by `compileᴱ`; `free-id` and `free-id-atom`: the free theorem for `∀X. X ⇒ X` (below); `free-id-compileᴱ`: the same for a compiled source program.  Each takes `Resizing` (`Resizing.agda`) as a hypothesis |
 | `FreeTheorems.agda` | Classic free theorems (below) for `∀X. X ⇒ X ⇒ X` (`free-choice`, relationally `free-choice-rel`), `∀X. ∀Y. X ⇒ Y ⇒ X` (`free-k`), `∀X. X ⇒ ι` (`free-const`), `∀X. X` (`free-empty`) and `∀X. (X ⇒ X) ⇒ X ⇒ X` (`free-iter-id`); each takes `Resizing` |
+| `ParametricGraduality.agda` | Graduality and parametricity composed (below): `parametric-graduality-forward`: if `M ⊑ M′`, a program `N` is related to `M′` by the parametricity relation, and `M` returns, then `M′` returns and `N` returns a related value; `parametric-graduality-backward`: if `N` returns, then `M′` returns a related value and `M` returns or blames; `cross-k`: the instance for `∀X. ∀Y. X ⇒ Y ⇒ X` at different type arguments and precisions.  Each takes `Resizing` |
 | `CompileTyping.agda` | `compileᴱ-⊢`: `compileᴱ` preserves typing, `Δ ∣ Γ ⊢ M ⦂ A` gives `⟨ Δ , Σ , Γ ⟩ ⊢ compileᴱ M⊢ ⦂ A` for every type store `Σ`; `compileᴱ-⊢-closed`: the closed case in the empty store |
 | `TypeSafety.agda` | `progress`: a closed well-typed term is a value, takes a step, or is `blame`; `preservation` and `multi-preservation`: steps preserve typing in the changed store |
 | `Determinism.agda` | `det`: a term's step and its store change are unique; `det-↠-value`: two runs to values agree; `↠-value-blame`: no term both returns a value and blames |
@@ -105,6 +106,21 @@ exact at base types and `★`, and up to identity wrappers elsewhere.
 | `∀X. X` | the empty relation | `f [A]` never returns a value | `(ΛX. 0 ⟨ ℕ ! ⟩) ⟨ bot-intro ⟩ [ℕ]` blames |
 | `∀X. (X ⇒ X) ⇒ X ⇒ X` | `{(z, z)}`, the identity preserves it | `f [A] (λx. x) z` returns `z` | `twice [ℕ] (λx. x) 3` returns `3` |
 
+**Graduality and parametricity composed** (`ParametricGraduality.agda`,
+`notes/merged-relation.md`).  Closed source programs `M ⊑ M′`, and a
+program `N` related to the compiled `M′` by the parametricity relation
+(at any type, under any interpretation of its type variables).  If `M`
+returns, then `M′` returns and `N` returns a value related to `M′`'s.
+If `N` returns (with `N` on the left of the parametricity relation),
+then `M′` returns a related value and `M` returns or blames.  Example
+(`cross-k`, programs in `CrossPrograms.agda`): for every `F ⊑ F′` at
+`∀X. ∀Y. X ⇒ Y ⇒ X`, if `F [ℕ ⇒ ℕ] [ℕ] (λx:ℕ. x) 3` returns, then
+`F′ [𝔹 ⇒ 𝔹] [★] (λx:𝔹. x) 3` returns its first argument up to identity
+wrappers: the two programs differ in the precision of `F`, in the type
+argument for `X`, and in the precision of the type argument for `Y`.
+`ParametricGradualityExamples.agda` applies it to an evaluated run of
+`K = ΛX. ΛY. λx:X. λy:Y. x`.
+
 ## Layout
 
 ### Directories
@@ -113,7 +129,7 @@ exact at base types and `★`, and up to identity wrappers elsewhere.
 |---|---|
 | `.` (top level) | Language definitions, public theorem statements, examples |
 | `proof/` | Proofs of the public theorems; checked by Agda, not needed for auditing |
-| `notes/` | Design notes for the dynamic gradual guarantee and for parametricity |
+| `notes/` | Design notes for the dynamic gradual guarantee, for parametricity, and for combining them |
 | `experimental/` | Self-contained experiments with alternative presentations; not part of the development (see its `README.md`) |
 | `alt/` | An alternative term syntax; not part of the development |
 
@@ -144,9 +160,10 @@ Language definitions:
 | `Resizing.agda` | The resizing hypothesis and the `Prop` connectives of the parametricity relation |
 | `ParamWorld.agda` | Worlds of the parametricity relation: stratified relations and pairs of names |
 | `ParamRelation.agda` | The parametricity relation `𝒱`, `ℰ`, identity wrappers (`IdStep`, `IdWrap`) and their closure (`Close`) |
+| `CrossPrograms.agda` | The source programs of `cross-k`, with their typing and precision derivations |
 
 Theorem statements: `GradualGuarantee.agda`, `Parametricity.agda`,
-`FreeTheorems.agda`, `CompileTyping.agda`, `TypeSafety.agda`, `Determinism.agda`, `ImprecisionProperties.agda`,
+`FreeTheorems.agda`, `ParametricGraduality.agda`, `CompileTyping.agda`, `TypeSafety.agda`, `Determinism.agda`, `ImprecisionProperties.agda`,
 `ImprecisionComposition.agda`, `ImprecisionConsistency.agda`,
 `ConsistencyProperties.agda` (see the table above).
 
@@ -160,6 +177,7 @@ Examples:
 | `SourceConsistencyExamples.agda` | Dynamic code inside polymorphic source programs: typing, compilation, success and blame |
 | `GradualGuaranteeExamples.agda` | The guarantee applied to concrete program pairs, including one where the more precise program blames |
 | `ParametricityExamples.agda` | The free theorems on evaluated runs: `∀X. X ⇒ X` at `ℕ` (exact) and at `ℕ ⇒ ℕ` (up to identity wrappers), also for a compiled source program; one example per theorem of `FreeTheorems.agda` (table above) |
+| `ParametricGradualityExamples.agda` | `cross-k` on an evaluated run of `K [ℕ ⇒ ℕ] [ℕ] (λx:ℕ. x) 3`, and the run of `K [𝔹 ⇒ 𝔹] [★] (λx:𝔹. x) 3` |
 
 Other files: `All.agda` imports every top-level module; `Rationale.md`
 explains the design decisions; `Makefile` runs the checks.

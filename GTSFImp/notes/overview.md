@@ -764,15 +764,16 @@ properties are in Sections 2 and 3.
 
 `dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
 Let `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` be closed, and `M⊢`, `M′⊢` any typing
-derivations. Write `L = compileᴱ M⊢` and `R = compileᴱ M′⊢`.
+derivations. Write `N = compileᴱ M⊢` and `N′ = compileᴱ M′⊢` (the
+prime marks the less precise side).
 
-    1. If L —↠ V and V is a value, then R —↠ V′ for some value V′,
+    1. If N —↠ V and V is a value, then N′ —↠ V′ for some value V′,
        and if A = ι then V = $κ and ConstOrInj ι κ V′.
-    2. If Divergesᶜ L then Divergesᶜ R.
-    3. If R —↠ V′ and V′ is a value, then either L —↠ V for some
+    2. If Divergesᶜ N then Divergesᶜ N′.
+    3. If N′ —↠ V′ and V′ is a value, then either N —↠ V for some
        value V (and if B = ι then V = V′ = $κ for some κ), or
-       L —↠ blame.
-    4. If Divergesᶜ R then DivergeOrBlameᶜ L.
+       N —↠ blame.
+    4. If Divergesᶜ N′ then DivergeOrBlameᶜ N.
 
 The statement observes constants only, not the logical relation, so
 the relation stays out of the audit surface.  The relation itself

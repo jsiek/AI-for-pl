@@ -372,9 +372,34 @@ body's type.  Examples:
         =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
 
 `〖 X , R ↑ B 〗` unseals `X` in positive positions and seals it in
-negative ones (`makeConceal` is the mirror).  It walks the whole type,
+negative ones; `makeConceal X R B` is the mirror.  Writing `B[X:=R]`
+for `B` with `X` replaced by `R` (`replaceTy`):
+
+    〖 X , R ↑ B 〗    : Conv↑ B (B[X:=R])
+    makeConceal X R B : Conv↓ (B[X:=R]) B
+
+The two are defined by mutual recursion on `B`:
+
+    〖 X , R ↑ X 〗        =  unseal X R
+    〖 X , R ↑ Y 〗        =  id↑ Y                 if Y ≠ X
+    〖 X , R ↑ ι 〗        =  id↑ ι
+    〖 X , R ↑ ★ 〗        =  id↑ ★
+    〖 X , R ↑ A ⇒ B 〗    =  makeConceal X R A ↦↑ 〖 X , R ↑ B 〗
+    〖 X , R ↑ ∀Y. A 〗    =  ∀↑ 〖 X , R ↑ A 〗
+
+    makeConceal X R X        =  seal X R
+    makeConceal X R Y        =  id↓ Y              if Y ≠ X
+    makeConceal X R ι        =  id↓ ι
+    makeConceal X R ★        =  id↓ ★
+    makeConceal X R (A ⇒ B)  =  〖 X , R ↑ A 〗 ↦↓ makeConceal X R B
+    makeConceal X R (∀Y. A)  =  ∀↓ (makeConceal X R A)
+
+In the `∀` cases Agda shifts `X` and `R` under the binder (`Fin.suc X`,
+`⇑ᵗ R`).  The function case swaps to the other function on the domain,
+which is where the polarity flips.  The generator walks the whole type,
 so where `X` does not occur it leaves identity conversions such as
-`id↓ ℕ ↦↑ id↑ ℕ`; these matter for parametricity (Section 11).
+`id↓ ℕ ↦↑ id↑ ℕ` rather than a single `id↑ (ℕ ⇒ ℕ)`; these matter for
+parametricity (Section 11).
 
 * `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
 * `makeConceal` [Conversion.agda:88](../Conversion.agda)

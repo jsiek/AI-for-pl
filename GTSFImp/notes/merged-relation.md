@@ -981,7 +981,8 @@ needed: graduality's relation at `ι ⊑ ★` is that injection itself
 * `forward₃` (line 174), `backward₃` (line 187): the composite over such
   contexts; only parametricity's premise (copy against σN) is left.
 
-**Not done: the general right-only upcast.**  Upcasting a value at a
+**Not done (superseded by Section 19 for value casts): the general
+right-only upcast.**  Upcasting a value at a
 function type or a `∀` type needs a cast on the right alone that is not
 `？(id ★ ↦ id ★)`, and these are exactly the rows `proof/LR/` left open
 when it narrowed the rule (the deleted `CastInductionR`, open fields
@@ -1317,9 +1318,9 @@ free-theorem example checks unchanged; net −320 lines.
   and `closeTyped` generalized (2).
 * **Milestone C, lifting the syntactic-values restriction.**  Done:
   Section 18.
-* **Milestone D, the right-only rows.**  The rows are proved
-  (Section 19); `forward₃`/`backward₃` at entries at `⇒` and `∀`
-  types are what remains.
+* **Milestone D, the right-only rows.**  Proved, and the composite
+  takes entries upcast by a value cast (Section 19).  Open: an upcast
+  whose head is `inst` (Section 19, last paragraph).
 * **Cleanup.**  Done (Section 17.3).
 
 ## 18. Values related in the given world (Milestone C, proved)
@@ -1412,3 +1413,30 @@ finishes.  No replay is needed.
   target derivation, under the hypotheses `CastHypR`.
 * The rule `⊑⟨⟩` of `proof/LR/CastPrecision.agda` is unchanged (still
   only `？(id ★ ↦ id ★)`); the general lemma is for the composite.
+
+**The composite with upcast entries** (`proof/Compose/FactorDyn.agda`).
+Example: `x : (∀X. X⇒X)⇒ℕ ⊑ (★⇒★)⇒ℕ`, left value F, middle
+`F ⟨ gen (X! ↦ ？X) ↦ id ℕ ⟩` (a value: the head `↦` is inert).
+
+* `up r c ec ic` (`FactorDyn.agda`:73): an entry `A ⊑ A′` (r) whose
+  middle copy is the left value cast by an eager c : A ∼ A′ whose every
+  renaming is inert (head `↦`, `∀ᶜ`, `gen` or an injection; `funInert`,
+  127).  Inner casts are unrestricted, e.g. `id ℕ ↦ inst c` for
+  `x : ℕ⇒(∀X.X⇒X) ⊑ ℕ⇒(★⇒★)`.
+* `copy𝒢K`'s `up` case (175): reflexivity at `reflᵖ A` (`refl⊨`,
+  `valInv∀`), then `castAtR` (`proof/LR/CompatCastR.agda`:117, the
+  closed `castLemmaR` at a `FundI` instance; its hypotheses `hypR`, 84,
+  are the right half of the two-sided cast's: freshness by the store's
+  leaves, base cases `varFundR`, 63), then `valInv∀` at r.
+  `forward₃`/`backward₃` are unchanged.
+
+**Open: an upcast whose head is `inst`.**  `x : (∀X. X⇒X) ⊑ ★⇒★`, left
+F: the only upcast is `F ⟨inst c⟩`, which is not a value; it takes
+`β-inst` (allocating α′ := ★ in the middle store) and only then runs to
+a value P.  Graduality's `𝒢` asks the middle's value in `storeR w`,
+related in w itself, so no such copy fits the middle environment;
+`castLemmaR` relates the pair only at the run's arrival world.
+Candidate repairs (not attempted): the eta-expanded copy
+`ƛy. (F ⟨inst c⟩) · y` (a value in w; needs a lemma from the
+`rowInstR` argument), or a middle environment built after the copies'
+allocations (the composite's w the arrival world).

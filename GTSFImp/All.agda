@@ -49,6 +49,8 @@ import proof.Param.RevealKit
 import proof.Param.Reveal
 import proof.Param.RevealR
 import proof.Param.RevealPair
+import proof.Param.Ren
+import proof.Param.CompatTyAbs
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

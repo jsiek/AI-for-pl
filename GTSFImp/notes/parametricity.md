@@ -489,7 +489,9 @@ lemmas rather than by taste:
 | `proof/Param/Reveal.agda` | the one-sided left reveal and conceal lemmas `revL`, `concL`, `revLℰ`, `concLℰ`, at any position, for any kit | done |
 | `proof/Param/RevealR.agda` | the one-sided right lemmas `revR`, `concR`, `revRℰ`, `concRℰ`; `SetupR`, `KitR`, `SealedR` and its kit `kitSR` | done |
 | `proof/Param/RevealPair.agda` | the two-sided reveal and conceal of a name pair at position 0 (`rev2ℰ`, `conc2ℰ`): `revLℰ` with the pair kit `kitP` (to `MidE`: payload on the left, sealed on the right), then `revRℰ` with `kitSR`; `PairRel` puts nothing on the payload at stage 0 (`topS`, in `Pairs`) | done |
-| — | `Λ`, closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
+| `proof/Param/Ren.agda` | type renaming of the relation: `𝒱-ren`, `ℰ-ren` (both directions, for any renaming π with `Pt π ρ ρ′`: ρ reads X as ρ′ reads π X) | done |
+| `proof/Param/CompatTyAbs.agda` | ``compat-Λ : Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (`∀ B)`` | done |
+| — | closure lemma, compositionality, type application, conversions, the cast lemma, the fundamental theorem, `Parametricity.agda`, examples | to do |
 | `notes/ParamCounterexample.agda`, `notes/ParamConvCounterexample.agda` | the two checked counterexamples (Sections 1 and 9) | done |
 
 Representation changes of Section 6 done: name pairs are semantic
@@ -539,7 +541,7 @@ at stage 0 (as `topS` does for `SealedL`); done.
 
 **Next steps, in order** (planned statements):
 
-1. *Type renaming of the relation*, needed for the `Λ` body, whose term
+1. (done, `Ren`) *Type renaming of the relation*, needed for the `Λ` body, whose term
    context is `⇑ᶜ Γ` (types renamed by `suc`) under the interpretation
    `nameE α α′ ∷ ρ`:
 
@@ -551,7 +553,7 @@ at stage 0 (as `topS` does for `SealedL`); done.
    by induction on the stage, then A; at `∀` with `extᵗ π` and
    `E ∷ ρ`, and the annotations' equation `substᵗ (extsᵗ (σL ρ′))
    (renameᵗ (extᵗ π) B) ≡ substᵗ (extsᵗ (σL ρ)) B` (`substᵗ-rename`).
-2. *`compat-Λ`* `: Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (∀ B)`: in the
+2. (done, `CompatTyAbs`) *`compat-Λ`* `: Value V → Sem (⇑ᶜ Γ) V B → Sem Γ (Λ V) (∀ B)`: in the
    `∀` clause at `w′, T, T′, R`, both sides step by `β-Λ`; pair the new
    names in `pairW (allocR (allocL ⌊ w′ ⌋)) zero zero (restrictS (PairRel
    (⇑ T) (⇑ T′) R) …) (fresh-new ⌊ w′ ⌋)`; the body by `Sem` at

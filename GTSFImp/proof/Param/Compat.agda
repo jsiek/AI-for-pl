@@ -75,15 +75,19 @@ map-tab {zero} f g = refl
 map-tab {suc Δ} f g =
   cong (f (g zero) Data.Vec.∷_) (map-tab f (λ X → g (suc X)))
 
+ρᴺ-wk : (p : m ≼ m′) (q : n ≼ n′) (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n)
+  → wkᴵ p q (ρᴺ ηL ηR) ≡ ρᴺ (emb p ∘↪ ηL) (emb q ∘↪ ηR)
+ρᴺ-wk p q ηL ηR =
+  trans (map-tab (wkEntry p q) _)
+    (tabulate-cong (λ X →
+      trans (nameE-wk p q (toRenameᵗ ηL X) (toRenameᵗ ηR X))
+        (cong₂ nameE (sym (toRenameᵗ-∘ (emb p) ηL X))
+          (sym (toRenameᵗ-∘ (emb q) ηR X)))))
+
 ρᴺ-↑ : ∀ {E} {w′ : WorldOf E m′ n′} {w : WorldOf E m n} (e : w′ ⊒ w)
   (ηL : Δ ↪ᵗ m) (ηR : Δ ↪ᵗ n)
   → ρᴺ ηL ηR ↑ᴵ e ≡ ρᴺ (emb (leL e) ∘↪ ηL) (emb (leR e) ∘↪ ηR)
-ρᴺ-↑ e ηL ηR =
-  trans (map-tab (wkEntry (leL e) (leR e)) _)
-    (tabulate-cong (λ X →
-      trans (nameE-wk (leL e) (leR e) (toRenameᵗ ηL X) (toRenameᵗ ηR X))
-        (cong₂ nameE (sym (toRenameᵗ-∘ (emb (leL e)) ηL X))
-          (sym (toRenameᵗ-∘ (emb (leR e)) ηR X)))))
+ρᴺ-↑ e = ρᴺ-wk (leL e) (leR e)
 
 -- related closing substitutions
 𝒢 : (k : ℕ) → World k m n → Interp Δ m n → TermCtx Δ

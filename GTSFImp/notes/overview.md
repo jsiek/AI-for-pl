@@ -532,9 +532,15 @@ substitutes a type into a cast; it allocates nothing.
 
 ## Store-changing reduction (M —→[ χ ] N)
 
-A step carries a store change `χ ::= keep | bind A`; `bind A` allocates
-a fresh type variable `α` with `α := A`.  Each rule below allocates
-one fresh `α`.
+A step carries a store change
+
+    χ  ::=  keep | α := A
+
+where `α := A` allocates the type variable `α`, which must be fresh
+(not in `Δ`), and binds it to `A` in the store.  The change names the
+variable, and the result of the step refers to it.  In the Agda the
+change is `bind A`, with no name: the new variable is always de Bruijn
+index 0 and the old parts are shifted.
 `_—→[_]_` [Reduction.agda:310](../Reduction.agda):
 
     M —→ N
@@ -542,25 +548,25 @@ one fresh `α`.
     M —→[keep] N
 
     (ΛX. V) ⦂∀X.B [A]
-      —→[bind A]  V[X:=α] ↑ 〖 α , A ↑ B[X:=α] 〗              (β-Λ)
+      —→[α:=A]  V[X:=α] ↑ 〖 α , A ↑ B[X:=α] 〗              (β-Λ)
     V ⟨ inst X. c ⟩
-      —→[bind ★]  ((V ⦂∀X.A [α]) ↑ 〖 α , ★ ↑ A[X:=α] 〗)
-                    ⟨ c[X:=★] ⟩                              (β-inst)
+      —→[α:=★]  ((V ⦂∀X.A [α]) ↑ 〖 α , ★ ↑ A[X:=α] 〗)
+                  ⟨ c[X:=★] ⟩                              (β-inst)
     (V ⟨ gen X. c ⟩) ⦂∀X.B [C]
-      —→[bind C]  V ⟨ c[X:=α] ⟩ ↑ 〖 α , C ↑ B[X:=α] 〗        (β-gen)
-                    if GenSafe c
+      —→[α:=C]  V ⟨ c[X:=α] ⟩ ↑ 〖 α , C ↑ B[X:=α] 〗        (β-gen)
+                  if GenSafe c
     (V ↑ ∀↑X. c↑) ⦂∀X.B [A]
-      —→[bind A]  ((V ⦂∀X.C [α]) ↑ c↑[X:=α])
-                    ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-reveal-∀)
+      —→[α:=A]  ((V ⦂∀X.C [α]) ↑ c↑[X:=α])
+                  ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-reveal-∀)
     (V ↓ ∀↓X. c↓) ⦂∀X.B [A]
-      —→[bind A]  ((V ⦂∀X.C [α]) ↓ c↓[X:=α])
-                    ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-conceal-∀)
+      —→[α:=A]  ((V ⦂∀X.C [α]) ↓ c↓[X:=α])
+                  ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-conceal-∀)
 
 (here `inst X. c : ∀X.A ∼ B`, `gen X. c : A ∼ ∀X.B`,
-`∀↑X. c↑ : Conv↑ (∀X.C) (∀X.B)`, and `α` is fresh; in the Agda `α` is
-de Bruijn index 0 and the old parts are shifted), and congruence
+`∀↑X. c↑ : Conv↑ (∀X.C) (∀X.B)`, and `α` is fresh), and congruence
 rules `ξ-·₁`, `ξ-·₂`, `ξ-•`, `ξ-⟨⟩`, `ξ-reveal`, `ξ-conceal`, `ξ-⊕₁`,
-`ξ-⊕₂`, which carry `χ` and shift the parts that did not step.
+`ξ-⊕₂`, which carry `χ` (in the Agda they also shift the parts that
+did not step).
 
 * `β-Λ` [Reduction.agda:318](../Reduction.agda)
 * `β-inst` [Reduction.agda:324](../Reduction.agda)
@@ -709,11 +715,14 @@ the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
       or M —→[ χ ] N for some χ and N, or M = blame.
 
     Theorem (preservation).  If ⟨ Δ , Σ , ∅ ⟩ ⊢ M ⦂ A and M —→[ χ ] N
-      then ⟨ Δ′ , χ ▷ Σ , ∅ ⟩ ⊢ N ⦂ χ ▷ A.  (multi-preservation: the
-      same for —↠.)
+      then ⟨ χ ▷ (Δ , Σ) , ∅ ⟩ ⊢ N ⦂ A, where
+        keep ▷ (Δ , Σ)    =  (Δ , Σ)
+        α:=B ▷ (Δ , Σ)    =  (Δ, α , Σ, α := B).
+      (multi-preservation: the same for —↠.)
 
     Theorem (det).  If M —→[ χ₁ ] N₁ and M —→[ χ₂ ] N₂ then the store
-      sizes, the store changes and the results agree.
+      changes and the results agree, up to the choice of the fresh
+      name (in the Agda, exactly).
 
     Theorem (det-↠-value).  Two runs of M to values agree.
 

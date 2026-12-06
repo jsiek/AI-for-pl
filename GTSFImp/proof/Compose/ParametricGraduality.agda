@@ -44,11 +44,12 @@ open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
 open import proof.Compose.Adequacy res
--- the open-term composite (proof.Compose.Open, .Diag, .Refl) has
--- no public statement yet; it is checked
--- through this import
+-- the open-term composite (proof.Compose.Open, .Diag, .Refl, .ValInv,
+-- .Factor) has no public statement yet; it is checked through these
+-- imports
 import proof.Compose.Diag
 import proof.Compose.Refl
+import proof.Compose.Factor
 
 open Resizing.Resizing res
 

@@ -754,4 +754,62 @@ up to identity embeddings, then `𝒱-resp`/monotonicity), which
 `proof/LR/` does not have (its adequacy reads values at the arrival
 world, `proof.LR.Guarantee.RelAt`).  The other factorization
 (`σM := σN`, middle = right) is `forward₁`/`backward₁` of Section 9,
-already proved for syntactic right environments.
+already proved for syntactic right environments.  (Superseded by
+Section 12: the inversion lemma is proved.)
+
+## 12. Value inversion and the middle copied from the left
+
+Proved in `proof/Compose/ValInv.agda` and `proof/Compose/Factor.agda`.
+
+**Example.**
+
+```text
+left    X; x:X⇒X ⊢ (λz:ℕ. x) 3 : X ⇒ X        σL = {x ↦ λy. y}  (by X's left name α)
+middle  X; x:X⇒X ⊢ (λz:★. x) 3⟨ℕ!⟩ : X ⇒ X    σM = {x ↦ λy. y}  (by X's middle name α′)
+right   the middle term, σN = {x ↦ g}         (by X's right name β)
+```
+
+`σM` is built from `σL`: the same value `λy:X. y`, closed by the middle's
+names.  The only premise is parametricity's, between `λy. y` (at α′) and
+`g` (at β) under the relation of `(α′, β)`: the left and right
+environments are related directly.  If the left returns, the middle
+returns, and the right returns a related value at every stage.
+
+**The world lemma** (`proof/Compose/ValInv.agda`).  It holds as stated.
+
+* `back` (line 47): the world rebuilt from two empty runs (the given
+  stores, the right run's steps `done`, tags equal to the given world's
+  up to identity renamings, by the extension condition) has the given
+  world as a future.
+* `arrive` (line 63): monotonicity along `back`, then the terms
+  (`renameᵗᵐ-id`) and the interpretation (`transportI-id`, `≈ᴵ`) come
+  back.
+* `valInv` (line 81): two values related by `ℰ d (k + 1)` in w are
+  related by `𝒱 d (k + 1)` in w, for both directions (`≺`: the left's
+  run is `none`, the right's `↠-refl`; `≻` the mirror; every other
+  disjunct contradicts a value).
+* `valInv∀` (line 113): related as expressions at every stage, related
+  as values at every stage in w (stage 0 by `𝒱-down`).
+
+**The factorized composite** (`proof/Compose/Factor.agda`).
+
+* `LeftEnv` (line 70): each variable's value is a typed λ, Λ or constant
+  (`Syn`) with a `Plain` body, in a source-shaped context.
+* `copy𝒢` (line 79): graduality's `𝒢 d n (reflCtx Γ) w δ σL σM` for
+  `σL x = close ηL `_ (V x)` and its copy `σM x = close ηM `_ (V x)`,
+  at every direction and stage: `refl⊨` at the value, `valInv∀`, and
+  the copy typed by `closeTyped`.
+* `forward₂` (line 113), `backward₂` (line 128): for
+  `d : diag Δ ∣ reflCtx Γ ⊢ M ⊑ M′`, a left environment `LeftEnv Γ V`,
+  a graduality instance (`FundI (diag Δ) w ηL ηM δ`), and the right
+  closing `(ηN, σN)` related to the copy by parametricity (`Paired`,
+  `𝒢`): the composite observations of `open-forward`/`open-backward`,
+  with no graduality premise left.
+
+**Restrictions.**  Type variables are paired with themselves (`diag`)
+and the environment's types are the same on both sides (`reflCtx`), so
+that the copy has the middle's types.  An environment type that is less
+precise in the middle (`x : ℕ ⊑ ★`) would need the copy to be upcast
+(`1 ⟨ℕ!⟩` for `1`); that needs the one-sided right cast lemma, which
+`proof/LR/` narrowed to `？(id ★ ↦ id ★)`.  Environment values are
+syntactic (Section 9's class) for the same reason as there.

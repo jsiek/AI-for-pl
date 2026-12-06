@@ -5,10 +5,10 @@ module Example where
 --     injection/projection, the empty universal fallback, and blame from a
 --     non-parametric function.
 --   * Each example includes a typing derivation and an executable evaluation
---     check.
+--     check; three also check the rule fired at every step of their run.
 
 open import Data.Bool using (Bool; false; true)
-open import Data.List using ([])
+open import Data.List using ([]; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -272,3 +272,24 @@ botIntroExample-test = refl
 
 botFromStarExample-test : evalBlame gas botFromStarExample-⊢ ≡ just true
 botFromStarExample-test = refl
+
+------------------------------------------------------------------------
+-- Step-by-step traces: the rule fired at each step (the runs shown in
+-- notes/overview.md, Section 6)
+------------------------------------------------------------------------
+
+genExample-rules : evalRules gas genExample ≡ just
+  (β-gen ∷ β-reveal-⇒ ∷ β-⇒ ∷ β ∷ tag-untag ∷ conceal-reveal ∷ [])
+genExample-rules = refl
+
+instExample-rules : evalRules gas instExample ≡ just
+  (β-inst ∷ β-Λ ∷ β-⇒ ∷ β-id ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ β
+    ∷ conceal-reveal ∷ conceal-reveal ∷ β-id ∷ tag-untag ∷ [])
+instExample-rules = refl
+
+blameExample-rules : evalRules gas blameExample ≡ just
+  (β-gen ∷ β-reveal-∀ ∷ β-gen ∷ β-reveal-⇒ ∷ id-conceal
+    ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ id-conceal ∷ β-⇒ ∷ β
+    ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ id-conceal ∷ β-reveal-⇒ ∷ β-⇒ ∷ β
+    ∷ tag-untag-bad ∷ blame-reveal ∷ blame-reveal ∷ blame-reveal ∷ [])
+blameExample-rules = refl

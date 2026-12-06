@@ -113,7 +113,7 @@ exact at base types and `★`, and up to identity wrappers elsewhere.
 |---|---|
 | `.` (top level) | Language definitions, public theorem statements, examples |
 | `proof/` | Proofs of the public theorems; checked by Agda, not needed for auditing |
-| `notes/` | Design notes for the dynamic gradual guarantee and for parametricity |
+| `notes/` | Design notes for the dynamic gradual guarantee and for parametricity; `overview.md` is a guided tour of the definitions, relations and theorems, with links into the Agda |
 | `experimental/` | Self-contained experiments with alternative presentations; not part of the development (see its `README.md`) |
 | `alt/` | An alternative term syntax; not part of the development |
 
@@ -140,7 +140,7 @@ Language definitions:
 | `EagerCast.agda` | Normal form of casts used by `compileᴱ` |
 | `TypeRenaming.agda` | Type-renaming operations that `EagerCast` computes with |
 | `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for |
-| `Eval.agda` | Fuel-bounded evaluator |
+| `Eval.agda` | Fuel-bounded evaluator; reads a run back as its rules and terms |
 | `Resizing.agda` | The resizing hypothesis and the `Prop` connectives of the parametricity relation |
 | `ParamWorld.agda` | Worlds of the parametricity relation: stratified relations and pairs of names |
 | `ParamRelation.agda` | The parametricity relation `𝒱`, `ℰ`, identity wrappers (`IdStep`, `IdWrap`) and their closure (`Close`) |

@@ -1,7 +1,8 @@
 /* Ariadne: the translation unit verified with VST, as
- * ../huffman/huffman_vst.c: clox's fixed sources (c/), and musl's
- * definitions of the standard streams (fix 8), so one semax_prog covers
- * them.  trusted.c stays outside (trusted specs).  Preprocess with
+ * ../huffman/huffman_vst.c: clox's fixed sources (c/), musl's
+ * definitions of the standard streams (fix 8) and the sources of the
+ * libc functions verified from source (../../libc/proofs/), so one
+ * semax_prog covers them.  trusted.c stays outside (trusted specs).  Preprocess with
  * musl's public headers, as huffman_vst.c (-I c).
  *
  * CompCert's semantics start only `int main(void)`, so clox's
@@ -24,6 +25,10 @@ extern FILE __stdin_FILE, __stdout_FILE, __stderr_FILE;
 FILE *const stdin = &__stdin_FILE;
 FILE *const stdout = &__stdout_FILE;
 FILE *const stderr = &__stderr_FILE;
+/* Verified libc (../../libc/proofs/): musl's memcpy, memcmp, strlen. */
+#include "../../libc/musl-1.2.6/src/string/memcpy.c"
+#include "../../libc/musl-1.2.6/src/string/memcmp.c"
+#include "../../libc/musl-1.2.6/src/string/strlen.c"
 
 /* argv strings writable, as C11 says. */
 int main(void) {

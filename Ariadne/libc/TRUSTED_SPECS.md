@@ -1,6 +1,6 @@
 # Trusted libc specs
 
-Specs of the functions picol and huffman call that are not verified with VST (libc
+Specs of the functions picol, huffman and clox call that are not verified with VST (libc
 functions with trusted specs, `../../libc/README.md`, and `trusted.c`).
 Each is written for memory safety and leak freedom only, and approved by
 the owner (`../bench/picol/HUMAN_STEPS.md`, `../bench/huffman/HUMAN_STEPS.md`).  They enter the trust base (plan §2.2,
@@ -368,3 +368,24 @@ assert(root != NULL);   /* musl: (root != NULL) || (__assert_fail("root != NULL"
 ```
 Reads its three strings (readable `cstring`s) and never returns
 (postcondition `FF`, as `exit`).
+
+## clox's specs (approved 2026-12-06)
+
+### `fmt_number` (clox's `trusted.c`, fix 6)
+
+```c
+void fmt_number(char *buf, size_t n, double v) { snprintf(buf, n, "%g", v); }
+char buf[32]; fmt_number(buf, sizeof(buf), AS_NUMBER(*value)); fputs(buf, stdout);
+```
+`fmt_double`'s spec (above), unchanged but for the name: clox prints
+numbers with `"%g"`, picol with `"%.12g"`.
+
+### `clock`
+
+```c
+clock_t clock(void);
+static void clockNative(int argCount, Value* args, Value* result) {
+  NUMBER_VAL(result, (double)clock() / CLOCKS_PER_SEC); }
+```
+Takes nothing, touches no memory the program owns, returns some `long`
+(musl's `clock_t` on x86_64).

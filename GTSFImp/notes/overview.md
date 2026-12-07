@@ -921,123 +921,472 @@ related types.
 * `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:164](../proof/LR/CastPrecision.agda)
 * `⊑⟨⟩` [proof/LR/CastPrecision.agda:176](../proof/LR/CastPrecision.agda)
 
-## Worlds and descriptors
+## Worlds
 
-A world (`World` [proof/LR/World.agda:240](../proof/LR/World.agda)) has the left
-store size `ΔL`, a right scope `ΔR`, a right store `storeR` that is a prefix of
-the scope (the rest is reserved for allocations the right will replay), the
-right store's contents `ΣR`, and for each left store variable a **tag
-descriptor**: optionally the right variable that tags too, and an entry for the
-payloads. Worlds are syntax and live in `Set`. Extension `w′ ⊒ w`
-(`_⊒_` [proof/LR/World.agda:262](../proof/LR/World.agda)) embeds the stores in
-order and keeps every old tag, renamed.
+In this section `α` ranges over left store names and `β` over right
+names.  A world (`World` [proof/LR/World.agda:240](../proof/LR/World.agda))
 
-A **descriptor** (`Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)) is a
-two-context precision derivation with an environment: `desc p env envR`. Each
-left variable's entry (`Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda))
-is
+    w  =  ⟨ ΔL , ΔR , ΘR , ΣR , tag ⟩
 
-    seals X Xs Ys c
+has five parts:
 
-left seals `X, Xs` (outermost first), right wrappers `Ys` (`rseal Y`
-or `rtag Y`), and a descriptor `c` for the contents.  Examples from the
-charter of `Desc.agda`:
+* `ΔL`, the names of the left store, oldest first.  Reduction never
+  reads a store's contents (Section 5), so the world records only the
+  names.
+* `ΔR`, the right **scope**: names, oldest first.
+* `ΘR`, the right **store**: a prefix of `ΔR`
+  (`Prefix` [proof/LR/World.agda:57](../proof/LR/World.agda)).  The
+  names of `ΔR` after `ΘR` are **reserved**: the right program
+  allocates them next, so that a right run can be replayed from an
+  earlier store.  The world is **ordinary** if `ΘR = ΔR`.
+* `ΣR`, the right store's contents: a store over `ΘR` (Section 5), in
+  which right terms are typed.
+* `tag`, which gives every `α ∈ ΔL` a tag `tag(α)` (next section): how
+  a left value injected at the ground `α` relates to a right value of
+  type `★`.
 
-    shared variable                  seals Xl [] [ rseal Xr ] c
-    left-only variable               seals Xl [] [] c
-    after a right inst               seals σ [] [ rseal β′ , rseal α′ ] c
-    after a right gen                seals β [] [ rtag α′ , rseal α′ ] c
+Left terms are over `ΔL` and right terms over `ΘR`; tags, descriptors
+and interpretations may name any right name of `ΔR`.
 
-An interpretation
-(`Interp` [proof/LR/Relation.agda:106](../proof/LR/Relation.agda)) gives each
-left variable a left type `δl X`, each right variable a right type `δr Y`, and
-each left variable a leaf: `syn e` (an entry, read on demand) or `sem R` (a
-semantic relation `RelΩ`, built by a `∀` clause for its bound variable, defined
-only below the clause's stage).
+An **extension** `e : w′ ⊒ w`
+(`_⊒_` [proof/LR/World.agda:262](../proof/LR/World.agda)), where
+`w′ = ⟨ ΔL′ , ΔR′ , ΘR′ , ΣR′ , tag′ ⟩`, is an injective,
+order-preserving renaming `ρL : ΔL → ΔL′` such that
 
-## The value relation 𝒱ᵈₙ⟦ p ⟧ δ w Vl Vr
+1. `ΔR` is a prefix of `ΔR′`, and `ΘR` is a prefix of `ΘR′`;
+2. `tag′(ρL(α)) = ρL(tag(α))` for every `α ∈ ΔL`;
+3. every entry of `ΣR` is an entry of `ΣR′`.
 
-Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)): `≺`
-counts the left program's steps, `≻` the right program's. The relation is
-`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda), by recursion on the
-stage and on `p`. The main clauses:
+`ρL(−)` renames the left names in a term, type, tag or descriptor and
+leaves the right names alone: the left store may be renamed, while the
+right scope and store only grow at their new ends.  (The Agda, being de
+Bruijn, also has renamings `ρR` of the scope and `ρS` of the store;
+`Grows` and `Coh` force both to be the inclusions, which are the
+identity on names.)
 
-    𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr      =  Vl = Vr = $κ for some κ
-    𝒱ᵈₙ⟦ X⊑Y ⟧, ⟦ X⊑★ ⟧   =  the leaf of X: an entry (peel the seals,
-                              then read the contents one stage down,
-                              or by G at stage n in ≻ when there is
-                              no right wrapper) or a semantic
-                              relation at stage n
-    𝒱≺ₙ⟦ ★⊑★ ⟧ Vl Vr      =  star: Vl = W ⟨ G! ⟩, and by G
-                                 X:      the tag descriptor of X
-                                 ι:      W = $κ, Vr = $κ ⟨ ι! ⟩
-                                 ★ ⇒ ★:  Vr = Wr ⟨ (★⇒★)! ⟩ and
-                                         𝒱ₙ₋₁⟦ ★⇒★ ⊑ ★⇒★ ⟧ W Wr
-                                 ∀★:     the ∀★ payload, stage n − 1
-    𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Vr  =  for all w′ ⊒ w, n′ ≤ n, values Wl, Wr
-                              (Wr typed) with 𝒱ᵈₙ′⟦ p ⟧ Wl Wr:
-                              ℰᵈₙ′⟦ q ⟧ (Vl · Wl) (Vr · Wr)
-    𝒱≺ₙ⟦ ⇒⊑★ p q ⟧ Vl Vr  =  Vr = Wr ⟨ (★⇒★)! ⟩ and the ⇒⊑⇒ clause
-                              of p, q relates Vl, Wr
-    𝒱≺ₙ⟦ ι⊑★ ⟧ Vl Vr      =  Vl = $κ and Vr = $κ ⟨ ι! ⟩
-    𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr    =  for all w′ ⊒ w, n′ ≤ n, well-formed sealed
-                              descriptors c:
-                              ℰᵈₙ′⟦ p ⟧ under δ, X ↦ (leftTy c,
-                              rightTy c, leaf of c below n′) of
-                              (Vl ⦂∀X._ [leftTy c]) (Vr ⦂∀X._ [rightTy c])
-    𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr     =  for all w′ ⊒ w, n′ ≤ n, sealed descriptors
-                              c whose right values have type ★:
-                              ℰᵈₙ′⟦ p ⟧ (Vl ⦂∀X._ [leftTy c]) Vr
-                              (only the left instantiates; into ★ in
-                              ≺ the clause also fixes the ground at
-                              which Vr is injected, injOf)
-    𝒱ᵈₙ⟦ bot-elim ⟧, ⟦ bot⊑★ ⟧  =  empty
+## Descriptors
 
-The clause names: `funRel`, `funStar`, `allPair`, `allOnly`,
-`allOnlyG`, `allDeadStar` (for `∀⊑★`), `starAll` (for `∀★⊑★`, also
-`★`'s `∀★` payload).
+Wrappers, entries, descriptors, tags and sealed descriptors are syntax
+over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
+`β ∈ ΔR`, `αs` is a list of left names and `ωs` a list of wrappers:
 
-* `funRel` [proof/LR/Relation.agda:506](../proof/LR/Relation.agda)
-* `allPair` [proof/LR/Relation.agda:564](../proof/LR/Relation.agda)
-* `allOnly` [proof/LR/Relation.agda:591](../proof/LR/Relation.agda)
-* `star` [proof/LR/Relation.agda:479](../proof/LR/Relation.agda)
+    Wrap     ω  ::=  rseal β | rtag β
+    Entry    e  ::=  seals α αs ωs D
+    Desc     D  ::=  desc(p, env, envR)
+    Tag      t  ::=  (β, e) | (none, e)
+    SDesc    S  ::=  sdesc(αs, ωs, D)
+
+* A wrapper describes the outside of a right value: `rseal β` is a
+  seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
+  ground `β`.
+* In `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context precision
+  derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
+  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR`.
+  The descriptor relates what `p` relates, reading each `X` through
+  `env(X)` and each `Y` as `envR(Y)`.
+* An entry `seals α αs ωs D` describes the values of one variable: the
+  left value is sealed by `α` and then by the names `αs`, the right
+  value is wrapped by `ωs` (both lists outermost first), and the
+  contents are related by `D`.
+* A tag `(β, e)` says that the right value is injected at the ground
+  `β` too, and that the two payloads are related by `e`.  A tag
+  `(none, e)` says that the right value itself is related to the left
+  payload by `e`.
+* A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
+  its outermost left seal; a `∀` clause instantiates at one.
+
+The types that a descriptor relates, and the representation types of
+seals:
+
+    entryTy(seals α αs ωs D)      =  α
+    leftTy(desc(p, env, envR))    =  A[X := entryTy(env(X))]  (X ∈ Δ)
+    rightTy(desc(p, env, envR))   =  A′[Y := envR(Y)]         (Y ∈ Δ′)
+
+    repL([], D)                   =  leftTy(D)
+    repL(α′ ∷ αs, D)              =  α′
+    repR([], D)                   =  rightTy(D)
+    repR(rseal β ∷ ωs, D)         =  β
+    repR(rtag β ∷ ωs, D)          =  ★
+
+    leftTyS(sdesc(αs, ωs, D))     =  repL(αs, D)
+    rightTyS(sdesc(αs, ωs, D))    =  repR(ωs, D)
+
+In the entry `seals α αs ωs D`, the seal at `α` has representation
+`repL(αs, D)`: the next seal's name, or the contents' type.  Likewise
+a wrapper in front of `ωs` wraps a value of type `repR(ωs, D)`.
+
+`WF(D)`, for `D = desc(p, env, envR)` and `p : Φ ⊢ A ⊑ A′`, holds if
+
+* for every `X⊑Y` in `Φ`, `env(X) = seals α αs (rseal β ∷ ωs) D′` with
+  `envR(Y) = β`: a paired variable is sealed on the right too, by the
+  name its right type names;
+* for every right variable `Y` of `Φ` that nothing pairs (`gonly`),
+  `envR(Y) = ★`.
+
+A sealed descriptor `S = sdesc(αs, ωs, D)` is **well formed**,
+`WFS(S)`, if `WF(D)`.  It is **right-star**, `OnlyS(S)`, if moreover
+its right values have type `★`: `ωs = rtag β ∷ ωs′` for some `β`, or
+`ωs = []` and `A′ = ★`.  Renaming a descriptor, entry or tag renames
+every name in it.
+
+Examples, from the charter of `Desc.agda`:
+
+    shared variable        seals α [] [ rseal β ] D
+    left-only variable     seals α [] [] D
+    after a right inst     seals α [] [ rseal β₁ , rseal β₂ ] D
+    after a right gen      seals α [] [ rtag β , rseal β ] D
+
+For a shared variable the left value is `Wl ↓ seal α R` and the right
+one `Wr ↓ seal β R′`, with `R = leftTy(D)`, `R′ = rightTy(D)`, and
+`Wl`, `Wr` related by `D`.  After a right `gen` the right value is
+`(Wr ↓ seal β R′) ⟨ c ! ⟩`, injected at the ground `β`.
+
+* `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
+* `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
+* `Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda)
+* `Tag` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
+* `leftTy` [proof/LR/Desc.agda:84](../proof/LR/Desc.agda)
+* `repL` [proof/LR/Desc.agda:92](../proof/LR/Desc.agda)
+* `SDesc` [proof/LR/Desc.agda:145](../proof/LR/Desc.agda)
+* `WFDesc` [proof/LR/Desc.agda:181](../proof/LR/Desc.agda)
+* `OnlyS` [proof/LR/Desc.agda:202](../proof/LR/Desc.agda)
+
+## Interpretations
+
+A **relation over a store**, `R : RelΩ ΔL₀ ΔR₀`
+(`RelΩ` [proof/LR/World.agda:282](../proof/LR/World.agda)), gives for
+every stage `k`, world `w`, and injective order-preserving renamings
+`τL : ΔL₀ → ΔL(w)` and `τR : ΔR₀ → ΔR(w)`, a relation `R k w τL τR`
+between left terms over `ΔL(w)` and right terms over `ΘR(w)`.  The
+renamings say where the stores that `R` was built over sit in `w`, so
+a relation built in one world can be read in a later one.
+
+An **interpretation** `δ` of a correspondence `Φ` over `Δ`, `Δ′` at a
+world `w` (`Interp` [proof/LR/Relation.agda:106](../proof/LR/Relation.agda))
+has three parts:
+
+    δl(X)      a type over ΔL(w), for each X ∈ Δ
+    δr(Y)      a type over ΔR(w), for each Y ∈ Δ′
+    leaf(X)    a leaf, for each X ∈ Δ
+
+    Leaf  l  ::=  syn e | sem R        (R : RelΩ ΔL(w) ΔR(w))
+
+`δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
+A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
+is built by a `∀` clause for its bound variable.  The interpretations
+used below:
+
+    ∅                     for Φ = ∅
+    envI(env, envR)       δl(X) = entryTy(env(X)), δr = envR and
+                          leaf(X) = syn(env(X)): a descriptor's own
+    δ, X⊑Y ↦ (T, T′, l)   extends δl, δr and leaf
+    δ, X⊑★ ↦ (T, l)       extends δl and leaf
+    δ, X dead ↦ T         extends δl; the leaf is sem ⊤, never read
+    δ↑e                   for e : w′ ⊒ w: ρL applied to δl and to each
+                          syn leaf, and sem R to sem R′ where
+                          R′ k w″ τL τR = R k w″ (τL ∘ ρL) τR
+
+## Shapes of values
+
+* A right value `Vr` is **typed at `T` in `w`**, `Typed_w(T, Vr)`, if
+  every name in `T` is in `ΘR` and `⟨ ΘR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
+  (`Typedᴿ` [proof/LR/Relation.agda:199](../proof/LR/Relation.agda)).
+* `V` is an **injection at the ground `G`** if `V = W ⟨ c ! ⟩` with
+  `c : C ∼ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
+* `baseInj_ι(Vl, Vr)` holds if `Vl = $κ` and `Vr = $κ ⟨ c ! ⟩` is an
+  injection at `ι`, for some `κ`.
+* `injOf(p, Vr)`
+  (`injOf` [proof/LR/Relation.agda:234](../proof/LR/Relation.agda)),
+  the ground at which a left-only `∀` into `★` says its right value is
+  injected, holds if
+  - `p = ⇒⊑★ q r` and `Vr` is an injection at `★⇒★`;
+  - `p = ∀⊑ q` and `injOf(q, Vr)`;
+  - `p` is `∀★⊑★` or `∀⊑★ q`, and `Vr` is an injection at `∀★`;
+  - `p` is any other derivation.
+
+## The value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
+
+Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)):
+`d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
+program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
+a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΘR(w)`,
+`𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below together with the guarded
+relations `G` and `Gᵇ` and the auxiliary relations, all mutually
+(`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda)).  A
+clause leaves `w` and `δ` implicit when it does not change them, and
+"everything" and "nothing" are the full and the empty relation.
+
+In both directions:
+
+    𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr       iff  Vl = Vr = $κ for some κ
+    𝒱ᵈₙ⟦ X⊑Y ⟧             =    leafRelᵈₙ(leaf(X))
+    𝒱ᵈₙ⟦ X⊑★ ⟧             =    leafRelᵈₙ(leaf(X))
+    𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧         =    funRelᵈₙ(p, q)
+    𝒱ᵈₙ⟦ ∀⊑∀ p ⟧           =    allPairᵈₙ(p)
+    𝒱ᵈₙ⟦ ∀⊑ p ⟧            =    allOnlyᵈₙ(p)          if A′ ≠ ★
+    𝒱ᵈₙ⟦ bot-elim ⟧        =    nothing
+    𝒱ᵈₙ⟦ bot⊑★ ⟧           =    nothing
+
+The other rules have right type `★`.  In `≺`:
+
+    𝒱≺ₙ⟦ ★⊑★ ⟧             =    star≺ₙ
+    𝒱≺ₙ⟦ ι⊑★ ⟧             =    baseInj_ι
+    𝒱≺ₙ⟦ ⇒⊑★ p q ⟧         =    funStar≺ₙ(p, q)
+    𝒱≺ₙ⟦ ∀⊑ p ⟧ Vl Vr      iff  injOf(p, Vr) and allOnly≺ₙ(p) Vl Vr
+    𝒱≺ₙ⟦ ∀★⊑★ ⟧            =    starAll≺ₙ
+    𝒱≺ₙ⟦ ∀⊑★ p ⟧           =    allDeadStar≺ₙ(p)
+
+In `≻` these six are read through the guard: `𝒱≻ₙ⟦ p ⟧ = Gₙ⟦ p ⟧`.
+
+**The guard.**  In `≻` the left's steps are not counted, and left-only
+operations (a projection `？α`, a reveal, an instantiation) happen at
+precisions whose right type is `★`.  The guarded relation `G`
+(`G` [proof/LR/Relation.agda:395](../proof/LR/Relation.agda)) reads
+stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
+
+    G₀⟦ p ⟧                =    everything
+    Gₖ₊₁⟦ ★⊑★ ⟧            =    star≻ₖ₊₁
+    Gₖ₊₁⟦ ι⊑★ ⟧            =    baseInj_ι
+    Gₖ₊₁⟦ ⇒⊑★ p q ⟧        =    funStar≻ₖ(p, q)
+    Gₖ₊₁⟦ X⊑★ ⟧            =    leafRel≻ₖ₊₁(leaf(X))
+    Gₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr     iff  injOf(p, Vr) and allOnlyGₖ₊₁(p) Vl Vr
+                                (A′ = ★)
+    Gₖ₊₁⟦ ∀★⊑★ ⟧           =    starAll≻ₖ
+    Gₖ₊₁⟦ ∀⊑★ p ⟧          =    allDeadStar≻ₖ(p)
+    Gₖ₊₁⟦ bot⊑★ ⟧          =    nothing
+    Gₖ₊₁⟦ p ⟧              =    𝒱≻ₖ⟦ p ⟧         for every other p
+
+`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:416](../proof/LR/Relation.agda)) is
+`G` at the body of a left-only `∀` into `★`.  A body is not a variable
+and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★` and
+`bot⊑★` are not bodies:
+
+    Gᵇ₀⟦ p ⟧               =    everything
+    Gᵇₖ₊₁⟦ ⇒⊑★ p q ⟧       =    funStar≻ₖ(p, q)
+    Gᵇₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr    iff  injOf(p, Vr) and allOnlyGₖ₊₁(p) Vl Vr
+    Gᵇₖ₊₁⟦ ∀★⊑★ ⟧          =    starAll≻ₖ
+    Gᵇₖ₊₁⟦ ∀⊑★ p ⟧         =    allDeadStar≻ₖ(p)
+    Gᵇₖ₊₁⟦ p ⟧             =    nothing    (★⊑★, ι⊑★, X⊑★, bot⊑★)
+
+**Leaves and entries.**  A leaf is read as its entry, or by its
+relation at the current world with the identity renamings:
+
+    leafRelᵈₙ(syn e)       =    entryᵈₙ(e)
+    leafRelᵈₙ(sem R)       =    R n w id id
+
+`peel(αs, ωs, D, P)` peels the left seals `αs` and the right wrappers
+`ωs`, outermost first, checking each representation, then applies `P`:
+
+    peel(α′ ∷ αs, ωs, D, P) Vl Vr  iff
+        Vl = V ↓ seal α′ (repL(αs, D)) and peel(αs, ωs, D, P) V Vr
+    peel([], rseal β ∷ ωs, D, P) Vl Vr  iff
+        Vr = V′ ↓ seal β (repR(ωs, D)) and peel([], ωs, D, P) Vl V′
+    peel([], rtag β ∷ ωs, D, P) Vl Vr  iff
+        Vr = V′ ⟨ c ! ⟩ is an injection at β and
+        peel([], ωs, D, P) Vl V′
+    peel([], [], D, P)  =  P
+
+An entry peels its outermost seal and the rest, then reads the contents
+one stage down (mode `later`), or, in `≻` with no right wrapper, by `G`
+at the same stage (mode `guarded`):
+
+    entryᵈₙ(seals α αs ωs D) Vl Vr  iff
+        Vl = V ↓ seal α (repL(αs, D)) and
+        peel(αs, ωs, D, contentsᵈₙ,ₘ(D)) V Vr
+        where m = guarded if d = ≻ and ωs = [], and m = later otherwise
+
+    contentsᵈ₀,later(D)         =    everything
+    contentsᵈₖ₊₁,later(D)       =    𝒱ᵈₖ⟦ p ⟧ (envI(env, envR))
+    contentsᵈₙ,guarded(D)       =    Gₙ⟦ p ⟧ (envI(env, envR))
+        for D = desc(p, env, envR)
+
+**`★`.**  Both values are injections, and the left ground decides:
+
+    starᵈₙ Vl Vr  iff  Vl = W ⟨ c ! ⟩ is an injection at G and
+      G = α:    tagRelᵈₙ(tag(α)) W Vr
+      G = ι:    baseInj_ι(W, Vr)
+      G = ★⇒★:  n = 0, or n = k + 1 and starFunᵈₖ W Vr
+      G = ∀★:   n = 0, or n = k + 1 and starAllᵈₖ W Vr
+
+    tagRelᵈₙ(β, e) W Vr     iff  Vr = Wr ⟨ c ! ⟩ is an injection at β
+                                 and entryᵈₙ(e) W Wr
+    tagRelᵈₙ(none, e) W Vr  iff  entryᵈₙ(e) W Vr
+
+    starFunᵈₖ W Vr          iff  Vr = Wr ⟨ c ! ⟩ is an injection at
+                                 ★⇒★ and 𝒱ᵈₖ⟦ ★⇒★ ⊑ ★⇒★ ⟧ ∅ W Wr
+
+(`★⇒★ ⊑ ★⇒★` is `⇒⊑⇒ ★⊑★ ★⊑★` under `Φ = ∅`.)
+
+**Functions.**  For `p : Φ ⊢ A ⊑ A′` and `q : Φ ⊢ B ⊑ B′`:
+
+    funRelᵈₙ(p, q) w δ Vl Vr  iff  for every e : w′ ⊒ w, n′ ≤ n and
+      values Wl, Wr with 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e) Wl Wr and
+      Typed_w′(δr(A′), Wr):
+        ℰᵈₙ′⟦ q ⟧ w′ (δ↑e) (ρL(Vl) · Wl) (Vr · Wr)
+
+    funStarᵈₙ(p, q) Vl Vr     iff  Vr = Wr ⟨ c ! ⟩ is an injection at
+                                   ★⇒★ and funRelᵈₙ(p, q) Vl Wr
+
+**Universals.**  Each `∀` clause quantifies over an extension
+`e : w′ ⊒ w`, a stage `n′ ≤ n` and a sealed descriptor `S` over `w′`,
+and instantiates at the types of `S`.  Write `δ′ = δ↑e`,
+`Vl′ = ρL(Vl)`, `T = leftTyS(S)` and `T′ = rightTyS(S)`.  Where a
+clause asks that a right type name only names of `ΘR(w′)`, it holds
+vacuously otherwise.
+
+    allPairᵈₙ(p) Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
+      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΘR(w′),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
+          (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
+
+    allOnlyᵈₙ(p) Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ B,  iff  for all e, n′,
+      and S with OnlyS(S),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyLeafSᵈₙ′(S))))
+          (Vl′ ⦂∀X.δl′(A) [T])  Vr
+
+    allOnlyG₀(p)  =  everything
+    allOnlyGₖ₊₁(p) Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ ★,  iff  for all e,
+      n′ ≤ k + 1, and S with OnlyS(S),
+        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyLeafS≻ₙ′₋₁(S)))) ]
+          (Vl′ ⦂∀X.δl′(A) [T])  Vr
+
+    allDeadᵈₙ(p) Vl Wr, for p : Φ, X dead ⊢ A ⊑ ★,  iff  for all e, n′,
+      and S with WFS(S), if T′ names only names of ΘR(w′),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
+          (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
+
+    allDeadStarᵈₙ(p) Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★
+                                 and allDeadᵈₙ(p) Vl Wr
+
+    starAllᵈₙ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and
+      for all e, n′, and S with WFS(S), if T′ names only names of
+      ΘR(w′),
+        ℰᵈₙ′[ starAtᵈ ] (Vl′ ⦂∀X.★ [T])  (Wr ⦂∀X.★ [T′])
+      where starAt≺ at stage m is star≺ₘ, and starAt≻ is Gₘ⟦ ★⊑★ ⟧ ∅.
+
+`ℰᵈₙ′[ 𝒲 ]` is the expression relation at the value relation `𝒲`
+(next section).  `starAll` is also `★`'s payload at the ground `∀★`,
+and `∀★⊑★` is read by it, so that `∀X.★` with `X` dead is related as
+`∀★`.
+
+**Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
+leaf, built from the sealed descriptor `S = sdesc(αs, ωs, D)` and
+defined only below the instantiation stage `n′`.  At stage `k`, world
+`w″` and renamings `τL`, `τR`, write `τ(D) = desc(p, env, envR)` for
+`D` renamed, and `δ_D = envI(env, envR)`:
+
+    leafBelowᵈₙ′(D) k w″ τL τR  =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
+                                   nothing otherwise
+    leafGₙ′(D) k w″ τL τR       =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
+                                   nothing otherwise
+    laterΩ(R) 0 w″ τL τR        =  everything
+    laterΩ(R) (k+1) w″ τL τR    =  R k w″ τL τR
+
+A left-only variable's leaf behind the right wrappers `ωs` reads the
+descriptor below `n′` in `≺`; in `≻`, by `G` up to `n′` with no
+wrapper, and one stage down with one:
+
+    onlyLeaf≺ₙ′(ωs, D)          =  leafBelow≺ₙ′(D)
+    onlyLeaf≻ₙ′([], D)          =  leafGₙ′(D)
+    onlyLeaf≻ₙ′(ω ∷ ωs, D)      =  laterΩ(leafBelow≻ₙ′(D))
+
+The sealed versions peel first:
+
+    leafBelowSᵈₙ′(S) k w″ τL τR  =
+        peel(τL(αs), τR(ωs), τ(D), leafBelowᵈₙ′(D) k w″ τL τR)
+    onlyLeafSᵈₙ′(S) k w″ τL τR   =
+        peel(τL(αs), τR(ωs), τ(D), onlyLeafᵈₙ′(ωs, D) k w″ τL τR)
+
+**Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
+has a left seal, so it is read one stage down (`later`), or by `G` at
+the same stage after peeling a seal (`guarded`).  `G` reads the same
+stage only through tags and entries, which peel the left term, or
+through `allOnlyG`, whose body `Gᵇ` reads the same stage only at a
+smaller body and whose leaf is bounded one stage down; every other
+call drops the stage.  The semantic leaves recurse on the bound `n′`.
+
+`peel` is `peelL` and `peelR` in an entry, and `peelSL` and `peelSR`
+in a sealed leaf.
+
+* `peelSL` [proof/LR/Relation.agda:245](../proof/LR/Relation.agda)
+* `peelSR` [proof/LR/Relation.agda:259](../proof/LR/Relation.agda)
+* `leafRel` [proof/LR/Relation.agda:443](../proof/LR/Relation.agda)
 * `entry` [proof/LR/Relation.agda:449](../proof/LR/Relation.agda)
-
-**The guard convention for `≻`.**  In `≻` the left's steps are not
-counted, and left-only operations (a projection `？X`, a reveal, an
-instantiation) happen at precisions whose right type is `★`.  So every
-relation whose right type is `★` is read through a guarded relation
-`G` (`G` [proof/LR/Relation.agda:395](../proof/LR/Relation.agda)):
-
-    G 0 p          =  everything
-    G (k+1) ★⊑★    =  star at k + 1 (payloads read at k)
-    G (k+1) ι⊑★    =  Vl = $κ and Vr = $κ ⟨ ι! ⟩
-    G (k+1) ⇒⊑★    =  funStar at k
-    G (k+1) X⊑★    =  the leaf at k + 1
-    G (k+1) ∀⊑     =  injOf and allOnlyG at k + 1 (the new variable's
-                      leaf one stage down)
-    G (k+1) ∀★⊑★, ∀⊑★  =  starAll, allDeadStar at k
-
-`G` reads the same stage only through tags and entries, which peel a
-seal from the left term, so the definition is well founded.
+* `peelL` [proof/LR/Relation.agda:455](../proof/LR/Relation.agda)
+* `peelR` [proof/LR/Relation.agda:463](../proof/LR/Relation.agda)
+* `contents` [proof/LR/Relation.agda:470](../proof/LR/Relation.agda)
+* `star` [proof/LR/Relation.agda:479](../proof/LR/Relation.agda)
+* `tagRel` [proof/LR/Relation.agda:492](../proof/LR/Relation.agda)
+* `starFun` [proof/LR/Relation.agda:499](../proof/LR/Relation.agda)
+* `funRel` [proof/LR/Relation.agda:506](../proof/LR/Relation.agda)
+* `funStar` [proof/LR/Relation.agda:517](../proof/LR/Relation.agda)
+* `leafBelow` [proof/LR/Relation.agda:524](../proof/LR/Relation.agda)
+* `leafG` [proof/LR/Relation.agda:536](../proof/LR/Relation.agda)
+* `onlyLeaf` [proof/LR/Relation.agda:548](../proof/LR/Relation.agda)
+* `leafBelowS` [proof/LR/Relation.agda:556](../proof/LR/Relation.agda)
+* `allPair` [proof/LR/Relation.agda:564](../proof/LR/Relation.agda)
+* `onlyLeafS` [proof/LR/Relation.agda:582](../proof/LR/Relation.agda)
+* `allOnly` [proof/LR/Relation.agda:591](../proof/LR/Relation.agda)
+* `allOnlyG` [proof/LR/Relation.agda:607](../proof/LR/Relation.agda)
+* `allDead` [proof/LR/Relation.agda:625](../proof/LR/Relation.agda)
+* `allDeadStar` [proof/LR/Relation.agda:638](../proof/LR/Relation.agda)
+* `starAll` [proof/LR/Relation.agda:649](../proof/LR/Relation.agda)
+* `starAt` [proof/LR/Relation.agda:663](../proof/LR/Relation.agda)
 
 ## The expression relation
 
-`ℰᵍ` [proof/LR/Relation.agda:289](../proof/LR/Relation.agda) (and `ℰ d n p w δ`
-= `ℰᵍ d n w (𝒱≤ d _ p _ (δ ↑ _))`):
+Counted reduction `M —→ᵏ[ χs ] N`
+(`_—→^_[_]_` [proof/LR/Steps.agda:42](../proof/LR/Steps.agda)) is
+exactly `k` steps of `—→[ χ ]`, each counted, pure or store-changing.
 
-    ℰ≺ₙ Ml Mr  holds if one of
-      * Ml takes n steps (runs out);
-      * Ml —→^k blame with k < n;
-      * Ml —→^k Vl, Mr —↠ Vr, k + n′ = n, and Vl, Vr are related
-        at stage n′ in a world over the two final stores.
+The expression relation is generic in a value relation `𝒲` that gives,
+for every stage `n′ ≤ n` and extension `e : w′ ⊒ w`, a relation
+`𝒲ₙ′(e)` between left terms over `ΔL(w′)` and right terms over
+`ΘR(w′)` (`VRel`).  `ℰᵈₙ[ 𝒲 ] w Ml Mr`
+(`ℰᵍ` [proof/LR/Relation.agda:289](../proof/LR/Relation.agda)) holds
+if one of these holds:
 
-    ℰ≻ₙ Ml Mr  holds if one of
-      * Mr takes n steps;
-      * Ml —↠ blame (any number of steps);
-      * Ml —↠ Vl, Mr —→^k Vr, k + n′ = n, and Vl, Vr related at n′.
+    in ≺:
+      (out)     Ml —→ⁿ[ χs ] N for some χs and N;
+      (blame)   Ml —→ᵏ[ χs ] blame for some k < n;
+      (values)  Ml —→ᵏ[ χsL ] Vl and Mr —↠[ χsR ] Vr, where Vl, Vr
+                are values, k + n′ = n, and Arrive(𝒲ₙ′, χsL, χsR, Vl, Vr).
+
+    in ≻:
+      (out)     Mr —→ⁿ[ χs ] N for some χs and N;
+      (blame)   Ml —↠[ χs ] blame;
+      (values)  Ml —↠[ χsL ] Vl and Mr —→ᵏ[ χsR ] Vr, where Vl, Vr
+                are values, k + n′ = n, and Arrive(𝒲ₙ′, χsL, χsR, Vl, Vr).
 
 A right `blame` is never allowed unless the left also blames.
+
+`Arrive(𝒲ₙ′, χsL, χsR, Vl, Vr)`
+(`Arrive` [proof/LR/Relation.agda:276](../proof/LR/Relation.agda))
+holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
+`w′` over the two final stores, namely:
+
+* `ΔL(w′)` is `ΔL(w)` followed by the names that `χsL` allocates, and
+  `ρL` is the inclusion;
+* `ΘR(w′)` is `ΘR(w)` followed by the names that `χsR` allocates, and
+  `ΣR(w′)` is `ΣR(w)` with the bindings of `χsR` added;
+* `χsR` allocates the reserved names of `w` first, oldest first, and
+  then names that extend the scope: `ΔR(w′)` is `ΔR(w)` followed by
+  those new names
+  (`Steps` [proof/LR/World.agda:83](../proof/LR/World.agda));
+* `tag(w′)` agrees with `tag(w)` on the names of `ΔL(w)`, and gives
+  the new left names any tags (they are existentially chosen).
+
+The expression relation at a derivation reads `𝒱` in each future:
+
+    ℰᵈₙ⟦ p ⟧ w δ  =  ℰᵈₙ[ 𝒲 ] w,   where 𝒲ₙ′(e) = 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e)
+
+(`ℰ` [proof/LR/Relation.agda:673](../proof/LR/Relation.agda)).  The
+cast lemma and the fundamental lemma's environments also ask for the
+right value to be typed:
+
+    𝒱ᵀᵈₙ⟦ p ⟧ w δ Vl Vr  iff  Typed_w(δr(A′), Vr) and 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
+
+(`𝒱ᵀ` [proof/LR/Relation.agda:685](../proof/LR/Relation.agda)).
 
 ## The fundamental lemma
 
@@ -1047,7 +1396,7 @@ the right term is typed, and for every direction, stage `n`, world `w`,
 embeddings `ηL`, `ηR` of the term's type variables into the stores,
 interpretation `δ` satisfying `FundI`, and closing substitutions related by `𝒢`,
 
-    ℰᵈₙ⟦ p ⟧ δ w (close ηL σL M) (close ηR σR M′).
+    ℰᵈₙ⟦ p ⟧ w δ (close ηL σL M) (close ηR σR M′).
 
 `FundI` (`FundI` [proof/LR/Semantic.agda:63](../proof/LR/Semantic.agda)) fixes
 the fundamental lemma's interpretations: every type variable is a store

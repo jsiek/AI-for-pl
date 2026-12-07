@@ -1093,8 +1093,6 @@ used below:
   (`Typedᴿ` [proof/LR/Relation.agda:199](../proof/LR/Relation.agda)).
 * `V` is an **injection at the ground `G`** if `V = W ⟨ c ! ⟩` with
   `c : C ∼ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
-* `baseInj_ι(Vl, Vr)` holds if `Vl = $κ` and `Vr = $κ ⟨ c ! ⟩` is an
-  injection at `ι`, for some `κ`.
 * `injOf(p, Vr)`
   (`injOf` [proof/LR/Relation.agda:234](../proof/LR/Relation.agda)),
   the ground at which a left-only `∀` into `★` says its right value is
@@ -1110,33 +1108,87 @@ Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)):
 `d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
 program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
 a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΘR(w)`,
-`𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below together with the guarded
-relations `G` and `Gᵇ` and the auxiliary relations, all mutually
-(`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda)).  A
-clause leaves `w` and `δ` implicit when it does not change them, and
+`𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below, mutually with the clauses at
+`★` (`𝒮`), the guarded relations `G` and `Gᵇ`, entries and the
+semantic leaves (`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda)).
+A clause leaves `w` and `δ` implicit when it does not change them, and
 "everything" and "nothing" are the full and the empty relation.
+`ℰᵈₙ⟦ p ⟧` and `ℰᵈₙ[ 𝒲 ]` are the expression relation (next section).
 
-In both directions:
+The clauses for `⇒` read their arguments, and the clauses for `∀`
+instantiate, in every future: they quantify over an extension
+`e : w′ ⊒ w` and a stage `n′ ≤ n`, and a `∀` clause also over a sealed
+descriptor `S` over `w′`, at whose types it instantiates.  In them,
 
-    𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr       iff  Vl = Vr = $κ for some κ
-    𝒱ᵈₙ⟦ X⊑Y ⟧             =    leafRelᵈₙ(leaf(X))
-    𝒱ᵈₙ⟦ X⊑★ ⟧             =    leafRelᵈₙ(leaf(X))
-    𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧         =    funRelᵈₙ(p, q)
-    𝒱ᵈₙ⟦ ∀⊑∀ p ⟧           =    allPairᵈₙ(p)
-    𝒱ᵈₙ⟦ ∀⊑ p ⟧            =    allOnlyᵈₙ(p)          if A′ ≠ ★
-    𝒱ᵈₙ⟦ bot-elim ⟧        =    nothing
-    𝒱ᵈₙ⟦ bot⊑★ ⟧           =    nothing
+    δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTyS(S)      T′ = rightTyS(S)
 
-The other rules have right type `★`.  In `≺`:
+Where a clause asks that a right type name only names of `ΘR(w′)`, it
+holds vacuously for the `S` where that fails.
 
-    𝒱≺ₙ⟦ ★⊑★ ⟧             =    star≺ₙ
-    𝒱≺ₙ⟦ ι⊑★ ⟧             =    baseInj_ι
-    𝒱≺ₙ⟦ ⇒⊑★ p q ⟧         =    funStar≺ₙ(p, q)
-    𝒱≺ₙ⟦ ∀⊑ p ⟧ Vl Vr      iff  injOf(p, Vr) and allOnly≺ₙ(p) Vl Vr
-    𝒱≺ₙ⟦ ∀★⊑★ ⟧            =    starAll≺ₙ
-    𝒱≺ₙ⟦ ∀⊑★ p ⟧           =    allDeadStar≺ₙ(p)
+**In both directions:**
 
-In `≻` these six are read through the guard: `𝒱≻ₙ⟦ p ⟧ = Gₙ⟦ p ⟧`.
+    𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr  iff  Vl = Vr = $κ for some κ
+
+    𝒱ᵈₙ⟦ X⊑Y ⟧ Vl Vr and 𝒱ᵈₙ⟦ X⊑★ ⟧ Vl Vr  iff
+        entryᵈₙ(e) Vl Vr           if leaf(X) = syn e
+        R n w id id Vl Vr          if leaf(X) = sem R
+
+    𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Vr, for p : Φ ⊢ A ⊑ A′ and q : Φ ⊢ B ⊑ B′,  iff
+      for all e, n′, and values Wl, Wr with 𝒱ᵈₙ′⟦ p ⟧ w′ δ′ Wl Wr and
+      Typed_w′(δr(A′), Wr),
+        ℰᵈₙ′⟦ q ⟧ w′ δ′ (Vl′ · Wl) (Vr · Wr)
+
+    𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
+      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΘR(w′),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
+          (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
+
+    𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ B and d = ≺ or B ≠ ★,
+      iff  if B = ★ then injOf(p, Vr), and
+      for all e, n′, and S with OnlyS(S),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyLeafSᵈₙ′(S))))
+          (Vl′ ⦂∀X.δl′(A) [T])  Vr
+
+    𝒱ᵈₙ⟦ bot-elim ⟧ = 𝒱ᵈₙ⟦ bot⊑★ ⟧ = nothing
+
+**At `★`.**  The other rules have right type `★`.  `≺` reads them by
+the clauses `𝒮`, and `≻` through the guard, as it does `∀⊑` into `★`:
+
+    𝒱≺ₙ⟦ p ⟧ = 𝒮≺ₙ⟦ p ⟧      𝒱≻ₙ⟦ p ⟧ = Gₙ⟦ p ⟧
+        for p = ★⊑★, ι⊑★, ⇒⊑★ q r, ∀★⊑★, ∀⊑★ q
+    𝒱≻ₙ⟦ ∀⊑ q ⟧ = Gₙ⟦ ∀⊑ q ⟧                   into ★
+
+The clauses at `★`:
+
+    𝒮ᵈₙ⟦ ★⊑★ ⟧ Vl Vr  iff  Vl = W ⟨ c ! ⟩ is an injection at G, and
+      G = α:    if tag(α) = (β, e): Vr = Wr ⟨ c′ ! ⟩ is an injection at
+                β and entryᵈₙ(e) W Wr;
+                if tag(α) = (none, e): entryᵈₙ(e) W Vr
+      G = ι:    Vr = W ⟨ c′ ! ⟩ is an injection at ι and W = $κ
+      G = ★⇒★:  n = 0, or n = k + 1, Vr = Wr ⟨ c′ ! ⟩ is an injection
+                at ★⇒★ and 𝒱ᵈₖ⟦ ⇒⊑⇒ ★⊑★ ★⊑★ ⟧ ∅ W Wr
+      G = ∀★:   n = 0, or n = k + 1 and 𝒮ᵈₖ⟦ ∀★⊑★ ⟧ W Vr
+
+    𝒮ᵈₙ⟦ ι⊑★ ⟧ Vl Vr  iff  Vl = $κ and Vr = $κ ⟨ c ! ⟩ is an injection
+                           at ι, for some κ
+
+    𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ★⇒★
+                               and 𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Wr
+
+    𝒮ᵈₙ⟦ ∀★⊑★ ⟧ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and
+      for all e, n′, and S with WFS(S), if T′ names only names of
+      ΘR(w′),
+        ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅ (Vl′ ⦂∀X.★ [T])  (Wr ⦂∀X.★ [T′])
+
+    𝒮ᵈₙ⟦ ∀⊑★ p ⟧ Vl Vr, for p : Φ, X dead ⊢ A ⊑ ★,  iff
+      Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and for all e, n′, and S
+      with WFS(S), if T′ names only names of ΘR(w′),
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
+          (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
+
+In `𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧`, `⇒⊑⇒ p q` relates `A ⇒ B` to `★ ⇒ ★`.  The
+ground `∀★` of `★` is read by the `∀★⊑★` clause, and both `∀` clauses
+here instantiate both sides at `S`'s two types, as `∀⊑∀` does.
 
 **The guard.**  In `≻` the left's steps are not counted, and left-only
 operations (a projection `？α`, a reveal, an instantiation) happen at
@@ -1144,38 +1196,36 @@ precisions whose right type is `★`.  The guarded relation `G`
 (`G` [proof/LR/Relation.agda:395](../proof/LR/Relation.agda)) reads
 stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
 
-    G₀⟦ p ⟧                =    everything
-    Gₖ₊₁⟦ ★⊑★ ⟧            =    star≻ₖ₊₁
-    Gₖ₊₁⟦ ι⊑★ ⟧            =    baseInj_ι
-    Gₖ₊₁⟦ ⇒⊑★ p q ⟧        =    funStar≻ₖ(p, q)
-    Gₖ₊₁⟦ X⊑★ ⟧            =    leafRel≻ₖ₊₁(leaf(X))
-    Gₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr     iff  injOf(p, Vr) and allOnlyGₖ₊₁(p) Vl Vr
-                                (A′ = ★)
-    Gₖ₊₁⟦ ∀★⊑★ ⟧           =    starAll≻ₖ
-    Gₖ₊₁⟦ ∀⊑★ p ⟧          =    allDeadStar≻ₖ(p)
-    Gₖ₊₁⟦ bot⊑★ ⟧          =    nothing
-    Gₖ₊₁⟦ p ⟧              =    𝒱≻ₖ⟦ p ⟧         for every other p
+    G₀⟦ p ⟧            =  everything
+    Gₖ₊₁⟦ ★⊑★ ⟧        =  𝒮≻ₖ₊₁⟦ ★⊑★ ⟧    (its payloads drop a stage)
+    Gₖ₊₁⟦ ι⊑★ ⟧        =  𝒮≻ₖ₊₁⟦ ι⊑★ ⟧
+    Gₖ₊₁⟦ X⊑★ ⟧        =  𝒱≻ₖ₊₁⟦ X⊑★ ⟧    (the leaf)
+    Gₖ₊₁⟦ p ⟧          =  𝒮≻ₖ⟦ p ⟧         for p = ⇒⊑★ q r, ∀★⊑★, ∀⊑★ q
+    Gₖ₊₁⟦ bot⊑★ ⟧      =  nothing
+    Gₖ₊₁⟦ p ⟧          =  𝒱≻ₖ⟦ p ⟧         for every other p, except
+                                            ∀⊑ into ★:
 
-`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:416](../proof/LR/Relation.agda)) is
-`G` at the body of a left-only `∀` into `★`.  A body is not a variable
-and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★` and
-`bot⊑★` are not bodies:
+    Gₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ ★,  iff  injOf(p, Vr),
+      and for all e, n′ ≤ k + 1, and S with OnlyS(S),
+        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyLeafS≻ₙ′₋₁(S)))) ]
+          (Vl′ ⦂∀X.δl′(A) [T])  Vr
 
-    Gᵇ₀⟦ p ⟧               =    everything
-    Gᵇₖ₊₁⟦ ⇒⊑★ p q ⟧       =    funStar≻ₖ(p, q)
-    Gᵇₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr    iff  injOf(p, Vr) and allOnlyGₖ₊₁(p) Vl Vr
-    Gᵇₖ₊₁⟦ ∀★⊑★ ⟧          =    starAll≻ₖ
-    Gᵇₖ₊₁⟦ ∀⊑★ p ⟧         =    allDeadStar≻ₖ(p)
-    Gᵇₖ₊₁⟦ p ⟧             =    nothing    (★⊑★, ι⊑★, X⊑★, bot⊑★)
+The last clause is the guarded `∀⊑` clause: its body is read by `Gᵇ`
+at the same stage, and the new variable's leaf one stage down
+(`n′ − 1`).
+`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:416](../proof/LR/Relation.agda))
+is `G` at a body of a left-only `∀` into `★`.  A body is not a
+variable and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★`
+and `bot⊑★` are not bodies:
 
-**Leaves and entries.**  A leaf is read as its entry, or by its
-relation at the current world with the identity renamings:
+    Gᵇ₀⟦ p ⟧           =  everything
+    Gᵇₖ₊₁⟦ p ⟧         =  Gₖ₊₁⟦ p ⟧        for p = ⇒⊑★ q r, ∀⊑ q, ∀★⊑★,
+                                            ∀⊑★ q
+    Gᵇₖ₊₁⟦ p ⟧         =  nothing          for p = ★⊑★, ι⊑★, X⊑★, bot⊑★
 
-    leafRelᵈₙ(syn e)       =    entryᵈₙ(e)
-    leafRelᵈₙ(sem R)       =    R n w id id
-
-`peel(αs, ωs, D, P)` peels the left seals `αs` and the right wrappers
-`ωs`, outermost first, checking each representation, then applies `P`:
+**Entries.**  `peel(αs, ωs, D, P)` peels the left seals `αs` and the
+right wrappers `ωs`, outermost first, checking each representation,
+then applies `P`:
 
     peel(α′ ∷ αs, ωs, D, P) Vl Vr  iff
         Vl = V ↓ seal α′ (repL(αs, D)) and peel(αs, ωs, D, P) V Vr
@@ -1199,75 +1249,6 @@ at the same stage (mode `guarded`):
     contentsᵈₖ₊₁,later(D)       =    𝒱ᵈₖ⟦ p ⟧ (envI(env, envR))
     contentsᵈₙ,guarded(D)       =    Gₙ⟦ p ⟧ (envI(env, envR))
         for D = desc(p, env, envR)
-
-**`★`.**  Both values are injections, and the left ground decides:
-
-    starᵈₙ Vl Vr  iff  Vl = W ⟨ c ! ⟩ is an injection at G and
-      G = α:    tagRelᵈₙ(tag(α)) W Vr
-      G = ι:    baseInj_ι(W, Vr)
-      G = ★⇒★:  n = 0, or n = k + 1 and starFunᵈₖ W Vr
-      G = ∀★:   n = 0, or n = k + 1 and starAllᵈₖ W Vr
-
-    tagRelᵈₙ(β, e) W Vr     iff  Vr = Wr ⟨ c ! ⟩ is an injection at β
-                                 and entryᵈₙ(e) W Wr
-    tagRelᵈₙ(none, e) W Vr  iff  entryᵈₙ(e) W Vr
-
-    starFunᵈₖ W Vr          iff  Vr = Wr ⟨ c ! ⟩ is an injection at
-                                 ★⇒★ and 𝒱ᵈₖ⟦ ★⇒★ ⊑ ★⇒★ ⟧ ∅ W Wr
-
-(`★⇒★ ⊑ ★⇒★` is `⇒⊑⇒ ★⊑★ ★⊑★` under `Φ = ∅`.)
-
-**Functions.**  For `p : Φ ⊢ A ⊑ A′` and `q : Φ ⊢ B ⊑ B′`:
-
-    funRelᵈₙ(p, q) w δ Vl Vr  iff  for every e : w′ ⊒ w, n′ ≤ n and
-      values Wl, Wr with 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e) Wl Wr and
-      Typed_w′(δr(A′), Wr):
-        ℰᵈₙ′⟦ q ⟧ w′ (δ↑e) (ρL(Vl) · Wl) (Vr · Wr)
-
-    funStarᵈₙ(p, q) Vl Vr     iff  Vr = Wr ⟨ c ! ⟩ is an injection at
-                                   ★⇒★ and funRelᵈₙ(p, q) Vl Wr
-
-**Universals.**  Each `∀` clause quantifies over an extension
-`e : w′ ⊒ w`, a stage `n′ ≤ n` and a sealed descriptor `S` over `w′`,
-and instantiates at the types of `S`.  Write `δ′ = δ↑e`,
-`Vl′ = ρL(Vl)`, `T = leftTyS(S)` and `T′ = rightTyS(S)`.  Where a
-clause asks that a right type name only names of `ΘR(w′)`, it holds
-vacuously otherwise.
-
-    allPairᵈₙ(p) Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
-      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΘR(w′),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
-          (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
-
-    allOnlyᵈₙ(p) Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ B,  iff  for all e, n′,
-      and S with OnlyS(S),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyLeafSᵈₙ′(S))))
-          (Vl′ ⦂∀X.δl′(A) [T])  Vr
-
-    allOnlyG₀(p)  =  everything
-    allOnlyGₖ₊₁(p) Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ ★,  iff  for all e,
-      n′ ≤ k + 1, and S with OnlyS(S),
-        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyLeafS≻ₙ′₋₁(S)))) ]
-          (Vl′ ⦂∀X.δl′(A) [T])  Vr
-
-    allDeadᵈₙ(p) Vl Wr, for p : Φ, X dead ⊢ A ⊑ ★,  iff  for all e, n′,
-      and S with WFS(S), if T′ names only names of ΘR(w′),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
-          (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
-
-    allDeadStarᵈₙ(p) Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★
-                                 and allDeadᵈₙ(p) Vl Wr
-
-    starAllᵈₙ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and
-      for all e, n′, and S with WFS(S), if T′ names only names of
-      ΘR(w′),
-        ℰᵈₙ′[ starAtᵈ ] (Vl′ ⦂∀X.★ [T])  (Wr ⦂∀X.★ [T′])
-      where starAt≺ at stage m is star≺ₘ, and starAt≻ is Gₘ⟦ ★⊑★ ⟧ ∅.
-
-`ℰᵈₙ′[ 𝒲 ]` is the expression relation at the value relation `𝒲`
-(next section).  `starAll` is also `★`'s payload at the ground `∀★`,
-and `∀★⊑★` is read by it, so that `∀X.★` with `X` dead is related as
-`∀★`.
 
 **Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
 leaf, built from the sealed descriptor `S = sdesc(αs, ωs, D)` and
@@ -1301,10 +1282,16 @@ The sealed versions peel first:
 has a left seal, so it is read one stage down (`later`), or by `G` at
 the same stage after peeling a seal (`guarded`).  `G` reads the same
 stage only through tags and entries, which peel the left term, or
-through `allOnlyG`, whose body `Gᵇ` reads the same stage only at a
+through the guarded `∀⊑` clause, whose body `Gᵇ` reads the same stage only at a
 smaller body and whose leaf is bounded one stage down; every other
 call drops the stage.  The semantic leaves recurse on the bound `n′`.
 
+In the Agda the clauses above are split into the functions below:
+the `⇒⊑⇒` clause is `funRel`, the `∀⊑∀` clause `allPair`, the `∀⊑`
+clause `allOnly` (guarded, `allOnlyG`), the clauses at `★` are `star`
+(with `tagRel`, `baseInj`, `starFun`), `funStar`, `starAll` and
+`allDeadStar` (with `allDead`), `ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅` in the `∀★⊑★`
+clause is `starAt`, and a leaf is read by `leafRel`.
 `peel` is `peelL` and `peelR` in an entry, and `peelSL` and `peelSR`
 in a sealed leaf.
 

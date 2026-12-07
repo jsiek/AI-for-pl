@@ -921,6 +921,42 @@ related types.
 * `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:164](../proof/LR/CastPrecision.agda)
 * `⊑⟨⟩` [proof/LR/CastPrecision.agda:176](../proof/LR/CastPrecision.agda)
 
+## What the relation must handle
+
+The value relation `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` relates a left value to a less
+precise right value at the precision derivation `p`.  Each of its
+indices, and each auxiliary definition below, answers one difficulty:
+
+* **Two directions `d`.**  The guarantee has two halves: if the left
+  returns a value then so does the right; if the right returns a value
+  then the left returns one or blames.  A step-indexed relation proves
+  each half by counting the steps of the program whose run is assumed:
+  `≺` counts the left's steps and `≻` the right's (as in New, Jamner
+  and Ahmed).
+* **A stage `n`.**  `★` contains functions on `★`, so the relation at
+  `★` refers to itself; the stage (a step index) drops there.
+* **Worlds `w`.**  Both programs allocate type names as they run
+  (`β-Λ`, `β-inst`, `β-gen`), at different times and in different
+  numbers.  A world records the names each side has allocated, and what
+  a left value injected at a name, `W ⟨ α! ⟩`, is related to.  Related
+  values must stay related as the programs run on, so the function and
+  `∀` clauses quantify over future worlds.
+* **Descriptors.**  A `∀` value is related if its instantiations are
+  related for every relation that the bound variable might stand for,
+  as in parametricity.  Quantifying over relations into `Set` inside a
+  definition into `Set` needs an impredicative universe, which Agda
+  with `--safe` lacks.  So the `∀` clauses quantify over descriptors,
+  syntax that names a relation, and read the named relation only at
+  lower stages.
+* **Interpretations `δ`.**  `p` has free type variables; `δ` says
+  what each one is on each side and which relation its values are in.
+* **The guard `G`.**  In `≻` the left's steps are not counted, so a
+  left-only step (a projection `？α`, a reveal, an instantiation) must
+  take values related at stage `n` to values related at stage `n`.
+  Such steps happen at precisions into `★`, and `G` makes the relation
+  there read a lower stage, or the same stage on a smaller left term,
+  so that the definition stays well founded.
+
 ## Worlds
 
 In this section `α` ranges over left store names and `β` over right
@@ -932,18 +968,30 @@ has five parts:
 
 * `ΔL`, the names of the left store, oldest first.  Reduction never
   reads a store's contents (Section 5), so the world records only the
-  names.
+  names, which left values mention in seals and injections.
 * `ΔR`, the right **scope**: names, oldest first.
 * `ΘR`, the right **store**: a prefix of `ΔR`
   (`Prefix` [proof/LR/World.agda:57](../proof/LR/World.agda)).  The
   names of `ΔR` after `ΘR` are **reserved**: the right program
   allocates them next, so that a right run can be replayed from an
   earlier store.  The world is **ordinary** if `ΘR = ΔR`.
+  *Why:* the right may allocate before the left.  A right cast
+  `inst X. c` allocates when the cast runs, while a left cast `∀ᶜX. c′`
+  allocates only at each later type application.  The cast lemma
+  relates the two by replaying the right's run from the earlier store,
+  and the tags created meanwhile already name the variables that the
+  replay will allocate (`notes/logrel-dgg.md`, Section 7, Design (W)).
 * `ΣR`, the right store's contents: a store over `ΘR` (Section 5), in
-  which right terms are typed.
+  which right terms are typed.  *Why:* the cast lemma needs right
+  values to be typed.  An ill-typed right value such as `$0` passes
+  the `∀⊑∀` clause at low stages, but a right `inst` cast on it gets
+  stuck.  Typing needs the contents: `V ↑ unseal β R` is typed only
+  where the store binds `β := R`.
 * `tag`, which gives every `α ∈ ΔL` a tag `tag(α)` (next section): how
   a left value injected at the ground `α` relates to a right value of
-  type `★`.
+  type `★`.  *Why:* the `★⊑★` clause meets left values `W ⟨ α! ⟩`.
+  What `W` must be related to depends on the instantiation that
+  allocated `α`, not on any type in `p`, so the world records it.
 
 Left terms are over `ΔL` and right terms over `ΘR`; tags, descriptors
 and interpretations may name any right name of `ΔR`.
@@ -963,6 +1011,14 @@ right scope and store only grow at their new ends.  (The Agda, being de
 Bruijn, also has renamings `ρR` of the scope and `ρS` of the store;
 `Grows` and `Coh` force both to be the inclusions, which are the
 identity on names.)
+
+*Why each condition.*  Extensions are the futures in which related
+values must stay related, so the relation is closed under them.
+Condition 2 keeps what old left names relate to, and 3 keeps right
+terms typed.  The right grows only at its new end because a replay
+allocates the oldest reserved name: if an extension could insert a name
+among older ones, the replayed run would allocate a different name than
+the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 
 ## Descriptors
 
@@ -995,6 +1051,27 @@ over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
 * A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
   its outermost left seal; a `∀` clause instantiates at one.
 
+*Why each form.*
+
+* Descriptors are syntax so that the `∀` clauses can quantify over
+  them (see "What the relation must handle").
+* An entry's left seals form a list because instantiating at a name
+  seals twice.  If `f ⦂∀X.B [α]` runs, `β-Λ` allocates `β := α`, and an
+  argument of type `α`, already `W ↓ seal α R`, is sealed again at
+  `β`: `(W ↓ seal α R) ↓ seal β α`, described by `seals β [α] ωs D`.
+  So a seal's representation is the next seal's name (`repL` below).
+* Every entry has at least one left seal, so reading an entry always
+  removes a seal from the left value; this keeps the relation well
+  founded (see "Well-foundedness").
+* Right wrappers include tags because a left-only variable bound by a
+  right `gen` reaches the right as `(Wr ↓ seal β R′) ⟨ β! ⟩` while the
+  left value is only sealed (`notes/logrel-dgg.md`, Gap D2).
+* A tag `(β, e)` is for a name allocated on both sides, whose right
+  values are injected at `β` too; `(none, e)` is for a left-only name.
+* A `∀` clause instantiates at a sealed descriptor, not a descriptor,
+  because the type argument may itself be a name: for `f ⦂∀X.B [α]`
+  the clause needs `sdesc([α], ωs, D)`, whose left type is `α`.
+
 The types that a descriptor relates, and the representation types of
 seals:
 
@@ -1014,6 +1091,11 @@ seals:
 In the entry `seals α αs ωs D`, the seal at `α` has representation
 `repL(αs, D)`: the next seal's name, or the contents' type.  Likewise
 a wrapper in front of `ωs` wraps a value of type `repR(ωs, D)`.
+*Why:* `leftTyS` and `rightTyS` are the type arguments a `∀` clause
+passes to the two instantiations.  A seal records its representation
+(`seal α R`), and `conceal-reveal` fires only when the unseal expects
+the same one, so the relation checks representations: related sealed
+values then unseal together.
 
 `WF(D)`, for `D = desc(p, env, envR)` and `p : Φ ⊢ A ⊑ A′`, holds if
 
@@ -1028,6 +1110,14 @@ A sealed descriptor `S = sdesc(αs, ωs, D)` is **well formed**,
 its right values have type `★`: `ωs = rtag β ∷ ωs′` for some `β`, or
 `ωs = []` and `A′ = ★`.  Renaming a descriptor, entry or tag renames
 every name in it.
+
+*Why:* the two conditions of `WF` make every right type of the
+descriptor a name or `★` (a paired variable's right type is the name
+that seals it), so a conversion at a fresh name passes over the
+descriptor's right values unchanged; the conversion lemmas need this.
+`OnlyS` is for the `∀⊑` clause: at `X⊑★` the right
+side does not instantiate, so `X`'s right values are values of type
+`★` (`notes/logrel-dgg.md`, Gaps D1 and D2).
 
 Examples, from the charter of `Desc.agda`:
 
@@ -1073,8 +1163,19 @@ has three parts:
 
 `δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
 A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
-is built by a `∀` clause for its bound variable.  The interpretations
-used below:
+is built by a `∀` clause for its bound variable.
+
+*Why:* `δl` and `δr` give the type annotations of instantiations and
+the types at which right arguments are typed; the leaf says which
+values the variable relates.  There are two kinds of leaf because
+there are two kinds of variable.  The fundamental lemma closes a term's
+type variables with store names, whose values are sealed, so an entry
+describes them.  A `∀` clause's bound variable is instantiated at a
+type `T` that need not be a name, so its values need not be sealed,
+and reading them cannot remove a seal; instead the clause builds a
+relation that reads its descriptor only below the clause's stage.
+
+The interpretations used below:
 
     ∅                     for Φ = ∅
     envI(env, envR)       δl(X) = entryTy(env(X)), δr = envR and
@@ -1091,6 +1192,10 @@ used below:
 * A right value `Vr` is **typed at `T` in `w`**, `Typed_w(T, Vr)`, if
   every name in `T` is in `ΘR` and `⟨ ΘR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
   (`Typedᴿ` [proof/LR/Relation.agda:199](../proof/LR/Relation.agda)).
+  *Why:* the function clause asks for typed right arguments, since the
+  fundamental lemma's `λ` case types the substituted body, and the
+  cast lemma assumes a typed right value (see `ΣR` above).  Results of
+  runs are typed by preservation, so no other clause asks.
 * `V` is an **injection at the ground `G`** if `V = W ⟨ c ! ⟩` with
   `c : C ∼ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
 * `injOf(p, Vr)`
@@ -1101,6 +1206,15 @@ used below:
   - `p = ∀⊑ q` and `injOf(q, Vr)`;
   - `p` is `∀★⊑★` or `∀⊑★ q`, and `Vr` is an injection at `∀★`;
   - `p` is any other derivation.
+
+  *Why:* the body predicts the ground, and without this the `∀⊑` clause
+  into `★` says nothing about the right value.  Example: the left
+  `ΛX. λx. x` and the right `$0 ⟨ ℕ! ⟩` at `∀X. X ⇒ X ⊑ ★`.  In `≺`
+  at stage 1 the clause would hold, since the left's instantiation
+  takes the one counted step whatever the right is.  Yet a right cast
+  `？(★ ⇒ ★)` blames while the left is a value.  `injOf` requires the
+  right value to be injected at `★⇒★`, as the body `X ⇒ X ⊑ ★`
+  predicts (`notes/logrel-dgg.md`, Section 7, F1).
 
 ## The value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
@@ -1123,7 +1237,9 @@ descriptor `S` over `w′`, at whose types it instantiates.  In them,
     δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTyS(S)      T′ = rightTyS(S)
 
 Where a clause asks that a right type name only names of `ΘR(w′)`, it
-holds vacuously for the `S` where that fails.
+holds vacuously for the `S` where that fails.  *Why:* such an
+instantiation names a reserved name, which the right program has not
+allocated yet, so it cannot be one the right program performs.
 
 **In both directions:**
 
@@ -1189,6 +1305,10 @@ The clauses at `★`:
 In `𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧`, `⇒⊑⇒ p q` relates `A ⇒ B` to `★ ⇒ ★`.  The
 ground `∀★` of `★` is read by the `∀★⊑★` clause, and both `∀` clauses
 here instantiate both sides at `S`'s two types, as `∀⊑∀` does.
+*Why the left ground decides `★⊑★`:* where it is a name, its tag
+says what the right holds, which need not be injected at a name at all
+(a left-only name has a tag `(none, e)`); at the other grounds the
+right must be injected at the same ground.
 
 **The guard.**  In `≻` the left's steps are not counted, and left-only
 operations (a projection `？α`, a reveal, an instantiation) happen at
@@ -1212,11 +1332,17 @@ stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
 
 The last clause is the guarded `∀⊑` clause: its body is read by `Gᵇ`
 at the same stage, and the new variable's leaf one stage down
-(`n′ − 1`).
+(`n′ − 1`).  *Why not one stage down, as the other rules into `★`:*
+the body, say `X ⇒ X ⊑ ★`, is itself read through the guard, so the
+stage would drop twice for one guard, and the fundamental lemma's `•⊑`
+case at `B = ★` fails (`notes/logrel-dgg.md`, Section 7, F2).
 `Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:416](../proof/LR/Relation.agda))
 is `G` at a body of a left-only `∀` into `★`.  A body is not a
 variable and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★`
-and `bot⊑★` are not bodies:
+and `bot⊑★` are not bodies.  *Why a separate `Gᵇ`:* at one stage
+`Gᵇ` calls itself only on a smaller body, which the termination checker
+accepts; reading the body by `G` or `𝒱` allows a cycle at one stage
+through a leaf (F2).
 
     Gᵇ₀⟦ p ⟧           =  everything
     Gᵇₖ₊₁⟦ p ⟧         =  Gₖ₊₁⟦ p ⟧        for p = ⇒⊑★ q r, ∀⊑ q, ∀★⊑★,
@@ -1250,6 +1376,13 @@ at the same stage (mode `guarded`):
     contentsᵈₙ,guarded(D)       =    Gₙ⟦ p ⟧ (envI(env, envR))
         for D = desc(p, env, envR)
 
+*Why two modes:* the step that pays for dropping a stage must be
+counted.  In `≺` the left's unseal is counted; in `≻` a right wrapper
+is removed by a counted right step (`conceal-reveal` or `tag-untag`).
+In `≻` with no right wrapper (a left-only variable) only the left
+moves, uncounted, so the contents are read at the same stage, by `G`;
+this is well founded because the left value lost a seal.
+
 **Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
 leaf, built from the sealed descriptor `S = sdesc(αs, ωs, D)` and
 defined only below the instantiation stage `n′`.  At stage `k`, world
@@ -1263,9 +1396,15 @@ defined only below the instantiation stage `n′`.  At stage `k`, world
     laterΩ(R) 0 w″ τL τR        =  everything
     laterΩ(R) (k+1) w″ τL τR    =  R k w″ τL τR
 
+*Why below `n′`:* in the counted direction the instantiation takes a
+counted step before the body's values are compared, so the leaf is
+read only below `n′`.  It is empty above `n′`, not full, so that the
+relation stays downward closed in the stage.
+
 A left-only variable's leaf behind the right wrappers `ωs` reads the
 descriptor below `n′` in `≺`; in `≻`, by `G` up to `n′` with no
-wrapper, and one stage down with one:
+wrapper, and one stage down with one, for the reasons of the two
+modes of an entry:
 
     onlyLeaf≺ₙ′(ωs, D)          =  leafBelow≺ₙ′(D)
     onlyLeaf≻ₙ′([], D)          =  leafGₙ′(D)
@@ -1282,9 +1421,9 @@ The sealed versions peel first:
 has a left seal, so it is read one stage down (`later`), or by `G` at
 the same stage after peeling a seal (`guarded`).  `G` reads the same
 stage only through tags and entries, which peel the left term, or
-through the guarded `∀⊑` clause, whose body `Gᵇ` reads the same stage only at a
-smaller body and whose leaf is bounded one stage down; every other
-call drops the stage.  The semantic leaves recurse on the bound `n′`.
+through the guarded `∀⊑` clause, whose body `Gᵇ` reads the same stage
+only at a smaller body and whose leaf is bounded one stage down; every
+other call drops the stage.  The semantic leaves recurse on the bound `n′`.
 
 In the Agda the clauses above are split into the functions below:
 the `⇒⊑⇒` clause is `funRel`, the `∀⊑∀` clause `allPair`, the `∀⊑`
@@ -1363,13 +1502,19 @@ holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
 * `tag(w′)` agrees with `tag(w)` on the names of `ΔL(w)`, and gives
   the new left names any tags (they are existentially chosen).
 
+*Why:* the right's allocations are fixed by the world, so the relation
+can never identify two right names.  The new left names' tags are
+chosen by whoever proves `ℰ`: a left `gen` instantiated at `C`
+allocates `α` and injects its argument values at `α`, and the proof
+sets `tag(α)` to say what those values are related to.
+
 The expression relation at a derivation reads `𝒱` in each future:
 
     ℰᵈₙ⟦ p ⟧ w δ  =  ℰᵈₙ[ 𝒲 ] w,   where 𝒲ₙ′(e) = 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e)
 
 (`ℰ` [proof/LR/Relation.agda:673](../proof/LR/Relation.agda)).  The
 cast lemma and the fundamental lemma's environments also ask for the
-right value to be typed:
+right value to be typed (see `Typed` above for why):
 
     𝒱ᵀᵈₙ⟦ p ⟧ w δ Vl Vr  iff  Typed_w(δr(A′), Vr) and 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 

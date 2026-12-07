@@ -43,23 +43,23 @@ static bool isDigit(char c) {
 }
 //< is-digit
 //> is-at-end
-static bool isAtEnd() {
+static bool isAtEnd(void) {
   return *scanner.current == '\0';
 }
 //< is-at-end
 //> advance
-static char scanAdvance() {
+static char scanAdvance(void) {
   scanner.current++;
   return scanner.current[-1];
 }
 //< advance
 //> peek
-static char scanPeek() {
+static char scanPeek(void) {
   return *scanner.current;
 }
 //< peek
 //> peek-next
-static char peekNext() {
+static char peekNext(void) {
   if (isAtEnd()) return '\0';
   return scanner.current[1];
 }
@@ -89,7 +89,7 @@ static void errorToken(Token* token, const char* message) {
 }
 //< error-token
 //> skip-whitespace
-static void skipWhitespace() {
+static void skipWhitespace(void) {
   for (;;) {
     char c = scanPeek();
     switch (c) {
@@ -132,7 +132,7 @@ static TokenType checkKeyword(int start, int length,
 }
 //< check-keyword
 //> identifier-type
-static TokenType identifierType() {
+static TokenType identifierType(void) {
 //> keywords
   switch (scanner.start[0]) {
     case 'a': return checkKeyword(1, 2, "nd", TOKEN_AND);

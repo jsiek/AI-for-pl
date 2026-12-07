@@ -89,7 +89,7 @@ static void freeObject(Obj* object) {
 }
 //< Strings free-object
 //> Strings free-objects
-void freeObjects() {
+void freeObjects(void) {
   Obj* object = vm.objects;
   while (object != NULL) {
     Obj* next = object->next;

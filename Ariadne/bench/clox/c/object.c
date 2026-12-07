@@ -67,7 +67,7 @@ ObjClosure* newClosure(ObjFunction* function) {
 }
 //< Closures new-closure
 //> Calls and Functions new-function
-ObjFunction* newFunction() {
+ObjFunction* newFunction(void) {
   ObjFunction* function = ALLOCATE_OBJ(ObjFunction, OBJ_FUNCTION);
   function->arity = 0;
 //> Closures init-upvalue-count

@@ -16,7 +16,7 @@ summarised).  Files in this directory:
   `clox_full.c` is what is verified.
 * `spec_clox.v`: `CompSpecs`, `Vprog`, and frozen funspecs: the
   external functions (`realloc`, `fopen`, `fclose`, `fputs`, `fread`,
-  `fwrite`, `fgets`, `strtod`, `fmt_number`, `clock`, each with an
+  `fwrite`, `fgets`, `strtod`, `fmt_number`, `clock_seconds`, each with an
   axiom `body_X`; `exit` and `free` are VST's library specs,
   `body_exit`, `body_free`), the verified libc functions (`memcpy`,
   `memcmp`, `strlen`), `clox_main_spec` and `main_spec`.

@@ -130,13 +130,13 @@ ClassCompiler* currentClass = NULL;
 /* Compiling Expressions compiling-chunk < Calls and Functions current-chunk
 Chunk* compilingChunk;
 
-static Chunk* currentChunk() {
+static Chunk* currentChunk(void) {
   return compilingChunk;
 }
 */
 //> Calls and Functions current-chunk
 
-static Chunk* currentChunk() {
+static Chunk* currentChunk(void) {
   return &current->function->chunk;
 }
 //< Calls and Functions current-chunk
@@ -183,7 +183,7 @@ static void errorAtCurrent(const char* message) {
 //< Compiling Expressions error-at-current
 //> Compiling Expressions advance
 
-static void advance() {
+static void advance(void) {
   copyToken(&parser.previous, &parser.current); // Ariadne fix 5
 
   for (;;) {
@@ -247,7 +247,7 @@ static int emitJump(uint8_t instruction) {
 }
 //< Jumping Back and Forth emit-jump
 //> Compiling Expressions emit-return
-static void emitReturn() {
+static void emitReturn(void) {
 /* Calls and Functions return-nil < Methods and Initializers return-this
   emitByte(OP_NIL);
 */
@@ -340,10 +340,10 @@ static void initCompiler(Compiler* compiler, FunctionType type) {
 //< Local Variables init-compiler
 //> Compiling Expressions end-compiler
 /* Compiling Expressions end-compiler < Calls and Functions end-compiler
-static void endCompiler() {
+static void endCompiler(void) {
 */
 //> Calls and Functions end-compiler
-static ObjFunction* endCompiler() {
+static ObjFunction* endCompiler(void) {
 //< Calls and Functions end-compiler
   emitReturn();
 //> Calls and Functions end-function
@@ -360,12 +360,12 @@ static ObjFunction* endCompiler() {
 }
 //< Compiling Expressions end-compiler
 //> Local Variables begin-scope
-static void beginScope() {
+static void beginScope(void) {
   current->scopeDepth++;
 }
 //< Local Variables begin-scope
 //> Local Variables end-scope
-static void endScope() {
+static void endScope(void) {
   current->scopeDepth--;
 //> pop-locals
 
@@ -389,10 +389,10 @@ static void endScope() {
 //< Local Variables end-scope
 //> Compiling Expressions forward-declarations
 
-static void expression();
+static void expression(void);
 //> Global Variables forward-declarations
-static void statement();
-static void declaration();
+static void statement(void);
+static void declaration(void);
 //< Global Variables forward-declarations
 static ParseRule* getRule(TokenType type);
 static void parsePrecedence(Precedence precedence);
@@ -499,7 +499,7 @@ static void addLocal(Token* name) { // Ariadne fix 5
 }
 //< Local Variables add-local
 //> Local Variables declare-variable
-static void declareVariable() {
+static void declareVariable(void) {
   if (current->scopeDepth == 0) return;
 
   Token* name = &parser.previous;
@@ -532,7 +532,7 @@ static uint8_t parseVariable(const char* errorMessage) {
 }
 //< Global Variables parse-variable
 //> Local Variables mark-initialized
-static void markInitialized() {
+static void markInitialized(void) {
 //> Calls and Functions check-depth
   if (current->scopeDepth == 0) return;
 //< Calls and Functions check-depth
@@ -555,7 +555,7 @@ static void defineVariable(uint8_t global) {
 }
 //< Global Variables define-variable
 //> Calls and Functions argument-list
-static uint8_t argumentList() {
+static uint8_t argumentList(void) {
   uint8_t argCount = 0;
   if (!check(TOKEN_RIGHT_PAREN)) {
     do {
@@ -584,7 +584,7 @@ static void and_(bool canAssign) {
 //< Jumping Back and Forth and
 //> Compiling Expressions binary
 /* Compiling Expressions binary < Global Variables binary
-static void binary() {
+static void binary(void) {
 */
 //> Global Variables binary
 static void binary(bool canAssign) {
@@ -639,7 +639,7 @@ static void dot(bool canAssign) {
 //< Classes and Instances compile-dot
 //> Types of Values parse-literal
 /* Types of Values parse-literal < Global Variables parse-literal
-static void literal() {
+static void literal(void) {
 */
 //> Global Variables parse-literal
 static void literal(bool canAssign) {
@@ -654,7 +654,7 @@ static void literal(bool canAssign) {
 //< Types of Values parse-literal
 //> Compiling Expressions grouping
 /* Compiling Expressions grouping < Global Variables grouping
-static void grouping() {
+static void grouping(void) {
 */
 //> Global Variables grouping
 static void grouping(bool canAssign) {
@@ -664,7 +664,7 @@ static void grouping(bool canAssign) {
 }
 //< Compiling Expressions grouping
 /* Compiling Expressions number < Global Variables number
-static void number() {
+static void number(void) {
 */
 //> Compiling Expressions number
 //> Global Variables number
@@ -694,7 +694,7 @@ static void or_(bool canAssign) {
 }
 //< Jumping Back and Forth or
 /* Strings parse-string < Global Variables string
-static void string() {
+static void string(void) {
 */
 //> Strings parse-string
 //> Global Variables string
@@ -763,7 +763,7 @@ static void namedVariable(Token* name, bool canAssign) { // Ariadne fix 5
 }
 //< Global Variables read-named-variable
 /* Global Variables variable-without-assign < Global Variables variable
-static void variable() {
+static void variable(void) {
   namedVariable(parser.previous);
 }
 */
@@ -834,7 +834,7 @@ static void this_(bool canAssign) {
 //< Methods and Initializers this
 //> Compiling Expressions unary
 /* Compiling Expressions unary < Global Variables unary
-static void unary() {
+static void unary(void) {
 */
 //> Global Variables unary
 static void unary(bool canAssign) {
@@ -1025,7 +1025,7 @@ static ParseRule* getRule(TokenType type) {
 }
 //< Compiling Expressions get-rule
 //> Compiling Expressions expression
-static void expression() {
+static void expression(void) {
 /* Compiling Expressions expression < Compiling Expressions expression-body
   // What goes here?
 */
@@ -1035,7 +1035,7 @@ static void expression() {
 }
 //< Compiling Expressions expression
 //> Local Variables block
-static void block() {
+static void block(void) {
   while (!check(TOKEN_RIGHT_BRACE) && !check(TOKEN_EOF)) {
     declaration();
   }
@@ -1085,7 +1085,7 @@ static void function(FunctionType type) {
 }
 //< Calls and Functions compile-function
 //> Methods and Initializers method
-static void method() {
+static void method(void) {
   consume(TOKEN_IDENTIFIER, "Expect method name.");
   uint8_t constant = identifierConstant(&parser.previous);
 //> method-body
@@ -1111,7 +1111,7 @@ static void method() {
 }
 //< Methods and Initializers method
 //> Classes and Instances class-declaration
-static void classDeclaration() {
+static void classDeclaration(void) {
   consume(TOKEN_IDENTIFIER, "Expect class name.");
 //> Methods and Initializers class-name
   Token className; // Ariadne fix 5 (also the tokens below)
@@ -1185,7 +1185,7 @@ static void classDeclaration() {
 }
 //< Classes and Instances class-declaration
 //> Calls and Functions fun-declaration
-static void funDeclaration() {
+static void funDeclaration(void) {
   uint8_t global = parseVariable("Expect function name.");
   markInitialized();
   function(TYPE_FUNCTION);
@@ -1193,7 +1193,7 @@ static void funDeclaration() {
 }
 //< Calls and Functions fun-declaration
 //> Global Variables var-declaration
-static void varDeclaration() {
+static void varDeclaration(void) {
   uint8_t global = parseVariable("Expect variable name.");
 
   if (match(TOKEN_EQUAL)) {
@@ -1208,14 +1208,14 @@ static void varDeclaration() {
 }
 //< Global Variables var-declaration
 //> Global Variables expression-statement
-static void expressionStatement() {
+static void expressionStatement(void) {
   expression();
   consume(TOKEN_SEMICOLON, "Expect ';' after expression.");
   emitByte(OP_POP);
 }
 //< Global Variables expression-statement
 //> Jumping Back and Forth for-statement
-static void forStatement() {
+static void forStatement(void) {
 //> for-begin-scope
   beginScope();
 //< for-begin-scope
@@ -1282,7 +1282,7 @@ static void forStatement() {
 }
 //< Jumping Back and Forth for-statement
 //> Jumping Back and Forth if-statement
-static void ifStatement() {
+static void ifStatement(void) {
   consume(TOKEN_LEFT_PAREN, "Expect '(' after 'if'.");
   expression();
   consume(TOKEN_RIGHT_PAREN, "Expect ')' after condition."); // [paren]
@@ -1311,14 +1311,14 @@ static void ifStatement() {
 }
 //< Jumping Back and Forth if-statement
 //> Global Variables print-statement
-static void printStatement() {
+static void printStatement(void) {
   expression();
   consume(TOKEN_SEMICOLON, "Expect ';' after value.");
   emitByte(OP_PRINT);
 }
 //< Global Variables print-statement
 //> Calls and Functions return-statement
-static void returnStatement() {
+static void returnStatement(void) {
 //> return-from-script
   if (current->type == TYPE_SCRIPT) {
     error("Can't return from top-level code.");
@@ -1341,7 +1341,7 @@ static void returnStatement() {
 }
 //< Calls and Functions return-statement
 //> Jumping Back and Forth while-statement
-static void whileStatement() {
+static void whileStatement(void) {
 //> loop-start
   int loopStart = currentChunk()->count;
 //< loop-start
@@ -1361,7 +1361,7 @@ static void whileStatement() {
 }
 //< Jumping Back and Forth while-statement
 //> Global Variables synchronize
-static void synchronize() {
+static void synchronize(void) {
   parser.panicMode = false;
 
   while (parser.current.type != TOKEN_EOF) {
@@ -1386,7 +1386,7 @@ static void synchronize() {
 }
 //< Global Variables synchronize
 //> Global Variables declaration
-static void declaration() {
+static void declaration(void) {
 //> Classes and Instances match-class
   if (match(TOKEN_CLASS)) {
     classDeclaration();
@@ -1418,7 +1418,7 @@ static void declaration() {
 }
 //< Global Variables declaration
 //> Global Variables statement
-static void statement() {
+static void statement(void) {
   if (match(TOKEN_PRINT)) {
     printStatement();
 //> Jumping Back and Forth parse-for

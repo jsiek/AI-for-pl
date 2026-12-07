@@ -18,7 +18,7 @@ Definition Vprog : varspecs. mk_varspecs prog. Defined.
 
 (* ---- 1. Trusted (../../libc/TRUSTED_SPECS.md) -------------------- *)
 
-(* @libc FILE_handle realloc fopen fclose fputs fread fwrite fgets strtod fmt_number clock *)
+(* @libc FILE_handle realloc fopen fclose fputs fread fwrite fgets strtod fmt_number clock_seconds *)
 
 (* exit and free: VST's own exit_spec and free_spec (floyd/library.v,
    axioms body_exit, body_free), which with_library adds. *)
@@ -62,5 +62,5 @@ Definition main_spec :=
 (* The frozen entries a run's Gprog must contain (checked by find_id). *)
 Definition frozen_specs : funspecs :=
   [realloc_spec; fopen_spec; fclose_spec; fputs_spec; fread_spec;
-   fwrite_spec; fgets_spec; strtod_spec; fmt_number_spec; clock_spec;
+   fwrite_spec; fgets_spec; strtod_spec; fmt_number_spec; clock_seconds_spec;
    memcpy_spec; memcmp_spec; strlen_spec; clox_main_spec; main_spec].

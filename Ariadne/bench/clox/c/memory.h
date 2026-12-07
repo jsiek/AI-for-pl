@@ -34,7 +34,7 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize);
 // Ariadne fix 7: no garbage collector (markObject, markValue,
 // collectGarbage removed).
 //> Strings free-objects-h
-void freeObjects();
+void freeObjects(void);
 //< Strings free-objects-h
 
 #endif

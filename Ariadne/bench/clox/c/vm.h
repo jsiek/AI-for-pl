@@ -84,8 +84,8 @@ typedef enum {
 extern VM vm;
 
 //< Strings extern-vm
-void initVM();
-void freeVM();
+void initVM(void);
+void freeVM(void);
 /* A Virtual Machine interpret-h < Scanning on Demand vm-interpret-h
 InterpretResult interpret(Chunk* chunk);
 */
@@ -96,7 +96,7 @@ InterpretResult interpret(const char* source);
 // Ariadne fix 5: push copies *value; pop returns the popped slot, valid
 // until the next push.
 void push(const Value* value);
-Value* pop();
+Value* pop(void);
 //< push-pop
 
 #endif

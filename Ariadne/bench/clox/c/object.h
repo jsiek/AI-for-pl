@@ -188,7 +188,7 @@ ObjClass* newClass(ObjString* name);
 ObjClosure* newClosure(ObjFunction* function);
 //< Closures new-closure-h
 //> Calls and Functions new-function-h
-ObjFunction* newFunction();
+ObjFunction* newFunction(void);
 //< Calls and Functions new-function-h
 //> Classes and Instances new-instance-h
 ObjInstance* newInstance(ObjClass* klass);

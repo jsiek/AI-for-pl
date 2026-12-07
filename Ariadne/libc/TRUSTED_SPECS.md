@@ -380,12 +380,14 @@ char buf[32]; fmt_number(buf, sizeof(buf), AS_NUMBER(*value)); fputs(buf, stdout
 `fmt_double`'s spec (above), unchanged but for the name: clox prints
 numbers with `"%g"`, picol with `"%.12g"`.
 
-### `clock`
+### `clock_seconds` (clox's `trusted.c`, fix 12; approved 2026-12-07)
 
 ```c
-clock_t clock(void);
+double clock_seconds(void) { return (double)clock() / CLOCKS_PER_SEC; }
 static void clockNative(int argCount, Value* args, Value* result) {
-  NUMBER_VAL(result, (double)clock() / CLOCKS_PER_SEC); }
+  NUMBER_VAL(result, clock_seconds()); }
 ```
-Takes nothing, touches no memory the program owns, returns some `long`
-(musl's `clock_t` on x86_64).
+Takes nothing, touches no memory the program owns, returns some
+`double`.  It replaces the 2026-12-06 spec of `clock` (returns some
+`long`): VST has no cast from `long` to `double`, so clox's own
+`(double)clock()` could not be verified.

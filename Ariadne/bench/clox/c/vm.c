@@ -23,11 +23,13 @@
 VM vm; // [one]
 //> Calls and Functions clock-native
 static void clockNative(int argCount, Value* args, Value* result) {
-  NUMBER_VAL(result, (double)clock() / CLOCKS_PER_SEC); // Ariadne fix 5
+  // Ariadne fix 12: the trusted clock_seconds() is
+  // (double)clock() / CLOCKS_PER_SEC (VST has no long-to-double cast).
+  NUMBER_VAL(result, clock_seconds()); // Ariadne fix 5
 }
 //< Calls and Functions clock-native
 //> reset-stack
-static void resetStack() {
+static void resetStack(void) {
   vm.stackTop = vm.stack;
 //> Calls and Functions reset-frame-count
   vm.frameCount = 0;
@@ -41,7 +43,7 @@ static void resetStack() {
 // Ariadne fix 6: no variadic runtimeError.  runtimeError, nameError and
 // arityError write the message with fputs and printInt; errorTrace ends
 // its line and writes the stack trace.
-static void errorTrace() {
+static void errorTrace(void) {
   fputs("\n", stderr);
 //> Calls and Functions runtime-error-stack
   for (int i = vm.frameCount - 1; i >= 0; i--) {
@@ -102,7 +104,7 @@ static void defineNative(const char* name, NativeFn function) {
 }
 //< Calls and Functions define-native
 
-void initVM() {
+void initVM(void) {
 //> call-reset-stack
   resetStack();
 //< call-reset-stack
@@ -130,7 +132,7 @@ void initVM() {
 //< Calls and Functions define-native-clock
 }
 
-void freeVM() {
+void freeVM(void) {
 //> Global Variables free-globals
   freeTable(&vm.globals);
 //< Global Variables free-globals
@@ -157,7 +159,7 @@ void push(const Value* value) {
 }
 //< push
 //> pop
-Value* pop() {
+Value* pop(void) {
   vm.stackTop--;
   return vm.stackTop;
 }
@@ -369,7 +371,7 @@ static bool isFalsey(const Value* value) { // Ariadne fix 5
 }
 //< Types of Values is-falsey
 //> Strings concatenate
-static void concatenate() {
+static void concatenate(void) {
 /* Strings concatenate < Garbage Collection concatenate-peek
   ObjString* b = AS_STRING(pop());
   ObjString* a = AS_STRING(pop());
@@ -462,7 +464,7 @@ static bool jump(CallFrame* frame, uint16_t offset, bool forward) {
   return true;
 }
 
-static InterpretResult run() {
+static InterpretResult run(void) {
 //> Calls and Functions run
   CallFrame* frame = &vm.frames[vm.frameCount - 1];
   Value value; // Ariadne fix 5: the value an instruction builds.

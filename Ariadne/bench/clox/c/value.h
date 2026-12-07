@@ -100,5 +100,6 @@ void printValue(const Value* value);
 // Ariadne fix 6: printf's "%d" and "%g" without a variadic call.
 void printInt(FILE* file, int n);
 void fmt_number(char* buf, size_t n, double v); // trusted (../trusted.c)
+double clock_seconds(void); // trusted (../trusted.c), fix 12
 
 #endif

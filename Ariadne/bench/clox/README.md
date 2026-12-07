@@ -247,6 +247,17 @@ together are renamed: `scanner.c`'s `advance`, `peek`, `match`,
 `compiler.c`'s `call` is `call_` (as its `and_`, `or_`, `super_`,
 `this_`).
 
+**Fix 11: `(void)` for no parameters** (all of `c/`, 57 declarations
+and definitions; found by the first proof run): `void expression();`
+declares `expression` without a prototype, so clightgen marks each
+call `cc_unproto` while the definition has the default convention, and
+no VST funspec fits both.  Now `void expression(void);`.
+
+**Fix 12: `clock_seconds`** (`trusted.c`, `vm.c`): `clockNative`'s
+`(double)clock() / CLOCKS_PER_SEC` casts `long` to `double`, which
+VST's `isCastResultType` rejects.  The trusted `double
+clock_seconds(void)` computes it; `clockNative` calls that.
+
 ## VST readiness (`../../ariadne/vst_ready.py`)
 
 Upstream, each file preprocessed against musl's headers, then
@@ -283,12 +294,16 @@ functions (`grouping`, `call_`, `dot`, `unary`, `binary`, `variable`,
 called through `ParseFn` in `parsePrecedence`; like `clockNative`
 they need `func_ptr'` specs.
 
-External functions of the verified program: `clock`, `exit`,
+External functions of the verified program: `exit`,
 `fclose`, `fgets`, `fopen`, `fputs`, `fread`, `free`, `fwrite`,
-`memcmp`, `memcpy`, `realloc`, `strlen`, `strtod`, and the trusted
-`fmt_number` (`trusted.c`).  Gone: `fprintf`, `printf`, `vfprintf`,
-`fseek`, `ftell`, `rewind`, `malloc`.  Already with specs (`../../libc/`):
-`realloc`, `fopen`, `fclose`, `fputs`, `fread`, `fgets`, `fwrite`,
-`exit`, `strtod`, `fmt_double` (trusted); `memcpy`, `strlen`
-(verified).  Not in `../../libc/specs/` yet: `clock`, `memcmp`, `free`,
-`fmt_number` (`fmt_double`'s, with "%g").
+`realloc`, `strtod`, and the trusted `fmt_number` and `clock_seconds`
+(`trusted.c`, fix 12); `memcmp`, `memcpy`, `strlen` are musl's,
+verified inside the program.  Gone: `fprintf`, `printf`, `vfprintf`,
+`fseek`, `ftell`, `rewind`, `malloc`, `clock` (inside `clock_seconds`).
+Specs: `../../libc/specs/`; `exit`, `free` are VST's.
+
+## Proof runs
+
+| Run | Cost | Result |
+|---|---|---|
+| `run-20261206-194100` ($50 cap) | $47.10 | 58 of 162 goals; 104 bodies `Admitted` (`proofs/`, `proofs/last_answer.md`).  Blocked by the unprototyped calls (fix 11) and `clockNative`'s cast (fix 12). |

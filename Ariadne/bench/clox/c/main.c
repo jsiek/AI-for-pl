@@ -14,7 +14,7 @@
 //< A Virtual Machine main-include-vm
 //> Scanning on Demand repl
 
-static void repl() {
+static void repl(void) {
   char line[1024];
   for (;;) {
     fputs("> ", stdout); // Ariadne fix 6: fputs, not printf.

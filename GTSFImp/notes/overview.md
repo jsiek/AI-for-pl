@@ -1085,11 +1085,11 @@ partners of `w′`, but the right store as it was when the cast ran,
 The right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now run three
 times, from three worlds:
 
-| run | from right store | allocates | result | partner of `α₁` |
-|---|---|---|---|---|
-| the program's, at the cast | `[β₁]` | `β₂` | `U₂` | (none yet) |
-| the attempt, at `w′` | `[β₁, β₂]` | `β₃` (new) | `U₃` | `β₃` |
-| the replay, at `wᵣ` | `[β₁]`, `β₂` reserved | `β₂` (reserved) | `U₂` | `β₂` |
+| run              | right store       | allocates    | result | α₁'s partner |
+|------------------|-------------------|--------------|--------|--------------|
+| program, at cast | [β₁]              | β₂           | U₂     | (none yet)   |
+| attempt, at w′   | [β₁, β₂]          | β₃, new      | U₃     | β₃           |
+| replay, at wᵣ    | [β₁], β₂ reserved | β₂, reserved | U₂     | β₂           |
 
 The crux is the third column, since the partner of `α₁` follows it.
 The replay and the program's run start from the same term,

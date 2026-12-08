@@ -398,29 +398,29 @@ Links: `Term` [CastTerms.agda:40](../CastTerms.agda),
 A type application wraps the body in a conversion generated from the
 body's type.
 
-`〖 X , R ↑ B 〗` unseals `X` in positive positions and seals it in
-negative ones; `〖 X , R ↓ B 〗` is the mirror (it is
+`B⟪X↑R⟫` unseals `X` in positive positions and seals it in
+negative ones; `B⟪R↓X⟫` is the mirror (it is
 `makeConceal X R B` in the Agda).  Writing `B[X:=R]`
 for `B` with `X` replaced by `R` (`replaceTy`):
 
-    〖 X , R ↑ B 〗  :  Conv↑ B (B[X:=R])
-    〖 X , R ↓ B 〗  :  Conv↓ (B[X:=R]) B
+    B⟪X↑R⟫  :  Conv↑ B (B[X:=R])
+    B⟪R↓X⟫  :  Conv↓ (B[X:=R]) B
 
 The two are defined by mutual recursion on `B`:
 
-    〖 X , R ↑ X 〗        =  unseal X R
-    〖 X , R ↑ Y 〗        =  id↑ Y                 if Y ≠ X
-    〖 X , R ↑ ι 〗        =  id↑ ι
-    〖 X , R ↑ ★ 〗        =  id↑ ★
-    〖 X , R ↑ A ⇒ B 〗    =  〖 X , R ↓ A 〗 ↦↑ 〖 X , R ↑ B 〗
-    〖 X , R ↑ ∀Y. A 〗    =  ∀↑Y. 〖 X , R ↑ A 〗
+    X⟪X↑R⟫          =  unseal X R
+    Y⟪X↑R⟫          =  id↑ Y                 if Y ≠ X
+    ι⟪X↑R⟫          =  id↑ ι
+    ★⟪X↑R⟫          =  id↑ ★
+    (A ⇒ B)⟪X↑R⟫    =  A⟪R↓X⟫ ↦↑ B⟪X↑R⟫
+    (∀Y. A)⟪X↑R⟫    =  ∀↑Y. A⟪X↑R⟫
 
-    〖 X , R ↓ X 〗        =  seal X R
-    〖 X , R ↓ Y 〗        =  id↓ Y                 if Y ≠ X
-    〖 X , R ↓ ι 〗        =  id↓ ι
-    〖 X , R ↓ ★ 〗        =  id↓ ★
-    〖 X , R ↓ A ⇒ B 〗    =  〖 X , R ↑ A 〗 ↦↓ 〖 X , R ↓ B 〗
-    〖 X , R ↓ ∀Y. A 〗    =  ∀↓Y. 〖 X , R ↓ A 〗
+    X⟪R↓X⟫          =  seal X R
+    Y⟪R↓X⟫          =  id↓ Y                 if Y ≠ X
+    ι⟪R↓X⟫          =  id↓ ι
+    ★⟪R↓X⟫          =  id↓ ★
+    (A ⇒ B)⟪R↓X⟫    =  A⟪X↑R⟫ ↦↓ B⟪R↓X⟫
+    (∀Y. A)⟪R↓X⟫    =  ∀↓Y. A⟪R↓X⟫
 
 In the `∀` cases `Y` is chosen distinct from `X` and not free in `R`
 (the Agda shifts `X` and `R` under the binder, `Fin.suc X`, `⇑ᵗ R`).
@@ -432,15 +432,16 @@ parametricity (Section 11).
 
 Examples:
 
-    〖 α , ℕ ↑ α ⇒ α 〗  =  seal α ℕ ↦↑ unseal α ℕ
-                             : Conv↑ (α ⇒ α) (ℕ ⇒ ℕ)
+    (α ⇒ α)⟪α↑ℕ⟫  =  seal α ℕ ↦↑ unseal α ℕ
+                         : Conv↑ (α ⇒ α) (ℕ ⇒ ℕ)
 
-    〖 β , 𝔹 ↑ (ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ) 〗
+    ((ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ))⟪β↑𝔹⟫
         =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
 
 * `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
+  (written `_⟪_↑_⟫` here)
 * `makeConceal` [Conversion.agda:88](../Conversion.agda)
-  (written `〖_,_↓_〗` here)
+  (written `_⟪_↓_⟫` here)
 
 ## Values
 
@@ -553,19 +554,19 @@ index 0 and the old parts are shifted.
     M —→[keep] N
 
     (ΛX. V) ⦂∀X.B [A]
-      —→[α:=A]  V[X:=α] ↑ 〖 α , A ↑ B[X:=α] 〗              (β-Λ)
+      —→[α:=A]  V[X:=α] ↑ B[X:=α]⟪α↑A⟫                     (β-Λ)
     V ⟨ inst X. c ⟩
-      —→[α:=★]  ((V ⦂∀X.A [α]) ↑ 〖 α , ★ ↑ A[X:=α] 〗)
+      —→[α:=★]  ((V ⦂∀X.A [α]) ↑ A[X:=α]⟪α↑★⟫)
                   ⟨ c[X:=★] ⟩                              (β-inst)
     (V ⟨ gen X. c ⟩) ⦂∀X.B [C]
-      —→[α:=C]  V ⟨ c[X:=α] ⟩ ↑ 〖 α , C ↑ B[X:=α] 〗        (β-gen)
+      —→[α:=C]  V ⟨ c[X:=α] ⟩ ↑ B[X:=α]⟪α↑C⟫               (β-gen)
                   if GenSafe c
     (V ↑ ∀↑X. c↑) ⦂∀X.B [A]
       —→[α:=A]  ((V ⦂∀X.C [α]) ↑ c↑[X:=α])
-                  ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-reveal-∀)
+                  ↑ B[X:=α]⟪α↑A⟫                           (β-reveal-∀)
     (V ↓ ∀↓X. c↓) ⦂∀X.B [A]
       —→[α:=A]  ((V ⦂∀X.C [α]) ↓ c↓[X:=α])
-                  ↑ 〖 α , A ↑ B[X:=α] 〗                    (β-conceal-∀)
+                  ↑ B[X:=α]⟪α↑A⟫                           (β-conceal-∀)
 
 (here `inst X. c : ∀X.A ∼ B`, `gen X. c : A ∼ ∀X.B`,
 `∀↑X. c↑ : Conv↑ (∀X.C) (∀X.B)`, and `α` is fresh), and congruence
@@ -1631,7 +1632,7 @@ values related with `X` read as its representation; a conceal goes
 back (`RevC` [proof/LR/ConvMain.agda:828](../proof/LR/ConvMain.agda)):
 
     if 𝒱ᵈₖ⟦ p ⟧ δs Vl Vr then
-       ℰᵈₖ⟦ p ⟧ δt (Vl ↑ 〖 α , R ↑ A 〗) (the right's reveal of Vr)
+       ℰᵈₖ⟦ p ⟧ δt (Vl ↑ A⟪α↑R⟫) (the right's reveal of Vr)
 
 by induction on `p`
 (`revC` [proof/LR/ConvMain.agda:947](../proof/LR/ConvMain.agda),
@@ -1863,13 +1864,13 @@ A second source of wrappers, with no casts at all
       —↠  g ↓ (id↑ ℕ ↦↓ id↓ ℕ) ↑ (id↓ ℕ ↦↑ id↑ ℕ)     (3 allocations)
 
 The second reveal is generated over `(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)`, in which `X`
-is already `ℕ ⇒ ℕ`; `〖 β , 𝔹 ↑ _ 〗` walks through `X`'s positions and
+is already `ℕ ⇒ ℕ`; `_⟪β↑𝔹⟫` walks through `X`'s positions and
 leaves identity conversions there.
 
 **Decision (A′), as in the Agda.**  The language is unchanged; the
 relation reads a type variable up to inert identity casts and
 identity conversions.  The rejected alternative (C) would have changed
-`〖_,_↑_〗` to emit `id↑ C` where the variable does not occur, which
+`_⟪_↑_⟫` to emit `id↑ C` where the variable does not occur, which
 touches type safety, `Eval` and the graduality proof.
 
 The closure is typed at `T`, `T′`: an untyped closure would put
@@ -1942,7 +1943,7 @@ stuck left term is related to anything.
   Shape of `revL`:
 
       SetupL ρI ρO i α T → kit at i → 𝒱 k w ρI B V V′
-        → ℰ k w ρO B (V ↑ 〖 α , T ↑ σL ρI B 〗) V′
+        → ℰ k w ρO B (V ↑ (σL ρI B)⟪α↑T⟫) V′
 
   (`ρI` reads the variable at position `i` as `α`, `ρO` as `T`.)  At `∀` the left
   allocates `β` and the lemma is applied twice, at `i + 1` and at `0`.

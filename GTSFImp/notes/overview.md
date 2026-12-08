@@ -1246,8 +1246,7 @@ a wrapper in front of `ωs` wraps a value of type `repR(ωs, D)`.
 passes to the two instantiations.  A seal records its representation
 (`seal α R`), and `conceal-reveal` fires on
 `(V ↓ seal α R) ↑ unseal α R′` only if `R = R′`, so the relation
-checks representations: related sealed
-values then unseal together.
+checks representations: related sealed values then unseal together.
 
 `WF(D)`, for `D = desc(p, env, envR)` and `p : Φ ⊢ A ⊑ A′`, holds if
 

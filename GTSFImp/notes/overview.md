@@ -1048,11 +1048,18 @@ relation's `∀⊑∀` clause, which runs both instantiations from `w′`
     Ul        ⊑       U₃                     [α₁] / [β₁, β₂, β₃], α₁ ↦ β₃
               (the ∀⊑∀ clause for V against V, at w′)
 
-The clause relates `Ul` to `U₃`, built with the new name `β₃`.  But
-the right program holds `U₂`, built at the cast with `β₂`, and its
-argument is tagged `β₂!`; nothing relates `Ul` to `U₂`.  Renaming `β₃`
-to `β₂` does not help: `β₂` is already in the store, so the renaming
-would merge two names.
+Where the tag `α₁ ↦ β₃` comes from: the clause's result world gives
+the new left name `α₁` a tag, chosen by the clause's proof (see
+`Arrive` below).  `Ul` injects its argument at `α₁` and `U₃` injects
+its argument at `β₃`, so for `Ul` and `U₃` to be related the tag pairs
+`α₁` with `β₃`.  The right's new name is not chosen by the proof: the
+world fixes it, and at `w′` an allocation takes a name after `β₂`.
+
+So the clause relates `Ul` to `U₃`, with `α₁ ↦ β₃`.  But the right
+program holds `U₂`, built at the cast with `β₂`, which injects its
+argument at `β₂`; the program needs `α₁ ↦ β₂`, and nothing relates `Ul`
+to `U₂`.  Renaming `β₃` to `β₂` does not help: `β₂` is already in the
+store, so the renaming would merge two names.
 
 The fix is to **replay** the right's run.  The world gets a fourth
 part: the right **scope**, a list of right names that extends the
@@ -1072,10 +1079,15 @@ with the names the right allocated since, here `β₂`, reserved:
     Ul        ⊑       U₂                               [α₁] / [β₁, β₂], α₁ ↦ β₂
               (the ∀⊑∀ clause for V against V, at wᵣ)
 
-By determinism of reduction the right's run is the one from the cast,
-so it arrives at `U₂` itself.  Moving the reserved names into the
-store then gives back a future of `w′`, and monotonicity carries the
-result there.
+The crux is which name the right's instantiation allocates, since the
+tag of `α₁` follows it.  At `w′` nothing is reserved, so the run
+allocates a new name, `β₃`; at `wᵣ` the name `β₂` is reserved, so the
+run allocates `β₂`, the same name it allocated at the cast.  By
+determinism of reduction the whole run is then the one from the cast,
+so it arrives at `U₂` itself, and the clause's proof tags `α₁` with
+`β₂`, as the program needs.  Moving the reserved names into the store
+then gives back a future of `w′`, and monotonicity carries the result
+there.
 
 For this to work, the right scope of a world may grow only at its end,
 so that the oldest reserved name is the one the original run

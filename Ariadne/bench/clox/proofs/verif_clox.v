@@ -1,6 +1,6 @@
 Require Import VST.floyd.proofauto. Require Import VST.floyd.library. Require Import Clox.clox_full Clox.spec_clox.
 #[export] Existing Instance NullExtension.Espec.
-Require Import Clox.ariadne_tactics Clox.clox_preds Clox.clox_specs Clox.verif_libc Clox.verif_value Clox.verif_scanner Clox.verif_object Clox.verif_compiler Clox.verif_vm.
+Require Import Clox.ariadne_tactics Clox.clox_preds Clox.clox_specs Clox.verif_libc Clox.verif_value Clox.verif_scanner Clox.verif_object Clox.verif_compiler Clox.verif_compiler2 Clox.verif_vm2 Clox.verif_vm3 Clox.verif_vm Clox.clox_world Clox.verif_more.
 
 Definition strip_co (c : composite) :=
   (co_su c, co_members c, co_attr c, co_sizeof c, co_alignof c, co_rank c).
@@ -106,6 +106,7 @@ Proof.
     semax_func_cons body_fgets; try ext_gen.
     semax_func_cons body_fputs; try ext_gen.
     semax_func_cons body_fmt_number; try ext_gen.
+    semax_func_cons body_clock_seconds; try ext_gen.
     try_prove_tycontext_subVG body_isObjType.
     sfc_split 15%nat.
     { abstract (sfc body_isObjType; sfc body_initChunk; sfc body_freeChunk; sfc body_writeChunk; sfc body_addConstant; sfc body_currentChunk; sfc body_errorAt; sfc body_error; sfc body_errorAtCurrent; sfc body_advance; sfc body_consume; sfc body_check; sfc body_match; sfc body_emitByte; sfc body_emitBytes; try apply semax_func_nil). }
@@ -124,10 +125,10 @@ Proof.
     sfc_split 15%nat.
     { abstract (sfc body_initTable; sfc body_freeTable; sfc body_findEntry; sfc body_tableGet; sfc body_adjustCapacity; sfc body_tableSet; sfc body_tableDelete; sfc body_tableAddAll; sfc body_tableFindString; sfc body_setValue; sfc body_copyValue; sfc body_initValueArray; sfc body_writeValueArray; sfc body_freeValueArray; sfc body_printInt; try apply semax_func_nil). }
     sfc_split 15%nat.
-    { abstract (sfc body_printValue; sfc body_valuesEqual; (semax_func_cons body_clock; try ext_gen); sfc body_clockNative; sfc body_resetStack; sfc body_errorTrace; sfc body_runtimeError; sfc body_nameError; sfc body_arityError; sfc body_defineNative; sfc body_initVM; sfc body_freeVM; sfc body_push; sfc body_pop; sfc body_peek; try apply semax_func_nil). }
+    { abstract (sfc body_printValue; sfc body_valuesEqual; sfc body_clockNative; sfc body_resetStack; sfc body_errorTrace; sfc body_runtimeError; sfc body_nameError; sfc body_arityError; sfc body_defineNative; sfc body_initVM; sfc body_freeVM; sfc body_push; sfc body_pop; sfc body_peek; sfc body_call; try apply semax_func_nil). }
     sfc_split 15%nat.
-    { abstract (sfc body_call; sfc body_callValue; sfc body_invokeFromClass; sfc body_invoke; sfc body_bindMethod; sfc body_captureUpvalue; sfc body_closeUpvalues; sfc body_defineMethod; sfc body_isFalsey; sfc body_concatenate; sfc body_readByte; sfc body_readShort; sfc body_readConstant; sfc body_readString; sfc body_readUpvalue; try apply semax_func_nil). }
-    abstract (sfc body_jump; sfc body_run; sfc body_interpret; sfc body_repl; sfc body_fileError; sfc body_readFile; sfc body_runFile; sfc body_clox_main; sfc body_memcpy; sfc body_memcmp; sfc body_strlen; sfc body_main; try apply semax_func_nil).
+    { abstract (sfc body_callValue; sfc body_invokeFromClass; sfc body_invoke; sfc body_bindMethod; sfc body_captureUpvalue; sfc body_closeUpvalues; sfc body_defineMethod; sfc body_isFalsey; sfc body_concatenate; sfc body_readByte; sfc body_readShort; sfc body_readConstant; sfc body_readString; sfc body_readUpvalue; sfc body_jump; try apply semax_func_nil). }
+    abstract (sfc body_run; sfc body_interpret; sfc body_repl; sfc body_fileError; sfc body_readFile; sfc body_runFile; sfc body_clox_main; sfc body_memcpy; sfc body_memcmp; sfc body_strlen; sfc body_main; try apply semax_func_nil).
   - (fast_Qed_reflexivity || fail "match_globvars failed").
   - (match goal with
      |- match initial_world.find_id (prog_main ?prog) ?Gprog with _ => _ end =>

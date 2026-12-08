@@ -9,26 +9,26 @@ Notation vint z := (Vint (Int.repr z)).
 
 Notation tValue := (Tstruct __661 noattr).
 Notation tVArr := (Tstruct __663 noattr).
-Notation tChunk := (Tstruct __732 noattr).
-Notation tEntry := (Tstruct __745 noattr).
-Notation tTable := (Tstruct __747 noattr).
+Notation tChunk := (Tstruct __734 noattr).
+Notation tEntry := (Tstruct __747 noattr).
+Notation tTable := (Tstruct __749 noattr).
 Notation tObj := (Tstruct _Obj noattr).
-Notation tFunction := (Tstruct __782 noattr).
-Notation tNative := (Tstruct __788 noattr).
+Notation tFunction := (Tstruct __784 noattr).
+Notation tNative := (Tstruct __790 noattr).
 Notation tString := (Tstruct _ObjString noattr).
 Notation tUpvalue := (Tstruct _ObjUpvalue noattr).
-Notation tClosure := (Tstruct __792 noattr).
-Notation tClass := (Tstruct __794 noattr).
-Notation tInstance := (Tstruct __796 noattr).
-Notation tBound := (Tstruct __798 noattr).
-Notation tFrame := (Tstruct __831 noattr).
-Notation tVM := (Tstruct __833 noattr).
-Notation tToken := (Tstruct __908 noattr).
-Notation tParser := (Tstruct __917 noattr).
-Notation tRule := (Tstruct __934 noattr).
+Notation tClosure := (Tstruct __794 noattr).
+Notation tClass := (Tstruct __796 noattr).
+Notation tInstance := (Tstruct __798 noattr).
+Notation tBound := (Tstruct __800 noattr).
+Notation tFrame := (Tstruct __835 noattr).
+Notation tVM := (Tstruct __837 noattr).
+Notation tToken := (Tstruct __915 noattr).
+Notation tParser := (Tstruct __924 noattr).
+Notation tRule := (Tstruct __941 noattr).
 Notation tCompiler := (Tstruct _Compiler noattr).
 Notation tClassCompiler := (Tstruct _ClassCompiler noattr).
-Notation tScanner := (Tstruct __1290 noattr).
+Notation tScanner := (Tstruct __1326 noattr).
 
 (* ---------- Values ---------- *)
 
@@ -106,7 +106,7 @@ Definition obj_body (k : Z) (p : val) : mpred :=
   | 2 => EX f : val, EX n : Z, EX ups : val, EX us : list val,
            field_at Ews tClosure (DOT _function) f p *
            field_at Ews tClosure (DOT _upvalueCount) (vint n) p *
-           field_at Ews tClosure (DOT _upvalues) ups p *
+           field_at Ews tClosure (DOT _upvalues) ups p * spacer Ews 36 40 p *
            (if zeq n 0 then !! (ups = nullval) && emp
             else (malloc_token Ews (tarray (tptr tUpvalue) n) ups *
                  data_at Ews (tarray (tptr tUpvalue) n) us ups)%logic)
@@ -127,6 +127,7 @@ Definition obj_body (k : Z) (p : val) : mpred :=
            field_at Ews tString (DOT _length) (vint (Zlength s)) p *
            field_at Ews tString (DOT _chars) cp p *
            field_at Ews tString (DOT _hash) (Vint h) p *
+           spacer Ews 20 24 p * spacer Ews 36 40 p *
            malloc_token Ews (tarray tschar (Zlength s + 1)) cp *
            data_at Ews (tarray tschar (Zlength s + 1)) (map Vbyte (s ++ [Byte.zero])) cp
   | _ => EX loc : val, EX c : reptype tValue, EX nx : val,
@@ -161,20 +162,74 @@ Definition table_heap_of (t : reptype tTable) : mpred :=
   | _ => FF
   end.
 
+Definition vm_stackTop (v : reptype tVM) : val := fst (snd (snd (snd v))).
+
 Definition vm_rep (gv : globals) : mpred :=
   EX v : reptype tVM, EX objs : list (val * Z),
+    !! isptr (vm_stackTop v) &&
     data_at Ews tVM v (gv _vm) *
     table_heap_of (vm_globals v) * table_heap_of (vm_strings v) *
     objlist objs (vm_objects v).
 
 (* ---------- The whole mutable state (vm, compiler, scanner) ---------- *)
 
-Definition world (gv : globals) : mpred :=
+(* a token: its type a TokenType, its fields well typed *)
+Definition token_ok (t : reptype tToken) : Prop :=
+  match t with (ty, (st, (len, ln))) =>
+    (exists k, ty = vint k /\ 0 <= k < 40) /\
+    isptr st /\ (exists l, len = vint l /\ 0 <= l <= Int.max_signed) /\ tc_val tint ln
+  end.
+
+Definition parser_ok (ps : reptype tParser) : Prop :=
+  match ps with (cur, (prev, (he, pm))) =>
+    token_ok cur /\ token_ok prev /\ tc_val tbool he /\ tc_val tbool pm
+  end.
+
+(* a parse rule: its precedence a Precedence *)
+Definition rule_ok (r : reptype tRule) : Prop :=
+  match r with (pf, (inf, pr)) => exists k, pr = vint k /\ 0 <= k <= 10 end.
+
+(* everything of the mutable state but the parser *)
+Definition wrest (gv : globals) : mpred :=
   vm_rep gv *
-  (EX ps : reptype tParser, data_at Ews tParser ps (gv _parser)) *
   (EX sc : reptype tScanner, data_at Ews tScanner sc (gv _scanner)) *
-  (EX c : val, data_at Ews (tptr tCompiler) c (gv _current)) *
-  (EX c : val, data_at Ews (tptr tClassCompiler) c (gv _currentClass)).
+  (EX c : val, !! is_pointer_or_null c && data_at Ews (tptr tCompiler) c (gv _current)) *
+  (EX c : val, !! is_pointer_or_null c &&
+     data_at Ews (tptr tClassCompiler) c (gv _currentClass)) *
+  (EX rs : list (reptype tRule), !! (Forall rule_ok rs) &&
+     data_at Ews (tarray tRule 40) rs (gv _rules)).
+
+Definition world (gv : globals) : mpred :=
+  (EX ps : reptype tParser, !! parser_ok ps && data_at Ews tParser ps (gv _parser)) *
+  wrest gv.
+
+Lemma world_fold : forall gv ps,
+  parser_ok ps -> data_at Ews tParser ps (gv _parser) * wrest gv |-- world gv.
+Proof. intros. unfold world. Exists ps. entailer!. Qed.
+
+(* the world without the vm *)
+Definition world_novm (gv : globals) : mpred :=
+  (EX ps : reptype tParser, !! parser_ok ps && data_at Ews tParser ps (gv _parser)) *
+  (EX sc : reptype tScanner, data_at Ews tScanner sc (gv _scanner)) *
+  (EX c : val, !! is_pointer_or_null c && data_at Ews (tptr tCompiler) c (gv _current)) *
+  (EX c : val, !! is_pointer_or_null c &&
+     data_at Ews (tptr tClassCompiler) c (gv _currentClass)) *
+  (EX rs : list (reptype tRule), !! (Forall rule_ok rs) &&
+     data_at Ews (tarray tRule 40) rs (gv _rules)).
+
+Lemma world_of_novm : forall gv, vm_rep gv * world_novm gv |-- world gv.
+Proof.
+  intros. unfold world_novm, world, wrest.
+  Intros ps sc c cc rs. Exists ps sc c cc rs. entailer!.
+Qed.
+
+Lemma world_unfold : forall gv,
+  world gv = EX ps : reptype tParser, !! parser_ok ps && data_at Ews tParser ps (gv _parser) * wrest gv.
+Proof.
+  intros. unfold world. apply pred_ext.
+  - Intros ps. Exists ps. entailer!.
+  - Intros ps. Exists ps. entailer!.
+Qed.
 
 (* ---------- The scanner ---------- *)
 

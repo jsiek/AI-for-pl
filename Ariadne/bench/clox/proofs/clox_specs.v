@@ -127,11 +127,23 @@ Definition printValue_spec :=
 
 Definition valuesEqual_spec :=
  DECLARE _valuesEqual
- WITH gv : globals, a : val, b : val
+ WITH a : val, b : val, sha : share, shb : share, ta : Z, tb : Z,
+      ba : bool, bb : bool, fa : float, fb : float, oa : val, ob : val,
+      sho1 : share, sho2 : share, ha : reptype tObj, hb : reptype tObj
  PRE [ tptr tValue, tptr tValue ]
-   PROP () PARAMS (a; b) GLOBALS (gv) SEP (world gv)
+   PROP (readable_share sha; readable_share shb; readable_share sho1; readable_share sho2;
+         0 <= ta <= 3; 0 <= tb <= 3)
+   PARAMS (a; b)
+   SEP (data_at sha tValue (vint ta, (Val.of_bool ba, (Vfloat fa, oa))) a;
+        data_at shb tValue (vint tb, (Val.of_bool bb, (Vfloat fb, ob))) b;
+        if zeq ta 3 then data_at sho1 tObj ha oa else emp;
+        if zeq tb 3 then data_at sho2 tObj hb ob else emp)
  POST [ tbool ] EX r : val,
-   PROP () RETURN (r) SEP (world gv).
+   PROP () RETURN (r)
+   SEP (data_at sha tValue (vint ta, (Val.of_bool ba, (Vfloat fa, oa))) a;
+        data_at shb tValue (vint tb, (Val.of_bool bb, (Vfloat fb, ob))) b;
+        if zeq ta 3 then data_at sho1 tObj ha oa else emp;
+        if zeq tb 3 then data_at sho2 tObj hb ob else emp).
 
 (* ===================== chunk.c ===================== *)
 
@@ -403,10 +415,12 @@ Definition namedVariable_spec :=
 
 Definition syntheticToken_spec :=
  DECLARE _syntheticToken
- WITH gv : globals, t : val, s : val
- PRE [ tptr tToken, tptr tschar ] PROP () PARAMS (t; s) GLOBALS (gv)
-   SEP (world gv; data_at_ Ews tToken t)
- POST [ tvoid ] PROP () RETURN () SEP (world gv; data_at_ Ews tToken t).
+ WITH gv : globals, t : val, s : val, sh : share, bs : list byte
+ PRE [ tptr tToken, tptr tschar ]
+   PROP (readable_share sh; Zlength bs <= Int.max_signed) PARAMS (t; s) GLOBALS (gv)
+   SEP (world gv; data_at_ Ews tToken t; cstring sh bs s)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (world gv; data_at_ Ews tToken t; cstring sh bs s).
 
 Definition parsePrecedence_spec :=
  DECLARE _parsePrecedence
@@ -448,10 +462,10 @@ Definition statement_spec := void0_spec _statement.
 
 Definition compile_spec :=
  DECLARE _compile
- WITH gv : globals, sh : share, s : list byte, src : val
+ WITH gv : globals, sh : share, s : list byte, n : Z, src : val
  PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (src) GLOBALS (gv)
-   SEP (world gv; cstring sh s src)
- POST [ tptr tFunction ] EX r : val, PROP () RETURN (r) SEP (world gv; cstring sh s src).
+   SEP (world gv; cstringn sh s n src)
+ POST [ tptr tFunction ] EX r : val, PROP () RETURN (r) SEP (world gv; cstringn sh s n src).
 
 (* ===================== object.c ===================== *)
 
@@ -466,10 +480,10 @@ Definition freeObject_spec :=
 
 Definition freeObjects_spec :=
  DECLARE _freeObjects
- WITH gv : globals, v : reptype tVM, objs : list (val * Z)
+ WITH gv : globals, ob : val, objs : list (val * Z)
  PRE [ ] PROP () PARAMS () GLOBALS (gv)
-   SEP (mem_mgr gv; data_at Ews tVM v (gv _vm); objlist objs (vm_objects v))
- POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv; data_at Ews tVM v (gv _vm)).
+   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm); objlist objs ob)
+ POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm)).
 
 Definition allocateObject_spec :=
  DECLARE _allocateObject
@@ -540,7 +554,7 @@ Definition copyString_spec :=
  DECLARE _copyString
  WITH gv : globals, c : val, l : val
  PRE [ tptr tschar, tint ] PROP () PARAMS (c; l) GLOBALS (gv) SEP (world gv)
- POST [ tptr tString ] EX q : val, PROP () RETURN (q) SEP (world gv).
+ POST [ tptr tString ] EX q : val, PROP (is_pointer_or_null q) RETURN (q) SEP (world gv).
 
 Definition newUpvalue_spec :=
  DECLARE _newUpvalue
@@ -550,9 +564,25 @@ Definition newUpvalue_spec :=
 
 Definition printFunction_spec :=
  DECLARE _printFunction
- WITH gv : globals, f : val
- PRE [ tptr tFunction ] PROP () PARAMS (f) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, f : val, shf : share, nm : val, shn : share,
+      ho : reptype tObj, ln : val, cs : val, hs : val, s : list byte
+ PRE [ tptr tFunction ]
+   PROP (readable_share shf; readable_share shn) PARAMS (f) GLOBALS (gv)
+   SEP (field_at shf tFunction (DOT _name) nm f;
+        if eq_dec nm nullval then emp
+        else data_at shn tString (ho, (ln, (cs, hs))) nm * cstring shn s cs;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
+        cstring Ers (bytes_of [60;115;99;114;105;112;116;62]) (gv ___stringlit_56);
+        cstring Ers (bytes_of [60;102;110;32]) (gv ___stringlit_57);
+        cstring Ers (bytes_of [62]) (gv ___stringlit_58))
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (field_at shf tFunction (DOT _name) nm f;
+        if eq_dec nm nullval then emp
+        else data_at shn tString (ho, (ln, (cs, hs))) nm * cstring shn s cs;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
+        cstring Ers (bytes_of [60;115;99;114;105;112;116;62]) (gv ___stringlit_56);
+        cstring Ers (bytes_of [60;102;110;32]) (gv ___stringlit_57);
+        cstring Ers (bytes_of [62]) (gv ___stringlit_58)).
 
 Definition printObject_spec :=
  DECLARE _printObject
@@ -852,15 +882,39 @@ Definition runtimeError_spec :=
 
 Definition nameError_spec :=
  DECLARE _nameError
- WITH gv : globals, m : val, n : val
- PRE [ tptr tschar, tptr tString ] PROP () PARAMS (m; n) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, m : val, n : val, sh : share, s : list byte,
+      shn : share, c : val, sn : list byte
+ PRE [ tptr tschar, tptr tString ]
+   PROP (readable_share sh; readable_share shn) PARAMS (m; n) GLOBALS (gv)
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
+        cstring sh s m; field_at shn tString (DOT _chars) c n; cstring shn sn c;
+        cstring Ers (bytes_of [39;46]) (gv ___stringlit_84))
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
+        cstring sh s m; field_at shn tString (DOT _chars) c n; cstring shn sn c;
+        cstring Ers (bytes_of [39;46]) (gv ___stringlit_84)).
 
 Definition arityError_spec :=
  DECLARE _arityError
- WITH gv : globals, a : val, n : val
- PRE [ tint, tint ] PROP () PARAMS (a; n) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, a : Z, n : Z
+ PRE [ tint, tint ]
+   PROP (Int.min_signed <= a <= Int.max_signed; Int.min_signed <= n <= Int.max_signed)
+   PARAMS (vint a; vint n) GLOBALS (gv)
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
+        cstring Ers (bytes_of [69;120;112;101;99;116;101;100;32]) (gv ___stringlit_85);
+        cstring Ers (bytes_of [32;97;114;103;117;109;101;110;116;115;32;98;117;116;32;103;111;116;32])
+          (gv ___stringlit_86);
+        cstring Ers (bytes_of [46]) (gv ___stringlit_87))
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
+        cstring Ers (bytes_of [69;120;112;101;99;116;101;100;32]) (gv ___stringlit_85);
+        cstring Ers (bytes_of [32;97;114;103;117;109;101;110;116;115;32;98;117;116;32;103;111;116;32])
+          (gv ___stringlit_86);
+        cstring Ers (bytes_of [46]) (gv ___stringlit_87)).
 
 Definition defineNative_spec :=
  DECLARE _defineNative
@@ -868,8 +922,17 @@ Definition defineNative_spec :=
  PRE [ tptr tschar, tptr NativeFnT ] PROP () PARAMS (n; f) GLOBALS (gv) SEP (world gv)
  POST [ tvoid ] PROP () RETURN () SEP (world gv).
 
-Definition initVM_spec := void0_spec _initVM.
-Definition freeVM_spec := void0_spec _freeVM.
+Definition initVM_spec :=
+ DECLARE _initVM
+ WITH gv : globals
+ PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (data_at_ Ews tVM (gv _vm); world_novm gv)
+ POST [ tvoid ] PROP () RETURN () SEP (world gv).
+Definition freeVM_spec :=
+ DECLARE _freeVM
+ WITH gv : globals
+ PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (mem_mgr gv; vm_rep gv)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (mem_mgr gv; EX v : reptype tVM, data_at Ews tVM v (gv _vm)).
 
 Definition push_spec :=
  DECLARE _push
@@ -1088,10 +1151,10 @@ Definition run_spec :=
 
 Definition interpret_spec :=
  DECLARE _interpret
- WITH gv : globals, sh : share, s : list byte, src : val
+ WITH gv : globals, sh : share, s : list byte, n : Z, src : val
  PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (src) GLOBALS (gv)
-   SEP (world gv; cstring sh s src)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv; cstring sh s src).
+   SEP (world gv; cstringn sh s n src)
+ POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv; cstringn sh s n src).
 
 (* the value's tag, and when it is an object the object's header *)
 Definition isObjType_spec :=
@@ -1112,7 +1175,21 @@ Definition isObjType_spec :=
 
 (* ===================== main.c ===================== *)
 
-Definition repl_spec := void0_spec _repl.
+Definition repl_spec :=
+ DECLARE _repl
+ WITH gv : globals
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdin_FILE) (gv _stdin);
+        cstring Ers (bytes_of [62;32]) (gv ___stringlit_101);
+        cstring Ers (bytes_of [10]) (gv ___stringlit_7))
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (world gv;
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
+        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdin_FILE) (gv _stdin);
+        cstring Ers (bytes_of [62;32]) (gv ___stringlit_101);
+        cstring Ers (bytes_of [10]) (gv ___stringlit_7)).
 
 Definition fileError_spec :=
  DECLARE _fileError
@@ -1146,7 +1223,7 @@ Definition runFile_spec :=
 
 Definition Gprog : funspecs := ltac:(with_library prog [
   realloc_spec; fopen_spec; fclose_spec; fputs_spec; fread_spec;
-  fwrite_spec; fgets_spec; strtod_spec; fmt_number_spec; clock_spec;
+  fwrite_spec; fgets_spec; strtod_spec; fmt_number_spec; clock_seconds_spec;
   memcpy_spec; memcmp_spec; strlen_spec; clox_main_spec; main_spec;
   isObjType_spec; initChunk_spec; freeChunk_spec; writeChunk_spec; addConstant_spec;
   currentChunk_spec; errorAt_spec; error_spec; errorAtCurrent_spec; advance_spec;

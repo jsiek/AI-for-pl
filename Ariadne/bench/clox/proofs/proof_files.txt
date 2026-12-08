@@ -1,10 +1,15 @@
 clox_preds.v
 clox_specs.v
+clox_world.v
 clox_lemmas.v
 verif_libc.v
 verif_value.v
 verif_scanner.v
 verif_object.v
 verif_compiler.v
+verif_compiler2.v
+verif_vm2.v
+verif_vm3.v
 verif_vm.v
+verif_more.v
 verif_clox.v

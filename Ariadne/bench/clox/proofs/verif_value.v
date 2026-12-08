@@ -490,4 +490,3 @@ Proof.
     + forward. Exists false. entailer!.
   - Intros r. forward. Exists r. entailer!. destruct r; reflexivity.
 Qed.
-Lemma body_clockNative : semax_body Vprog Gprog f_clockNative clockNative_spec. Proof. Admitted.

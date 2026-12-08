@@ -306,4 +306,5 @@ Specs: `../../libc/specs/`; `exit`, `free` are VST's.
 
 | Run | Cost | Result |
 |---|---|---|
-| `run-20261206-194100` ($50 cap) | $47.10 | 58 of 162 goals; 104 bodies `Admitted` (`proofs/`, `proofs/last_answer.md`).  Blocked by the unprototyped calls (fix 11) and `clockNative`'s cast (fix 12). |
+| `run-20261206-194100` ($50 cap) | $47.10 | 58 of 162 goals; 104 bodies `Admitted`.  Blocked by the unprototyped calls (fix 11) and `clockNative`'s cast (fix 12). |
+| `run-20261207-145343` (continuation, $50 cap, fixes 11-12) | $31.90 | 88 of 162 goals; 74 bodies `Admitted` (`proofs/`).  Stopped at the 10-hour limit.  New: `world gv`, an invariant over the VM (object list, both tables), the parser, scanner and parse-rule globals; `expression`, `statement`, `declaration`, `initVM`, `freeVM`, `pop`, `clockNative` proved. |

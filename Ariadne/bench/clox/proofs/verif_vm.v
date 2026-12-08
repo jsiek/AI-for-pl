@@ -24,13 +24,8 @@ Proof.
   forward_call gv.
   entailer!.
 Qed.
-Lemma body_nameError : semax_body Vprog Gprog f_nameError nameError_spec. Proof. Admitted.
-Lemma body_arityError : semax_body Vprog Gprog f_arityError arityError_spec. Proof. Admitted.
 Lemma body_defineNative : semax_body Vprog Gprog f_defineNative defineNative_spec. Proof. Admitted.
-Lemma body_initVM : semax_body Vprog Gprog f_initVM initVM_spec. Proof. Admitted.
-Lemma body_freeVM : semax_body Vprog Gprog f_freeVM freeVM_spec. Proof. Admitted.
 Lemma body_push : semax_body Vprog Gprog f_push push_spec. Proof. Admitted.
-Lemma body_pop : semax_body Vprog Gprog f_pop pop_spec. Proof. Admitted.
 Lemma body_peek : semax_body Vprog Gprog f_peek peek_spec.
 Proof.
   start_function.
@@ -333,7 +328,6 @@ Proof.
 Qed.
 Lemma body_run : semax_body Vprog Gprog f_run run_spec. Proof. Admitted.
 Lemma body_interpret : semax_body Vprog Gprog f_interpret interpret_spec. Proof. Admitted.
-Lemma body_repl : semax_body Vprog Gprog f_repl repl_spec. Proof. Admitted.
 Lemma body_fileError : semax_body Vprog Gprog f_fileError fileError_spec.
 Proof.
   start_function.
@@ -352,4 +346,3 @@ Qed.
 Lemma body_readFile : semax_body Vprog Gprog f_readFile readFile_spec. Proof. Admitted.
 Lemma body_runFile : semax_body Vprog Gprog f_runFile runFile_spec. Proof. Admitted.
 Lemma body_clox_main : semax_body Vprog Gprog f_clox_main clox_main_spec. Proof. Admitted.
-Lemma body_main : semax_body Vprog Gprog f_main main_spec. Proof. Admitted.

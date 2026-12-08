@@ -28,7 +28,6 @@ Proof.
 Qed.
 Lemma body_addConstant : semax_body Vprog Gprog f_addConstant addConstant_spec. Proof. Admitted.
 Lemma body_freeObject : semax_body Vprog Gprog f_freeObject freeObject_spec. Proof. Admitted.
-Lemma body_freeObjects : semax_body Vprog Gprog f_freeObjects freeObjects_spec. Proof. Admitted.
 Lemma body_allocateObject : semax_body Vprog Gprog f_allocateObject allocateObject_spec. Proof. Admitted.
 Lemma body_newBoundMethod : semax_body Vprog Gprog f_newBoundMethod newBoundMethod_spec. Proof. Admitted.
 Lemma body_newClass : semax_body Vprog Gprog f_newClass newClass_spec. Proof. Admitted.
@@ -40,7 +39,6 @@ Lemma body_allocateString : semax_body Vprog Gprog f_allocateString allocateStri
 Lemma body_takeString : semax_body Vprog Gprog f_takeString takeString_spec. Proof. Admitted.
 Lemma body_copyString : semax_body Vprog Gprog f_copyString copyString_spec. Proof. Admitted.
 Lemma body_newUpvalue : semax_body Vprog Gprog f_newUpvalue newUpvalue_spec. Proof. Admitted.
-Lemma body_printFunction : semax_body Vprog Gprog f_printFunction printFunction_spec. Proof. Admitted.
 Lemma body_printObject : semax_body Vprog Gprog f_printObject printObject_spec. Proof. Admitted.
 Lemma body_findEntry : semax_body Vprog Gprog f_findEntry findEntry_spec. Proof. Admitted.
 Lemma body_tableGet : semax_body Vprog Gprog f_tableGet tableGet_spec. Proof. Admitted.
@@ -50,4 +48,3 @@ Lemma body_tableDelete : semax_body Vprog Gprog f_tableDelete tableDelete_spec. 
 Lemma body_tableAddAll : semax_body Vprog Gprog f_tableAddAll tableAddAll_spec. Proof. Admitted.
 Lemma body_tableFindString : semax_body Vprog Gprog f_tableFindString tableFindString_spec. Proof. Admitted.
 Lemma body_printValue : semax_body Vprog Gprog f_printValue printValue_spec. Proof. Admitted.
-Lemma body_valuesEqual : semax_body Vprog Gprog f_valuesEqual valuesEqual_spec. Proof. Admitted.

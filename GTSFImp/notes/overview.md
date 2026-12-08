@@ -1059,11 +1059,11 @@ right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
 the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
 `α₂` the partner `β₂`.
 
-**An attempted proof, with the earlier design of worlds.**  What is
-being proved is the case of the cast lemma (see "The cast lemma"
-below) for a left `∀ᶜ` cast against a right `inst` cast, for the two
-casts of this example.  Let `w` be the world with both stores empty
-and `Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩`.  Then:
+**An attempted proof, with the earlier design of worlds.**  We're trying
+prove the case of the cast lemma (see "The cast lemma" below) for a
+left `∀ᶜ` cast against a right `inst` cast, for the two casts of this
+example.  Let `w` be the world with both stores empty and
+`Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩`.  Then:
 
     Hypothesis.  V and V are related values
                  at ∀X.X⇒X ⊑ ∀X.X⇒X, in w.

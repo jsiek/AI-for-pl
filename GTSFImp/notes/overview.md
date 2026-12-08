@@ -965,11 +965,36 @@ indices, and each auxiliary definition below, answers one difficulty:
 
 ## Replay: the right may allocate first
 
-A right cast `inst X. c` allocates when the cast runs, while the
-left's matching cast `∀ᶜX. c′` is a value and allocates nothing; the
-left allocates only at each later type application.  So the right can
-allocate a name long before the left allocates its partner.  Example
-(`notes/logrel-dgg.md`, Section 7, Obstacle O1), with `left ⊑ right`:
+Replay fixes a problem with the simplest design of worlds, so we start
+with that design.  In it a world `w` has three parts:
+
+* the names of the left store, oldest first;
+* the names of the right store, oldest first;
+* for each left name `α`, a **tag** naming the right name `β` that is
+  its partner, if any.  The tag says what a left value injected at
+  `α`, `W ⟨ α! ⟩`, is related to: a right value injected at `β`,
+  `W′ ⟨ β! ⟩`, with `W` and `W′` related.
+
+A **future** of `w` is a world `w′` whose stores extend those of `w`
+and whose tags agree with those of `w` on the old left names.  When a
+program allocates, the new name is added to the end of its store, so a
+run from `w` arrives at a future of `w`.  Related values must stay
+related in every future, and the `∀⊑∀` clause says so for
+instantiation:
+
+* `Vl` and `Vr` are related at `∀X.A ⊑ ∀X.B` in `w` if, for every
+  future `w′` of `w` and every choice of relation for `X`, the
+  instantiations `Vl ⦂∀X.A [T]` and `Vr ⦂∀X.B [T′]` **both run from
+  `w′`** to related results.
+
+The clause thus assumes that both sides instantiate at the same time.
+That is not always so.  A right cast `inst X. c` allocates when the
+cast runs, while the left's matching cast `∀ᶜX. c′` is a value and
+allocates nothing; the left allocates only at each later type
+application.  So the right can allocate a name long before the left
+allocates its partner, and the right's instantiation has already run
+when the left's happens.  Example (`notes/logrel-dgg.md`, Section 7,
+Obstacle O1), with `left ⊑ right`:
 
     G      =  (λg:∀X.X⇒X. g) (λy:★. y)
     left   =  (λf:∀X.X⇒X. (λn:ℕ. f [𝔹] true) (f [ℕ] 3)) G
@@ -991,26 +1016,35 @@ the right's `true` tagged `β₂!`.  So the world must tag both `α₁` and
 `α₂` with `β₂`.
 
 The proof relates the two casts using the relation for `V` against
-`V`, whose `∀⊑∀` clause relates each left instantiation, at a world
-`w′`, to the right instantiation `V ⦂∀X.(X⇒X) [β₁]` run at `w′`.  Run
-at `w′`, that instantiation allocates a new name `β₃`, not `β₂`, and so
-speaks about a different value than `W′`, the one the right program
-uses.  Renaming `β₃` to `β₂` does not help: `β₂` is already `α₁`'s
-partner, and the renaming would merge two names.
+`V`.  When the left runs `f [ℕ]`, the world `w′` has an empty left
+store and right store `[β₁, β₂]`.  The `∀⊑∀` clause for `V` relates
+the left's instantiation, which allocates `α₁`, to the right
+instantiation `V ⦂∀X.(X⇒X) [β₁]` run from `w′`.  Run from `w′`, that
+instantiation allocates a new name `β₃` at the end of the right store,
+not `β₂`, and so speaks about a different value than `W′`, the one the
+right program uses: the clause would tag `α₁` with `β₃`, but the
+right's argument is tagged `β₂!`.  Renaming `β₃` to `β₂` does not
+help: `β₂` is already in the store (and, after `f [ℕ]`, `α₁`'s
+partner), so the renaming would merge two names.
 
-The fix is to **replay** the right's run.  The clause is used at a
-*replay world*: the left store of `w′`, but the right store as it was
-when the cast ran, `[β₁]`, with the names the right allocated since,
-`β₂` first, **reserved**.  A reserved name is in the right's scope (tags
-may name it) but not yet in its store.  At an allocation the right
-takes the oldest reserved name, so the clause's run
-`V ⦂∀X.(X⇒X) [β₁]` allocates `β₂` itself and, by determinism of
-reduction, arrives at `W′`.  Moving the reserved names into the store
-then gives back `w′`, and monotonicity carries the result there.
+The fix is to **replay** the right's run.  The world gets a fourth
+part: the right **scope**, a list of right names that extends the
+right store.  The names of the scope beyond the store are
+**reserved**: tags may name them, but the right program has not yet
+allocated them.  At an allocation the right takes the oldest reserved
+name, and a new name only if none is reserved.
 
-So a world must be able to reserve right names, and the right side of
-a world may grow only at its end, so that the oldest reserved name is
-the one the original run allocated.  A cast `inst X. inst Y. c`
+The clause is then used at a *replay world*: the left store and tags
+of `w′`, but the right store as it was when the cast ran, `[β₁]`, with
+the names the right allocated since, `β₂` first, reserved.  The
+clause's run `V ⦂∀X.(X⇒X) [β₁]` allocates `β₂` itself and, by
+determinism of reduction, arrives at `W′`.  Moving the reserved names
+into the store then gives back `w′`, and monotonicity carries the
+result there.
+
+For this to work, the right scope of a world may grow only at its end,
+so that the oldest reserved name is the one the original run
+allocated.  A cast `inst X. inst Y. c`
 allocates for both binders at once; there the inner binder's clause is
 used the same way, inside the outer one's replay.
 

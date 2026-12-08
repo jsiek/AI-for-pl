@@ -965,8 +965,10 @@ indices, and each auxiliary definition below, answers one difficulty:
 
 ## Replay: the right may allocate first
 
-Replay fixes a problem with the simplest design of worlds, so we start
-with that design.  In it a world `w` has three parts:
+Replay fixes a problem with an earlier design of worlds, which the
+Agda used before replay (`notes/logrel-dgg.md`, Section 7,
+Design (W)).  We start with that design; the next section gives the
+current one.  In the earlier design a world `w` has three parts:
 
 * the names of the left store, oldest first;
 * the names of the right store, oldest first;

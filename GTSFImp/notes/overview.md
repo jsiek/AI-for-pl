@@ -1052,8 +1052,9 @@ Where the partner `α₁ ↦ β₃` comes from: the clause's result world
 gives the new left name `α₁` a partner, chosen by the clause's proof
 (see `Arrive` below).  `Ul` injects its argument at `α₁` and `U₃`
 injects its argument at `β₃`, so for `Ul` and `U₃` to be related the
-partner of `α₁` is `β₃`.  The right's new name is not chosen by the proof: the
-world fixes it, and at `w′` an allocation takes a name after `β₂`.
+partner of `α₁` is `β₃`.  The right's new name is not chosen by the
+proof: the world fixes it, and at `w′` an allocation takes a name after
+`β₂`.
 
 So the clause relates `Ul` to `U₃`, with `α₁ ↦ β₃`.  But the right
 program holds `U₂`, built at the cast with `β₂`, which injects its
@@ -1069,8 +1070,8 @@ allocated them.  At an allocation the right takes the oldest reserved
 name, and a new name only if none is reserved.
 
 The clause is then used at a *replay world* `wᵣ`: the left store and
-partners of `w′`, but the right store as it was when the cast ran, `[β₁]`,
-with the names the right allocated since, here `β₂`, reserved:
+partners of `w′`, but the right store as it was when the cast ran,
+`[β₁]`, with the names the right allocated since, here `β₂`, reserved:
 
     V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]           wᵣ : [] / [β₁] (β₂ reserved)
      |                 |
@@ -1079,15 +1080,24 @@ with the names the right allocated since, here `β₂`, reserved:
     Ul        ⊑       U₂                               [α₁] / [β₁, β₂], α₁ ↦ β₂
               (the ∀⊑∀ clause for V against V, at wᵣ)
 
-The crux is which name the right's instantiation allocates, since the
-partner of `α₁` follows it.  At `w′` nothing is reserved, so the run
-allocates a new name, `β₃`; at `wᵣ` the name `β₂` is reserved, so the
-run allocates `β₂`, the same name it allocated at the cast.  By
-determinism of reduction the whole run is then the one from the cast,
-so it arrives at `U₂` itself, and the clause's proof gives `α₁` the
-partner `β₂`, as the program needs.  Moving the reserved names into the store
-then gives back a future of `w′`, and monotonicity carries the result
-there.
+The same right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now run three
+times, from three worlds:
+
+| run | from right store | allocates | result | partner of `α₁` |
+|---|---|---|---|---|
+| the program's, at the cast | `[β₁]` | `β₂` | `U₂` | (none yet) |
+| the attempt, at `w′` | `[β₁, β₂]` | `β₃` (new) | `U₃` | `β₃` |
+| the replay, at `wᵣ` | `[β₁]`, `β₂` reserved | `β₂` (reserved) | `U₂` | `β₂` |
+
+The crux is the third column, since the partner of `α₁` follows it.
+The replay starts from the same term and the same right store as the
+program's run, and its allocation takes the same name, `β₂`.  By
+determinism of reduction the replay is then the program's run step
+for step, so it arrives at the program's own `U₂`, and the clause's
+proof gives `α₁` the partner `β₂`, as the program needs.
+
+Finally, moving the reserved names into the store gives back a future
+of `w′`, and monotonicity carries the result there.
 
 For this to work, the right scope of a world may grow only at its end,
 so that the oldest reserved name is the one the original run

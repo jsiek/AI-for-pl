@@ -979,26 +979,66 @@ current one.  In the earlier design a world `w` has three parts:
   at `β`, `W′ ⟨ β! ⟩`, with `W` and `W′` related.
 
 A **future** of `w` is a world `w′` whose stores extend those of `w`
-and whose partners agree with those of `w` on the old left names.  When a
-program allocates, the new name is added to the end of its store, so a
-run from `w` arrives at a future of `w`.  Related values must stay
-related in every future, and the `∀⊑∀` clause says so for
-instantiation:
+and whose partners agree with those of `w` on the old left names.
+When a program allocates, the new name is added to the end of its
+store, so a run from `w` arrives at a future of `w`.
 
-* `Vl` and `Vr` are related at `∀X.A ⊑ ∀X.B` in `w` if, for every
-  future `w′` of `w` and every choice of relation for `X`, the
-  instantiations `Vl ⦂∀X.A [T]` and `Vr ⦂∀X.B [T′]` **both run from
-  `w′`** to related results.
+**Values are related by their uses.**  A simulation follows the two
+programs' actual runs and matches them step by step.  A logical
+relation instead says when two *values* are related, by what happens
+when each is used: two functions are related if applying them to
+related arguments gives related results, and two `∀` values are
+related if instantiating them gives related results.  These uses are
+hypothetical: the definition quantifies over every future world in
+which a use might start.  So a proof that knows "`Vl` and `Vr` are
+related" learns something about runs that start from any future it
+picks, not about a run that the programs performed.
 
-The clause thus assumes that the left and the right instantiate at
-the same time, both from `w′`.
-That is not always so.  A right cast `inst X. c` allocates when the
-cast runs, while the left's matching cast `∀ᶜX. c′` is a value and
-allocates nothing; the left allocates only at each later type
-application.  So the right can allocate a name long before the left
-allocates its partner, and the right's instantiation has already run
-when the left's happens.  Example (`notes/logrel-dgg.md`, Section 7,
-Obstacle O1), with `left ⊑ right`:
+Leaving out stages and directions, two terms `Ml` and `Mr` are related
+in `w` if, whenever the left runs to a value, the right runs to a
+value too, and the two values are related in the world where the runs
+arrive.  In the diagrams below reduction is vertical, precision is
+horizontal, and a world is written `left store / right store`; the
+left run is given, and the right run and the bottom row are what the
+relation promises:
+
+    Ml               Mr                       w
+     |                |
+     | ↠              | ↠
+     v                v
+    Ul        ⊑      Ur                       a future of w
+
+For `Vl` and `Vr` related in `w`, the two `∀` clauses say:
+
+* `∀⊑∀`, at `∀X.A ⊑ ∀X.B`: for every future `w′` of `w`, every
+  relation for `X`, and type arguments `T`, `T′` for it, the two
+  instantiations, both started from `w′`, are related terms:
+
+      Vl ⦂∀X.A [T]     Vr ⦂∀X.B [T′]          w′
+       |                |
+       | ↠              | ↠
+       v                v
+      Ul        ⊑      Ur                     a future of w′
+                (at A ⊑ B, X read by the chosen relation)
+
+* `∀⊑`, at `∀X.A ⊑ B` with `X` compared with `★` (for example
+  `∀X. X⇒X ⊑ ★⇒★`): the right does not instantiate, and each left
+  instantiation is related to `Vr` itself:
+
+      Vl ⦂∀X.A [T]     Vr                     w′
+       |                |
+       | ↠              | 0
+       v                v
+      Ul        ⊑      Vr                     a future of w′
+                (at A ⊑ B, with X ⊑ ★)
+
+In the `∀⊑∀` clause the left and the right instantiate at the same
+time, both from `w′`.  The programs need not do that.  A right cast
+`inst X. c` allocates when the cast runs, while the left's matching
+cast `∀ᶜX. c′` is a value and allocates nothing; the left allocates
+only at each later type application.  So the right can allocate a name
+long before the left allocates its partner.  Example
+(`notes/logrel-dgg.md`, Section 7, Obstacle O1), with `left ⊑ right`:
 
     G      =  (λg:∀X.X⇒X. g) (λy:★. y)
     left   =  (λf:∀X.X⇒X. (λn:ℕ. f [𝔹] true) (f [ℕ] 3)) G
@@ -1019,9 +1059,7 @@ right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
 the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
 `α₂` the partner `β₂`.
 
-An attempted proof, with the earlier worlds, goes as follows.  In the
-diagrams below reduction is vertical, precision is horizontal, and a
-world is written `left store / right store`.  Write
+**An attempted proof, with the earlier worlds.**  Write
 `Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` and `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`.  The two
 casts run from a world `w` with both stores empty:
 
@@ -1033,80 +1071,102 @@ casts run from a world `w` with both stores empty:
      |                 |
      |                 | β₂ := β₁
      v                 v
-    Vl        ⊑       W′ = (U₂ ↑ s) ⟨ c[X:=★] ⟩           w′ : [] / [β₁, β₂]
+    Vl        ⊑       W′ = (U₂ ↑ s) ⟨ c[X:=★] ⟩           [] / [β₁, β₂]
 
-Here `U₂` is the result of the instantiation `V ⦂∀X.(X⇒X) [β₁]`, which
-allocated `β₂`.  The proof must show the bottom row, at
-`∀X. X⇒X ⊑ ★⇒★` in `w′`, from the relation for `V` against `V`.  When
-the left later instantiates `Vl` at `ℕ` (in `f [ℕ]`), `β-∀` passes the
-instantiation to `V`, and the only fact about the right is that
-relation's `∀⊑∀` clause, which runs both instantiations from `w′`
-(`Ul` and `U₃` are their results):
+Here `U₂` is the result of the program's instantiation
+`V ⦂∀X.(X⇒X) [β₁]`, which allocated `β₂`.  The proof must show the
+bottom row: `Vl` and `W′` related at `∀X. X⇒X ⊑ ★⇒★`, which is a `∀⊑`
+clause.  For each left instantiation `Vl ⦂∀X.(X⇒X) [T]` it must relate
+the left's result to `W′`, and so to `U₂` inside it.
 
-    V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]                    w′ : [] / [β₁, β₂]
+What the proof knows is that `V` is related to itself at
+`∀X.X⇒X ⊑ ∀X.X⇒X` in `w` (by the fundamental lemma): a `∀⊑∀` clause.
+After `β-∀` the left's instantiation is `V ⦂∀X.(X⇒X) [T]`, and to use
+the clause the proof picks a future `w″` of `w` and the right type
+argument `β₁`, the one `W′` was built with.  The clause then speaks
+about the run of `V ⦂∀X.(X⇒X) [β₁]` **started from `w″`**.  That is a
+second run of the right instantiation: the program never performs it;
+the clause quantifies over it.  It reproduces the program's run, and
+arrives at `U₂`, only if it allocates the name that the program's run
+allocated, `β₂`; which name it allocates depends on `w″`.
+
+For the first instantiation, `f [ℕ]`, the proof can pick
+`w″ = [] / [β₁]`, the world just after `β-inst`.  From there the
+right's allocation takes the next name, `β₂`, so the clause's run is
+the program's run, and the clause's proof gives `α₁` the partner `β₂`.
+
+The second instantiation, `f [𝔹]`, starts at `w₂ = [α₁] / [β₁, β₂]`,
+with `α₁ ↦ β₂`.  Using the clause at `w₂` itself gives this
+(`Ul` and `U₃` are the two results):
+
+    V ⦂∀X.(X⇒X) [𝔹]   V ⦂∀X.(X⇒X) [β₁]          w₂ : [α₁] / [β₁, β₂]
      |                 |
-     | α₁ := ℕ         | β₃ := β₁
+     | α₂ := 𝔹         | β₃ := β₁
      v                 v
-    Ul        ⊑       U₃                     [α₁] / [β₁, β₂, β₃], α₁ ↦ β₃
-              (the ∀⊑∀ clause for V against V, at w′)
+    Ul        ⊑       U₃                  [α₁, α₂] / [β₁, β₂, β₃], α₂ ↦ β₃
+              (the ∀⊑∀ clause for V against V, at w₂)
 
-Where the partner `α₁ ↦ β₃` comes from: the clause's result world
-gives the new left name `α₁` a partner, chosen by the clause's proof
-(see `Arrive` below).  `Ul` injects its argument at `α₁` and `U₃`
+Where the partner `α₂ ↦ β₃` comes from: the clause's result world
+gives the new left name `α₂` a partner, chosen by the clause's proof
+(see `Arrive` below).  `Ul` injects its argument at `α₂` and `U₃`
 injects its argument at `β₃`, so for `Ul` and `U₃` to be related the
-partner of `α₁` is `β₃`.  The right's new name is not chosen by the
-proof: the world fixes it, and at `w′` an allocation takes a name after
-`β₂`.
+partner of `α₂` is `β₃`.  The right's new name is not chosen by the
+proof: the world fixes it, and from `w₂` an allocation takes a name
+after `β₂`.
 
-So the clause relates `Ul` to `U₃`, with `α₁ ↦ β₃`.  But the right
-program holds `U₂`, built at the cast with `β₂`, which injects its
-argument at `β₂`; the program needs `α₁ ↦ β₂`, and nothing relates `Ul`
-to `U₂`.  Renaming `β₃` to `β₂` does not help: `β₂` is already in the
-store, so the renaming would merge two names.
+So the clause relates `Ul` to `U₃`, with `α₂ ↦ β₃`.  But the program
+holds `U₂`, which injects its argument at `β₂`; the program needs
+`α₂ ↦ β₂`, and nothing relates `Ul` to `U₂`.  Renaming `β₃` to `β₂`
+does not help: `β₂` is already in the store, so the renaming would
+merge two names.  Nor can the proof pick an earlier `w″` with right
+store `[β₁]`, as it did for `f [ℕ]`: `w″` must have `w₂`'s left store
+and partners, so that its result combines with what the proof already
+knows about `α₁`, and `α₁`'s partner `β₂` is not a name of the right
+store `[β₁]`.  In the earlier design no such world exists.
 
-The fix is to **replay** the right's run.  The world gets a fourth
-part: the right **scope**, a list of right names that extends the
-right store.  The names of the scope beyond the store are
-**reserved**: partners may name them, but the right program has not yet
-allocated them.  At an allocation the right takes the oldest reserved
-name, and a new name only if none is reserved.
+**The fix: replay.**  The world gets a fourth part: the right
+**scope**, a list of right names that extends the right store.  The
+names of the scope beyond the store are **reserved**: partners may
+name them, but the right program has not yet allocated them.  At an
+allocation the right takes the oldest reserved name, and a new name
+only if none is reserved.
 
-The clause is then used at a *replay world* `wᵣ`: the left store and
-partners of `w′`, but the right store as it was when the cast ran,
+The proof now picks for `w″` a *replay world* `wᵣ`: the left store and
+partners of `w₂`, but the right store as it was when the cast ran,
 `[β₁]`, with the names the right allocated since, here `β₂`, reserved:
 
-    V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]           wᵣ : [] / [β₁] (β₂ reserved)
+    V ⦂∀X.(X⇒X) [𝔹]   V ⦂∀X.(X⇒X) [β₁]     wᵣ : [α₁] / [β₁] (β₂ reserved)
      |                 |
-     | α₁ := ℕ         | β₂ := β₁  (the oldest reserved name)
+     | α₂ := 𝔹         | β₂ := β₁  (the oldest reserved name)
      v                 v
-    Ul        ⊑       U₂                               [α₁] / [β₁, β₂], α₁ ↦ β₂
+    Ul        ⊑       U₂                       [α₁, α₂] / [β₁, β₂], α₂ ↦ β₂
               (the ∀⊑∀ clause for V against V, at wᵣ)
 
-The right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now run three
-times, from three worlds:
+The right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now appeared in three
+runs, from three worlds:
 
-| run              | right store       | allocates    | result | α₁'s partner |
+| run              | right store       | allocates    | result | α₂'s partner |
 |------------------|-------------------|--------------|--------|--------------|
 | program, at cast | [β₁]              | β₂           | U₂     | (none yet)   |
-| attempt, at w′   | [β₁, β₂]          | β₃, new      | U₃     | β₃           |
+| attempt, at w₂   | [β₁, β₂]          | β₃, new      | U₃     | β₃           |
 | replay, at wᵣ    | [β₁], β₂ reserved | β₂, reserved | U₂     | β₂           |
 
-The crux is the third column, since the partner of `α₁` follows it.
+The crux is the third column, since the partner of `α₂` follows it.
 The replay and the program's run start from the same term,
 `V ⦂∀X.(X⇒X) [β₁]`, and the same right store, `[β₁]`, and both
-allocate `β₂`.  By
-determinism of reduction the replay is then the program's run step
-for step, so it arrives at the program's own `U₂`, and the clause's
-proof gives `α₁` the partner `β₂`, as the program needs.
+allocate `β₂`.  By determinism of reduction the replay is then the
+program's run step for step, so it arrives at the program's own `U₂`,
+and the clause's proof gives `α₂` the partner `β₂`, as the program
+needs.
 
 Finally, moving the reserved names into the store gives back a future
-of `w′`, and monotonicity carries the result there.
+of `w₂`, and monotonicity carries the result there.
 
 For this to work, the right scope of a world may grow only at its end,
 so that the oldest reserved name is the one the original run
-allocated.  A cast `inst X. inst Y. c`
-allocates for both binders at once; there the inner binder's clause
-is also used at a replay world, one inside the outer binder's replay.
+allocated.  A cast `inst X. inst Y. c` allocates for both binders at
+once; there the inner binder's clause is also used at a replay world,
+one inside the outer binder's replay.
 
 ## Worlds
 

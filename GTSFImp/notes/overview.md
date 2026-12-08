@@ -76,11 +76,16 @@ Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
 
 This file writes every variable and binder with a name (`∀X. A`,
 `λx. N`, `ΛX. V`, `inst X. c`, ...) and substitution as `A[X:=B]`,
-`N[x:=V]` and `c[X:=B]`.  The Agda uses de Bruijn indices instead:
-types are `＇ X`, `‵ ι`, `★`, `A ⇒ B`, `` `∀ A ``.
-A type context `Δ` is just the number of type variables in scope
-(`TyCtx = ℕ`), and `Ty Δ` is the types whose free variables are
-below `Δ`.
+`N[x:=V]` and `c[X:=B]`.  A type context `Δ` is a list of distinct
+type variables (`Δ, X` requires `X ∉ Δ`), and a type is well formed
+in `Δ` if its free variables are in `Δ`.  The order is used only in
+Section 10, where a world's right context must be a prefix of the
+right context of each later world.
+
+The Agda uses de Bruijn indices instead: types are `＇ X`, `‵ ι`, `★`,
+`A ⇒ B`, `` `∀ A ``.  There a type context is just the number of type
+variables in scope (`TyCtx = ℕ`), and `Ty Δ` is the types whose free
+variables are below `Δ`.
 
 * `TyCtx` [Types.agda:21](../Types.agda)
 * `Ty` [Types.agda:46](../Types.agda)
@@ -459,7 +464,7 @@ computation").
 
 A cast-calculus context `⟨ Δ , Σ , Γ ⟩` has three parts: the type
 context `Δ`; a store `Σ` with one entry per type variable of `Δ`
-(`TyStore Δ`, so the store's size is `Δ`); and a term context `Γ`
+(`TyStore Δ`); and a term context `Γ`
 over `Δ`, as in the source.  Going under `ΛX` adds `X` to `Δ` and a
 lifted entry `X` to `Σ` (`⇑ᵉᵗ`), while an allocation adds `α` to `Δ`
 and `α := A` to `Σ` (`_,ˢ_`); in the Agda both also shift `Γ`.  In

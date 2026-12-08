@@ -1138,11 +1138,11 @@ that its result combines with what the proof already knows about
 In the earlier design of worlds no such world exists.
 
 **The fix: replay.**  The world gets a fourth part: the right
-**scope**, a list of right names that extends the right store.  The
-names of the scope beyond the store are **reserved**: partners may
-name them, but the right program has not yet allocated them.  At an
-allocation the right takes the oldest reserved name, and a new name
-only if none is reserved.
+**reservations**, a list of right names that come after the names of
+the right store.  A **reserved** name is one that partners may name
+but that the right program has not yet allocated.  At an allocation
+the right takes the oldest reserved name, and a new name only if none
+is reserved.
 
 The proof now picks for `w″` a *replay world* `wᵣ`: the left store and
 partners of `w₂`, but the right store as it was when the cast ran,
@@ -1175,11 +1175,12 @@ needs.
 Finally, moving the reserved names into the store gives back a future
 of `w₂`, and monotonicity carries the result there.
 
-For this to work, the right scope of a world may grow only at its end,
-so that the oldest reserved name is the one the original run
-allocated.  A cast `inst X. inst Y. c` allocates for both binders at
-once; there the inner binder's clause is also used at a replay world,
-one inside the outer binder's replay.
+For this to work, the right names of a world, its store followed by
+its reservations, may grow only at their end, so that the oldest
+reserved name is the one the original run allocated.  A cast
+`inst X. inst Y. c` allocates for both binders at once; there the
+inner binder's clause is also used at a replay world, one inside the
+outer binder's replay.
 
 ## Worlds
 
@@ -1193,15 +1194,17 @@ has five parts:
 * `ΔL`, the names of the left store, oldest first.  Reduction never
   reads a store's contents (Section 5), so the world records only the
   names, which left values mention in seals and injections.
-* `ΔR`, the right **scope**: names, oldest first.
-* `ΘR`, the right **store**: a prefix of `ΔR`
-  (`Prefix` [proof/LR/World.agda:57](../proof/LR/World.agda)).  The
-  names of `ΔR` after `ΘR` are **reserved**: the right program
+* `ΔR`, the names of the right store, oldest first.
+* `ΘR`, the right **reservations**: the **reserved** names, oldest
+  first, which come after the names of `ΔR`.  The right program
   allocates them next, so that a right run can be replayed from the
-  store it started from.  The world is **ordinary** if `ΘR = ΔR`.
+  store it started from.  The world is **ordinary** if `ΘR` is empty.
   *Why:* see Replay above (`notes/logrel-dgg.md`, Section 7,
-  Design (W)).
-* `ΣR`, the right store's contents: a store over `ΘR` (Section 5), in
+  Design (W)).  The Agda keeps instead one list of all the right
+  names, `ΔR, ΘR` here (the field `ΔR`, the "scope"), with the right
+  store (`storeR`) a prefix of it
+  (`Prefix` [proof/LR/World.agda:57](../proof/LR/World.agda)).
+* `ΣR`, the right store's contents: a store over `ΔR` (Section 5), in
   which right terms are typed.  *Why:* the cast lemma needs right
   values to be typed.  An ill-typed right value such as `$0` passes
   the `∀⊑∀` clause at low stages, but a right `inst` cast on it gets
@@ -1214,22 +1217,25 @@ has five parts:
   be related to depends on the instantiation that allocated `α`, not
   on any type in `p`, so the world records it.
 
-Left terms are over `ΔL` and right terms over `ΘR`; partners,
-descriptors and interpretations may name any right name of `ΔR`.
+Left terms are over `ΔL` and right terms over `ΔR`; partners,
+descriptors and interpretations may name any right name, of
+`ΔR, ΘR`.
 
 An **extension** `e : w′ ⊒ w`
 (`_⊒_` [proof/LR/World.agda:262](../proof/LR/World.agda)), where
 `w′ = ⟨ ΔL′ , ΔR′ , ΘR′ , ΣR′ , partner′ ⟩`, is an injective,
 order-preserving renaming `ρL : ΔL → ΔL′` such that
 
-1. `ΔR` is a prefix of `ΔR′`, and `ΘR` is a prefix of `ΘR′`;
+1. `ΔR` is a prefix of `ΔR′`, and `ΔR, ΘR` is a prefix of
+   `ΔR′, ΘR′`;
 2. `partner′(ρL(α)) = ρL(partner(α))` for every `α ∈ ΔL`;
 3. every entry of `ΣR` is an entry of `ΣR′`.
 
 `ρL(−)` renames the left names in a term, type, partner or descriptor and
 leaves the right names alone: the left store may be renamed, while the
-right scope and store only grow at their new ends.  (The Agda, being de
-Bruijn, also has renamings `ρR` of the scope and `ρS` of the store;
+right store and the list of all right names only grow at their new
+ends.  (The Agda, being de Bruijn, also has renamings `ρR` of all the
+right names and `ρS` of the right store;
 `Grows` and `Coh` force both to be the inclusions, which are the
 identity on names.)
 
@@ -1244,9 +1250,9 @@ the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 ## Descriptors
 
 Wrappers, entries, descriptors, partners and sealed descriptors are
-syntax
-over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
-`β ∈ ΔR`, `αs` is a list of left names and `ωs` a list of wrappers:
+syntax over a left store `ΔL` and right names `ΔR, ΘR`.  Here
+`α, α′ ∈ ΔL`, `β ∈ ΔR, ΘR`, `αs` is a list of left names and `ωs` a
+list of wrappers:
 
     Wrap     ω  ::=  rseal β | rtag β
     Entry    e  ::=  seals α αs ωs D
@@ -1259,7 +1265,7 @@ over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
   ground `β`.
 * In `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context precision
   derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
-  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR`.
+  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR, ΘR`.
   The descriptor relates what `p` relates, reading each `X` through
   `env(X)` and each `Y` as `envR(Y)`.
 * An entry `seals α αs ωs D` describes the values of one variable: the
@@ -1368,12 +1374,13 @@ one `Wr ↓ seal β R′`, with `R = leftTy(D)`, `R′ = rightTy(D)`, and
 
 ## Interpretations
 
-A **relation over a store**, `R : RelΩ ΔL₀ ΔR₀`
+A **relation over names**, `R : RelΩ Δ₀ Δ₀′`, for a list `Δ₀` of
+left names and a list `Δ₀′` of right names
 (`RelΩ` [proof/LR/World.agda:282](../proof/LR/World.agda)), gives for
 every stage `k`, world `w`, and injective order-preserving renamings
-`τL : ΔL₀ → ΔL(w)` and `τR : ΔR₀ → ΔR(w)`, a relation `R k w τL τR`
-between left terms over `ΔL(w)` and right terms over `ΘR(w)`.  The
-renamings say where the stores that `R` was built over sit in `w`, so
+`τL : Δ₀ → ΔL(w)` and `τR : Δ₀′ → ΔR(w), ΘR(w)`, a relation `R k w τL τR`
+between left terms over `ΔL(w)` and right terms over `ΔR(w)`.  The
+renamings say where the names that `R` was built over sit in `w`, so
 a relation built in one world can be read in a later one.
 
 An **interpretation** `δ` of a correspondence `Φ` over `Δ`, `Δ′` at a
@@ -1381,10 +1388,10 @@ world `w` (`Interp` [proof/LR/Relation.agda:106](../proof/LR/Relation.agda))
 has three parts:
 
     δl(X)      a type over ΔL(w), for each X ∈ Δ
-    δr(Y)      a type over ΔR(w), for each Y ∈ Δ′
+    δr(Y)      a type over ΔR(w), ΘR(w), for each Y ∈ Δ′
     leaf(X)    a leaf, for each X ∈ Δ
 
-    Leaf  l  ::=  syn e | sem R        (R : RelΩ ΔL(w) ΔR(w))
+    Leaf  l  ::=  syn e | sem R     (R : RelΩ ΔL(w) (ΔR(w), ΘR(w)))
 
 `δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
 A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
@@ -1415,7 +1422,7 @@ The interpretations used below:
 ## Shapes of values
 
 * A right value `Vr` is **typed at `T` in `w`**, `Typed_w(T, Vr)`, if
-  every name in `T` is in `ΘR` and `⟨ ΘR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
+  every name in `T` is in `ΔR` and `⟨ ΔR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
   (`Typedᴿ` [proof/LR/Relation.agda:199](../proof/LR/Relation.agda)).
   *Why:* the function clause asks for typed right arguments, since the
   fundamental lemma's `λ` case types the substituted body, and the
@@ -1446,7 +1453,7 @@ The interpretations used below:
 Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)):
 `d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
 program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
-a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΘR(w)`,
+a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΔR(w)`,
 `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below, mutually with the clauses at
 `★` (`𝒮`), the guarded relations `G` and `Gᵇ`, entries and the
 semantic leaves (`𝒱` [proof/LR/Relation.agda:352](../proof/LR/Relation.agda)).
@@ -1461,7 +1468,7 @@ descriptor `S` over `w′`, at whose types it instantiates.  In them,
 
     δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTyS(S)      T′ = rightTyS(S)
 
-Where a clause asks that a right type name only names of `ΘR(w′)`, it
+Where a clause asks that a right type name only names of `ΔR(w′)`, it
 holds vacuously for the `S` where that fails.  *Why:* such an
 instantiation names a reserved name, which the right program has not
 allocated yet, so it cannot be one the right program performs.
@@ -1480,7 +1487,7 @@ allocated yet, so it cannot be one the right program performs.
         ℰᵈₙ′⟦ q ⟧ w′ δ′ (Vl′ · Wl) (Vr · Wr)
 
     𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
-      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΘR(w′),
+      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΔR(w′),
         ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
           (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
 
@@ -1518,12 +1525,12 @@ The clauses at `★`:
 
     𝒮ᵈₙ⟦ ∀★⊑★ ⟧ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and
       for all e, n′, and S with WFS(S), if T′ names only names of
-      ΘR(w′),
+      ΔR(w′),
         ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅ (Vl′ ⦂∀X.★ [T])  (Wr ⦂∀X.★ [T′])
 
     𝒮ᵈₙ⟦ ∀⊑★ p ⟧ Vl Vr, for p : Φ, X dead ⊢ A ⊑ ★,  iff
       Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and for all e, n′, and S
-      with WFS(S), if T′ names only names of ΘR(w′),
+      with WFS(S), if T′ names only names of ΔR(w′),
         ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
           (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
 
@@ -1695,7 +1702,7 @@ exactly `k` steps of `—→[ χ ]`, each counted, pure or store-changing.
 The expression relation is generic in a value relation `𝒲` that gives,
 for every stage `n′ ≤ n` and extension `e : w′ ⊒ w`, a relation
 `𝒲ₙ′(e)` between left terms over `ΔL(w′)` and right terms over
-`ΘR(w′)` (`VRel`).  `ℰᵈₙ[ 𝒲 ] w Ml Mr`
+`ΔR(w′)` (`VRel`).  `ℰᵈₙ[ 𝒲 ] w Ml Mr`
 (`ℰᵍ` [proof/LR/Relation.agda:289](../proof/LR/Relation.agda)) holds
 if one of these holds:
 
@@ -1720,11 +1727,11 @@ holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
 
 * `ΔL(w′)` is `ΔL(w)` followed by the names that `χsL` allocates, and
   `ρL` is the inclusion;
-* `ΘR(w′)` is `ΘR(w)` followed by the names that `χsR` allocates, and
+* `ΔR(w′)` is `ΔR(w)` followed by the names that `χsR` allocates, and
   `ΣR(w′)` is `ΣR(w)` with the bindings of `χsR` added;
 * `χsR` allocates the reserved names of `w` first, oldest first, and
-  then names that extend the scope: `ΔR(w′)` is `ΔR(w)` followed by
-  those new names
+  then new names; `ΘR(w′)` is the rest of `ΘR(w)`, the names that
+  `χsR` did not allocate
   (`Steps` [proof/LR/World.agda:83](../proof/LR/World.agda));
 * `partner(w′)` agrees with `partner(w)` on the names of `ΔL(w)`, and
   gives the new left names any partners (they are existentially

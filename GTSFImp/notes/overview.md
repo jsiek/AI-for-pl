@@ -972,13 +972,13 @@ current one.  In the earlier design a world `w` has three parts:
 
 * the names of the left store, oldest first;
 * the names of the right store, oldest first;
-* for each left name `α`, a **tag** naming the right name `β` that is
-  its partner, if any.  The tag says what a left value injected at
-  `α`, `W ⟨ α! ⟩`, is related to: a right value injected at `β`,
-  `W′ ⟨ β! ⟩`, with `W` and `W′` related.
+* for each left name `α`, its **partner**: the right name `β` that
+  corresponds to it, if any.  The partner says what a left value
+  injected at `α`, `W ⟨ α! ⟩`, is related to: a right value injected
+  at `β`, `W′ ⟨ β! ⟩`, with `W` and `W′` related.
 
 A **future** of `w` is a world `w′` whose stores extend those of `w`
-and whose tags agree with those of `w` on the old left names.  When a
+and whose partners agree with those of `w` on the old left names.  When a
 program allocates, the new name is added to the end of its store, so a
 run from `w` arrives at a future of `w`.  Related values must stay
 related in every future, and the `∀⊑∀` clause says so for
@@ -1014,8 +1014,8 @@ then cast it to `f`'s parameter type:
 
 Inside `λy. y`, the left's `3`, sealed and tagged `α₁!`, meets the
 right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
-the right's `true` tagged `β₂!`.  So the world must tag both `α₁` and
-`α₂` with `β₂`.
+the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
+`α₂` the partner `β₂`.
 
 An attempted proof, with the earlier worlds, goes as follows.  In the
 diagrams below reduction is vertical, precision is horizontal, and a
@@ -1048,11 +1048,11 @@ relation's `∀⊑∀` clause, which runs both instantiations from `w′`
     Ul        ⊑       U₃                     [α₁] / [β₁, β₂, β₃], α₁ ↦ β₃
               (the ∀⊑∀ clause for V against V, at w′)
 
-Where the tag `α₁ ↦ β₃` comes from: the clause's result world gives
-the new left name `α₁` a tag, chosen by the clause's proof (see
-`Arrive` below).  `Ul` injects its argument at `α₁` and `U₃` injects
-its argument at `β₃`, so for `Ul` and `U₃` to be related the tag pairs
-`α₁` with `β₃`.  The right's new name is not chosen by the proof: the
+Where the partner `α₁ ↦ β₃` comes from: the clause's result world
+gives the new left name `α₁` a partner, chosen by the clause's proof
+(see `Arrive` below).  `Ul` injects its argument at `α₁` and `U₃`
+injects its argument at `β₃`, so for `Ul` and `U₃` to be related the
+partner of `α₁` is `β₃`.  The right's new name is not chosen by the proof: the
 world fixes it, and at `w′` an allocation takes a name after `β₂`.
 
 So the clause relates `Ul` to `U₃`, with `α₁ ↦ β₃`.  But the right
@@ -1064,12 +1064,12 @@ store, so the renaming would merge two names.
 The fix is to **replay** the right's run.  The world gets a fourth
 part: the right **scope**, a list of right names that extends the
 right store.  The names of the scope beyond the store are
-**reserved**: tags may name them, but the right program has not yet
+**reserved**: partners may name them, but the right program has not yet
 allocated them.  At an allocation the right takes the oldest reserved
 name, and a new name only if none is reserved.
 
 The clause is then used at a *replay world* `wᵣ`: the left store and
-tags of `w′`, but the right store as it was when the cast ran, `[β₁]`,
+partners of `w′`, but the right store as it was when the cast ran, `[β₁]`,
 with the names the right allocated since, here `β₂`, reserved:
 
     V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]           wᵣ : [] / [β₁] (β₂ reserved)
@@ -1080,12 +1080,12 @@ with the names the right allocated since, here `β₂`, reserved:
               (the ∀⊑∀ clause for V against V, at wᵣ)
 
 The crux is which name the right's instantiation allocates, since the
-tag of `α₁` follows it.  At `w′` nothing is reserved, so the run
+partner of `α₁` follows it.  At `w′` nothing is reserved, so the run
 allocates a new name, `β₃`; at `wᵣ` the name `β₂` is reserved, so the
 run allocates `β₂`, the same name it allocated at the cast.  By
 determinism of reduction the whole run is then the one from the cast,
-so it arrives at `U₂` itself, and the clause's proof tags `α₁` with
-`β₂`, as the program needs.  Moving the reserved names into the store
+so it arrives at `U₂` itself, and the clause's proof gives `α₁` the
+partner `β₂`, as the program needs.  Moving the reserved names into the store
 then gives back a future of `w′`, and monotonicity carries the result
 there.
 
@@ -1100,7 +1100,7 @@ used the same way, inside the outer one's replay.
 In this section `α` ranges over left store names and `β` over right
 names.  A world (`World` [proof/LR/World.agda:240](../proof/LR/World.agda))
 
-    w  =  ⟨ ΔL , ΔR , ΘR , ΣR , tag ⟩
+    w  =  ⟨ ΔL , ΔR , ΘR , ΣR , partner ⟩
 
 has five parts:
 
@@ -1121,25 +1121,26 @@ has five parts:
   the `∀⊑∀` clause at low stages, but a right `inst` cast on it gets
   stuck.  Typing needs the contents: `V ↑ unseal β R` is typed only
   where the store binds `β := R`.
-* `tag`, which gives every `α ∈ ΔL` a tag `tag(α)` (next section): how
-  a left value injected at the ground `α` relates to a right value of
-  type `★`.  *Why:* the `★⊑★` clause meets left values `W ⟨ α! ⟩`.
-  What `W` must be related to depends on the instantiation that
-  allocated `α`, not on any type in `p`, so the world records it.
+* `partner` (the field `tag` in the Agda), which gives every
+  `α ∈ ΔL` a partner `partner(α)` (next section): how a left value
+  injected at the ground `α` relates to a right value of type `★`.
+  *Why:* the `★⊑★` clause meets left values `W ⟨ α! ⟩`.  What `W` must
+  be related to depends on the instantiation that allocated `α`, not
+  on any type in `p`, so the world records it.
 
-Left terms are over `ΔL` and right terms over `ΘR`; tags, descriptors
-and interpretations may name any right name of `ΔR`.
+Left terms are over `ΔL` and right terms over `ΘR`; partners,
+descriptors and interpretations may name any right name of `ΔR`.
 
 An **extension** `e : w′ ⊒ w`
 (`_⊒_` [proof/LR/World.agda:262](../proof/LR/World.agda)), where
-`w′ = ⟨ ΔL′ , ΔR′ , ΘR′ , ΣR′ , tag′ ⟩`, is an injective,
+`w′ = ⟨ ΔL′ , ΔR′ , ΘR′ , ΣR′ , partner′ ⟩`, is an injective,
 order-preserving renaming `ρL : ΔL → ΔL′` such that
 
 1. `ΔR` is a prefix of `ΔR′`, and `ΘR` is a prefix of `ΘR′`;
-2. `tag′(ρL(α)) = ρL(tag(α))` for every `α ∈ ΔL`;
+2. `partner′(ρL(α)) = ρL(partner(α))` for every `α ∈ ΔL`;
 3. every entry of `ΣR` is an entry of `ΣR′`.
 
-`ρL(−)` renames the left names in a term, type, tag or descriptor and
+`ρL(−)` renames the left names in a term, type, partner or descriptor and
 leaves the right names alone: the left store may be renamed, while the
 right scope and store only grow at their new ends.  (The Agda, being de
 Bruijn, also has renamings `ρR` of the scope and `ρS` of the store;
@@ -1156,14 +1157,15 @@ the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 
 ## Descriptors
 
-Wrappers, entries, descriptors, tags and sealed descriptors are syntax
+Wrappers, entries, descriptors, partners and sealed descriptors are
+syntax
 over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
 `β ∈ ΔR`, `αs` is a list of left names and `ωs` a list of wrappers:
 
     Wrap     ω  ::=  rseal β | rtag β
     Entry    e  ::=  seals α αs ωs D
     Desc     D  ::=  desc(p, env, envR)
-    Tag      t  ::=  (β, e) | (none, e)
+    Partner  π  ::=  (β, e) | (none, e)
     SDesc    S  ::=  sdesc(αs, ωs, D)
 
 * A wrapper describes the outside of a right value: `rseal β` is a
@@ -1178,9 +1180,9 @@ over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
   left value is sealed by `α` and then by the names `αs`, the right
   value is wrapped by `ωs` (both lists outermost first), and the
   contents are related by `D`.
-* A tag `(β, e)` says that the right value is injected at the ground
-  `β` too, and that the two payloads are related by `e`.  A tag
-  `(none, e)` says that the right value itself is related to the left
+* A partner `(β, e)` says that the right value is injected at the
+  ground `β` too, and that the two payloads are related by `e`.  A
+  partner `(none, e)` says that the right value itself is related to the left
   payload by `e`.
 * A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
   its outermost left seal; a `∀` clause instantiates at one.
@@ -1197,11 +1199,13 @@ over a left store `ΔL` and a right scope `ΔR`.  Here `α, α′ ∈ ΔL`,
 * Every entry has at least one left seal, so reading an entry always
   removes a seal from the left value; this keeps the relation well
   founded (see "Well-foundedness").
-* Right wrappers include tags because a left-only variable bound by a
+* Right wrappers include injections (`rtag`) because a left-only
+  variable bound by a
   right `gen` reaches the right as `(Wr ↓ seal β R′) ⟨ β! ⟩` while the
   left value is only sealed (`notes/logrel-dgg.md`, Gap D2).
-* A tag `(β, e)` is for a name allocated on both sides, whose right
-  values are injected at `β` too; `(none, e)` is for a left-only name.
+* A partner `(β, e)` is for a name allocated on both sides, whose
+  right values are injected at `β` too; `(none, e)` is for a left-only
+  name.
 * A `∀` clause instantiates at a sealed descriptor, not a descriptor,
   because the type argument may itself be a name: for `f ⦂∀X.B [α]`
   the clause needs `sdesc([α], ωs, D)`, whose left type is `α`.
@@ -1242,7 +1246,7 @@ values then unseal together.
 A sealed descriptor `S = sdesc(αs, ωs, D)` is **well formed**,
 `WFS(S)`, if `WF(D)`.  It is **right-star**, `OnlyS(S)`, if moreover
 its right values have type `★`: `ωs = rtag β ∷ ωs′` for some `β`, or
-`ωs = []` and `A′ = ★`.  Renaming a descriptor, entry or tag renames
+`ωs = []` and `A′ = ★`.  Renaming a descriptor, entry or partner renames
 every name in it.
 
 *Why:* the two conditions of `WF` make every right type of the
@@ -1269,6 +1273,7 @@ one `Wr ↓ seal β R′`, with `R = leftTy(D)`, `R′ = rightTy(D)`, and
 * `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
 * `Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda)
 * `Tag` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
+  (`Partner` here)
 * `leftTy` [proof/LR/Desc.agda:84](../proof/LR/Desc.agda)
 * `repL` [proof/LR/Desc.agda:92](../proof/LR/Desc.agda)
 * `SDesc` [proof/LR/Desc.agda:145](../proof/LR/Desc.agda)
@@ -1411,9 +1416,9 @@ the clauses `𝒮`, and `≻` through the guard, as it does `∀⊑` into `★`:
 The clauses at `★`:
 
     𝒮ᵈₙ⟦ ★⊑★ ⟧ Vl Vr  iff  Vl = W ⟨ c ! ⟩ is an injection at G, and
-      G = α:    if tag(α) = (β, e): Vr = Wr ⟨ c′ ! ⟩ is an injection at
+      G = α:    if partner(α) = (β, e): Vr = Wr ⟨ c′ ! ⟩ is an injection at
                 β and entryᵈₙ(e) W Wr;
-                if tag(α) = (none, e): entryᵈₙ(e) W Vr
+                if partner(α) = (none, e): entryᵈₙ(e) W Vr
       G = ι:    Vr = W ⟨ c′ ! ⟩ is an injection at ι and W = $κ
       G = ★⇒★:  n = 0, or n = k + 1, Vr = Wr ⟨ c′ ! ⟩ is an injection
                 at ★⇒★ and 𝒱ᵈₖ⟦ ⇒⊑⇒ ★⊑★ ★⊑★ ⟧ ∅ W Wr
@@ -1439,9 +1444,9 @@ The clauses at `★`:
 In `𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧`, `⇒⊑⇒ p q` relates `A ⇒ B` to `★ ⇒ ★`.  The
 ground `∀★` of `★` is read by the `∀★⊑★` clause, and both `∀` clauses
 here instantiate both sides at `S`'s two types, as `∀⊑∀` does.
-*Why the left ground decides `★⊑★`:* where it is a name, its tag
+*Why the left ground decides `★⊑★`:* where it is a name, its partner
 says what the right holds, which need not be injected at a name at all
-(a left-only name has a tag `(none, e)`); at the other grounds the
+(a left-only name has a partner `(none, e)`); at the other grounds the
 right must be injected at the same ground.
 
 **The guard.**  In `≻` the left's steps are not counted, and left-only
@@ -1554,7 +1559,7 @@ The sealed versions peel first:
 **Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
 has a left seal, so it is read one stage down (`later`), or by `G` at
 the same stage after peeling a seal (`guarded`).  `G` reads the same
-stage only through tags and entries, which peel the left term, or
+stage only through partners and entries, which peel the left term, or
 through the guarded `∀⊑` clause, whose body `Gᵇ` reads the same stage
 only at a smaller body and whose leaf is bounded one stage down; every
 other call drops the stage.  The semantic leaves recurse on the bound `n′`.
@@ -1562,8 +1567,9 @@ other call drops the stage.  The semantic leaves recurse on the bound `n′`.
 In the Agda the clauses above are split into the functions below:
 the `⇒⊑⇒` clause is `funRel`, the `∀⊑∀` clause `allPair`, the `∀⊑`
 clause `allOnly` (guarded, `allOnlyG`), the clauses at `★` are `star`
-(with `tagRel`, `baseInj`, `starFun`), `funStar`, `starAll` and
-`allDeadStar` (with `allDead`), `ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅` in the `∀★⊑★`
+(with `tagRel` for the `G = α` case, `baseInj`, `starFun`),
+`funStar`, `starAll` and `allDeadStar` (with `allDead`),
+`ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅` in the `∀★⊑★`
 clause is `starAt`, and a leaf is read by `leafRel`.
 `peel` is `peelL` and `peelR` in an entry, and `peelSL` and `peelSR`
 in a sealed leaf.
@@ -1633,14 +1639,15 @@ holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
   then names that extend the scope: `ΔR(w′)` is `ΔR(w)` followed by
   those new names
   (`Steps` [proof/LR/World.agda:83](../proof/LR/World.agda));
-* `tag(w′)` agrees with `tag(w)` on the names of `ΔL(w)`, and gives
-  the new left names any tags (they are existentially chosen).
+* `partner(w′)` agrees with `partner(w)` on the names of `ΔL(w)`, and
+  gives the new left names any partners (they are existentially
+  chosen).
 
 *Why:* the right's allocations are fixed by the world, so the relation
-can never identify two right names.  The new left names' tags are
-chosen by whoever proves `ℰ`: a left `gen` instantiated at `C`
+can never identify two right names.  The new left names' partners
+are chosen by whoever proves `ℰ`: a left `gen` instantiated at `C`
 allocates `α` and injects its argument values at `α`, and the proof
-sets `tag(α)` to say what those values are related to.
+sets `partner(α)` to say what those values are related to.
 
 The expression relation at a derivation reads `𝒱` in each future:
 
@@ -1666,8 +1673,8 @@ interpretation `δ` satisfying `FundI`, and closing substitutions related by `�
 
 `FundI` (`FundI` [proof/LR/Semantic.agda:63](../proof/LR/Semantic.agda)) fixes
 the fundamental lemma's interpretations: every type variable is a store
-variable, every leaf a syntactic entry, a paired variable's store variable is
-tagged by its partner, a left-only one by no right variable. `𝒢`
+variable, every leaf a syntactic entry, a paired variable's store variable has
+its right variable as partner, a left-only one has none. `𝒢`
 (`𝒢` [proof/LR/Semantic.agda:89](../proof/LR/Semantic.agda)) relates the
 substitutions pointwise, right values typed.
 
@@ -2157,8 +2164,8 @@ Each point with the place in the Agda or notes that supports it.
   The DGG relation therefore quantifies over **descriptors**, first
   order syntax (a precision derivation plus an environment of seal
   lists), and builds the new variable's semantic leaf from the
-  descriptor at stages below the clause's own.  Worlds then hold tag
-  descriptors and need no staging ([logrel-dgg.md](logrel-dgg.md),
+  descriptor at stages below the clause's own.  Worlds then hold
+  partners' descriptors and need no staging ([logrel-dgg.md](logrel-dgg.md),
   Section 6.11).
 
 * **`Prop` plus resizing as a hypothesis (parametricity).**  The

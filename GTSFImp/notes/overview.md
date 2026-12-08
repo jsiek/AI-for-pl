@@ -45,7 +45,7 @@ allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
    returns a value, that value is `3`.
 
 **What is new, in one paragraph.**  GTSFImp keeps the rule
-`∀X. X ⇒ X ⊑ ★ ⇒ ★` and proves, for one and the same cast calculus,
+`∀X. X ⇒ X ⊑ ★ ⇒ ★` and proves, for a single cast calculus,
 the dynamic gradual guarantee (by a step-indexed Kripke logical
 relation in the style of New, Jamner and Ahmed, with two step-counting
 directions) and relational parametricity (by a second logical
@@ -703,7 +703,7 @@ typing derivation; a cast goes wherever the typing used consistency:
 Casts are inserted even when trivial (`3 ⟨ id ℕ ⟩`, removed by `β-id`). The cast
 on a dynamic operator is always
 `dynamic-function-cast` [Elaborate.agda:33](../Elaborate.agda).
-`Compile.compile` is the same translation without `eager`, together with its
+`Compile.compile` is `compileᴱ` with `eager` left out, together with its
 typing.
 
 Example (README; checked in `notes/ParamCounterexample.agda`):
@@ -717,9 +717,9 @@ a value
 (`pass-result` [notes/ParamCounterexample.agda:101](ParamCounterexample.agda)).
 
 **Eager normal form.** `eager` (`eager` [EagerCast.agda:117](../EagerCast.agda))
-rewrites every `gen Y. inst X. d` to `inst X. gen Y. d`, deriving the
-same judgment (in the Agda, `d` is renamed to exchange the two de Bruijn
-variables). Example: the compiled cast
+rewrites every `gen Y. inst X. d` to `inst X. gen Y. d`, and the new
+cast has the type of the old one (in the Agda, `d` is renamed to
+exchange the two de Bruijn variables). Example: the compiled cast
 `inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!)) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
 (`notes/cast-reachability.md`, row 1). Without it the more precise program could
 instantiate a paired variable before the less precise one does
@@ -742,7 +742,7 @@ the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
       then ⟨ χ ▷ (Δ , Σ) , ∅ ⟩ ⊢ N ⦂ A, where
         keep ▷ (Δ , Σ)    =  (Δ , Σ)
         α:=B ▷ (Δ , Σ)    =  (Δ, α , Σ, α := B).
-      (multi-preservation: the same for —↠.)
+      (multi-preservation: preservation with —↠[ χs ] for —→[ χ ].)
 
     Theorem (det).  If M —→[ χ₁ ] N₁ and M —→[ χ₂ ] N₂ then the store
       changes and the results agree, up to the choice of the fresh
@@ -795,7 +795,7 @@ and run by `Eval`:
   right returns `3` or `3` injected; it returns `3 ⟨ ℕ! ⟩`
   (`id-three` [GradualGuaranteeExamples.agda:185](../GradualGuaranteeExamples.agda)).
 * `(λx:ℕ. x) 3 + 1  ⊑  (λx:★. x) 3 + 1` at `ℕ ⊑ ℕ`. The right returns `4`; part
-  3 says the left returns the same constant
+  3 says the left also returns `4`
   (`add-part3` [GradualGuaranteeExamples.agda:224](../GradualGuaranteeExamples.agda)).
 * The more precise program blames:
 
@@ -884,7 +884,8 @@ The judgment is `Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p`: under the
 correspondence `Φ` and a context `γ` of entries `x : A ⊑ A′`, `M`
 is at least as precise as `M′`, at the types `A ⊑ B` with derivation
 `p : Φ ⊢ A ⊑ B`.  The rules `x⊑x`, `ƛ⊑ƛ`, `·⊑·`, `Λ⊑Λ`, `•⊑•`, `κ⊑κ`
-and `⊕⊑⊕` are congruences: both sides have the same form, and the
+and `⊕⊑⊕` are congruences: the left and right terms have the same
+form, and the
 types are related by the matching precision rule (`Λ⊑Λ` extends `Φ`
 with `X⊑Y`).  The other four rules are not congruences.
 
@@ -960,7 +961,7 @@ indices, and each auxiliary definition below, answers one difficulty:
   left-only step (a projection `？α`, a reveal, an instantiation) must
   take values related at stage `n` to values related at stage `n`.
   Such steps happen at precisions into `★`, and `G` makes the relation
-  there read a lower stage, or the same stage on a smaller left term,
+  there read a lower stage, or stage `n` itself on a smaller left term,
   so that the definition stays well founded.
 
 ## Replay: the right may allocate first
@@ -989,7 +990,8 @@ instantiation:
   instantiations `Vl ⦂∀X.A [T]` and `Vr ⦂∀X.B [T′]` **both run from
   `w′`** to related results.
 
-The clause thus assumes that both sides instantiate at the same time.
+The clause thus assumes that the left and the right instantiate at
+the same time, both from `w′`.
 That is not always so.  A right cast `inst X. c` allocates when the
 cast runs, while the left's matching cast `∀ᶜX. c′` is a value and
 allocates nothing; the left allocates only at each later type
@@ -1080,7 +1082,7 @@ partners of `w′`, but the right store as it was when the cast ran,
     Ul        ⊑       U₂                               [α₁] / [β₁, β₂], α₁ ↦ β₂
               (the ∀⊑∀ clause for V against V, at wᵣ)
 
-The same right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now run three
+The right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now run three
 times, from three worlds:
 
 | run | from right store | allocates | result | partner of `α₁` |
@@ -1090,8 +1092,9 @@ times, from three worlds:
 | the replay, at `wᵣ` | `[β₁]`, `β₂` reserved | `β₂` (reserved) | `U₂` | `β₂` |
 
 The crux is the third column, since the partner of `α₁` follows it.
-The replay starts from the same term and the same right store as the
-program's run, and its allocation takes the same name, `β₂`.  By
+The replay and the program's run start from the same term,
+`V ⦂∀X.(X⇒X) [β₁]`, and the same right store, `[β₁]`, and both
+allocate `β₂`.  By
 determinism of reduction the replay is then the program's run step
 for step, so it arrives at the program's own `U₂`, and the clause's
 proof gives `α₁` the partner `β₂`, as the program needs.
@@ -1102,8 +1105,8 @@ of `w′`, and monotonicity carries the result there.
 For this to work, the right scope of a world may grow only at its end,
 so that the oldest reserved name is the one the original run
 allocated.  A cast `inst X. inst Y. c`
-allocates for both binders at once; there the inner binder's clause is
-used the same way, inside the outer one's replay.
+allocates for both binders at once; there the inner binder's clause
+is also used at a replay world, one inside the outer binder's replay.
 
 ## Worlds
 
@@ -1241,8 +1244,9 @@ In the entry `seals α αs ωs D`, the seal at `α` has representation
 a wrapper in front of `ωs` wraps a value of type `repR(ωs, D)`.
 *Why:* `leftTyS` and `rightTyS` are the type arguments a `∀` clause
 passes to the two instantiations.  A seal records its representation
-(`seal α R`), and `conceal-reveal` fires only when the unseal expects
-the same one, so the relation checks representations: related sealed
+(`seal α R`), and `conceal-reveal` fires on
+`(V ↓ seal α R) ↑ unseal α R′` only if `R = R′`, so the relation
+checks representations: related sealed
 values then unseal together.
 
 `WF(D)`, for `D = desc(p, env, envR)` and `p : Φ ⊢ A ⊑ A′`, holds if
@@ -1457,7 +1461,7 @@ here instantiate both sides at `S`'s two types, as `∀⊑∀` does.
 *Why the left ground decides `★⊑★`:* where it is a name, its partner
 says what the right holds, which need not be injected at a name at all
 (a left-only name has a partner `(none, e)`); at the other grounds the
-right must be injected at the same ground.
+right must be injected at the left's ground.
 
 **The guard.**  In `≻` the left's steps are not counted, and left-only
 operations (a projection `？α`, a reveal, an instantiation) happen at
@@ -1480,7 +1484,7 @@ stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
           (Vl′ ⦂∀X.δl′(A) [T])  Vr
 
 The last clause is the guarded `∀⊑` clause: its body is read by `Gᵇ`
-at the same stage, and the new variable's leaf one stage down
+at stage `n′`, and the new variable's leaf one stage down
 (`n′ − 1`).  *Why not one stage down, as the other rules into `★`:*
 the body, say `X ⇒ X ⊑ ★`, is itself read through the guard, so the
 stage would drop twice for one guard, and the fundamental lemma's `•⊑`
@@ -1513,7 +1517,7 @@ then applies `P`:
 
 An entry peels its outermost seal and the rest, then reads the contents
 one stage down (mode `later`), or, in `≻` with no right wrapper, by `G`
-at the same stage (mode `guarded`):
+at the entry's own stage `n` (mode `guarded`):
 
     entryᵈₙ(seals α αs ωs D) Vl Vr  iff
         Vl = V ↓ seal α (repL(αs, D)) and
@@ -1529,7 +1533,8 @@ at the same stage (mode `guarded`):
 counted.  In `≺` the left's unseal is counted; in `≻` a right wrapper
 is removed by a counted right step (`conceal-reveal` or `tag-untag`).
 In `≻` with no right wrapper (a left-only variable) only the left
-moves, uncounted, so the contents are read at the same stage, by `G`;
+moves, uncounted, so the contents are read at the entry's own stage,
+by `G`;
 this is well founded because the left value lost a seal.
 
 **Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
@@ -1568,9 +1573,9 @@ The sealed versions peel first:
 
 **Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
 has a left seal, so it is read one stage down (`later`), or by `G` at
-the same stage after peeling a seal (`guarded`).  `G` reads the same
-stage only through partners and entries, which peel the left term, or
-through the guarded `∀⊑` clause, whose body `Gᵇ` reads the same stage
+the entry's own stage after peeling a seal (`guarded`).  `G` reads its
+own stage only through partners and entries, which peel the left term,
+or through the guarded `∀⊑` clause, whose body `Gᵇ` reads its own stage
 only at a smaller body and whose leaf is bounded one stage down; every
 other call drops the stage.  The semantic leaves recurse on the bound `n′`.
 
@@ -1899,7 +1904,8 @@ excluded middle, every proposition denotes `∅` or `{•}`, so `resize P`
 can denote `P` and `up`, `down` are identities.  This is propositional
 resizing (HoTT Book, Axiom 3.5.5, consistent and implied by excluded
 middle); Gilbert, Cockx, Sozeau and Tabareau (POPL 2019, Section 4.2)
-justify an impredicative strict `Prop` the same way; Werner, Miquel and
+justify an impredicative strict `Prop` as resizing is justified
+here; Werner, Miquel and
 Werner, Barras, and Carneiro give set-theoretic models of
 impredicative proof-irrelevant `Prop`.  It is not provable (Uemura
 gives a model where it fails), hence a hypothesis.  No paper gives a
@@ -2052,7 +2058,7 @@ holds by definition. At stage `k + 1`, besides `𝒱 k ⌊w⌋ ρ A V V′`:
 
     ℰ (k+1) w ρ A M M′  =
          (if M is a value then resize (M′ —↠ V′, a value, and some
-            w′ ⊒ w with the same left store has 𝒱 (k+1) w′ A M V′))
+            w′ ⊒ w whose left store is w's has 𝒱 (k+1) w′ A M V′))
        ∧ (if M = blame then M′ —↠ blame)
        ∧ (if M —→[χ] M₁ then ℰ k (⌊w⌋ after χ) A M₁ M′)
 
@@ -2148,7 +2154,8 @@ Each point with the place in the Agda or notes that supports it.
 
 * **`∀⊑` and parametricity together.**  `∀X. X ⇒ X ⊑ ★ ⇒ ★` is a rule
   of imprecision (Section 2), consistency is "common lower bound", and
-  both the guarantee and parametricity hold for the same calculus.
+  the guarantee and parametricity both hold for GTSFImp's one cast
+  calculus.
   The calculus pays with `inst` / `gen` casts, and the guarantee
   with the eager normal form of compiled casts (Section 7).
 
@@ -2183,8 +2190,9 @@ Each point with the place in the Agda or notes that supports it.
   it is `Prop`-valued, and the quantifications over worlds and
   relations are resized from `Prop₁` to `Prop` by a record argument
   `res : Resizing`, so the development stays `--safe` and postulate
-  free.  Two different answers to the same impredicativity problem
-  live side by side.
+  free.  Descriptors (for the guarantee) and resizing (for
+  parametricity) are two answers to one impredicativity problem, side
+  by side.
 
 * **Stratified worlds.**  Parametricity worlds must store relations
   that read worlds.  `Rel (k+1) = Rel k × (World k → … → Prop)` is

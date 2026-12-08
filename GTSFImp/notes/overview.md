@@ -963,6 +963,57 @@ indices, and each auxiliary definition below, answers one difficulty:
   there read a lower stage, or the same stage on a smaller left term,
   so that the definition stays well founded.
 
+## Replay: the right may allocate first
+
+A right cast `inst X. c` allocates when the cast runs, while the
+left's matching cast `∀ᶜX. c′` is a value and allocates nothing; the
+left allocates only at each later type application.  So the right can
+allocate a name long before the left allocates its partner.  Example
+(`notes/logrel-dgg.md`, Section 7, Obstacle O1), with `left ⊑ right`:
+
+    G      =  (λg:∀X.X⇒X. g) (λy:★. y)
+    left   =  (λf:∀X.X⇒X. (λn:ℕ. f [𝔹] true) (f [ℕ] 3)) G
+    right  =  (λf:★⇒★.    (λn:★. f true)     (f 3))     G
+
+Both sides compute `G` to `V = (λy. y) ⟨ gen X. (X! ↦ ？X) ⟩`, and
+then cast it to `f`'s parameter type:
+
+* Left: `V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` is a value.  Then `f [ℕ]`
+  allocates `α₁ := ℕ` and `f [𝔹]` allocates `α₂ := 𝔹` (`β-gen`).
+* Right: `V ⟨ inst X. c ⟩` allocates `β₁ := ★` (`β-inst`), and its
+  instantiation `V ⦂∀X.(X⇒X) [β₁]` allocates `β₂ := β₁` (`β-gen`),
+  all before `f` is called.  The result is one value `W′`, which both
+  calls of `f` use, and which tags its argument with `β₂!`.
+
+Inside `λy. y`, the left's `3`, sealed and tagged `α₁!`, meets the
+right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
+the right's `true` tagged `β₂!`.  So the world must tag both `α₁` and
+`α₂` with `β₂`.
+
+The proof relates the two casts using the relation for `V` against
+`V`, whose `∀⊑∀` clause relates each left instantiation, at a world
+`w′`, to the right instantiation `V ⦂∀X.(X⇒X) [β₁]` run at `w′`.  Run
+at `w′`, that instantiation allocates a new name `β₃`, not `β₂`, and so
+speaks about a different value than `W′`, the one the right program
+uses.  Renaming `β₃` to `β₂` does not help: `β₂` is already `α₁`'s
+partner, and the renaming would merge two names.
+
+The fix is to **replay** the right's run.  The clause is used at a
+*replay world*: the left store of `w′`, but the right store as it was
+when the cast ran, `[β₁]`, with the names the right allocated since,
+`β₂` first, **reserved**.  A reserved name is in the right's scope (tags
+may name it) but not yet in its store.  At an allocation the right
+takes the oldest reserved name, so the clause's run
+`V ⦂∀X.(X⇒X) [β₁]` allocates `β₂` itself and, by determinism of
+reduction, arrives at `W′`.  Moving the reserved names into the store
+then gives back `w′`, and monotonicity carries the result there.
+
+So a world must be able to reserve right names, and the right side of
+a world may grow only at its end, so that the oldest reserved name is
+the one the original run allocated.  A cast `inst X. inst Y. c`
+allocates for both binders at once; there the inner binder's clause is
+used the same way, inside the outer one's replay.
+
 ## Worlds
 
 In this section `α` ranges over left store names and `β` over right
@@ -981,12 +1032,8 @@ has five parts:
   names of `ΔR` after `ΘR` are **reserved**: the right program
   allocates them next, so that a right run can be replayed from an
   earlier store.  The world is **ordinary** if `ΘR = ΔR`.
-  *Why:* the right may allocate before the left.  A right cast
-  `inst X. c` allocates when the cast runs, while a left cast `∀ᶜX. c′`
-  allocates only at each later type application.  The cast lemma
-  relates the two by replaying the right's run from the earlier store,
-  and the tags created meanwhile already name the variables that the
-  replay will allocate (`notes/logrel-dgg.md`, Section 7, Design (W)).
+  *Why:* see Replay above (`notes/logrel-dgg.md`, Section 7,
+  Design (W)).
 * `ΣR`, the right store's contents: a store over `ΘR` (Section 5), in
   which right terms are typed.  *Why:* the cast lemma needs right
   values to be typed.  An ill-typed right value such as `$0` passes

@@ -1059,9 +1059,21 @@ right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
 the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
 `α₂` the partner `β₂`.
 
-**An attempted proof, with the earlier design of worlds.**  Write
-`Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` and `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`.  The two
-casts run from a world `w` with both stores empty:
+**An attempted proof, with the earlier design of worlds.**  What is
+being proved is the case of the cast lemma (see "The cast lemma"
+below) for a left `∀ᶜ` cast against a right `inst` cast, for the two
+casts of this example.  Let `w` be the world with both stores empty
+and `Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩`.  Then:
+
+    Hypothesis.  V and V are related values
+                 at ∀X.X⇒X ⊑ ∀X.X⇒X, in w.
+    Goal.        Vl and V ⟨ inst X. c ⟩ are related terms
+                 at ∀X.X⇒X ⊑ ★⇒★, in w.
+
+The hypothesis holds by the fundamental lemma, since `V` is the value
+of `G` on both sides.  The goal is an instance of the expression
+relation's diagram above.  `Vl` is a value, so the left takes 0 steps;
+the right runs as follows, where `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`:
 
     Vl                V ⟨ inst X. c ⟩                     w : [] / []
      |                 |
@@ -1074,13 +1086,13 @@ casts run from a world `w` with both stores empty:
     Vl        ⊑       W′ = (U₂ ↑ s) ⟨ c[X:=★] ⟩           [] / [β₁, β₂]
 
 Here `U₂` is the result of the program's instantiation
-`V ⦂∀X.(X⇒X) [β₁]`, which allocated `β₂`.  The proof must show the
-bottom row: `Vl` and `W′` related at `∀X. X⇒X ⊑ ★⇒★`, which is a `∀⊑`
+`V ⦂∀X.(X⇒X) [β₁]`, which allocated `β₂`.  What remains of the goal
+is the bottom row: the values `Vl` and `W′` related at
+`∀X. X⇒X ⊑ ★⇒★`, in the world `[] / [β₁, β₂]`, which is a `∀⊑`
 clause.  For each left instantiation `Vl ⦂∀X.(X⇒X) [T]` it must relate
 the left's result to `W′`, and so to `U₂` inside it.
 
-What the proof knows is that `V` is related to itself at
-`∀X.X⇒X ⊑ ∀X.X⇒X` in `w` (by the fundamental lemma): a `∀⊑∀` clause.
+To do so the proof uses the hypothesis, which is a `∀⊑∀` clause.
 After `β-∀` the left's instantiation is `V ⦂∀X.(X⇒X) [T]`, and to use
 the clause the proof picks a future `w″` of `w` and the right type
 argument `β₁`, the one `W′` was built with.  The clause then speaks

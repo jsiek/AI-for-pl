@@ -1017,17 +1017,42 @@ right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
 the right's `true` tagged `β₂!`.  So the world must tag both `α₁` and
 `α₂` with `β₂`.
 
-The proof relates the two casts using the relation for `V` against
-`V`.  When the left runs `f [ℕ]`, the world `w′` has an empty left
-store and right store `[β₁, β₂]`.  The `∀⊑∀` clause for `V` relates
-the left's instantiation, which allocates `α₁`, to the right
-instantiation `V ⦂∀X.(X⇒X) [β₁]` run from `w′`.  Run from `w′`, that
-instantiation allocates a new name `β₃` at the end of the right store,
-not `β₂`, and so speaks about a different value than `W′`, the one the
-right program uses: the clause would tag `α₁` with `β₃`, but the
-right's argument is tagged `β₂!`.  Renaming `β₃` to `β₂` does not
-help: `β₂` is already in the store (and, after `f [ℕ]`, `α₁`'s
-partner), so the renaming would merge two names.
+An attempted proof, with the earlier worlds, goes as follows.  In the
+diagrams below reduction is vertical, precision is horizontal, and a
+world is written `left store / right store`.  Write
+`Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` and `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`.  The two
+casts run from a world `w` with both stores empty:
+
+    Vl                V ⟨ inst X. c ⟩                     w : [] / []
+     |                 |
+     | 0               | β₁ := ★
+     |                 v
+     |                ((V ⦂∀X.(X⇒X) [β₁]) ↑ s) ⟨ c[X:=★] ⟩
+     |                 |
+     |                 | β₂ := β₁
+     v                 v
+    Vl        ⊑       W′ = (U₂ ↑ s) ⟨ c[X:=★] ⟩           w′ : [] / [β₁, β₂]
+
+Here `U₂` is the result of the instantiation `V ⦂∀X.(X⇒X) [β₁]`, which
+allocated `β₂`.  The proof must show the bottom row, at
+`∀X. X⇒X ⊑ ★⇒★` in `w′`, from the relation for `V` against `V`.  When
+the left later instantiates `Vl` at `ℕ` (in `f [ℕ]`), `β-∀` passes the
+instantiation to `V`, and the only fact about the right is that
+relation's `∀⊑∀` clause, which runs both instantiations from `w′`
+(`Ul` and `U₃` are their results):
+
+    V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]                    w′ : [] / [β₁, β₂]
+     |                 |
+     | α₁ := ℕ         | β₃ := β₁
+     v                 v
+    Ul        ⊑       U₃                     [α₁] / [β₁, β₂, β₃], α₁ ↦ β₃
+              (the ∀⊑∀ clause for V against V, at w′)
+
+The clause relates `Ul` to `U₃`, built with the new name `β₃`.  But
+the right program holds `U₂`, built at the cast with `β₂`, and its
+argument is tagged `β₂!`; nothing relates `Ul` to `U₂`.  Renaming `β₃`
+to `β₂` does not help: `β₂` is already in the store, so the renaming
+would merge two names.
 
 The fix is to **replay** the right's run.  The world gets a fourth
 part: the right **scope**, a list of right names that extends the
@@ -1036,12 +1061,20 @@ right store.  The names of the scope beyond the store are
 allocated them.  At an allocation the right takes the oldest reserved
 name, and a new name only if none is reserved.
 
-The clause is then used at a *replay world*: the left store and tags
-of `w′`, but the right store as it was when the cast ran, `[β₁]`, with
-the names the right allocated since, `β₂` first, reserved.  The
-clause's run `V ⦂∀X.(X⇒X) [β₁]` allocates `β₂` itself and, by
-determinism of reduction, arrives at `W′`.  Moving the reserved names
-into the store then gives back `w′`, and monotonicity carries the
+The clause is then used at a *replay world* `wᵣ`: the left store and
+tags of `w′`, but the right store as it was when the cast ran, `[β₁]`,
+with the names the right allocated since, here `β₂`, reserved:
+
+    V ⦂∀X.(X⇒X) [ℕ]   V ⦂∀X.(X⇒X) [β₁]           wᵣ : [] / [β₁] (β₂ reserved)
+     |                 |
+     | α₁ := ℕ         | β₂ := β₁  (the oldest reserved name)
+     v                 v
+    Ul        ⊑       U₂                               [α₁] / [β₁, β₂], α₁ ↦ β₂
+              (the ∀⊑∀ clause for V against V, at wᵣ)
+
+By determinism of reduction the right's run is the one from the cast,
+so it arrives at `U₂` itself.  Moving the reserved names into the
+store then gives back a future of `w′`, and monotonicity carries the
 result there.
 
 For this to work, the right scope of a world may grow only at its end,

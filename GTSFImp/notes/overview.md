@@ -1059,7 +1059,7 @@ right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
 the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
 `α₂` the partner `β₂`.
 
-**An attempted proof, with the earlier worlds.**  Write
+**An attempted proof, with the earlier design of worlds.**  Write
 `Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` and `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`.  The two
 casts run from a world `w` with both stores empty:
 
@@ -1118,11 +1118,12 @@ So the clause relates `Ul` to `U₃`, with `α₂ ↦ β₃`.  But the program
 holds `U₂`, which injects its argument at `β₂`; the program needs
 `α₂ ↦ β₂`, and nothing relates `Ul` to `U₂`.  Renaming `β₃` to `β₂`
 does not help: `β₂` is already in the store, so the renaming would
-merge two names.  Nor can the proof pick an earlier `w″` with right
-store `[β₁]`, as it did for `f [ℕ]`: `w″` must have `w₂`'s left store
-and partners, so that its result combines with what the proof already
-knows about `α₁`, and `α₁`'s partner `β₂` is not a name of the right
-store `[β₁]`.  In the earlier design no such world exists.
+merge two names.  Nor can the proof pick a `w″` whose right store is
+`[β₁]`, the right store before the program's instantiation ran, as it
+did for `f [ℕ]`: `w″` must have `w₂`'s left store and partners, so
+that its result combines with what the proof already knows about
+`α₁`, and `α₁`'s partner `β₂` is not a name of the right store `[β₁]`.
+In the earlier design of worlds no such world exists.
 
 **The fix: replay.**  The world gets a fourth part: the right
 **scope**, a list of right names that extends the right store.  The
@@ -1184,8 +1185,8 @@ has five parts:
 * `ΘR`, the right **store**: a prefix of `ΔR`
   (`Prefix` [proof/LR/World.agda:57](../proof/LR/World.agda)).  The
   names of `ΔR` after `ΘR` are **reserved**: the right program
-  allocates them next, so that a right run can be replayed from an
-  earlier store.  The world is **ordinary** if `ΘR = ΔR`.
+  allocates them next, so that a right run can be replayed from the
+  store it started from.  The world is **ordinary** if `ΘR = ΔR`.
   *Why:* see Replay above (`notes/logrel-dgg.md`, Section 7,
   Design (W)).
 * `ΣR`, the right store's contents: a store over `ΘR` (Section 5), in

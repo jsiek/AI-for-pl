@@ -1255,11 +1255,12 @@ syntax over a left store `ΔL` and right names `ΔR, ΘR`.  Here
 list of wrappers:
 
     Wrap     ω  ::=  rseal β | rtag β
-    Entry    e  ::=  seals α αs ωs D
     Desc     D  ::=  desc(p, env, envR)
-    Partner  π  ::=  (β, e) | (none, e)
     SDesc    S  ::=  sdesc(αs, ωs, D)
 
+    Entry    e  ::=  seals α αs ωs D
+    Partner  π  ::=  (β, e) | (none, e)
+    
 * A wrapper describes the outside of a right value: `rseal β` is a
   seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
   ground `β`.

@@ -1249,22 +1249,22 @@ the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 
 ## Descriptors
 
-Wrappers, descriptors, and sealed descriptors are syntax over a left
+Descriptors,  wrappers, and sealed descriptors are syntax over a left
 store `ΔL` and right names `ΔR, ΘR`.  Here `α, α′ ∈ ΔL`, `β ∈ ΔR, ΘR`,
 `αs` is a list of left names and `ωs` a list of wrappers:
 
-    Wrap     ω  ::=  rseal β | rtag β
     Desc     D  ::=  desc(p, env, envR)
+    Wrap     ω  ::=  rseal β | rtag β
     SDesc    S  ::=  sdesc(αs, ωs, D)
 
-* A wrapper describes the outside of a right value: `rseal β` is a
-  seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
-  ground `β`.
 * In `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context precision
   derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
   `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR, ΘR`.
   The descriptor relates what `p` relates, reading each `X` through
   `env(X)` and each `Y` as `envR(Y)`.
+* A wrapper describes the outside of a right value: `rseal β` is a
+  seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
+  ground `β`.
 * A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
   its outermost left seal; a `∀` clause instantiates at one.
 

@@ -1364,7 +1364,9 @@ Examples, from the charter of `Desc.agda`:
 For a shared variable the left value is `Wl ↓ seal α R` and the right
 one `Wr ↓ seal β R′`, with `R = leftTy(D)`, `R′ = rightTy(D)`, and
 `Wl`, `Wr` related by `D`.  After a right `gen` the right value is
-`(Wr ↓ seal β R′) ⟨ c ! ⟩`, injected at the ground `β`.
+`(Wr ↓ seal β R′) ⟨ c ! ⟩`, injected at the ground `β`.  "Examples:
+entries and partners", in the value relation below, works each of
+these through with concrete programs, values and worlds.
 
 * `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
 * `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
@@ -1620,6 +1622,145 @@ In `≻` with no right wrapper (a left-only variable) only the left
 moves, uncounted, so the contents are read at the entry's own stage,
 by `G`;
 this is well founded because the left value lost a seal.
+
+**Examples: entries and partners.**  The world's partners hold the
+entries.  For a left store name `α`, `partner(α) = (β, e)` or
+`(none, e)` says two things:
+
+* a left value sealed by `α` is related to a right value as the entry
+  `e` says.  In the fundamental lemma a type variable `X` closed by the
+  store name `α` has the leaf `syn e` for that `e` (`FundI`), so `e`
+  is also what `𝒱⟦ X⊑Y ⟧` and `𝒱⟦ X⊑★ ⟧` read;
+* at `★⊑★`, a left value injected at the ground `α` is related to a
+  right value as the partner says (the clause `G = α` above).
+
+The examples are in direction `≺` at a stage `n ≥ 1`, so an entry's
+contents are read by `𝒱` at stage `n − 1`.  The programs are from the
+traces of Section 6.
+
+*1. A shared name.*  Both programs are
+
+    (ΛX. λx. x) ⦂∀X.(X⇒X) [ℕ] · 42
+
+The left's `β-Λ` allocates `α := ℕ`, the right's allocates `β := ℕ`,
+and `β-reveal-⇒` seals each argument, so inside `λx. x` the left has
+`42 ↓ seal α ℕ` and the right has `42 ↓ seal β ℕ`.  The world and the
+entry are
+
+    w  =  ⟨ [α] , [β] , [] , (β := ℕ) , partner(α) = (β, e) ⟩
+    e  =  seals α [] [rseal β] D
+    D  =  desc(ι⊑ι, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ℕ
+
+and `entry(e)` relates the two arguments, one layer at a time:
+
+    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
+    right wrapper 42 ↓ seal β ℕ     rseal β: at β, with ℕ = repR([], D)
+    contents      42 and 42         𝒱⟦ ι⊑ι ⟧ 42 42
+
+The entry does not relate `42 ↓ seal α ℕ` to `7 ↓ seal β ℕ` (the
+contents differ), nor to `42 ↓ seal β′ ℕ` for another name `β′` (the
+wrapper names `β`), nor to `42` (no right seal).
+
+If the body also injects `x` into `★`, the two results are
+`(42 ↓ seal α ℕ) ⟨ α! ⟩` and `(42 ↓ seal β ℕ) ⟨ β! ⟩`, related at
+`★⊑★`: the left ground is `α`, `partner(α) = (β, e)` asks the right to
+be injected at `β`, and `entry(e)` relates the payloads as above.  With
+`partner(α) = (β′, e)` instead, the same two values are unrelated,
+since the right is not injected at `β′`.  This is what goes wrong in
+the attempted proof of "Replay" above: the clause's world gives `α₂`
+the partner `β₃`, while the program's value is injected at `β₂`.
+
+*2. A left-only name.*  The left is the `gen` program of Section 6,
+
+    ((λx. x) ⟨ gen X. (X! ↦ ？X) ⟩) ⦂∀X.(X ⇒ X) [ℕ] · 42
+
+and the right does not instantiate: `(λx. x) · (42 ⟨ ℕ! ⟩)`.  The
+left allocates `α := ℕ`, and the right allocates nothing.  Inside
+`λx. x` the left has `(42 ↓ seal α ℕ) ⟨ α! ⟩` and the right has
+`42 ⟨ ℕ! ⟩`:
+
+    w  =  ⟨ [α] , [] , [] , ∅ , partner(α) = (none, e) ⟩
+    e  =  seals α [] [] D
+    D  =  desc(ι⊑★, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ★
+
+At `★⊑★` the left ground is `α` and its partner is `(none, e)`, so
+`entry(e)` relates the left payload to the whole right value:
+
+    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
+    right         42 ⟨ ℕ! ⟩         no wrappers to peel
+    contents      42 and 42 ⟨ ℕ! ⟩  𝒱⟦ ι⊑★ ⟧, by 𝒮⟦ ι⊑★ ⟧
+
+*3. A right `inst`.*  The left is the program of example 1, and the
+right is the `inst` program of Section 6 with `v = 42 ⟨ ℕ! ⟩`:
+
+    left   (ΛX. λx. x) ⦂∀X.(X⇒X) [ℕ] · 42
+    right  ((ΛX. λx. x) ⟨ inst X. (？X ↦ X!) ⟩) · v
+
+The left allocates `α := ℕ`.  The right allocates `β₁ := ★` (`β-inst`)
+and then `β₂ := β₁` (`β-Λ`), and inside `λx. x` it has
+`v ↓ seal β₁ ★ ↓ seal β₂ β₁`, sealed twice:
+
+    w  =  ⟨ [α] , [β₁, β₂] , [] , (β₁ := ★, β₂ := β₁) ,
+            partner(α) = (β₂, e) ⟩
+    e  =  seals α [] [rseal β₂, rseal β₁] D
+    D  =  desc(ι⊑★, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ★
+
+    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
+    right wrapper … ↓ seal β₂ β₁    rseal β₂: β₁ = repR([rseal β₁], D)
+    right wrapper v ↓ seal β₁ ★     rseal β₁: ★ = repR([], D)
+    contents      42 and v          𝒱⟦ ι⊑★ ⟧ 42 (42 ⟨ ℕ! ⟩)
+
+Each wrapper's representation is the next wrapper's name, and the
+innermost one's is the right type of `D`, so the right value unseals
+exactly as the right program will unseal it.
+
+*4. A right `gen`.*  The left is again the program of example 1, and
+the right is the `gen` program of example 2.  The right allocates
+`β := ℕ`, and inside `λx. x` it has `(42 ↓ seal β ℕ) ⟨ β! ⟩`, sealed
+and then injected:
+
+    w  =  ⟨ [α] , [β] , [] , (β := ℕ) , partner(α) = (β, e) ⟩
+    e  =  seals α [] [rtag β, rseal β] D
+    D  =  desc(ι⊑ι, ∅, ∅)
+
+    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
+    right wrapper (…) ⟨ β! ⟩        rtag β: an injection at β
+    right wrapper 42 ↓ seal β ℕ     rseal β: ℕ = repR([], D)
+    contents      42 and 42         𝒱⟦ ι⊑ι ⟧ 42 42
+
+*5. A descriptor with its own variables.*  An entry's contents may
+have a type that names other store names, and those names' values are
+described by their own entries.  Both programs are
+
+    (ΛY. λg. (ΛX. λx. x) ⦂∀X.(X⇒X) [Y ⇒ Y] · g)
+      ⦂∀Y.((Y⇒Y)⇒(Y⇒Y)) [ℕ] · (λz. z)
+
+The outer instantiations allocate `α₁ := ℕ` and `β₁ := ℕ`, as in
+example 1, with the entry `e₁ = seals α₁ [] [rseal β₁] desc(ι⊑ι, ∅, ∅)`.
+The outer reveal wraps the argument `λz. z`, giving the left
+`gl = (λz. z) ↓ (unseal α₁ ℕ ↦↓ seal α₁ ℕ)` and the right
+`gr = (λz. z) ↓ (unseal β₁ ℕ ↦↓ seal β₁ ℕ)`.  The inner
+instantiations allocate `α₂ := α₁ ⇒ α₁` and `β₂ := β₁ ⇒ β₁`, so the
+arguments of the inner `λx. x` are `gl ↓ seal α₂ (α₁ ⇒ α₁)` and
+`gr ↓ seal β₂ (β₁ ⇒ β₁)`:
+
+    partner(α₁) = (β₁, e₁)      partner(α₂) = (β₂, e₂)
+    e₂  =  seals α₂ [] [rseal β₂] D₂
+    D₂  =  desc(⇒⊑⇒ X⊑Y X⊑Y, env = {X ↦ e₁}, envR = {Y ↦ β₁})
+           for the derivation X⊑Y ⊢ X ⇒ X ⊑ Y ⇒ Y
+    leftTy(D₂)  = (X ⇒ X)[X := entryTy(e₁)] = α₁ ⇒ α₁
+    rightTy(D₂) = (Y ⇒ Y)[Y := β₁]          = β₁ ⇒ β₁
+
+`entry(e₂)` relates the two arguments if `gl` and `gr` are related at
+`X ⇒ X ⊑ Y ⇒ Y` under `envI(env, envR)`, which reads `X` by `e₁`:
+applied to arguments related by `e₁`, they give results related by
+`e₁`.  They do: applied to `42 ↓ seal α₁ ℕ`, `gl` unseals it
+(`β-conceal-⇒`, `conceal-reveal`), returns `42`, and seals the result,
+giving `42 ↓ seal α₁ ℕ`; `gr` does the same at `β₁`, and `e₁` relates
+the two results.  If the right were instead
+`(λz. 7) ↓ (unseal β₁ ℕ ↦↓ seal β₁ ℕ)`, it would return
+`7 ↓ seal β₁ ℕ`, which `e₁` does not relate to `42 ↓ seal α₁ ℕ`.
+`WF(D₂)` holds: `env(X)` is right-sealed by `β₁`, the name `envR(Y)`.
 
 **Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
 leaf, built from the sealed descriptor `S = sdesc(αs, ωs, D)` and

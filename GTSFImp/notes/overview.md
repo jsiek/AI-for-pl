@@ -1249,18 +1249,14 @@ the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 
 ## Descriptors
 
-Wrappers, entries, descriptors, partners and sealed descriptors are
-syntax over a left store `ΔL` and right names `ΔR, ΘR`.  Here
-`α, α′ ∈ ΔL`, `β ∈ ΔR, ΘR`, `αs` is a list of left names and `ωs` a
-list of wrappers:
+Wrappers, descriptors, and sealed descriptors are syntax over a left
+store `ΔL` and right names `ΔR, ΘR`.  Here `α, α′ ∈ ΔL`, `β ∈ ΔR, ΘR`,
+`αs` is a list of left names and `ωs` a list of wrappers:
 
     Wrap     ω  ::=  rseal β | rtag β
     Desc     D  ::=  desc(p, env, envR)
     SDesc    S  ::=  sdesc(αs, ωs, D)
 
-    Entry    e  ::=  seals α αs ωs D
-    Partner  π  ::=  (β, e) | (none, e)
-    
 * A wrapper describes the outside of a right value: `rseal β` is a
   seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
   ground `β`.
@@ -1269,6 +1265,22 @@ list of wrappers:
   `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR, ΘR`.
   The descriptor relates what `p` relates, reading each `X` through
   `env(X)` and each `Y` as `envR(Y)`.
+* A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
+  its outermost left seal; a `∀` clause instantiates at one.
+
+*Why each form.*
+* Descriptors are syntax so that the `∀` clauses can quantify over
+  them (see "What the relation must handle").
+* Right wrappers include injections (`rtag`) because a left-only
+  variable bound by a
+  right `gen` reaches the right as `(Wr ↓ seal β R′) ⟨ β! ⟩` while the
+  left value is only sealed (`notes/logrel-dgg.md`, Gap D2).
+
+Entries and partners are defined as follows:
+
+    Entry    e  ::=  seals α αs ωs D
+    Partner  π  ::=  (β, e) | (none, e)
+    
 * An entry `seals α αs ωs D` describes the values of one variable: the
   left value is sealed by `α` and then by the names `αs`, the right
   value is wrapped by `ωs` (both lists outermost first), and the
@@ -1277,13 +1289,9 @@ list of wrappers:
   ground `β` too, and that the two payloads are related by `e`.  A
   partner `(none, e)` says that the right value itself is related to the left
   payload by `e`.
-* A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
-  its outermost left seal; a `∀` clause instantiates at one.
 
 *Why each form.*
 
-* Descriptors are syntax so that the `∀` clauses can quantify over
-  them (see "What the relation must handle").
 * An entry's left seals form a list because instantiating at a name
   seals twice.  If `f ⦂∀X.B [α]` runs, `β-Λ` allocates `β := α`, and an
   argument of type `α`, already `W ↓ seal α R`, is sealed again at
@@ -1292,10 +1300,6 @@ list of wrappers:
 * Every entry has at least one left seal, so reading an entry always
   removes a seal from the left value; this keeps the relation well
   founded (see "Well-foundedness").
-* Right wrappers include injections (`rtag`) because a left-only
-  variable bound by a
-  right `gen` reaches the right as `(Wr ↓ seal β R′) ⟨ β! ⟩` while the
-  left value is only sealed (`notes/logrel-dgg.md`, Gap D2).
 * A partner `(β, e)` is for a name allocated on both sides, whose
   right values are injected at `β` too; `(none, e)` is for a left-only
   name.

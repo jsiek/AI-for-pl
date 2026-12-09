@@ -1288,18 +1288,10 @@ Codes are over a left store `ΔL` and right names `ΔR, ΘR`, with
     Desc     D  ::=  desc(p, env, envR)           the core
     Entry    e  ::=  lseal α S                    a code with a left layer
 
-* `lseal α S`: the left value is a seal `V ↓ seal α R`, and `S`
-  describes `V`.
-* `rseal β K`: the right value is a seal `V ↓ seal β R`, and `K`
-  describes `V`.
-* `rtag β K`: the right value is an injection `V ⟨ c ! ⟩` at the
-  ground `β`, and `K` describes `V`.
-* `desc(p, env, envR)`: `p : Φ ⊢ A ⊑ A′` is a two-context precision
-  derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
-  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over
-  `ΔR, ΘR`.
-* An entry is a code with at least one left layer; it describes the
-  values of one store name.
+In the core `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context
+precision derivation over contexts `Δ` and `Δ′` of its own; `env`
+gives each `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type
+over `ΔR, ΘR`.  An entry describes the values of one store name.
 
 The left layers come first.  The two sides are checked independently,
 so the order between a left layer and a right layer carries no

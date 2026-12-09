@@ -948,13 +948,13 @@ indices, and each auxiliary definition below, answers one difficulty:
   a left value injected at a name, `W ⟨ α! ⟩`, is related to.  Related
   values must stay related as the programs run on, so the function and
   `∀` clauses quantify over future worlds.
-* **Descriptors.**  A `∀` value is related if its instantiations are
+* **Codes.**  A `∀` value is related if its instantiations are
   related for every relation that the bound variable might stand for,
   as in parametricity.  Quantifying over relations into `Set` inside a
   definition into `Set` needs an impredicative universe, which Agda
-  with `--safe` lacks.  So the `∀` clauses quantify over descriptors,
-  syntax that names a relation, and read the named relation only at
-  lower stages.
+  with `--safe` lacks.  So the `∀` clauses quantify over codes
+  (descriptors in the Agda), syntax that names a relation, and read
+  the named relation only at lower stages.
 * **Interpretations `δ`.**  `p` has free type variables; `δ` says
   what each one is on each side and which relation its values are in.
 * **The guard `G`.**  In `≻` the left's steps are not counted, so a
@@ -1211,14 +1211,15 @@ has five parts:
   stuck.  Typing needs the contents: `V ↑ unseal β R` is typed only
   where the store binds `β := R`.
 * `partner` (the field `tag` in the Agda), which gives every
-  `α ∈ ΔL` a partner `partner(α)` (next section): how a left value
-  injected at the ground `α` relates to a right value of type `★`.
+  `α ∈ ΔL` a partner `partner(α)` (defined with the value relation):
+  how a left value injected at the ground `α` relates to a right value
+  of type `★`.
   *Why:* the `★⊑★` clause meets left values `W ⟨ α! ⟩`.  What `W` must
   be related to depends on the instantiation that allocated `α`, not
   on any type in `p`, so the world records it.
 
 Left terms are over `ΔL` and right terms over `ΔR`; partners,
-descriptors and interpretations may name any right name, of
+codes and interpretations may name any right name, of
 `ΔR, ΘR`.
 
 An **extension** `e : w′ ⊒ w`
@@ -1231,7 +1232,7 @@ order-preserving renaming `ρL : ΔL → ΔL′` such that
 2. `partner′(ρL(α)) = ρL(partner(α))` for every `α ∈ ΔL`;
 3. every entry of `ΣR` is an entry of `ΣR′`.
 
-`ρL(−)` renames the left names in a term, type, partner or descriptor and
+`ρL(−)` renames the left names in a term, type, partner or code and
 leaves the right names alone: the left store may be renamed, while the
 right store and the list of all right names only grow at their new
 ends.  (The Agda, being de Bruijn, also has renamings `ρR` of all the
@@ -1246,138 +1247,6 @@ terms typed.  The right grows only at its new end because a replay
 allocates the oldest reserved name: if an extension could insert a name
 among older ones, the replayed run would allocate a different name than
 the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
-
-## Descriptors
-
-Descriptors,  wrappers, and sealed descriptors are syntax over a left
-store `ΔL` and right names `ΔR, ΘR`.  Here `α, α′ ∈ ΔL`, `β ∈ ΔR, ΘR`,
-`αs` is a list of left names and `ωs` a list of wrappers:
-
-    Desc     D  ::=  desc(p, env, envR)
-    Wrap     ω  ::=  rseal β | rtag β
-    SDesc    S  ::=  sdesc(αs, ωs, D)
-
-* In `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context precision
-  derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
-  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over `ΔR, ΘR`.
-  The descriptor relates what `p` relates, reading each `X` through
-  `env(X)` and each `Y` as `envR(Y)`.
-* A wrapper describes the outside of a right value: `rseal β` is a
-  seal `V ↓ seal β R`, and `rtag β` is an injection `V ⟨ c ! ⟩` at the
-  ground `β`.
-* A sealed descriptor `sdesc(αs, ωs, D)` is the part of an entry inside
-  its outermost left seal; a `∀` clause instantiates at one.
-
-*Why each form.*
-* Descriptors are syntax so that the `∀` clauses can quantify over
-  them (see "What the relation must handle").
-* Right wrappers include injections (`rtag`) because a left-only
-  variable bound by a
-  right `gen` reaches the right as `(Wr ↓ seal β R′) ⟨ β! ⟩` while the
-  left value is only sealed (`notes/logrel-dgg.md`, Gap D2).
-
-Entries and partners are defined as follows:
-
-    Entry    e  ::=  seals α αs ωs D
-    Partner  π  ::=  (β, e) | (none, e)
-    
-* An entry `seals α αs ωs D` describes the values of one variable: the
-  left value is sealed by `α` and then by the names `αs`, the right
-  value is wrapped by `ωs` (both lists outermost first), and the
-  contents are related by `D`.
-* A partner `(β, e)` says that the right value is injected at the
-  ground `β` too, and that the two payloads are related by `e`.  A
-  partner `(none, e)` says that the right value itself is related to the left
-  payload by `e`.
-
-*Why each form.*
-
-* An entry's left seals form a list because instantiating at a name
-  seals twice.  If `f ⦂∀X.B [α]` runs, `β-Λ` allocates `β := α`, and an
-  argument of type `α`, already `W ↓ seal α R`, is sealed again at
-  `β`: `(W ↓ seal α R) ↓ seal β α`, described by `seals β [α] ωs D`.
-  So a seal's representation is the next seal's name (`repL` below).
-* Every entry has at least one left seal, so reading an entry always
-  removes a seal from the left value; this keeps the relation well
-  founded (see "Well-foundedness").
-* A partner `(β, e)` is for a name allocated on both sides, whose
-  right values are injected at `β` too; `(none, e)` is for a left-only
-  name.
-* A `∀` clause instantiates at a sealed descriptor, not a descriptor,
-  because the type argument may itself be a name: for `f ⦂∀X.B [α]`
-  the clause needs `sdesc([α], ωs, D)`, whose left type is `α`.
-
-The types that a descriptor relates, and the representation types of
-seals:
-
-    entryTy(seals α αs ωs D)      =  α
-    leftTy(desc(p, env, envR))    =  A[X := entryTy(env(X))]  (X ∈ Δ)
-    rightTy(desc(p, env, envR))   =  A′[Y := envR(Y)]         (Y ∈ Δ′)
-
-    repL([], D)                   =  leftTy(D)
-    repL(α′ ∷ αs, D)              =  α′
-    repR([], D)                   =  rightTy(D)
-    repR(rseal β ∷ ωs, D)         =  β
-    repR(rtag β ∷ ωs, D)          =  ★
-
-    leftTyS(sdesc(αs, ωs, D))     =  repL(αs, D)
-    rightTyS(sdesc(αs, ωs, D))    =  repR(ωs, D)
-
-In the entry `seals α αs ωs D`, the seal at `α` has representation
-`repL(αs, D)`: the next seal's name, or the contents' type.  Likewise
-a wrapper in front of `ωs` wraps a value of type `repR(ωs, D)`.
-*Why:* `leftTyS` and `rightTyS` are the type arguments a `∀` clause
-passes to the two instantiations.  A seal records its representation
-(`seal α R`), and `conceal-reveal` fires on
-`(V ↓ seal α R) ↑ unseal α R′` only if `R = R′`, so the relation
-checks representations: related sealed values then unseal together.
-
-`WF(D)`, for `D = desc(p, env, envR)` and `p : Φ ⊢ A ⊑ A′`, holds if
-
-* for every `X⊑Y` in `Φ`, `env(X) = seals α αs (rseal β ∷ ωs) D′` with
-  `envR(Y) = β`: a paired variable is sealed on the right too, by the
-  name its right type names;
-* for every right variable `Y` of `Φ` that nothing pairs (`gonly`),
-  `envR(Y) = ★`.
-
-A sealed descriptor `S = sdesc(αs, ωs, D)` is **well formed**,
-`WFS(S)`, if `WF(D)`.  It is **right-star**, `OnlyS(S)`, if moreover
-its right values have type `★`: `ωs = rtag β ∷ ωs′` for some `β`, or
-`ωs = []` and `A′ = ★`.  Renaming a descriptor, entry or partner renames
-every name in it.
-
-*Why:* the two conditions of `WF` make every right type of the
-descriptor a name or `★` (a paired variable's right type is the name
-that seals it), so a conversion at a fresh name passes over the
-descriptor's right values unchanged; the conversion lemmas need this.
-`OnlyS` is for the `∀⊑` clause: at `X⊑★` the right
-side does not instantiate, so `X`'s right values are values of type
-`★` (`notes/logrel-dgg.md`, Gaps D1 and D2).
-
-Examples, from the charter of `Desc.agda`:
-
-    shared variable        seals α [] [ rseal β ] D
-    left-only variable     seals α [] [] D
-    after a right inst     seals α [] [ rseal β₁ , rseal β₂ ] D
-    after a right gen      seals α [] [ rtag β , rseal β ] D
-
-For a shared variable the left value is `Wl ↓ seal α R` and the right
-one `Wr ↓ seal β R′`, with `R = leftTy(D)`, `R′ = rightTy(D)`, and
-`Wl`, `Wr` related by `D`.  After a right `gen` the right value is
-`(Wr ↓ seal β R′) ⟨ c ! ⟩`, injected at the ground `β`.  "Examples:
-entries and partners", in the value relation below, works each of
-these through with concrete programs, values and worlds.
-
-* `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
-* `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
-* `Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda)
-* `Tag` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
-  (`Partner` here)
-* `leftTy` [proof/LR/Desc.agda:84](../proof/LR/Desc.agda)
-* `repL` [proof/LR/Desc.agda:92](../proof/LR/Desc.agda)
-* `SDesc` [proof/LR/Desc.agda:145](../proof/LR/Desc.agda)
-* `WFDesc` [proof/LR/Desc.agda:181](../proof/LR/Desc.agda)
-* `OnlyS` [proof/LR/Desc.agda:202](../proof/LR/Desc.agda)
 
 ## Interpretations
 
@@ -1402,7 +1271,8 @@ has three parts:
 
 `δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
 A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
-is built by a `∀` clause for its bound variable.
+is built by a `∀` clause for its bound variable.  Entries and codes
+are defined with the value relation below.
 
 *Why:* `δl` and `δr` give the type annotations of instantiations and
 the types at which right arguments are typed; the leaf says which
@@ -1412,13 +1282,13 @@ type variables with store names, whose values are sealed, so an entry
 describes them.  A `∀` clause's bound variable is instantiated at a
 type `T` that need not be a name, so its values need not be sealed,
 and reading them cannot remove a seal; instead the clause builds a
-relation that reads its descriptor only below the clause's stage.
+relation that reads its code only below the clause's stage.
 
 The interpretations used below:
 
     ∅                     for Φ = ∅
-    envI(env, envR)       δl(X) = entryTy(env(X)), δr = envR and
-                          leaf(X) = syn(env(X)): a descriptor's own
+    envI(env, envR)       δl(X) = leftTy(env(X)), δr = envR and
+                          leaf(X) = syn(env(X)): a core's own
     δ, X⊑Y ↦ (T, T′, l)   extends δl, δr and leaf
     δ, X⊑★ ↦ (T, l)       extends δl and leaf
     δ, X dead ↦ T         extends δl; the leaf is sem ⊤, never read
@@ -1455,9 +1325,177 @@ The interpretations used below:
   right value to be injected at `★⇒★`, as the body `X ⇒ X ⊑ ★`
   predicts (`notes/logrel-dgg.md`, Section 7, F1).
 
-## The value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
+## Codes and the value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
-Directions (`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)):
+Codes and the value relation are defined together.  A **code** is
+syntax that names a relation between left and right values: the
+values of a store name, or the relation at which a `∀` clause
+instantiates.  A code's core is read by the value relation, and the
+value relation reads a variable's values by a code (its leaf).  The
+rules for `⊑ᴾ⟦ S ⟧` below decode a code into the relation it names:
+this is a universe of codes in the usual Agda sense.  Codes are syntax
+so that the `∀` clauses can quantify over them (see "What the relation
+must handle").
+
+Codes are over a left store `ΔL` and right names `ΔR, ΘR`, with
+`α ∈ ΔL` and `β ∈ ΔR, ΘR`:
+
+    Code     S  ::=  lseal α S | K                left layers
+    RCode    K  ::=  rseal β K | rtag β K | D     right layers
+    Desc     D  ::=  desc(p, env, envR)           the core
+    Entry    e  ::=  lseal α S                    a code with a left layer
+    Partner  π  ::=  (β, e) | (none, e)
+
+* `lseal α S`: the left value is a seal `V ↓ seal α R`, and `S`
+  describes `V`.
+* `rseal β K`: the right value is a seal `V ↓ seal β R`, and `K`
+  describes `V`.
+* `rtag β K`: the right value is an injection `V ⟨ c ! ⟩` at the
+  ground `β`, and `K` describes `V`.
+* `desc(p, env, envR)`: `p : Φ ⊢ A ⊑ A′` is a two-context precision
+  derivation over contexts `Δ` and `Δ′` of its own; `env` gives each
+  `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type over
+  `ΔR, ΘR`.  The core relates what `𝒱⟦ p ⟧` relates, reading each `X`
+  through `env(X)` and each `Y` as `envR(Y)`.
+* An entry describes the values of one store name: `partner(α)` holds
+  the entry of `α` (see Worlds).  A partner `(β, e)` says that the
+  right value is injected at the ground `β` too, and that the two
+  payloads are related by `e`.  A partner `(none, e)` says that the
+  right value itself is related to the left payload by `e`.
+
+The left layers come first.  The two sides are checked independently,
+so the order between a left layer and a right layer carries no
+meaning; it matches the Agda, which keeps the two kinds of layer in
+two lists.
+
+**Types.**  A code describes left values of type `leftTy(S)` and right
+values of type `rightTy(S)`:
+
+    leftTy(lseal α S)  =  α              rightTy(lseal α S)  =  rightTy(S)
+    leftTy(rseal β K)  =  leftTy(K)      rightTy(rseal β K)  =  β
+    leftTy(rtag β K)   =  leftTy(K)      rightTy(rtag β K)   =  ★
+    leftTy(desc(p, env, envR))   =  A[X := leftTy(env(X))]   (X ∈ Δ)
+    rightTy(desc(p, env, envR))  =  A′[Y := envR(Y)]         (Y ∈ Δ′)
+
+A `∀` clause that instantiates at `S` passes `leftTy(S)` and
+`rightTy(S)` as the type arguments.
+
+**Decoding.**  `Vl ⊑ᴾ⟦ S ⟧ Vr` says that `S` relates `Vl` to `Vr`,
+where `P` gives the relation at the core (an entry and a `∀` clause's
+leaf use different `P`s, given below).  There is one rule per form of
+code, named after it:
+
+      Vl ⊑ᴾ⟦ S ⟧ Vr
+    ───────────────────────────────────────────── (lseal α)
+      Vl ↓ seal α leftTy(S)  ⊑ᴾ⟦ lseal α S ⟧  Vr
+
+      Vl ⊑ᴾ⟦ K ⟧ Vr
+    ───────────────────────────────────────────── (rseal β)
+      Vl  ⊑ᴾ⟦ rseal β K ⟧  Vr ↓ seal β rightTy(K)
+
+      Vl ⊑ᴾ⟦ K ⟧ Vr    c : C ∼ β
+    ───────────────────────────────────────────── (rtag β)
+      Vl  ⊑ᴾ⟦ rtag β K ⟧  Vr ⟨ c ! ⟩
+
+      P(D) Vl Vr
+    ───────────────────────────────────────────── (core)
+      Vl  ⊑ᴾ⟦ D ⟧  Vr
+
+So a proof that a code relates two values has the shape of the code:
+one rule per layer, and then `P` at the core.  For the entries of the
+world, `P` is the value relation `𝒱⟦ p ⟧` one stage down, whose
+clauses follow `p`, and at each variable `X` of `p` it reads the entry
+`env(X)` by these rules again.  So a code is a tree: a spine of
+layers, then the derivation `p`, with the entries `env(X)` hanging at
+`p`'s variables; and a proof that it relates two values has the same
+tree shape (example 5 below draws one).
+
+The representation in each seal is the type of the code under it: the
+seal of `lseal α S` hides a value of type `leftTy(S)`, which is the
+next left seal's name or the core's left type.  *Why:* a seal records
+its representation (`seal α R`), and `conceal-reveal` fires on
+`(V ↓ seal α R) ↑ unseal α R′` only if `R = R′`, so the rules check
+representations: related sealed values then unseal together.
+
+*Why each form.*
+
+* Codes are syntax so that the `∀` clauses can quantify over them.
+* A code may have several left layers because instantiating at a name
+  seals twice.  If `f ⦂∀X.B [α]` runs, `β-Λ` allocates `β := α`, and an
+  argument of type `α`, already `W ↓ seal α R`, is sealed again at
+  `β`: `(W ↓ seal α R) ↓ seal β α`, described by `lseal β (lseal α K)`.
+* Every entry has at least one left layer, so reading an entry always
+  removes a seal from the left value; this keeps the relation well
+  founded (see "Well-foundedness").  A `∀` clause instantiates at any
+  code, with or without a left layer: at `ℕ` it uses
+  `desc(ι⊑ι, ∅, ∅)`, whose left type is `ℕ`, and for `f ⦂∀X.B [α]` it
+  needs a code `lseal α K`, whose left type is `α`.
+* Right layers include injections (`rtag`) because a left-only
+  variable bound by a right `gen` reaches the right as
+  `(Wr ↓ seal β R′) ⟨ β! ⟩` while the left value is only sealed
+  (`notes/logrel-dgg.md`, Gap D2).
+* A partner `(β, e)` is for a name allocated on both sides, whose
+  right values are injected at `β` too; `(none, e)` is for a left-only
+  name.
+
+**Well-formedness.**  `WF(D)`, for `D = desc(p, env, envR)` and
+`p : Φ ⊢ A ⊑ A′`, holds if
+
+* for every `X⊑Y` in `Φ`, the first right layer of `env(X)` is
+  `rseal β` with `envR(Y) = β`: a paired variable is sealed on the
+  right too, by the name its right type names;
+* for every right variable `Y` of `Φ` that nothing pairs (`gonly`),
+  `envR(Y) = ★`.
+
+A code `S` is **well formed**, `WF(S)`, if its core is.  It is
+**right-star**, `OnlyS(S)`, if moreover its right values have type
+`★`: its first right layer is an `rtag`, or it has no right layer and
+`A′ = ★`.  Renaming a code, entry or partner renames every name in it.
+
+*Why:* the two conditions of `WF` make every right type of the core a
+name or `★` (a paired variable's right type is the name that seals
+it), so a conversion at a fresh name passes over the code's right
+values unchanged; the conversion lemmas need this.  `OnlyS` is for the
+`∀⊑` clause: at `X⊑★` the right side does not instantiate, so `X`'s
+right values are values of type `★` (`notes/logrel-dgg.md`, Gaps D1
+and D2).
+
+**Examples**, from the charter of `Desc.agda` (with `D` a core):
+
+    shared name            lseal α (rseal β D)
+    left-only name         lseal α D
+    after a right inst     lseal α (rseal β₂ (rseal β₁ D))
+    after a right gen      lseal α (rtag β (rseal β D))
+
+"Examples: entries and partners", below, works
+each of these through with concrete programs, values and worlds.
+
+**In the Agda.**  The Agda stores a code's layers as two lists, outermost
+first, around the core:
+
+    here                          Agda
+    lseal α₁ (… (rseal β₁ (… D))) sdesc αs ωs D (SDesc), with
+                                    αs = [α₁, …], ωs = [rseal β₁, …]
+    lseal α S                     seals α αs ωs D (Entry)
+    rseal β, rtag β               the wrappers rseal β, rtag β (Wrap)
+    leftTy(S), rightTy(S)         leftTyS, rightTyS (by repL, repR);
+                                    entryTy for an entry
+    ⊑ᴾ⟦ S ⟧                       peelL then peelR in an entry,
+                                    peelSL then peelSR in a leaf
+
+* `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
+* `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
+* `Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda)
+* `Tag` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
+  (`Partner` here)
+* `leftTy` [proof/LR/Desc.agda:84](../proof/LR/Desc.agda)
+* `repL` [proof/LR/Desc.agda:92](../proof/LR/Desc.agda)
+* `SDesc` [proof/LR/Desc.agda:145](../proof/LR/Desc.agda)
+* `WFDesc` [proof/LR/Desc.agda:181](../proof/LR/Desc.agda)
+* `OnlyS` [proof/LR/Desc.agda:202](../proof/LR/Desc.agda)
+
+**The value relation.**  Directions
+(`Dir` [proof/LR/Relation.agda:99](../proof/LR/Relation.agda)):
 `d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
 program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
 a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΔR(w)`,
@@ -1470,10 +1508,10 @@ A clause leaves `w` and `δ` implicit when it does not change them, and
 
 The clauses for `⇒` read their arguments, and the clauses for `∀`
 instantiate, in every future: they quantify over an extension
-`e : w′ ⊒ w` and a stage `n′ ≤ n`, and a `∀` clause also over a sealed
-descriptor `S` over `w′`, at whose types it instantiates.  In them,
+`e : w′ ⊒ w` and a stage `n′ ≤ n`, and a `∀` clause also over a code
+`S` over `w′`, at whose types it instantiates.  In them,
 
-    δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTyS(S)      T′ = rightTyS(S)
+    δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTy(S)      T′ = rightTy(S)
 
 Where a clause asks that a right type name only names of `ΔR(w′)`, it
 holds vacuously for the `S` where that fails.  *Why:* such an
@@ -1494,7 +1532,7 @@ allocated yet, so it cannot be one the right program performs.
         ℰᵈₙ′⟦ q ⟧ w′ δ′ (Vl′ · Wl) (Vr · Wr)
 
     𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
-      and S with WFS(S), if T′ and ∀Y. δr(B) name only names of ΔR(w′),
+      and S with WF(S), if T′ and ∀Y. δr(B) name only names of ΔR(w′),
         ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
           (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
 
@@ -1531,13 +1569,13 @@ The clauses at `★`:
                                and 𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Wr
 
     𝒮ᵈₙ⟦ ∀★⊑★ ⟧ Vl Vr  iff  Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and
-      for all e, n′, and S with WFS(S), if T′ names only names of
+      for all e, n′, and S with WF(S), if T′ names only names of
       ΔR(w′),
         ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅ (Vl′ ⦂∀X.★ [T])  (Wr ⦂∀X.★ [T′])
 
     𝒮ᵈₙ⟦ ∀⊑★ p ⟧ Vl Vr, for p : Φ, X dead ⊢ A ⊑ ★,  iff
       Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and for all e, n′, and S
-      with WFS(S), if T′ names only names of ΔR(w′),
+      with WF(S), if T′ names only names of ΔR(w′),
         ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
           (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
 
@@ -1588,27 +1626,13 @@ through a leaf (F2).
                                             ∀⊑★ q
     Gᵇₖ₊₁⟦ p ⟧         =  nothing          for p = ★⊑★, ι⊑★, X⊑★, bot⊑★
 
-**Entries.**  `peel(αs, ωs, D, P)` peels the left seals `αs` and the
-right wrappers `ωs`, outermost first, checking each representation,
-then applies `P`:
+**Entries.**  An entry is decoded by the rules for `⊑ᴾ⟦ S ⟧`, with
+the core read one stage down (mode `later`), or, in `≻` with no right
+layer, by `G` at the entry's own stage `n` (mode `guarded`):
 
-    peel(α′ ∷ αs, ωs, D, P) Vl Vr  iff
-        Vl = V ↓ seal α′ (repL(αs, D)) and peel(αs, ωs, D, P) V Vr
-    peel([], rseal β ∷ ωs, D, P) Vl Vr  iff
-        Vr = V′ ↓ seal β (repR(ωs, D)) and peel([], ωs, D, P) Vl V′
-    peel([], rtag β ∷ ωs, D, P) Vl Vr  iff
-        Vr = V′ ⟨ c ! ⟩ is an injection at β and
-        peel([], ωs, D, P) Vl V′
-    peel([], [], D, P)  =  P
-
-An entry peels its outermost seal and the rest, then reads the contents
-one stage down (mode `later`), or, in `≻` with no right wrapper, by `G`
-at the entry's own stage `n` (mode `guarded`):
-
-    entryᵈₙ(seals α αs ωs D) Vl Vr  iff
-        Vl = V ↓ seal α (repL(αs, D)) and
-        peel(αs, ωs, D, contentsᵈₙ,ₘ(D)) V Vr
-        where m = guarded if d = ≻ and ωs = [], and m = later otherwise
+    entryᵈₙ(e) Vl Vr  iff  Vl ⊑ᴾ⟦ e ⟧ Vr,  with P = contentsᵈₙ,ₘ,
+        where m = guarded if d = ≻ and e has no right layer,
+        and m = later otherwise
 
     contentsᵈ₀,later(D)         =    everything
     contentsᵈₖ₊₁,later(D)       =    𝒱ᵈₖ⟦ p ⟧ (envI(env, envR))
@@ -1616,12 +1640,11 @@ at the entry's own stage `n` (mode `guarded`):
         for D = desc(p, env, envR)
 
 *Why two modes:* the step that pays for dropping a stage must be
-counted.  In `≺` the left's unseal is counted; in `≻` a right wrapper
+counted.  In `≺` the left's unseal is counted; in `≻` a right layer
 is removed by a counted right step (`conceal-reveal` or `tag-untag`).
-In `≻` with no right wrapper (a left-only variable) only the left
+In `≻` with no right layer (a left-only variable) only the left
 moves, uncounted, so the contents are read at the entry's own stage,
-by `G`;
-this is well founded because the left value lost a seal.
+by `G`; this is well founded because the left value lost a seal.
 
 **Examples: entries and partners.**  The world's partners hold the
 entries.  For a left store name `α`, `partner(α) = (β, e)` or
@@ -1635,8 +1658,8 @@ entries.  For a left store name `α`, `partner(α) = (β, e)` or
   right value as the partner says (the clause `G = α` above).
 
 The examples are in direction `≺` at a stage `n ≥ 1`, so an entry's
-contents are read by `𝒱` at stage `n − 1`.  The programs are from the
-traces of Section 6.
+core is read by `𝒱` at stage `n − 1`; in the derivations `⊑` is
+`⊑ᴾ` with that `P`.  The programs are from the traces of Section 6.
 
 *1. A shared name.*  Both programs are
 
@@ -1648,27 +1671,34 @@ and `β-reveal-⇒` seals each argument, so inside `λx. x` the left has
 entry are
 
     w  =  ⟨ [α] , [β] , [] , (β := ℕ) , partner(α) = (β, e) ⟩
-    e  =  seals α [] [rseal β] D
-    D  =  desc(ι⊑ι, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ℕ
+    e  =  lseal α (rseal β D)          D  =  desc(ι⊑ι, ∅, ∅)
 
-and `entry(e)` relates the two arguments, one layer at a time:
+and `entry(e)` relates the two arguments by a derivation with one rule
+per layer of `e`:
 
-    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
-    right wrapper 42 ↓ seal β ℕ     rseal β: at β, with ℕ = repR([], D)
-    contents      42 and 42         𝒱⟦ ι⊑ι ⟧ 42 42
+      𝒱⟦ ι⊑ι ⟧ 42 42
+    ──────────────────────────────────────────────────── (core)
+      42  ⊑⟦ D ⟧  42
+    ──────────────────────────────────────────────────── (rseal β)
+      42  ⊑⟦ rseal β D ⟧  42 ↓ seal β ℕ
+    ──────────────────────────────────────────────────── (lseal α)
+      42 ↓ seal α ℕ  ⊑⟦ lseal α (rseal β D) ⟧  42 ↓ seal β ℕ
 
-The entry does not relate `42 ↓ seal α ℕ` to `7 ↓ seal β ℕ` (the
-contents differ), nor to `42 ↓ seal β′ ℕ` for another name `β′` (the
-wrapper names `β`), nor to `42` (no right seal).
+The seals' representations are the types of the codes under them:
+`ℕ = rightTy(D)` and `ℕ = leftTy(rseal β D)`.  The entry does not
+relate `42 ↓ seal α ℕ` to `7 ↓ seal β ℕ` (the core fails), nor to
+`42 ↓ seal β′ ℕ` for another name `β′` (the rule `rseal β` needs a
+seal at `β`), nor to `42` (no rule removes a right seal that is not
+there).
 
 If the body also injects `x` into `★`, the two results are
 `(42 ↓ seal α ℕ) ⟨ α! ⟩` and `(42 ↓ seal β ℕ) ⟨ β! ⟩`, related at
 `★⊑★`: the left ground is `α`, `partner(α) = (β, e)` asks the right to
 be injected at `β`, and `entry(e)` relates the payloads as above.  With
-`partner(α) = (β′, e)` instead, the same two values are unrelated,
-since the right is not injected at `β′`.  This is what goes wrong in
-the attempted proof of "Replay" above: the clause's world gives `α₂`
-the partner `β₃`, while the program's value is injected at `β₂`.
+`partner(α) = (β′, e)` instead, these two values are unrelated, since
+the right is not injected at `β′`.  This is what goes wrong in the
+attempted proof of "Replay" above: the clause's world gives `α₂` the
+partner `β₃`, while the program's value is injected at `β₂`.
 
 *2. A left-only name.*  The left is the `gen` program of Section 6,
 
@@ -1680,15 +1710,17 @@ left allocates `α := ℕ`, and the right allocates nothing.  Inside
 `42 ⟨ ℕ! ⟩`:
 
     w  =  ⟨ [α] , [] , [] , ∅ , partner(α) = (none, e) ⟩
-    e  =  seals α [] [] D
-    D  =  desc(ι⊑★, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ★
+    e  =  lseal α D                    D  =  desc(ι⊑★, ∅, ∅)
 
 At `★⊑★` the left ground is `α` and its partner is `(none, e)`, so
-`entry(e)` relates the left payload to the whole right value:
+`entry(e)` relates the left payload to the whole right value.  The
+code has no right layer, so the derivation has no right rule:
 
-    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
-    right         42 ⟨ ℕ! ⟩         no wrappers to peel
-    contents      42 and 42 ⟨ ℕ! ⟩  𝒱⟦ ι⊑★ ⟧, by 𝒮⟦ ι⊑★ ⟧
+      𝒱⟦ ι⊑★ ⟧ 42 (42 ⟨ ℕ! ⟩)            (by 𝒮⟦ ι⊑★ ⟧)
+    ──────────────────────────────────────────────────── (core)
+      42  ⊑⟦ D ⟧  42 ⟨ ℕ! ⟩
+    ──────────────────────────────────────────────────── (lseal α)
+      42 ↓ seal α ℕ  ⊑⟦ lseal α D ⟧  42 ⟨ ℕ! ⟩
 
 *3. A right `inst`.*  The left is the program of example 1, and the
 right is the `inst` program of Section 6 with `v = 42 ⟨ ℕ! ⟩`:
@@ -1700,43 +1732,54 @@ The left allocates `α := ℕ`.  The right allocates `β₁ := ★` (`β-inst`)
 and then `β₂ := β₁` (`β-Λ`), and inside `λx. x` it has
 `v ↓ seal β₁ ★ ↓ seal β₂ β₁`, sealed twice:
 
-    w  =  ⟨ [α] , [β₁, β₂] , [] , (β₁ := ★, β₂ := β₁) ,
-            partner(α) = (β₂, e) ⟩
-    e  =  seals α [] [rseal β₂, rseal β₁] D
-    D  =  desc(ι⊑★, ∅, ∅)          leftTy(D) = ℕ,  rightTy(D) = ★
+    w   =  ⟨ [α] , [β₁, β₂] , [] , (β₁ := ★, β₂ := β₁) ,
+             partner(α) = (β₂, e) ⟩
+    e   =  lseal α K₂      K₂  =  rseal β₂ K₁      K₁  =  rseal β₁ D
+    D   =  desc(ι⊑★, ∅, ∅)
 
-    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
-    right wrapper … ↓ seal β₂ β₁    rseal β₂: β₁ = repR([rseal β₁], D)
-    right wrapper v ↓ seal β₁ ★     rseal β₁: ★ = repR([], D)
-    contents      42 and v          𝒱⟦ ι⊑★ ⟧ 42 (42 ⟨ ℕ! ⟩)
+      𝒱⟦ ι⊑★ ⟧ 42 v
+    ──────────────────────────────────────────────────── (core)
+      42  ⊑⟦ D ⟧  v
+    ──────────────────────────────────────────────────── (rseal β₁)
+      42  ⊑⟦ K₁ ⟧  v ↓ seal β₁ ★
+    ──────────────────────────────────────────────────── (rseal β₂)
+      42  ⊑⟦ K₂ ⟧  v ↓ seal β₁ ★ ↓ seal β₂ β₁
+    ──────────────────────────────────────────────────── (lseal α)
+      42 ↓ seal α ℕ  ⊑⟦ e ⟧  v ↓ seal β₁ ★ ↓ seal β₂ β₁
 
-Each wrapper's representation is the next wrapper's name, and the
-innermost one's is the right type of `D`, so the right value unseals
-exactly as the right program will unseal it.
+The representations are `★ = rightTy(D)`, `β₁ = rightTy(K₁)` and
+`ℕ = leftTy(K₂)`: each right seal hides a value of the type of the
+code under it, so the right value unseals exactly as the right
+program will unseal it.
 
 *4. A right `gen`.*  The left is again the program of example 1, and
 the right is the `gen` program of example 2.  The right allocates
 `β := ℕ`, and inside `λx. x` it has `(42 ↓ seal β ℕ) ⟨ β! ⟩`, sealed
-and then injected:
+and then injected (`β!` is `(id β)!`, so `c = id β : β ∼ β`):
 
-    w  =  ⟨ [α] , [β] , [] , (β := ℕ) , partner(α) = (β, e) ⟩
-    e  =  seals α [] [rtag β, rseal β] D
-    D  =  desc(ι⊑ι, ∅, ∅)
+    w   =  ⟨ [α] , [β] , [] , (β := ℕ) , partner(α) = (β, e) ⟩
+    e   =  lseal α K₂      K₂  =  rtag β K₁      K₁  =  rseal β D
+    D   =  desc(ι⊑ι, ∅, ∅)
 
-    left seal     42 ↓ seal α ℕ     the seal is at α, with ℕ = repL([], D)
-    right wrapper (…) ⟨ β! ⟩        rtag β: an injection at β
-    right wrapper 42 ↓ seal β ℕ     rseal β: ℕ = repR([], D)
-    contents      42 and 42         𝒱⟦ ι⊑ι ⟧ 42 42
+      𝒱⟦ ι⊑ι ⟧ 42 42
+    ──────────────────────────────────────────────────── (core)
+      42  ⊑⟦ D ⟧  42
+    ──────────────────────────────────────────────────── (rseal β)
+      42  ⊑⟦ K₁ ⟧  42 ↓ seal β ℕ
+    ──────────────────────────────────────────────────── (rtag β)
+      42  ⊑⟦ K₂ ⟧  (42 ↓ seal β ℕ) ⟨ β! ⟩
+    ──────────────────────────────────────────────────── (lseal α)
+      42 ↓ seal α ℕ  ⊑⟦ e ⟧  (42 ↓ seal β ℕ) ⟨ β! ⟩
 
-*5. A descriptor with its own variables.*  An entry's contents may
-have a type that names other store names, and those names' values are
-described by their own entries.  Both programs are
+*5. A core with its own variables.*  An entry's core may have a type
+that names other store names, and those names' values are described
+by their own entries.  Both programs are
 
     (ΛY. λg. (ΛX. λx. x) ⦂∀X.(X⇒X) [Y ⇒ Y] · g)
       ⦂∀Y.((Y⇒Y)⇒(Y⇒Y)) [ℕ] · (λz. z)
 
 The outer instantiations allocate `α₁ := ℕ` and `β₁ := ℕ`, as in
-example 1, with the entry `e₁ = seals α₁ [] [rseal β₁] desc(ι⊑ι, ∅, ∅)`.
+example 1, with the entry `e₁ = lseal α₁ (rseal β₁ desc(ι⊑ι, ∅, ∅))`.
 The outer reveal wraps the argument `λz. z`, giving the left
 `gl = (λz. z) ↓ (unseal α₁ ℕ ↦↓ seal α₁ ℕ)` and the right
 `gr = (λz. z) ↓ (unseal β₁ ℕ ↦↓ seal β₁ ℕ)`.  The inner
@@ -1745,56 +1788,68 @@ arguments of the inner `λx. x` are `gl ↓ seal α₂ (α₁ ⇒ α₁)` and
 `gr ↓ seal β₂ (β₁ ⇒ β₁)`:
 
     partner(α₁) = (β₁, e₁)      partner(α₂) = (β₂, e₂)
-    e₂  =  seals α₂ [] [rseal β₂] D₂
+    e₂  =  lseal α₂ (rseal β₂ D₂)
     D₂  =  desc(⇒⊑⇒ X⊑Y X⊑Y, env = {X ↦ e₁}, envR = {Y ↦ β₁})
            for the derivation X⊑Y ⊢ X ⇒ X ⊑ Y ⇒ Y
-    leftTy(D₂)  = (X ⇒ X)[X := entryTy(e₁)] = α₁ ⇒ α₁
-    rightTy(D₂) = (Y ⇒ Y)[Y := β₁]          = β₁ ⇒ β₁
+    leftTy(D₂)  = (X ⇒ X)[X := leftTy(e₁)] = α₁ ⇒ α₁
+    rightTy(D₂) = (Y ⇒ Y)[Y := β₁]         = β₁ ⇒ β₁
 
-`entry(e₂)` relates the two arguments if `gl` and `gr` are related at
-`X ⇒ X ⊑ Y ⇒ Y` under `envI(env, envR)`, which reads `X` by `e₁`:
-applied to arguments related by `e₁`, they give results related by
-`e₁`.  They do: applied to `42 ↓ seal α₁ ℕ`, `gl` unseals it
-(`β-conceal-⇒`, `conceal-reveal`), returns `42`, and seals the result,
-giving `42 ↓ seal α₁ ℕ`; `gr` does the same at `β₁`, and `e₁` relates
-the two results.  If the right were instead
+The code `e₂` is a tree: its layers, then the derivation `⇒⊑⇒ X⊑Y X⊑Y`,
+with the entry `e₁` at each variable.  The proof that it relates the
+two arguments has the same tree shape, and each node says what it
+checks:
+
+    lseal α₂             (lseal α₂)  left:  gl ↓ seal α₂ (α₁ ⇒ α₁)
+    └─ rseal β₂          (rseal β₂)  right: gr ↓ seal β₂ (β₁ ⇒ β₁)
+       └─ ⇒⊑⇒            𝒱⟦ ⇒⊑⇒ ⟧ gl gr: for related arguments,
+          │                 related results
+          ├─ X⊑Y ↦ e₁    the arguments, by entry(e₁):
+          │  └─ lseal α₁   (lseal α₁)  left:  42 ↓ seal α₁ ℕ
+          │     └─ rseal β₁  (rseal β₁)  right: 42 ↓ seal β₁ ℕ
+          │        └─ ι⊑ι      (core)  42 and 42
+          └─ X⊑Y ↦ e₁    the results, by entry(e₁), as for the
+                         arguments
+
+`gl` and `gr` are related: applied to `42 ↓ seal α₁ ℕ`, `gl` unseals
+it (`β-conceal-⇒`, `conceal-reveal`), returns `42`, and seals the
+result, giving `42 ↓ seal α₁ ℕ`; `gr` does likewise at `β₁`, and
+`entry(e₁)` relates the two results.  If the right were instead
 `(λz. 7) ↓ (unseal β₁ ℕ ↦↓ seal β₁ ℕ)`, it would return
-`7 ↓ seal β₁ ℕ`, which `e₁` does not relate to `42 ↓ seal α₁ ℕ`.
-`WF(D₂)` holds: `env(X)` is right-sealed by `β₁`, the name `envR(Y)`.
+`7 ↓ seal β₁ ℕ`, which `entry(e₁)` does not relate to
+`42 ↓ seal α₁ ℕ`.  `WF(D₂)` holds: the first right layer of `env(X)`
+is `rseal β₁`, and `β₁ = envR(Y)`.
 
 **Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
-leaf, built from the sealed descriptor `S = sdesc(αs, ωs, D)` and
-defined only below the instantiation stage `n′`.  At stage `k`, world
-`w″` and renamings `τL`, `τR`, write `τ(D) = desc(p, env, envR)` for
-`D` renamed, and `δ_D = envI(env, envR)`:
+leaf, built from the code `S` it instantiates at and defined only
+below the instantiation stage `n′`.  At stage `k`, world `w″` and
+renamings `τL`, `τR`, write `τ(S)` for `S` renamed, and for a core
+`D = desc(p, env, envR)` write `δ_D = envI(env, envR)`:
 
-    leafBelowᵈₙ′(D) k w″ τL τR  =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
-                                   nothing otherwise
-    leafGₙ′(D) k w″ τL τR       =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
-                                   nothing otherwise
-    laterΩ(R) 0 w″ τL τR        =  everything
-    laterΩ(R) (k+1) w″ τL τR    =  R k w″ τL τR
+    leafBelowᵈₙ′ k w″ D        =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
+                                  nothing otherwise
+    leafGₙ′ k w″ D             =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
+                                  nothing otherwise
+    laterΩ(R) 0 w″ τL τR       =  everything
+    laterΩ(R) (k+1) w″ τL τR   =  R k w″ τL τR
 
 *Why below `n′`:* in the counted direction the instantiation takes a
 counted step before the body's values are compared, so the leaf is
 read only below `n′`.  It is empty above `n′`, not full, so that the
 relation stays downward closed in the stage.
 
-A left-only variable's leaf behind the right wrappers `ωs` reads the
-descriptor below `n′` in `≺`; in `≻`, by `G` up to `n′` with no
-wrapper, and one stage down with one, for the reasons of the two
-modes of an entry:
+The leaves decode the layers of `τ(S)` by the rules for `⊑ᴾ⟦ S ⟧`, and
+read the core as follows.  A paired variable's leaf reads the core
+below `n′`.  A left-only variable's leaf does too in `≺`; in `≻` it
+reads the core by `G` up to `n′` if `S` has no right layer, and one
+stage down if it has one, for the reasons of the two modes of an
+entry:
 
-    onlyLeaf≺ₙ′(ωs, D)          =  leafBelow≺ₙ′(D)
-    onlyLeaf≻ₙ′([], D)          =  leafGₙ′(D)
-    onlyLeaf≻ₙ′(ω ∷ ωs, D)      =  laterΩ(leafBelow≻ₙ′(D))
-
-The sealed versions peel first:
-
-    leafBelowSᵈₙ′(S) k w″ τL τR  =
-        peel(τL(αs), τR(ωs), τ(D), leafBelowᵈₙ′(D) k w″ τL τR)
-    onlyLeafSᵈₙ′(S) k w″ τL τR   =
-        peel(τL(αs), τR(ωs), τ(D), onlyLeafᵈₙ′(ωs, D) k w″ τL τR)
+    leafBelowSᵈₙ′(S) k w″ τL τR  iff  ⊑ᴾ⟦ τ(S) ⟧,
+        with P = leafBelowᵈₙ′ k w″
+    onlyLeafSᵈₙ′(S) k w″ τL τR   iff  ⊑ᴾ⟦ τ(S) ⟧,  with
+        P = leafBelow≺ₙ′ k w″           if d = ≺
+        P = leafGₙ′ k w″                if d = ≻, S has no right layer
+        P = laterΩ(leafBelow≻ₙ′) k w″   if d = ≻, S has a right layer
 
 **Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
 has a left seal, so it is read one stage down (`later`), or by `G` at
@@ -1811,8 +1866,8 @@ clause `allOnly` (guarded, `allOnlyG`), the clauses at `★` are `star`
 `funStar`, `starAll` and `allDeadStar` (with `allDead`),
 `ℰᵈₙ′⟦ ★⊑★ ⟧ w′ ∅` in the `∀★⊑★`
 clause is `starAt`, and a leaf is read by `leafRel`.
-`peel` is `peelL` and `peelR` in an entry, and `peelSL` and `peelSR`
-in a sealed leaf.
+Decoding `⊑ᴾ⟦ S ⟧` is `peelL` then `peelR` in an entry, and `peelSL`
+then `peelSR` in a leaf.
 
 * `peelSL` [proof/LR/Relation.agda:245](../proof/LR/Relation.agda)
 * `peelSR` [proof/LR/Relation.agda:259](../proof/LR/Relation.agda)
@@ -2398,16 +2453,17 @@ Each point with the place in the Agda or notes that supports it.
   type.  Example: part 1 at `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3` says exactly
   "3 or 3 injected".
 
-* **Descriptors instead of semantic relations (DGG).**  The `∀`
+* **Codes instead of semantic relations (DGG).**  The `∀`
   clauses must quantify over relations, and the fundamental lemma
   instantiates them with `𝒱⟦ q ⟧`.  A `Set`-valued relation quantified
   inside `Set` lands in `Set₁`, so with `--safe` and no impredicative
   universe `𝒱⟦ q ⟧` would not be among the relations quantified over.
-  The DGG relation therefore quantifies over **descriptors**, first
+  The DGG relation therefore quantifies over **codes** (descriptors
+  in the Agda), first
   order syntax (a precision derivation plus an environment of seal
   lists), and builds the new variable's semantic leaf from the
-  descriptor at stages below the clause's own.  Worlds then hold
-  partners' descriptors and need no staging ([logrel-dgg.md](logrel-dgg.md),
+  code at stages below the clause's own.  Worlds then hold
+  partners' codes and need no staging ([logrel-dgg.md](logrel-dgg.md),
   Section 6.11).
 
 * **`Prop` plus resizing as a hypothesis (parametricity).**  The
@@ -2415,7 +2471,7 @@ Each point with the place in the Agda or notes that supports it.
   it is `Prop`-valued, and the quantifications over worlds and
   relations are resized from `Prop₁` to `Prop` by a record argument
   `res : Resizing`, so the development stays `--safe` and postulate
-  free.  Descriptors (for the guarantee) and resizing (for
+  free.  Codes (for the guarantee) and resizing (for
   parametricity) are two answers to one impredicativity problem, side
   by side.
 

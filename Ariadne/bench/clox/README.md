@@ -264,6 +264,13 @@ rule gives that path the postcondition `FF` (control may leave a switch
 only by `break` or `return`).  The other 14 switches end in `break`,
 `return` or `CHECK(false)`.
 
+**Fix 14: `CallFrame.ip` an index** (`vm.h`, `vm.c`; for the redesigned
+invariant, `DESIGN_WORLD.md`): `int ip` counts bytes from the chunk's
+code.  `readByte` checks `frame->ip >= chunk->count` and reads
+`chunk->code[frame->ip]`; `jump`, `call` (`ip = 0`) and `errorTrace`
+likewise.  `frame->ip - chunk->code` needed ip and code in one block,
+which tied each frame to another object's fields.
+
 ## VST readiness (`../../ariadne/vst_ready.py`)
 
 Upstream, each file preprocessed against musl's headers, then

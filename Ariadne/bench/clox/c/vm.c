@@ -51,10 +51,10 @@ static void errorTrace(void) {
 //> Closures runtime-error-function
     ObjFunction* function = frame->closure->function;
 //< Closures runtime-error-function
-    size_t instruction = frame->ip - function->chunk.code - 1;
+    int instruction = frame->ip - 1; // Ariadne fix 14
     fputs("[line ", stderr); // [minus]
     // Ariadne fix 3: a line only for an instruction of the chunk.
-    printInt(stderr, instruction < (size_t)function->chunk.count
+    printInt(stderr, instruction >= 0 && instruction < function->chunk.count
                      ? function->chunk.lines[instruction] : 0);
     fputs("] in ", stderr);
     if (function->name == NULL) {
@@ -204,7 +204,7 @@ static bool call(ObjClosure* closure, int argCount) {
 */
 //> Closures call-init-closure
   frame->closure = closure;
-  frame->ip = closure->function->chunk.code;
+  frame->ip = 0; // Ariadne fix 14
 //< Closures call-init-closure
   frame->slots = vm.stackTop - argCount - 1;
   return true;
@@ -405,10 +405,12 @@ static void concatenate(void) {
 // makes happen.
 
 // The next byte of the frame's code, if ip is still within it.
+// Ariadne fix 14: ip is an index (0 <= ip), so the check needs no
+// pointer arithmetic.
 static bool readByte(CallFrame* frame, uint8_t* byte) {
   Chunk* chunk = &frame->closure->function->chunk;
-  if (frame->ip - chunk->code >= chunk->count) return false;
-  *byte = *frame->ip;
+  if (frame->ip >= chunk->count) return false;
+  *byte = chunk->code[frame->ip];
   frame->ip++;
   return true;
 }
@@ -454,7 +456,7 @@ static bool readUpvalue(CallFrame* frame, ObjUpvalue** upvalue) {
 // ip moved offset bytes forward (or back), if it stays within the code.
 static bool jump(CallFrame* frame, uint16_t offset, bool forward) {
   Chunk* chunk = &frame->closure->function->chunk;
-  ptrdiff_t at = frame->ip - chunk->code;
+  int at = frame->ip; // Ariadne fix 14
   if (forward ? offset > chunk->count - at : offset > at) return false;
   if (forward) {
     frame->ip += offset;

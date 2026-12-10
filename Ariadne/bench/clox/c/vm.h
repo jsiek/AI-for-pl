@@ -33,7 +33,7 @@ typedef struct {
 //> Closures call-frame-closure
   ObjClosure* closure;
 //< Closures call-frame-closure
-  uint8_t* ip;
+  int ip; // Ariadne fix 14: an index into the chunk's code, not a pointer.
   Value* slots;
 } CallFrame;
 //< Calls and Functions call-frame

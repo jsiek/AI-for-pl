@@ -44,7 +44,7 @@ and requires the same standard output, standard error and exit status
 (for the benchmarks only standard error and status: they print
 timings) and no sanitizer report; the same for three command lines
 (the REPL on standard input, a usage error, a missing file).  Then it
-runs the two bug reproducers on `c/`, expecting the fixed behavior.
+runs the three bug reproducers on `c/`, expecting the fixed behavior.
 
 Results (2026-12-06):
 
@@ -86,6 +86,21 @@ Results (2026-12-06):
   and `fread` writes the whole input into it.
   `echo 'print 1;' | clox /dev/stdin`: plain build aborts (status 134,
   heap corruption).  Fixed (fix 2): prints `1`, status 0.
+- **C3. String concatenation overflows `int`.**  `concatenate`
+  (`vm.c:380`): `int length = a->length + b->length;`.  Doubling a
+  one-character string 31 times (`repro/c3_concat_overflow.lox`):
+
+  ```lox
+  var s = "a";
+  for (var i = 0; i < 31; i = i + 1) { s = s + s; }
+  ```
+
+  UBSan build: `vm.c:380:7: runtime error: signed integer overflow:
+  1073741824 + 1073741824 cannot be represented in type 'int'`, status
+  1; it needs about 3 GB.  Found while writing the redesigned
+  invariant: the trusted `realloc` spec lets every allocation succeed,
+  so a proof cannot rely on memory running out first.  Fixed (fix 15):
+  `String too long.`, a stack trace, status 70.
 
 ## Fixes
 
@@ -270,6 +285,20 @@ code.  `readByte` checks `frame->ip >= chunk->count` and reads
 `chunk->code[frame->ip]`; `jump`, `call` (`ip = 0`) and `errorTrace`
 likewise.  `frame->ip - chunk->code` needed ip and code in one block,
 which tied each frame to another object's fields.
+
+**Fix 15 (C3): size limits** (`vm.c`, `memory.c`, `memory.h`,
+`main.c`; `value.c`, `chunk.c`, `table.c` call the new function).
+Under the trusted `realloc` spec any allocation may succeed, so every
+`int` size must be bounded in the code:
+
+- `concatenate` reports the runtime error "String too long." if the
+  result would have `INT_MAX` characters or more (bug C3).
+- `growCapacity` replaces the `GROW_CAPACITY` macro and exits 1 (as
+  `reallocate` does if `realloc` fails) if the new capacity would pass
+  2^30: doubling a value array, chunk or table could overflow `int`.
+- `readFile` grows its buffer to at most 2^30 bytes, then reports "Not
+  enough memory to read": a longer source could overflow the scanner's
+  line count and the compiler's `int` offsets.
 
 ## VST readiness (`../../ariadne/vst_ready.py`)
 

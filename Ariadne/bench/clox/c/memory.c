@@ -23,6 +23,11 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 //< out-of-memory
   return result;
 }
+int growCapacity(int capacity) {
+  if (capacity < 8) return 8;
+  if (capacity > (1 << 29)) exit(1);
+  return capacity * 2;
+}
 //> Strings free-object
 static void freeObject(Obj* object) {
   switch (object->type) {

@@ -71,9 +71,15 @@ objlist_l gv U L objs p = objlist_l gv U (q :: L) objs p * node gv U q k     (In
 instance) and returns it; the compiler holds its functions lent for the
 whole compilation.  No magic wands.
 
-**The VM part.**  `vm_rep gv` owns `vm`, with: all 256 stack slots
-`value_in U` (true from the start: `vm` is zero-initialised, a nil
-`Value`), `stackTop = &stack[t]` with t <= 256, frames 0..frameCount
+**Sizes (fix 15).**  Under the trusted `realloc` spec any allocation may
+succeed, so the specs take their bounds from the code: string lengths
+below `INT_MAX` (`concatenate` checks), capacities at most 2^30
+(`growCapacity` exits past that), and a source of at most 2^30 bytes
+(`readFile`).
+
+**The VM part.**  `vm_rep gv` owns `vm`, with: all 16,384 (`STACK_MAX`)
+stack slots `value_in U` (true from the start: `vm` is zero-initialised,
+a nil `Value`), `stackTop = &stack[t]` with t <= 16,384, frames 0..frameCount
 each with a closure of U and `slots = &stack[j]`, j <= t, both tables,
 `openUpvalues` NULL or an upvalue of U, and `objlist_l gv U [] U
 vm.objects`.

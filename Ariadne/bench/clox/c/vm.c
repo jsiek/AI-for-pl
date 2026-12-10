@@ -1,5 +1,6 @@
 //> A Virtual Machine vm-c
 //> vm-include-stdio
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 //> Strings vm-include-string
@@ -371,7 +372,10 @@ static bool isFalsey(const Value* value) { // Ariadne fix 5
 }
 //< Types of Values is-falsey
 //> Strings concatenate
-static void concatenate(void) {
+// Ariadne fix 15 (bug C3): concatenate reports "String too long." and
+// returns false, instead of overflowing int, if the result would have
+// INT_MAX characters or more.
+static bool concatenate(void) {
 /* Strings concatenate < Garbage Collection concatenate-peek
   ObjString* b = AS_STRING(pop());
   ObjString* a = AS_STRING(pop());
@@ -381,6 +385,10 @@ static void concatenate(void) {
   ObjString* a = AS_STRING(*peek(1));
 //< Garbage Collection concatenate-peek
 
+  if (a->length > INT_MAX - 1 - b->length) {
+    runtimeError("String too long.");
+    return false;
+  }
   int length = a->length + b->length;
   char* chars = ALLOCATE(char, length + 1);
   memcpy(chars, a->chars, a->length);
@@ -395,6 +403,7 @@ static void concatenate(void) {
   Value value;
   OBJ_VAL(&value, result);
   push(&value);
+  return true;
 }
 //< Strings concatenate
 //> run
@@ -670,7 +679,7 @@ static InterpretResult run(void) {
       case OP_ADD: {
         NEED(2);
         if (IS_STRING(*peek(0)) && IS_STRING(*peek(1))) {
-          concatenate();
+          if (!concatenate()) return INTERPRET_RUNTIME_ERROR;
         } else if (IS_NUMBER(*peek(0)) && IS_NUMBER(*peek(1))) {
           double b = AS_NUMBER(*pop());
           double a = AS_NUMBER(*pop());

@@ -65,7 +65,9 @@ static char* readFile(const char* path) {
     if (bytesRead < room) break;
 
     char* grown = NULL;
-    if (capacity <= SIZE_MAX / 2) {
+    // Ariadne fix 15: at most 2^30 bytes, so int counts in the
+    // scanner and compiler (line numbers, lengths) cannot overflow.
+    if (capacity <= (1 << 29)) {
       grown = (char*)realloc(buffer, capacity * 2);
     }
     if (grown == NULL) {

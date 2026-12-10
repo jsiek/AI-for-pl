@@ -16,8 +16,10 @@
 //< free
 
 //< Strings allocate
-#define GROW_CAPACITY(capacity) \
-    ((capacity) < 8 ? 8 : (capacity) * 2)
+// Ariadne fix 15: a function instead of the GROW_CAPACITY macro, so
+// doubling never overflows int: past 2^30 elements it exits 1, like a
+// failed realloc.
+int growCapacity(int capacity);
 //> grow-array
 
 #define GROW_ARRAY(type, pointer, oldCount, newCount) \

@@ -118,7 +118,7 @@ bool tableSet(Table* table, ObjString* key, const Value* value) {
   // Ariadne fix 5: value by pointer, copied field by field.
 //> table-set-grow
   if (table->count + 1 > table->capacity * TABLE_MAX_LOAD) {
-    int capacity = GROW_CAPACITY(table->capacity);
+    int capacity = growCapacity(table->capacity);
     adjustCapacity(table, capacity);
   }
 

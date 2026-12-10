@@ -11,7 +11,9 @@ reproducers on the fixed build, expecting the fixed behavior:
 
   C1  repro/c1_stack_overflow.lox: runtime error "Stack overflow." with
       a stack trace, exit 70;
-  C2  `echo 'print 1;' | clox /dev/stdin`: prints 1, exit 0.
+  C2  `echo 'print 1;' | clox /dev/stdin`: prints 1, exit 0;
+  C3  repro/c3_concat_overflow.lox: runtime error "String too long."
+      with a stack trace, exit 70 (needs about 4 GB of memory).
 
     python3 diff_upstream.py [-j N]
 
@@ -76,13 +78,13 @@ def same_cli(up, fix, args, stdin):
 REPL = b"var a = 1;\nprint a + 2;\nprint nil();\nfun f() { return a; }\nprint f;\nprint f() / 3;\n"
 
 
-def repro_c1(fix):
-    code, out, err = run(fix, os.path.join(HERE, "repro", "c1_stack_overflow.lox"))
+def runtime_error(fix, name, message):
+    code, out, err = run(fix, os.path.join(HERE, "repro", name))
     lines = err.decode("utf-8", "replace").splitlines()
     fails = []
     if SANITIZER.search(err):
         fails.append("sanitizer report")
-    if not lines or lines[0] != "Stack overflow.":
+    if not lines or lines[0] != message:
         fails.append("first stderr line %r" % (lines[:1],))
     if not any(re.match(r"\[line \d+\] in ", l) for l in lines[1:]):
         fails.append("no stack trace")
@@ -118,8 +120,11 @@ def main(argv):
         checks += [("REPL on standard input", same_cli, (up, fix, [], REPL)),
                    ("usage (two arguments)", same_cli, (up, fix, ["a", "b"], b"")),
                    ("missing file", same_cli, (up, fix, [os.path.join(tmp, "none.lox")], b"")),
-                   ("repro C1 (stack overflow)", repro_c1, (fix,)),
-                   ("repro C2 (clox /dev/stdin from a pipe)", repro_c2, (fix,))]
+                   ("repro C1 (stack overflow)", runtime_error,
+                    (fix, "c1_stack_overflow.lox", "Stack overflow.")),
+                   ("repro C2 (clox /dev/stdin from a pipe)", repro_c2, (fix,)),
+                   ("repro C3 (string concatenation overflow)", runtime_error,
+                    (fix, "c3_concat_overflow.lox", "String too long."))]
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
             results = pool.map(lambda c: (c[0], c[1](*c[2])), checks)
             for name, fails in results:
@@ -130,7 +135,7 @@ def main(argv):
                     passed += 1
                     print("PASS " + name, flush=True)
     print("%d passed, %d failed (%d test programs, 3 command lines, "
-          "2 reproducers)" % (passed, failed, len(paths)))
+          "3 reproducers)" % (passed, failed, len(paths)))
     return 1 if failed else 0
 
 

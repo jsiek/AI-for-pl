@@ -14,7 +14,7 @@ Open, by split group (../notes/split4.toml): objects/tables 25, compiler
 65 (with identifier, scanNumber, scanString, scanToken: their specs now
 return the token), VM helpers 22, run and driver 7.
 
-Known: clox_main's frozen post asks for vm, parser and scanner to be
-all-zero again (globvars2pred), which clox does not do; OP_INHERIT with
-one class twice on the stack (bytecode only) aliases tableAddAll's two
-tables (tableAddAll's spec takes them separate).
+Owner-approved (2026-12-10): clox_main's and main's posts return the
+writable globals with any contents (globvars_any, spec_clox.v), and fix
+16 checks that OP_INHERIT's two classes differ, so run can call
+tableAddAll with separate tables.

@@ -300,6 +300,13 @@ Under the trusted `realloc` spec any allocation may succeed, so every
   enough memory to read": a longer source could overflow the scanner's
   line count and the compiler's `int` offsets.
 
+**Fix 16: `OP_INHERIT` checks its classes differ** (`vm.c`; found by the
+redesign): with one class both superclass and subclass, `tableAddAll`
+copies a table into itself, and growing it frees the entry array it is
+reading.  Only hand-made bytecode does this (the compiler reports "A
+class can't inherit from itself."), so it is one more fix 3 check:
+`CHECK(AS_CLASS(*superclass) != subclass)`.
+
 ## VST readiness (`../../ariadne/vst_ready.py`)
 
 Upstream, each file preprocessed against musl's headers, then

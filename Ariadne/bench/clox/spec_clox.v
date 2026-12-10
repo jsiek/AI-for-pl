@@ -7,7 +7,9 @@
       semax_prog.
    3. clox_main's spec (every argv, C11 5.1.2.2.1, as huffcode_main's)
       and main's (VST's main_pre; leak-free: main ends with mem_mgr and
-      the globals only).
+      the globals only).  The writable globals come back with any
+      contents (globvars_any): clox leaves vm, parser and scanner
+      non-zero at exit (owner-approved, 2026-12-10).
    Each `(* @libc f ... *)` line stands for ../../libc/specs/f.v ...
    (ariadne/targets.py expands it). *)
 Require Import VST.floyd.proofauto.
@@ -36,6 +38,15 @@ Fixpoint args_pred (args : list (list byte)) (ptrs : list val) : mpred :=
   | _, _ => emp
   end.
 
+(* Each global's storage: a read-only one as initialised, a writable one
+   with any contents. *)
+Definition globvar_any (gv : globals) (idv : ident * globvar type) : mpred :=
+  if gvar_readonly (snd idv) then globvar2pred gv idv
+  else data_at_ Ews (gvar_info (snd idv)) (gv (fst idv)).
+
+Definition globvars_any (gv : globals) (vl : list (ident * globvar type)) : mpred :=
+  fold_right sepcon emp (map (globvar_any gv) vl).
+
 Definition clox_main_spec :=
  DECLARE _clox_main
  WITH gv : globals, argc : Z, argv : val, args : list (list byte), ptrs : list val
@@ -47,7 +58,7 @@ Definition clox_main_spec :=
         args_pred args ptrs)
  POST [ tint ] EX r : int,
    PROP () RETURN (Vint r)
-   SEP (mem_mgr gv; globvars2pred gv (prog_vars prog);
+   SEP (mem_mgr gv; globvars_any gv (prog_vars prog);
         data_at Ews (tarray (tptr tschar) (argc + 1)) (ptrs ++ [nullval]) argv;
         args_pred args ptrs).
 
@@ -57,7 +68,7 @@ Definition main_spec :=
  PRE [ ] main_pre prog tt gv
  POST [ tint ] EX r : int,
    PROP () RETURN (Vint r)
-   SEP (mem_mgr gv; globvars2pred gv (prog_vars prog); has_ext tt).
+   SEP (mem_mgr gv; globvars_any gv (prog_vars prog); has_ext tt).
 
 (* The frozen entries a run's Gprog must contain (checked by find_id). *)
 Definition frozen_specs : funspecs :=

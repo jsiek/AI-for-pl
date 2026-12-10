@@ -184,9 +184,11 @@ left open by a runtime error can point at `stackTop`'s slot.
 1. `clox_main`'s frozen post returns `globvars2pred` (as at the start),
    which for the zero-initialised `vm`, `parser` and `scanner` means
    all-zero memory again.  clox leaves them non-zero, so `body_clox_main`
-   is unprovable as specified.  Proposal: a post that returns those
-   globals' memory (`data_at_`), not their initial values.
+   is unprovable as specified.  Approved (2026-12-10): the posts of
+   `clox_main` and `main` return each writable global's memory with any
+   contents (`globvars_any`, `spec_clox.v`).
 2. `OP_INHERIT` with the same class twice on the stack (only reachable by
    hand-made bytecode, which fix 3 otherwise checks) makes `tableAddAll`
-   read a freed entry array.  Proposal (fix 16): `CHECK(superclass !=
-   subclass)`.
+   read a freed entry array.  Approved and done (fix 16):
+   `CHECK(AS_CLASS(*superclass) != subclass)`, so `run` can give
+   `tableAddAll` two separate tables.

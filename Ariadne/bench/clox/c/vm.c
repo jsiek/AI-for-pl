@@ -869,6 +869,9 @@ static InterpretResult run(void) {
 //< inherit-non-class
         CHECK(IS_CLASS(*peek(0)));
         ObjClass* subclass = AS_CLASS(*peek(0));
+        // Ariadne fix 16: tableAddAll of a table into itself may free the
+        // entries it is reading; the compiler rejects `class A < A`.
+        CHECK(AS_CLASS(*superclass) != subclass);
         tableAddAll(&AS_CLASS(*superclass)->methods,
                     &subclass->methods);
         pop(); // Subclass.

@@ -1378,7 +1378,7 @@ static void synchronize(void) {
         return;
 
       default:
-        ; // Do nothing.
+        break; // Do nothing.  Ariadne fix 13: VST gives a path off a switch's end FF.
     }
 
     advance();

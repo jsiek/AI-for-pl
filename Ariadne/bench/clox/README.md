@@ -258,6 +258,12 @@ no VST funspec fits both.  Now `void expression(void);`.
 VST's `isCastResultType` rejects.  The trusted `double
 clock_seconds(void)` computes it; `clockNative` calls that.
 
+**Fix 13: `default: break;`** (`compiler.c`, `synchronize`; found by
+run 3): `default: ;` falls off the end of the `switch`, and VST's switch
+rule gives that path the postcondition `FF` (control may leave a switch
+only by `break` or `return`).  The other 14 switches end in `break`,
+`return` or `CHECK(false)`.
+
 ## VST readiness (`../../ariadne/vst_ready.py`)
 
 Upstream, each file preprocessed against musl's headers, then

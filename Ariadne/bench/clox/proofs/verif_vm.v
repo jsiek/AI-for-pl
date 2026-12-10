@@ -40,7 +40,7 @@ Proof.
     rewrite !ptrofs_mul_repr, !ptrofs_sub_repr, ptrofs_add_repr.
     f_equal. lia.
 Qed.
-Lemma body_call : semax_body Vprog Gprog f_call call_spec. Proof. Admitted.
+(* body_call: verif_vm4.v *)
 Lemma body_callValue : semax_body Vprog Gprog f_callValue callValue_spec. Proof. Admitted.
 Lemma body_invokeFromClass : semax_body Vprog Gprog f_invokeFromClass invokeFromClass_spec. Proof. Admitted.
 Lemma body_invoke : semax_body Vprog Gprog f_invoke invoke_spec. Proof. Admitted.
@@ -260,8 +260,7 @@ Proof.
       * forward; try entailer!.
       * bad_branch.
 Qed.
-Lemma body_readString : semax_body Vprog Gprog f_readString readString_spec. Proof. Admitted.
-Lemma body_readUpvalue : semax_body Vprog Gprog f_readUpvalue readUpvalue_spec. Proof. Admitted.
+(* body_readString and body_readUpvalue: verif_vm4.v *)
 Ltac cmp_tac := simpl; unfold Int64.lt; rewrite !Int64.signed_repr by rep_lia;
   match goal with |- context [zlt ?a ?b] => destruct (zlt a b) end;
   match goal with |- context [?x <=? ?y] =>

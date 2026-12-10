@@ -65,7 +65,20 @@ Qed.
 Lemma body_emitLoop : semax_body Vprog Gprog f_emitLoop emitLoop_spec. Proof. Admitted.
 Lemma body_emitJump : semax_body Vprog Gprog f_emitJump emitJump_spec. Proof. Admitted.
 Lemma body_emitReturn : semax_body Vprog Gprog f_emitReturn emitReturn_spec. Proof. Admitted.
-Lemma body_makeConstant : semax_body Vprog Gprog f_makeConstant makeConstant_spec. Proof. Admitted.
+Lemma body_makeConstant : semax_body Vprog Gprog f_makeConstant makeConstant_spec.
+Proof.
+  start_function.
+  forward_call gv. Intros r1.
+  forward_call (gv, r1, vp). Intros r2.
+  forward.
+  int_val r2 tint.
+  forward_if.
+  - forward_call (gv, gv ___stringlit_9). forward.
+    Exists (Vint (Int.repr 0)). entailer!.
+  - forward.
+    match goal with |- _ |-- EX a : val, !! (?v = a) && _ => Exists v end.
+    entailer!.
+Qed.
 Lemma body_emitConstant : semax_body Vprog Gprog f_emitConstant emitConstant_spec.
 Proof.
   start_function.

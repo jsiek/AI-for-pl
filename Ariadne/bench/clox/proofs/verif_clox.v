@@ -1,6 +1,6 @@
 Require Import VST.floyd.proofauto. Require Import VST.floyd.library. Require Import Clox.clox_full Clox.spec_clox.
 #[export] Existing Instance NullExtension.Espec.
-Require Import Clox.ariadne_tactics Clox.clox_preds Clox.clox_specs Clox.verif_libc Clox.verif_value Clox.verif_scanner Clox.verif_object Clox.verif_compiler Clox.verif_compiler2 Clox.verif_vm2 Clox.verif_vm3 Clox.verif_vm Clox.clox_world Clox.verif_more.
+Require Import Clox.ariadne_tactics Clox.clox_preds Clox.clox_specs Clox.verif_libc Clox.verif_value Clox.verif_scanner Clox.verif_object Clox.verif_alloc Clox.verif_free Clox.verif_table Clox.verif_table2 Clox.verif_table3 Clox.verif_table4 Clox.verif_table5 Clox.verif_compiler Clox.verif_compiler2 Clox.verif_vm2 Clox.verif_vm3 Clox.verif_vm Clox.verif_vm4 Clox.clox_world Clox.verif_more.
 
 Definition strip_co (c : composite) :=
   (co_su c, co_members c, co_attr c, co_sizeof c, co_alignof c, co_rank c).

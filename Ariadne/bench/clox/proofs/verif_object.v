@@ -72,52 +72,5 @@ Proof.
 Qed.
 
 Lemma body_printValue : semax_body Vprog Gprog f_printValue printValue_spec.
-Proof.
-  start_function.
-  forward.
-  assert (repable_signed t) by (unfold repable_signed; rep_lia).
-  forward_if.
-  - (* bool *)
-    destruct b.
-    + forward. forward_if (temp _t'1 (gv ___stringlit_80)).
-      { forward. entailer!. }
-      { discriminate. }
-      forward.
-      forward_call (Ers, gv ___stringlit_80, bytes_of [116;114;117;101],
-                    gv ___stdout_FILE, false, gv).
-      { simpl. entailer!. unfold std_stream; auto. }
-      forward. entailer!.
-    + forward. forward_if (temp _t'1 (gv ___stringlit_79)).
-      { discriminate. }
-      { forward. entailer!. }
-      forward.
-      forward_call (Ers, gv ___stringlit_79, bytes_of [102;97;108;115;101],
-                    gv ___stdout_FILE, false, gv).
-      { simpl. entailer!. unfold std_stream; auto. }
-      forward. entailer!.
-  - (* nil *)
-    forward.
-    forward_call (Ers, gv ___stringlit_78, bytes_of [110;105;108],
-                  gv ___stdout_FILE, false, gv).
-    { simpl. entailer!. unfold std_stream; auto. }
-    forward. entailer!.
-  - (* number *)
-    forward.
-    rewrite (pv_tsh_split (tarray tschar 32) v_buf). Intros.
-    forward_call (v_buf, 32, f).
-    Intros s.
-    sep_apply (pv_cstringn_split Ews s 32 v_buf). Intros.
-    forward.
-    forward_call (Ews, v_buf, s, gv ___stdout_FILE, false, gv).
-    { simpl. entailer!. unfold std_stream; auto. }
-    sep_apply (pv_cstringn_join Ews s 32 v_buf); auto.
-    forward.
-    entailer!.
-    rewrite (pv_tsh_split (tarray tschar 32) v_buf).
-    cancel.
-  - (* obj *)
-    forward_call (gv, vp).
-    forward. entailer!.
-  - (* default *)
-    forward. entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.

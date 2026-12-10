@@ -52,9 +52,9 @@ Results (2026-12-06):
   sanitizer or leak report.
 - `c/`, `run_asan.py c`: 246/246 plain, 246/246 ASan; stress skipped
   (no collector).
-- `diff_upstream.py`: 270 passed, 0 failed (265 programs, 3 command
-  lines, 2 reproducers).  So fixes 3-10 change no output byte on the
-  suite, and fix 3's checks never fire on it.
+- `diff_upstream.py` (2026-12-09, fixes 1-15): 271 passed, 0 failed
+  (265 programs, 3 command lines, 3 reproducers).  So the fixes change
+  no output byte on the suite, and fix 3's checks never fire on it.
 - `gcc -std=c99 -Wall -Wextra -pedantic` on `c/*.c trusted.c`: the 13
   warnings upstream has (unused `canAssign` in 11 parse functions,
   unused `argCount` and `args` in `clockNative`), no new one.
@@ -352,3 +352,4 @@ Specs: `../../libc/specs/`; `exit`, `free` are VST's.
 | `run-20261207-145343` (continuation, $50 cap, fixes 11-12) | $31.90 | 88 of 162 goals; 74 bodies `Admitted` (`proofs/`).  Stopped at the 10-hour limit.  New: `world gv`, an invariant over the VM (object list, both tables), the parser, scanner and parse-rule globals; `expression`, `statement`, `declaration`, `initVM`, `freeVM`, `pop`, `clockNative` proved. |
 | `run-20261208-131020` (run 3, $50 cap, 20 h) | $36.95 | Ended when the prover's login expired; its final check timed out on `verif_value.v` (the machine at load 25 from other jobs). |
 | `run-20261209-091105` (run 3 resumed, $13.05) | $11.43 | 108 of 162 goals; 54 bodies `Admitted` (`proofs/`, `proofs/status.out`).  New: object allocation, the tables, `readString`, `readUpvalue`, `call`, `printValue`, much of the compiler.  Blocked: `world` does not own `*current`, the source text, the message literals or a bound on `vm.stackTop`; `synchronize`'s `default: ;` falls off its `switch` (VST: `FF`); `call`'s spec assumes `argCount == arity`. |
+| Redesign by Claude (2026-12-10, no paid run) | $0 | The invariant of `DESIGN_WORLD.md` ("As built") and every spec rewritten against it; fixes 14-15 in the Clight; all files compile.  43 of 162 bodies proved (`proofs/status.out`), among them `growCapacity`, and `readByte`, `jump` and `currentChunk` against the new specs; the bodies the new specs invalidate are `Admitted`.  The four split runs: `notes/split4.toml`. |

@@ -1,19 +1,20 @@
-Run 3 (resumed): newly proved body_readString, body_readUpvalue, body_call
-(verif_vm4.v; local specs in clox_specs.v). 56 bodies open.
-Blocked by the `world` invariant (does not own *current, the token text,
-string-literal messages, or bound vm.stackTop): currentChunk, errorAt,
-advance, emit*, patchJump, init/endCompiler, endScope, identifierConstant,
-resolve*, addLocal, declare/parse/define/markInitialized, number, super_,
-this_ (compares currentClass with NULL: needs valid_pointer), function,
-method, classDeclaration, forStatement, returnStatement, whileStatement,
-statement (beginScope needs the compiler), push, defineNative, ...
-synchronize: its `default: ;` falls off the end of the switch, and VST's
-semax_switch gives that path the postcondition FF, so it is unprovable as written.
+Redesign (2026-12-10, ../DESIGN_WORLD.md "As built"): the universe-indexed
+invariant (clox_preds.v), every spec rewritten against it (clox_specs.v),
+fix 14 (ip an index) and fix 15 (growCapacity) in the Clight.  Every file
+compiles.  43 of 162 bodies proved; 119 Admitted, each marked
+"redesign: redo against the new invariant".
 
-Run 3 (second resume): body_printValue PROVED (verif_object.v).  New
-printValue_spec owns the Value cell (readable share, tag 0..3), stdout,
-and the literals "nil"/"false"/"true" (stringlit_78/79/80), plus world.
-Local buf: Tsh split into Ews + comp Ews (pv_tsh_split) for fmt_number;
-cstringn split/join lemmas pv_cstringn_split/join.  55 bodies open.
-tableAddAll: tableSet's post lets cap double per call, so the loop cannot
-re-establish cap <= 8388608; needs a stronger tableSet post.
+Proved: the libc functions, the value/chunk/table helpers that do not
+grow, growCapacity (new), the scanner up to identifierType, isObjType,
+allocateObject, beginScope, identifiersEqual, getRule, valuesEqual,
+printFunction, resetStack, peek, clockNative, main, and against the new
+specs readByte, jump (fix 14) and currentChunk (cstate).
+
+Open, by split group (../notes/split4.toml): objects/tables 25, compiler
+65 (with identifier, scanNumber, scanString, scanToken: their specs now
+return the token), VM helpers 22, run and driver 7.
+
+Known: clox_main's frozen post asks for vm, parser and scanner to be
+all-zero again (globvars2pred), which clox does not do; OP_INHERIT with
+one class twice on the stack (bytecode only) aliases tableAddAll's two
+tables (tableAddAll's spec takes them separate).

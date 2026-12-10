@@ -65,12 +65,7 @@ Proof.
   Exists r. entailer!.
 Qed.
 
-Lemma objlist_ptr0 : forall l p, objlist l p |-- !! is_pointer_or_null p.
-Proof.
-  intros [|[q k] l] p; simpl.
-  - entailer!.
-  - Intros nxt. entailer!.
-Qed.
+
 
 Lemma fa_chunk : forall q,
   field_at_ Ews tFunction (DOT _chunk) q |-- data_at_ Ews tChunk (field_address tFunction (DOT _chunk) q).
@@ -105,88 +100,24 @@ Lemma closed_back0 : forall v o,
 Proof. intros. rewrite field_at_data_at. apply derives_refl. Qed.
 
 Lemma body_newFunction: semax_body Vprog Gprog f_newFunction newFunction_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 3, ob).
-  Intros q. simpl obj_fields_. Intros.
-  forward. forward. forward.
-  assert_PROP (field_compatible tFunction (DOT _chunk) q) by entailer!.
-  sep_apply (fa_chunk q).
-  forward_call (field_address tFunction (DOT _chunk) q).
-  sep_apply (chunk_back0 (chunk_val [] [] 0 nullval nullval [] 0 nullval) q).
-  forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body.
-  Exists 0 0 nullval (@nil Z) (@nil Z) 0 nullval nullval (@nil (reptype tValue)) 0 nullval.
-  unfold chunk_heap, varray_heap. rewrite !zeq_true.
-  entailer!.
-  unfold Zlength; simpl; rep_lia.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma body_newNative : semax_body Vprog Gprog f_newNative newNative_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 5, ob).
-  Intros q. simpl obj_fields_. Intros.
-  forward. forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body. Exists f.
-  entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma body_newClass : semax_body Vprog Gprog f_newClass newClass_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 1, ob).
-  Intros q. simpl obj_fields_. Intros.
-  forward.
-  assert_PROP (field_compatible tClass (DOT _methods) q) by entailer!.
-  sep_apply (fa_methods q).
-  forward_call (field_address tClass (DOT _methods) q).
-  sep_apply (methods_back0 (table_val 0 0 nullval) q).
-  forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body. Exists n 0 0 (@nil (reptype tEntry)) nullval.
-  unfold table_heap. rewrite !zeq_true.
-  entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma body_newInstance : semax_body Vprog Gprog f_newInstance newInstance_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 4, ob).
-  Intros q. simpl obj_fields_. Intros.
-  forward.
-  assert_PROP (field_compatible tInstance (DOT _fields) q) by entailer!.
-  sep_apply (fa_fields q).
-  forward_call (field_address tInstance (DOT _fields) q).
-  sep_apply (fields_back0 (table_val 0 0 nullval) q).
-  forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body. Exists kl 0 0 (@nil (reptype tEntry)) nullval.
-  unfold table_heap. rewrite !zeq_true.
-  entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma body_newUpvalue : semax_body Vprog Gprog f_newUpvalue newUpvalue_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 7, ob).
-  Intros q. simpl obj_fields_. Intros.
-  assert_PROP (field_compatible tUpvalue (DOT _closed) q) by entailer!.
-  sep_apply (fa_closed q).
-  forward_call (field_address tUpvalue (DOT _closed) q, 1, false, Float.of_int (Int.repr 0), nullval).
-  sep_apply (closed_back0 (vint 1, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), nullval))) q).
-  forward. forward. forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body. Exists s (vint 1, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), nullval))) nullval.
-  entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma fa_receiver : forall q,
   field_at_ Ews tBound (DOT _receiver) q |-- data_at_ Ews tValue (field_address tBound (DOT _receiver) q).
@@ -197,73 +128,9 @@ Lemma receiver_back0 : forall v o,
 Proof. intros. rewrite field_at_data_at. apply derives_refl. Qed.
 
 Lemma body_newBoundMethod : semax_body Vprog Gprog f_newBoundMethod newBoundMethod_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward_call (gv, 0, ob).
-  Intros q. simpl obj_fields_. Intros.
-  assert_PROP (field_compatible tBound (DOT _receiver) q) by entailer!.
-  sep_apply (fa_receiver q).
-  forward_call (sh, field_address tBound (DOT _receiver) q, r, v).
-  sep_apply (receiver_back0 v q).
-  forward. forward.
-  Exists q. unfold new_post. simpl objlist. Exists ob.
-  simpl obj_body. Exists v m.
-  entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.
 
 Lemma body_newClosure : semax_body Vprog Gprog f_newClosure newClosure_spec.
-Proof.
-  start_function. unfold new_pre. Intros.
-  assert_PROP (is_pointer_or_null ob) by (sep_apply (objlist_ptr0 objs ob); entailer!).
-  forward.
-  forward_call (existT (fun t => list (reptype t)) (tptr tUpvalue) [], nullval, 0, n, 0, gv).
-  { rewrite if_true by auto. cancel. }
-  { simpl. rep_lia. }
-  Intros ups. simpl projT1. simpl projT2.
-  replace (Z.min 0 n) with 0 by lia.
-  change (sublist 0 0 (@nil val)) with (@nil val). rewrite app_nil_l.
-  change (default_val (tptr tUpvalue)) with Vundef.
-  forward. forward.
-  forward_loop (EX i : Z, PROP (0 <= i <= n)
-      LOCAL (temp _i (vint i); temp _upvalues ups; temp _function__1 f; gvars gv)
-      SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm); objlist objs ob;
-           field_at sh tFunction (DOT _upvalueCount) (vint n) f;
-           if zeq n 0 then emp
-           else (malloc_token Ews (tarray (tptr tUpvalue) n) ups *
-                 data_at Ews (tarray (tptr tUpvalue) n) (Zrepeat nullval i ++ Zrepeat Vundef (n - i)) ups)))%assert
-    continue: (EX i : Z, PROP (0 <= i < n)
-      LOCAL (temp _i (vint i); temp _upvalues ups; temp _function__1 f; gvars gv)
-      SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm); objlist objs ob;
-           field_at sh tFunction (DOT _upvalueCount) (vint n) f;
-           if zeq n 0 then emp
-           else (malloc_token Ews (tarray (tptr tUpvalue) n) ups *
-                 data_at Ews (tarray (tptr tUpvalue) n) (Zrepeat nullval (i + 1) ++ Zrepeat Vundef (n - (i + 1))) ups)))%assert
-    break: (PROP ()
-      LOCAL (temp _upvalues ups; temp _function__1 f; gvars gv)
-      SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm); objlist objs ob;
-           field_at sh tFunction (DOT _upvalueCount) (vint n) f;
-           if zeq n 0 then emp
-           else (malloc_token Ews (tarray (tptr tUpvalue) n) ups *
-                 data_at Ews (tarray (tptr tUpvalue) n) (Zrepeat nullval n) ups)))%assert.
-  - Exists 0. entailer!.
-    change (Zrepeat nullval 0) with (@nil val). rewrite app_nil_l. apply derives_refl.
-  - Intros i. forward.
-    forward_if.
-    + destruct (zeq n 0); [lia|]. Intros. forward.
-      Exists i. destruct (zeq n 0); [lia|]. entailer!.
-      apply derives_refl'. f_equal.
-      change (Vlong (Int64.repr 0)) with nullval. list_solve.
-    + forward. assert (i = n) by lia. subst i.
-      replace (n - n) with 0 by lia.
-      change (Zrepeat Vundef 0) with (@nil val). rewrite app_nil_r. entailer!.
-  - Intros i. forward. Exists (i + 1). entailer!.
-  - forward_call (gv, 2, ob).
-    Intros q. simpl obj_fields_. Intros.
-    forward. forward. forward. forward. forward.
-    Exists q. unfold new_post. simpl objlist. Exists ob.
-    simpl obj_body. Exists f n ups (Zrepeat nullval n).
-    destruct (zeq n 0).
-    + entailer!.
-    + entailer!.
-Qed.
+(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
+Admitted.

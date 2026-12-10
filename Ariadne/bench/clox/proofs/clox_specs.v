@@ -1,4 +1,5 @@
-(* Funspecs for every function of clox_full.c, and Gprog. *)
+(* Funspecs for every function of clox_full.c, and Gprog (the redesigned
+   invariant, ../DESIGN_WORLD.md). *)
 Require Import VST.floyd.proofauto.
 Require Import VST.floyd.library.
 Require Import Clox.clox_full Clox.spec_clox Clox.clox_preds.
@@ -8,7 +9,6 @@ Notation NativeFnT := (Tfunction (tint :: tptr tValue :: tptr tValue :: nil) tvo
 Notation ParseFnT := (Tfunction (tbool :: nil) tvoid cc_default).
 
 (* The keyword literals that identifierType compares with. *)
-Definition bytes_of (l : list Z) : list byte := map Byte.repr l.
 Definition kw_lits (gv : globals) : mpred :=
   cstring Ers (bytes_of [110;100]) (gv ___stringlit_75) *            (* nd *)
   cstring Ers (bytes_of [108;97;115;115]) (gv ___stringlit_74) *     (* lass *)
@@ -24,6 +24,22 @@ Definition kw_lits (gv : globals) : mpred :=
   cstring Ers (bytes_of [117;101]) (gv ___stringlit_64) *            (* ue *)
   cstring Ers (bytes_of [97;114]) (gv ___stringlit_63) *             (* ar *)
   cstring Ers (bytes_of [104;105;108;101]) (gv ___stringlit_62).     (* hile *)
+
+(* a value on the stack that is an object of kind k of U *)
+Definition obj_val (U : universe) (k : Z) (v : reptype tValue) : Prop :=
+  exists b n o, v = (vint 3, (b, (n, o))) /\ In (o, k) U.
+
+(* frames may be read by errorTrace: none of their objects is lent *)
+Definition trace_ok (js : list Z) (L : list val) : Prop := js = [] \/ L = [].
+
+(* A Value* argument: a cell of the caller's (None), or stack slot k
+   (Some k: peek, pop, frame slots, an open upvalue's location). *)
+Definition val_arg (gv : globals) (stk : list (reptype tValue)) (sh : share)
+    (vp : val) (v : reptype tValue) (src : option Z) : mpred :=
+  match src with
+  | None => data_at sh tValue v vp
+  | Some k => !! (vp = stack_slot gv k /\ 0 <= k < 16384 /\ v = Znth k stk) && emp
+  end.
 
 (* ===================== memory.c ===================== *)
 
@@ -49,6 +65,16 @@ Definition reallocate_spec :=
                (sublist 0 (Z.min n m) (projT2 told) ++
                 Zrepeat (default_val (projT1 told)) (m - Z.min n m)) q).
 
+(* fix 15: exits past MAXCAP, so the result is at most MAXCAP *)
+Definition growCapacity_spec :=
+ DECLARE _growCapacity
+ WITH c : Z
+ PRE [ tint ]
+   PROP (Int.min_signed <= c <= Int.max_signed) PARAMS (vint c) SEP ()
+ POST [ tint ]
+   PROP (c < 8 \/ 2 * c <= MAXCAP) RETURN (vint (if c <? 8 then 8 else 2 * c))
+   SEP ().
+
 (* ===================== value.c ===================== *)
 
 Definition setValue_spec :=
@@ -62,16 +88,21 @@ Definition setValue_spec :=
    PROP () RETURN ()
    SEP (data_at Ews tValue (vint ty, (Val.of_bool b, (Vfloat f, o))) dst).
 
+(* the source may be the destination itself (al): push copies a stack
+   slot onto stackTop, which an upvalue left open by a runtime error may
+   point to *)
 Definition copyValue_spec :=
  DECLARE _copyValue
- WITH sh : share, dst : val, src : val, v : reptype tValue
+ WITH sh : share, dst : val, src : val, v : reptype tValue, al : bool
  PRE [ tptr tValue, tptr tValue ]
-   PROP (readable_share sh; value_ok v)
+   PROP (readable_share sh; value_ok v; al = true -> dst = src /\ sh = Ews)
    PARAMS (dst; src)
-   SEP (data_at_ Ews tValue dst; data_at sh tValue v src)
+   SEP (if al then data_at Ews tValue v dst
+        else data_at_ Ews tValue dst * data_at sh tValue v src)
  POST [ tvoid ]
    PROP () RETURN ()
-   SEP (data_at Ews tValue v dst; data_at sh tValue v src).
+   SEP (if al then data_at Ews tValue v dst
+        else data_at Ews tValue v dst * data_at sh tValue v src).
 
 Definition initValueArray_spec :=
  DECLARE _initValueArray
@@ -87,12 +118,12 @@ Definition writeValueArray_spec :=
  WITH p : val, vals : list (reptype tValue), cap : Z, arr : val,
       sh : share, vp : val, v : reptype tValue, gv : globals
  PRE [ tptr tVArr, tptr tValue ]
-   PROP (readable_share sh; value_ok v; Zlength vals < 268435456)
+   PROP (readable_share sh; value_ok v; cap <= MAXCAP)
    PARAMS (p; vp) GLOBALS (gv)
    SEP (mem_mgr gv; data_at Ews tVArr (varray_val vals cap arr) p;
         varray_heap vals cap arr; data_at sh tValue v vp)
  POST [ tvoid ] EX cap' : Z, EX arr' : val,
-   PROP () RETURN ()
+   PROP (cap <= cap' <= MAXCAP) RETURN ()
    SEP (mem_mgr gv; data_at Ews tVArr (varray_val (vals ++ [v]) cap' arr') p;
         varray_heap (vals ++ [v]) cap' arr'; data_at sh tValue v vp).
 
@@ -117,23 +148,18 @@ Definition printInt_spec :=
  POST [ tvoid ]
    PROP () RETURN () SEP ().
 
+(* printValue: a value of U (no object lent); OP_PRINT prints pop()'s
+   stack slot *)
 Definition printValue_spec :=
  DECLARE _printValue
- WITH gv : globals, vp : val, sh : share, t : Z, b : bool, f : float, o : val
+ WITH gv : globals, vp : val, sh : share, v : reptype tValue, src : option Z,
+      U : universe, js : list Z, t : Z, stk : list (reptype tValue)
  PRE [ tptr tValue ]
-   PROP (readable_share sh; 0 <= t <= 3) PARAMS (vp) GLOBALS (gv)
-   SEP (data_at sh tValue (vint t, (Val.of_bool b, (Vfloat f, o))) vp; world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
-        cstring Ers (bytes_of [110;105;108]) (gv ___stringlit_78);
-        cstring Ers (bytes_of [102;97;108;115;101]) (gv ___stringlit_79);
-        cstring Ers (bytes_of [116;114;117;101]) (gv ___stringlit_80))
+   PROP (readable_share sh; value_in U v) PARAMS (vp) GLOBALS (gv)
+   SEP (val_arg gv stk sh vp v src; vmw gv U [] js t stk)
  POST [ tvoid ]
    PROP () RETURN ()
-   SEP (data_at sh tValue (vint t, (Val.of_bool b, (Vfloat f, o))) vp; world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
-        cstring Ers (bytes_of [110;105;108]) (gv ___stringlit_78);
-        cstring Ers (bytes_of [102;97;108;115;101]) (gv ___stringlit_79);
-        cstring Ers (bytes_of [116;114;117;101]) (gv ___stringlit_80)).
+   SEP (val_arg gv stk sh vp v src; vmw gv U [] js t stk).
 
 Definition valuesEqual_spec :=
  DECLARE _valuesEqual
@@ -183,134 +209,282 @@ Definition writeChunk_spec :=
  WITH p : val, bs : list Z, ls : list Z, cap : Z, code : val, lines : val,
       vals : list (reptype tValue), vcap : Z, varr : val, b : Z, l : Z, gv : globals
  PRE [ tptr tChunk, tuchar, tint ]
-   PROP (Zlength bs < 268435456; 0 <= b <= Byte.max_unsigned;
+   PROP (cap <= MAXCAP; 0 <= b <= Byte.max_unsigned;
          Int.min_signed <= l <= Int.max_signed)
    PARAMS (p; vint b; vint l) GLOBALS (gv)
    SEP (mem_mgr gv; data_at Ews tChunk (chunk_val bs ls cap code lines vals vcap varr) p;
         chunk_heap bs ls cap code lines vals vcap varr)
  POST [ tvoid ] EX cap' : Z, EX code' : val, EX lines' : val,
-   PROP () RETURN ()
+   PROP (cap <= cap' <= MAXCAP) RETURN ()
    SEP (mem_mgr gv;
         data_at Ews tChunk (chunk_val (bs ++ [b]) (ls ++ [l]) cap' code' lines' vals vcap varr) p;
         chunk_heap (bs ++ [b]) (ls ++ [l]) cap' code' lines' vals vcap varr).
 
+(* addConstant: the chunk's constants (the compiler's current function),
+   pushed on the VM stack and popped (fix 7 kept the push) *)
 Definition addConstant_spec :=
  DECLARE _addConstant
- WITH gv : globals, c : val, vp : val
+ WITH gv : globals, c : val, vals : list (reptype tValue), vcap : Z, varr : val,
+      sh : share, vp : val, v : reptype tValue,
+      U : universe, L : list val, t : Z, stk : list (reptype tValue)
  PRE [ tptr tChunk, tptr tValue ]
-   PROP () PARAMS (c; vp) GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val,
-   PROP () RETURN (r) SEP (world gv).
+   PROP (readable_share sh; value_in U v; vcap <= MAXCAP) PARAMS (c; vp) GLOBALS (gv)
+   SEP (field_at Ews tChunk (DOT _constants) (varray_val vals vcap varr) c;
+        varray_heap vals vcap varr; data_at sh tValue v vp; vmw gv U L [] t stk)
+ POST [ tint ] EX vcap' : Z, EX varr' : val, EX stk' : list (reptype tValue),
+   PROP (vcap <= vcap' <= MAXCAP) RETURN (vint (Zlength vals))
+   SEP (field_at Ews tChunk (DOT _constants) (varray_val (vals ++ [v]) vcap' varr') c;
+        varray_heap (vals ++ [v]) vcap' varr'; data_at sh tValue v vp; vmw gv U L [] t stk').
 
-(* ===================== compiler.c (whole-state specs) ===================== *)
+(* ===================== compiler.c ===================== *)
+
+(* The compiler's functions take and return cstate (clox_preds.v).  Most
+   keep the compiler chain, may add objects (copyString), may advance the
+   scanner, and may emit code into the current function (its count grows):
+   cpost. *)
+Definition cs_ext (cs cs' : list (val * (val * Z))) : Prop :=
+  match cs, cs' with
+  | (c, (f, n)) :: r, (c', (f', n')) :: r' => c' = c /\ f' = f /\ n <= n' /\ r' = r
+  | nil, nil => True
+  | _, _ => False
+  end.
+
+Definition cpost (gv : globals) (U : universe) (sh : share) (s : list byte) (base : val)
+    (cs : list (val * (val * Z))) (ccs : list val) (L : list val) (i : Z) : mpred :=
+  EX U' : universe, EX cs' : list (val * (val * Z)), EX i' : Z,
+    !! (grows U U' /\ cs_ext cs cs' /\ i <= i') &&
+    cstate gv U' sh s base cs' ccs L true true i'.
+
+(* a Token* argument: &parser.previous (None), or a token of the caller's
+   (a local: syntheticToken's, classDeclaration's className) *)
+Definition tok_arg (gv : globals) (s : list byte) (base : val) (t : val)
+    (ot : option (reptype tToken)) : mpred :=
+  match ot with
+  | None => !! (t = field_address tParser (DOT _previous) (gv _parser)) && emp
+  | Some tv => !! (exists o, tok_src gv s base tv o) && data_at Tsh tToken tv t
+  end.
+
+Definition cvoid0_spec (f : ident) :=
+ DECLARE f
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z
+ PRE [ ] PROP (cs <> []) PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
+
+(* the functions that may run before the parser's previous token is set
+   (compile's first declaration) *)
+Definition cvoidpv_spec (f : ident) :=
+ DECLARE f
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z
+ PRE [ ] PROP (cs <> []) PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
 Definition currentChunk_spec :=
  DECLARE _currentChunk
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tptr tChunk ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      pv : bool, cv : bool, i : Z
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L pv cv i)
+ POST [ tptr tChunk ]
+   PROP () RETURN (field_address tFunction (DOT _chunk) f)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L pv cv i).
 
+(* errorAt(&parser.current, m) (which) or errorAt(&parser.previous, m) *)
 Definition errorAt_spec :=
  DECLARE _errorAt
- WITH gv : globals, t : val, m : val
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, cv : bool, i : Z,
+      which : bool, m : val, ms : list byte
  PRE [ tptr tToken, tptr tschar ]
-   PROP () PARAMS (t; m) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+   PROP (is_lit gv m ms; if which then cv = true else pv = true)
+   PARAMS (field_address tParser (if which then [StructField _current]
+                                  else [StructField _previous]) (gv _parser); m)
+   GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv cv i)
+ POST [ tvoid ] PROP () RETURN () SEP (cstate gv U sh s base cs ccs L pv cv i).
 
 Definition error_spec :=
  DECLARE _error
- WITH gv : globals, m : val
- PRE [ tptr tschar ] PROP () PARAMS (m) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, cv : bool, i : Z,
+      m : val, ms : list byte
+ PRE [ tptr tschar ] PROP (is_lit gv m ms) PARAMS (m) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true cv i)
+ POST [ tvoid ] PROP () RETURN () SEP (cstate gv U sh s base cs ccs L true cv i).
 
 Definition errorAtCurrent_spec :=
  DECLARE _errorAtCurrent
- WITH gv : globals, m : val
- PRE [ tptr tschar ] PROP () PARAMS (m) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z,
+      m : val, ms : list byte
+ PRE [ tptr tschar ] PROP (is_lit gv m ms) PARAMS (m) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cstate gv U sh s base cs ccs L pv true i).
 
-Definition void0_spec (f : ident) :=
- DECLARE f
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
-
-Definition advance_spec := void0_spec _advance.
+(* advance: previous := current, then the next token; the scanner only
+   moves forward *)
+Definition advance_spec :=
+ DECLARE _advance
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, cv : bool, i : Z
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv cv i)
+ POST [ tvoid ] EX i' : Z,
+   PROP (i <= i') RETURN () SEP (cstate gv U sh s base cs ccs L cv true i').
 
 Definition consume_spec :=
  DECLARE _consume
- WITH gv : globals, ty : val, m : val
- PRE [ tint, tptr tschar ] PROP () PARAMS (ty; m) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      ty : Z, m : val, ms : list byte
+ PRE [ tint, tptr tschar ]
+   PROP (0 <= ty < 40; is_lit gv m ms) PARAMS (vint ty; m) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tvoid ] EX i' : Z,
+   PROP (i <= i') RETURN () SEP (cstate gv U sh s base cs ccs L true true i').
 
 Definition check_spec :=
  DECLARE _check
- WITH gv : globals, ty : val
- PRE [ tint ] PROP () PARAMS (ty) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z, ty : Z
+ PRE [ tint ] PROP (0 <= ty < 40) PARAMS (vint ty) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i)
+ POST [ tbool ] EX r : bool,
+   PROP () RETURN (Val.of_bool r) SEP (cstate gv U sh s base cs ccs L pv true i).
 
 Definition match_spec :=
  DECLARE _match
- WITH gv : globals, ty : val
- PRE [ tint ] PROP () PARAMS (ty) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z, ty : Z
+ PRE [ tint ] PROP (0 <= ty < 40) PARAMS (vint ty) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i)
+ POST [ tbool ] EX r : bool, EX i' : Z,
+   PROP (i <= i') RETURN (Val.of_bool r)
+   SEP (cstate gv U sh s base cs ccs L (if r then true else pv) true i').
 
+(* The emitters: the current function's chunk grows by what they emit. *)
 Definition emitByte_spec :=
  DECLARE _emitByte
- WITH gv : globals, b : val
- PRE [ tuchar ] PROP () PARAMS (b) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, b : Z
+ PRE [ tuchar ] PROP (0 <= b <= Byte.max_unsigned) PARAMS (vint b) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n + 1)) :: cs) ccs L true true i).
 
 Definition emitBytes_spec :=
  DECLARE _emitBytes
- WITH gv : globals, b1 : val, b2 : val
- PRE [ tuchar, tuchar ] PROP () PARAMS (b1; b2) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, b1 : Z, b2 : Z
+ PRE [ tuchar, tuchar ]
+   PROP (0 <= b1 <= Byte.max_unsigned; 0 <= b2 <= Byte.max_unsigned)
+   PARAMS (vint b1; vint b2) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n + 2)) :: cs) ccs L true true i).
 
 Definition emitLoop_spec :=
  DECLARE _emitLoop
- WITH gv : globals, a : val
- PRE [ tint ] PROP () PARAMS (a) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, a : Z
+ PRE [ tint ] PROP (0 <= a <= n) PARAMS (vint a) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n + 3)) :: cs) ccs L true true i).
 
+(* the operand's offset: the count before the two 0xff bytes *)
 Definition emitJump_spec :=
  DECLARE _emitJump
- WITH gv : globals, a : val
- PRE [ tuchar ] PROP () PARAMS (a) GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, a : Z
+ PRE [ tuchar ] PROP (0 <= a <= Byte.max_unsigned) PARAMS (vint a) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tint ] PROP () RETURN (vint (n + 1))
+   SEP (cstate gv U sh s base ((c, (f, n + 3)) :: cs) ccs L true true i).
 
-Definition emitReturn_spec := void0_spec _emitReturn.
+Definition emitReturn_spec :=
+ DECLARE _emitReturn
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tvoid ] EX n' : Z, PROP (n + 1 <= n' <= n + 2) RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n')) :: cs) ccs L true true i).
 
 Definition makeConstant_spec :=
  DECLARE _makeConstant
- WITH gv : globals, vp : val
- PRE [ tptr tValue ] PROP () PARAMS (vp) GLOBALS (gv) SEP (world gv)
- POST [ tuchar ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, vp : val, shv : share, v : reptype tValue
+ PRE [ tptr tValue ] PROP (readable_share shv; value_in U v) PARAMS (vp) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i; data_at shv tValue v vp)
+ POST [ tuchar ] EX r : Z,
+   PROP (0 <= r <= Byte.max_unsigned) RETURN (vint r)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i; data_at shv tValue v vp).
 
 Definition emitConstant_spec :=
  DECLARE _emitConstant
- WITH gv : globals, vp : val
- PRE [ tptr tValue ] PROP () PARAMS (vp) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, vp : val, shv : share, v : reptype tValue
+ PRE [ tptr tValue ] PROP (readable_share shv; value_in U v) PARAMS (vp) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i; data_at shv tValue v vp)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n + 2)) :: cs) ccs L true true i; data_at shv tValue v vp).
 
+(* offset: what emitJump returned for this function *)
 Definition patchJump_spec :=
  DECLARE _patchJump
- WITH gv : globals, a : val
- PRE [ tint ] PROP () PARAMS (a) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, a : Z
+ PRE [ tint ] PROP (0 <= a; a + 2 <= n) PARAMS (vint a) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i).
 
+(* initCompiler: a new compiler (the caller's local c) with a new function,
+   lent out of the list *)
 Definition initCompiler_spec :=
  DECLARE _initCompiler
- WITH gv : globals, c : val, ty : val
- PRE [ tptr tCompiler, tint ] PROP () PARAMS (c; ty) GLOBALS (gv)
-   SEP (world gv; data_at_ Ews tCompiler c)
- POST [ tvoid ] PROP () RETURN () SEP (world gv; data_at_ Ews tCompiler c).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z,
+      c : val, ty : Z
+ PRE [ tptr tCompiler, tint ]
+   PROP (0 <= ty <= 3; ty <> 3 -> pv = true) PARAMS (c; vint ty) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i; data_at_ Tsh tCompiler c)
+ POST [ tvoid ] EX U' : universe, EX f : val,
+   PROP (grows U U') RETURN ()
+   SEP (cstate gv U' sh s base ((c, (f, 0)) :: cs) ccs L pv true i).
 
+(* endCompiler: the compiler popped; its function returned, still lent
+   (fun_node), and the Compiler struct with its upvalues *)
 Definition endCompiler_spec :=
  DECLARE _endCompiler
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tptr tFunction ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
+ POST [ tptr tFunction ]
+   EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
+   EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z,
+   EX varr : val, EX enc : val, EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z,
+   EX ups : list (reptype tUpv), EX sd : Z,
+   PROP (forall a, 0 <= a < uc -> upv_in (Znth a ups))
+   RETURN (f)
+   SEP (cstate gv U sh s base cs ccs (f :: L) true true i;
+        fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr;
+        data_at Tsh tCompiler (enc, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) c).
 
 Definition beginScope_spec :=
  DECLARE _beginScope
@@ -321,13 +495,19 @@ Definition beginScope_spec :=
  POST [ tvoid ] PROP () RETURN ()
    SEP (data_at Ews (tptr tCompiler) c (gv _current);
         field_at Ews tCompiler (DOT _scopeDepth) (vint (d + 1)) c).
-Definition endScope_spec := void0_spec _endScope.
+
+Definition endScope_spec := cvoid0_spec _endScope.
 
 Definition identifierConstant_spec :=
  DECLARE _identifierConstant
- WITH gv : globals, t : val
- PRE [ tptr tToken ] PROP () PARAMS (t) GLOBALS (gv) SEP (world gv)
- POST [ tuchar ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      c : val, f : val, n : Z, cs : list (val * (val * Z)), ccs : list val, L : list val,
+      i : Z, t : val, ot : option (reptype tToken)
+ PRE [ tptr tToken ] PROP () PARAMS (t) GLOBALS (gv)
+   SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i; tok_arg gv s base t ot)
+ POST [ tuchar ] EX U' : universe, EX r : Z,
+   PROP (grows U U'; 0 <= r <= Byte.max_unsigned) RETURN (vint r)
+   SEP (cstate gv U' sh s base ((c, (f, n)) :: cs) ccs L true true i; tok_arg gv s base t ot).
 
 (* two tokens and the characters they cover *)
 Definition identifiersEqual_spec :=
@@ -350,58 +530,89 @@ Definition identifiersEqual_spec :=
         data_at sca (tarray tschar (Zlength ba)) (map Vbyte ba) sa;
         data_at scb (tarray tschar (Zlength bb)) (map Vbyte bb) sb).
 
+(* resolveLocal(compiler, name): compiler is one of the chain *)
 Definition resolveLocal_spec :=
  DECLARE _resolveLocal
- WITH gv : globals, c : val, t : val
- PRE [ tptr tCompiler, tptr tToken ] PROP () PARAMS (c; t) GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      c : val, t : val, ot : option (reptype tToken)
+ PRE [ tptr tCompiler, tptr tToken ] PROP (In c (map fst cs)) PARAMS (c; t) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot)
+ POST [ tint ] EX r : Z,
+   PROP (-1 <= r < 256) RETURN (vint r)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot).
 
 Definition addUpvalue_spec :=
  DECLARE _addUpvalue
- WITH gv : globals, c : val, i : val, l : val
- PRE [ tptr tCompiler, tuchar, tbool ] PROP () PARAMS (c; i; l) GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      c : val, ix : Z, isl : bool
+ PRE [ tptr tCompiler, tuchar, tbool ]
+   PROP (In c (map fst cs); 0 <= ix <= Byte.max_unsigned)
+   PARAMS (c; vint ix; Val.of_bool isl) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tint ] EX r : Z,
+   PROP (0 <= r < 256) RETURN (vint r) SEP (cstate gv U sh s base cs ccs L true true i).
 
 Definition resolveUpvalue_spec :=
  DECLARE _resolveUpvalue
- WITH gv : globals, c : val, t : val
- PRE [ tptr tCompiler, tptr tToken ] PROP () PARAMS (c; t) GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      c : val, t : val, ot : option (reptype tToken)
+ PRE [ tptr tCompiler, tptr tToken ] PROP (In c (map fst cs)) PARAMS (c; t) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot)
+ POST [ tint ] EX r : Z,
+   PROP (-1 <= r < 256) RETURN (vint r)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot).
 
 Definition addLocal_spec :=
  DECLARE _addLocal
- WITH gv : globals, t : val
- PRE [ tptr tToken ] PROP () PARAMS (t) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      t : val, ot : option (reptype tToken)
+ PRE [ tptr tToken ] PROP (cs <> []) PARAMS (t) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot).
 
-Definition declareVariable_spec := void0_spec _declareVariable.
+Definition declareVariable_spec := cvoid0_spec _declareVariable.
+Definition markInitialized_spec := cvoid0_spec _markInitialized.
 
 Definition parseVariable_spec :=
  DECLARE _parseVariable
- WITH gv : globals, m : val
- PRE [ tptr tschar ] PROP () PARAMS (m) GLOBALS (gv) SEP (world gv)
- POST [ tuchar ] EX r : val, PROP () RETURN (r) SEP (world gv).
-
-Definition markInitialized_spec := void0_spec _markInitialized.
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      m : val, ms : list byte
+ PRE [ tptr tschar ] PROP (cs <> []; is_lit gv m ms) PARAMS (m) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tuchar ] EX r : Z,
+   PROP (0 <= r <= Byte.max_unsigned) RETURN (vint r) SEP (cpost gv U sh s base cs ccs L i).
 
 Definition defineVariable_spec :=
  DECLARE _defineVariable
- WITH gv : globals, g : val
- PRE [ tuchar ] PROP () PARAMS (g) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z, g : Z
+ PRE [ tuchar ] PROP (cs <> []; 0 <= g <= Byte.max_unsigned) PARAMS (vint g) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
 Definition argumentList_spec :=
  DECLARE _argumentList
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tuchar ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z
+ PRE [ ] PROP (cs <> []) PARAMS () GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tuchar ] EX r : Z,
+   PROP (0 <= r <= Byte.max_unsigned) RETURN (vint r) SEP (cpost gv U sh s base cs ccs L i).
 
-(* The parse functions: the type ParseFn. *)
-Definition parsefn_spec (f : ident) :=
- DECLARE f
- WITH gv : globals, ca : val
- PRE [ tbool ] PROP () PARAMS (ca) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+(* The parse functions: the type ParseFn, called through rules[]. *)
+Definition parsefn_spec (fn : ident) :=
+ DECLARE fn
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z, ca : bool
+ PRE [ tbool ] PROP (cs <> []) PARAMS (Val.of_bool ca) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
 Definition and__spec := parsefn_spec _and_.
 Definition binary_spec := parsefn_spec _binary.
@@ -419,24 +630,37 @@ Definition unary_spec := parsefn_spec _unary.
 
 Definition namedVariable_spec :=
  DECLARE _namedVariable
- WITH gv : globals, t : val, ca : val
- PRE [ tptr tToken, tbool ] PROP () PARAMS (t; ca) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z,
+      t : val, ot : option (reptype tToken), ca : bool
+ PRE [ tptr tToken, tbool ] PROP (cs <> []) PARAMS (t; Val.of_bool ca) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i; tok_arg gv s base t ot)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (cpost gv U sh s base cs ccs L i; tok_arg gv s base t ot).
 
+(* syntheticToken(t, "this") or (t, "super"): a token of the literal *)
 Definition syntheticToken_spec :=
  DECLARE _syntheticToken
- WITH gv : globals, t : val, s : val, sh : share, bs : list byte
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, cv : bool, i : Z,
+      t : val, text : val, bs : list byte
  PRE [ tptr tToken, tptr tschar ]
-   PROP (readable_share sh; Zlength bs <= Int.max_signed) PARAMS (t; s) GLOBALS (gv)
-   SEP (world gv; data_at_ Ews tToken t; cstring sh bs s)
- POST [ tvoid ] PROP () RETURN ()
-   SEP (world gv; data_at_ Ews tToken t; cstring sh bs s).
+   PROP ((text = gv ___stringlit_12 /\ bs = bytes_of [116;104;105;115]) \/
+         (text = gv ___stringlit_25 /\ bs = bytes_of [115;117;112;101;114]))
+   PARAMS (t; text) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true cv i; data_at_ Tsh tToken t)
+ POST [ tvoid ] EX ln : val,
+   PROP (tc_val tint ln) RETURN ()
+   SEP (cstate gv U sh s base cs ccs L true cv i;
+        data_at Tsh tToken (vint 19, (text, (vint (Zlength bs), ln))) t).
 
 Definition parsePrecedence_spec :=
  DECLARE _parsePrecedence
- WITH gv : globals, pr : val
- PRE [ tint ] PROP () PARAMS (pr) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z, pr : Z
+ PRE [ tint ] PROP (cs <> []; 0 <= pr <= 10) PARAMS (vint pr) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L pv true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
 Definition getRule_spec :=
  DECLARE _getRule
@@ -447,59 +671,155 @@ Definition getRule_spec :=
    RETURN (field_address (tarray tRule 40) (SUB ty) (gv _rules))
    SEP (data_at sh (tarray tRule 40) rs (gv _rules)).
 
-Definition expression_spec := void0_spec _expression.
-Definition block_spec := void0_spec _block.
+Definition expression_spec := cvoidpv_spec _expression.
+Definition block_spec := cvoid0_spec _block.
 
 Definition function_spec :=
  DECLARE _function
- WITH gv : globals, ty : val
- PRE [ tint ] PROP () PARAMS (ty) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, i : Z, ty : Z
+ PRE [ tint ] PROP (cs <> []; 0 <= ty <= 2) PARAMS (vint ty) GLOBALS (gv)
+   SEP (cstate gv U sh s base cs ccs L true true i)
+ POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
-Definition method_spec := void0_spec _method.
-Definition classDeclaration_spec := void0_spec _classDeclaration.
-Definition funDeclaration_spec := void0_spec _funDeclaration.
-Definition varDeclaration_spec := void0_spec _varDeclaration.
-Definition expressionStatement_spec := void0_spec _expressionStatement.
-Definition forStatement_spec := void0_spec _forStatement.
-Definition ifStatement_spec := void0_spec _ifStatement.
-Definition printStatement_spec := void0_spec _printStatement.
-Definition returnStatement_spec := void0_spec _returnStatement.
-Definition whileStatement_spec := void0_spec _whileStatement.
-Definition synchronize_spec := void0_spec _synchronize.
-Definition declaration_spec := void0_spec _declaration.
-Definition statement_spec := void0_spec _statement.
+Definition method_spec := cvoid0_spec _method.
+Definition classDeclaration_spec := cvoid0_spec _classDeclaration.
+Definition funDeclaration_spec := cvoid0_spec _funDeclaration.
+Definition varDeclaration_spec := cvoid0_spec _varDeclaration.
+Definition expressionStatement_spec := cvoidpv_spec _expressionStatement.
+Definition forStatement_spec := cvoid0_spec _forStatement.
+Definition ifStatement_spec := cvoid0_spec _ifStatement.
+Definition printStatement_spec := cvoid0_spec _printStatement.
+Definition returnStatement_spec := cvoid0_spec _returnStatement.
+Definition whileStatement_spec := cvoid0_spec _whileStatement.
+Definition synchronize_spec := cvoid0_spec _synchronize.
+Definition declaration_spec := cvoidpv_spec _declaration.
+Definition statement_spec := cvoidpv_spec _statement.
 
+(* compile: the source s, at most Int.max_signed - 1 bytes (fix 15's
+   readFile; fgets in repl); the result NULL or a function of U' *)
 Definition compile_spec :=
  DECLARE _compile
- WITH gv : globals, sh : share, s : list byte, n : Z, src : val
- PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (src) GLOBALS (gv)
-   SEP (world gv; cstringn sh s n src)
- POST [ tptr tFunction ] EX r : val, PROP () RETURN (r) SEP (world gv; cstringn sh s n src).
+ WITH gv : globals, U : universe, sh : share, s : list byte, n : Z, src : val
+ PRE [ tptr tschar ]
+   PROP (readable_share sh; Zlength s < Int.max_signed) PARAMS (src) GLOBALS (gv)
+   SEP (world gv U; cstringn sh s n src)
+ POST [ tptr tFunction ] EX U' : universe, EX r : val,
+   PROP (grows U U'; null_or U' 3 r) RETURN (r)
+   SEP (world gv U'; cstringn sh s n src).
 
 (* ===================== object.c ===================== *)
 
-Definition freeObject_spec :=
- DECLARE _freeObject
- WITH gv : globals, o : val, k : Z, nx : val
- PRE [ tptr tObj ]
-   PROP (0 <= k <= 7) PARAMS (o) GLOBALS (gv)
-   SEP (mem_mgr gv; malloc_token Ews (tarray (obj_type k) 1) o;
-        data_at Ews tObj (vint k, nx) o; obj_body k o)
- POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv).
+(* the fields of a freshly allocated object of type k, uninitialised *)
+Definition obj_fields_ (k : Z) (p : val) : mpred :=
+  match k with
+  | 0 => field_at_ Ews tBound (DOT _receiver) p * field_at_ Ews tBound (DOT _method) p
+  | 1 => field_at_ Ews tClass (DOT _name) p * field_at_ Ews tClass (DOT _methods) p
+  | 2 => field_at_ Ews tClosure (DOT _function) p * field_at_ Ews tClosure (DOT _upvalueCount) p *
+         field_at_ Ews tClosure (DOT _upvalues) p * spacer Ews 36 40 p
+  | 3 => field_at_ Ews tFunction (DOT _arity) p * field_at_ Ews tFunction (DOT _upvalueCount) p *
+         field_at_ Ews tFunction (DOT _name) p * field_at_ Ews tFunction (DOT _chunk) p
+  | 4 => field_at_ Ews tInstance (DOT _klass) p * field_at_ Ews tInstance (DOT _fields) p
+  | 5 => field_at_ Ews tNative (DOT _function) p
+  | 6 => field_at_ Ews tString (DOT _length) p * field_at_ Ews tString (DOT _chars) p *
+         field_at_ Ews tString (DOT _hash) p * spacer Ews 20 24 p * spacer Ews 36 40 p
+  | _ => field_at_ Ews tUpvalue (DOT _location) p * field_at_ Ews tUpvalue (DOT _closed) p *
+         field_at_ Ews tUpvalue (DOT _next) p
+  end.
 
-Definition freeObjects_spec :=
- DECLARE _freeObjects
- WITH gv : globals, ob : val, objs : list (val * Z)
- PRE [ ] PROP () PARAMS () GLOBALS (gv)
-   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm); objlist objs ob)
- POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm)).
+Definition allocateObject_spec :=
+ DECLARE _allocateObject
+ WITH gv : globals, k : Z, ob : val
+ PRE [ tulong, tint ]
+   PROP (0 <= k <= 7; is_pointer_or_null ob)
+   PARAMS (Vlong (Int64.repr (sizeof (obj_type k))); vint k) GLOBALS (gv)
+   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm))
+ POST [ tptr tObj ] EX r : val,
+   PROP (isptr r) RETURN (r)
+   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) r (gv _vm);
+        malloc_token Ews (tarray (obj_type k) 1) r; data_at Ews tObj (vint k, ob) r;
+        obj_fields_ k r).
 
+(* new*: a new object q of kind k at the head of the list, its facts from
+   the arguments *)
+Definition new_post (gv : globals) (q : val) (k : Z) (U : universe) (L : list val)
+    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
+  !! (isptr q /\ ~ In q (map fst U)) && vmw gv ((q, k) :: U) L js t stk.
+
+Definition newFunction_spec :=
+ DECLARE _newFunction
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (vmw gv U L js t stk)
+ POST [ tptr tFunction ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 3 U L js t stk).
+
+Definition newNative_spec :=
+ DECLARE _newNative
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ tptr NativeFnT ] PROP () PARAMS (gv _clockNative) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ POST [ tptr tNative ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 5 U L js t stk).
+
+Definition newClass_spec :=
+ DECLARE _newClass
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      n : val
+ PRE [ tptr tString ] PROP (In (n, 6) U) PARAMS (n) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ POST [ tptr tClass ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 1 U L js t stk).
+
+Definition newInstance_spec :=
+ DECLARE _newInstance
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      kl : val
+ PRE [ tptr tClass ] PROP (In (kl, 1) U) PARAMS (kl) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ POST [ tptr tInstance ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 4 U L js t stk).
+
+(* an open upvalue for stack slot k (captureUpvalue links it) *)
+Definition newUpvalue_spec :=
+ DECLARE _newUpvalue
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      k : Z
+ PRE [ tptr tValue ] PROP (0 <= k < 16384) PARAMS (stack_slot gv k) GLOBALS (gv)
+   SEP (vmw gv U L js t stk)
+ POST [ tptr tUpvalue ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 7 U L js t stk).
+
+Definition newBoundMethod_spec :=
+ DECLARE _newBoundMethod
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      r : val, sh : share, v : reptype tValue, src : option Z, m : val
+ PRE [ tptr tValue, tptr tClosure ]
+   PROP (readable_share sh; value_in U v; In (m, 2) U) PARAMS (r; m) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; val_arg gv stk sh r v src)
+ POST [ tptr tBound ] EX q : val,
+   PROP () RETURN (q) SEP (new_post gv q 0 U L js t stk; val_arg gv stk sh r v src).
+
+(* newClosure reads the function's upvalueCount: the caller lends f *)
+Definition newClosure_spec :=
+ DECLARE _newClosure
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      f : val, sh : share, n : Z
+ PRE [ tptr tFunction ]
+   PROP (readable_share sh; In (f, 3) U; 0 <= n <= 256) PARAMS (f) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f)
+ POST [ tptr tClosure ] EX q : val,
+   PROP () RETURN (q)
+   SEP (new_post gv q 2 U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f).
+
+(* allocateString owns chars; it pushes the string while interning it *)
 Definition allocateString_spec :=
  DECLARE _allocateString
- WITH gv : globals, c : val, l : val, h : val
- PRE [ tptr tschar, tint, tuint ] PROP () PARAMS (c; l; h) GLOBALS (gv) SEP (world gv)
- POST [ tptr tString ] EX q : val, PROP () RETURN (q) SEP (world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      c : val, bs : list byte, h : int
+ PRE [ tptr tschar, tint, tuint ]
+   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L)
+   PARAMS (c; vint (Zlength bs); Vint h) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
+        data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c)
+ POST [ tptr tString ] EX q : val, EX stk' : list (reptype tValue),
+   PROP (isptr q; ~ In q (map fst U)) RETURN (q) SEP (vmw gv ((q, 6) :: U) L js t stk').
 
 Definition hashString_spec :=
  DECLARE _hashString
@@ -514,15 +834,32 @@ Definition hashString_spec :=
 
 Definition takeString_spec :=
  DECLARE _takeString
- WITH gv : globals, c : val, l : val
- PRE [ tptr tschar, tint ] PROP () PARAMS (c; l) GLOBALS (gv) SEP (world gv)
- POST [ tptr tString ] EX q : val, PROP () RETURN (q) SEP (world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      c : val, bs : list byte
+ PRE [ tptr tschar, tint ]
+   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L)
+   PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
+        data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c)
+ POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
+   PROP (grows U U'; In (q, 6) U') RETURN (q) SEP (vmw gv U' L js t stk').
 
+(* copyString(chars, length): chars a literal of the program (lit: "init",
+   "clock", "this", "super") or the caller's (the source) *)
 Definition copyString_spec :=
  DECLARE _copyString
- WITH gv : globals, c : val, l : val
- PRE [ tptr tschar, tint ] PROP () PARAMS (c; l) GLOBALS (gv) SEP (world gv)
- POST [ tptr tString ] EX q : val, PROP (is_pointer_or_null q) RETURN (q) SEP (world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      c : val, shc : share, bs : list byte, lit : bool
+ PRE [ tptr tschar, tint ]
+   PROP (readable_share shc; ~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L;
+         lit = true -> is_lit gv c bs)
+   PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
+   SEP (vmw gv U L js t stk;
+        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c)
+ POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
+   PROP (grows U U'; In (q, 6) U') RETURN (q)
+   SEP (vmw gv U' L js t stk';
+        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c).
 
 Definition printFunction_spec :=
  DECLARE _printFunction
@@ -546,11 +883,33 @@ Definition printFunction_spec :=
         cstring Ers (bytes_of [60;102;110;32]) (gv ___stringlit_57);
         cstring Ers (bytes_of [62]) (gv ___stringlit_58)).
 
+(* printObject: an object value of U, nothing lent *)
 Definition printObject_spec :=
  DECLARE _printObject
- WITH gv : globals, vp : val
- PRE [ tptr tValue ] PROP () PARAMS (vp) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue),
+      vp : val, sh : share, v : reptype tValue, src : option Z, k : Z
+ PRE [ tptr tValue ] PROP (readable_share sh; obj_val U k v) PARAMS (vp) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk; val_arg gv stk sh vp v src)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (vmw gv U [] js t stk; val_arg gv stk sh vp v src).
+
+Definition freeObject_spec :=
+ DECLARE _freeObject
+ WITH gv : globals, U : universe, o : val, k : Z, nx : val
+ PRE [ tptr tObj ]
+   PROP (0 <= k <= 7) PARAMS (o) GLOBALS (gv)
+   SEP (mem_mgr gv; malloc_token Ews (tarray (obj_type k) 1) o;
+        data_at Ews tObj (vint k, nx) o; obj_body gv U k o)
+ POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv).
+
+Definition freeObjects_spec :=
+ DECLARE _freeObjects
+ WITH gv : globals, U : universe
+ PRE [ ] PROP () PARAMS () GLOBALS (gv)
+   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) (head_ptr U) (gv _vm);
+        objlist_l gv U [] U)
+ POST [ tvoid ] PROP () RETURN ()
+   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) (head_ptr U) (gv _vm)).
 
 (* ===================== scanner.c ===================== *)
 
@@ -707,6 +1066,8 @@ Definition identifierType_spec :=
    PROP (0 <= r <= 39) RETURN (vint r)
    SEP (scanner_at gv base i j line; cstring sh s base; kw_lits gv).
 
+(* identifier, scanNumber, scanString: the lexeme from start i (its first
+   character consumed); the token as tok_at says *)
 Definition scantok_spec (f : ident) :=
  DECLARE f
  WITH gv : globals, sh : share, s : list byte, base : val, i : Z, j : Z, line : Z,
@@ -720,7 +1081,13 @@ Definition scantok_spec (f : ident) :=
         cstring sh76 m76 (gv ___stringlit_76); cstring sh77 m77 (gv ___stringlit_77);
         data_at_ Ews tToken t)
  POST [ tvoid ] EX j' : Z, EX line' : Z, EX tv : reptype tToken,
-   PROP (scanner_ok s i j' line'; j <= j') RETURN ()
+   PROP (scanner_ok s i j' line'; j <= j';
+         m76 = bytes_of [85;110;116;101;114;109;105;110;97;116;101;100;32;
+                         115;116;114;105;110;103;46] ->
+         m77 = bytes_of [85;110;101;120;112;101;99;116;101;100;32;
+                         99;104;97;114;97;99;116;101;114;46] ->
+         tok_at gv base i j' tv)
+   RETURN ()
    SEP (scanner_at gv base i j' line'; cstring sh s base; kw_lits gv;
         cstring sh76 m76 (gv ___stringlit_76); cstring sh77 m77 (gv ___stringlit_77);
         data_at Ews tToken tv t).
@@ -729,6 +1096,7 @@ Definition identifier_spec := scantok_spec _identifier.
 Definition scanNumber_spec := scantok_spec _scanNumber.
 Definition scanString_spec := scantok_spec _scanString.
 
+(* scanToken: the next token, from the new start i' >= j *)
 Definition scanToken_spec :=
  DECLARE _scanToken
  WITH gv : globals, sh : share, s : list byte, base : val, i : Z, j : Z, line : Z,
@@ -742,13 +1110,20 @@ Definition scanToken_spec :=
         cstring sh76 m76 (gv ___stringlit_76); cstring sh77 m77 (gv ___stringlit_77);
         data_at_ Ews tToken t)
  POST [ tvoid ] EX i' : Z, EX j' : Z, EX line' : Z, EX tv : reptype tToken,
-   PROP (scanner_ok s i' j' line'; j <= j') RETURN ()
+   PROP (scanner_ok s i' j' line'; j <= i';
+         m76 = bytes_of [85;110;116;101;114;109;105;110;97;116;101;100;32;
+                         115;116;114;105;110;103;46] ->
+         m77 = bytes_of [85;110;101;120;112;101;99;116;101;100;32;
+                         99;104;97;114;97;99;116;101;114;46] ->
+         tok_at gv base i' j' tv)
+   RETURN ()
    SEP (scanner_at gv base i' j' line'; cstring sh s base; kw_lits gv;
         cstring sh76 m76 (gv ___stringlit_76); cstring sh77 m77 (gv ___stringlit_77);
         data_at Ews tToken tv t).
 
 (* ===================== table.c ===================== *)
 
+(* the table functions read keys (strings, never lent) from the list *)
 Definition initTable_spec :=
  DECLARE _initTable
  WITH p : val
@@ -763,12 +1138,110 @@ Definition freeTable_spec :=
  POST [ tvoid ] PROP () RETURN ()
    SEP (mem_mgr gv; data_at Ews tTable (table_val 0 0 nullval) p).
 
+Definition findEntry_spec :=
+ DECLARE _findEntry
+ WITH sh : share, e : val, cap : Z, es : list (reptype tEntry), key : val,
+      gv : globals, U : universe, L : list val
+ PRE [ tptr tEntry, tint, tptr tString ]
+   PROP (readable_share sh; 0 < cap <= Int.max_signed; Zlength es = cap;
+         Forall (entry_in U) es; In (key, 6) U; lent_ok U L; U_ok U)
+   PARAMS (e; vint cap; key)
+   SEP (data_at sh (tarray tEntry cap) es e; objlist_l gv U L U)
+ POST [ tptr tEntry ] EX i : Z,
+   PROP (0 <= i < cap; fst (Znth i es) = nullval \/ fst (Znth i es) = key)
+   RETURN (field_address (tarray tEntry cap) (SUB i) e)
+   SEP (data_at sh (tarray tEntry cap) es e; objlist_l gv U L U).
+
+Definition tableGet_spec :=
+ DECLARE _tableGet
+ WITH sht : share, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
+      key : val, gv : globals, U : universe, L : list val, vp : val
+ PRE [ tptr tTable, tptr tString, tptr tValue ]
+   PROP (readable_share sht; table_in U cnt cap es; In (key, 6) U; lent_ok U L; U_ok U)
+   PARAMS (t; key; vp)
+   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
+        objlist_l gv U L U; data_at_ Ews tValue vp)
+ POST [ tbool ] EX b : bool, EX v : reptype tValue,
+   PROP (b = true -> value_in U v) RETURN (Val.of_bool b)
+   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
+        objlist_l gv U L U; if b then data_at Ews tValue v vp else data_at_ Ews tValue vp).
+
+Definition tableDelete_spec :=
+ DECLARE _tableDelete
+ WITH t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
+      key : val, gv : globals, U : universe, L : list val
+ PRE [ tptr tTable, tptr tString ]
+   PROP (table_in U cnt cap es; In (key, 6) U; lent_ok U L; U_ok U)
+   PARAMS (t; key)
+   SEP (data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e; objlist_l gv U L U)
+ POST [ tbool ] EX b : bool, EX es' : list (reptype tEntry),
+   PROP (table_in U cnt cap es') RETURN (Val.of_bool b)
+   SEP (data_at Ews tTable (table_val cnt cap e) t; table_heap cap es' e; objlist_l gv U L U).
+
+Definition adjustCapacity_spec :=
+ DECLARE _adjustCapacity
+ WITH gv : globals, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
+      U : universe, L : list val, c : Z
+ PRE [ tptr tTable, tint ]
+   PROP (0 < c <= MAXCAP; cnt <= c; table_in U cnt cap es; lent_ok U L; U_ok U)
+   PARAMS (t; vint c) GLOBALS (gv)
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
+        objlist_l gv U L U)
+ POST [ tvoid ] EX cnt' : Z, EX es' : list (reptype tEntry), EX e' : val,
+   PROP (cnt' <= cnt; table_in U cnt' c es') RETURN ()
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' c e') t; table_heap c es' e';
+        objlist_l gv U L U).
+
+Definition tableSet_spec :=
+ DECLARE _tableSet
+ WITH gv : globals, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
+      key : val, U : universe, L : list val, shv : share, vp : val, v : reptype tValue
+ PRE [ tptr tTable, tptr tString, tptr tValue ]
+   PROP (readable_share shv; value_in U v; table_in U cnt cap es; In (key, 6) U;
+         lent_ok U L; U_ok U)
+   PARAMS (t; key; vp) GLOBALS (gv)
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
+        objlist_l gv U L U; data_at shv tValue v vp)
+ POST [ tbool ] EX b : bool, EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
+   PROP (cap <= cap'; table_in U cnt' cap' es')
+   RETURN (Val.of_bool b)
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' cap' e') t; table_heap cap' es' e';
+        objlist_l gv U L U; data_at shv tValue v vp).
+
+(* from and to: two distinct tables (OP_INHERIT: two classes) *)
 Definition tableAddAll_spec :=
  DECLARE _tableAddAll
- WITH gv : globals, a : val, b : val
- PRE [ tptr tTable, tptr tTable ] PROP () PARAMS (a; b) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, a : val, cnta : Z, capa : Z, esa : list (reptype tEntry), ea : val,
+      b : val, cntb : Z, capb : Z, esb : list (reptype tEntry), eb : val,
+      U : universe, L : list val
+ PRE [ tptr tTable, tptr tTable ]
+   PROP (table_in U cnta capa esa; table_in U cntb capb esb; lent_ok U L; U_ok U)
+   PARAMS (a; b) GLOBALS (gv)
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnta capa ea) a; table_heap capa esa ea;
+        data_at Ews tTable (table_val cntb capb eb) b; table_heap capb esb eb;
+        objlist_l gv U L U)
+ POST [ tvoid ] EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
+   PROP (table_in U cnt' cap' es') RETURN ()
+   SEP (mem_mgr gv; data_at Ews tTable (table_val cnta capa ea) a; table_heap capa esa ea;
+        data_at Ews tTable (table_val cnt' cap' e') b; table_heap cap' es' e';
+        objlist_l gv U L U).
 
+(* looks up an interned string with the given bytes and hash *)
+Definition tableFindString_spec :=
+ DECLARE _tableFindString
+ WITH gv : globals, t : val, sht : share, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
+      U : universe, L : list val, c : val, shc : share, b : list byte, h : int
+ PRE [ tptr tTable, tptr tschar, tint, tuint ]
+   PROP (readable_share sht; readable_share shc; Zlength b <= Int.max_signed;
+         table_in U cnt cap es; lent_ok U L; U_ok U)
+   PARAMS (t; c; vint (Zlength b); Vint h) GLOBALS (gv)
+   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e; objlist_l gv U L U;
+        data_at shc (tarray tschar (Zlength b)) (map Vbyte b) c)
+ POST [ tptr tString ] EX r : val,
+   PROP (null_or U 6 r)
+   RETURN (r)
+   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e; objlist_l gv U L U;
+        data_at shc (tarray tschar (Zlength b)) (map Vbyte b) c).
 
 (* ===================== vm.c ===================== *)
 
@@ -792,85 +1265,91 @@ Definition resetStack_spec :=
    SEP (field_at Ews tVM (DOT _stackTop) (field_address tVM (DOT _stack) (gv _vm)) (gv _vm);
         field_at Ews tVM (DOT _frameCount) (vint 0) (gv _vm);
         field_at Ews tVM (DOT _openUpvalues) nullval (gv _vm)).
-Definition errorTrace_spec := void0_spec _errorTrace.
 
+(* errorTrace: the stack trace, then resetStack (no frame, the open
+   upvalues dropped) *)
+Definition errorTrace_spec :=
+ DECLARE _errorTrace
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ ] PROP (trace_ok js L) PARAMS () GLOBALS (gv) SEP (vmw gv U L js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U L [] 0 stk).
+
+(* the message a literal *)
 Definition runtimeError_spec :=
  DECLARE _runtimeError
- WITH gv : globals, m : val, sh : share, s : list byte
- PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (m) GLOBALS (gv)
-   SEP (cstring sh s m;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        world gv)
- POST [ tvoid ] PROP () RETURN ()
-   SEP (cstring sh s m;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      m : val, ms : list byte
+ PRE [ tptr tschar ] PROP (is_lit gv m ms; trace_ok js L) PARAMS (m) GLOBALS (gv)
+   SEP (vmw gv U L js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U L [] 0 stk).
 
 Definition nameError_spec :=
  DECLARE _nameError
- WITH gv : globals, m : val, n : val, sh : share, s : list byte,
-      shn : share, c : val, sn : list byte
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      m : val, ms : list byte, n : val
  PRE [ tptr tschar, tptr tString ]
-   PROP (readable_share sh; readable_share shn) PARAMS (m; n) GLOBALS (gv)
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        cstring sh s m; field_at shn tString (DOT _chars) c n; cstring shn sn c;
-        cstring Ers (bytes_of [39;46]) (gv ___stringlit_84))
- POST [ tvoid ] PROP () RETURN ()
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        cstring sh s m; field_at shn tString (DOT _chars) c n; cstring shn sn c;
-        cstring Ers (bytes_of [39;46]) (gv ___stringlit_84)).
+   PROP (is_lit gv m ms; trace_ok js L; In (n, 6) U) PARAMS (m; n) GLOBALS (gv)
+   SEP (vmw gv U L js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U L [] 0 stk).
 
 Definition arityError_spec :=
  DECLARE _arityError
- WITH gv : globals, a : Z, n : Z
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      a : Z, n : Z
  PRE [ tint, tint ]
-   PROP (Int.min_signed <= a <= Int.max_signed; Int.min_signed <= n <= Int.max_signed)
+   PROP (Int.min_signed <= a <= Int.max_signed; Int.min_signed <= n <= Int.max_signed;
+         trace_ok js L)
    PARAMS (vint a; vint n) GLOBALS (gv)
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        cstring Ers (bytes_of [69;120;112;101;99;116;101;100;32]) (gv ___stringlit_85);
-        cstring Ers (bytes_of [32;97;114;103;117;109;101;110;116;115;32;98;117;116;32;103;111;116;32])
-          (gv ___stringlit_86);
-        cstring Ers (bytes_of [46]) (gv ___stringlit_87))
- POST [ tvoid ] PROP () RETURN ()
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        cstring Ers (bytes_of [69;120;112;101;99;116;101;100;32]) (gv ___stringlit_85);
-        cstring Ers (bytes_of [32;97;114;103;117;109;101;110;116;115;32;98;117;116;32;103;111;116;32])
-          (gv ___stringlit_86);
-        cstring Ers (bytes_of [46]) (gv ___stringlit_87)).
+   SEP (vmw gv U L js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U L [] 0 stk).
 
+(* defineNative("clock", clockNative), from initVM *)
 Definition defineNative_spec :=
  DECLARE _defineNative
- WITH gv : globals, n : val, f : val
- PRE [ tptr tschar, tptr NativeFnT ] PROP () PARAMS (n; f) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, t : Z, stk : list (reptype tValue)
+ PRE [ tptr tschar, tptr NativeFnT ] PROP ()
+   PARAMS (gv ___stringlit_88; gv _clockNative) GLOBALS (gv)
+   SEP (vmw gv U [] [] t stk)
+ POST [ tvoid ] EX U' : universe, EX stk' : list (reptype tValue),
+   PROP (grows U U') RETURN () SEP (vmw gv U' [] [] t stk').
 
+(* initVM: vm as the program starts (zero: every stack slot a Value) *)
 Definition initVM_spec :=
  DECLARE _initVM
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (data_at_ Ews tVM (gv _vm); world_novm gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, v : reptype tVM
+ PRE [ ]
+   PROP (Zlength (fst (snd (snd v))) = 16384; Forall (value_in []) (fst (snd (snd v))))
+   PARAMS () GLOBALS (gv)
+   SEP (data_at Ews tVM v (gv _vm); lits gv; stdio gv; mem_mgr gv)
+ POST [ tvoid ] EX U : universe, EX stk : list (reptype tValue),
+   PROP () RETURN () SEP (vmw gv U [] [] 0 stk).
+
 Definition freeVM_spec :=
  DECLARE _freeVM
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (mem_mgr gv; vm_rep gv)
- POST [ tvoid ] PROP () RETURN ()
-   SEP (mem_mgr gv; EX v : reptype tVM, data_at Ews tVM v (gv _vm)).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (vmw gv U [] js t stk)
+ POST [ tvoid ] EX v : reptype tVM, PROP () RETURN ()
+   SEP (data_at Ews tVM v (gv _vm); lits gv; stdio gv; mem_mgr gv).
 
+(* push: stack overflow is a runtime error and exit(70) *)
 Definition push_spec :=
  DECLARE _push
- WITH gv : globals, vp : val
- PRE [ tptr tValue ] PROP () PARAMS (vp) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      vp : val, sh : share, v : reptype tValue, src : option Z
+ PRE [ tptr tValue ]
+   PROP (readable_share sh; value_in U v; trace_ok js L) PARAMS (vp) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; val_arg gv stk sh vp v src)
+ POST [ tvoid ] PROP (t < 16384) RETURN ()
+   SEP (vmw gv U L js (t + 1) (upd_Znth t stk v); val_arg gv stk sh vp v src).
 
 Definition pop_spec :=
  DECLARE _pop
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tptr tValue ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, st : val
+ PRE [ ] PROP (isptr st) PARAMS () GLOBALS (gv)
+   SEP (field_at Ews tVM (DOT _stackTop) st (gv _vm))
+ POST [ tptr tValue ] PROP ()
+   RETURN (offset_val (- sizeof tValue) st)
+   SEP (field_at Ews tVM (DOT _stackTop) (offset_val (- sizeof tValue) st) (gv _vm)).
 
 Definition peek_spec :=
  DECLARE _peek
@@ -881,72 +1360,99 @@ Definition peek_spec :=
    RETURN (offset_val (- (1 + d) * sizeof tValue) st)
    SEP (field_at Ews tVM (DOT _stackTop) st (gv _vm)).
 
-(* call: assumes the caller has checked argCount = arity and frameCount < 64,
-   so neither error branch is taken. *)
+(* call(closure, argCount): checks the arity and the frame count (an error
+   resets the stack); the new frame's slots are the callee and arguments,
+   at or above every frame's *)
 Definition call_spec :=
  DECLARE _call
- WITH gv : globals, cl : val, fn : val, ar : Z, code : val,
-      frs : list (reptype tFrame), fc : Z, st : val
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue),
+      cl : val, a : Z
  PRE [ tptr tClosure, tint ]
-   PROP (0 <= fc < 64; Zlength frs = 64; 0 <= ar <= 255; isptr st; is_pointer_or_null code)
-   PARAMS (cl; vint ar) GLOBALS (gv)
-   SEP (field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _arity) (vint ar) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        field_at Ews tVM (DOT _frames) frs (gv _vm);
-        field_at Ews tVM (DOT _frameCount) (vint fc) (gv _vm);
-        field_at Ews tVM (DOT _stackTop) st (gv _vm))
- POST [ tbool ]
-   PROP () RETURN (Vint Int.one)
-   SEP (field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _arity) (vint ar) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        field_at Ews tVM (DOT _frames)
-          (upd_Znth fc frs (cl, (code, offset_val (- (sizeof tValue * (ar + 1))) st))) (gv _vm);
-        field_at Ews tVM (DOT _frameCount) (vint (fc + 1)) (gv _vm);
-        field_at Ews tVM (DOT _stackTop) st (gv _vm)).
+   PROP (In (cl, 2) U; 0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js)
+   PARAMS (cl; vint a) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool,
+   PROP () RETURN (Val.of_bool b)
+   SEP (if b then vmw gv U [] (js ++ [t - a - 1]) t stk else vmw gv U [] [] 0 stk).
 
+(* the result of a call instruction: frames pushed, or the stack reset *)
+Definition call_post (gv : globals) (U : universe) : mpred :=
+  EX U' : universe, EX b : bool, EX js' : list Z, EX t' : Z, EX stk' : list (reptype tValue),
+    !! (grows U U' /\ (b = true -> js' <> [])) && vmw gv U' [] js' t' stk'.
+
+(* callee = &stack[t - a - 1] (peek(argCount)) *)
 Definition callValue_spec :=
  DECLARE _callValue
- WITH gv : globals, c : val, n : val
- PRE [ tptr tValue, tint ] PROP () PARAMS (c; n) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), a : Z
+ PRE [ tptr tValue, tint ]
+   PROP (0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js)
+   PARAMS (stack_slot gv (t - a - 1); vint a) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
 
 Definition invokeFromClass_spec :=
  DECLARE _invokeFromClass
- WITH gv : globals, k : val, nm : val, n : val
- PRE [ tptr tClass, tptr tString, tint ] PROP () PARAMS (k; nm; n) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue),
+      k : val, nm : val, a : Z
+ PRE [ tptr tClass, tptr tString, tint ]
+   PROP (In (k, 1) U; In (nm, 6) U; 0 <= a <= 255; 0 <= t - a - 1;
+         Forall (fun j => j <= t - a - 1) js)
+   PARAMS (k; nm; vint a) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
 
 Definition invoke_spec :=
  DECLARE _invoke
- WITH gv : globals, nm : val, n : val
- PRE [ tptr tString, tint ] PROP () PARAMS (nm; n) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue),
+      nm : val, a : Z
+ PRE [ tptr tString, tint ]
+   PROP (In (nm, 6) U; 0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js)
+   PARAMS (nm; vint a) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
 
+(* bindMethod: replaces the receiver (the top of the stack) by a bound
+   method, or reports the name *)
 Definition bindMethod_spec :=
  DECLARE _bindMethod
- WITH gv : globals, k : val, nm : val
- PRE [ tptr tClass, tptr tString ] PROP () PARAMS (k; nm) GLOBALS (gv) SEP (world gv)
- POST [ tbool ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue),
+      k : val, nm : val
+ PRE [ tptr tClass, tptr tString ]
+   PROP (In (k, 1) U; In (nm, 6) U; 1 <= t; Forall (fun j => j <= t - 1) js)
+   PARAMS (k; nm) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool, EX U' : universe, EX stk' : list (reptype tValue),
+   PROP (grows U U') RETURN (Val.of_bool b)
+   SEP (if b then vmw gv U' [] js t stk' else vmw gv U' [] [] 0 stk').
 
+(* captureUpvalue(&stack[k]): the open upvalue of that slot *)
 Definition captureUpvalue_spec :=
  DECLARE _captureUpvalue
- WITH gv : globals, l : val
- PRE [ tptr tValue ] PROP () PARAMS (l) GLOBALS (gv) SEP (world gv)
- POST [ tptr tUpvalue ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), k : Z
+ PRE [ tptr tValue ] PROP (0 <= k < 16384) PARAMS (stack_slot gv k) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tptr tUpvalue ] EX U' : universe, EX r : val,
+   PROP (grows U U'; In (r, 7) U') RETURN (r) SEP (vmw gv U' [] js t stk).
 
+(* closeUpvalues(&stack[k]): closes the open upvalues at or above slot k *)
 Definition closeUpvalues_spec :=
  DECLARE _closeUpvalues
- WITH gv : globals, l : val
- PRE [ tptr tValue ] PROP () PARAMS (l) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      k : Z
+ PRE [ tptr tValue ] PROP (0 <= k <= 16384) PARAMS (stack_slot gv k) GLOBALS (gv)
+   SEP (vmw gv U L js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U L js t stk).
 
+(* defineMethod(name): the closure on top, the class below it *)
 Definition defineMethod_spec :=
  DECLARE _defineMethod
- WITH gv : globals, nm : val
- PRE [ tptr tString ] PROP () PARAMS (nm) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), nm : val
+ PRE [ tptr tString ]
+   PROP (In (nm, 6) U; 2 <= t; Forall (fun j => j <= t - 1) js;
+         obj_val U 2 (Znth (t - 1) stk); obj_val U 1 (Znth (t - 2) stk))
+   PARAMS (nm) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tvoid ] PROP () RETURN () SEP (vmw gv U [] js (t - 1) stk).
 
 Definition isFalsey_spec :=
  DECLARE _isFalsey
@@ -956,37 +1462,54 @@ Definition isFalsey_spec :=
  POST [ tbool ] EX b : bool,
    PROP () RETURN (Val.of_bool b) SEP (data_at sh tValue v vp).
 
-Definition concatenate_spec := void0_spec _concatenate.
+(* concatenate: the two strings on top replaced by their concatenation, or
+   "String too long." (fix 15) *)
+Definition concatenate_spec :=
+ DECLARE _concatenate
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ ]
+   PROP (2 <= t; Forall (fun j => j <= t - 2) js;
+         obj_val U 6 (Znth (t - 1) stk); obj_val U 6 (Znth (t - 2) stk))
+   PARAMS () GLOBALS (gv)
+   SEP (vmw gv U [] js t stk)
+ POST [ tbool ] EX b : bool, EX U' : universe, EX stk' : list (reptype tValue),
+   PROP (grows U U') RETURN (Val.of_bool b)
+   SEP (if b then vmw gv U' [] js (t - 1) stk' else vmw gv U' [] [] 0 stk').
 
-(* the frame's ip points into its function's code (cap > 0) *)
+(* ---- the operand readers (fix 3; fix 14: ip an index) ---- *)
+
 Definition code_cells (bs : list Z) (cap : Z) : list val :=
   map (fun b => Vint (Int.repr b)) bs ++ Zrepeat Vundef (cap - Zlength bs).
+
+(* the code array (none if cap = 0) *)
+Definition code_at (sh : share) (cap : Z) (bs : list Z) (code : val) : mpred :=
+  if zeq cap 0 then emp else data_at sh (tarray tuchar cap) (code_cells bs cap) code.
+
+(* the frame's closure, its function's chunk count and code *)
+Definition frame_code (f cl fn : val) (pos : Z) (bs : list Z) (cap : Z) (code : val)
+    (sh : share) : mpred :=
+  field_at Ews tFrame (DOT _closure) cl f *
+  field_at Ews tFrame (DOT _ip) (vint pos) f *
+  field_at Ews tClosure (DOT _function) fn cl *
+  field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn *
+  field_at Ews tFunction (DOT _chunk DOT _code) code fn *
+  code_at sh cap bs code.
+
+Definition code_ok (pos : Z) (bs : list Z) (cap : Z) : Prop :=
+  0 <= pos <= Int.max_signed /\ Zlength bs <= cap <= Int.max_signed /\
+  Forall (fun x => 0 <= x <= Byte.max_unsigned) bs.
 
 Definition readByte_spec :=
  DECLARE _readByte
  WITH f : val, b : val, cl : val, fn : val, code : val, pos : Z, cap : Z,
       bs : list Z, sh : share, shb : share
  PRE [ tptr tFrame, tptr tuchar ]
-   PROP (readable_share sh; writable_share shb; isptr code; 0 <= pos <= Zlength bs;
-         Zlength bs <= cap <= Int.max_signed;
-         Forall (fun x => 0 <= x <= Byte.max_unsigned) bs)
+   PROP (readable_share sh; writable_share shb; code_ok pos bs cap)
    PARAMS (f; b)
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
-        data_at_ shb tuchar b)
+   SEP (frame_code f cl fn pos bs cap code sh; data_at_ shb tuchar b)
  POST [ tbool ]
    PROP () RETURN (Val.of_bool (pos <? Zlength bs))
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip)
-          (offset_val (if pos <? Zlength bs then pos + 1 else pos) code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn (if pos <? Zlength bs then pos + 1 else pos) bs cap code sh;
         if pos <? Zlength bs then data_at shb tuchar (vint (Znth pos bs)) b
         else data_at_ shb tuchar b).
 
@@ -995,25 +1518,13 @@ Definition readShort_spec :=
  WITH f : val, b : val, cl : val, fn : val, code : val, pos : Z, cap : Z,
       bs : list Z, sh : share, shb : share
  PRE [ tptr tFrame, tptr tushort ]
-   PROP (readable_share sh; writable_share shb; isptr code; 0 <= pos <= Zlength bs;
-         Zlength bs <= cap <= Int.max_signed;
-         Forall (fun x => 0 <= x <= Byte.max_unsigned) bs)
+   PROP (readable_share sh; writable_share shb; code_ok pos bs cap)
    PARAMS (f; b)
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
-        data_at_ shb tushort b)
+   SEP (frame_code f cl fn pos bs cap code sh; data_at_ shb tushort b)
  POST [ tbool ]
    PROP () RETURN (Val.of_bool (pos + 1 <? Zlength bs))
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val (Z.min (pos + 2) (Zlength bs)) code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn (if pos <? Zlength bs then (if pos + 1 <? Zlength bs then pos + 2
+                                                       else pos + 1) else pos) bs cap code sh;
         if pos + 1 <? Zlength bs
         then data_at shb tushort
                (Vint (Int.zero_ext 16 (Int.or (Int.shl (Int.repr (Znth pos bs)) (Int.repr 8))
@@ -1025,29 +1536,16 @@ Definition readConstant_spec :=
  WITH f : val, b : val, cl : val, fn : val, code : val, pos : Z, cap : Z,
       bs : list Z, sh : share, shb : share, nv : Z, varr : val
  PRE [ tptr tFrame, tptr (tptr tValue) ]
-   PROP (readable_share sh; writable_share shb; isptr code; 0 <= pos <= Zlength bs;
-         Zlength bs <= cap <= Int.max_signed;
-         Forall (fun x => 0 <= x <= Byte.max_unsigned) bs;
+   PROP (readable_share sh; writable_share shb; code_ok pos bs cap;
          0 <= nv <= Int.max_signed; 0 < nv -> isptr varr)
    PARAMS (f; b)
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn pos bs cap code sh;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _count) (vint nv) fn;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _values) varr fn;
         data_at_ shb (tptr tValue) b)
  POST [ tbool ]
    PROP () RETURN (Val.of_bool (andb (pos <? Zlength bs) (Znth pos bs <? nv)))
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip)
-          (offset_val (if pos <? Zlength bs then pos + 1 else pos) code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn (if pos <? Zlength bs then pos + 1 else pos) bs cap code sh;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _count) (vint nv) fn;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _values) varr fn;
         if andb (pos <? Zlength bs) (Znth pos bs <? nv)
@@ -1062,19 +1560,12 @@ Definition readString_spec :=
       bs : list Z, sh : share, shb : share, nv : Z, varr : val,
       shv : share, sho : share, t : Z, bv : val, fv : val, ov : val, k : Z, nx : val
  PRE [ tptr tFrame, tptr (tptr tString) ]
-   PROP (readable_share sh; writable_share shb; isptr code; 0 <= pos <= Zlength bs;
-         Zlength bs <= cap <= Int.max_signed;
-         Forall (fun x => 0 <= x <= Byte.max_unsigned) bs;
+   PROP (readable_share sh; writable_share shb; code_ok pos bs cap;
          0 <= nv <= Int.max_signed; 0 < nv -> isptr varr;
          readable_share shv; readable_share sho; 0 <= t <= 3; is_pointer_or_null ov;
          Int.min_signed <= k <= Int.max_signed)
    PARAMS (f; b)
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn pos bs cap code sh;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _count) (vint nv) fn;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _values) varr fn;
         if andb (pos <? Zlength bs) (Znth pos bs <? nv)
@@ -1087,13 +1578,7 @@ Definition readString_spec :=
    PROP ()
    RETURN (Val.of_bool (andb (andb (pos <? Zlength bs) (Znth pos bs <? nv))
                              (andb (zeq t 3) (zeq k 6))))
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip)
-          (offset_val (if pos <? Zlength bs then pos + 1 else pos) code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn (if pos <? Zlength bs then pos + 1 else pos) bs cap code sh;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _count) (vint nv) fn;
         field_at Ews tFunction (DOT _chunk DOT _constants DOT _values) varr fn;
         if andb (pos <? Zlength bs) (Znth pos bs <? nv)
@@ -1110,47 +1595,25 @@ Definition readString_spec :=
 Definition readUpvalue_spec :=
  DECLARE _readUpvalue
  WITH f : val, b : val, cl : val, fn : val, code : val, pos : Z, cap : Z,
-      bs : list Z, sh : share, shb : share, n : Z, ups : val, us : list val,
-      shu : share, sho : share, hv : reptype tObj
+      bs : list Z, sh : share, shb : share, n : Z, ups : val, us : list val
  PRE [ tptr tFrame, tptr (tptr tUpvalue) ]
-   PROP (readable_share sh; writable_share shb; isptr code; 0 <= pos <= Zlength bs;
-         Zlength bs <= cap <= Int.max_signed;
-         Forall (fun x => 0 <= x <= Byte.max_unsigned) bs;
+   PROP (readable_share sh; writable_share shb; code_ok pos bs cap;
          0 <= n <= Int.max_signed; Zlength us = n; Forall is_pointer_or_null us;
-         readable_share shu; readable_share sho; isptr cl; is_pointer_or_null ups)
+         isptr cl; is_pointer_or_null ups)
    PARAMS (f; b)
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn pos bs cap code sh;
         field_at Ews tClosure (DOT _upvalueCount) (vint n) cl;
         field_at Ews tClosure (DOT _upvalues) ups cl;
-        if zeq n 0 then emp else data_at shu (tarray (tptr tUpvalue) n) us ups;
-        if andb (pos <? Zlength bs) (Znth pos bs <? n)
-        then (if Val.eq (Znth (Znth pos bs) us) nullval then emp
-              else data_at sho tObj hv (Znth (Znth pos bs) us))
-        else emp;
+        if zeq n 0 then emp else data_at sh (tarray (tptr tUpvalue) n) us ups;
         data_at_ shb (tptr tUpvalue) b)
  POST [ tbool ]
    PROP ()
    RETURN (Val.of_bool (andb (andb (pos <? Zlength bs) (Znth pos bs <? n))
              (if Val.eq (Znth (Znth pos bs) us) nullval then false else true)))
-   SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip)
-          (offset_val (if pos <? Zlength bs then pos + 1 else pos) code) f;
-        field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint (Zlength bs)) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn;
-        data_at sh (tarray tuchar cap) (code_cells bs cap) code;
+   SEP (frame_code f cl fn (if pos <? Zlength bs then pos + 1 else pos) bs cap code sh;
         field_at Ews tClosure (DOT _upvalueCount) (vint n) cl;
         field_at Ews tClosure (DOT _upvalues) ups cl;
-        if zeq n 0 then emp else data_at shu (tarray (tptr tUpvalue) n) us ups;
-        if andb (pos <? Zlength bs) (Znth pos bs <? n)
-        then (if Val.eq (Znth (Znth pos bs) us) nullval then emp
-              else data_at sho tObj hv (Znth (Znth pos bs) us))
-        else emp;
+        if zeq n 0 then emp else data_at sh (tarray (tptr tUpvalue) n) us ups;
         if andb (andb (pos <? Zlength bs) (Znth pos bs <? n))
              (if Val.eq (Znth (Znth pos bs) us) nullval then false else true)
         then data_at shb (tptr tUpvalue) (Znth (Znth pos bs) us) b
@@ -1160,36 +1623,38 @@ Definition jump_spec :=
  DECLARE _jump
  WITH f : val, cl : val, fn : val, code : val, pos : Z, len : Z, off : Z, fw : bool
  PRE [ tptr tFrame, tushort, tbool ]
-   PROP (isptr code; 0 <= pos <= len; len <= Int.max_signed; 0 <= off <= 65535)
+   PROP (0 <= pos <= Int.max_signed; 0 <= len <= Int.max_signed; 0 <= off <= 65535)
    PARAMS (f; vint off; Val.of_bool fw)
    SEP (field_at Ews tFrame (DOT _closure) cl f;
-        field_at Ews tFrame (DOT _ip) (offset_val pos code) f;
+        field_at Ews tFrame (DOT _ip) (vint pos) f;
         field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint len) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn)
+        field_at Ews tFunction (DOT _chunk DOT _count) (vint len) fn)
  POST [ tbool ]
    PROP ()
    RETURN (Val.of_bool (if fw then off <=? len - pos else off <=? pos))
    SEP (field_at Ews tFrame (DOT _closure) cl f;
         field_at Ews tFrame (DOT _ip)
-          (offset_val (if fw then (if off <=? len - pos then pos + off else pos)
-                       else (if off <=? pos then pos - off else pos)) code) f;
+          (vint (if fw then (if off <=? len - pos then pos + off else pos)
+                 else (if off <=? pos then pos - off else pos))) f;
         field_at Ews tClosure (DOT _function) fn cl;
-        field_at Ews tFunction (DOT _chunk DOT _count) (vint len) fn;
-        field_at Ews tFunction (DOT _chunk DOT _code) code fn).
+        field_at Ews tFunction (DOT _chunk DOT _count) (vint len) fn).
 
+(* run: from at least one frame to none (returned, or a runtime error) *)
 Definition run_spec :=
  DECLARE _run
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue)
+ PRE [ ] PROP (js <> []) PARAMS () GLOBALS (gv) SEP (vmw gv U [] js t stk)
+ POST [ tint ] EX r : Z, EX U' : universe, EX t' : Z, EX stk' : list (reptype tValue),
+   PROP (grows U U') RETURN (vint r) SEP (vmw gv U' [] [] t' stk').
 
 Definition interpret_spec :=
  DECLARE _interpret
- WITH gv : globals, sh : share, s : list byte, n : Z, src : val
- PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (src) GLOBALS (gv)
-   SEP (world gv; cstringn sh s n src)
- POST [ tint ] EX r : val, PROP () RETURN (r) SEP (world gv; cstringn sh s n src).
+ WITH gv : globals, U : universe, sh : share, s : list byte, n : Z, src : val
+ PRE [ tptr tschar ]
+   PROP (readable_share sh; Zlength s < Int.max_signed) PARAMS (src) GLOBALS (gv)
+   SEP (world gv U; cstringn sh s n src)
+ POST [ tint ] EX r : Z,
+   PROP () RETURN (vint r) SEP (world_post gv U; cstringn sh s n src).
 
 (* the value's tag, and when it is an object the object's header *)
 Definition isObjType_spec :=
@@ -1212,233 +1677,39 @@ Definition isObjType_spec :=
 
 Definition repl_spec :=
  DECLARE _repl
- WITH gv : globals
- PRE [ ] PROP () PARAMS () GLOBALS (gv)
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdin_FILE) (gv _stdin);
-        cstring Ers (bytes_of [62;32]) (gv ___stringlit_101);
-        cstring Ers (bytes_of [10]) (gv ___stringlit_7))
- POST [ tvoid ] PROP () RETURN ()
-   SEP (world gv;
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdout_FILE) (gv _stdout);
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stdin_FILE) (gv _stdin);
-        cstring Ers (bytes_of [62;32]) (gv ___stringlit_101);
-        cstring Ers (bytes_of [10]) (gv ___stringlit_7)).
+ WITH gv : globals, U : universe
+ PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (world gv U)
+ POST [ tvoid ] PROP () RETURN () SEP (world_post gv U).
 
+(* fileError(message, path): exit(74) *)
 Definition fileError_spec :=
  DECLARE _fileError
- WITH gv : globals, m : val, p : val, sh1 : share, s1 : list byte,
-      sh2 : share, s2 : list byte
+ WITH gv : globals, U : universe, m : val, ms : list byte, p : val, sh : share, s : list byte
  PRE [ tptr tschar, tptr tschar ]
-   PROP (readable_share sh1; readable_share sh2) PARAMS (m; p) GLOBALS (gv)
-   SEP (cstring sh1 s1 m; cstring sh2 s2 p;
-        cstring Ers (bytes_of [34;46;10]) (gv ___stringlit_102);
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        world gv)
- POST [ tvoid ] PROP () RETURN ()
-   SEP (cstring sh1 s1 m; cstring sh2 s2 p;
-        cstring Ers (bytes_of [34;46;10]) (gv ___stringlit_102);
-        data_at Ers (tptr (Tstruct __IO_FILE noattr)) (gv ___stderr_FILE) (gv _stderr);
-        world gv).
+   PROP (is_lit gv m ms; readable_share sh) PARAMS (m; p) GLOBALS (gv)
+   SEP (world gv U; cstring sh s p)
+ POST [ tvoid ] PROP (False) RETURN () SEP ().
 
+(* readFile: a buffer of cap bytes (fix 15: at most MAXCAP) holding the
+   file's contents and a terminator *)
 Definition readFile_spec :=
  DECLARE _readFile
- WITH gv : globals, p : val
- PRE [ tptr tschar ] PROP () PARAMS (p) GLOBALS (gv) SEP (world gv)
- POST [ tptr tschar ] EX r : val, PROP () RETURN (r) SEP (world gv).
+ WITH gv : globals, U : universe, p : val, sh : share, s : list byte
+ PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (p) GLOBALS (gv)
+   SEP (world gv U; cstring sh s p)
+ POST [ tptr tschar ] EX r : val, EX bs : list byte, EX cap : Z,
+   PROP (Zlength bs < cap <= MAXCAP) RETURN (r)
+   SEP (world gv U; cstring sh s p;
+        malloc_token Ews (tarray tschar cap) r; cstringn Ews bs cap r).
 
 Definition runFile_spec :=
  DECLARE _runFile
- WITH gv : globals, p : val
- PRE [ tptr tschar ] PROP () PARAMS (p) GLOBALS (gv) SEP (world gv)
- POST [ tvoid ] PROP () RETURN () SEP (world gv).
+ WITH gv : globals, U : universe, p : val, sh : share, s : list byte
+ PRE [ tptr tschar ] PROP (readable_share sh) PARAMS (p) GLOBALS (gv)
+   SEP (world gv U; cstring sh s p)
+ POST [ tvoid ] PROP () RETURN () SEP (world_post gv U; cstring sh s p).
 
 (* ===================== Gprog ===================== *)
-
-
-(* a table key is NULL or a string of the object list *)
-Definition key_ok (objs : list (val * Z)) (en : reptype tEntry) : Prop :=
-  fst en = nullval \/ In (fst en, 6) objs.
-
-(* the fields of a freshly allocated object of type k, uninitialised *)
-Definition obj_fields_ (k : Z) (p : val) : mpred :=
-  match k with
-  | 0 => field_at_ Ews tBound (DOT _receiver) p * field_at_ Ews tBound (DOT _method) p
-  | 1 => field_at_ Ews tClass (DOT _name) p * field_at_ Ews tClass (DOT _methods) p
-  | 2 => field_at_ Ews tClosure (DOT _function) p * field_at_ Ews tClosure (DOT _upvalueCount) p *
-         field_at_ Ews tClosure (DOT _upvalues) p * spacer Ews 36 40 p
-  | 3 => field_at_ Ews tFunction (DOT _arity) p * field_at_ Ews tFunction (DOT _upvalueCount) p *
-         field_at_ Ews tFunction (DOT _name) p * field_at_ Ews tFunction (DOT _chunk) p
-  | 4 => field_at_ Ews tInstance (DOT _klass) p * field_at_ Ews tInstance (DOT _fields) p
-  | 5 => field_at_ Ews tNative (DOT _function) p
-  | 6 => field_at_ Ews tString (DOT _length) p * field_at_ Ews tString (DOT _chars) p *
-         field_at_ Ews tString (DOT _hash) p * spacer Ews 20 24 p * spacer Ews 36 40 p
-  | _ => field_at_ Ews tUpvalue (DOT _location) p * field_at_ Ews tUpvalue (DOT _closed) p *
-         field_at_ Ews tUpvalue (DOT _next) p
-  end.
-
-(* ===================== memory.c / object.c ===================== *)
-
-Definition allocateObject_spec :=
- DECLARE _allocateObject
- WITH gv : globals, k : Z, ob : val
- PRE [ tulong, tint ]
-   PROP (0 <= k <= 7; is_pointer_or_null ob)
-   PARAMS (Vlong (Int64.repr (sizeof (obj_type k))); vint k) GLOBALS (gv)
-   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) ob (gv _vm))
- POST [ tptr tObj ] EX r : val,
-   PROP (isptr r) RETURN (r)
-   SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) r (gv _vm);
-        malloc_token Ews (tarray (obj_type k) 1) r; data_at Ews tObj (vint k, ob) r;
-        obj_fields_ k r).
-
-Definition new_pre (gv : globals) (ob : val) (objs : list (val * Z)) : mpred :=
-  mem_mgr gv * field_at Ews tVM (DOT _objects) ob (gv _vm) * objlist objs ob.
-Definition new_post (gv : globals) (q : val) (k : Z) (objs : list (val * Z)) : mpred :=
-  mem_mgr gv * field_at Ews tVM (DOT _objects) q (gv _vm) * objlist ((q, k) :: objs) q.
-
-Definition newFunction_spec :=
- DECLARE _newFunction
- WITH gv : globals, ob : val, objs : list (val * Z)
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (new_pre gv ob objs)
- POST [ tptr tFunction ] EX q : val, PROP (isptr q) RETURN (q) SEP (new_post gv q 3 objs).
-
-Definition newNative_spec :=
- DECLARE _newNative
- WITH gv : globals, ob : val, objs : list (val * Z), f : val
- PRE [ tptr NativeFnT ] PROP () PARAMS (f) GLOBALS (gv) SEP (new_pre gv ob objs)
- POST [ tptr tNative ] EX q : val, PROP (isptr q) RETURN (q) SEP (new_post gv q 5 objs).
-
-Definition newClass_spec :=
- DECLARE _newClass
- WITH gv : globals, ob : val, objs : list (val * Z), n : val
- PRE [ tptr tString ] PROP () PARAMS (n) GLOBALS (gv) SEP (new_pre gv ob objs)
- POST [ tptr tClass ] EX q : val, PROP (isptr q) RETURN (q) SEP (new_post gv q 1 objs).
-
-Definition newInstance_spec :=
- DECLARE _newInstance
- WITH gv : globals, ob : val, objs : list (val * Z), kl : val
- PRE [ tptr tClass ] PROP () PARAMS (kl) GLOBALS (gv) SEP (new_pre gv ob objs)
- POST [ tptr tInstance ] EX q : val, PROP (isptr q) RETURN (q) SEP (new_post gv q 4 objs).
-
-Definition newUpvalue_spec :=
- DECLARE _newUpvalue
- WITH gv : globals, ob : val, objs : list (val * Z), s : val
- PRE [ tptr tValue ] PROP () PARAMS (s) GLOBALS (gv) SEP (new_pre gv ob objs)
- POST [ tptr tUpvalue ] EX q : val, PROP (isptr q) RETURN (q) SEP (new_post gv q 7 objs).
-
-Definition newBoundMethod_spec :=
- DECLARE _newBoundMethod
- WITH gv : globals, ob : val, objs : list (val * Z), r : val, m : val,
-      sh : share, v : reptype tValue
- PRE [ tptr tValue, tptr tClosure ]
-   PROP (readable_share sh; value_ok v) PARAMS (r; m) GLOBALS (gv)
-   SEP (new_pre gv ob objs; data_at sh tValue v r)
- POST [ tptr tBound ] EX q : val, PROP (isptr q) RETURN (q)
-   SEP (new_post gv q 0 objs; data_at sh tValue v r).
-
-Definition newClosure_spec :=
- DECLARE _newClosure
- WITH gv : globals, ob : val, objs : list (val * Z), f : val, sh : share, n : Z
- PRE [ tptr tFunction ]
-   PROP (readable_share sh; 0 <= n <= 256) PARAMS (f) GLOBALS (gv)
-   SEP (new_pre gv ob objs; field_at sh tFunction (DOT _upvalueCount) (vint n) f)
- POST [ tptr tClosure ] EX q : val, PROP (isptr q) RETURN (q)
-   SEP (new_post gv q 2 objs; field_at sh tFunction (DOT _upvalueCount) (vint n) f).
-
-(* ===================== table.c ===================== *)
-
-Definition findEntry_spec :=
- DECLARE _findEntry
- WITH sh : share, e : val, cap : Z, es : list (reptype tEntry), key : val,
-      objs : list (val * Z), ob : val
- PRE [ tptr tEntry, tint, tptr tString ]
-   PROP (readable_share sh; 0 < cap <= Int.max_signed; Zlength es = cap;
-         Forall entry_ok es; Forall (key_ok objs) es; In (key, 6) objs)
-   PARAMS (e; vint cap; key)
-   SEP (data_at sh (tarray tEntry cap) es e; objlist objs ob)
- POST [ tptr tEntry ] EX i : Z,
-   PROP (0 <= i < cap; fst (Znth i es) = nullval \/ fst (Znth i es) = key)
-   RETURN (field_address (tarray tEntry cap) (SUB i) e)
-   SEP (data_at sh (tarray tEntry cap) es e; objlist objs ob).
-
-Definition tableGet_spec :=
- DECLARE _tableGet
- WITH sht : share, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
-      key : val, objs : list (val * Z), ob : val, vp : val
- PRE [ tptr tTable, tptr tString, tptr tValue ]
-   PROP (readable_share sht; 0 <= cnt <= Int.max_signed; cap = 0 -> cnt = 0;
-         Forall (key_ok objs) es; In (key, 6) objs)
-   PARAMS (t; key; vp)
-   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
-        objlist objs ob; data_at_ Ews tValue vp)
- POST [ tbool ] EX b : bool, EX v : reptype tValue,
-   PROP (b = true -> value_ok v) RETURN (Val.of_bool b)
-   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
-        objlist objs ob; if b then data_at Ews tValue v vp else data_at_ Ews tValue vp).
-
-Definition tableDelete_spec :=
- DECLARE _tableDelete
- WITH t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
-      key : val, objs : list (val * Z), ob : val
- PRE [ tptr tTable, tptr tString ]
-   PROP (0 <= cnt <= Int.max_signed; cap = 0 -> cnt = 0;
-         Forall (key_ok objs) es; In (key, 6) objs)
-   PARAMS (t; key)
-   SEP (data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e; objlist objs ob)
- POST [ tbool ] EX b : bool, EX es' : list (reptype tEntry),
-   PROP (Forall (key_ok objs) es') RETURN (Val.of_bool b)
-   SEP (data_at Ews tTable (table_val cnt cap e) t; table_heap cap es' e; objlist objs ob).
-
-Definition adjustCapacity_spec :=
- DECLARE _adjustCapacity
- WITH gv : globals, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
-      objs : list (val * Z), ob : val, c : Z
- PRE [ tptr tTable, tint ]
-   PROP (0 < c <= 16777216; 0 <= cnt <= Int.max_signed; Forall (key_ok objs) es)
-   PARAMS (t; vint c) GLOBALS (gv)
-   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
-        objlist objs ob)
- POST [ tvoid ] EX cnt' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (0 <= cnt' <= cap; Forall (key_ok objs) es') RETURN ()
-   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' c e') t; table_heap c es' e';
-        objlist objs ob).
-
-Definition tableSet_spec :=
- DECLARE _tableSet
- WITH gv : globals, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
-      key : val, objs : list (val * Z), ob : val, shv : share, vp : val, v : reptype tValue
- PRE [ tptr tTable, tptr tString, tptr tValue ]
-   PROP (readable_share shv; value_ok v; 0 <= cnt < 16777216; cap <= 8388608;
-         cap = 0 -> cnt = 0; Forall (key_ok objs) es; In (key, 6) objs)
-   PARAMS (t; key; vp) GLOBALS (gv)
-   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
-        objlist objs ob; data_at shv tValue v vp)
- POST [ tbool ] EX b : bool, EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (0 <= cnt' <= Z.max (cnt + 1) (cap + 1); 0 < cap' <= Z.max 8 (2 * cap);
-         Forall (key_ok objs) es')
-   RETURN (Val.of_bool b)
-   SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' cap' e') t; table_heap cap' es' e';
-        objlist objs ob; data_at shv tValue v vp).
-
-(* looks up an interned string with the given bytes and hash; the table's keys are strings
-   of the object list *)
-Definition tableFindString_spec :=
- DECLARE _tableFindString
- WITH gv : globals, t : val, sht : share, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
-      objs : list (val * Z), ob : val, c : val, shc : share, b : list byte, h : int
- PRE [ tptr tTable, tptr tschar, tint, tuint ]
-   PROP (readable_share sht; readable_share shc; Zlength b <= Int.max_signed;
-         cap = 0 -> cnt = 0; Forall (key_ok objs) es)
-   PARAMS (t; c; vint (Zlength b); Vint h) GLOBALS (gv)
-   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e; objlist objs ob;
-        data_at shc (tarray tschar (Zlength b)) (map Vbyte b) c)
- POST [ tptr tString ] EX r : val,
-   PROP (r = nullval \/ In (r, 6) objs)
-   RETURN (r)
-   SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e; objlist objs ob;
-        data_at shc (tarray tschar (Zlength b)) (map Vbyte b) c).
 
 Definition Gprog : funspecs := ltac:(with_library prog [
   realloc_spec; fopen_spec; fclose_spec; fputs_spec; fread_spec;
@@ -1458,7 +1729,7 @@ Definition Gprog : funspecs := ltac:(with_library prog [
   function_spec; method_spec; classDeclaration_spec; funDeclaration_spec;
   varDeclaration_spec; expressionStatement_spec; forStatement_spec; ifStatement_spec;
   printStatement_spec; returnStatement_spec; whileStatement_spec; synchronize_spec;
-  declaration_spec; statement_spec; compile_spec; reallocate_spec; freeObject_spec;
+  declaration_spec; statement_spec; compile_spec; reallocate_spec; growCapacity_spec; freeObject_spec;
   freeObjects_spec; allocateObject_spec; newBoundMethod_spec; newClass_spec;
   newClosure_spec; newFunction_spec; newInstance_spec; newNative_spec;
   allocateString_spec; hashString_spec; takeString_spec; copyString_spec;

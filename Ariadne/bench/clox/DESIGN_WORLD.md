@@ -108,3 +108,85 @@ from `world gv * cstringn sh s n src` and takes it apart at the end.
 * Split groups: (1) objects, tables and strings; (2) the compiler;
   (3) the VM's helpers (calls, upvalues, `concatenate`, ...); (4) `run`,
   `interpret`, `runFile`, `clox_main`.  $50 cap each.
+
+## As built (2026-12-10, `proofs/clox_preds.v`, `proofs/clox_specs.v`)
+
+What the proposal above became, and where it changed.
+
+**The universe.**  U is `vm.objects` itself, as a list of (pointer,
+kind), newest first; `grows U U'` says U' is U with objects in front.
+`value_in U`, `obj_body gv U k p` and the table facts (`table_in`:
+count <= capacity <= 2^30, keys NULL or strings of U, values
+`value_in U`) are as proposed, and stay true as U grows
+(`objl_lemmas.v`: `obj_body_mono`, `objlist_l_mono`).  An upvalue's
+`location` is its own `closed` or any stack slot: a runtime error drops
+the open list with its upvalues still open.
+
+**Lending.**  `objlist_l gv U L l` holds each node of l whose pointer is
+not in L; a node's `next` is the next pointer of the list, so a lent node
+needs no extra bookkeeping.  `objlist_l_lend` (proved):
+
+```
+objlist_l gv U L l = node gv U q k (next_of q l) * objlist_l gv U (q :: L) l
+```
+
+Strings are never lent (`lent_ok`), so the table functions and
+`errorTrace` can always read a key or a name from the list.
+
+**The open upvalues** are lent to the VM: `open_chain gv U os` owns
+them with their fields explicit (each `location` a stack slot, the slots
+decreasing), which `captureUpvalue` and `closeUpvalues` need (they
+compare locations).
+
+**The VM.**  `vm_state gv U L js t stk`: one frame per element of js
+(frame a's `slots` = `&stack[js[a]]`, the js nondecreasing and at most
+t), `stackTop` = `&stack[t]`, the 16,384 stack values `stk`, all
+`value_in U`.  The stack contents are a parameter because `concatenate`
+and `defineMethod` rely on the types `run` checked before calling them.
+`vmw` adds the literals (`lits`: every string literal of the program),
+the three stream pointers and `mem_mgr`.
+
+**The compiler.**  `cstate gv U sh s base cs ccs L pv cv i`: the source
+s (as `cstring sh s base`), the scanner with start i, the parser, the
+chain cs of (Compiler struct, its function, that function's chunk
+count), the ClassCompiler chain ccs, the rules (`rules_init`, the
+initialised table), and the VM with no frame and the compiler's functions
+(plus L) lent out.  The counts let `emitJump`/`patchJump` and the loops
+state that the code only grows.
+
+* pv and cv say whether parser.previous and parser.current are tokens
+  of this compilation.  Before `compile`'s first `advance` they are left
+  from the last compilation (or zero), and `declaration`, `statement`,
+  `expressionStatement`, `expression` and `parsePrecedence` run with pv
+  false on the first declaration (each advances before it reads
+  previous).
+* Every scope depth and arity is at most i, the scanner's start: each
+  `{` and parameter is a character before it.  So `beginScope` and
+  `arity++` cannot overflow, without a counter in the C.  For this the
+  scanner's specs now return the token they make (`tok_at`), which
+  `identifier`, `scanNumber`, `scanString` and `scanToken` must be
+  re-proved against.
+
+`world gv U` (between compilations) is `cidle gv` (no compiler, no
+class, the rules) with a VM of no frame and no lent object.
+
+**Specs.**  Compiler functions: `cstate ... -> cpost` (U grows, the
+current count grows, i grows), with exact counts for the emitters.  VM
+helpers: `vmw` with the frame and stack facts each needs (e.g. `call`:
+the new frame's slots at or above every frame's; it no longer assumes
+`argCount == arity`).  A `Value*` argument that may be a stack slot is a
+`val_arg` (a caller's cell, or slot k).  `copyValue` allows source =
+destination: `push` copies a stack slot onto `stackTop`, and an upvalue
+left open by a runtime error can point at `stackTop`'s slot.
+
+**Owner decisions found on the way.**
+
+1. `clox_main`'s frozen post returns `globvars2pred` (as at the start),
+   which for the zero-initialised `vm`, `parser` and `scanner` means
+   all-zero memory again.  clox leaves them non-zero, so `body_clox_main`
+   is unprovable as specified.  Proposal: a post that returns those
+   globals' memory (`data_at_`), not their initial values.
+2. `OP_INHERIT` with the same class twice on the stack (only reachable by
+   hand-made bytecode, which fix 3 otherwise checks) makes `tableAddAll`
+   read a freed entry array.  Proposal (fix 16): `CHECK(superclass !=
+   subclass)`.

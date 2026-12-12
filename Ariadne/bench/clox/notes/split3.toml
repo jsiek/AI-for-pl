@@ -1,0 +1,33 @@
+# The three groups of split4.toml that the budget gate refused on
+# 2026-12-10 (the week's projected use passed the 20% cap with four $50
+# reservations); started after the weekly reset, from the same start.
+# The compiler group runs in split-20261210-193614; the two splits are
+# merged by hand afterwards.
+usd = 50.0
+seconds = 72000
+
+[[group]]
+name = "objects"
+file = "grp_objects.v"
+functions = ["copyValue", "writeValueArray", "writeChunk", "addConstant",
+             "allocateString", "takeString", "copyString", "printObject",
+             "printValue", "freeObject", "freeObjects",
+             "newFunction", "newNative", "newClass", "newInstance",
+             "newUpvalue", "newBoundMethod", "newClosure",
+             "findEntry", "tableGet", "tableDelete", "adjustCapacity",
+             "tableSet", "tableAddAll", "tableFindString"]
+
+[[group]]
+name = "vmhelp"
+file = "grp_vmhelp.v"
+functions = ["errorTrace", "runtimeError", "nameError", "arityError",
+             "defineNative", "initVM", "freeVM", "push", "pop", "call",
+             "callValue", "invokeFromClass", "invoke", "bindMethod",
+             "captureUpvalue", "closeUpvalues", "defineMethod", "concatenate",
+             "readShort", "readConstant", "readString", "readUpvalue"]
+
+[[group]]
+name = "run"
+file = "grp_run.v"
+functions = ["run", "interpret", "repl", "fileError", "readFile", "runFile",
+             "clox_main"]

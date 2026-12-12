@@ -19,7 +19,10 @@ line breaks, local definitions) can hide a violation:
     unknown connective; `_main`'s must hold `mem_mgr`.  A spec in which
     no postcondition is found fails (fail closed).
 3.  Every spec must get an OK or FAIL line from Coq; a missing line, or
-    a coqc error, fails (fail closed).
+    a coqc error, fails (fail closed).  The specs are reported in
+    batches of BATCH, one coqc each (each under run.sh's time limit),
+    JOBS at a time: the same checks, split only for time (clox's 158
+    specs take about 2,500 s in one coqc).
 
 A private helper whose postcondition contains `TT` cannot hide a leak:
 its caller would then hold `TT`, which entails no `TT`-free assertion,
@@ -34,6 +37,7 @@ Coq runs in the VST image through ../../../vst/run.sh.  Prints one line
 per spec and exits 1 on any failure.
 """
 import argparse
+import concurrent.futures
 import os
 import re
 import shutil
@@ -51,6 +55,8 @@ SPEC_TYPE = re.compile(r"(?:^|[,(]\s*|\s)(?:funspec|funspecs|"
 # Not unfolded: instances, and identifiers (so that `_main` stays
 # recognisable in `(_main, spec)`).
 SKIP_TYPES = {"compspecs", "varspecs", "ident"}
+BATCH = 16
+JOBS = 4
 
 
 def coqc(root, lib, path):
@@ -82,6 +88,7 @@ def main(argv):
     a = ap.parse_args(argv[1:])
     root = os.path.abspath(a.root)
     work = os.path.join(root, "postlint_tmp.v")
+    works = [work]
     fails = []
     try:
         # the checker is compiled under --root, as <lib>.lint.PostLint
@@ -133,16 +140,26 @@ def main(argv):
                 return 1 if fails else 0
             fails.append("no funspec found (fail closed)")
         refs = "; ".join("reference:(%s.%s)" % (m, n) for n, m in locals_)
-        lines = head + ["Require Import %s.lint.PostLint." % a.lib,
-                        "From Ltac2 Require Import Ltac2."]
-        for n, m in specs:
-            lines.append('Ltac2 Eval report "%s" (unfold_locals [%s] '
-                         'constr:(%s.%s)).' % (n, refs, m, n))
-        open(work, "w").write("\n".join(lines) + "\n")
-        rc, out = coqc(root, a.lib, work)
-        if rc:
-            print(out[-3000:])
-            fails.append("the checker failed in Coq (fail closed)")
+        batches = [specs[i:i + BATCH] for i in range(0, len(specs), BATCH)]
+
+        def one(i):
+            path = os.path.join(root, "postlint_tmp%d.v" % i)
+            works.append(path)
+            lines = head + ["Require Import %s.lint.PostLint." % a.lib,
+                            "From Ltac2 Require Import Ltac2."]
+            for n, m in batches[i]:
+                lines.append('Ltac2 Eval report "%s" (unfold_locals [%s] '
+                             'constr:(%s.%s)).' % (n, refs, m, n))
+            open(path, "w").write("\n".join(lines) + "\n")
+            return coqc(root, a.lib, path)
+        with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
+            results = list(pool.map(one, range(len(batches))))
+        out = ""
+        for rc, o in results:
+            out += o
+            if rc:
+                print(o[-3000:])
+                fails.append("the checker failed in Coq (fail closed)")
         seen = {}
         for line in out.split("\n"):
             m = re.match(r"\s*POSTLINT (OK|FAIL) ([\w']+)(.*)", line)
@@ -160,14 +177,13 @@ def main(argv):
                 else:
                     fails.append("%s%s" % (n, rest))
     finally:
-        for ext in ("", "o", "ok", "os"):
-            p = work[:-2] + ".v" + ext
-            if os.path.exists(p):
-                os.remove(p)
-        for p in (os.path.join(root, ".postlint_tmp.aux"),
-                  os.path.join(root, "postlint_tmp.glob")):
-            if os.path.exists(p):
-                os.remove(p)
+        for w in works:
+            base = os.path.basename(w)[:-2]
+            for p in [w + ext for ext in ("", "o", "ok", "os")] + [
+                    os.path.join(root, "." + base + ".aux"),
+                    os.path.join(root, base + ".glob")]:
+                if os.path.exists(p):
+                    os.remove(p)
     for f in fails:
         print("FAIL:", f)
     return 1 if fails else 0

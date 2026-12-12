@@ -574,7 +574,7 @@ Proof.
     + sep_apply (eq_der _ _ (blk0 (vint 0, nx) r m o Hfc)).
       free_obj constr:(tBound) constr:(lst0 (vint 0, nx) r m) o gv Hfc.
     + no_default.
-  - simpl obj_body. Intros n tv. unfold table_at. Intros cnt cap es e. subst tv.
+  - simpl obj_body. Intros n tv. unfold meth_at. Intros cnt cap es e. subst tv.
     assert_PROP (field_compatible tClass [] o) as Hfc by (entailer!; eapply fc_base; eauto).
     forward.
     forward_if; try discriminate.
@@ -695,12 +695,20 @@ Proof.
   entailer!.
 Qed.
 
+Lemma meth_at_empty : forall U, emp |-- meth_at U (table_val 0 0 nullval).
+Proof.
+  intros. unfold meth_at. Exists 0 0 (@nil (reptype tEntry)) nullval.
+  unfold table_heap, table_in. rewrite if_true by auto.
+  entailer!.
+  all: repeat split; try rep_lia; try constructor.
+Qed.
+
 Lemma class_body : forall gv U n r, In (n, 6) U ->
   field_at Ews tClass (DOT _name) n r *
   field_at Ews tClass (DOT _methods) (table_val 0 0 nullval) r |-- obj_body gv U 1 r.
 Proof.
   intros. unfold obj_body. Exists n (table_val 0 0 nullval).
-  sep_apply (table_at_empty U). entailer!.
+  sep_apply (meth_at_empty U). entailer!.
 Qed.
 
 Lemma inst_body : forall gv U kl r, In (kl, 1) U ->

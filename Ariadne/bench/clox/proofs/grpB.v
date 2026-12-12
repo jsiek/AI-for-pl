@@ -106,11 +106,11 @@ Lemma body_addConstant: semax_body Vprog Gprog f_addConstant addConstant_spec.
 Proof.
   start_function.
   assert_PROP (0 <= t) as Ht0 by (sep_apply (vmw_t_nonneg gv U L [] t stk); entailer!).
-  sep_apply (val_arg_none gv stk sh vp v).
-  forward_call (gv, U, L, @nil Z, t, stk, vp, sh, v, @None Z).
-  all: try (left; reflexivity).
+  sep_apply (push_res_cell gv U sh vp v).
+  forward_call (gv, U, L, @nil Z, t, stk, vp, sh, v, @None Z, @None (val * Z), L).
+  all: try solve [push_side].
   Intros.
-  sep_apply (val_arg_none' gv stk sh vp v).
+  sep_apply (push_res_cell' gv U sh vp v).
   unfold vmw. repeat flatten_sepcon_in_SEP.
   assert (Hok : value_ok v) by (eapply value_in_ok; eauto).
   assert_PROP (field_compatible tChunk (DOT _constants) c) by entailer!.
@@ -300,7 +300,8 @@ Proof.
   assert (Heok : entry_ok (Znth i es))
     by (match goal with H : Forall entry_ok es |- _ => rewrite Forall_forall in H; apply H end;
         apply Znth_In; lia).
-  rewrite Ek in Hk, Hein, Heok. simpl in Hk. destruct Hein as [_ Hvin]. destruct Heok as [Hktc Hvok].
+  assert (Hin_e : In (Znth i es) es) by (apply Znth_In; lia).
+  rewrite Ek in Hk, Hein, Heok, Hin_e. simpl in Hk. destruct Hein as [_ Hvin]. destruct Heok as [Hktc Hvok].
   simpl snd in Hvin, Hvok.
   fixZk Ek. Intros.
   forward.
@@ -330,6 +331,11 @@ Proof.
   sep_apply (unfocus_entry Ews cap i es e (k, (vt, (vb, (vn, vo)))) ltac:(lia) ltac:(auto) Hfc
       ltac:(rewrite <- Ek; apply Znth_indep_d'; lia)).
   forward. Exists true (vt, (vb, (vn, vo))). rewrite table_heap_pos by lia. entailer!.
+  all: destruct Hk as [Ekn | Ekk];
+    [ subst k; exfalso;
+      match goal with H : _ |- _ =>
+        solve [ inv H | simpl in H; inv H | apply H; reflexivity | contradiction ] end
+    | subst k; first [ exact Hin_e | intros _; exact Hin_e ] ].
 Qed.
 
 Definition tomb_v : reptype tValue :=
@@ -420,19 +426,21 @@ Proof.
   forward.
   forward_loop
    (EX i : Z, EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
-    PROP (0 <= i <= capa; table_in U cnt' cap' es')
+    PROP (0 <= i <= capa; table_in U cnt' cap' es';
+          forall x, In x es' -> fst x <> nullval -> In x esb \/ In x esa)
     LOCAL (temp _i (vint i); temp _from a; temp _to b; gvars gv)
     SEP (mem_mgr gv; data_at Ews tTable (vint cnta, (vint capa, ea)) a; table_heap capa esa ea;
          data_at Ews tTable (table_val cnt' cap' e') b; table_heap cap' es' e';
          objlist_l gv U L U))%assert
   continue:
    (EX i : Z, EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
-    PROP (0 <= i < capa; table_in U cnt' cap' es')
+    PROP (0 <= i < capa; table_in U cnt' cap' es';
+          forall x, In x es' -> fst x <> nullval -> In x esb \/ In x esa)
     LOCAL (temp _i (vint i); temp _from a; temp _to b; gvars gv)
     SEP (mem_mgr gv; data_at Ews tTable (vint cnta, (vint capa, ea)) a; table_heap capa esa ea;
          data_at Ews tTable (table_val cnt' cap' e') b; table_heap cap' es' e';
          objlist_l gv U L U))%assert.
-  { Exists 0 cntb capb esb eb. entailer!. }
+  { Exists 0 cntb capb esb eb. entailer!. all: intros; auto. }
   { Intros i cnt' cap' es' e'.
     forward.
     forward_if.
@@ -449,7 +457,8 @@ Proof.
     assert (Heok : entry_ok (Znth i esa))
       by (match goal with H : Forall entry_ok esa |- _ => rewrite Forall_forall in H; apply H end;
           apply Znth_In; lia).
-    rewrite Ek in Hein, Heok. destruct Hein as [Hkn Hvin]. destruct Heok as [Hktc Hvok].
+    assert (Hia : In (Znth i esa) esa) by (apply Znth_In; lia).
+    rewrite Ek in Hein, Heok, Hia. destruct Hein as [Hkn Hvin]. destruct Heok as [Hktc Hvok].
     simpl in Hkn, Hvin, Hvok.
     assert (Hnd : NoDup (map fst U)) by (destruct H2; auto).
     rewrite (focus_elem Ews tEntry capa i esa ea) by (auto; lia).
@@ -460,7 +469,8 @@ Proof.
     forward.
     forward_if
       (EX cnt2 : Z, EX cap2 : Z, EX es2 : list (reptype tEntry), EX e2 : val,
-       PROP (table_in U cnt2 cap2 es2)
+       PROP (table_in U cnt2 cap2 es2;
+             forall x, In x es2 -> fst x <> nullval -> In x esb \/ In x esa)
        LOCAL (temp _i (vint i); temp _from a; temp _to b; gvars gv)
        SEP (mem_mgr gv; data_at Ews tTable (vint cnta, (vint capa, ea)) a;
             malloc_token Ews (tarray tEntry capa) ea; data_at Ews (tarray tEntry capa) esa ea;
@@ -485,7 +495,13 @@ Proof.
       sep_apply (entry_join Ews k (vt, (vb, (vn, vo))) (field_address (tarray tEntry capa) (SUB i) ea)).
       sep_apply (unfocus_entry Ews capa i esa ea (k, (vt, (vb, (vn, vo)))) ltac:(lia) ltac:(auto) Hfc
         ltac:(rewrite <- Ek; apply Znth_indep_d'; lia)).
-      Exists c2 p2 s2 e2. entailer!. }
+      Exists c2 p2 s2 e2. entailer!.
+      all: match goal with
+           | Hs : forall x, In x ?l2 -> fst x <> nullval -> In x ?l1 \/ _ ,
+             Hi : forall x, In x ?l1 -> fst x <> nullval -> _ |- _ =>
+               let x := fresh "x" in let Hx := fresh "Hx" in let Hn := fresh "Hn" in
+               intros x Hx Hn; destruct (Hs x Hx Hn) as [Hy | Hy];
+               [ apply (Hi x Hy Hn) | subst x; right; exact Hia ] end. }
     { forward.
       sep_apply (unfocus_entry Ews capa i esa ea (k, (vt, (vb, (vn, vo)))) ltac:(lia) ltac:(auto) Hfc
         ltac:(rewrite <- Ek; apply Znth_indep_d'; lia)).

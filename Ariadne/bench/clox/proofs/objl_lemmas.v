@@ -51,6 +51,22 @@ Proof.
   entailer!. eapply table_in_mono; eauto.
 Qed.
 
+Lemma meth_ok_mono : forall U U' (e : reptype tEntry), incl U U' -> meth_ok U e -> meth_ok U' e.
+Proof.
+  intros U U' e H M Hk. destruct (M Hk) as [b [n [o [E Ho]]]].
+  exists b, n, o. split; auto.
+Qed.
+
+Lemma meth_at_mono : forall U U' tv, incl U U' -> meth_at U tv |-- meth_at U' tv.
+Proof.
+  intros. unfold meth_at.
+  apply exp_derives; intro cnt. apply exp_derives; intro cap.
+  apply exp_derives; intro es. apply exp_derives; intro e.
+  apply andp_derives; [|apply derives_refl]. apply prop_derives.
+  intros [E [T F]]. split; [exact E|]. split; [eapply table_in_mono; eauto|].
+  eapply Forall_impl; [|exact F]. intros. eapply meth_ok_mono; eauto.
+Qed.
+
 Lemma fun_body_mono : forall U U' p ar uc nm bs ls cap code lines vals vcap varr,
   incl U U' ->
   fun_body U p ar uc nm bs ls cap code lines vals vcap varr |--
@@ -77,6 +93,8 @@ Ltac mono_go H :=
   repeat first
     [ match goal with |- table_at _ _ |-- table_at _ _ =>
         apply table_at_mono; exact H end
+    | match goal with |- meth_at _ _ |-- meth_at _ _ =>
+        apply meth_at_mono; exact H end
     | match goal with |- fun_body _ _ _ _ _ _ _ _ _ _ _ _ _ |-- _ =>
         apply fun_body_mono; exact H end
     | match goal with |- exp _ |-- exp _ => apply exp_derives; intro end

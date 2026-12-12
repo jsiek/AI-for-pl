@@ -29,4 +29,5 @@ grp_objects.v
 grp_compiler.v
 grp_vmhelp.v
 grp_run.v
+grp_vmcall.v
 verif_clox.v

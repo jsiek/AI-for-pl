@@ -146,6 +146,17 @@ Definition table_at (U : universe) (tv : reptype tTable) : mpred :=
   EX cnt : Z, EX cap : Z, EX es : list (reptype tEntry), EX e : val,
     !! (tv = table_val cnt cap e /\ table_in U cnt cap es) && table_heap cap es e.
 
+(* an entry of a class's method table: if it has a key, its value is a
+   closure of U (owner-approved, 2026-12-11) *)
+Definition meth_ok (U : universe) (e : reptype tEntry) : Prop :=
+  fst e <> nullval -> exists b n o, snd e = (vint 3, (b, (n, o))) /\ In (o, 2) U.
+
+(* a class's method table: a table whose entries are methods *)
+Definition meth_at (U : universe) (tv : reptype tTable) : mpred :=
+  EX cnt : Z, EX cap : Z, EX es : list (reptype tEntry), EX e : val,
+    !! (tv = table_val cnt cap e /\ table_in U cnt cap es /\ Forall (meth_ok U) es) &&
+    table_heap cap es e.
+
 (* a slot of vm.stack: &vm.stack[j] *)
 Definition stack_slot (gv : globals) (j : Z) : val :=
   offset_val (sizeof tValue * j) (field_address tVM (DOT _stack) (gv _vm)).
@@ -175,7 +186,7 @@ Definition obj_body (gv : globals) (U : universe) (k : Z) (p : val) : mpred :=
   | 1 => EX n : val, EX tv : reptype tTable,
            !! In (n, 6) U &&
            field_at Ews tClass (DOT _name) n p *
-           field_at Ews tClass (DOT _methods) tv p * table_at U tv
+           field_at Ews tClass (DOT _methods) tv p * meth_at U tv
   | 2 => EX f : val, EX n : Z, EX ups : val, EX us : list val,
            !! (In (f, 3) U /\ 0 <= n <= 256 /\ Zlength us = n /\ Forall (null_or U 7) us) &&
            field_at Ews tClosure (DOT _function) f p *

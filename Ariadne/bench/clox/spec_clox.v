@@ -9,7 +9,10 @@
       and main's (VST's main_pre; leak-free: main ends with mem_mgr and
       the globals only).  The writable globals come back with any
       contents (globvars_any): clox leaves vm, parser and scanner
-      non-zero at exit (owner-approved, 2026-12-10).
+      non-zero at exit (owner-approved, 2026-12-10).  A global with no
+      initializer (the externs __stdin_FILE, __stdout_FILE and
+      __stderr_FILE) comes back as nothing (emp), as the precondition's
+      globvars2pred gives it (owner-approved, 2026-12-11).
    Each `(* @libc f ... *)` line stands for ../../libc/specs/f.v ...
    (ariadne/targets.py expands it). *)
 Require Import VST.floyd.proofauto.
@@ -38,11 +41,15 @@ Fixpoint args_pred (args : list (list byte)) (ptrs : list val) : mpred :=
   | _, _ => emp
   end.
 
-(* Each global's storage: a read-only one as initialised, a writable one
+(* Each global's storage: one with no initializer (an extern) nothing, as
+   globvar2pred gives it; a read-only one as initialised; a writable one
    with any contents. *)
 Definition globvar_any (gv : globals) (idv : ident * globvar type) : mpred :=
-  if gvar_readonly (snd idv) then globvar2pred gv idv
-  else data_at_ Ews (gvar_info (snd idv)) (gv (fst idv)).
+  match gvar_init (snd idv) with
+  | nil => emp
+  | _ => if gvar_readonly (snd idv) then globvar2pred gv idv
+         else data_at_ Ews (gvar_info (snd idv)) (gv (fst idv))
+  end.
 
 Definition globvars_any (gv : globals) (vl : list (ident * globvar type)) : mpred :=
   fold_right sepcon emp (map (globvar_any gv) vl).

@@ -1,6 +1,7 @@
 The four split runs (2026-12-10/11; groups of ../notes/split4.toml, the
 last three re-run as ../notes/split3.toml after the cap raise), merged by
-hand: 130 of 164 bodies proved, 34 Admitted.  Every file compiles; the
+hand: 130 of 164 bodies proved, 34 Admitted;
+then the spec changes below: 134 of 164 proved, 30 Admitted.  Every file compiles; the
 leak lint passes; coqchk lists only the Admitted bodies.
 
 By group (proved / functions): compiler 45/65 ($46.26), objects 21/25
@@ -13,19 +14,30 @@ grp_vmhelp.v: initVM and defineNative call copyString with hs = [].
 grp_run.v: interpret lends the compiled function to newClosure, so it
 now passes that function's header (node3_ucount_hdr, lent_hdrs_one).
 
-Open (34):
+Open (30):
   compiler: identifier, advance, initCompiler, endCompiler, endScope,
     identifierConstant, resolveLocal, addUpvalue, resolveUpvalue,
     addLocal, declareVariable, markInitialized, string, parsePrecedence,
     function, method, classDeclaration, forStatement, statement, compile
   objects: copyString, printObject, adjustCapacity, tableSet
-  vmhelp: errorTrace, callValue, invokeFromClass, invoke, bindMethod,
-    captureUpvalue, concatenate, readUpvalue
+  vmhelp: errorTrace, callValue, captureUpvalue, concatenate
   run: run, clox_main
 
-Owner-approved spec changes (2026-12-11), not yet made: globvar_any is
-emp for a global with no initializer (__stdin_FILE; blocks clox_main);
-a push of a value itself and call_post's failed call leaves no frames
-(block run); method tables hold only closures, readUpvalue owns the
-upvalues it tests, callValue takes any pointer to the callee's value
-(block invokeFromClass, bindMethod, callValue, readUpvalue, invoke).
+Owner-approved spec changes (2026-12-11), made by Claude (no paid run;
+newly proved: readUpvalue, invokeFromClass, bindMethod, invoke, the last
+three in grp_vmcall.v):
+- spec_clox.v: globvar_any is emp for a global with no initializer
+  (__stdin_FILE and the other stdio externs), as globvars2pred gives it.
+- push_spec: the cell pushed may be inside an object the caller has lent
+  (push_res, lq = Some (q, k)), e.g. OP_CONSTANT's constant.
+- call_post gv U js b: if b then the frames grow (js ++ l), else none.
+- Method tables hold only closures (meth_ok / meth_at in clox_preds.v);
+  tableGet, tableSet, adjustCapacity and tableAddAll's posts say where
+  each entry came from.
+- readUpvalue owns the object list and open chain, read only.
+- callValue takes any readable copy of the callee's value (invoke's local).
+
+Blocking callValue (needs a decision): vm_state allows vm.initString to be
+NULL, and calling a class looks up vm.initString in its method table.
+clox_main: no longer blocked by its spec; it needs the ~120 globals
+converted to world and back.

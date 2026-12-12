@@ -138,10 +138,11 @@ Proof.
   assert (Hvo : value_in U' vo).
   { unfold vo, value_in. split; [exists 3; split; auto; lia|].
     simpl. repeat split; auto. intros _. exists 6. left; auto. }
-  sep_apply (val_arg_none gv stk Ews v_value vo).
-  forward_call (gv, U', L, js, t, stk, v_value, Ews, vo, @None Z).
+  sep_apply (push_res_cell gv U' Ews v_value vo).
+  forward_call (gv, U', L, js, t, stk, v_value, Ews, vo, @None Z, @None (val * Z), L).
+  all: try solve [push_side].
   Intros.
-  sep_apply (val_arg_none' gv stk Ews v_value vo).
+  sep_apply (push_res_cell' gv U' Ews v_value vo).
   sep_apply (data_at_data_at_ Ews tValue vo v_value).
   forward_call (v_value, 1, false, Float.zero, nullval).
   set (vn := (vint 1, (Val.of_bool false, (Vfloat Float.zero, nullval)))).

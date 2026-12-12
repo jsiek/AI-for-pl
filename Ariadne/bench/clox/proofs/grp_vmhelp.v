@@ -617,6 +617,10 @@ Proof.
     forward. entailer!.
 Qed.
 
+Lemma push_ovf : forall gv U L L0 js t stk R, push_frame gv U L L0 js t stk R ->
+  vm_state gv U L js t stk * lits gv * stdio gv * mem_mgr gv * R |-- vmw gv U L0 js t stk * TT.
+Proof. intros. unfold push_frame, vmw in *. eapply derives_trans; [|exact H]. cancel. Qed.
+
 Lemma body_push : semax_body Vprog Gprog f_push push_spec.
 Proof.
   start_function.
@@ -639,19 +643,24 @@ Proof.
     apply denote_tc_test_eq_split;
     repeat apply sepcon_valid_pointer1; apply vh_vm_vp; simpl; rep_lia. }
   - fold_vm gv U L js t stk frs gl st ini os.
-    forward_call (gv, U, L, js, t, stk, gv ___stringlit_89, bytes_of [83;116;97;99;107;32;111;118;101;114;102;108;111;119;46]).
-    { unfold vmw. entailer!. all: try (exists ___stringlit_89; split; [simpl; tauto | auto]). }
-    { exists ___stringlit_89; split; [simpl; tauto | auto]. }
+    match goal with HF : push_frame _ _ _ _ _ _ _ ?R |- _ =>
+      sep_apply (push_ovf gv U L L0 js t stk R HF) end.
+    repeat flatten_sepcon_in_SEP.
+    forward_call (gv, U, L0, js, t, stk, gv ___stringlit_89, bytes_of [83;116;97;99;107;32;111;118;101;114;102;108;111;119;46]).
+    all: try solve [entailer!; try (exists ___stringlit_89; split; [simpl; tauto | auto])].
+    all: try solve [exists ___stringlit_89; split; [simpl; tauto | auto]].
+    all: try solve [split; [exists ___stringlit_89; split; [simpl; tauto | auto] | auto]].
     forward_call 70.
     contradiction.
   - assert (t <> 16384) by (intro; subst t; congruence).
     forward. entailer!.
   - Intros.
     vm_unf. repeat flatten_sepcon_in_SEP.
-    assert (Hv := vh_value_in_ok _ _ H).
+    match goal with HH : value_in U v |- _ => pose proof (vh_value_in_ok _ _ HH) as Hv end.
     forward.
-    destruct src as [k|].
-    + unfold val_arg. Intros. subst vp v.
+    destruct src as [k|];
+      match goal with HS : push_src _ _ _ _ _ _ _ |- _ => unfold push_src in HS end.
+    + match goal with HS : vp = _ /\ _ |- _ => destruct HS as [? [? ?]] end. subst vp v.
       destruct (Z.eq_dec k t).
       * subst k. sep_apply (vh_stack_focus gv stk t ltac:(lia) ltac:(assumption)).
         forward_call (Ews, stack_slot gv t, stack_slot gv t, Znth t stk, true).
@@ -659,7 +668,7 @@ Proof.
         sep_apply (vh_stack_unfocus gv stk t (Znth t stk)).
         forward.
         forward.
-        push_fin frs gl st ini os. unfold val_arg. entailer!.
+        push_fin frs gl st ini os. entailer!.
         all: try first [list_solve | (apply Forall_upd_Znth; auto) | (eapply Forall_impl; [|eassumption]; simpl; intros; lia)].
       * sep_apply (vh_stack_focus2 gv stk t k ltac:(lia) ltac:(lia) ltac:(lia) ltac:(assumption)).
         sep_apply (data_at_data_at_ Ews tValue (Znth t stk) (stack_slot gv t)).
@@ -668,17 +677,19 @@ Proof.
         sep_apply (vh_stack_unfocus2 gv stk t k (Znth k stk)).
         forward.
         forward.
-        push_fin frs gl st ini os. unfold val_arg. entailer!.
+        push_fin frs gl st ini os. entailer!.
         all: try first [list_solve | (apply Forall_upd_Znth; auto) | (eapply Forall_impl; [|eassumption]; simpl; intros; lia)].
-    + unfold val_arg.
+    + match goal with HS : push_res _ _ _ _ _ _ _ |-- _ |- _ => sep_apply HS end.
+      repeat flatten_sepcon_in_SEP.
       sep_apply (vh_stack_focus gv stk t ltac:(lia) ltac:(assumption)).
       sep_apply (data_at_data_at_ Ews tValue (Znth t stk) (stack_slot gv t)).
       forward_call (sh, stack_slot gv t, vp, v, false).
       { simpl. cancel. }
       sep_apply (vh_stack_unfocus gv stk t v).
+      sep_apply (modus_ponens_wand (data_at sh tValue v vp) (push_res gv U sh vp v None lq)).
       forward.
       forward.
-      push_fin frs gl st ini os. unfold val_arg. entailer!.
+      push_fin frs gl st ini os. entailer!.
       all: try first [list_solve | (apply Forall_upd_Znth; auto) | (eapply Forall_impl; [|eassumption]; simpl; intros; lia)].
 Qed.
 
@@ -715,13 +726,37 @@ Lemma vh_table_close : forall U cnt cap es e, table_in U cnt cap es ->
   table_heap cap es e |-- table_at U (table_val cnt cap e).
 Proof. intros. unfold table_at. Exists cnt cap es e. entailer!. Qed.
 
+Lemma vh_meth_open : forall U tv, meth_at U tv |--
+  EX cnt : Z, EX cap : Z, EX es : list (reptype tEntry), EX e : val,
+    !! (tv = table_val cnt cap e /\ table_in U cnt cap es /\ Forall (meth_ok U) es) &&
+    table_heap cap es e.
+Proof. intros. unfold meth_at. apply derives_refl. Qed.
+
+Lemma vh_meth_close : forall U cnt cap es e, table_in U cnt cap es -> Forall (meth_ok U) es ->
+  table_heap cap es e |-- meth_at U (table_val cnt cap e).
+Proof. intros. unfold meth_at. Exists cnt cap es e. entailer!. Qed.
+
+(* a table set with a closure keeps a method table *)
+Lemma meth_ok_set : forall U es es' (key : val) (v : reptype tValue),
+  Forall (meth_ok U) es ->
+  (exists b n o, v = (vint 3, (b, (n, o))) /\ In (o, 2) U) ->
+  (forall x, In x es' -> fst x <> nullval -> In x es \/ x = (key, v)) ->
+  Forall (meth_ok U) es'.
+Proof.
+  intros U es es' key v Hes Hv Hr. apply Forall_forall. intros x Hx Hn.
+  destruct (Hr x Hx Hn) as [Hi | ->].
+  - rewrite Forall_forall in Hes. apply (Hes x Hi Hn).
+  - simpl. exact Hv.
+Qed.
+
 Lemma vh_node1_fold : forall gv U k nx cn cnt cap es e, In (cn, 6) U -> table_in U cnt cap es ->
+  Forall (meth_ok U) es ->
   malloc_token Ews (tarray tClass 1) k * data_at Ews tObj (vint 1, nx) k *
   field_at Ews tClass (DOT _name) cn k *
   data_at Ews tTable (table_val cnt cap e) (field_address tClass (DOT _methods) k) *
   table_heap cap es e |-- node gv U k 1 nx.
 Proof.
-  intros. sep_apply (vh_table_close U cnt cap es e H0).
+  intros. sep_apply (vh_meth_close U cnt cap es e H0 H1).
   unfold node. simpl obj_body. simpl obj_type.
   rewrite exp_sepcon2. Exists cn. rewrite exp_sepcon2. Exists (table_val cnt cap e).
   rewrite (field_at_data_at Ews tClass (DOT _methods)). simpl nested_field_type.
@@ -775,7 +810,7 @@ Proof.
   { eapply vh_not_lent with (k := 1); eauto; try lia; auto. }
   rewrite (objlist_l_lend gv U ([] ++ map fst os) U k 1) by (auto; apply HU).
   unfold node at 1. cbn [obj_body obj_type]. Intros cn tv.
-  sep_apply (vh_table_open U tv). Intros cnt cap es e.
+  sep_apply (vh_meth_open U tv). Intros cnt cap es e.
   subst tv.
   assert_PROP (field_compatible tClass (DOT _methods) k) as FCm by entailer!.
   rewrite (field_at_data_at Ews tClass (DOT _methods)). simpl nested_field_type.
@@ -792,6 +827,9 @@ Proof.
   Intros vret. destruct vret as [[[[b cnt'] cap'] es'] e']. simpl fst; simpl snd. Intros.
   sep_apply (vh_stack_unfocus gv stk (t - 1) (Znth (t - 1) stk)).
   rewrite upd_Znth_triv by (auto; lia).
+  assert (Hmo : Forall (meth_ok U) es').
+  { apply (meth_ok_set U es es' nm (Znth (t - 1) stk));
+      [ assumption | exists b1, n1, m; split; assumption | assumption ]. }
   sep_apply (vh_node1_fold gv U k (next_of k U) cn cnt' cap' es' e'); auto.
   sep_apply (derives_refl' _ _ (eq_sym (objlist_l_lend gv U ([] ++ map fst os) U k 1 ltac:(auto) HkL ltac:(apply HU)))).
   forward_call (gv, stack_slot gv t).
@@ -1321,11 +1359,15 @@ Proof.
   sep_apply (vh_vmw_U gv U1 [] [] 0 stk1). Intros.
   assert (Hq1 : isptr q1) by (eapply vh_U_ptr; eauto).
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q1).
+  sep_apply (push_res_cell gv U1 Ews v_value (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
   forward_call (gv, U1, @nil val, @nil Z, 0, stk1, v_value, Ews,
-                (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1))), @None Z).
-  { repeat split; auto with share; try (left; reflexivity);
+                (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1))), @None Z,
+                @None (val * Z), @nil val).
+  { repeat split; try apply push_src_cell; try apply push_frame_same;
+    auto with share; try (left; reflexivity);
     try (exists 3; split; [reflexivity | lia]); try (intros _; eexists; eassumption);
     simpl; auto. }
+  sep_apply (push_res_cell' gv U1 Ews v_value (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
   simpl in H, H0.
   set (v1 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
   cbn [val_arg]. replace (0 + 1) with 1 by lia.
@@ -1333,11 +1375,15 @@ Proof.
   Intros q2. unfold new_post. Intros.
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q2).
   set (v2 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q2)))).
-  forward_call (gv, (q2, 5) :: U1, @nil val, @nil Z, 1, upd_Znth 0 stk1 v1, v_value, Ews, v2, @None Z).
-  { repeat split; auto with share; try (left; reflexivity);
+  sep_apply (push_res_cell gv ((q2, 5) :: U1) Ews v_value v2).
+  forward_call (gv, (q2, 5) :: U1, @nil val, @nil Z, 1, upd_Znth 0 stk1 v1, v_value, Ews, v2, @None Z,
+                @None (val * Z), @nil val).
+  { repeat split; try apply push_src_cell; try apply push_frame_same;
+    auto with share; try (left; reflexivity);
     try (exists 3; split; [reflexivity | lia]); try (intros _; exists 5; left; reflexivity);
     simpl; auto. }
-  cbn [val_arg]. replace (1 + 1) with 2 by lia.
+  sep_apply (push_res_cell' gv ((q2, 5) :: U1) Ews v_value v2).
+  replace (1 + 1) with 2 by lia.
   set (U2 := (q2, 5) :: U1).
   set (stk3 := upd_Znth 1 (upd_Znth 0 stk1 v1) v2).
   assert (E0 : Znth 0 stk3 = v1).

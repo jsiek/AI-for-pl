@@ -1182,7 +1182,7 @@ Definition tableGet_spec :=
    SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
         objlist_l gv U L U; data_at_ Ews tValue vp)
  POST [ tbool ] EX b : bool, EX v : reptype tValue,
-   PROP (b = true -> value_in U v) RETURN (Val.of_bool b)
+   PROP (b = true -> value_in U v; b = true -> In (key, v) es) RETURN (Val.of_bool b)
    SEP (data_at sht tTable (table_val cnt cap e) t; table_heap cap es e;
         objlist_l gv U L U; if b then data_at Ews tValue v vp else data_at_ Ews tValue vp).
 
@@ -1208,7 +1208,8 @@ Definition adjustCapacity_spec :=
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
         objlist_l gv U L U)
  POST [ tvoid ] EX cnt' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (cnt' <= cap; table_in U cnt' c es') RETURN ()
+   PROP (cnt' <= cap; table_in U cnt' c es';
+         forall x, In x es' -> fst x <> nullval -> In x es) RETURN ()
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' c e') t; table_heap c es' e';
         objlist_l gv U L U).
 
@@ -1223,7 +1224,8 @@ Definition tableSet_spec :=
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
         objlist_l gv U L U; data_at shv tValue v vp)
  POST [ tbool ] EX b : bool, EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (cap <= cap'; table_in U cnt' cap' es')
+   PROP (cap <= cap'; table_in U cnt' cap' es';
+         forall x, In x es' -> fst x <> nullval -> In x es \/ x = (key, v))
    RETURN (Val.of_bool b)
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' cap' e') t; table_heap cap' es' e';
         objlist_l gv U L U; data_at shv tValue v vp).
@@ -1241,7 +1243,8 @@ Definition tableAddAll_spec :=
         data_at Ews tTable (table_val cntb capb eb) b; table_heap capb esb eb;
         objlist_l gv U L U)
  POST [ tvoid ] EX cnt' : Z, EX cap' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (table_in U cnt' cap' es') RETURN ()
+   PROP (table_in U cnt' cap' es';
+         forall x, In x es' -> fst x <> nullval -> In x esb \/ In x esa) RETURN ()
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnta capa ea) a; table_heap capa esa ea;
         data_at Ews tTable (table_val cnt' cap' e') b; table_heap cap' es' e';
         objlist_l gv U L U).
@@ -1351,16 +1354,76 @@ Definition freeVM_spec :=
  POST [ tvoid ] EX v : reptype tVM, PROP () RETURN ()
    SEP (data_at Ews tVM v (gv _vm); lits gv; stdio gv; mem_mgr gv).
 
+(* push's source (owner-approved, 2026-12-11): stack slot k (Some k), or
+   a cell that R, which the caller keeps, holds with value v (None): a
+   cell of the caller's own, or one inside an object the caller has lent
+   out of the list (OP_CONSTANT: a constant of the frame's function;
+   OP_GET_UPVALUE: a closed upvalue's closed field). *)
+Definition push_src (gv : globals) (stk : list (reptype tValue)) (sh : share)
+    (vp : val) (v : reptype tValue) (src : option Z) (R : mpred) : Prop :=
+  match src with
+  | None => R |-- data_at sh tValue v vp * (data_at sh tValue v vp -* R)
+  | Some k => vp = stack_slot gv k /\ 0 <= k < 16384 /\ v = Znth k stk
+  end.
+
+(* on overflow, push reports the error: the VM with R holds the VM with
+   the objects L0 lent, for the trace *)
+Definition push_frame (gv : globals) (U : universe) (L L0 : list val) (js : list Z) (t : Z)
+    (stk : list (reptype tValue)) (R : mpred) : Prop :=
+  vmw gv U L js t stk * R |-- vmw gv U L0 js t stk * TT.
+
+Lemma push_src_cell : forall gv stk sh vp v,
+  push_src gv stk sh vp v None (data_at sh tValue v vp).
+Proof.
+  intros. unfold push_src. rewrite <- (sepcon_emp (data_at sh tValue v vp)) at 1.
+  apply sepcon_derives; [apply derives_refl|].
+  rewrite <- wand_sepcon_adjoint. rewrite emp_sepcon. apply derives_refl.
+Qed.
+
+Lemma push_src_slot : forall gv stk sh k R, 0 <= k < 16384 ->
+  push_src gv stk sh (stack_slot gv k) (Znth k stk) (Some k) R.
+Proof. intros. unfold push_src. auto. Qed.
+
+Lemma push_frame_same : forall gv U L js t stk R, push_frame gv U L L js t stk R.
+Proof. intros. unfold push_frame. apply sepcon_derives; [apply derives_refl | apply TT_right]. Qed.
+
+(* the side conditions of a push of a caller's own cell, nothing lent away *)
+Ltac push_side := repeat match goal with |- _ /\ _ => split end;
+  try apply push_src_cell; try apply push_frame_same;
+  try (left; reflexivity); try (right; reflexivity); try assumption.
+
+(* what the caller lends push (a WITH cannot hold an mpred): an object
+   it has lent out of the list (lq = Some (q, k)), else its own cell
+   (src = None) or nothing (a stack slot) *)
+Definition push_res (gv : globals) (U : universe) (sh : share) (vp : val) (v : reptype tValue)
+    (src : option Z) (lq : option (val * Z)) : mpred :=
+  match lq with
+  | Some (q, k) => node gv U q k (next_of q U)
+  | None => match src with None => data_at sh tValue v vp | Some _ => emp end
+  end.
+
+Lemma push_res_cell : forall gv U sh vp v,
+  data_at sh tValue v vp |-- push_res gv U sh vp v None None.
+Proof. intros. apply derives_refl. Qed.
+
+Lemma push_res_cell' : forall gv U sh vp v,
+  push_res gv U sh vp v None None |-- data_at sh tValue v vp.
+Proof. intros. apply derives_refl. Qed.
+
 (* push: stack overflow is a runtime error and exit(70) *)
 Definition push_spec :=
  DECLARE _push
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      vp : val, sh : share, v : reptype tValue, src : option Z
+      vp : val, sh : share, v : reptype tValue, src : option Z, lq : option (val * Z),
+      L0 : list val
  PRE [ tptr tValue ]
-   PROP (readable_share sh; value_in U v; trace_ok js L) PARAMS (vp) GLOBALS (gv)
-   SEP (vmw gv U L js t stk; val_arg gv stk sh vp v src)
+   PROP (readable_share sh; value_in U v; trace_ok js L0;
+         push_src gv stk sh vp v src (push_res gv U sh vp v src lq);
+         push_frame gv U L L0 js t stk (push_res gv U sh vp v src lq))
+   PARAMS (vp) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; push_res gv U sh vp v src lq)
  POST [ tvoid ] PROP (t < 16384) RETURN ()
-   SEP (vmw gv U L js (t + 1) (upd_Znth t stk v); val_arg gv stk sh vp v src).
+   SEP (vmw gv U L js (t + 1) (upd_Znth t stk v); push_res gv U sh vp v src lq).
 
 Definition pop_spec :=
  DECLARE _pop
@@ -1395,20 +1458,28 @@ Definition call_spec :=
    PROP () RETURN (Val.of_bool b)
    SEP (if b then vmw gv U [] (js ++ [t - a - 1]) t stk else vmw gv U [] [] 0 stk).
 
-(* the result of a call instruction: frames pushed, or the stack reset *)
-Definition call_post (gv : globals) (U : universe) : mpred :=
-  EX U' : universe, EX b : bool, EX js' : list Z, EX t' : Z, EX stk' : list (reptype tValue),
-    !! (grows U U' /\ (b = true -> js' <> [])) && vmw gv U' [] js' t' stk'.
+(* the result b of a call instruction from frames js: frames pushed on js
+   (b = true; a native call pushes none), or the stack reset (b = false:
+   no frame left, owner-approved, 2026-12-11) *)
+Definition call_post (gv : globals) (U : universe) (js : list Z) (b : bool) : mpred :=
+  EX U' : universe, EX js' : list Z, EX t' : Z, EX stk' : list (reptype tValue),
+    !! (grows U U' /\ (if b then exists l, js' = js ++ l else js' = [])) &&
+    vmw gv U' [] js' t' stk'.
 
-(* callee = &stack[t - a - 1] (peek(argCount)) *)
+(* the callee: a pointer to a value equal to stack[t - a - 1], the slot
+   itself (peek(argCount)) or a copy (invoke's field value),
+   owner-approved, 2026-12-11 *)
 Definition callValue_spec :=
  DECLARE _callValue
- WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), a : Z
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), a : Z,
+      cp : val, sh : share, src : option Z
  PRE [ tptr tValue, tint ]
-   PROP (0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js)
-   PARAMS (stack_slot gv (t - a - 1); vint a) GLOBALS (gv)
-   SEP (vmw gv U [] js t stk)
- POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
+   PROP (0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js;
+         readable_share sh)
+   PARAMS (cp; vint a) GLOBALS (gv)
+   SEP (vmw gv U [] js t stk; val_arg gv stk sh cp (Znth (t - a - 1) stk) src)
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b)
+   SEP (call_post gv U js b; val_arg gv stk sh cp (Znth (t - a - 1) stk) src).
 
 Definition invokeFromClass_spec :=
  DECLARE _invokeFromClass
@@ -1419,7 +1490,7 @@ Definition invokeFromClass_spec :=
          Forall (fun j => j <= t - a - 1) js)
    PARAMS (k; nm; vint a) GLOBALS (gv)
    SEP (vmw gv U [] js t stk)
- POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U js b).
 
 Definition invoke_spec :=
  DECLARE _invoke
@@ -1429,7 +1500,7 @@ Definition invoke_spec :=
    PROP (In (nm, 6) U; 0 <= a <= 255; 0 <= t - a - 1; Forall (fun j => j <= t - a - 1) js)
    PARAMS (nm; vint a) GLOBALS (gv)
    SEP (vmw gv U [] js t stk)
- POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U).
+ POST [ tbool ] EX b : bool, PROP () RETURN (Val.of_bool b) SEP (call_post gv U js b).
 
 (* bindMethod: replaces the receiver (the top of the stack) by a bound
    method, or reports the name *)
@@ -1610,22 +1681,27 @@ Definition readString_spec :=
         then data_at shb (tptr tString) ov b
         else data_at_ shb (tptr tString) b).
 
-(* readUpvalue: the closure's upvalue array, and the header of the upvalue
-   selected by the byte at ip (if any and non-null). *)
+(* readUpvalue: the closure's upvalue array, and the object list (objects
+   LL lent) and open upvalues os, which hold each non-null upvalue of the
+   array (its test against NULL needs a valid pointer; owner-approved,
+   2026-12-11). *)
 Definition readUpvalue_spec :=
  DECLARE _readUpvalue
  WITH f : val, b : val, cl : val, fn : val, code : val, pos : Z, cap : Z,
-      bs : list Z, sh : share, shb : share, n : Z, ups : val, us : list val
+      bs : list Z, sh : share, shb : share, n : Z, ups : val, us : list val,
+      gv : globals, U : universe, LL : list val, os : list (val * Z), p : val
  PRE [ tptr tFrame, tptr (tptr tUpvalue) ]
    PROP (readable_share sh; writable_share shb; code_ok pos bs cap;
          0 <= n <= Int.max_signed; Zlength us = n; Forall is_pointer_or_null us;
-         isptr cl; is_pointer_or_null ups)
+         isptr cl; is_pointer_or_null ups;
+         forall i, 0 <= i < n -> Znth i us <> nullval ->
+           objlist_l gv U LL U * open_chain gv U os p |-- valid_pointer (Znth i us))
    PARAMS (f; b)
    SEP (frame_code f cl fn pos bs cap code sh;
         field_at Ews tClosure (DOT _upvalueCount) (vint n) cl;
         field_at Ews tClosure (DOT _upvalues) ups cl;
         if zeq n 0 then emp else data_at sh (tarray (tptr tUpvalue) n) us ups;
-        data_at_ shb (tptr tUpvalue) b)
+        data_at_ shb (tptr tUpvalue) b; objlist_l gv U LL U; open_chain gv U os p)
  POST [ tbool ]
    PROP ()
    RETURN (Val.of_bool (andb (andb (pos <? Zlength bs) (Znth pos bs <? n))
@@ -1637,7 +1713,7 @@ Definition readUpvalue_spec :=
         if andb (andb (pos <? Zlength bs) (Znth pos bs <? n))
              (if Val.eq (Znth (Znth pos bs) us) nullval then false else true)
         then data_at shb (tptr tUpvalue) (Znth (Znth pos bs) us) b
-        else data_at_ shb (tptr tUpvalue) b).
+        else data_at_ shb (tptr tUpvalue) b; objlist_l gv U LL U; open_chain gv U os p).
 
 Definition jump_spec :=
  DECLARE _jump

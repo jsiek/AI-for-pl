@@ -75,7 +75,7 @@ Ltac sfc_split n := apply (semax_func_split n);
   [ apply Nat.leb_le; reflexivity | apply Nat.leb_le; reflexivity
   | lazy [firstn] | lazy [skipn] ].
 
-Require Import Clox.grp_objects Clox.grp_compiler Clox.grp_vmhelp Clox.grp_run.
+Require Import Clox.grp_objects Clox.grp_compiler Clox.grp_vmhelp Clox.grp_run Clox.grp_vmcall.
 
 Lemma prog_correct : semax_prog prog tt Vprog Gprog.
 Proof.

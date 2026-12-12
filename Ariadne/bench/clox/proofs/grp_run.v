@@ -275,9 +275,14 @@ Proof.
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), r).
   { entailer!. }
   set (v1 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), r)))).
-  forward_call (gv, U1, [r], @nil Z, t, stk, v_value, Ews, v1, @None Z).
-  { split; [|left; reflexivity]. apply (value_in_obj U1 r 3); auto. }
+  sep_apply (push_res_cell gv U1 Ews v_value v1).
+  forward_call (gv, U1, [r], @nil Z, t, stk, v_value, Ews, v1, @None Z,
+                @None (val * Z), [r]).
+  { repeat match goal with |- _ /\ _ => split end; try apply push_src_cell; try apply push_frame_same;
+      try (left; reflexivity); auto with share.
+    apply (value_in_obj U1 r 3); auto. }
   Intros.
+  sep_apply (push_res_cell' gv U1 Ews v_value v1).
   sep_apply (node3_ucount_hdr gv U1 r (next_of r U1)). Intros nuc.
   sep_apply (lent_hdrs_one r (vint 3, next_of r U1)).
   forward_call (gv, U1, [r], @nil Z, t + 1, upd_Znth t stk v1, r, Ews, nuc,
@@ -292,13 +297,17 @@ Proof.
   rewrite stack_slot_prev.
   sep_apply (modus_ponens_wand (field_at Ews tVM (DOT _stackTop) (stack_slot gv t) (gv _vm))
                (vmw gv ((q, 2) :: U1) [r] [] t (upd_Znth t stk v1))).
-  simpl val_arg.
   sep_apply (data_at_data_at_ Ews tValue v1 v_value).
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q).
   set (v2 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q)))).
-  forward_call (gv, (q, 2) :: U1, [r], @nil Z, t, upd_Znth t stk v1, v_value, Ews, v2, @None Z).
-  { split; [|left; reflexivity]. apply (value_in_obj ((q, 2) :: U1) q 2); [left; reflexivity | auto]. }
+  sep_apply (push_res_cell gv ((q, 2) :: U1) Ews v_value v2).
+  forward_call (gv, (q, 2) :: U1, [r], @nil Z, t, upd_Znth t stk v1, v_value, Ews, v2, @None Z,
+                @None (val * Z), [r]).
+  { repeat match goal with |- _ /\ _ => split end; try apply push_src_cell; try apply push_frame_same;
+      try (left; reflexivity); auto with share.
+    apply (value_in_obj ((q, 2) :: U1) q 2); [left; reflexivity | auto]. }
   Intros.
+  sep_apply (push_res_cell' gv ((q, 2) :: U1) Ews v_value v2).
   sep_apply (modus_ponens_wand (field_at Ews tFunction (DOT _upvalueCount) (vint nuc) r *
                                 data_at Ews tObj (vint 3, next_of r U1) r)
                (node gv U1 r 3 (next_of r U1))).
@@ -320,7 +329,6 @@ Proof.
     { apply (grows_trans U U1 U3); [assumption|].
       apply (grows_trans U1 ((q, 2) :: U1) U3); [apply grows_cons | assumption]. }
     sep_apply (world_fold_vmw gv U3 t3 stk3).
-    simpl val_arg.
     sep_apply (data_at_data_at_ Ews tValue v2 v_value).
     sep_apply (data_at__Tsh_join tValue v_value). cancel.
   - fif_false; [ | bad_if].
@@ -328,7 +336,6 @@ Proof.
     Exists 2. unfold world_post. Exists ((q, 2) :: U1). entailer!.
     { eapply grows_trans; [eassumption|]. apply grows_cons. }
     sep_apply (world_fold_vmw gv ((q, 2) :: U1) 0 (upd_Znth t (upd_Znth t stk v1) v2)).
-    simpl val_arg.
     sep_apply (data_at_data_at_ Ews tValue v2 v_value).
     sep_apply (data_at__Tsh_join tValue v_value). cancel.
 Qed.

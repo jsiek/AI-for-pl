@@ -1,0 +1,22 @@
+# The open compiler and object bodies after the spec changes of
+# 2026-12-12 (134 of 164 proved; ../proofs/status.out).  Owner-approved
+# 2026-12-12 ("Go ahead with the next runs on the 30 open bodies").  The
+# VM group (errorTrace, captureUpvalue, concatenate, run, clox_main)
+# starts after the initString invariant change, as its own split.
+usd = 50.0
+seconds = 72000
+
+[[group]]
+name = "compiler"
+file = "grp_compiler.v"
+functions = ["identifier", "advance", "initCompiler", "endCompiler",
+             "endScope", "identifierConstant", "resolveLocal", "addUpvalue",
+             "resolveUpvalue", "addLocal", "declareVariable",
+             "markInitialized", "string", "parsePrecedence", "function",
+             "method", "classDeclaration", "forStatement", "statement",
+             "compile"]
+
+[[group]]
+name = "objects"
+file = "grp_objects.v"
+functions = ["copyString", "printObject", "adjustCapacity", "tableSet"]

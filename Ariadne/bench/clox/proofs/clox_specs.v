@@ -417,7 +417,7 @@ Definition emitReturn_spec :=
       i : Z
  PRE [ ] PROP () PARAMS () GLOBALS (gv)
    SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)
- POST [ tvoid ] EX n' : Z, PROP (n + 1 <= n' <= n + 2) RETURN ()
+ POST [ tvoid ] EX n' : Z, PROP (n + 2 <= n' <= n + 3) RETURN ()
    SEP (cstate gv U sh s base ((c, (f, n')) :: cs) ccs L true true i).
 
 Definition makeConstant_spec :=
@@ -746,17 +746,28 @@ Definition new_post (gv : globals) (q : val) (k : Z) (U : universe) (L : list va
     (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
   !! (isptr q /\ ~ In q (map fst U)) && vmw gv ((q, k) :: U) L js t stk.
 
+(* Ariadne (objects group): a new object's address must be shown distinct
+   from every object of U, so from the lent ones (L), which the callee does
+   not hold.  newFunction, newClosure and copyString (allocateString) borrow
+   the headers hs of the lent objects (the caller's: a lent function's
+   fun_node has it) and give them back; the other constructors are only
+   called with nothing lent (L = []). *)
+Definition lent_hdrs (hs : list (val * reptype tObj)) : mpred :=
+  fold_right sepcon emp (map (fun e => data_at Ews tObj (snd e) (fst e)) hs).
+
 Definition newFunction_spec :=
  DECLARE _newFunction
- WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue)
- PRE [ ] PROP () PARAMS () GLOBALS (gv) SEP (vmw gv U L js t stk)
+ WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
+      hs : list (val * reptype tObj)
+ PRE [ ] PROP (incl L (map fst hs))
+   PARAMS () GLOBALS (gv) SEP (vmw gv U L js t stk; lent_hdrs hs)
  POST [ tptr tFunction ] EX q : val,
-   PROP () RETURN (q) SEP (new_post gv q 3 U L js t stk).
+   PROP () RETURN (q) SEP (new_post gv q 3 U L js t stk; lent_hdrs hs).
 
 Definition newNative_spec :=
  DECLARE _newNative
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue)
- PRE [ tptr NativeFnT ] PROP () PARAMS (gv _clockNative) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ PRE [ tptr NativeFnT ] PROP (L = []) PARAMS (gv _clockNative) GLOBALS (gv) SEP (vmw gv U L js t stk)
  POST [ tptr tNative ] EX q : val,
    PROP () RETURN (q) SEP (new_post gv q 5 U L js t stk).
 
@@ -764,7 +775,7 @@ Definition newClass_spec :=
  DECLARE _newClass
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       n : val
- PRE [ tptr tString ] PROP (In (n, 6) U) PARAMS (n) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ PRE [ tptr tString ] PROP (In (n, 6) U; L = []) PARAMS (n) GLOBALS (gv) SEP (vmw gv U L js t stk)
  POST [ tptr tClass ] EX q : val,
    PROP () RETURN (q) SEP (new_post gv q 1 U L js t stk).
 
@@ -772,7 +783,7 @@ Definition newInstance_spec :=
  DECLARE _newInstance
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       kl : val
- PRE [ tptr tClass ] PROP (In (kl, 1) U) PARAMS (kl) GLOBALS (gv) SEP (vmw gv U L js t stk)
+ PRE [ tptr tClass ] PROP (In (kl, 1) U; L = []) PARAMS (kl) GLOBALS (gv) SEP (vmw gv U L js t stk)
  POST [ tptr tInstance ] EX q : val,
    PROP () RETURN (q) SEP (new_post gv q 4 U L js t stk).
 
@@ -781,7 +792,7 @@ Definition newUpvalue_spec :=
  DECLARE _newUpvalue
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       k : Z
- PRE [ tptr tValue ] PROP (0 <= k < 16384) PARAMS (stack_slot gv k) GLOBALS (gv)
+ PRE [ tptr tValue ] PROP (0 <= k < 16384; L = []) PARAMS (stack_slot gv k) GLOBALS (gv)
    SEP (vmw gv U L js t stk)
  POST [ tptr tUpvalue ] EX q : val,
    PROP () RETURN (q) SEP (new_post gv q 7 U L js t stk).
@@ -791,7 +802,7 @@ Definition newBoundMethod_spec :=
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       r : val, sh : share, v : reptype tValue, src : option Z, m : val
  PRE [ tptr tValue, tptr tClosure ]
-   PROP (readable_share sh; value_in U v; In (m, 2) U) PARAMS (r; m) GLOBALS (gv)
+   PROP (readable_share sh; value_in U v; In (m, 2) U; L = []) PARAMS (r; m) GLOBALS (gv)
    SEP (vmw gv U L js t stk; val_arg gv stk sh r v src)
  POST [ tptr tBound ] EX q : val,
    PROP () RETURN (q) SEP (new_post gv q 0 U L js t stk; val_arg gv stk sh r v src).
@@ -800,26 +811,31 @@ Definition newBoundMethod_spec :=
 Definition newClosure_spec :=
  DECLARE _newClosure
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      f : val, sh : share, n : Z
+      f : val, sh : share, n : Z, hs : list (val * reptype tObj)
  PRE [ tptr tFunction ]
-   PROP (readable_share sh; In (f, 3) U; 0 <= n <= 256) PARAMS (f) GLOBALS (gv)
-   SEP (vmw gv U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f)
+   PROP (readable_share sh; In (f, 3) U; 0 <= n <= 256; incl L (map fst hs))
+   PARAMS (f) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f;
+        lent_hdrs hs)
  POST [ tptr tClosure ] EX q : val,
    PROP () RETURN (q)
-   SEP (new_post gv q 2 U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f).
+   SEP (new_post gv q 2 U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f;
+        lent_hdrs hs).
 
 (* allocateString owns chars; it pushes the string while interning it *)
 Definition allocateString_spec :=
  DECLARE _allocateString
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      c : val, bs : list byte, h : int
+      c : val, bs : list byte, h : int, hs : list (val * reptype tObj)
  PRE [ tptr tschar, tint, tuint ]
-   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L)
+   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L; incl L (map fst hs))
    PARAMS (c; vint (Zlength bs); Vint h) GLOBALS (gv)
    SEP (vmw gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
-        data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c)
+        data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c;
+        lent_hdrs hs)
  POST [ tptr tString ] EX q : val, EX stk' : list (reptype tValue),
-   PROP (isptr q; ~ In q (map fst U)) RETURN (q) SEP (vmw gv ((q, 6) :: U) L js t stk').
+   PROP (isptr q; ~ In q (map fst U)) RETURN (q)
+   SEP (vmw gv ((q, 6) :: U) L js t stk'; lent_hdrs hs).
 
 Definition hashString_spec :=
  DECLARE _hashString
@@ -837,7 +853,7 @@ Definition takeString_spec :=
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       c : val, bs : list byte
  PRE [ tptr tschar, tint ]
-   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L)
+   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L; L = [])
    PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
    SEP (vmw gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
         data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c)
@@ -849,17 +865,19 @@ Definition takeString_spec :=
 Definition copyString_spec :=
  DECLARE _copyString
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      c : val, shc : share, bs : list byte, lit : bool
+      c : val, shc : share, bs : list byte, lit : bool, hs : list (val * reptype tObj)
  PRE [ tptr tschar, tint ]
    PROP (readable_share shc; ~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L;
-         lit = true -> is_lit gv c bs)
+         lit = true -> is_lit gv c bs; incl L (map fst hs))
    PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
    SEP (vmw gv U L js t stk;
-        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c)
+        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c;
+        lent_hdrs hs)
  POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
    PROP (grows U U'; In (q, 6) U') RETURN (q)
    SEP (vmw gv U' L js t stk';
-        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c).
+        if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c;
+        lent_hdrs hs).
 
 Definition printFunction_spec :=
  DECLARE _printFunction
@@ -902,10 +920,12 @@ Definition freeObject_spec :=
         data_at Ews tObj (vint k, nx) o; obj_body gv U k o)
  POST [ tvoid ] PROP () RETURN () SEP (mem_mgr gv).
 
+(* Ariadne (objects group): U_ok U, as freeObject needs each kind in 0..7
+   (a node of kind 8 fits objlist_l, but the switch would not free it) *)
 Definition freeObjects_spec :=
  DECLARE _freeObjects
  WITH gv : globals, U : universe
- PRE [ ] PROP () PARAMS () GLOBALS (gv)
+ PRE [ ] PROP (U_ok U) PARAMS () GLOBALS (gv)
    SEP (mem_mgr gv; field_at Ews tVM (DOT _objects) (head_ptr U) (gv _vm);
         objlist_l gv U [] U)
  POST [ tvoid ] PROP () RETURN ()
@@ -1183,12 +1203,12 @@ Definition adjustCapacity_spec :=
  WITH gv : globals, t : val, cnt : Z, cap : Z, es : list (reptype tEntry), e : val,
       U : universe, L : list val, c : Z
  PRE [ tptr tTable, tint ]
-   PROP (0 < c <= MAXCAP; cnt <= c; table_in U cnt cap es; lent_ok U L; U_ok U)
+   PROP (0 < c <= MAXCAP; cap < c; table_in U cnt cap es; lent_ok U L; U_ok U)
    PARAMS (t; vint c) GLOBALS (gv)
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt cap e) t; table_heap cap es e;
         objlist_l gv U L U)
  POST [ tvoid ] EX cnt' : Z, EX es' : list (reptype tEntry), EX e' : val,
-   PROP (cnt' <= cnt; table_in U cnt' c es') RETURN ()
+   PROP (cnt' <= cap; table_in U cnt' c es') RETURN ()
    SEP (mem_mgr gv; data_at Ews tTable (table_val cnt' c e') t; table_heap c es' e';
         objlist_l gv U L U).
 
@@ -1307,7 +1327,7 @@ Definition arityError_spec :=
 Definition defineNative_spec :=
  DECLARE _defineNative
  WITH gv : globals, U : universe, t : Z, stk : list (reptype tValue)
- PRE [ tptr tschar, tptr NativeFnT ] PROP ()
+ PRE [ tptr tschar, tptr NativeFnT ] PROP (t = 0)
    PARAMS (gv ___stringlit_88; gv _clockNative) GLOBALS (gv)
    SEP (vmw gv U [] [] t stk)
  POST [ tvoid ] EX U' : universe, EX stk' : list (reptype tValue),

@@ -61,9 +61,6 @@ Proof.
   forward. forward. forward. forward. entailer!. destruct b; apply derives_refl.
 Qed.
 
-Lemma body_copyValue : semax_body Vprog Gprog f_copyValue copyValue_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Lemma body_initValueArray : semax_body Vprog Gprog f_initValueArray initValueArray_spec.
 Proof.
@@ -98,9 +95,6 @@ Proof.
   entailer!.
 Qed.
 
-Lemma body_writeValueArray : semax_body Vprog Gprog f_writeValueArray writeValueArray_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 Lemma digit_char : forall u, 0 <= u -> exists c, c <> Byte.zero /\
   Int.sign_ext 8 (Int.sign_ext 8 (Int.repr (48 + u mod 10))) = Int.repr (Byte.signed c).
 Proof.
@@ -279,9 +273,6 @@ Proof.
     forward_call p.
     entailer!.
 Qed.
-Lemma body_writeChunk : semax_body Vprog Gprog f_writeChunk writeChunk_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 (* ---------- table.c ---------- *)
 

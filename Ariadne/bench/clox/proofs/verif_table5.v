@@ -28,6 +28,3 @@ Qed.
 
 
 
-Lemma body_tableFindString : semax_body Vprog Gprog f_tableFindString tableFindString_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

@@ -5,10 +5,6 @@ Require Import Clox.ariadne_tactics.
 #[export] Existing Instance NullExtension.Espec.
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 
-Lemma body_binary : semax_body Vprog Gprog f_binary binary_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
 Ltac fix_prev :=
   match goal with Hf : field_compatible tParser [] (?gv _parser) |- _ =>
     let Hp := fresh in pose proof Hf as Hp; destruct Hp as [Hp _];
@@ -21,41 +17,14 @@ Proof.
   change (two_p 8) with 256 in H. rep_lia.
 Qed.
 
-Lemma body_argumentList : semax_body Vprog Gprog f_argumentList argumentList_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_dot : semax_body Vprog Gprog f_dot dot_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_namedVariable : semax_body Vprog Gprog f_namedVariable namedVariable_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
 Lemma body_compile : semax_body Vprog Gprog f_compile compile_spec.
 (* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
 Admitted.
 
 
 
-Lemma body_pop : semax_body Vprog Gprog f_pop pop_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_arityError : semax_body Vprog Gprog f_arityError arityError_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_nameError : semax_body Vprog Gprog f_nameError nameError_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Lemma body_string : semax_body Vprog Gprog f_string string_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_syntheticToken : semax_body Vprog Gprog f_syntheticToken syntheticToken_spec.
 (* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
 Admitted.
 
@@ -112,9 +81,6 @@ Qed.
 
 
 
-Lemma body_freeObjects : semax_body Vprog Gprog f_freeObjects freeObjects_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Lemma cstringn_data_at_ : forall sh s n p,
   cstringn sh s n p |-- data_at_ sh (tarray tschar n) p.
@@ -126,7 +92,3 @@ Proof.
   intros. unfold cstringn. normalize. apply data_at_valid_ptr; auto.
   simpl. rewrite Z.max_r by lia. lia.
 Qed.
-
-Lemma body_repl : semax_body Vprog Gprog f_repl repl_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

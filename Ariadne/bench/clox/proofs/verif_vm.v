@@ -15,11 +15,6 @@ Proof.
   apply derives_refl.
 Qed.
 Lemma body_errorTrace : semax_body Vprog Gprog f_errorTrace errorTrace_spec. Proof. Admitted.
-Lemma body_runtimeError : semax_body Vprog Gprog f_runtimeError runtimeError_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-Lemma body_defineNative : semax_body Vprog Gprog f_defineNative defineNative_spec. Proof. Admitted.
-Lemma body_push : semax_body Vprog Gprog f_push push_spec. Proof. Admitted.
 Lemma body_peek : semax_body Vprog Gprog f_peek peek_spec.
 Proof.
   start_function.
@@ -40,8 +35,6 @@ Lemma body_invokeFromClass : semax_body Vprog Gprog f_invokeFromClass invokeFrom
 Lemma body_invoke : semax_body Vprog Gprog f_invoke invoke_spec. Proof. Admitted.
 Lemma body_bindMethod : semax_body Vprog Gprog f_bindMethod bindMethod_spec. Proof. Admitted.
 Lemma body_captureUpvalue : semax_body Vprog Gprog f_captureUpvalue captureUpvalue_spec. Proof. Admitted.
-Lemma body_closeUpvalues : semax_body Vprog Gprog f_closeUpvalues closeUpvalues_spec. Proof. Admitted.
-Lemma body_defineMethod : semax_body Vprog Gprog f_defineMethod defineMethod_spec. Proof. Admitted.
 Lemma body_concatenate : semax_body Vprog Gprog f_concatenate concatenate_spec. Proof. Admitted.
 Lemma sub_pp_offset : forall b0 i pos, 0 <= pos <= Int.max_signed ->
   force_val (sem_sub_pp tuchar (Vptr b0 (Ptrofs.add i (Ptrofs.repr pos))) (Vptr b0 i))
@@ -115,12 +108,6 @@ Ltac bad_branch := match goal with
   | H : ?x <> ?y |- _ => solve [exfalso; apply H; reflexivity]
   | H : ?x = ?y |- _ => solve [inv H] end.
 
-Lemma body_readShort : semax_body Vprog Gprog f_readShort readShort_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-Lemma body_readConstant : semax_body Vprog Gprog f_readConstant readConstant_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 (* body_readString and body_readUpvalue: verif_vm4.v *)
 Ltac cmp_tac := simpl; unfold Int64.lt; rewrite !Int64.signed_repr by rep_lia;
   match goal with |- context [zlt ?a ?b] => destruct (zlt a b) end;
@@ -185,11 +172,3 @@ Proof.
         destruct fw; [rewrite (proj2 (Z.leb_le off (len - pos))) by lia
                      | rewrite (proj2 (Z.leb_le off pos)) by lia]; entailer!.
 Qed.
-Lemma body_run : semax_body Vprog Gprog f_run run_spec. Proof. Admitted.
-Lemma body_interpret : semax_body Vprog Gprog f_interpret interpret_spec. Proof. Admitted.
-Lemma body_fileError : semax_body Vprog Gprog f_fileError fileError_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-Lemma body_readFile : semax_body Vprog Gprog f_readFile readFile_spec. Proof. Admitted.
-Lemma body_runFile : semax_body Vprog Gprog f_runFile runFile_spec. Proof. Admitted.
-Lemma body_clox_main : semax_body Vprog Gprog f_clox_main clox_main_spec. Proof. Admitted.

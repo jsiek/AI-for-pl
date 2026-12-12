@@ -99,25 +99,10 @@ Lemma closed_back0 : forall v o,
   data_at Ews tValue v (field_address tUpvalue (DOT _closed) o) |-- field_at Ews tUpvalue (DOT _closed) v o.
 Proof. intros. rewrite field_at_data_at. apply derives_refl. Qed.
 
-Lemma body_newFunction: semax_body Vprog Gprog f_newFunction newFunction_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
-Lemma body_newNative : semax_body Vprog Gprog f_newNative newNative_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
-Lemma body_newClass : semax_body Vprog Gprog f_newClass newClass_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
-Lemma body_newInstance : semax_body Vprog Gprog f_newInstance newInstance_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
-Lemma body_newUpvalue : semax_body Vprog Gprog f_newUpvalue newUpvalue_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Lemma fa_receiver : forall q,
   field_at_ Ews tBound (DOT _receiver) q |-- data_at_ Ews tValue (field_address tBound (DOT _receiver) q).
@@ -127,10 +112,4 @@ Lemma receiver_back0 : forall v o,
   data_at Ews tValue v (field_address tBound (DOT _receiver) o) |-- field_at Ews tBound (DOT _receiver) v o.
 Proof. intros. rewrite field_at_data_at. apply derives_refl. Qed.
 
-Lemma body_newBoundMethod : semax_body Vprog Gprog f_newBoundMethod newBoundMethod_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
-Lemma body_newClosure : semax_body Vprog Gprog f_newClosure newClosure_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

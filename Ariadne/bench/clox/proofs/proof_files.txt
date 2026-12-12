@@ -22,4 +22,11 @@ verif_vm3.v
 verif_vm.v
 verif_vm4.v
 verif_more.v
+grpA.v
+grpB.v
+grpC.v
+grp_objects.v
+grp_compiler.v
+grp_vmhelp.v
+grp_run.v
 verif_clox.v

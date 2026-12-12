@@ -540,14 +540,6 @@ Ltac digit_loop gv sh s base i line LO :=
     | dead_br ]
   | forward_if; [ dead_br | forward; Exists j1; entailer! ] ].
 
-Lemma body_scanNumber : semax_body Vprog Gprog f_scanNumber scanNumber_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_scanString : semax_body Vprog Gprog f_scanString scanString_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
 Ltac fsts := repeat match goal with
   | H : context [fst (_, _)] |- _ => cbn [fst snd] in H
   | H : context [snd (_, _)] |- _ => cbn [fst snd] in H end; cbn [fst snd].
@@ -586,7 +578,3 @@ Ltac match_case gv sh s base j1 l1 t sh76 m76 sh77 m77 :=
       unfold scanner_ok in *; destruct b; entailer!;
       match goal with H : true = true -> _ |- _ => specialize (H eq_refl); lia end ]
   end end.
-
-Lemma body_scanToken : semax_body Vprog Gprog f_scanToken scanToken_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

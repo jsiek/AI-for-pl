@@ -44,6 +44,3 @@ Proof.
   apply data_at_valid_ptr; auto. simpl. lia.
 Qed.
 
-Lemma body_findEntry :semax_body Vprog Gprog f_findEntry findEntry_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

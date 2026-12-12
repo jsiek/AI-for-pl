@@ -6,9 +6,6 @@ Require Import Clox.ariadne_tactics.
 #[export] Existing Instance NullExtension.Espec.
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 
-Lemma body_readString : semax_body Vprog Gprog f_readString readString_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Local Ltac bad :=
   first [ congruence
@@ -19,9 +16,5 @@ Local Ltac bad :=
 Local Ltac fw := forward; try solve [entailer! | entailer!; simpl; rep_lia].
 
 Lemma body_readUpvalue : semax_body Vprog Gprog f_readUpvalue readUpvalue_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_call : semax_body Vprog Gprog f_call call_spec.
 (* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
 Admitted.

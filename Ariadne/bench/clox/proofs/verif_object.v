@@ -26,12 +26,8 @@ Proof.
     entailer!.
     destruct (zeq t 3), (zeq k ty); reflexivity.
 Qed.
-Lemma body_addConstant : semax_body Vprog Gprog f_addConstant addConstant_spec. Proof. Admitted.
-Lemma body_allocateString : semax_body Vprog Gprog f_allocateString allocateString_spec. Proof. Admitted.
-Lemma body_takeString : semax_body Vprog Gprog f_takeString takeString_spec. Proof. Admitted.
 Lemma body_copyString : semax_body Vprog Gprog f_copyString copyString_spec. Proof. Admitted.
 Lemma body_printObject : semax_body Vprog Gprog f_printObject printObject_spec. Proof. Admitted.
-Lemma body_tableAddAll : semax_body Vprog Gprog f_tableAddAll tableAddAll_spec. Proof. Admitted.
 Lemma pv_cstringn_split : forall sh s n p,
   cstringn sh s n p |--
   !! (Zlength s + 1 <= n) &&
@@ -71,6 +67,3 @@ Proof.
   apply comp_join_top.
 Qed.
 
-Lemma body_printValue : semax_body Vprog Gprog f_printValue printValue_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

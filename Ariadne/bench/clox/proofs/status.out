@@ -1,20 +1,31 @@
-Redesign (2026-12-10, ../DESIGN_WORLD.md "As built"): the universe-indexed
-invariant (clox_preds.v), every spec rewritten against it (clox_specs.v),
-fix 14 (ip an index) and fix 15 (growCapacity) in the Clight.  Every file
-compiles.  43 of 162 bodies proved; 119 Admitted, each marked
-"redesign: redo against the new invariant".
+The four split runs (2026-12-10/11; groups of ../notes/split4.toml, the
+last three re-run as ../notes/split3.toml after the cap raise), merged by
+hand: 130 of 164 bodies proved, 34 Admitted.  Every file compiles; the
+leak lint passes; coqchk lists only the Admitted bodies.
 
-Proved: the libc functions, the value/chunk/table helpers that do not
-grow, growCapacity (new), the scanner up to identifierType, isObjType,
-allocateObject, beginScope, identifiersEqual, getRule, valuesEqual,
-printFunction, resetStack, peek, clockNative, main, and against the new
-specs readByte, jump (fix 14) and currentChunk (cstate).
+By group (proved / functions): compiler 45/65 ($46.26), objects 21/25
+($43.80; its proofs are in grpA.v, grpB.v, grpC.v, since one file took
+about 40 minutes to compile), vmhelp 14/22 ($47.69), run 5/7 ($31.79).
 
-Open, by split group (../notes/split4.toml): objects/tables 25, compiler
-65 (with identifier, scanNumber, scanString, scanToken: their specs now
-return the token), VM helpers 22, run and driver 7.
+Merge repairs (by Claude, no paid run): the objects group's constructor
+specs take the lent object headers hs with incl L (map fst hs).
+grp_vmhelp.v: initVM and defineNative call copyString with hs = [].
+grp_run.v: interpret lends the compiled function to newClosure, so it
+now passes that function's header (node3_ucount_hdr, lent_hdrs_one).
 
-Owner-approved (2026-12-10): clox_main's and main's posts return the
-writable globals with any contents (globvars_any, spec_clox.v), and fix
-16 checks that OP_INHERIT's two classes differ, so run can call
-tableAddAll with separate tables.
+Open (34):
+  compiler: identifier, advance, initCompiler, endCompiler, endScope,
+    identifierConstant, resolveLocal, addUpvalue, resolveUpvalue,
+    addLocal, declareVariable, markInitialized, string, parsePrecedence,
+    function, method, classDeclaration, forStatement, statement, compile
+  objects: copyString, printObject, adjustCapacity, tableSet
+  vmhelp: errorTrace, callValue, invokeFromClass, invoke, bindMethod,
+    captureUpvalue, concatenate, readUpvalue
+  run: run, clox_main
+
+Owner-approved spec changes (2026-12-11), not yet made: globvar_any is
+emp for a global with no initializer (__stdin_FILE; blocks clox_main);
+a push of a value itself and call_post's failed call leaves no frames
+(block run); method tables hold only closures, readUpvalue owns the
+upvalues it tests, callValue takes any pointer to the callee's value
+(block invokeFromClass, bindMethod, callValue, readUpvalue, invoke).

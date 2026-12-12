@@ -17,7 +17,3 @@ Proof.
   Exists V. unfold stackframe_of. cbn [f_freeVM fn_vars map fold_right].
   cancel.
 Qed.
-
-Lemma body_freeVM : semax_body Vprog Gprog f_freeVM freeVM_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

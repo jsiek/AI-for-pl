@@ -42,10 +42,3 @@ Proof.
   rewrite (field_at_data_at sh tEntry (DOT _value)). reflexivity.
 Qed.
 
-Lemma body_tableGet : semax_body Vprog Gprog f_tableGet tableGet_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
-
-Lemma body_tableDelete : semax_body Vprog Gprog f_tableDelete tableDelete_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

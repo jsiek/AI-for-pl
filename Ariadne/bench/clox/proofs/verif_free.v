@@ -25,6 +25,3 @@ Ltac free_obj T v o gv Hfc :=
     rewrite if_false by auto; simpl; cancel | ];
   destruct (zeq 0 0); [|lia]; (let v := fresh "vret" in try Intros v); forward; entailer!.
 
-Lemma body_freeObject : semax_body Vprog Gprog f_freeObject freeObject_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

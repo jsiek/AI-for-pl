@@ -29,7 +29,3 @@ Proof.
   unfold field_address. rewrite if_true by auto.
   destruct H as [Hp _]. destruct p; try contradiction; simpl; auto.
 Qed.
-
-Lemma body_initVM : semax_body Vprog Gprog f_initVM initVM_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

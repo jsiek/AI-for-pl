@@ -102,7 +102,7 @@ data Dir : Set where
   ≺ ≻ : Dir
 
 data Leaf (ΔL ΔR : TyCtx) : Set₁ where
-  syn : Entry ΔL ΔR → Leaf ΔL ΔR
+  syn : TyVar ΔL → Leaf ΔL ΔR
   sem : RelΩ ΔL ΔR → Leaf ΔL ΔR
 
 record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
@@ -131,7 +131,7 @@ _•ˡ_ : ∀ {Δ ΔL ΔR}
 
 transportLeaf : ∀ {ΔL ΔR ΔL′ ΔR′}
   → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → Leaf ΔL ΔR → Leaf ΔL′ ΔR′
-transportLeaf σL σR (syn e) = syn (renameEntry σL σR e)
+transportLeaf σL σR (syn X) = syn (renameVar σL X)
 transportLeaf σL σR (sem R) = sem (transportΩ σL σR R)
 
 transportI : ∀ {Δ Δ′ ΔL ΔR ΔL′ ΔR′}
@@ -160,12 +160,11 @@ extDeadI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL
   → Interp Δ Δ′ ΔL ΔR → Interp (suc Δ) Δ′ ΔL ΔR
 extDeadI T δ = extOnlyI T (sem ⊤Ω) δ
 
--- the interpretation of a descriptor's own variables
+-- the interpretation of a descriptor's own variables: store names
 envI : ∀ {Δ Δ′ ΔL ΔR}
-  → Vec (Entry ΔL ΔR) Δ → Vec (Ty ΔR) Δ′ → Interp Δ Δ′ ΔL ΔR
+  → Vec (TyVar ΔL) Δ → Vec (Ty ΔR) Δ′ → Interp Δ Δ′ ΔL ΔR
 envI env envR =
-  interp (λ X → entryTy (lookup env X)) (lookup envR)
-    (λ X → syn (lookup env X))
+  interp (λ X → ＇ lookup env X) (lookup envR) (λ X → syn (lookup env X))
 
 -- the empty interpretation, for closed precision derivations
 closedI : ∀ {ΔL ΔR} → Interp zero zero ΔL ΔR
@@ -244,14 +243,8 @@ injOf (∀⊑★ p) V = injAll V
 injOf p V = ⊤
 
 ------------------------------------------------------------------------
--- Peeling a list of seals around a semantic relation
+-- Peeling right wrappers around a semantic relation
 ------------------------------------------------------------------------
-
-peelSL : ∀ {ΘL ΘR Θ} → List (TyVar ΘL) → Desc ΘL ΘR
-  → (Term ΘL → Term Θ → Set) → Term ΘL → Term Θ → Set
-peelSL [] c P V V′ = P V V′
-peelSL (X ∷ Xs) c P (V ↓ s) V′ = IsSeal X (repL Xs c) s × peelSL Xs c P V V′
-peelSL (X ∷ Xs) c P V V′ = ⊥
 
 -- peel one right wrapper, whose contents have type R, then P
 peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set)
@@ -425,23 +418,18 @@ mutual
   G≤ {m} ≤′-refl p = G m p
   G≤ (≤′-step le) p = G≤ le p
 
-  -- a leaf: a syntactic entry, or a semantic relation
+  -- a leaf: a store name, read by the world, or a semantic relation
   leafRel : Dir → ℕ → (w : World) → Leaf (ΔL w) (ΔR w) → Rel w
-  leafRel d n w (syn e) Vl Vr = entry d n w e Vl Vr
+  leafRel d n w (syn X) Vl Vr = entry d n w X (sdescOf w X) Vl Vr
   leafRel d n w (sem R) Vl Vr = R n w id↪ᵗ id↪ᵗ Vl Vr
 
-  -- an entry: peel the seals, then read the contents
-  entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
-  entry d n w (seals X Xs Ys c) (V ↓ s) Vr =
-    IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
-  entry d n w (seals X Xs Ys c) Vl Vr = ⊥
-
-  peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
-    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
-  peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
-  peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr =
-    IsSeal X (repL Xs c) s × peelL d n w g Xs Ys c V Vr
-  peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
+  -- the values a name seals: peel its seal and the right wrappers, then
+  -- read the contents
+  entry : Dir → ℕ → (w : World) → TyVar (ΔL w) → SDesc (ΔL w) (ΔR w)
+    → Rel w
+  entry d n w X (sdesc Ys c) (V ↓ s) Vr =
+    IsSeal X (leftTy c) s × peelR d n w (modeOf d Ys) Ys c V Vr
+  entry d n w X c Vl Vr = ⊥
 
   peelR : Dir → ℕ → (w : World) → Mode
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
@@ -462,7 +450,7 @@ mutual
   star d n w Vl Vr = ⊥
 
   starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G → Rel w
-  starGround d n w (＇ X) W Vr = tagRel d n w (tag w X) W Vr
+  starGround d n w (＇ X) W Vr = tagRel d n w X (tag w X) W Vr
   starGround d n w (‵ ι) W Vr = baseInj ι W Vr
   starGround d zero w ★⇒★ W Vr = ⊤
   starGround d (suc k) w ★⇒★ W Vr =
@@ -471,11 +459,14 @@ mutual
   starGround d (suc k) w ∀★ W Vr =
     allDeadStar d k (★⊑★ {Φ = dead []}) w closedI W Vr
 
-  tagRel : Dir → ℕ → (w : World) → Tag (ΔL w) (ΔR w) → Rel w
-  tagRel d n w (just Y , e) W (Wr ⟨ c ⟩) =
-    IsInjVarᴿ (ιʷ w) Y c × entry d n w e W Wr
-  tagRel d n w (just Y , e) W Vr = ⊥
-  tagRel d n w (nothing , e) W Vr = entry d n w e W Vr
+  -- a left value tagged at a name: the right is tagged at the name's
+  -- partner, or it is what the name's values are related to
+  tagRel : Dir → ℕ → (w : World) → TyVar (ΔL w) → Tag (ΔL w) (ΔR w)
+    → Rel w
+  tagRel d n w X (just Y , e) W (Wr ⟨ c ⟩) =
+    IsInjVarᴿ (ιʷ w) Y c × entry d n w X e W Wr
+  tagRel d n w X (just Y , e) W Vr = ⊥
+  tagRel d n w X (nothing , e) W Vr = entry d n w X e W Vr
 
   -- functions: related argument values in any future, the right one
   -- typed, give related results
@@ -524,21 +515,20 @@ mutual
   onlyLeaf ≻ le [] c = leafG le c
   onlyLeaf ≻ le (W ∷ Ys) c = laterΩ (leafBelow ≻ le c)
 
-  -- a sealed descriptor's leaf: peel the seals, then read the
+  -- a sealed descriptor's leaf: peel the wrappers, then read the
   -- descriptor below n′ at the same stage
   leafBelowS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
-  leafBelowS d le (sdesc Xs Ys c) m w τL τR =
-    peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (leafBelow d le c m w τL τR))
+  leafBelowS d le (sdesc Ys c) m w τL τR =
+    peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
+      (leafBelow d le c m w τL τR)
 
   -- both instantiate, at any well-formed sealed descriptor
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → pair Φ ⊢ A ⊑ B → IRel Δ Δ′
   allPair d n {A = A} {B = B} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
-    → WFS c
+    → WFS w′ c
     → PreTy (ιʷ w′) (rightTyS c) λ T₀ →
       PreTy (keep (ιʷ w′)) (substᵗ (extsᵗ (δr (δ ↑ᴵ e))) B) λ B₀ →
       ℰᵍ d n′ w′
@@ -548,15 +538,13 @@ mutual
         (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS c ])
         (renameᵗᵐ (ρS e) Vr ⦂∀ B₀ [ T₀ ])
 
-  -- a sealed descriptor's leaf for a left-only variable: peel the left
-  -- seals and the right wrappers, then the left-only leaf of the
-  -- descriptor
+  -- a sealed descriptor's leaf for a left-only variable: peel the
+  -- right wrappers, then the left-only leaf of the descriptor
   onlyLeafS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
-  onlyLeafS d le (sdesc Xs Ys c) m w τL τR =
-    peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (onlyLeaf d le Ys c m w τL τR))
+  onlyLeafS d le (sdesc Ys c) m w τL τR =
+    peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
+      (onlyLeaf d le Ys c m w τL τR)
 
   -- only the left instantiates, at any well-formed sealed descriptor
   -- whose core relates into `★`
@@ -564,7 +552,7 @@ mutual
     → only Φ ⊢ A ⊑ B → IRel Δ Δ′
   allOnly d n {A = A} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
-    → OnlyS c
+    → OnlyS w′ c
     → ℰᵍ d n′ w′
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) (δ ↑ᴵ e) ↑ᴵ e′))
@@ -581,7 +569,7 @@ mutual
   allOnlyG d (suc k) {A = A} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ suc k)
       (c : SDesc (ΔL w′) (ΔR w′))
-    → OnlyS c
+    → OnlyS w′ c
     → ℰᵍ d n′ w′
         (λ le′ w″ e′ → Gᵇ≤ d (≤′-trans le′ le) p w″
           (extOnlyI (leftTyS c) (sem (onlyLeafS d (∸1-≤′ le) c))
@@ -597,7 +585,7 @@ mutual
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n {A = A} p w δ Vl Wr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
-    → WFS c
+    → WFS w′ c
     → PreTy (ιʷ w′) (rightTyS c) λ T₀ →
       ℰᵍ d n′ w′
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″

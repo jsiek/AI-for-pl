@@ -3,7 +3,10 @@ module proof.LR.World where
 -- File Charter:
 --   * Kripke worlds for the logical relation (notes/logrel-dgg.md,
 --     Section 6.11): the sizes of the two stores, and for each left
---     store variable a tag descriptor (`proof.LR.Desc`).  Tags are syntax, so
+--     store variable (name) its tag (`proof.LR.Desc`): its partner and the
+--     sealed descriptor of the values it seals.  A descriptor's variables
+--     are names, read by these tags, so the tags are the world's
+--     correspondence between the two stores.  Tags are syntax, so
 --     worlds need no staging and live in `Set`.
 --   * The right side has a scope and a store (notes/logrel-dgg.md,
 --     Section 7, "Design (W)").  Tags, descriptors and leaves live in
@@ -30,7 +33,7 @@ module proof.LR.World where
 --     relation built in one world is read in a later one.
 
 open import Data.Nat using (ℕ; suc)
-open import Data.Product using (Σ-syntax)
+open import Data.Product using (Σ-syntax; _×_; proj₂)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
@@ -132,6 +135,20 @@ pattern world ΔL ΔR tag Σ = mkWorld ΔL ΔR tag _ pid Σ
 -- the right store's embedding in the scope
 ιʷ : (w : World) → storeR w ↪ᵗ ΔR w
 ιʷ w = ιᴾ (pre w)
+
+-- the values a left name seals
+sdescOf : (w : World) → TyVar (ΔL w) → SDesc (ΔL w) (ΔR w)
+sdescOf w X = proj₂ (tag w X)
+
+-- a sealed descriptor is well formed in a world, whose names its
+-- variables are
+WFS : (w : World) → SDesc (ΔL w) (ΔR w) → Set
+WFS w c = WFDesc (sdescOf w) (core c)
+
+-- the descriptors a left-only clause quantifies over: well formed, with
+-- right type `★` (notes/logrel-dgg.md, Gaps D1 and D2)
+OnlyS : (w : World) → SDesc (ΔL w) (ΔR w) → Set
+OnlyS w c = WFS w c × RightStar (sealsR c) (core c)
 
 infix 4 _⊒_
 

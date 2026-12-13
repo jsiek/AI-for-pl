@@ -826,8 +826,9 @@ baseInj-mono ι σL σR {Vl = M₀ ↓ c₀} ()
 baseInj-mono ι σL σR {Vl = blame} ()
 
 starFun-mono : ∀ d k {w w′} (e : w′ ⊒ w) {W Vr}
-  → starFun d k w W Vr
-  → starFun d k w′ (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) Vr)
+  → funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
+  → funStar d k (★⊑★ {Φ = []}) ★⊑★ w′ closedI
+      (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) Vr)
 starFun-mono ≺ k e {Vr = Wr ⟨ c ⟩} (inj , r) =
   IsInj⇒-rename _ _ c inj ,
   funRel-resp ≺ k ★⊑★ ★⊑★ _ (closedI-transport (ρL e) (ρR e))
@@ -1202,33 +1203,6 @@ allDeadStar-down d le p w {Vr = M₀ ↑ c₀} ()
 allDeadStar-down d le p w {Vr = M₀ ↓ c₀} ()
 allDeadStar-down d le p w {Vr = blame} ()
 
-starFun-down : ∀ d {k k′} (le : k′ ≤ k) w {W Vr}
-  → starFun d k w W Vr → starFun d k′ w W Vr
-starFun-down ≺ le w {Vr = Wr ⟨ c ⟩} (inj , r) =
-  inj , funRel-down ≺ le ★⊑★ ★⊑★ w r
-starFun-down ≻ le w {Vr = Wr ⟨ c ⟩} (inj , r) =
-  inj , funRel-down ≻ le ★⊑★ ★⊑★ w r
-starFun-down ≺ le w {Vr = ` x₀} ()
-starFun-down ≺ le w {Vr = ƛ M₀} ()
-starFun-down ≺ le w {Vr = L₀ · M₀} ()
-starFun-down ≺ le w {Vr = Λ M₀} ()
-starFun-down ≺ le w {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-starFun-down ≺ le w {Vr = $ κ₀} ()
-starFun-down ≺ le w {Vr = L₀ ⊕[ op₀ ] M₀} ()
-starFun-down ≺ le w {Vr = M₀ ↑ c₀} ()
-starFun-down ≺ le w {Vr = M₀ ↓ c₀} ()
-starFun-down ≺ le w {Vr = blame} ()
-starFun-down ≻ le w {Vr = ` x₀} ()
-starFun-down ≻ le w {Vr = ƛ M₀} ()
-starFun-down ≻ le w {Vr = L₀ · M₀} ()
-starFun-down ≻ le w {Vr = Λ M₀} ()
-starFun-down ≻ le w {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-starFun-down ≻ le w {Vr = $ κ₀} ()
-starFun-down ≻ le w {Vr = L₀ ⊕[ op₀ ] M₀} ()
-starFun-down ≻ le w {Vr = M₀ ↑ c₀} ()
-starFun-down ≻ le w {Vr = M₀ ↓ c₀} ()
-starFun-down ≻ le w {Vr = blame} ()
-
 Gᵇ-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → Gᵇ d n p w δ Vl Vr → Gᵇ d n′ p w δ Vl Vr
@@ -1403,7 +1377,7 @@ mutual
   starGround-down d le w (＇ X) r = tagRel-down d le w (tag w X) r
   starGround-down d le w (‵ ι) r = r
   starGround-down d z≤n w ★⇒★ r = tt
-  starGround-down d (s≤s le) w ★⇒★ r = starFun-down d le w r
+  starGround-down d (s≤s le) w ★⇒★ r = funStar-down d le ★⊑★ ★⊑★ w r
   starGround-down d z≤n w ∀★ r = tt
   starGround-down d (s≤s le) w ∀★ r = starAll-down d le w r
 

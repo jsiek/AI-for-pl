@@ -112,6 +112,10 @@ record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
 
 open Interp public
 
+-- a relation at every world, under an interpretation in it
+IRel : TyCtx → TyCtx → Set₁
+IRel Δ Δ′ = (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w) → Rel w
+
 infixr 5 _•ˢ_ _•ˡ_
 
 _•ˢ_ : ∀ {Δ Δ′} → Ty Δ′ → Δ ⇒ˢ Δ′ → suc Δ ⇒ˢ Δ′
@@ -267,8 +271,7 @@ peelSR ι (W ∷ Ys) c P V V′ = peelW ι W (repR Ys c) (peelSR ι Ys c P V) V�
 
 -- a value relation at the futures of w, at every stage up to n
 VRel : ℕ → World → Set₁
-VRel n w = ∀ {n′} → n′ ≤′ n → (w′ : World) → w′ ⊒ w
-  → Term (ΔL w′) → Term (storeR w′) → Set
+VRel n w = ∀ {n′} → n′ ≤′ n → (w′ : World) → w′ ⊒ w → Rel w′
 
 -- the world after two reductions, with chosen tags for the new left
 -- store variables; the right ran in its store, taking reserved scope
@@ -286,8 +289,7 @@ Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
       (ext (embedᶜˢ χsL) ρ (embedᶜˢ χsR) (coh-steps st)
         (Steps-grows st) ok (StoreRen-steps χsR)) Vl Vr
 
-ℰᵍ : Dir → (n : ℕ) (w : World) → VRel n w
-  → Term (ΔL w) → Term (storeR w) → Set
+ℰᵍ : Dir → (n : ℕ) (w : World) → VRel n w → Rel w
 -- the left runs out, blames within the steps, or reaches a value in k
 -- steps while the right reaches a related value
 ℰᵍ ≺ n w VR Ml Mr =
@@ -349,52 +351,44 @@ laterΩ R zero w τL τR V V′ = ⊤
 laterΩ R (suc k) w τL τR V V′ = R k w τL τR V V′
 
 mutual
-  𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
+  -- `≺`, into `★` (the first clause makes `𝒱` wait for its direction)
   𝒱 ≺ n ★⊑★ w δ Vl Vr = star ≺ n w Vl Vr
-  𝒱 ≻ n p@★⊑★ w δ Vl Vr = G n p w δ Vl Vr
-  𝒱 d n ι⊑ι w δ Vl Vr = Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ)
-  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
-  𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
-  𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
-  𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
-  𝒱 ≻ n r@(⇒⊑★ p q) w δ Vl Vr = G n r w δ Vl Vr
   𝒱 ≺ n (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
-  𝒱 ≻ n p@ι⊑★ w δ Vl Vr = G n p w δ Vl Vr
-  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
+  𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
   𝒱 ≺ n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnly ≺ n p w δ Vl Vr
-  𝒱 ≺ n (∀⊑ Anv z p) w δ Vl Vr = allOnly ≺ n p w δ Vl Vr
-  𝒱 ≻ n {A′ = ★} r@(∀⊑ Anv z p) w δ Vl Vr = G n r w δ Vl Vr
-  𝒱 ≻ n (∀⊑ Anv z p) w δ Vl Vr = allOnly ≻ n p w δ Vl Vr
   𝒱 ≺ n ∀★⊑★ w δ Vl Vr = starAll ≺ n w Vl Vr
-  𝒱 ≻ n p@∀★⊑★ w δ Vl Vr = G n p w δ Vl Vr
   𝒱 ≺ n (∀⊑★ ns p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
-  𝒱 ≻ n r@(∀⊑★ ns p) w δ Vl Vr = G n r w δ Vl Vr
+  -- both directions
+  𝒱 d n ι⊑ι w δ Vl Vr = Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ)
+  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
+  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
+  𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
+  𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
   𝒱 d n bot-elim w δ Vl Vr = ⊥
   𝒱 d n bot⊑★ w δ Vl Vr = ⊥
+  -- `≻`, into `★`: guarded
+  𝒱 ≻ n {A′ = ★} p w δ Vl Vr = G n p w δ Vl Vr
+  -- a left-only `∀` whose right type is not `★`
+  𝒱 d n (∀⊑ Anv z p) w δ Vl Vr = allOnly d n p w δ Vl Vr
 
   -- the value relation at a lower stage
   𝒱≤ : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   𝒱≤ d {n′} ≤′-refl p = 𝒱 d n′ p
   𝒱≤ d (≤′-step le) p = 𝒱≤ d le p
 
   -- the value relation strictly below n
   𝒱< : Dir → ∀ {m n} → suc m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   𝒱< d {m} ≤′-refl p = 𝒱 d m p
   𝒱< d (≤′-step lt) p = 𝒱< d lt p
 
   -- `≻` at a precision whose right type is `★`: nothing at stage 0, and
   -- otherwise the content read from stage n − 1, or from stage n on a
   -- smaller left term
-  G : ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  G : ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   G zero p w δ Vl Vr = ⊤
   G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
   G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
@@ -413,9 +407,7 @@ mutual
   -- bound variable occurs in it, so `★`, a base type and a variable are
   -- not bodies, and `Gᵇ` is empty there.  It reads the same stage only
   -- at a smaller body.
-  Gᵇ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → Φ ⊢ A ⊑ ★ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  Gᵇ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   Gᵇ d zero p w δ Vl Vr = ⊤
   Gᵇ d (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar d k p q w δ Vl Vr
   Gᵇ d (suc k) (∀⊑ Anv z p) w δ Vl Vr =
@@ -428,47 +420,40 @@ mutual
   Gᵇ d (suc k) bot⊑★ w δ Vl Vr = ⊥
 
   Gᵇ≤ : Dir → ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → Φ ⊢ A ⊑ ★ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   Gᵇ≤ d {m} ≤′-refl p = Gᵇ d m p
   Gᵇ≤ d (≤′-step le) p = Gᵇ≤ d le p
 
   G≤ : ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   G≤ {m} ≤′-refl p = G m p
   G≤ (≤′-step le) p = G≤ le p
 
   -- a leaf: a syntactic entry, or a semantic relation
-  leafRel : Dir → ℕ → (w : World) → Leaf (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  leafRel : Dir → ℕ → (w : World) → Leaf (ΔL w) (ΔR w) → Rel w
   leafRel d n w (syn e) Vl Vr = entry d n w e Vl Vr
   leafRel d n w (sem R) Vl Vr = R n w id↪ᵗ id↪ᵗ Vl Vr
 
   -- an entry: peel the seals, then read the contents
-  entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
   entry d n w (seals X Xs Ys c) (V ↓ s) Vr =
     IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
   entry d n w (seals X Xs Ys c) Vl Vr = ⊥
 
   peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
-    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
   peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr =
     IsSeal X (repL Xs c) s × peelL d n w g Xs Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
 
   peelR : Dir → ℕ → (w : World) → Mode
-    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
   peelR d n w g [] c V V′ = contents d n w g c V V′
   peelR d n w g (W ∷ Ys) c V V′ =
     peelW (ιʷ w) W (repR Ys c) (peelR d n w g Ys c V) V′
 
-  contents : Dir → ℕ → (w : World) → Mode → Desc (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  contents : Dir → ℕ → (w : World) → Mode → Desc (ΔL w) (ΔR w) → Rel w
   contents d zero w later c V V′ = ⊤
   contents d (suc k) w later (desc p env envR) V V′ =
     𝒱 d k p w (envI env envR) V V′
@@ -476,36 +461,29 @@ mutual
     G n p w (envI env envR) V V′
 
   -- `★`: both are injections, compared by the left ground
-  star : Dir → ℕ → (w : World) → Term (ΔL w) → Term (storeR w) → Set
+  star : Dir → ℕ → (w : World) → Rel w
   star d n w (W ⟨ _! ⦃ Gᵍ = g ⦄ c ⟩) Vr = starGround d n w g W Vr
   star d n w Vl Vr = ⊥
 
-  starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G
-    → Term (ΔL w) → Term (storeR w) → Set
+  starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G → Rel w
   starGround d n w (＇ X) W Vr = tagRel d n w (tag w X) W Vr
   starGround d n w (‵ ι) W Vr = baseInj ι W Vr
   starGround d zero w ★⇒★ W Vr = ⊤
-  starGround d (suc k) w ★⇒★ W Vr = starFun d k w W Vr
+  starGround d (suc k) w ★⇒★ W Vr =
+    funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
   starGround d zero w ∀★ W Vr = ⊤
   starGround d (suc k) w ∀★ W Vr = starAll d k w W Vr
 
-  tagRel : Dir → ℕ → (w : World) → Tag (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  tagRel : Dir → ℕ → (w : World) → Tag (ΔL w) (ΔR w) → Rel w
   tagRel d n w (just Y , e) W (Wr ⟨ c ⟩) =
     IsInjVarᴿ (ιʷ w) Y c × entry d n w e W Wr
   tagRel d n w (just Y , e) W Vr = ⊥
   tagRel d n w (nothing , e) W Vr = entry d n w e W Vr
 
-  starFun : Dir → ℕ → (w : World) → Term (ΔL w) → Term (storeR w) → Set
-  starFun d k w W (Wr ⟨ c ⟩) =
-    IsInj⇒ c × 𝒱 d k (⇒⊑⇒ {Φ = []} ★⊑★ ★⊑★) w closedI W Wr
-  starFun d k w W Vr = ⊥
-
   -- functions: related argument values in any future, the right one
   -- typed, give related results
   funRel : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
-    → Φ ⊢ A ⊑ A′ → Φ ⊢ B ⊑ B′ → (w : World)
-    → Interp Δ Δ′ (ΔL w) (ΔR w) → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ A′ → Φ ⊢ B ⊑ B′ → IRel Δ Δ′
   funRel d n {A′ = A′} p q w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) Wl Wr → Value Wl → Value Wr
     → 𝒱≤ d le p w′ (δ ↑ᴵ e) Wl Wr
@@ -515,8 +493,7 @@ mutual
         (renameᵗᵐ (ρL e) Vl · Wl) (renameᵗᵐ (ρS e) Vr · Wr)
 
   funStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
-    → Φ ⊢ A ⊑ ★ → Φ ⊢ B ⊑ ★ → (w : World)
-    → Interp Δ Δ′ (ΔL w) (ΔR w) → Term (ΔL w) → Term (storeR w) → Set
+    → Φ ⊢ A ⊑ ★ → Φ ⊢ B ⊑ ★ → IRel Δ Δ′
   funStar d n p q w δ Vl (Wr ⟨ c ⟩) = IsInj⇒ c × funRel d n p q w δ Vl Wr
   funStar d n p q w δ Vl Vr = ⊥
 
@@ -529,7 +506,7 @@ mutual
   ... | no _ = ⊥
 
   descBelow : Dir → ∀ {m n} → suc m ≤′ n → (w : World)
-    → Desc (ΔL w) (ΔR w) → Term (ΔL w) → Term (storeR w) → Set
+    → Desc (ΔL w) (ΔR w) → Rel w
   descBelow d lt w (desc p env envR) V V′ = 𝒱< d lt p w (envI env envR) V V′
 
   -- `≻`, left-only: the leaf is `G` itself, at stages up to n′ ≤ n
@@ -538,8 +515,7 @@ mutual
   ... | yes le′ = descG (≤′-trans (≤⇒≤′ le′) le) w (renameDesc τL τR c) V V′
   ... | no _ = ⊥
 
-  descG : ∀ {m n} → m ≤′ n → (w : World)
-    → Desc (ΔL w) (ΔR w) → Term (ΔL w) → Term (storeR w) → Set
+  descG : ∀ {m n} → m ≤′ n → (w : World) → Desc (ΔL w) (ΔR w) → Rel w
   descG le w (desc p env envR) V V′ = G≤ le p w (envI env envR) V V′
 
   -- the leaf for a left-only variable, behind the right wrappers Ys:
@@ -562,8 +538,7 @@ mutual
 
   -- both instantiate, at any well-formed sealed descriptor
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
-    → pair Φ ⊢ A ⊑ B → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → pair Φ ⊢ A ⊑ B → IRel Δ Δ′
   allPair d n {A = A} {B = B} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
     → WFS c
@@ -589,8 +564,7 @@ mutual
   -- only the left instantiates, at any well-formed sealed descriptor
   -- whose core relates into `★`
   allOnly : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
-    → only Φ ⊢ A ⊑ B → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → only Φ ⊢ A ⊑ B → IRel Δ Δ′
   allOnly d n {A = A} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
     → OnlyS c
@@ -605,8 +579,7 @@ mutual
   -- stage n′ ≤ k + 1, by `Gᵇ` (which is `𝒱` there at positive stages),
   -- and the new variable's leaf is bounded by n′ − 1 ≤ k
   allOnlyG : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → only Φ ⊢ A ⊑ ★ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → only Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allOnlyG d zero p w δ Vl Vr = ⊤
   allOnlyG d (suc k) {A = A} p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ suc k)
@@ -622,9 +595,7 @@ mutual
   -- left `∀`, right `∀★` payload, with a dead variable: both
   -- instantiate, at a well-formed sealed descriptor's two types, as in
   -- the pair clause (so that `∀X.★` with X dead is `∀★⊑★`)
-  allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → dead Φ ⊢ A ⊑ ★ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+  allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n {A = A} p w δ Vl Wr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
     → WFS c
@@ -636,8 +607,7 @@ mutual
         (renameᵗᵐ (ρS e) Wr ⦂∀ ★ [ T₀ ])
 
   allDeadStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → dead Φ ⊢ A ⊑ ★ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-    → Term (ΔL w) → Term (storeR w) → Set
+    → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDeadStar d n p w δ Vl (Wr ⟨ c ⟩) = IsInj∀ c × allDead d n p w δ Vl Wr
   allDeadStar d n p w δ Vl Vr = ⊥
 
@@ -646,7 +616,7 @@ mutual
   -- descriptor's two types and the bodies are related at `★`.  It is
   -- `★`'s `∀★` payload too.  The bodies are read by `starAt`, not `𝒱`,
   -- so that the clause at `∀★⊑★` does not call `𝒱` at the same stage.
-  starAll : Dir → ℕ → (w : World) → Term (ΔL w) → Term (storeR w) → Set
+  starAll : Dir → ℕ → (w : World) → Rel w
   starAll d n w Vl (Wr ⟨ c ⟩) =
     IsInj∀ c
     × (∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n)
@@ -660,8 +630,7 @@ mutual
   starAll d n w Vl Vr = ⊥
 
   -- `★` at a stage up to n
-  starAt : Dir → ∀ {m n} → m ≤′ n → (w : World)
-    → Term (ΔL w) → Term (storeR w) → Set
+  starAt : Dir → ∀ {m n} → m ≤′ n → (w : World) → Rel w
   starAt ≺ {m} ≤′-refl w = star ≺ m w
   starAt ≻ {m} ≤′-refl w = G m (★⊑★ {Φ = []}) w closedI
   starAt d (≤′-step le) w = starAt d le w
@@ -670,9 +639,7 @@ mutual
 -- The expression relation
 ------------------------------------------------------------------------
 
-ℰ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-  → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-  → Term (ΔL w) → Term (storeR w) → Set
+ℰ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
 ℰ d n p w δ = ℰᵍ d n w (λ le w′ e → 𝒱≤ d le p w′ (δ ↑ᴵ e))
 
 ------------------------------------------------------------------------
@@ -682,8 +649,6 @@ mutual
 -- related values whose right value is typed at its right type: the
 -- hypothesis of the cast lemma and the fundamental lemma's
 -- environments (notes/logrel-dgg.md, Section 7, "Typing the right")
-𝒱ᵀ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-  → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-  → Term (ΔL w) → Term (storeR w) → Set
+𝒱ᵀ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
 𝒱ᵀ d n {A′ = A′} p w δ Vl Vr =
   Typedᴿ w (substᵗ (δr δ) A′) Vr × 𝒱 d n p w δ Vl Vr

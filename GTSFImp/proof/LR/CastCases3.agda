@@ -431,7 +431,7 @@ starView d k w (v ↓ cv) ()
 -- the `★ ⇒ ★` payload of `★`, at `★⇒★ ⊑ ★`
 funOfStar : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {W Vr}
-  → Value Vr → starFun d k w W Vr
+  → Value Vr → funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
   → funStar d k (★⊑★ {Φ = Φ}) ★⊑★ w δ W Vr
 funOfStar ≺ k w (wr 《 i 》) (ij , f) = ij , fun★-at ≺ k w f
 funOfStar ≻ k w (wr 《 i 》) (ij , f) = ij , fun★-at ≻ k w f

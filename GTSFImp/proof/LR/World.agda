@@ -276,13 +276,15 @@ open _⊒_ public
 -- Relations relative to a store
 ------------------------------------------------------------------------
 
+-- a relation at a world: left terms are in the left store, right terms
+-- in the right store
+Rel : World → Set₁
+Rel w = Term (ΔL w) → Term (storeR w) → Set
+
 -- a relation at each stage, read at any world through embeddings of the
--- left store ΔL and the right scope ΔR into the world's; the right
--- terms are in the world's right store
+-- left store ΔL and the right scope ΔR into the world's
 RelΩ : TyCtx → TyCtx → Set₁
-RelΩ ΔL₀ ΔR₀ = (k : ℕ) (w : World)
-  → ΔL₀ ↪ᵗ ΔL w → ΔR₀ ↪ᵗ ΔR w
-  → Term (ΔL w) → Term (storeR w) → Set
+RelΩ ΔL₀ ΔR₀ = (k : ℕ) (w : World) → ΔL₀ ↪ᵗ ΔL w → ΔR₀ ↪ᵗ ΔR w → Rel w
 
 -- moving a relation to a larger store
 transportΩ : ∀ {ΔL₀ ΔR₀ ΔL₁ ΔR₁}

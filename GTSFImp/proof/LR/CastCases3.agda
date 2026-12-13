@@ -24,8 +24,9 @@ module proof.LR.CastCases3 where
 --     Against a right `id ★` both follow by `dropIdR`.
 --   * Plumbing: `★⊑★` and functions between `★` and `★` do not read the
 --     correspondence or the interpretation (`★-at`, `★≤-at`,
---     `fun★-at`); `⇒⊑★` from the `★⇒★` payload (`funOfStar`).  The
---     `∀★` payload of `★` is `∀★ ⊑ ★` itself (`starAll`).
+--     `fun★-at`, `all★-at`); `⇒⊑★` from the `★⇒★` payload
+--     (`funOfStar`).  The `∀★` payload of `★` is the relation at
+--     `∀X.★ ⊑ ★`, one stage down (`all★-at`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
@@ -55,7 +56,7 @@ open import proof.TypeSafety.Progress using (to-ground; from-ground;
 open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡; ℰ-resp; 𝒱-resp;
   ↑ᴵ-refl; ≈ᴵ-sym)
 open import proof.LR.Monotone using (𝒱-down; funRel-down;
-  starAll-down)
+  allDeadStar-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-bind₂;
   ℰ-bind₂ᵀ)
 open import proof.LR.ConvBase using (ℰ-zero)
@@ -100,6 +101,22 @@ module _ {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′} {Φ₂ : 
     ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
       (f e le Wl Wr wl wr (★≤-at d le _ a) t)
 
+  -- `∀X.★` with X dead, against an injection at `∀★`
+  all★-at : ∀ d n w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {V W}
+    → Value W
+    → allDeadStar d n (★⊑★ {Φ = dead Φ₁}) w δ₁ V W
+    → allDeadStar d n (★⊑★ {Φ = dead Φ₂}) w δ₂ V W
+  all★-at d n w (wr 《 i 》) (ij , f) =
+    ij , λ e le c wf T₀ eqT →
+      ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
+        (f e le c wf T₀ eqT)
+  all★-at d n w (ƛ N) ()
+  all★-at d n w (Λ v) ()
+  all★-at d n w ($ κ) ()
+  all★-at d n w (v ↑ rv) ()
+  all★-at d n w (v ↓ cv) ()
+
 ------------------------------------------------------------------------
 -- Injections
 ------------------------------------------------------------------------
@@ -143,14 +160,15 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   -- at `∀★`
   inj∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (ΔL w)}
       {W Vr}
-    → Value Vr → 𝒱 d k (∀★⊑★ {Φ = Φ}) w δ W Vr
+    → Value Vr → 𝒱 d k (∀⊑★ (★⊑★ {Φ = dead Φ})) w δ W Vr
     → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
         (W ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★)
                ⦃ Ans = nonstar-∀ ⦄ ⟩) Vr
   inj∀ ≺ zero w vr r = tt
-  inj∀ ≺ (suc k) w vr r = starAll-down ≺ (n≤1+n k) w r
+  inj∀ ≺ (suc k) w vr r =
+    all★-at ≺ k w vr (allDeadStar-down ≺ (n≤1+n k) ★⊑★ w r)
   inj∀ ≻ zero w vr r = r
-  inj∀ ≻ (suc k) w vr r = r
+  inj∀ ≻ (suc k) w vr r = all★-at ≻ k w vr r
 
 ------------------------------------------------------------------------
 -- A cast that is the identity at its ground only after the
@@ -387,7 +405,7 @@ case!L ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ .(∀ᶜ (id ★)) ih d
     {δ} h pC {Vl} {Vr} vl vr (t , a) | same =
   ℰ-value d n ★⊑★ w (vl 《 inj 》) vr
     (★-at d n w (inj∀ d n w vr
-      (subst (λ q → 𝒱 d n q w (srcI h) Vl Vr) (⊑-unique p ∀★⊑★) a)))
+      (subst (λ q → 𝒱 d n q w (srcI h) Vl Vr) (⊑-unique p (∀⊑★ ★⊑★)) a)))
 case!L {A = A} ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★⊑★ w {δ} h
     pC vl vr hyp | other A≢G
     with substᵗ (δl δ) A ≟Ty `∀ ★
@@ -396,10 +414,10 @@ case!L {A = A} ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★�
   ⊥-elim (collapse!∀ (starFree h) c A≢G eq)
 case!L {A = A} ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★⊑★ w {δ} h
     pC vl vr (t , a) | other A≢G | no neq =
-  groundStep d n ∀★⊑★ w
+  groundStep d n (∀⊑★ ★⊑★) w
     (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★)) ⦃ Ans = nonstar-∀ ⦄))
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vl neq)
-    (λ s≤ → ih d _ p ∀★⊑★ w h pC vl vr
+    (λ s≤ → ih d _ p (∀⊑★ ★⊑★) w h pC vl vr
       (t , 𝒱-down d s≤ p w (goodS h) a))
     (λ e k≤ ql qr r → ℰ-value d _ ★⊑★ _ (ql 《 inj 》) qr (inj∀ d _ _ qr r))
 
@@ -537,41 +555,41 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   proj⇒ ≻ zero w vl vr a = ℰ-zero ≻ (⇒⊑★ ★⊑★ ★⊑★) w
   proj⇒ ≻ (suc k) w vl vr a = untag⇒ ≻ k w vr (starView ≻ (suc k) w vl a)
 
-  -- the projection `？∀★`: the payload is the relation at `∀★ ⊑ ★`
+  -- the projection `？∀★`: the payload is the relation at `∀X.★ ⊑ ★`
   untag∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (ΔL w)}
       {Vl Vr}
     → Value Vr → StarView d (suc k) w Vl Vr
-    → ℰ d (suc k) (∀★⊑★ {Φ = Φ}) w δ
+    → ℰ d (suc k) (∀⊑★ (★⊑★ {Φ = dead Φ})) w δ
         (Vl ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ} ∀★)
                 ⦃ Bns = nonstar-∀ ⦄ ⟩) Vr
   untag∀ ≺ k w vr
       (tagged {Hᵍ = ∀★} {H∼★ = ∀∼★} {Hns = nonstar-∀} wv a) =
-    ℰ-stepL ≺ k ∀★⊑★ w
+    ℰ-stepL ≺ k (∀⊑★ ★⊑★) w
       (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
         ⦃ Gns = nonstar-∀ ⦄ wv)
-      (ℰ-value ≺ k ∀★⊑★ w wv vr a)
+      (ℰ-value ≺ k (∀⊑★ ★⊑★) w wv vr (all★-at ≺ k w vr a))
   untag∀ ≻ k w vr
       (tagged {Hᵍ = ∀★} {H∼★ = ∀∼★} {Hns = nonstar-∀} wv a) =
-    ℰ-stepL ≻ (suc k) ∀★⊑★ w
+    ℰ-stepL ≻ (suc k) (∀⊑★ ★⊑★) w
       (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
         ⦃ Gns = nonstar-∀ ⦄ wv)
-      (ℰ-value ≻ (suc k) ∀★⊑★ w wv vr a)
+      (ℰ-value ≻ (suc k) (∀⊑★ ★⊑★) w wv vr (all★-at ≻ k w vr a))
   untag∀ d k w vr (tagged {Hᵍ = ＇ X} wv a) =
-    ℰ-blameStep d (suc k) ∀★⊑★ w (untagBad wv (λ ()))
+    ℰ-blameStep d (suc k) (∀⊑★ ★⊑★) w (untagBad wv (λ ()))
   untag∀ d k w vr (tagged {Hᵍ = ‵ ι} wv a) =
-    ℰ-blameStep d (suc k) ∀★⊑★ w (untagBad wv (λ ()))
+    ℰ-blameStep d (suc k) (∀⊑★ ★⊑★) w (untagBad wv (λ ()))
   untag∀ d k w vr (tagged {Hᵍ = ★⇒★} wv a) =
-    ℰ-blameStep d (suc k) ∀★⊑★ w (untagBad wv (λ ()))
+    ℰ-blameStep d (suc k) (∀⊑★ ★⊑★) w (untagBad wv (λ ()))
 
   proj∀ : ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (ΔL w)}
       {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n (★⊑★ {Φ = Φ}) w δ Vl Vr
-    → ℰ d n (∀★⊑★ {Φ = Φ}) w δ
+    → ℰ d n (∀⊑★ (★⊑★ {Φ = dead Φ})) w δ
         (Vl ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ} ∀★)
                 ⦃ Bns = nonstar-∀ ⦄ ⟩) Vr
-  proj∀ ≺ zero w vl vr a = ℰ-zero ≺ ∀★⊑★ w
+  proj∀ ≺ zero w vl vr a = ℰ-zero ≺ (∀⊑★ ★⊑★) w
   proj∀ ≺ (suc k) w vl vr a = untag∀ ≺ k w vr (starView ≺ (suc k) w vl a)
-  proj∀ ≻ zero w vl vr a = ℰ-zero ≻ ∀★⊑★ w
+  proj∀ ≻ zero w vl vr a = ℰ-zero ≻ (∀⊑★ ★⊑★) w
   proj∀ ≻ (suc k) w vl vr a = untag∀ ≻ k w vr (starView ≻ (suc k) w vl a)
 
 ------------------------------------------------------------------------
@@ -657,12 +675,12 @@ case？L {B = B} ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c ih d n �
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vl
       (λ eq → neq (sym eq)))
     (λ s≤ → proj⇒ d _ w vl vr (𝒱-down d s≤ ★⊑★ w (goodS h) a))
--- `∀★`: the payload is the relation at `∀★ ⊑ ★` (the pair clause)
+-- `∀★`: the payload is the relation at `∀X.★ ⊑ ★` (the dead clause)
 case？L ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★⊑★ r w {δ} h pC vl vr hyp
     with from-ground ∀★ c
 case？L ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ .(∀ᶜ (id ★)) ih d n ★⊑★ r
     w {δ} h pC vl vr (t , a) | same =
-  subst (λ q → ℰ d n q w δ _ _) (⊑-unique ∀★⊑★ r)
+  subst (λ q → ℰ d n q w δ _ _) (⊑-unique (∀⊑★ ★⊑★) r)
     (proj∀ d n w vl vr (★-at d n w a))
 case？L {B = B} ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★⊑★ r w {δ}
     h pC vl vr hyp | other B≢G
@@ -672,7 +690,7 @@ case？L {B = B} ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★�
   ⊥-elim (collapse？∀ (starFree h) c B≢G (sym eq))
 case？L {B = B} ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★⊑★ r w {δ}
     h pC vl vr (t , a) | other B≢G | no neq =
-  expandStep c ih d n ∀★⊑★ r w h pC t
+  expandStep c ih d n (∀⊑★ ★⊑★) r w h pC t
     (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vl
       (λ eq → neq (sym eq)))
     (λ s≤ → proj∀ d _ w vl vr (𝒱-down d s≤ ★⊑★ w (goodS h) a))

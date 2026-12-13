@@ -59,11 +59,12 @@ module proof.LR.Relation where
 --     descriptor one stage down in `≻` (`laterΩ`; notes/logrel-dgg.md,
 --     "The wrapper rule", R1 and D-1), as an entry with the same
 --     wrappers does.
---   * `∀★ ⊑ ★` is the pair clause at `★ ⊑ ★` (`starAll`), the same
---     relation as `★`'s `∀★` payload, and the dead-variable clause
---     instantiates at a descriptor's two types too: instantiations at
---     unrelated types (ℕ against 𝔹) are not given by the fundamental
---     lemma's `Λ⊑Λ` (notes/logrel-dgg.md, "`？` at ground `∀★`").
+--   * The dead-variable clause (`allDeadStar`, at `∀⊑★ p`) instantiates
+--     both sides, at a well-formed sealed descriptor's two types:
+--     instantiations at unrelated types (ℕ against 𝔹) are not given by
+--     the fundamental lemma's `Λ⊑Λ` (notes/logrel-dgg.md, "`？` at
+--     ground `∀★`").  `★`'s `∀★` payload is that clause at `★ ⊑ ★`, one
+--     stage down, as its `★ → ★` payload is the function clause.
 
 open import Data.Empty using (⊥)
 import Data.Fin as Fin
@@ -239,8 +240,7 @@ injAll V = ⊥
 injOf : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} → Φ ⊢ A ⊑ B → ∀ {Θ} → Term Θ → Set
 injOf (⇒⊑★ p q) V = injFun V
 injOf (∀⊑ Anv z p) V = injOf p V
-injOf ∀★⊑★ V = injAll V
-injOf (∀⊑★ ns p) V = injAll V
+injOf (∀⊑★ p) V = injAll V
 injOf p V = ⊤
 
 ------------------------------------------------------------------------
@@ -357,8 +357,7 @@ mutual
   𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
   𝒱 ≺ n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnly ≺ n p w δ Vl Vr
-  𝒱 ≺ n ∀★⊑★ w δ Vl Vr = starAll ≺ n w Vl Vr
-  𝒱 ≺ n (∀⊑★ ns p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
+  𝒱 ≺ n (∀⊑★ p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
   -- both directions
   𝒱 d n ι⊑ι w δ Vl Vr = Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ)
   𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
@@ -395,8 +394,7 @@ mutual
   G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = leafRel ≻ (suc k) w (leaf δ X) Vl Vr
   G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG ≻ (suc k) p w δ Vl Vr
-  G (suc k) ∀★⊑★ w δ Vl Vr = starAll ≻ k w Vl Vr
-  G (suc k) (∀⊑★ ns p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
+  G (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
   G (suc k) bot⊑★ w δ Vl Vr = ⊥
   G (suc k) p w δ Vl Vr = 𝒱 ≻ k p w δ Vl Vr
 
@@ -411,8 +409,7 @@ mutual
   Gᵇ d (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar d k p q w δ Vl Vr
   Gᵇ d (suc k) (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG d (suc k) p w δ Vl Vr
-  Gᵇ d (suc k) ∀★⊑★ w δ Vl Vr = starAll d k w Vl Vr
-  Gᵇ d (suc k) (∀⊑★ ns p) w δ Vl Vr = allDeadStar d k p w δ Vl Vr
+  Gᵇ d (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar d k p w δ Vl Vr
   Gᵇ d (suc k) ★⊑★ w δ Vl Vr = ⊥
   Gᵇ d (suc k) ι⊑★ w δ Vl Vr = ⊥
   Gᵇ d (suc k) (X⊑★ x) w δ Vl Vr = ⊥
@@ -471,7 +468,8 @@ mutual
   starGround d (suc k) w ★⇒★ W Vr =
     funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
   starGround d zero w ∀★ W Vr = ⊤
-  starGround d (suc k) w ∀★ W Vr = starAll d k w W Vr
+  starGround d (suc k) w ∀★ W Vr =
+    allDeadStar d k (★⊑★ {Φ = dead []}) w closedI W Vr
 
   tagRel : Dir → ℕ → (w : World) → Tag (ΔL w) (ΔR w) → Rel w
   tagRel d n w (just Y , e) W (Wr ⟨ c ⟩) =
@@ -593,7 +591,9 @@ mutual
 
   -- left `∀`, right `∀★` payload, with a dead variable: both
   -- instantiate, at a well-formed sealed descriptor's two types, as in
-  -- the pair clause (so that `∀X.★` with X dead is `∀★⊑★`)
+  -- the pair clause, and the bodies are related at p.  The dead
+  -- variable's leaf is never read.  At `★⊑★` this is `∀★` against an
+  -- injection at `∀★` (Section 6.5), and `★`'s `∀★` payload.
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n {A = A} p w δ Vl Wr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (c : SDesc (ΔL w′) (ΔR w′))
@@ -609,30 +609,6 @@ mutual
     → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDeadStar d n p w δ Vl (Wr ⟨ c ⟩) = IsInj∀ c × allDead d n p w δ Vl Wr
   allDeadStar d n p w δ Vl Vr = ⊥
-
-  -- `∀★` against an injection at `∀★`: the pair clause at `★⊑★`
-  -- (Section 6.5), both instantiate at a well-formed sealed
-  -- descriptor's two types and the bodies are related at `★`.  It is
-  -- `★`'s `∀★` payload too.  The bodies are read by `starAt`, not `𝒱`,
-  -- so that the clause at `∀★⊑★` does not call `𝒱` at the same stage.
-  starAll : Dir → ℕ → (w : World) → Rel w
-  starAll d n w Vl (Wr ⟨ c ⟩) =
-    IsInj∀ c
-    × (∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n)
-         (c₀ : SDesc (ΔL w′) (ΔR w′))
-       → WFS c₀
-       → PreTy (ιʷ w′) (rightTyS c₀) λ T₀ →
-         ℰᵍ d n′ w′
-           (λ le′ w″ e′ → starAt d (≤′-trans le′ le) w″)
-           (renameᵗᵐ (ρL e) Vl ⦂∀ ★ [ leftTyS c₀ ])
-           (renameᵗᵐ (ρS e) Wr ⦂∀ ★ [ T₀ ]))
-  starAll d n w Vl Vr = ⊥
-
-  -- `★` at a stage up to n
-  starAt : Dir → ∀ {m n} → m ≤′ n → (w : World) → Rel w
-  starAt ≺ {m} ≤′-refl w = star ≺ m w
-  starAt ≻ {m} ≤′-refl w = G m (★⊑★ {Φ = []}) w closedI
-  starAt d (≤′-step le) w = starAt d le w
 
 ------------------------------------------------------------------------
 -- The expression relation

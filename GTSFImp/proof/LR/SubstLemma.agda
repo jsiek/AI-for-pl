@@ -220,78 +220,8 @@ pred< {k} lt = <-trans (n<1+n k) lt
 𝒱-X★ ≻ n o w = ⇔-id
 
 ------------------------------------------------------------------------
--- `∀⊑★`, `∀★⊑★`, and `G`
+-- `≻` into `★` and `G`
 ------------------------------------------------------------------------
-
--- the relation at `∀⊑★` with body p, without the non-`★` premise
-deadStarRel : Dir → ℕ → ∀ {Ψ : Corr Δ Δ′} {A} → dead Ψ ⊢ A ⊑ ★
-  → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
-  → Term (ΔL w) → Term (storeR w) → Set
-deadStarRel ≺ n p w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
-deadStarRel ≻ zero p w δ Vl Vr = ⊤
-deadStarRel ≻ (suc k) p w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
-
-𝒱-deadStar : ∀ d n {Ψ : Corr Δ Δ′} {A} (ns : NonStar A)
-    (p : dead Ψ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d n (∀⊑★ ns p) w δ Vl Vr ⇔ deadStarRel d n p w δ Vl Vr
-𝒱-deadStar ≺ n ns p w = ⇔-id
-𝒱-deadStar ≻ zero ns p w = ⇔-id
-𝒱-deadStar ≻ (suc k) ns p w = ⇔-id
-
--- `★`, whatever the interpretation
-𝒱≤-★ : ∀ d {m n} (le : m ≤′ n) {Ψ : Corr Δ Δ′} w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱≤ d le (★⊑★ {Φ = Ψ}) w δ V V′ ⇔ starAt d le w V V′
-𝒱≤-★ ≺ ≤′-refl w = ⇔-id
-𝒱≤-★ ≻ {zero} ≤′-refl w = ⇔-id
-𝒱≤-★ ≻ {suc m} ≤′-refl w = ⇔-id
-𝒱≤-★ ≺ (≤′-step le) w = 𝒱≤-★ ≺ le w
-𝒱≤-★ ≻ (≤′-step le) w = 𝒱≤-★ ≻ le w
-
--- `∀X.★` with a dead X is `∀★`
-allDeadStar-★ : ∀ d n {Ψ : Corr Δ Δ′} w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {Vl Vr}
-  → allDeadStar d n (★⊑★ {Φ = dead Ψ}) w δ Vl Vr ⇔ starAll d n w Vl Vr
-allDeadStar-★ d n w {Vr = ` x} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = ƛ M} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = L · M} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = Λ M} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = L ⦂∀ C [ T ]} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = $ κ} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = L ⊕[ op ] M} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = Wr ⟨ c ⟩} =
-  iff (λ r → proj₁ r , λ e le c wf T₀ eqT →
-         ℰᵍ-map d _ _
-           (λ le′ w″ e′ V V′ → to (𝒱≤-★ d (≤′-trans le′ le) w″))
-           (proj₂ r e le c wf T₀ eqT))
-      (λ r → proj₁ r , λ e le c wf T₀ eqT →
-         ℰᵍ-map d _ _
-           (λ le′ w″ e′ V V′ → from (𝒱≤-★ d (≤′-trans le′ le) w″))
-           (proj₂ r e le c wf T₀ eqT))
-allDeadStar-★ d n w {Vr = M ↑ c} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = M ↓ c} = iff (λ ()) (λ ())
-allDeadStar-★ d n w {Vr = blame} = iff (λ ()) (λ ())
-
--- the relation at `∀★ᵖ q`
-deadStar-∀★ᵖ : ∀ d n {Ψ : Corr Δ Δ′} {C} (q : Ψ ⊢ C ⊑ ★) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → deadStarRel d n (wk-deadᵖ q) w δ Vl Vr ⇔ 𝒱 d n (∀★ᵖ q) w δ Vl Vr
-deadStar-∀★ᵖ ≺ n ★⊑★ w = allDeadStar-★ ≺ n w
-deadStar-∀★ᵖ ≻ zero ★⊑★ w = ⇔-id
-deadStar-∀★ᵖ ≻ (suc k) ★⊑★ w = allDeadStar-★ ≻ k w
-deadStar-∀★ᵖ d n q@(⇒⊑★ p₁ p₂) w =
-  ⇔-sym (𝒱-deadStar d n nonstar-⇒ (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@ι⊑★ w = ⇔-sym (𝒱-deadStar d n nonstar-ι (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@(X⊑★ x) w =
-  ⇔-sym (𝒱-deadStar d n nonstar-X (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@(∀⊑ a z p) w =
-  ⇔-sym (𝒱-deadStar d n nonstar-∀ (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@∀★⊑★ w =
-  ⇔-sym (𝒱-deadStar d n nonstar-∀ (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@(∀⊑★ ns p) w =
-  ⇔-sym (𝒱-deadStar d n nonstar-∀ (wk-deadᵖ q) w)
-deadStar-∀★ᵖ d n q@bot⊑★ w =
-  ⇔-sym (𝒱-deadStar d n nonstar-∀ (wk-deadᵖ q) w)
 
 -- at a right type `★` and a positive stage, `≻` is `G`
 𝒱≻★-G : ∀ k {Ψ : Corr Δ Δ′} {C} (q : Ψ ⊢ C ⊑ ★) w
@@ -302,8 +232,7 @@ deadStar-∀★ᵖ d n q@bot⊑★ w =
 𝒱≻★-G k ι⊑★ w = ⇔-id
 𝒱≻★-G k (X⊑★ x) w = ⇔-id
 𝒱≻★-G k (∀⊑ a z p) w = ⇔-id
-𝒱≻★-G k ∀★⊑★ w = ⇔-id
-𝒱≻★-G k (∀⊑★ ns p) w = ⇔-id
+𝒱≻★-G k (∀⊑★ p) w = ⇔-id
 𝒱≻★-G k bot⊑★ w = ⇔-id
 
 ------------------------------------------------------------------------
@@ -408,8 +337,7 @@ injOf-ren R (⇒⊑★ p q) = ⇔-id
 injOf-ren R ι⊑★ = ⇔-id
 injOf-ren R (X⊑★ x) = ⇔-id
 injOf-ren R (∀⊑ a z p) {V = V} = injOf-ren (ext-onlyᴿ R) p {V = V}
-injOf-ren R ∀★⊑★ = ⇔-id
-injOf-ren R (∀⊑★ ns p) = ⇔-id
+injOf-ren R (∀⊑★ p) = ⇔-id
 injOf-ren R bot-elim = ⇔-id
 injOf-ren R bot⊑★ = ⇔-id
 
@@ -446,10 +374,8 @@ mutual
   𝒱-ren ≻ n R (∀⊑ {B = ‵ ι} a z p) w h = allOnly-ren ≻ n R p w h
   𝒱-ren ≻ n R (∀⊑ {B = B ⇒ C} a z p) w h = allOnly-ren ≻ n R p w h
   𝒱-ren ≻ n R (∀⊑ {B = `∀ B} a z p) w h = allOnly-ren ≻ n R p w h
-  𝒱-ren ≺ n R ∀★⊑★ w h = ⇔-id
-  𝒱-ren ≻ n R ∀★⊑★ w h = G-ren n R ∀★⊑★ w h
-  𝒱-ren ≺ n R (∀⊑★ ns p) w h = allDeadStar-ren ≺ n R p w h
-  𝒱-ren ≻ n R (∀⊑★ ns p) w h = G-ren n R (∀⊑★ ns p) w h
+  𝒱-ren ≺ n R (∀⊑★ p) w h = allDeadStar-ren ≺ n R p w h
+  𝒱-ren ≻ n R (∀⊑★ p) w h = G-ren n R (∀⊑★ p) w h
   𝒱-ren ≺ n R bot-elim w h = iff (λ ()) (λ ())
   𝒱-ren ≻ n R bot-elim w h = iff (λ ()) (λ ())
   𝒱-ren ≺ n R bot⊑★ w h = iff (λ ()) (λ ())
@@ -476,8 +402,7 @@ mutual
   G-ren (suc k) R (X⊑★ {X = X} x) w h = leafRel-⇔ ≻ (suc k) w (rleaf h X)
   G-ren (suc k) R (∀⊑ a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren ≻ (suc k) R p w h)
-  G-ren (suc k) R ∀★⊑★ w h = ⇔-id
-  G-ren (suc k) R (∀⊑★ ns p) w h = allDeadStar-ren ≻ k R p w h
+  G-ren (suc k) R (∀⊑★ p) w h = allDeadStar-ren ≻ k R p w h
   G-ren (suc k) R bot⊑★ w h = iff (λ ()) (λ ())
 
   Gᵇ-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
@@ -489,8 +414,7 @@ mutual
   Gᵇ-ren d (suc k) R (⇒⊑★ p q) w h = funStar-ren d k R p q w h
   Gᵇ-ren d (suc k) R (∀⊑ a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren d (suc k) R p w h)
-  Gᵇ-ren d (suc k) R ∀★⊑★ w h = ⇔-id
-  Gᵇ-ren d (suc k) R (∀⊑★ ns p) w h = allDeadStar-ren d k R p w h
+  Gᵇ-ren d (suc k) R (∀⊑★ p) w h = allDeadStar-ren d k R p w h
   Gᵇ-ren d (suc k) R ★⊑★ w h = iff (λ ()) (λ ())
   Gᵇ-ren d (suc k) R ι⊑★ w h = iff (λ ()) (λ ())
   Gᵇ-ren d (suc k) R (X⊑★ x) w h = iff (λ ()) (λ ())
@@ -836,19 +760,7 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
                (𝒱-resp d n (σo S x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ₂)) r)))
 
 -- the ground a left-only `∀`'s body predicts, under substitution: a
--- body is not a variable, and over a left-only variable sent to `★` a
--- dead body becomes `∀★⊑★`
-injAll-∀★ᵖ : ∀ {Ψ : Corr Δ Δ′} {C} (q : Ψ ⊢ C ⊑ ★) {Θ} {V : Term Θ}
-  → injAll V ⇔ injOf (∀★ᵖ q) V
-injAll-∀★ᵖ ★⊑★ = ⇔-id
-injAll-∀★ᵖ (⇒⊑★ p₁ p₂) = ⇔-id
-injAll-∀★ᵖ ι⊑★ = ⇔-id
-injAll-∀★ᵖ (X⊑★ x) = ⇔-id
-injAll-∀★ᵖ (∀⊑ a z p) = ⇔-id
-injAll-∀★ᵖ ∀★⊑★ = ⇔-id
-injAll-∀★ᵖ (∀⊑★ ns p) = ⇔-id
-injAll-∀★ᵖ bot⊑★ = ⇔-id
-
+-- body is not a variable
 injOf-subst : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′) {A B}
     → NonVar A → (p : Ψ ⊢ A ⊑ B) → ∀ {Θ} {V : Term Θ}
   → injOf p V ⇔ injOf (substᵖ S p) V
@@ -861,27 +773,9 @@ injOf-subst S nv (⇒⊑★ p q) = ⇔-id
 injOf-subst S nv ι⊑★ = ⇔-id
 injOf-subst S () (X⊑★ x)
 injOf-subst S nv (∀⊑ a z p) {V = V} = injOf-subst (exts-onlyˢ S) a p {V = V}
-injOf-subst S nv ∀★⊑★ = ⇔-id
-injOf-subst S nv (∀⊑★ nonstar-X (X⊑★ (only-dead x))) {V = V} =
-  injAll-∀★ᵖ (σo S x) {V = V}
-injOf-subst S nv (∀⊑★ nonstar-ι p) = ⇔-id
-injOf-subst S nv (∀⊑★ nonstar-⇒ p) = ⇔-id
-injOf-subst S nv (∀⊑★ nonstar-∀ p) = ⇔-id
+injOf-subst S nv (∀⊑★ p) = ⇔-id
 injOf-subst S nv bot-elim = ⇔-id
 injOf-subst S nv bot⊑★ = ⇔-id
-
--- the body of a left-only `∀` at `∀★ᵖ q`
-Gᵇ-∀★ᵖ : ∀ d k {Ψ : Corr Δ Δ′} {C} (q : Ψ ⊢ C ⊑ ★) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allDeadStar d k (wk-deadᵖ q) w δ Vl Vr ⇔ Gᵇ d (suc k) (∀★ᵖ q) w δ Vl Vr
-Gᵇ-∀★ᵖ d k ★⊑★ w = allDeadStar-★ d k w
-Gᵇ-∀★ᵖ d k (⇒⊑★ p₁ p₂) w = ⇔-id
-Gᵇ-∀★ᵖ d k ι⊑★ w = ⇔-id
-Gᵇ-∀★ᵖ d k (X⊑★ x) w = ⇔-id
-Gᵇ-∀★ᵖ d k (∀⊑ a z p) w = ⇔-id
-Gᵇ-∀★ᵖ d k ∀★⊑★ w = ⇔-id
-Gᵇ-∀★ᵖ d k (∀⊑★ ns p) w = ⇔-id
-Gᵇ-∀★ᵖ d k bot⊑★ w = ⇔-id
 
 mutual
   𝒱-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′)
@@ -922,12 +816,8 @@ mutual
     allOnly-subst ≻ n S p w h lt
   𝒱-subst ≻ n S (∀⊑ {B = `∀ B} a z p) w h pos lt =
     allOnly-subst ≻ n S p w h lt
-  𝒱-subst ≺ n S ∀★⊑★ w h pos lt = ⇔-id
-  𝒱-subst ≻ n S ∀★⊑★ w h pos lt = G-subst n S ∀★⊑★ w h lt
-  𝒱-subst ≺ n S (∀⊑★ ns p) w h pos lt =
-    deadStar-subst ≺ n S ns p w h lt
-  𝒱-subst ≻ n S (∀⊑★ ns p) w h pos lt =
-    deadStar-subst ≻ n S ns p w h lt
+  𝒱-subst ≺ n S (∀⊑★ p) w h pos lt = allDeadStar-subst ≺ n S p w h lt
+  𝒱-subst ≻ n S (∀⊑★ p) w h pos lt = G-subst n S (∀⊑★ p) w h lt
   𝒱-subst ≺ n S bot-elim w h pos lt = iff (λ ()) (λ ())
   𝒱-subst ≻ n S bot-elim w h pos lt = iff (λ ()) (λ ())
   𝒱-subst ≺ n S bot⊑★ w h pos lt = iff (λ ()) (λ ())
@@ -941,44 +831,6 @@ mutual
     → ∀ {Vl Vr} → 𝒱≤ d le p w δ₁ Vl Vr ⇔ 𝒱≤ d le (substᵖ S p) w δ₂ Vl Vr
   𝒱≤-subst d {n′} ≤′-refl S p w h pos lt = 𝒱-subst d n′ S p w h pos lt
   𝒱≤-subst d (≤′-step le) S p w h pos lt = 𝒱≤-subst d le S p w h pos lt
-
-  -- `∀⊑★`: the body is substituted under a dead variable; over a
-  -- left-only variable sent to `★`, the result is `∀★⊑★`
-  deadStar-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
-      (S : PSub Ψ Ψ′) {A} (ns : NonStar A) (p : dead Ψ ⊢ A ⊑ ★) {N} w
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
-      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-    → SubI S d N w δ₁ δ₂ → n < N
-    → ∀ {Vl Vr} → 𝒱 d n (∀⊑★ ns p) w δ₁ Vl Vr
-        ⇔ 𝒱 d n (substᵖ S (∀⊑★ ns p)) w δ₂ Vl Vr
-  deadStar-subst d n S nonstar-X p@(X⊑★ (only-dead x)) w h lt =
-    ⇔-trans (𝒱-deadStar d n nonstar-X p w)
-      (⇔-trans (deadStarRel-subst d n S p w h lt)
-        (deadStar-∀★ᵖ d n (σo S x) w))
-  deadStar-subst d n S nonstar-ι p w h lt =
-    ⇔-trans (𝒱-deadStar d n nonstar-ι p w)
-      (⇔-trans (deadStarRel-subst d n S p w h lt)
-        (⇔-sym (𝒱-deadStar d n nonstar-ι (substᵖ (exts-deadˢ S) p) w)))
-  deadStar-subst d n S nonstar-⇒ p w h lt =
-    ⇔-trans (𝒱-deadStar d n nonstar-⇒ p w)
-      (⇔-trans (deadStarRel-subst d n S p w h lt)
-        (⇔-sym (𝒱-deadStar d n nonstar-⇒ (substᵖ (exts-deadˢ S) p) w)))
-  deadStar-subst d n S nonstar-∀ p w h lt =
-    ⇔-trans (𝒱-deadStar d n nonstar-∀ p w)
-      (⇔-trans (deadStarRel-subst d n S p w h lt)
-        (⇔-sym (𝒱-deadStar d n nonstar-∀ (substᵖ (exts-deadˢ S) p) w)))
-
-  deadStarRel-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
-      (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
-      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-    → SubI S d N w δ₁ δ₂ → n < N
-    → ∀ {Vl Vr} → deadStarRel d n p w δ₁ Vl Vr
-        ⇔ deadStarRel d n (substᵖ (exts-deadˢ S) p) w δ₂ Vl Vr
-  deadStarRel-subst ≺ n S p w h lt = allDeadStar-subst ≺ n S p w h lt
-  deadStarRel-subst ≻ zero S p w h lt = ⇔-id
-  deadStarRel-subst ≻ (suc k) S p w h lt =
-    allDeadStar-subst ≻ k S p w h (pred< lt)
 
   G-subst : ∀ n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′)
       {A} (p : Ψ ⊢ A ⊑ ★) {N} w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
@@ -995,10 +847,8 @@ mutual
   G-subst (suc k) S (∀⊑ a z p) w h lt =
     ×-⇔ (injOf-subst (exts-onlyˢ S) a p)
       (allOnlyG-subst ≻ (suc k) S a p w h (<⇒≤ lt))
-  G-subst (suc k) S ∀★⊑★ w h lt = ⇔-id
-  G-subst (suc k) S (∀⊑★ ns p) w h lt =
-    ⇔-trans (deadStar-subst ≻ (suc k) S ns p w h lt)
-      (𝒱≻★-G k (substᵖ S (∀⊑★ ns p)) w)
+  G-subst (suc k) S (∀⊑★ p) w h lt =
+    allDeadStar-subst ≻ k S p w h (pred< lt)
   G-subst (suc k) S bot⊑★ w h lt = iff (λ ()) (λ ())
 
   -- the body of a left-only `∀`, which is not a variable: at stage
@@ -1015,15 +865,7 @@ mutual
   Gᵇ-subst d (suc k) S nv (∀⊑ a z p) w h lt =
     ×-⇔ (injOf-subst (exts-onlyˢ S) a p)
       (allOnlyG-subst d (suc k) S a p w h lt)
-  Gᵇ-subst d (suc k) S nv ∀★⊑★ w h lt = ⇔-id
-  Gᵇ-subst d (suc k) S nv (∀⊑★ nonstar-X p@(X⊑★ (only-dead x))) w h lt =
-    ⇔-trans (allDeadStar-subst d k S p w h lt)
-      (Gᵇ-∀★ᵖ d k (σo S x) w)
-  Gᵇ-subst d (suc k) S nv (∀⊑★ nonstar-ι p) w h lt =
-    allDeadStar-subst d k S p w h lt
-  Gᵇ-subst d (suc k) S nv (∀⊑★ nonstar-⇒ p) w h lt =
-    allDeadStar-subst d k S p w h lt
-  Gᵇ-subst d (suc k) S nv (∀⊑★ nonstar-∀ p) w h lt =
+  Gᵇ-subst d (suc k) S nv (∀⊑★ p) w h lt =
     allDeadStar-subst d k S p w h lt
   Gᵇ-subst d (suc k) S nv ★⊑★ w h lt = iff (λ ()) (λ ())
   Gᵇ-subst d (suc k) S nv ι⊑★ w h lt = iff (λ ()) (λ ())

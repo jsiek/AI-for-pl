@@ -45,18 +45,18 @@ open import proof.LR.Frame using (cast)
 open import proof.TypeSafety.Progress using (to-ground; same; other)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; ℰ-resp; 𝒱-resp;
   ↑ᴵ-refl; ≈ᴵ-sym)
-open import proof.LR.Monotone using (𝒱-down; funRel-down; 𝒱≤-cast)
+open import proof.LR.Monotone using (𝒱-down; funRel-down; allPair-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
   ℰ-bind₂)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB)
-open import proof.LR.IdentityCast using (ℰ-stepL≤; 𝒱→starAt)
+open import proof.LR.IdentityCast using (ℰ-stepL≤)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.WorldProps using (⊒-refl)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
   sR; σR; νL; varR; νR; good; goodS; var; ren-refl; toW; VarI; starFree;
   starFreeR; srcI)
-open import proof.LR.CastCases3 using (★-at; fun★-at; collapse!ι;
+open import proof.LR.CastCases3 using (★-at; ★≤-at; fun★-at; collapse!ι;
   collapse!⇒; collapse!∀)
 open import proof.LR.GroundAgree using (groundAgree; ShapeRel; shapeOf; rb; rv;
   rf; ra)
@@ -106,20 +106,15 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   injPair⇒ ≻ (suc k) w f =
     tt , fun★-at ≻ k w (funRel-down ≻ (n≤1+n k) ★⊑★ ★⊑★ w f)
 
-  -- the pair clause at `★ ⊑ ★` is `★`'s `∀★` payload one stage down
-  pair→starAll : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′} {W Wr}
-    → allPair d (suc k) (★⊑★ {Φ = pair Φ}) w δ W Wr
-    → starAll d k w W
-        (Wr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-               ⦃ Ans = nonstar-∀ ⦄ ⟩)
-  pair→starAll d k w f =
-    tt , λ e le c₀ wf T₀ eqT →
-      ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ a →
-          𝒱→starAt d (≤′-trans le′ le) w″
-            (★-at d _ w″
-              (𝒱≤-cast d (≤′-trans le′ (≤′-step le)) ≤′-refl ★⊑★ w″ a)))
-        (f e (≤′-step le) c₀ wf T₀ eqT ★ refl)
+  -- the pair clause at `★ ⊑ ★` is the dead clause at `★ ⊑ ★`, under
+  -- any correspondence and interpretation
+  pair→dead★ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Δ₂ Δ₂′}
+      {Φ₂ : Corr Δ₂ Δ₂′} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {W Wr}
+    → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
+    → allDead d k (★⊑★ {Φ = dead Φ₂}) w δ₂ W Wr
+  pair→dead★ d k w f e le c₀ wf T₀ eqT =
+    ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
+      (f e le c₀ wf T₀ eqT ★ refl)
 
   injPair∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {W Wr}
     → 𝒱 d k (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ W Wr
@@ -129,11 +124,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
         (Wr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
                ⦃ Ans = nonstar-∀ ⦄ ⟩)
   injPair∀ ≺ zero w f = tt
-  injPair∀ ≺ (suc k) w {δ} {μ′ = μ′} f =
-    pair→starAll ≺ k w {δ = δ} {μ′ = μ′} f
+  injPair∀ ≺ (suc k) w f =
+    tt , pair→dead★ ≺ k w (allPair-down ≺ (n≤1+n k) ★⊑★ w f)
   injPair∀ ≻ zero w f = tt
-  injPair∀ ≻ (suc k) w {δ} {μ′ = μ′} f =
-    pair→starAll ≻ k w {δ = δ} {μ′ = μ′} f
+  injPair∀ ≻ (suc k) w f =
+    tt , pair→dead★ ≻ k w (allPair-down ≻ (n≤1+n k) ★⊑★ w f)
 
   -- the right alone injects at `★ ⇒ ★`
   injR⇒ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′} {A B}
@@ -168,8 +163,7 @@ above⇒ (⇒⊑★ p q) ne = ⊥-elim (ne refl)
 above∀ : ∀ {Φ : Corr Δ Δ′} {C′} → Φ ⊢ `∀ ★ ⊑ C′ → C′ ≢ ★ → C′ ≡ `∀ ★
 above∀ (∀⊑∀ ★⊑★) ne = refl
 above∀ (∀⊑ a () p) ne
-above∀ ∀★⊑★ ne = ⊥-elim (ne refl)
-above∀ (∀⊑★ ns p) ne = ⊥-elim (ne refl)
+above∀ (∀⊑★ p) ne = ⊥-elim (ne refl)
 
 -- no variable occurs below a base type
 noOccι : ∀ {Φ : Corr Δ Δ′} {B ι} {X} → Φ ⊢ B ⊑ ‵ ι → X ∈ᵗ B → ⊥

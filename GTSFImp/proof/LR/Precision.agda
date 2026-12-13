@@ -15,6 +15,8 @@ module proof.LR.Precision where
 --     right type.  The single-context relation `Imprecision` allows
 --     `X ⊑ X` for every variable; that is what admits the `Catchup`
 --     counterexample (notes, Section 8, risk 4).
+--   * `∀⊑★` has no `NonStar` premise, and there is no separate rule for
+--     `∀X.★ ⊑ ★`: it is `∀⊑★ ★⊑★`.  (`Imprecision` splits the two.)
 --   * How it sits inside `Imprecision` is in `proof.LR.PrecisionImp`.
 
 open import Data.Fin using (zero; suc)
@@ -132,12 +134,7 @@ data _⊢_⊑_ {Δ Δ′ : TyCtx} (Φ : Corr Δ Δ′) : Ty Δ → Ty Δ′ → 
       ---------------------------
     → Φ ⊢ `∀ A ⊑ B
 
-  ∀★⊑★ :
-      ------------------
-      Φ ⊢ `∀ ★ ⊑ ★
-
   ∀⊑★ : ∀ {A}
-    → NonStar A
     → dead Φ ⊢ A ⊑ ★
       -----------------
     → Φ ⊢ `∀ A ⊑ ★

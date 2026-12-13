@@ -589,8 +589,7 @@ idVR ≻ n bv (∀⊑ {B = B ⇒ C} Anv z p) w δ g h {μ} T₀ eq vl vr i r =
 idVR ≻ n bv (∀⊑ {B = `∀ B} Anv z p) w δ g h {μ} T₀ eq vl vr i r =
   allOnlyIdR ≻ n p (λ m≤ → idVR ≻ _ (BelowR-≤ ≻ m≤ bv) p)
     w δ g h {μ = μ} T₀ eq vl vr r
-idVR d n bv ∀★⊑★ w δ g h T₀ eq vl vr i r = ⊥-elim (noInert★ T₀ eq i)
-idVR d n bv (∀⊑★ ns p) w δ g h T₀ eq vl vr i r =
+idVR d n bv (∀⊑★ p) w δ g h T₀ eq vl vr i r =
   ⊥-elim (noInert★ T₀ eq i)
 idVR ≺ n bv bot-elim w δ g h T₀ eq vl vr i ()
 idVR ≻ n bv bot-elim w δ g h T₀ eq vl vr i ()

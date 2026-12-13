@@ -94,8 +94,7 @@ nonVarL (∀⊑∀ p) nv y = nonvar-all
 nonVarL (⇒⊑★ p q) nv y = nonvar-fun
 nonVarL ι⊑★ nv y = nonvar-base
 nonVarL (∀⊑ a z p) nv y = nonvar-all
-nonVarL ∀★⊑★ nv y = nonvar-all
-nonVarL (∀⊑★ ns p) nv y = nonvar-all
+nonVarL (∀⊑★ p) nv y = nonvar-all
 nonVarL bot-elim nv y = nonvar-all
 nonVarL bot⊑★ nv y = nonvar-all
 

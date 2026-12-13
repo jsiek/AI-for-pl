@@ -226,8 +226,7 @@ pair→ r@(⇒⊑★ p q) x i = ⊥-elim (↔-only-⊥ x (only★ r (at→∈ i)
 pair→ ι⊑★ x ()
 pair→ (X⊑★ o) x at-var = ⊥-elim (↔-only-⊥ x o)
 pair→ (∀⊑ a z p) x (at-all i) = pair→ p (↔-only x) i
-pair→ ∀★⊑★ x (at-all ())
-pair→ r@(∀⊑★ ns p) x i = ⊥-elim (↔-only-⊥ x (only★ r (at→∈ i)))
+pair→ r@(∀⊑★ p) x i = ⊥-elim (↔-only-⊥ x (only★ r (at→∈ i)))
 pair→ bot-elim x (at-all ())
 pair→ bot⊑★ x (at-all ())
 
@@ -244,8 +243,7 @@ pair← (⇒⊑★ p q) x ()
 pair← ι⊑★ x ()
 pair← (X⊑★ o) x ()
 pair← (∀⊑ a z p) x i = at-all (pair← p (↔-only x) i)
-pair← ∀★⊑★ x ()
-pair← (∀⊑★ ns p) x ()
+pair← (∀⊑★ p) x ()
 pair← bot-elim x (at-all ())
 pair← bot⊑★ x ()
 
@@ -255,7 +253,6 @@ only⊑ : ∀ {Φ : Corr Δ Δ′} {C C′ X π} → Φ ⊢ C ⊑ C′ → Φ �
 only⊑ ★⊑★ o ()
 only⊑ ι⊑ι o ()
 only⊑ ι⊑★ o ()
-only⊑ ∀★⊑★ o i = sa-★
 only⊑ (X⊑Y q) o at-var = ⊥-elim (↔-only-⊥ q o)
 only⊑ (⇒⊑⇒ p q) o (at-dom i) = sa-dom (only⊑ p o i)
 only⊑ (⇒⊑⇒ p q) o (at-cod i) = sa-cod (only⊑ q o i)
@@ -263,7 +260,7 @@ only⊑ (∀⊑∀ p) o (at-all i) = sa-all (only⊑ p (only-pair o) i)
 only⊑ (⇒⊑★ p q) o i = sa-★
 only⊑ (X⊑★ o′) o i = sa-★
 only⊑ (∀⊑ a z p) o (at-all i) = only⊑ p (only-only o) i
-only⊑ (∀⊑★ ns p) o i = sa-★
+only⊑ (∀⊑★ p) o i = sa-★
 only⊑ bot-elim o (at-all ())
 only⊑ bot⊑★ o i = sa-★
 
@@ -277,8 +274,7 @@ only⊑ bot⊑★ o i = sa-★
 ★⊑ (sa-cod s) (⇒⊑★ p q) = sa-★
 ★⊑ (sa-all s) (∀⊑∀ p) = sa-all (★⊑ s p)
 ★⊑ (sa-all s) (∀⊑ a z p) = ★⊑ s p
-★⊑ (sa-all s) ∀★⊑★ = sa-★
-★⊑ (sa-all s) (∀⊑★ ns p) = sa-★
+★⊑ (sa-all s) (∀⊑★ p) = sa-★
 ★⊑ (sa-all ()) bot-elim
 ★⊑ (sa-all s) bot⊑★ = sa-★
 

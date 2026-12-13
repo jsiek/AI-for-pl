@@ -193,8 +193,7 @@ injOf-rename : ∀ {Δ₀ Δ₀′} {Φ : Corr Δ₀ Δ₀′} {A B} (p : Φ ⊢
   → injOf p V → injOf p (renameᵗᵐ σ V)
 injOf-rename (⇒⊑★ p q) σ {V} i = injFun-rename σ {V} i
 injOf-rename (∀⊑ Anv z p) σ {V} i = injOf-rename p σ {V} i
-injOf-rename ∀★⊑★ σ {V} i = injAll-rename σ {V} i
-injOf-rename (∀⊑★ ns p) σ {V} i = injAll-rename σ {V} i
+injOf-rename (∀⊑★ p) σ {V} i = injAll-rename σ {V} i
 injOf-rename ★⊑★ σ i = i
 injOf-rename ι⊑ι σ i = i
 injOf-rename (X⊑Y x) σ i = i
@@ -313,15 +312,6 @@ Gᵇ≤-cast : ∀ d {m a b} (le₁ : m ≤′ a) (le₂ : m ≤′ b) {Φ : Cor
     {A} (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
   → Gᵇ≤ d le₁ p w δ V V′ → Gᵇ≤ d le₂ p w δ V V′
 Gᵇ≤-cast d le₁ le₂ p w r = Gᵇ→Gᵇ≤ d le₂ p w (Gᵇ≤→Gᵇ d le₁ p w r)
-
-starAt-cast : ∀ d {m a b} (le₁ : m ≤′ a) (le₂ : m ≤′ b) w {V V′}
-  → starAt d le₁ w V V′ → starAt d le₂ w V V′
-starAt-cast ≺ (≤′-step le₁) le₂ w r = starAt-cast ≺ le₁ le₂ w r
-starAt-cast ≺ ≤′-refl (≤′-step le₂) w r = starAt-cast ≺ ≤′-refl le₂ w r
-starAt-cast ≺ ≤′-refl ≤′-refl w r = r
-starAt-cast ≻ (≤′-step le₁) le₂ w r = starAt-cast ≻ le₁ le₂ w r
-starAt-cast ≻ ≤′-refl (≤′-step le₂) w r = starAt-cast ≻ ≤′-refl le₂ w r
-starAt-cast ≻ ≤′-refl ≤′-refl w r = r
 
 -- the semantic leaves depend on the bound, not on its proof
 leafBelow-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
@@ -741,28 +731,6 @@ allDead-mono d n {A = A} p e {δ} {Vl} {Vr} f e′ le c wf T₀ eqT =
           (↑ᴵ-resp (extOnlyI-resp ≈ˡ-refl (≈ᴵ-sym (↑ᴵ-trans δ e′ e))) e″))
       (f (⊒-trans e′ e) le c wf T₀ eqT))
 
-starAll-mono : ∀ d n {w w′} (e : w′ ⊒ w) {Vl Vr}
-  → starAll d n w Vl Vr
-  → starAll d n w′ (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-starAll-mono d n e {Vl} {Vr = Wr ⟨ c ⟩} (inj , f) =
-  IsInj∀-rename _ _ c inj ,
-  λ e′ le c₀ wf T₀ eqT →
-    ℰᵍ-≡
-      (cong (λ M → M ⦂∀ ★ [ leftTyS c₀ ])
-        (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-      (cong (λ M → M ⦂∀ ★ [ T₀ ]) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Wr)))
-      (f (⊒-trans e′ e) le c₀ wf T₀ eqT)
-starAll-mono d n e {Vr = ` x₀} ()
-starAll-mono d n e {Vr = ƛ M₀} ()
-starAll-mono d n e {Vr = L₀ · M₀} ()
-starAll-mono d n e {Vr = Λ M₀} ()
-starAll-mono d n e {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-starAll-mono d n e {Vr = $ κ₀} ()
-starAll-mono d n e {Vr = L₀ ⊕[ op₀ ] M₀} ()
-starAll-mono d n e {Vr = M₀ ↑ c₀} ()
-starAll-mono d n e {Vr = M₀ ↓ c₀} ()
-starAll-mono d n e {Vr = blame} ()
-
 funStar-mono : ∀ d n {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) {w w′} (e : w′ ⊒ w)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -867,8 +835,7 @@ Gᵇ-mono d zero p e r = r
 Gᵇ-mono d (suc k) (⇒⊑★ p q) e r = funStar-mono d k p q e r
 Gᵇ-mono d (suc k) (∀⊑ Anv z p) e (i , r) =
   injOf-rename p (ρS e) i , allOnlyG-mono d (suc k) p e r
-Gᵇ-mono d (suc k) ∀★⊑★ e r = starAll-mono d k e r
-Gᵇ-mono d (suc k) (∀⊑★ ns p) e r = allDeadStar-mono d k p e r
+Gᵇ-mono d (suc k) (∀⊑★ p) e r = allDeadStar-mono d k p e r
 Gᵇ-mono d (suc k) ★⊑★ e ()
 Gᵇ-mono d (suc k) ι⊑★ e ()
 Gᵇ-mono d (suc k) (X⊑★ x) e ()
@@ -910,10 +877,8 @@ mutual
   𝒱-mono ≻ n (∀⊑ {B = ‵ ι} Anv z p) e g r = allOnly-mono ≻ n p e r
   𝒱-mono ≻ n (∀⊑ {B = B ⇒ C} Anv z p) e g r = allOnly-mono ≻ n p e r
   𝒱-mono ≻ n (∀⊑ {B = `∀ B} Anv z p) e g r = allOnly-mono ≻ n p e r
-  𝒱-mono ≺ n ∀★⊑★ e g r = starAll-mono ≺ n e r
-  𝒱-mono ≻ n ∀★⊑★ e g r = G-mono n ∀★⊑★ e g r
-  𝒱-mono ≺ n (∀⊑★ ns p) e g r = allDeadStar-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑★ ns p) e g r = G-mono n (∀⊑★ ns p) e g r
+  𝒱-mono ≺ n (∀⊑★ p) e g r = allDeadStar-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑★ p) e g r = G-mono n (∀⊑★ p) e g r
   𝒱-mono ≺ n bot-elim e g ()
   𝒱-mono ≻ n bot-elim e g ()
   𝒱-mono ≺ n bot⊑★ e g ()
@@ -944,8 +909,7 @@ mutual
     𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
   G-mono (suc k) (∀⊑ {B = `∀ B} Anv z p) e {Vl = Vl} {Vr} g r =
     𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
-  G-mono (suc k) ∀★⊑★ e g r = starAll-mono ≻ k e r
-  G-mono (suc k) (∀⊑★ ns p) e g r = allDeadStar-mono ≻ k p e r
+  G-mono (suc k) (∀⊑★ p) e g r = allDeadStar-mono ≻ k p e r
   G-mono (suc k) bot-elim e g ()
   G-mono (suc k) bot⊑★ e g ()
 
@@ -1066,7 +1030,10 @@ mutual
   starGround-mono d zero e ★⇒★ r = r
   starGround-mono d (suc k) e ★⇒★ r = starFun-mono d k e r
   starGround-mono d zero e ∀★ r = r
-  starGround-mono d (suc k) e ∀★ r = starAll-mono d k e r
+  starGround-mono d (suc k) e ∀★ r =
+    allDeadStar-resp d k (★⊑★ {Φ = dead []}) _
+      (closedI-transport (ρL e) (ρR e))
+      (allDeadStar-mono d k ★⊑★ e r)
 
   tagRel-mono : ∀ d n {w w′} (e : w′ ⊒ w) (t : Tag (ΔL w) (ΔR w)) {W Vr}
     → tagRel d n w t W Vr
@@ -1149,27 +1116,6 @@ allDead-down d le p w f e le₁ c wf T₀ eqT =
     (f e le₂ c wf T₀ eqT)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
-starAll-down : ∀ d {n n′} (le : n′ ≤ n) w {Vl Vr}
-  → starAll d n w Vl Vr → starAll d n′ w Vl Vr
-starAll-down d le w {Vr = Wr ⟨ c ⟩} (inj , f) =
-  inj ,
-  λ e le₁ c₀ wf T₀ eqT →
-    ℰᵍ-map d _ _
-      (λ le′ w″ e′ V V′ →
-        starAt-cast d (≤′-trans le′ (≤′-trans le₁ (≤⇒≤′ le)))
-          (≤′-trans le′ le₁) w″)
-      (f e (≤′-trans le₁ (≤⇒≤′ le)) c₀ wf T₀ eqT)
-starAll-down d le w {Vr = ` x₀} ()
-starAll-down d le w {Vr = ƛ M₀} ()
-starAll-down d le w {Vr = L₀ · M₀} ()
-starAll-down d le w {Vr = Λ M₀} ()
-starAll-down d le w {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
-starAll-down d le w {Vr = $ κ₀} ()
-starAll-down d le w {Vr = L₀ ⊕[ op₀ ] M₀} ()
-starAll-down d le w {Vr = M₀ ↑ c₀} ()
-starAll-down d le w {Vr = M₀ ↓ c₀} ()
-starAll-down d le w {Vr = blame} ()
-
 funStar-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -1210,8 +1156,7 @@ Gᵇ-down d z≤n p w r = tt
 Gᵇ-down d (s≤s le) (⇒⊑★ p q) w r = funStar-down d le p q w r
 Gᵇ-down d (s≤s le) (∀⊑ Anv z p) w (i , r) =
   i , allOnlyG-down d (s≤s le) p w r
-Gᵇ-down d (s≤s le) ∀★⊑★ w r = starAll-down d le w r
-Gᵇ-down d (s≤s le) (∀⊑★ ns p) w r = allDeadStar-down d le p w r
+Gᵇ-down d (s≤s le) (∀⊑★ p) w r = allDeadStar-down d le p w r
 Gᵇ-down d (s≤s le) ★⊑★ w ()
 Gᵇ-down d (s≤s le) ι⊑★ w ()
 Gᵇ-down d (s≤s le) (X⊑★ x) w ()
@@ -1252,10 +1197,8 @@ mutual
   𝒱-down ≻ le (∀⊑ {B = ‵ ι} Anv z p) w g r = allOnly-down ≻ le p w r
   𝒱-down ≻ le (∀⊑ {B = B ⇒ C} Anv z p) w g r = allOnly-down ≻ le p w r
   𝒱-down ≻ le (∀⊑ {B = `∀ B} Anv z p) w g r = allOnly-down ≻ le p w r
-  𝒱-down ≺ le ∀★⊑★ w g r = starAll-down ≺ le w r
-  𝒱-down ≻ le ∀★⊑★ w g r = G-down le ∀★⊑★ w g r
-  𝒱-down ≺ le (∀⊑★ ns p) w g r = allDeadStar-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑★ ns p) w g r = G-down le (∀⊑★ ns p) w g r
+  𝒱-down ≺ le (∀⊑★ p) w g r = allDeadStar-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑★ p) w g r = G-down le (∀⊑★ p) w g r
   𝒱-down ≺ le bot-elim w g ()
   𝒱-down ≻ le bot-elim w g ()
   𝒱-down ≺ le bot⊑★ w g ()
@@ -1285,8 +1228,7 @@ mutual
     𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
   G-down (s≤s le) (∀⊑ {B = `∀ B} Anv z p) w {Vl = Vl} {Vr} g r =
     𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
-  G-down (s≤s le) ∀★⊑★ w g r = starAll-down ≻ le w r
-  G-down (s≤s le) (∀⊑★ ns p) w g r = allDeadStar-down ≻ le p w r
+  G-down (s≤s le) (∀⊑★ p) w g r = allDeadStar-down ≻ le p w r
   G-down (s≤s le) bot-elim w g ()
   G-down (s≤s le) bot⊑★ w g ()
 
@@ -1379,7 +1321,7 @@ mutual
   starGround-down d z≤n w ★⇒★ r = tt
   starGround-down d (s≤s le) w ★⇒★ r = funStar-down d le ★⊑★ ★⊑★ w r
   starGround-down d z≤n w ∀★ r = tt
-  starGround-down d (s≤s le) w ∀★ r = starAll-down d le w r
+  starGround-down d (s≤s le) w ∀★ r = allDeadStar-down d le ★⊑★ w r
 
   tagRel-down : ∀ d {n n′} (le : n′ ≤ n) w (t : Tag (ΔL w) (ΔR w)) {W Vr}
     → tagRel d n w t W Vr → tagRel d n′ w t W Vr

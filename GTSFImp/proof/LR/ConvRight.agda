@@ -845,8 +845,7 @@ isVarP (⇒⊑★ p q) = false
 isVarP ι⊑★ = false
 isVarP (X⊑★ x) = false
 isVarP (∀⊑ a z p) = false
-isVarP ∀★⊑★ = false
-isVarP (∀⊑★ ns p) = false
+isVarP (∀⊑★ p) = false
 isVarP bot-elim = false
 isVarP bot⊑★ = false
 
@@ -897,8 +896,7 @@ noVar★ (⇒⊑★ p q) = refl
 noVar★ ι⊑★ = refl
 noVar★ (X⊑★ x) = refl
 noVar★ (∀⊑ a z p) = refl
-noVar★ ∀★⊑★ = refl
-noVar★ (∀⊑★ ns p) = refl
+noVar★ (∀⊑★ p) = refl
 noVar★ bot⊑★ = refl
 
 noVar⇒ : ∀ {Φ : Corr Δ Δ′} {A B₁ B₂} (p : Φ ⊢ A ⊑ B₁ ⇒ B₂)
@@ -2034,8 +2032,7 @@ mutual
         (OnlyVR.revV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar∀ p) (λ h′ → conR d p h′))
           w h ps le vl vr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
-  revR d ∀★⊑★ = revR★ d ∀★⊑★
-  revR d (∀⊑★ ns p) = revR★ d (∀⊑★ ns p)
+  revR d (∀⊑★ p) = revR★ d (∀⊑★ p)
   revR d bot-elim h ps {k} le vl vr r = ⊥-elim (𝒱-bot d k _ r)
   revR d bot⊑★ = revR★ d bot⊑★
 
@@ -2075,8 +2072,7 @@ mutual
         (OnlyVR.conV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar∀ p) (λ h′ → conR d p h′))
           w h ps cb wl wr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
-  conR d ∀★⊑★ = conR★ d ∀★⊑★
-  conR d (∀⊑★ ns p) = conR★ d (∀⊑★ ns p)
+  conR d (∀⊑★ p) = conR★ d (∀⊑★ p)
   conR d bot-elim h ps {k} cb wl wr r = ⊥-elim (𝒱-bot d k _ r)
   conR d bot⊑★ = conR★ d bot⊑★
 

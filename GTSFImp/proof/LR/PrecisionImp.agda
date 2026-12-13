@@ -7,7 +7,8 @@ module proof.LR.PrecisionImp where
 --   * Containment: `forget` maps a derivation of `Φ ⊢ A ⊑ B` to one of
 --     `impEnvᶜ Φ ⊢ A ⊑ B′`, where `B′` is `B` embedded into the left
 --     context.  Every rule maps to the `Imprecision` rule of the same
---     name; `X ⊑ Y` maps to `X⊑X`.
+--     name, except that `X ⊑ Y` maps to `X⊑X`, and `∀⊑★ p` maps to
+--     `∀★⊑★` when the body is `★` and to `∀⊑★` otherwise.
 --   * The converse (`back`), for right types that avoid the left-only
 --     variables, is what elaboration uses (`proof.LR.Elaboration`).
 --   * Also: `Imprecision` is invariant under pointwise-equal
@@ -147,9 +148,19 @@ forget {Φ = Φ} {B = B} (∀⊑ Anv z p) =
     (trans (renameᵗ-cong B (λ X → refl))
       (sym (renameᵗ-comp (embed Φ) suc B)))
     (imp-transport (impEnv-only-ext Φ) (forget p)))
-forget ∀★⊑★ = I.∀★⊑★
-forget {Φ = Φ} (∀⊑★ Ans p) =
-  I.∀⊑★ Ans (imp-transport (impEnv-dead Φ) (forget p))
+forget (∀⊑★ ★⊑★) = I.∀★⊑★
+forget {Φ = Φ} (∀⊑★ p@(⇒⊑★ p₁ p₂)) =
+  I.∀⊑★ nonstar-⇒ (imp-transport (impEnv-dead Φ) (forget p))
+forget {Φ = Φ} (∀⊑★ p@ι⊑★) =
+  I.∀⊑★ nonstar-ι (imp-transport (impEnv-dead Φ) (forget p))
+forget {Φ = Φ} (∀⊑★ p@(X⊑★ x)) =
+  I.∀⊑★ nonstar-X (imp-transport (impEnv-dead Φ) (forget p))
+forget {Φ = Φ} (∀⊑★ p@(∀⊑ a z p₁)) =
+  I.∀⊑★ nonstar-∀ (imp-transport (impEnv-dead Φ) (forget p))
+forget {Φ = Φ} (∀⊑★ p@(∀⊑★ p₁)) =
+  I.∀⊑★ nonstar-∀ (imp-transport (impEnv-dead Φ) (forget p))
+forget {Φ = Φ} (∀⊑★ p@bot⊑★) =
+  I.∀⊑★ nonstar-∀ (imp-transport (impEnv-dead Φ) (forget p))
 forget bot-elim = I.bot-elim
 forget bot⊑★ = I.bot⊑★
 
@@ -295,12 +306,12 @@ back eqμ (I.X⊑★ e) (B₁ ⇒ B₂) ()
 back eqμ (I.X⊑★ e) (`∀ B₀) ()
 back {Φ = Φ} eqμ (I.∀⊑ Anv z p) B″ eq =
   ∀⊑ Anv z (back (env-only eqμ) p B″ (embed-under-only Φ B″ eq))
-back eqμ I.∀★⊑★ ★ eq = ∀★⊑★
+back eqμ I.∀★⊑★ ★ eq = ∀⊑★ ★⊑★
 back eqμ I.∀★⊑★ (＇ Y) ()
 back eqμ I.∀★⊑★ (‵ ι) ()
 back eqμ I.∀★⊑★ (B₁ ⇒ B₂) ()
 back eqμ I.∀★⊑★ (`∀ B₀) ()
-back eqμ (I.∀⊑★ Ans p) ★ eq = ∀⊑★ Ans (back (env-dead eqμ) p ★ refl)
+back eqμ (I.∀⊑★ Ans p) ★ eq = ∀⊑★ (back (env-dead eqμ) p ★ refl)
 back eqμ (I.∀⊑★ Ans p) (＇ Y) ()
 back eqμ (I.∀⊑★ Ans p) (‵ ι) ()
 back eqμ (I.∀⊑★ Ans p) (B₁ ⇒ B₂) ()

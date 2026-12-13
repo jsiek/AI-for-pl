@@ -11,8 +11,7 @@ module proof.LR.PrecisionSubst where
 --   * A substitution maps each paired variable `X ↔ Y` to a derivation
 --     of `σl X ⊑ σr Y`, and each left-only variable `X` to a derivation
 --     of `σl X ⊑ ★`.  So the rule at every node is kept, except at the
---     variables, and at `∀⊑★` over a left-only variable sent to `★`,
---     which becomes `∀★⊑★`.  The type applications are instances:
+--     variables.  The type applications are instances:
 --     `•⊑•` substitutes for a paired variable, `•⊑` for a left-only
 --     one.
 --   * Precision into a variable relates a paired variable only.
@@ -88,13 +87,6 @@ module _ {Ψ : Corr Δ₁ Δ₁′} where
   ren↔ wk-deadᴿ = ↔-dead
   renOnly wk-deadᴿ = only-dead
 
-renameNonStar : ∀ {A : Ty Δ₁} (ρ : Δ₁ ⇒ʳ Δ₂)
-  → NonStar A → NonStar (renameᵗ ρ A)
-renameNonStar ρ nonstar-X = nonstar-X
-renameNonStar ρ nonstar-ι = nonstar-ι
-renameNonStar ρ nonstar-⇒ = nonstar-⇒
-renameNonStar ρ nonstar-∀ = nonstar-∀
-
 renᵖ : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′) {A B}
   → Ψ ⊢ A ⊑ B → Ψ′ ⊢ renameᵗ (ρl R) A ⊑ renameᵗ (ρr R) B
 renᵖ R ★⊑★ = ★⊑★
@@ -108,8 +100,7 @@ renᵖ R (X⊑★ x) = X⊑★ (renOnly R x)
 renᵖ R (∀⊑ a z p) =
   ∀⊑ (renameNonVar _ a) (rename-occursᶜ (extᵗ (ρl R)) z)
     (renᵖ (ext-onlyᴿ R) p)
-renᵖ R ∀★⊑★ = ∀★⊑★
-renᵖ R (∀⊑★ ns p) = ∀⊑★ (renameNonStar _ ns) (renᵖ (ext-deadᴿ R) p)
+renᵖ R (∀⊑★ p) = ∀⊑★ (renᵖ (ext-deadᴿ R) p)
 renᵖ R bot-elim = bot-elim
 renᵖ R bot⊑★ = bot⊑★
 
@@ -159,18 +150,6 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ �
   σ↔ exts-deadˢ (↔-dead x) = wk-deadᵖ (σ↔ S x)
   σo exts-deadˢ (only-dead x) = wk-deadᵖ (σo S x)
 
--- `∀⊑★` over a left-only variable sent to C: the body stays a
--- non-`★`, except that `∀X.★` is `∀★⊑★`
-∀★ᵖ : ∀ {Ψ : Corr Δ₁ Δ₁′} {C} → Ψ ⊢ C ⊑ ★ → Ψ ⊢ `∀ (⇑ᵗ C) ⊑ ★
-∀★ᵖ ★⊑★ = ∀★⊑★
-∀★ᵖ q@(⇒⊑★ p₁ p₂) = ∀⊑★ nonstar-⇒ (wk-deadᵖ q)
-∀★ᵖ q@ι⊑★ = ∀⊑★ nonstar-ι (wk-deadᵖ q)
-∀★ᵖ q@(X⊑★ x) = ∀⊑★ nonstar-X (wk-deadᵖ q)
-∀★ᵖ q@(∀⊑ a z p) = ∀⊑★ nonstar-∀ (wk-deadᵖ q)
-∀★ᵖ q@∀★⊑★ = ∀⊑★ nonstar-∀ (wk-deadᵖ q)
-∀★ᵖ q@(∀⊑★ ns p) = ∀⊑★ nonstar-∀ (wk-deadᵖ q)
-∀★ᵖ q@bot⊑★ = ∀⊑★ nonstar-∀ (wk-deadᵖ q)
-
 substᵖ : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′) {A B}
   → Ψ ⊢ A ⊑ B → Ψ′ ⊢ substᵗ (σl S) A ⊑ substᵗ (σr S) B
 substᵖ S ★⊑★ = ★⊑★
@@ -183,11 +162,7 @@ substᵖ S ι⊑★ = ι⊑★
 substᵖ S (X⊑★ x) = σo S x
 substᵖ S (∀⊑ a z p) =
   ∀⊑ (substNonVar _ a) (subst-∈ᵗ z var-∈) (substᵖ (exts-onlyˢ S) p)
-substᵖ S ∀★⊑★ = ∀★⊑★
-substᵖ S (∀⊑★ nonstar-X (X⊑★ (only-dead x))) = ∀★ᵖ (σo S x)
-substᵖ S (∀⊑★ nonstar-ι p) = ∀⊑★ nonstar-ι (substᵖ (exts-deadˢ S) p)
-substᵖ S (∀⊑★ nonstar-⇒ p) = ∀⊑★ nonstar-⇒ (substᵖ (exts-deadˢ S) p)
-substᵖ S (∀⊑★ nonstar-∀ p) = ∀⊑★ nonstar-∀ (substᵖ (exts-deadˢ S) p)
+substᵖ S (∀⊑★ p) = ∀⊑★ (substᵖ (exts-deadˢ S) p)
 substᵖ S bot-elim = bot-elim
 substᵖ S bot⊑★ = bot⊑★
 

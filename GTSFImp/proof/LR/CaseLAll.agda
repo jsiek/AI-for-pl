@@ -14,8 +14,8 @@ module proof.LR.CaseLAll where
 --     `≺`, 1 in `≻` (the guarded clause, `allOnlyG→Cl`, `Cl→allOnlyG`),
 --     and the right's injection carries over (`injOf-cast`: the body
 --     cast keeps the shape, `shape-cast`).
---   * Over a dead variable into `★` (`caseLAllDead`: `∀★⊑★` or `∀⊑★` on
---     either side): the right is injected at `∀★`; in its clause both
+--   * Over a dead variable into `★` (`caseLAllDead`: `∀⊑★` on both
+--     sides): the right is injected at `∀★`; in its clause both
 --     instantiate, the left also takes `β-∀` (`MainDL`), then the
 --     induction hypothesis at the bodies, the new variable dead
 --     (`VarI-extD`: no base case).  Example: left `∀ᶜ (id ★)`, right
@@ -28,9 +28,9 @@ module proof.LR.CaseLAll where
 --     (the rule `⟨⟩⊑`).
 --   * The impossible shapes, as `proof.LR.Positions` with the right's
 --     cast the identity: `∀ᶜ` across `∀⊑∀`/`∀⊑` (`crossPOL`,
---     `crossOPL`), a left-only binder against `★` or a dead one
---     (`onlyTo★`, `onlyToDead`, `onlyFrom★`, `onlyFromDead`), `inst`
---     from `∀⊑∀` (`instPairL`), `gen` to `∀⊑∀` (`genPairL`).
+--     `crossOPL`), a left-only binder against a dead one (`onlyToDead`,
+--     `onlyFromDead`), `inst` from `∀⊑∀` (`instPairL`), `gen` to `∀⊑∀`
+--     (`genPairL`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -93,7 +93,7 @@ open import proof.LR.GroundAgree using (only★; Shape; sb; sv; sf; sa; sn;
   injOf-sf; injOf-sa)
 open import TypeRenaming using (∈→≢★)
 open import proof.LR.SubstLemma using (_⇔_; ⇔-id; to; from; 𝒱-XY;
-  𝒱-X★; allDeadStar-★)
+  𝒱-X★)
 open import proof.LR.Frame using (cast)
 
 ------------------------------------------------------------------------
@@ -125,23 +125,11 @@ deadIn : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty (suc Δ)} {π}
 deadIn p i with only★ p (at→∈ i)
 deadIn p i | ()
 
--- `∀⊑` against a target body `★`, or a dead target body
-onlyTo★ : ∀ {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)}
-  → extᵐ ν ⊢ A ∼ ★ → zero ∈ᵗ A → ⊥
-onlyTo★ c zA with ∈→at zA
-onlyTo★ c zA | π , x with keep→ c refl x
-onlyTo★ c zA | π , x | ()
-
+-- `∀⊑` against a dead target body, or from a dead source body
 onlyToDead : ∀ {Δ Δ′} {ν : Env∼ Δ} {Φ : Corr Δ Δ′} {A B : Ty (suc Δ)}
   → extᵐ ν ⊢ A ∼ B → zero ∈ᵗ A → dead Φ ⊢ B ⊑ ★ → ⊥
 onlyToDead c zA r₁ with ∈→at zA
 onlyToDead c zA r₁ | π , x = deadIn r₁ (keep→ c refl x)
-
-onlyFrom★ : ∀ {Δ} {ν : Env∼ Δ} {B : Ty (suc Δ)}
-  → extᵐ ν ⊢ ★ ∼ B → zero ∈ᵗ B → ⊥
-onlyFrom★ c zB with ∈→at zB
-onlyFrom★ c zB | π , x with keep← c refl x
-onlyFrom★ c zB | π , x | ()
 
 onlyFromDead : ∀ {Δ Δ′} {ν : Env∼ Δ} {Φ : Corr Δ Δ′} {A B : Ty (suc Δ)}
   → extᵐ ν ⊢ A ∼ B → dead Φ ⊢ A ⊑ ★ → zero ∈ᵗ B → ⊥
@@ -552,9 +540,8 @@ injOf-none (X⊑★ o) ng = tt
 injOf-none {B = `∀ B} (∀⊑ a z r) ng {V = V} =
   injOf-none r (noGround-down (shapeOf B) (subst NoGround (shape-in z) ng))
     {V = V}
-injOf-none ∀★⊑★ ()
-injOf-none (∀⊑★ ns p) ng with subst NoGround (deadShape p) ng
-injOf-none (∀⊑★ ns p) ng | ()
+injOf-none (∀⊑★ p) ng with subst NoGround (deadShape p) ng
+injOf-none (∀⊑★ p) ng | ()
 injOf-none bot⊑★ ng = tt
 
 -- the converses of `injOf-sf`, `injOf-sa`
@@ -566,9 +553,8 @@ injOf→sf ι⊑★ () i
 injOf→sf (X⊑★ o) () i
 injOf→sf {A = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf→sf p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)) {V = V} i
-injOf→sf ∀★⊑★ () i
-injOf→sf (∀⊑★ ns p) eq i with trans (sym (deadShape p)) eq
-injOf→sf (∀⊑★ ns p) eq i | ()
+injOf→sf (∀⊑★ p) eq i with trans (sym (deadShape p)) eq
+injOf→sf (∀⊑★ p) eq i | ()
 injOf→sf bot⊑★ () i
 
 injOf→sa : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) {X} → X ∈ᵗ A
@@ -580,8 +566,7 @@ injOf→sa (X⊑★ o) x () i
 injOf→sa {A = `∀ A} (∀⊑ a z p) x eq {V = V} i =
   injOf→sa p z
     (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a)) {V = V} i
-injOf→sa ∀★⊑★ x eq i = i
-injOf→sa (∀⊑★ ns p) x eq i = i
+injOf→sa (∀⊑★ p) x eq i = i
 injOf→sa bot⊑★ (∈-all ()) eq i
 
 -- bodies of the same shape predict the same ground
@@ -1110,7 +1095,7 @@ caseLAllPair c ih d n p₁ r₁ w h pC vl vr hyp =
   MainPL.goal c ih d n p₁ r₁ w h pC vl vr hyp
 
 ------------------------------------------------------------------------
--- Into `★` over a dead variable (`∀★⊑★`, `∀⊑★`)
+-- Into `★` over a dead variable (`∀⊑★`)
 ------------------------------------------------------------------------
 
 private
@@ -1507,31 +1492,6 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
       (λ l w″ e′ V V′ a → 𝒱≤-cast d l (≤′-trans l le) r₁ w″ a)
       (Clause.out e le cd wf T₀ eqT)
 
--- the derivations from a `∀` over a dead variable into `★`, and their
--- bodies
-data DeadAt {Δ Δ′} {Φ : Corr Δ Δ′} : ∀ {A : Ty (suc Δ)}
-    → Φ ⊢ `∀ A ⊑ ★ → dead Φ ⊢ A ⊑ ★ → Set where
-  da★ : DeadAt ∀★⊑★ ★⊑★
-  da⊑ : ∀ {A} {ns : NonStar A} {q : dead Φ ⊢ A ⊑ ★} → DeadAt (∀⊑★ ns q) q
-
--- the value relation there: the injection's clause, one stage down in
--- `≻`
-DStage : Dir → ℕ → (ℕ → Set) → Set
-DStage ≺ n P = P n
-DStage ≻ zero P = ⊤
-DStage ≻ (suc k) P = P k
-
-deadV : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty (suc Δ)}
-    {p : Φ ⊢ `∀ A ⊑ ★} {q : dead Φ ⊢ A ⊑ ★} → DeadAt p q → ∀ w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → DStage d n (λ k → allDeadStar d k q w δ Vl Vr) ⇔ 𝒱 d n p w δ Vl Vr
-deadV ≺ n {Φ = Φ} da★ w = allDeadStar-★ ≺ n {Ψ = Φ} w
-deadV ≻ zero da★ w = ⇔-id
-deadV ≻ (suc k) {Φ = Φ} da★ w = allDeadStar-★ ≻ k {Ψ = Φ} w
-deadV ≺ n da⊑ w = ⇔-id
-deadV ≻ zero da⊑ w = ⇔-id
-deadV ≻ (suc k) da⊑ w = ⇔-id
-
 -- the injection's clause, from the hypothesis's
 deadStep : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
     (c : extᵐ ν ⊢ A ∼ B) → CastCaseL c
@@ -1553,21 +1513,16 @@ deadStep c ih d k p₁ r₁ w h vl (v ↓ cv) t ()
 caseLAllDead : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
     (c : extᵐ ν ⊢ A ∼ B) → CastCaseL c
   → ∀ {Δ′} {ν′ : Env∼ Δ′} d n {Φs Φt : Corr Δ Δ′}
-      {p : Φs ⊢ `∀ A ⊑ ★} {p₁ : dead Φs ⊢ A ⊑ ★} → DeadAt p p₁
-  → ∀ {r : Φt ⊢ `∀ B ⊑ ★} {r₁ : dead Φt ⊢ B ⊑ ★} → DeadAt r r₁
+      (p₁ : dead Φs ⊢ A ⊑ ★) (r₁ : dead Φt ⊢ B ⊑ ★)
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → ∀ {Vl Vr} → Value Vl → Value Vr
-  → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
-caseLAllDead c ih ≺ n {p = p} {p₁} dp {r} {r₁} dr w h vl vr (t , a) =
-  ℰ-value ≺ n r w (vl 《 all 》) vr
-    (to (deadV ≺ n dr w)
-      (deadStep c ih ≺ n p₁ r₁ w h vl vr t (from (deadV ≺ n dp w) a)))
-caseLAllDead c ih ≻ zero dp {r} dr w h vl vr (t , a) =
-  ℰ-value ≻ zero r w (vl 《 all 》) vr (to (deadV ≻ zero dr w) tt)
-caseLAllDead c ih ≻ (suc k) {p = p} {p₁} dp {r} {r₁} dr w h vl vr
-    (t , a) =
-  ℰ-value ≻ (suc k) r w (vl 《 all 》) vr
-    (to (deadV ≻ (suc k) dr w)
-      (deadStep c ih ≻ k p₁ r₁ w h vl vr t
-        (from (deadV ≻ (suc k) dp w) a)))
+  → 𝒱ᵀ d n (∀⊑★ p₁) w (srcI h) Vl Vr
+  → ℰ d n (∀⊑★ r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
+caseLAllDead c ih ≺ n p₁ r₁ w h vl vr (t , a) =
+  ℰ-value ≺ n (∀⊑★ r₁) w (vl 《 all 》) vr
+    (deadStep c ih ≺ n p₁ r₁ w h vl vr t a)
+caseLAllDead c ih ≻ zero p₁ r₁ w h vl vr (t , a) =
+  ℰ-value ≻ zero (∀⊑★ r₁) w (vl 《 all 》) vr tt
+caseLAllDead c ih ≻ (suc k) p₁ r₁ w h vl vr (t , a) =
+  ℰ-value ≻ (suc k) (∀⊑★ r₁) w (vl 《 all 》) vr
+    (deadStep c ih ≻ k p₁ r₁ w h vl vr t a)

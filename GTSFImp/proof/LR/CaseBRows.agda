@@ -56,7 +56,7 @@ open import proof.LR.CaseBInst using (bang∀)
 open import proof.LR.GroundAgree using (Shape; ShapeRel; shapeOf; sf; sa;
   sb; sv; rv; shape-cast; shape-prec; shape-sv)
 open import proof.LR.CaseBInj using (kf; ka; injK; Lift; l-fun;
-  l-star; l-dead; l-bot; l-all; lift⇒; lift∀; injTop; projTop; injOfA)
+  l-dead; l-bot; l-all; lift⇒; lift∀; injTop; projTop; injOfA)
 
 private
   variable
@@ -214,14 +214,6 @@ funStarInj d n p q w ($ κ) ()
 funStarInj d n p q w (v ↑ r) ()
 funStarInj d n p q w (v ↓ r) ()
 
-starAllInj : ∀ d n w {Vl Vr} → Value Vr → starAll d n w Vl Vr → injAll Vr
-starAllInj d n w (v 《 i 》) a = proj₁ a
-starAllInj d n w (ƛ N) ()
-starAllInj d n w (Λ v) ()
-starAllInj d n w ($ κ) ()
-starAllInj d n w (v ↑ r) ()
-starAllInj d n w (v ↓ r) ()
-
 deadStarInj : ∀ d n {Φ : Corr Δ Δ′} {A} (q : dead Φ ⊢ A ⊑ ★) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → Value Vr → allDeadStar d n q w δ Vl Vr → injAll Vr
@@ -237,10 +229,8 @@ injTopOf : ∀ {Φ : Corr Δ Δ′} {B} {k} {p : Φ ⊢ B ⊑ ★} {p′} → Li
   → Value Vr → 𝒱 d (tickR d n) p w δ Vl Vr → injK k Vr
 injTopOf (l-fun {q₁ = q₁} {q₂}) ≺ n w vr a = funStarInj ≺ n q₁ q₂ w vr a
 injTopOf (l-fun {q₁ = q₁} {q₂}) ≻ n w vr a = funStarInj ≻ n q₁ q₂ w vr a
-injTopOf l-star ≺ n w vr a = starAllInj ≺ n w vr a
-injTopOf l-star ≻ n w vr a = starAllInj ≻ n w vr a
-injTopOf (l-dead ns q) ≺ n w vr a = deadStarInj ≺ n q w vr a
-injTopOf (l-dead ns q) ≻ n w vr a = deadStarInj ≻ n q w vr a
+injTopOf (l-dead q) ≺ n w vr a = deadStarInj ≺ n q w vr a
+injTopOf (l-dead q) ≻ n w vr a = deadStarInj ≻ n q w vr a
 injTopOf l-bot ≺ n w vr ()
 injTopOf l-bot ≻ n w vr ()
 injTopOf (l-all {z = z} L) ≺ n w vr a = injOfA L z (proj₁ a)

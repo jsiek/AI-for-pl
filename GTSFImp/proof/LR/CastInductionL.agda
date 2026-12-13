@@ -46,8 +46,8 @@ open import proof.LR.CastCases using (ℰ-blameStep; noBotR; castVar)
 open import proof.LR.CastCases3 using (★-at; case!L; case？L)
 open import proof.LR.DropId using (caseL↦; caseL↦★)
 open import proof.LR.CaseLAll using (caseLAllPair; caseLAllOnly;
-  caseLAllDead; da★; da⊑; crossPOL; crossOPL; onlyTo★; onlyToDead;
-  onlyFrom★; onlyFromDead; deadZ; instPairL; genPairL)
+  caseLAllDead; crossPOL; crossOPL; onlyToDead;
+  onlyFromDead; deadZ; instPairL; genPairL)
 open import proof.LR.CaseLInst using (caseLInst)
 open import proof.LR.CaseLGen using (caseLGen)
 open import proof.LR.CastSubst using (eager-close; castSize-close-≤)
@@ -89,7 +89,7 @@ caseBotLL : ∀ {Δ} {ν : Env∼ Δ} {A} (c : ν ⊢ `∀ (＇ zero) ∼ A)
 caseBotLL c d n (∀⊑∀ (X⊑Y ↔-here)) r w h pC vl vr (t , a) =
   ⊥-elim (noBotR vr t)
 caseBotLL c d n (∀⊑ () z q) r w h pC vl vr hyp
-caseBotLL c d n (∀⊑★ ns (X⊑★ ())) r w h pC vl vr hyp
+caseBotLL c d n (∀⊑★ (X⊑★ ())) r w h pC vl vr hyp
 caseBotLL c ≺ n bot-elim r w h pC vl vr (t , ())
 caseBotLL c ≻ n bot-elim r w h pC vl vr (t , ())
 caseBotLL c ≺ n bot⊑★ r w h pC vl vr (t , ())
@@ -120,21 +120,12 @@ caseL∀ c ih d n (∀⊑ Anv z p₁) (∀⊑∀ r₁) w h pC vl vr hyp =
   ⊥-elim (crossOPL c z p₁ r₁)
 caseL∀ c ih d n (∀⊑ Anv z p₁) (∀⊑ Bnv zB r₁) =
   caseLAllOnly c ih d n Anv z p₁ Bnv zB r₁
-caseL∀ c ih d n (∀⊑ Anv z p₁) ∀★⊑★ w h pC vl vr hyp =
-  ⊥-elim (onlyTo★ c z)
-caseL∀ c ih d n (∀⊑ Anv z p₁) (∀⊑★ ns r₁) w h pC vl vr hyp =
+caseL∀ c ih d n (∀⊑ Anv z p₁) (∀⊑★ r₁) w h pC vl vr hyp =
   ⊥-elim (onlyToDead c z r₁)
-caseL∀ c ih d n ∀★⊑★ (∀⊑ Bnv zB r₁) w h pC vl vr hyp =
-  ⊥-elim (onlyFrom★ c zB)
-caseL∀ c ih d n (∀⊑★ ns p₁) (∀⊑ Bnv zB r₁) w h pC vl vr hyp =
+caseL∀ c ih d n (∀⊑★ p₁) (∀⊑ Bnv zB r₁) w h pC vl vr hyp =
   ⊥-elim (onlyFromDead c p₁ zB)
-caseL∀ c ih d n ∀★⊑★ ∀★⊑★ w h pC = caseLAllDead c ih d n da★ da★ w h
-caseL∀ c ih d n ∀★⊑★ (∀⊑★ ns r₁) w h pC =
-  caseLAllDead c ih d n da★ da⊑ w h
-caseL∀ c ih d n (∀⊑★ ns p₁) ∀★⊑★ w h pC =
-  caseLAllDead c ih d n da⊑ da★ w h
-caseL∀ c ih d n (∀⊑★ ns p₁) (∀⊑★ ns′ r₁) w h pC =
-  caseLAllDead c ih d n da⊑ da⊑ w h
+caseL∀ c ih d n (∀⊑★ p₁) (∀⊑★ r₁) w h pC =
+  caseLAllDead c ih d n p₁ r₁ w h
 
 ------------------------------------------------------------------------
 -- The induction
@@ -161,8 +152,7 @@ stepL ((inst_ ⦃ Anv ⦄ ⦃ zA ⦄ c) B≢★) (e-inst e) ih d n (∀⊑ a z p
     d n a z p₁ r
 stepL ((inst_ ⦃ z∈A = zA ⦄ c) B≢★) e ih d n (∀⊑∀ p₁) r w h pC vl vr
     hyp = ⊥-elim (instPairL zA c p₁ r)
-stepL ((inst_ ⦃ z∈A = () ⦄ c) B≢★) e ih d n ∀★⊑★ r
-stepL ((inst_ ⦃ z∈A = zA ⦄ c) B≢★) e ih d n (∀⊑★ ns p₁) r w h pC vl vr
+stepL ((inst_ ⦃ z∈A = zA ⦄ c) B≢★) e ih d n (∀⊑★ p₁) r w h pC vl vr
     hyp = ⊥-elim (deadZ p₁ zA)
 stepL c@((inst c₀) B≢★) e ih d n p@bot-elim r = caseBotLL c d n p r
 stepL c@((inst c₀) B≢★) e ih d n p@bot⊑★ r = caseBotLL c d n p r
@@ -170,8 +160,7 @@ stepL ((gen_ ⦃ Bnv ⦄ ⦃ zB ⦄ c) A≢★) (e-gen e ni) ih d n p (∀⊑ b 
   caseLGen ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ (ih c e (n<1+n (castSize c))) d n p b z r₁
 stepL ((gen_ ⦃ z∈B = zB ⦄ c) A≢★) e ih d n p (∀⊑∀ r₁) w h pC vl vr
     hyp = ⊥-elim (genPairL zB c p r₁)
-stepL ((gen_ ⦃ z∈B = () ⦄ c) A≢★) e ih d n p ∀★⊑★
-stepL ((gen_ ⦃ z∈B = zB ⦄ c) A≢★) e ih d n p (∀⊑★ ns r₁) w h pC vl vr
+stepL ((gen_ ⦃ z∈B = zB ⦄ c) A≢★) e ih d n p (∀⊑★ r₁) w h pC vl vr
     hyp = ⊥-elim (deadZ r₁ zB)
 stepL ((gen_ ⦃ Bnv = () ⦄ c) A≢★) e ih d n p bot-elim
 stepL ((gen_ ⦃ Bnv = () ⦄ c) A≢★) e ih d n p bot⊑★

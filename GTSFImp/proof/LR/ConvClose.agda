@@ -76,8 +76,7 @@ open import proof.LR.InterpProps
 open import proof.LR.Monotone
 open import proof.LR.Expression
 open import proof.LR.SubstLemma using (ℰᵍ-zero; _⇔_; iff; to; from; 𝒱-XY; RenI;
-  rl≡; rr≡; rleaf; RenI-↑; 𝒱-ren; 𝒱≤-ren; G-ren; leafBelow-⇔; leafG-⇔; envI-↑;
-  allDeadStar-★)
+  rl≡; rr≡; rleaf; RenI-↑; 𝒱-ren; 𝒱≤-ren; G-ren; leafBelow-⇔; leafG-⇔; envI-↑)
 open import proof.LR.ConvSyntax
 open import proof.LR.ConvBase
 open import proof.LR.ConvLemma
@@ -1140,15 +1139,8 @@ module StarG {w : World} {Δ Δ′} {Φ : Corr Δ Δ′}
         (λ h′ pm t → noTypedR _ pm t) (λ h′ pm t → noTypedC _ pm t)
     revG★ (∀⊑ Anv z p) {j} le vl vr r =
       rev★G (∀⊑ Anv z p) nonvar-all h (s≤s le) vl vr r
-    revG★ ∀★⊑★ {j} le vl vr r =
-      ℰ-value ≻ (suc j) ∀★⊑★ w (vl CT.↑ CT.all) vr
-        (to (allDeadStar-★ ≻ j {Ψ = dead Φ} w {δ = δ′})
-          (allDeadStar-map
-            (DeadV.revV ≻ N (★⊑★ {Φ = dead (dead Φ)}) (rev★★ ≻) (con★★ ≻)
-              w h le vl)
-            vr (from (allDeadStar-★ ≻ j {Ψ = dead Φ} w {δ = δ′}) r)))
-    revG★ (∀⊑★ ns p) {j} le vl vr r =
-      ℰ-value ≻ (suc j) (∀⊑★ ns p) w (vl CT.↑ CT.all) vr
+    revG★ (∀⊑★ p) {j} le vl vr r =
+      ℰ-value ≻ (suc j) (∀⊑★ p) w (vl CT.↑ CT.all) vr
         (allDeadStar-map
           (DeadV.revV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
             w h le vl)
@@ -1175,15 +1167,8 @@ module StarG {w : World} {Δ Δ′} {Φ : Corr Δ Δ′}
         (λ h′ pm t → noTypedR _ pm t) (λ h′ pm t → noTypedC _ pm t)
     conG★ (∀⊑ Anv z p) {j} le wl vr r =
       con★G (∀⊑ Anv z p) nonvar-all h (s≤s le) wl vr r
-    conG★ ∀★⊑★ {j} le wl vr r =
-      ℰ-value ≻ (suc j) ∀★⊑★ w (wl CT.↓ CT.all) vr
-        (to (allDeadStar-★ ≻ j {Ψ = dead Φ} w {δ = δ′})
-          (allDeadStar-map
-            (DeadV.conV ≻ N (★⊑★ {Φ = dead (dead Φ)}) (rev★★ ≻) (con★★ ≻)
-              w h le wl)
-            vr (from (allDeadStar-★ ≻ j {Ψ = dead Φ} w {δ = δ′}) r)))
-    conG★ (∀⊑★ ns p) {j} le wl vr r =
-      ℰ-value ≻ (suc j) (∀⊑★ ns p) w (wl CT.↓ CT.all) vr
+    conG★ (∀⊑★ p) {j} le wl vr r =
+      ℰ-value ≻ (suc j) (∀⊑★ p) w (wl CT.↓ CT.all) vr
         (allDeadStar-map
           (DeadV.conV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
             w h le wl)
@@ -1401,8 +1386,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
       fX (suc n₁) r = r
     revS (⇒⊑★ p q) j lt = starRev (⇒⊑★ p q) j lt (λ n₁ r → r)
     revS (∀⊑ {B = ★} a z p) j lt = starRev (∀⊑ a z p) j lt (λ n₁ r → r)
-    revS ∀★⊑★ j lt = starRev ∀★⊑★ j lt (λ n₁ r → r)
-    revS (∀⊑★ ns p) j lt = starRev (∀⊑★ ns p) j lt (λ n₁ r → r)
+    revS (∀⊑★ p) j lt = starRev (∀⊑★ p) j lt (λ n₁ r → r)
     revS bot⊑★ j lt vl vr ()
     revS ι⊑ι zero lt vl vr q =
       LeafG.stepValL le {w = w} ι⊑ι env envR lt (id-reveal vl) vl vr q
@@ -1454,8 +1438,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
       fX (suc n₁) r = r
     conS (⇒⊑★ p q) j lt = starCon (⇒⊑★ p q) j lt (λ n₁ r → r)
     conS (∀⊑ {B = ★} a z p) j lt = starCon (∀⊑ a z p) j lt (λ n₁ r → r)
-    conS ∀★⊑★ j lt = starCon ∀★⊑★ j lt (λ n₁ r → r)
-    conS (∀⊑★ ns p) j lt = starCon (∀⊑★ ns p) j lt (λ n₁ r → r)
+    conS (∀⊑★ p) j lt = starCon (∀⊑★ p) j lt (λ n₁ r → r)
     conS bot⊑★ j lt wl vr ()
     conS ι⊑ι zero lt wl vr q =
       LeafG.stepValL le {w = w} ι⊑ι env envR lt (id-conceal wl) wl vr q
@@ -1598,10 +1581,8 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
     At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
   rev0 (∀⊑ {B = `∀ B₁} a z p) lt vl vr r =
     At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
-  rev0 ∀★⊑★ lt vl vr r =
-    At.valL1 ∀★⊑★ lt (vl CT.↑ CT.all) vr tt
-  rev0 (∀⊑★ ns p) lt vl vr r =
-    At.valL1 (∀⊑★ ns p) lt (vl CT.↑ CT.all) vr tt
+  rev0 (∀⊑★ p) lt vl vr r =
+    At.valL1 (∀⊑★ p) lt (vl CT.↑ CT.all) vr tt
   rev0 bot⊑★ lt vl vr ()
   rev0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (id-reveal vl) vl vr r
   rev0 (X⊑Y {X = Z} x) lt vl vr r =
@@ -1634,10 +1615,8 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
     At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
   con0 (∀⊑ {B = `∀ B₁} a z p) lt vl vr r =
     At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
-  con0 ∀★⊑★ lt vl vr r =
-    At.valL1 ∀★⊑★ lt (vl CT.↓ CT.all) vr tt
-  con0 (∀⊑★ ns p) lt vl vr r =
-    At.valL1 (∀⊑★ ns p) lt (vl CT.↓ CT.all) vr tt
+  con0 (∀⊑★ p) lt vl vr r =
+    At.valL1 (∀⊑★ p) lt (vl CT.↓ CT.all) vr tt
   con0 bot⊑★ lt vl vr ()
   con0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (id-conceal vl) vl vr r
   con0 (X⊑Y {X = Z} x) lt vl vr r =

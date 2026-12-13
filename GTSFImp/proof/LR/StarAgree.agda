@@ -86,10 +86,8 @@ mutual
   𝒱★-agree ≻ n (X⊑★ x) w h r = leafRel-resp ≻ n w (leaf≈ᴸ h x) r
   𝒱★-agree ≺ n (∀⊑ Anv z p) w h (i , r) = i , allOnly★-agree ≺ n p w h r
   𝒱★-agree ≻ n (∀⊑ Anv z p) w h r = G★-agree n (∀⊑ Anv z p) w h r
-  𝒱★-agree ≺ n ∀★⊑★ w h r = r
-  𝒱★-agree ≻ n ∀★⊑★ w h r = G★-agree n ∀★⊑★ w h r
-  𝒱★-agree ≺ n (∀⊑★ ns p) w h r = allDeadStar-agree ≺ n p w h r
-  𝒱★-agree ≻ n (∀⊑★ ns p) w h r = G★-agree n (∀⊑★ ns p) w h r
+  𝒱★-agree ≺ n (∀⊑★ p) w h r = allDeadStar-agree ≺ n p w h r
+  𝒱★-agree ≻ n (∀⊑★ p) w h r = G★-agree n (∀⊑★ p) w h r
   𝒱★-agree ≺ n bot⊑★ w h ()
   𝒱★-agree ≻ n bot⊑★ w h ()
 
@@ -109,8 +107,7 @@ mutual
   G★-agree (suc k) (X⊑★ x) w h r = leafRel-resp ≻ (suc k) w (leaf≈ᴸ h x) r
   G★-agree (suc k) (∀⊑ Anv z p) w h (i , r) =
     i , allOnlyG★-agree ≻ (suc k) p w h r
-  G★-agree (suc k) ∀★⊑★ w h r = r
-  G★-agree (suc k) (∀⊑★ ns p) w h r = allDeadStar-agree ≻ k p w h r
+  G★-agree (suc k) (∀⊑★ p) w h r = allDeadStar-agree ≻ k p w h r
   G★-agree (suc k) bot⊑★ w h ()
 
   Gᵇ★-agree : ∀ d n {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) w
@@ -120,9 +117,7 @@ mutual
   Gᵇ★-agree d (suc k) (⇒⊑★ p q) w h r = funStar-agree d k p q w h r
   Gᵇ★-agree d (suc k) (∀⊑ Anv z p) w h (i , r) =
     i , allOnlyG★-agree d (suc k) p w h r
-  Gᵇ★-agree ≺ (suc k) ∀★⊑★ w h r = r
-  Gᵇ★-agree ≻ (suc k) ∀★⊑★ w h r = r
-  Gᵇ★-agree d (suc k) (∀⊑★ ns p) w h r = allDeadStar-agree d k p w h r
+  Gᵇ★-agree d (suc k) (∀⊑★ p) w h r = allDeadStar-agree d k p w h r
   Gᵇ★-agree d (suc k) ★⊑★ w h ()
   Gᵇ★-agree d (suc k) ι⊑★ w h ()
   Gᵇ★-agree d (suc k) (X⊑★ x) w h ()

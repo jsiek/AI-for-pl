@@ -49,7 +49,7 @@ open import proof.LR.Expression
 open import proof.LR.ConvSyntax
 open import proof.LR.ConvBase
 open import proof.LR.ConvLemma
-open import proof.LR.SubstLemma using (allDeadStar-★; _⇔_; ⇔-id; to;
+open import proof.LR.SubstLemma using (_⇔_; ⇔-id; to;
   from; iff; ℰᵍ-map⁺)
 open import Reduction using (id-reveal; id-conceal)
 
@@ -153,8 +153,7 @@ Gᵇ⇔𝒱 k ι⊑★ () nv w
 Gᵇ⇔𝒱 k (X⊑★ x) i () w
 Gᵇ⇔𝒱 k (⇒⊑★ p q) i nv w = ⇔-id
 Gᵇ⇔𝒱 k (∀⊑ a z p) i nv w = ⇔-id
-Gᵇ⇔𝒱 k ∀★⊑★ i nv w = ⇔-id
-Gᵇ⇔𝒱 k (∀⊑★ ns p) i nv w = ⇔-id
+Gᵇ⇔𝒱 k (∀⊑★ p) i nv w = ⇔-id
 Gᵇ⇔𝒱 k bot⊑★ i nv w = iff (λ ()) (λ ())
 
 module _ {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
@@ -631,30 +630,15 @@ mutual
         w h pre★ le vl vr r)
   rev★ ≻ (∀⊑ Anv z p) h le vl vr r =
     rev★G (∀⊑ Anv z p) nonvar-all h (≤-trans le (n≤1+n _)) vl vr r
-  rev★ ≺ {Φ = Φ} ∀★⊑★ {N} {rk} {w} {δs = δs} {δt} h {k} le vl vr r =
-    ℰ-value ≺ k ∀★⊑★ w (vl CT.↑ CT.all) vr
-      (to (allDeadStar-★ ≺ k {Ψ = Φ} w {δ = δt})
-        (allDeadStar-map
-          (DeadV.revV ≺ N (★⊑★ {Φ = dead Φ}) (rev★★ ≺) (con★★ ≺)
-            w h le vl)
-          vr (from (allDeadStar-★ ≺ k {Ψ = Φ} w {δ = δs}) r)))
-  rev★ ≻ ∀★⊑★ h {zero} le vl vr r = ℰ-zero ≻ ∀★⊑★ _
-  rev★ ≻ {Φ = Φ} ∀★⊑★ {N} {rk} {w} {δs = δs} {δt} h {suc k} le vl vr r =
-    ℰ-value ≻ (suc k) ∀★⊑★ w (vl CT.↑ CT.all) vr
-      (to (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δt})
-        (allDeadStar-map
-          (DeadV.revV ≻ N (★⊑★ {Φ = dead Φ}) (rev★★ ≻) (con★★ ≻)
-            w h (≤-trans (n≤1+n k) le) vl)
-          vr (from (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δs}) r)))
-  rev★ ≺ (∀⊑★ ns p) {N} {rk} {w} h {k} le vl vr r =
-    ℰ-value ≺ k (∀⊑★ ns p) w (vl CT.↑ CT.all) vr
+  rev★ ≺ (∀⊑★ p) {N} {rk} {w} h {k} le vl vr r =
+    ℰ-value ≺ k (∀⊑★ p) w (vl CT.↑ CT.all) vr
       (allDeadStar-map
         (DeadV.revV ≺ N p (λ h′ → rev★ ≺ p h′) (λ h′ → con★ ≺ p h′)
           w h le vl)
         vr r)
-  rev★ ≻ (∀⊑★ ns p) h {zero} le vl vr r = ℰ-zero ≻ (∀⊑★ ns p) _
-  rev★ ≻ (∀⊑★ ns p) {N} {rk} {w} h {suc k} le vl vr r =
-    ℰ-value ≻ (suc k) (∀⊑★ ns p) w (vl CT.↑ CT.all) vr
+  rev★ ≻ (∀⊑★ p) h {zero} le vl vr r = ℰ-zero ≻ (∀⊑★ p) _
+  rev★ ≻ (∀⊑★ p) {N} {rk} {w} h {suc k} le vl vr r =
+    ℰ-value ≻ (suc k) (∀⊑★ p) w (vl CT.↑ CT.all) vr
       (allDeadStar-map
         (DeadV.revV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
           w h (≤-trans (n≤1+n k) le) vl)
@@ -696,31 +680,15 @@ mutual
         w h pre★ cb wl wr r)
   con★ ≻ (∀⊑ Anv z p) {m = m} h cb wl wr r =
     con★G (∀⊑ Anv z p) nonvar-all h (ConMb-up (isNone m) cb) wl wr r
-  con★ ≺ {Φ = Φ} ∀★⊑★ {N} {rk} {w} {δs = δs} {δt} h {k} cb wl wr r =
-    ℰ-value ≺ k ∀★⊑★ w (wl CT.↓ CT.all) wr
-      (to (allDeadStar-★ ≺ k {Ψ = Φ} w {δ = δs})
-        (allDeadStar-map
-          (DeadV.conV ≺ N (★⊑★ {Φ = dead Φ}) (rev★★ ≺) (con★★ ≺)
-            w h cb wl)
-          wr (from (allDeadStar-★ ≺ k {Ψ = Φ} w {δ = δt}) r)))
-  con★ ≻ ∀★⊑★ h {zero} cb wl wr r = ℰ-zero ≻ ∀★⊑★ _
-  con★ ≻ {Φ = Φ} ∀★⊑★ {N} {rk} {w} {m = m} {δs = δs} {δt} h {suc k} cb wl wr
-      r =
-    ℰ-value ≻ (suc k) ∀★⊑★ w (wl CT.↓ CT.all) wr
-      (to (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δs})
-        (allDeadStar-map
-          (DeadV.conV ≻ N (★⊑★ {Φ = dead Φ}) (rev★★ ≻) (con★★ ≻)
-            w h (ConMb-down ≻ (isNone m) nothing (n≤1+n k) cb) wl)
-          wr (from (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δt}) r)))
-  con★ ≺ (∀⊑★ ns p) {N} {rk} {w} h {k} cb wl wr r =
-    ℰ-value ≺ k (∀⊑★ ns p) w (wl CT.↓ CT.all) wr
+  con★ ≺ (∀⊑★ p) {N} {rk} {w} h {k} cb wl wr r =
+    ℰ-value ≺ k (∀⊑★ p) w (wl CT.↓ CT.all) wr
       (allDeadStar-map
         (DeadV.conV ≺ N p (λ h′ → rev★ ≺ p h′) (λ h′ → con★ ≺ p h′)
           w h cb wl)
         wr r)
-  con★ ≻ (∀⊑★ ns p) h {zero} cb wl wr r = ℰ-zero ≻ (∀⊑★ ns p) _
-  con★ ≻ (∀⊑★ ns p) {N} {rk} {w} {m = m} h {suc k} cb wl wr r =
-    ℰ-value ≻ (suc k) (∀⊑★ ns p) w (wl CT.↓ CT.all) wr
+  con★ ≻ (∀⊑★ p) h {zero} cb wl wr r = ℰ-zero ≻ (∀⊑★ p) _
+  con★ ≻ (∀⊑★ p) {N} {rk} {w} {m = m} h {suc k} cb wl wr r =
+    ℰ-value ≻ (suc k) (∀⊑★ p) w (wl CT.↓ CT.all) wr
       (allDeadStar-map
         (DeadV.conV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
           w h (ConMb-down ≻ (isNone m) nothing (n≤1+n k) cb) wl)
@@ -760,15 +728,8 @@ mutual
           (λ σ → refl) (λ h′ _ → rev★G p Anv h′)
           (λ h′ _ → con★G p Anv h′)
           w h pre★ le vl vr (allOnlyG→Cl Anv z p k w r)))
-  rev★G {Φ = Φ} ∀★⊑★ nv {N} {rk} {w} {δs = δs} {δt} h {suc k} le vl vr r =
-    ℰ-value ≻ (suc k) ∀★⊑★ w (vl CT.↑ CT.all) vr
-      (to (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δt})
-        (allDeadStar-map
-          (DeadV.revV ≻ N (★⊑★ {Φ = dead Φ}) (rev★★ ≻) (con★★ ≻)
-            w h (≤-pred le) vl)
-          vr (from (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δs}) r)))
-  rev★G (∀⊑★ ns p) nv {N} {rk} {w} h {suc k} le vl vr r =
-    ℰ-value ≻ (suc k) (∀⊑★ ns p) w (vl CT.↑ CT.all) vr
+  rev★G (∀⊑★ p) nv {N} {rk} {w} h {suc k} le vl vr r =
+    ℰ-value ≻ (suc k) (∀⊑★ p) w (vl CT.↑ CT.all) vr
       (allDeadStar-map
         (DeadV.revV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
           w h (≤-pred le) vl)
@@ -805,16 +766,8 @@ mutual
           (λ σ → refl) (λ h′ _ → rev★G p Anv h′)
           (λ h′ _ → con★G p Anv h′)
           w h pre★ cb wl wr (allOnlyG→Cl Anv z p k w r)))
-  con★G {Φ = Φ} ∀★⊑★ nv {N} {rk} {w} {m = m} {δs = δs} {δt} h {suc k} cb wl
-      wr r =
-    ℰ-value ≻ (suc k) ∀★⊑★ w (wl CT.↓ CT.all) wr
-      (to (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δs})
-        (allDeadStar-map
-          (DeadV.conV ≻ N (★⊑★ {Φ = dead Φ}) (rev★★ ≻) (con★★ ≻)
-            w h (ConMb-slack (isNone m) cb) wl)
-          wr (from (allDeadStar-★ ≻ k {Ψ = Φ} w {δ = δt}) r)))
-  con★G (∀⊑★ ns p) nv {N} {rk} {w} {m = m} h {suc k} cb wl wr r =
-    ℰ-value ≻ (suc k) (∀⊑★ ns p) w (wl CT.↓ CT.all) wr
+  con★G (∀⊑★ p) nv {N} {rk} {w} {m = m} h {suc k} cb wl wr r =
+    ℰ-value ≻ (suc k) (∀⊑★ p) w (wl CT.↓ CT.all) wr
       (allDeadStar-map
         (DeadV.conV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
           w h (ConMb-slack (isNone m) cb) wl)
@@ -990,8 +943,7 @@ mutual
           (λ ρL ρR m′ σ → rconv-↑ ρL ρR m′ σ) (λ m′ σ → rconv-only m′ σ)
           (λ σ → refl) (λ h′ → revC d p h′) (λ h′ → conC d p h′)
           w h ps le vl vr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
-  revC d ∀★⊑★ = revC★ d ∀★⊑★
-  revC d (∀⊑★ ns p) = revC★ d (∀⊑★ ns p)
+  revC d (∀⊑★ p) = revC★ d (∀⊑★ p)
   revC d bot-elim h ps {k} le vl vr r = ⊥-elim (𝒱-bot d k _ r)
   revC d bot⊑★ = revC★ d bot⊑★
 
@@ -1042,7 +994,6 @@ mutual
           (λ ρL ρR m′ σ → rconv-↑ ρL ρR m′ σ) (λ m′ σ → rconv-only m′ σ)
           (λ σ → refl) (λ h′ → revC d p h′) (λ h′ → conC d p h′)
           w h ps cb wl wr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
-  conC d ∀★⊑★ = conC★ d ∀★⊑★
-  conC d (∀⊑★ ns p) = conC★ d (∀⊑★ ns p)
+  conC d (∀⊑★ p) = conC★ d (∀⊑★ p)
   conC d bot-elim h ps {k} cb wl wr r = ⊥-elim (𝒱-bot d k _ r)
   conC d bot⊑★ = conC★ d bot⊑★

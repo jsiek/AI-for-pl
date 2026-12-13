@@ -71,7 +71,7 @@ caseBotL : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A} {C′ A′
 caseBotL c c′ d n (∀⊑∀ (X⊑Y ↔-here)) r w h pC pA vl vr (t , a) =
   ⊥-elim (noBotR vr t)
 caseBotL c c′ d n (∀⊑ () z q) r w h pC pA vl vr hyp
-caseBotL c c′ d n (∀⊑★ ns (X⊑★ ())) r w h pC pA vl vr hyp
+caseBotL c c′ d n (∀⊑★ (X⊑★ ())) r w h pC pA vl vr hyp
 caseBotL c c′ ≺ n bot-elim r w h pC pA vl vr (t , ())
 caseBotL c c′ ≻ n bot-elim r w h pC pA vl vr (t , ())
 caseBotL c c′ ≺ n bot⊑★ r w h pC pA vl vr (t , ())

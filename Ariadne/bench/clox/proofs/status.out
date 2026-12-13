@@ -1,7 +1,8 @@
 The four split runs (2026-12-10/11; groups of ../notes/split4.toml, the
 last three re-run as ../notes/split3.toml after the cap raise), merged by
 hand: 130 of 164 bodies proved, 34 Admitted;
-then the spec changes below: 134 of 164 proved, 30 Admitted.  Every file compiles; the
+then the spec changes below: 134 of 164 proved; then the initString
+invariant: 135 of 164 proved, 29 Admitted.  Every file compiles; the
 leak lint passes; coqchk lists only the Admitted bodies.
 
 By group (proved / functions): compiler 45/65 ($46.26), objects 21/25
@@ -14,13 +15,13 @@ grp_vmhelp.v: initVM and defineNative call copyString with hs = [].
 grp_run.v: interpret lends the compiled function to newClosure, so it
 now passes that function's header (node3_ucount_hdr, lent_hdrs_one).
 
-Open (30):
+Open (29):
   compiler: identifier, advance, initCompiler, endCompiler, endScope,
     identifierConstant, resolveLocal, addUpvalue, resolveUpvalue,
     addLocal, declareVariable, markInitialized, string, parsePrecedence,
     function, method, classDeclaration, forStatement, statement, compile
   objects: copyString, printObject, adjustCapacity, tableSet
-  vmhelp: errorTrace, callValue, captureUpvalue, concatenate
+  vmhelp: errorTrace, captureUpvalue, concatenate
   run: run, clox_main
 
 Owner-approved spec changes (2026-12-11), made by Claude (no paid run;
@@ -37,7 +38,10 @@ three in grp_vmcall.v):
 - readUpvalue owns the object list and open chain, read only.
 - callValue takes any readable copy of the callee's value (invoke's local).
 
-Blocking callValue (needs a decision): vm_state allows vm.initString to be
-NULL, and calling a class looks up vm.initString in its method table.
+initString (owner-approved 2026-12-12): vm_state has In (ini, 6) U;
+vm_state0 / vmw0 (NULL allowed) only inside initVM.  copyString takes
+ni : bool (vmw_ni: if ni then vmw0 else vmw; ni = false is the old spec)
+because initVM calls it while vm.initString is NULL.  callValue proved
+(grp_vmcall.v).
 clox_main: no longer blocked by its spec; it needs the ~120 globals
 converted to world and back.

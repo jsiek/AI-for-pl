@@ -1053,12 +1053,12 @@ Lemma vh_vm_init : forall gv (frs : list (reptype tFrame)) (stk : list (reptype 
   field_at Ews tVM (DOT _initString) nullval (gv _vm) *
   field_at Ews tVM (DOT _openUpvalues) nullval (gv _vm) *
   field_at Ews tVM (DOT _objects) nullval (gv _vm) * lits gv * stdio gv * mem_mgr gv
-  |-- vmw gv [] [] [] 0 stk.
+  |-- vmw0 gv [] [] [] 0 stk.
 Proof.
   intros gv frs stk Hf Hs Hv FC.
   assert (E0 : stack_slot gv 0 = field_address tVM (DOT _stack) (gv _vm)).
   { unfold stack_slot. rewrite Z.mul_0_r. apply isptr_offset_val_zero. apply field_address_isptr; auto. }
-  unfold vmw, vm_state.
+  unfold vmw0, vm_state0.
   repeat rewrite exp_sepcon1; Exists frs.
   repeat rewrite exp_sepcon1; Exists (table_val 0 0 nullval).
   repeat rewrite exp_sepcon1; Exists (table_val 0 0 nullval).
@@ -1086,7 +1086,7 @@ Lemma vh_vm_fold : forall gv U L js t stk (frs : list (reptype tFrame)) (gl st :
    (forall a b, 0 <= a <= b /\ b < Zlength js -> Znth a js <= Znth b js) /\
    Forall (fun j => 0 <= j <= t) js /\
    Zlength stk = 16384 /\ Forall (value_in U) stk /\ 0 <= t <= 16384 /\
-   null_or U 6 ini /\ U_ok U /\ lent_ok U L /\
+   In (ini, 6) U /\ U_ok U /\ lent_ok U L /\
    Forall (fun q => ~ In q (map fst os)) L) ->
   field_at Ews tVM (DOT _frames) frs (gv _vm) *
   field_at Ews tVM (DOT _frameCount) (vint (Zlength js)) (gv _vm) *
@@ -1140,7 +1140,8 @@ Proof.
   forward.
   try replace (Vlong (Int64.repr (Int.signed (Int.repr 0)))) with nullval by reflexivity.
   sep_apply (vh_vm_init gv frs stk Hfrs H H0 FCs).
-  forward_call (gv, @nil (val * Z), @nil val, @nil Z, 0, stk, gv ___stringlit_36, Ers, bytes_of [105;110;105;116], true, @nil (val * reptype tObj)).
+  sep_apply (vmw_ni_true gv [] [] [] 0 stk).
+  forward_call (gv, @nil (val * Z), @nil val, @nil Z, 0, stk, gv ___stringlit_36, Ers, bytes_of [105;110;105;116], true, @nil (val * reptype tObj), true).
   { try unfold Frame.
     match goal with |- context [fold_right_sepcon ?F] => unify F (@nil mpred) end.
     simpl. cancel. }
@@ -1153,12 +1154,13 @@ Proof.
       | (intro X; apply (in_map Byte.unsigned) in X; compute in X; intuition discriminate)
       | (intros _; exists ___stringlit_36; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity]) ]. }
   Intros vret. destruct vret as [[U1 q] stk1]. simpl fst; simpl snd. Intros.
-  unfold vmw, vm_state. Intros frs1 gl1 st1 ini1 os1. repeat flatten_sepcon_in_SEP.
+  sep_apply (vmw_ni_true' gv U1 [] [] 0 stk1).
+  unfold vmw0, vm_state0. Intros frs1 gl1 st1 ini1 os1. repeat flatten_sepcon_in_SEP.
   vm_unf. repeat flatten_sepcon_in_SEP.
   forward.
   sep_apply (vh_vm_fold gv U1 (@nil val) (@nil Z) 0 stk1 frs1 gl1 st1 q os1
                (conj H3 (conj H4 (conj H5 (conj H6 (conj H7 (conj H8 (conj H9 (conj H10
-                 (conj (or_intror H2) (conj H12 (conj H13 H14)))))))))))).
+                 (conj H2 (conj H12 (conj H13 H14)))))))))))).
   forward_call (gv, U1, 0, stk1).
   { unfold vmw. cancel. }
   Intros vret. destruct vret as [U2 stk2]. simpl fst; simpl snd. Intros.
@@ -1342,7 +1344,8 @@ Proof.
   lits_put gv (gv ___stringlit_88) (bytes_of [99;108;111;99;107]).
   gather_SEP (vm_state _ _ _ _ _ _) (lits _) (stdio _) (mem_mgr _).
   replace_SEP 0 (vmw gv U [] [] 0 stk) by (unfold vmw; entailer!).
-  forward_call (gv, U, @nil val, @nil Z, 0, stk, gv ___stringlit_88, Ers, bytes_of [99;108;111;99;107], true, @nil (val * reptype tObj)).
+  sep_apply (vmw_ni_false gv U [] [] 0 stk).
+  forward_call (gv, U, @nil val, @nil Z, 0, stk, gv ___stringlit_88, Ers, bytes_of [99;108;111;99;107], true, @nil (val * reptype tObj), false).
   { try unfold Frame.
     match goal with |- context [fold_right_sepcon ?F] =>
       unify F [data_at_ Ews tValue v_value; data_at_ (Share.comp Ews) tValue v_value] end.
@@ -1356,6 +1359,7 @@ Proof.
       | (intro X; apply (in_map Byte.unsigned) in X; compute in X; intuition discriminate)
       | (intros _; exists ___stringlit_88; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity]) ]. }
   Intros vret. destruct vret as [[U1 q1] stk1]. simpl fst; simpl snd. Intros.
+  sep_apply (vmw_ni_false' gv U1 [] [] 0 stk1).
   sep_apply (vh_vmw_U gv U1 [] [] 0 stk1). Intros.
   assert (Hq1 : isptr q1) by (eapply vh_U_ptr; eauto).
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q1).

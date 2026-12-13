@@ -860,22 +860,38 @@ Definition takeString_spec :=
  POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
    PROP (grows U U'; In (q, 6) U') RETURN (q) SEP (vmw gv U' L js t stk').
 
+(* the VM, or (ni = true) the VM while initVM sets vm.initString up *)
+Definition vmw_ni (ni : bool) (gv : globals) (U : universe) (L : list val)
+    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
+  if ni then vmw0 gv U L js t stk else vmw gv U L js t stk.
+
+Lemma vmw_ni_false : forall gv U L js t stk, vmw gv U L js t stk |-- vmw_ni false gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_false' : forall gv U L js t stk, vmw_ni false gv U L js t stk |-- vmw gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_true : forall gv U L js t stk, vmw0 gv U L js t stk |-- vmw_ni true gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_true' : forall gv U L js t stk, vmw_ni true gv U L js t stk |-- vmw0 gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+
 (* copyString(chars, length): chars a literal of the program (lit: "init",
-   "clock", "this", "super") or the caller's (the source) *)
+   "clock", "this", "super") or the caller's (the source); initVM calls it
+   before vm.initString is set (ni = true) *)
 Definition copyString_spec :=
  DECLARE _copyString
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      c : val, shc : share, bs : list byte, lit : bool, hs : list (val * reptype tObj)
+      c : val, shc : share, bs : list byte, lit : bool, hs : list (val * reptype tObj),
+      ni : bool
  PRE [ tptr tschar, tint ]
    PROP (readable_share shc; ~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L;
          lit = true -> is_lit gv c bs; incl L (map fst hs))
    PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
-   SEP (vmw gv U L js t stk;
+   SEP (vmw_ni ni gv U L js t stk;
         if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c;
         lent_hdrs hs)
  POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
    PROP (grows U U'; In (q, 6) U') RETURN (q)
-   SEP (vmw gv U' L js t stk';
+   SEP (vmw_ni ni gv U' L js t stk';
         if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c;
         lent_hdrs hs).
 

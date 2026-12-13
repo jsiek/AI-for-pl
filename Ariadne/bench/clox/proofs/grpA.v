@@ -400,7 +400,7 @@ Definition vm_props (gv : globals) (U : universe) (L : list val) (js : list Z) (
   (forall a b, 0 <= a <= b /\ b < Zlength js -> Znth a js <= Znth b js) /\
   Forall (fun j => 0 <= j <= t) js /\
   Zlength stk = 16384 /\ Forall (value_in U) stk /\ 0 <= t <= 16384 /\
-  null_or U 6 ini /\ U_ok U /\ lent_ok U L /\
+  In (ini, 6) U /\ U_ok U /\ lent_ok U L /\
   Forall (fun q => ~ In q (map fst os)) L.
 
 Definition vm_data (gv : globals) (frs : list (reptype tFrame)) (js : list Z) (t : Z)
@@ -480,7 +480,7 @@ Proof.
            (conj (conj Hnd' _) (conj (conj HnL _) H12))))))))))).
   - intros a Ha. eapply frame_in_mono; eauto.
   - eapply Forall_impl; [|exact H7]. intros. eapply value_in_mono; eauto.
-  - eapply null_or_mono; eauto.
+  - apply Hi; auto.
   - constructor; try assumption. simpl. split; auto.
   - eapply Forall_impl; [|exact HfL]. intros x [k' [Hk' Hx]]. exists k'. split; auto.
 

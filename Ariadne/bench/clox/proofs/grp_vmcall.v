@@ -1,4 +1,5 @@
-(* vm.c's method lookups and calls (invokeFromClass, bindMethod, invoke), against
+(* vm.c's method lookups and calls (invokeFromClass, bindMethod, invoke,
+   callValue), against
    the specs changed on 2026-12-11 (method tables hold closures). *)
 Require Import VST.floyd.proofauto.
 Require Import VST.floyd.library.
@@ -529,4 +530,305 @@ Proof.
     sep_apply (data_at__Tsh_join tValue v_value).
     entailer!.
     all: destruct b2; reflexivity.
+Qed.
+
+(* ---------- callValue ---------- *)
+
+(* the callee's cell and, if it holds an object, that object's header *)
+Lemma callee_open : forall gv U js t (stk : list (reptype tValue)) sh cp src
+    (v : reptype tValue) o k,
+  readable_share sh ->
+  (fst v = vint 3 -> In (o, k) U) ->
+  vmw gv U [] js t stk * val_arg gv stk sh cp v src |--
+  EX sh' : share, EX nx : val, !! readable_share sh' &&
+   ((data_at sh' tValue v cp *
+     (if Val.eq (fst v) (vint 3) then data_at Ews tObj (vint k, nx) o else emp)) *
+    ((data_at sh' tValue v cp *
+      (if Val.eq (fst v) (vint 3) then data_at Ews tObj (vint k, nx) o else emp))
+     -* (vmw gv U [] js t stk * val_arg gv stk sh cp v src))).
+Proof.
+  intros gv U js t stk sh cp src v o k Hsh Hk.
+  destruct src as [j|].
+  - unfold val_arg. Intros. subst cp v.
+    sep_apply (vmw_slot_hdr gv U js t stk j o k ltac:(lia) Hk). Intros nx.
+    Exists Ews nx. apply andp_right; [apply prop_right; auto with share |].
+    cancel. rewrite <- wand_sepcon_adjoint.
+    match goal with |- context [?A -* vmw ?g1 ?u1 [] ?j1 ?t1 ?s1] =>
+      sep_apply (modus_ponens_wand A (vmw g1 u1 [] j1 t1 s1)) end.
+    entailer!.
+  - unfold val_arg.
+    destruct (Val.eq (fst v) (vint 3)) as [E3|E3].
+    + unfold vmw. sep_apply (vm_hdr gv U js t stk o k (Hk E3)). Intros nx.
+      Exists sh nx. apply andp_right; [apply prop_right; auto |].
+      cancel. rewrite <- wand_sepcon_adjoint.
+      match goal with |- context [?A -* vm_state ?a ?b ?c ?d ?e ?f] =>
+        sep_apply (modus_ponens_wand A (vm_state a b c d e f)) end.
+      cancel.
+    + Exists sh nullval. apply andp_right; [apply prop_right; auto |].
+      cancel. rewrite <- wand_sepcon_adjoint. cancel.
+Qed.
+
+(* vm.initString, out of the VM *)
+Lemma vmw_ini : forall gv U L js t stk,
+  vmw gv U L js t stk |-- EX ini : val, !! In (ini, 6) U &&
+    (field_at Ews tVM (DOT _initString) ini (gv _vm) *
+     (field_at Ews tVM (DOT _initString) ini (gv _vm) -* vmw gv U L js t stk)).
+Proof.
+  intros. unfold vmw, vm_state. Intros frs gl st ini os. Exists ini.
+  apply andp_right; [apply prop_right; auto |].
+  vm_unf. cancel. rewrite <- wand_sepcon_adjoint.
+  Exists frs gl st ini os. vm_unf. entailer!.
+Qed.
+
+Lemma lit_90 : forall gv, is_lit gv (gv ___stringlit_90)
+  (bytes_of [67;97;110;32;111;110;108;121;32;99;97;108;108;32;102;117;110;99;116;105;111;110;115;32;97;110;100;32;99;108;97;115;115;101;115;46]).
+Proof.
+  intros. exists ___stringlit_90. split; [|reflexivity].
+  unfold lit_table. repeat (first [left; reflexivity | right]).
+Qed.
+
+Ltac restore_vm := match goal with |- context [?A -* (vmw ?g ?u ?l ?j ?t ?s * ?V)] =>
+    sep_apply (modus_ponens_wand A (vmw g u l j t s * V)) end; repeat flatten_sepcon_in_SEP.
+Ltac restore_w := match goal with |- context [?A -* vmw ?g ?u ?l ?j ?t ?s] =>
+    sep_apply (modus_ponens_wand A (vmw g u l j t s)) end.
+Ltac ne_case := try solve [exfalso; lia].
+
+Lemma node0_fold : forall gv U o nx r m, value_in U r -> In (m, 2) U ->
+  malloc_token Ews (tarray tBound 1) o * data_at Ews tObj (vint 0, nx) o *
+  data_at Ews tValue r (field_address tBound (DOT _receiver) o) *
+  field_at Ews tBound (DOT _method) m o |-- node gv U o 0 nx.
+Proof.
+  intros. unfold node. cbn [obj_body obj_type]. Exists r m.
+  rewrite (field_at_data_at Ews tBound (DOT _receiver)). simpl nested_field_type.
+  entailer!.
+Qed.
+
+Lemma node5_fold : forall gv U o nx,
+  malloc_token Ews (tarray tNative 1) o * data_at Ews tObj (vint 5, nx) o *
+  field_at Ews tNative (DOT _function) (gv _clockNative) o |-- node gv U o 5 nx.
+Proof. intros. unfold node. cbn [obj_body obj_type]. cancel. Qed.
+
+Lemma slot_sub : forall gv t n, isptr (stack_slot gv t) -> 0 <= n <= 256 ->
+  force_val (sem_sub_pi tValue Signed (stack_slot gv t) (vint n)) = stack_slot gv (t - n).
+Proof.
+  intros. rewrite vh_sub_pi by (auto; rep_lia).
+  unfold stack_slot. rewrite offset_offset_val. f_equal. simpl. lia.
+Qed.
+
+Lemma body_callValue : semax_body Vprog Gprog f_callValue callValue_spec.
+Proof.
+  start_function.
+  rename H into Ha. rename H0 into Hta. rename H1 into Hjs. rename SH into Hsh.
+  sep_apply (vmw_vals gv U [] js t stk). Intros.
+  assert (Hvin : value_in U (Znth (t - a - 1) stk)) by (apply Forall_Znth; auto; lia).
+  destruct (Znth (t - a - 1) stk) as [tg [bb [ff o]]] eqn:Ev.
+  destruct Hvin as [[z [Etg Hz]] [Hbb [Hff [Ho Hobj]]]]. subst tg.
+  assert (Hk : exists k, 0 <= k <= 7 /\ (vint z = vint 3 -> In (o, k) U)).
+  { destruct (zeq z 3).
+    - subst z. destruct (Hobj eq_refl) as [k Hk]. exists k. split; auto.
+      assert (HU2 : Forall (fun e => isptr (fst e) /\ 0 <= snd e <= 7) U)
+        by (match goal with H : U_ok U |- _ => apply H end).
+      rewrite Forall_forall in HU2. exact (proj2 (HU2 _ Hk)).
+    - exists 0. split; [lia|]. intro E. apply Vint_inj in E.
+      apply (f_equal Int.unsigned) in E. rewrite !Int.unsigned_repr in E by rep_lia. lia. }
+  destruct Hk as [k [Hk7 Hk]].
+  sep_apply (callee_open gv U js t stk sh cp src (vint z, (bb, (ff, o))) o k Hsh Hk).
+  Intros sh' nx. simpl fst.
+  rewrite (if_veq_zeq z) by lia.
+  forward.
+  forward_if (PROP () LOCAL (temp _argCount (vint a); gvars gv;
+                lvar _initializer tValue v_initializer; lvar _result tValue v_result)
+              SEP (vmw gv U [] js t stk; val_arg gv stk sh cp (vint z, (bb, (ff, o))) src;
+                   data_at_ Tsh tValue v_initializer; data_at_ Tsh tValue v_result)).
+  - (* an object *)
+    match goal with H : z = 3 |- _ => subst z end.
+    rewrite if_true by auto.
+    assert (Hok : In (o, k) U) by (apply Hk; reflexivity).
+    assert (Hop : isptr o) by (eapply vh_U_ptr; eauto).
+    forward.
+    forward.
+    assert (Hkc : k = 0 \/ k = 1 \/ k = 2 \/ k = 5 \/ (k <> 0 /\ k <> 1 /\ k <> 2 /\ k <> 5)) by lia.
+    destruct Hkc as [-> | [-> | [-> | [-> | [K0 [K1 [K2 K5]]]]]]].
+    + forward_if; ne_case.
+      forward. forward.
+      restore_vm.
+      sep_apply (vmw_lend gv U [] js t stk o 0 Hok ltac:(lia) ltac:(lia) ltac:(simpl; tauto)).
+      unfold node at 1. cbn [obj_body obj_type]. Intros r m.
+      assert_PROP (field_compatible tBound (DOT _receiver) o) as FCr by entailer!.
+      assert (Hjs' : Forall (fun j => 0 <= j <= t) js) by assumption.
+      sep_apply (vmw_top gv U [o] js t stk t ltac:(lia) Hjs'). Intros.
+      forward.
+      sep_apply (modus_ponens_wand (field_at Ews tVM (DOT _stackTop) (stack_slot gv t) (gv _vm))
+                   (vmw gv U [o] js t stk)).
+      assert (Hr : value_in U r) by assumption.
+      sep_apply (vmw_slot_set gv U [o] js t stk (t - a - 1) r ltac:(lia) Hr).
+      sep_apply (data_at_data_at_ Ews tValue (Znth (t - a - 1) stk) (stack_slot gv (t - a - 1))).
+      rewrite (field_at_data_at Ews tBound (DOT _receiver)). simpl nested_field_type.
+      assert (Hrok : value_ok r) by (eapply vh_value_in_ok; eauto).
+      forward_call (Ews, stack_slot gv (t - a - 1), field_address tBound (DOT _receiver) o, r, false).
+      { rewrite Int.signed_zero. rep_lia. }
+      { entailer!. rewrite vh_slot_shift. replace (t + (- a - 1)) with (t - a - 1) by lia.
+        assert (Hsp : isptr (stack_slot gv (t - a - 1))).
+        { replace (t - a - 1) with (t + (- a - 1)) by lia.
+          rewrite <- vh_slot_shift. apply isptr_offset_val'. auto. }
+        rewrite (field_compatible_field_address tBound (DOT _receiver) o) by auto.
+        destruct (stack_slot gv (t - a - 1)); try contradiction.
+        destruct o; try contradiction. reflexivity. }
+      { cbv iota. cancel. }
+      repeat flatten_sepcon_in_SEP.
+      sep_apply (modus_ponens_wand (data_at Ews tValue r (stack_slot gv (t - a - 1)))
+                   (vmw gv U [o] js t (upd_Znth (t - a - 1) stk r))).
+      assert (Hmp : isptr m) by (eapply vh_U_ptr; eauto).
+      forward.
+      all: try solve [entailer!; destruct m; try contradiction; simpl; auto].
+      sep_apply (node0_fold gv U o (next_of o U) r m Hr ltac:(assumption)).
+      sep_apply (vmw_unlend gv U [] js t (upd_Znth (t - a - 1) stk r) o 0 Hok).
+      forward_call (gv, U, js, t, upd_Znth (t - a - 1) stk r, m, a).
+      Intros b. forward. Exists b. unfold call_post.
+      destruct b; cbv iota.
+      * Exists U (js ++ [t - a - 1]) t (upd_Znth (t - a - 1) stk r). entailer!.
+        split; [apply grows_refl | exists [t - a - 1]; reflexivity].
+      * Exists U (@nil Z) 0 (upd_Znth (t - a - 1) stk r). entailer!. apply grows_refl.
+    + forward_if; ne_case.
+      forward. forward.
+      restore_vm.
+      forward_call (gv, U, @nil val, js, t, stk, o).
+      Intros q. unfold new_post. Intros.
+      assert (Hq : isptr q) by assumption.
+      set (U1 := (q, 4) :: U).
+      assert (Hg : grows U U1) by apply grows_cons.
+      assert (HoU1 : In (o, 1) U1) by (right; auto).
+      set (vi := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q)))).
+      assert (Hvi : value_in U1 vi) by (apply (value_in_obj U1 q 4); [left; reflexivity | auto]).
+      assert (Hjs' : Forall (fun j => 0 <= j <= t) js) by assumption.
+      sep_apply (vmw_top gv U1 [] js t stk t ltac:(lia) Hjs'). Intros.
+      forward.
+      sep_apply (modus_ponens_wand (field_at Ews tVM (DOT _stackTop) (stack_slot gv t) (gv _vm))
+                   (vmw gv U1 [] js t stk)).
+      sep_apply (vmw_slot_set gv U1 [] js t stk (t - a - 1) vi ltac:(lia) Hvi).
+      sep_apply (data_at_data_at_ Ews tValue (Znth (t - a - 1) stk) (stack_slot gv (t - a - 1))).
+      forward_call (stack_slot gv (t - a - 1), 3, false, Float.of_int (Int.repr 0), q).
+      { rewrite Int.signed_zero. rep_lia. }
+      { entailer!. rewrite vh_slot_shift. replace (t + (- a - 1)) with (t - a - 1) by lia.
+        assert (Hsp : isptr (stack_slot gv (t - a - 1))).
+        { replace (t - a - 1) with (t + (- a - 1)) by lia.
+          rewrite <- vh_slot_shift. apply isptr_offset_val'. auto. }
+        destruct (stack_slot gv (t - a - 1)); try contradiction. reflexivity. }
+      set (stk1 := upd_Znth (t - a - 1) stk vi).
+      sep_apply (modus_ponens_wand (data_at Ews tValue vi (stack_slot gv (t - a - 1)))
+                   (vmw gv U1 [] js t stk1)).
+      sep_apply (vmw_ini gv U1 [] js t stk1). Intros ini.
+      assert (Hip : isptr ini).
+      { match goal with H : In (ini, 6) _ |- _ => pose proof H as Hin end.
+        destruct Hin as [Ei|Ei].
+        - inv Ei.
+        - eapply vh_U_ptr; eauto. }
+      forward.
+      all: try solve [entailer!; destruct ini; try contradiction; simpl; auto].
+      restore_w.
+      sep_apply (vm_class_open gv U1 js t stk1 o HoU1). Intros cnt cap es e LL.
+      repeat flatten_sepcon_in_SEP.
+      rewrite (data_at__Tsh_split tValue v_initializer). flatten_sepcon_in_SEP.
+      forward_call (Ews, field_address tClass (DOT _methods) o, cnt, cap, es, e, ini, gv, U1, LL,
+                    v_initializer).
+      Intros vret. destruct vret as [b vv]. simpl fst in *; simpl snd in *. Intros.
+      restore_w.
+      destruct b; cbv iota.
+      * forward_if; [| bad].
+        destruct (meth_found U1 es ini vv ltac:(assumption) ltac:(auto) Hip) as [b1 [n1 [m [Ev' Hm]]]].
+        subst vv.
+        assert (Hmp : isptr m) by (eapply vh_U_ptr; eauto).
+        forward.
+        all: try solve [entailer!; destruct m; try contradiction; simpl; auto].
+        forward_call (gv, U1, js, t, stk1, m, a).
+        Intros b2. forward. Exists b2. unfold call_post.
+        sep_apply (data_at_data_at_ Ews tValue (vint 3, (b1, (n1, m))) v_initializer).
+        sep_apply (data_at__Tsh_join tValue v_initializer).
+        destruct b2; cbv iota.
+        -- Exists U1 (js ++ [t - a - 1]) t stk1. entailer!.
+           exists [t - a - 1]; reflexivity.
+        -- Exists U1 (@nil Z) 0 stk1. entailer!.
+      * forward_if; [bad |].
+        forward_if.
+        -- forward_call (gv, U1, @nil val, js, t, stk1, 0, a).
+           all: try solve [repeat match goal with |- _ /\ _ => split end; try rep_lia; right; reflexivity].
+           forward. Exists false. unfold call_post.
+           sep_apply (data_at__Tsh_join tValue v_initializer).
+           Exists U1 (@nil Z) 0 stk1. entailer!.
+        -- forward. Exists true. unfold call_post.
+           sep_apply (data_at__Tsh_join tValue v_initializer).
+           Exists U1 js t stk1. entailer!.
+           exists []; rewrite app_nil_r; reflexivity.
+    + forward_if; ne_case.
+      forward.
+      restore_vm.
+      forward_call (gv, U, js, t, stk, o, a).
+      Intros b. forward. Exists b. unfold call_post.
+      destruct b; cbv iota.
+      * Exists U (js ++ [t - a - 1]) t stk. entailer!.
+        split; [apply grows_refl | exists [t - a - 1]; reflexivity].
+      * Exists U (@nil Z) 0 stk. entailer!. apply grows_refl.
+    + forward_if; ne_case.
+      forward.
+      restore_vm.
+      sep_apply (vmw_lend gv U [] js t stk o 5 Hok ltac:(lia) ltac:(lia) ltac:(simpl; tauto)).
+      unfold node at 1. cbn [obj_body obj_type]. repeat flatten_sepcon_in_SEP.
+      forward.
+      sep_apply (node5_fold gv U o (next_of o U)).
+      sep_apply (vmw_unlend gv U [] js t stk o 5 Hok).
+      assert (Hjs' : Forall (fun j => 0 <= j <= t) js) by assumption.
+      sep_apply (vmw_top gv U [] js t stk t ltac:(lia) Hjs'). Intros.
+      forward.
+      sep_apply (modus_ponens_wand (field_at Ews tVM (DOT _stackTop) (stack_slot gv t) (gv _vm))
+                   (vmw gv U [] js t stk)).
+      rewrite (data_at__Tsh_split tValue v_result). flatten_sepcon_in_SEP.
+      make_func_ptr _clockNative.
+      forward_call (vint a, force_val (sem_sub_pi tValue Signed (stack_slot gv t) (vint a)), v_result).
+      Intros f.
+      assert (Hjs2 : Forall (fun j => 0 <= j <= t - a - 1) js).
+      { apply Forall_forall; intros j Hj.
+        match goal with H1 : Forall (fun j => 0 <= j <= t) js, H2 : Forall (fun j => j <= t - a - 1) js |- _ =>
+          rewrite Forall_forall in H1, H2; specialize (H1 j Hj); specialize (H2 j Hj); lia end. }
+      sep_apply (vmw_top gv U [] js t stk (t - a - 1) ltac:(lia) Hjs2). Intros.
+      forward.
+      forward.
+      rewrite add_repr. rewrite (slot_sub gv t (a + 1)) by (auto; lia).
+      replace (t - (a + 1)) with (t - a - 1) by lia.
+      sep_apply (modus_ponens_wand (field_at Ews tVM (DOT _stackTop) (stack_slot gv (t - a - 1)) (gv _vm))
+                   (vmw gv U [] js (t - a - 1) stk)).
+      set (vr := (vint 2, (Vint Int.zero, (Vfloat f, nullval)))).
+      assert (Hvr : value_in U vr).
+      { unfold vr, value_in. split; [exists 2; split; [reflexivity | lia] |].
+        split; [simpl; auto |]. split; [simpl; auto |]. split; [simpl; auto |].
+        intro E9. apply Vint_inj in E9. apply (f_equal Int.unsigned) in E9.
+        rewrite !Int.unsigned_repr in E9 by rep_lia. lia. }
+      sep_apply (push_res_cell gv U Ews v_result vr).
+      forward_call (gv, U, @nil val, js, t - a - 1, stk, v_result, Ews, vr, @None Z,
+                    @None (val * Z), @nil val).
+      all: try solve [repeat match goal with |- _ /\ _ => split end; try apply push_src_cell;
+                      try apply push_frame_same; try (right; reflexivity); auto with share].
+      Intros.
+      sep_apply (push_res_cell' gv U Ews v_result vr).
+      forward. Exists true. unfold call_post.
+      Exists U js (t - a - 1 + 1) (upd_Znth (t - a - 1) stk vr).
+      sep_apply (data_at_data_at_ Ews tValue vr v_result).
+      sep_apply (data_at__Tsh_join tValue v_result).
+      entailer!.
+      * split; [apply grows_refl | exists []; rewrite app_nil_r; reflexivity].
+      * unfold func_ptr'. apply andp_left2. apply derives_refl.
+    + forward_if; ne_case.
+      forward.
+      restore_vm. entailer!.
+  - (* not an object *)
+    rewrite if_false by auto. rewrite sepcon_emp.
+    forward.
+    sep_apply (modus_ponens_wand (data_at sh' tValue (vint z, (bb, (ff, o))) cp)
+      (vmw gv U [] js t stk * val_arg gv stk sh cp (vint z, (bb, (ff, o))) src)).
+    entailer!.
+  - forward_call (gv, U, @nil val, js, t, stk, gv ___stringlit_90,
+      bytes_of [67;97;110;32;111;110;108;121;32;99;97;108;108;32;102;117;110;99;116;105;111;110;115;32;97;110;100;32;99;108;97;115;115;101;115;46]).
+    all: try solve [repeat match goal with |- _ /\ _ => split end;
+                    first [apply lit_90 | right; reflexivity | assumption]].
+    forward. Exists false. unfold call_post. Exists U (@nil Z) 0 stk. entailer!.
+    apply grows_refl.
 Qed.

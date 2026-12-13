@@ -277,8 +277,27 @@ Definition lent_ok (U : universe) (L : list val) : Prop :=
 
 (* vm with one frame per element of js (frame a's slots = &stack[js[a]],
    the js nondecreasing), stackTop = &stack[t], the stack's 16384 values
-   stk; the objects in L lent out. *)
+   stk; the objects in L lent out; vm.initString a string of U
+   (owner-approved, 2026-12-12). *)
 Definition vm_state (gv : globals) (U : universe) (L : list val)
+    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
+  EX frs : list (reptype tFrame), EX gl : reptype tTable, EX st : reptype tTable,
+  EX ini : val, EX os : list (val * Z),
+    !! (Zlength frs = 64 /\ Zlength js <= 64 /\
+        (forall a, 0 <= a < Zlength js -> frame_in gv U (Znth a frs) (Znth a js)) /\
+        (forall a b, 0 <= a <= b /\ b < Zlength js -> Znth a js <= Znth b js) /\
+        Forall (fun j => 0 <= j <= t) js /\
+        Zlength stk = 16384 /\ Forall (value_in U) stk /\ 0 <= t <= 16384 /\
+        In (ini, 6) U /\ U_ok U /\ lent_ok U L /\
+        Forall (fun q => ~ In q (map fst os)) L) &&
+    data_at Ews tVM (frs, (vint (Zlength js), (stk, (stack_slot gv t, (gl, (st, (ini,
+      (head_ptr os, head_ptr U)))))))) (gv _vm) *
+    table_at U gl * table_at U st *
+    open_chain gv U os (head_ptr os) *
+    objlist_l gv U (L ++ map fst os) U.
+
+(* the VM while initVM sets vm.initString up: initString NULL allowed *)
+Definition vm_state0 (gv : globals) (U : universe) (L : list val)
     (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
   EX frs : list (reptype tFrame), EX gl : reptype tTable, EX st : reptype tTable,
   EX ini : val, EX os : list (val * Z),
@@ -586,6 +605,10 @@ Definition cls_ptr (ccs : list val) : val := head_ptr (map (fun q => (q, 0)) ccs
 Definition vmw (gv : globals) (U : universe) (L : list val)
     (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
   vm_state gv U L js t stk * lits gv * stdio gv * mem_mgr gv.
+
+Definition vmw0 (gv : globals) (U : universe) (L : list val)
+    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
+  vm_state0 gv U L js t stk * lits gv * stdio gv * mem_mgr gv.
 
 (* The whole state during a compilation of the source s (at base, share
    sh): the parser and scanner over s, the compiler and class chains, the

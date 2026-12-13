@@ -311,8 +311,7 @@ Gᵇ→𝒱 i (⇒⊑★ p q) w g = g
 Gᵇ→𝒱 i ι⊑★ w ()
 Gᵇ→𝒱 i (X⊑★ x) w ()
 Gᵇ→𝒱 i (∀⊑ a z p) w g = g
-Gᵇ→𝒱 i ∀★⊑★ w g = g
-Gᵇ→𝒱 i (∀⊑★ ns p) w g = g
+Gᵇ→𝒱 i (∀⊑★ p) w g = g
 Gᵇ→𝒱 i bot⊑★ w ()
 
 module _ {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}

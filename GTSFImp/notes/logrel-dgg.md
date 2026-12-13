@@ -36,7 +36,8 @@ charters.
 
 | file | content |
 |---|---|
-| `proof/LR/Precision.agda` | two-context type precision `Φ ⊢ A ⊑ B`, contained in `Imprecision` |
+| `proof/LR/Precision.agda` | two-context type precision `Φ ⊢ A ⊑ B` |
+| `proof/LR/PrecisionImp.agda` | it is contained in `Imprecision` (`forget`), and every `Imprecision` derivation comes from it (`back`) |
 | `EagerCast.agda`, `TypeRenaming.agda`, `proof/LR/EagerCast.agda` | `eager`, the eager normal form of casts (top level: the compiler uses it); the predicate `Eager` and the theorem that `eager` meets it |
 | `proof/LR/CastPrecision.agda` | cast-calculus term precision, the relation of the fundamental lemma |
 | `Elaborate.agda`, `proof/LR/Elaboration.agda` | the compiler `compileᴱ` (top level: the guarantee is stated for it); the elaboration relation and the theorem that it preserves precision |
@@ -254,8 +255,10 @@ extension; `δ[0 ↦ e]` extends the interpretation.
 * **`∀★⊑★` and `∀⊑★ p`:** `Vr = Wr ⟨ ∀★ ! ⟩`, and the `∀⊑∀` clause
   (with a `dead` variable for `∀⊑★`) relates `(Vl , Wr)`.  In `≻`,
   under `▷`.  As mechanized (Section 7, "`？` at ground `∀★`"), both
-  instantiate at a descriptor's two types, the dead clause too, and
-  `∀★⊑★` is exactly `★`'s `∀★` payload (`starAll`).
+  instantiate at a descriptor's two types, and the two-context
+  precision has one rule for the two: `∀⊑★` has no side condition, so
+  `∀X.★ ⊑ ★` is `∀⊑★ ★⊑★`.  Its clause (`allDeadStar`) at `★⊑★` is
+  also `★`'s `∀★` payload.
 * **`bot-elim`, `bot⊑★`:** empty, because no closed value has type
   `∀X.X`.
 
@@ -462,7 +465,7 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
   generic expression closure `ℰᵍ` takes the value relation as an
   argument, so these calls are visible to the checker.
 * The semantic leaves and the stage-bounded helpers (`𝒱≤`, `𝒱<`, `G≤`,
-  `starAt`) recurse on `≤′` proofs.
+  `Gᵇ≤`) recurse on `≤′` proofs.
 
 **What stays the same:**
 * the clauses of Section 6.5, except the type of `R`;
@@ -483,9 +486,9 @@ only strengthens the clauses.
 |---|---|
 | `proof/LR/Steps.agda` | counted reduction `M —→^ k [ χs ] N`; the store embedding of a reduction |
 | `proof/LR/Desc.agda` | descriptors, entries, tags; their types; renaming |
-| `proof/LR/World.agda` | worlds, extension, store-relative relations `RelΩ` |
+| `proof/LR/World.agda` | worlds, extension, relations at a world `Rel`, store-relative relations `RelΩ`; definitions only |
 | `proof/LR/Relation.agda` | interpretations; `𝒱`, `G`, the `★` relation, entries; `ℰᵍ` and `ℰ`, in both directions |
-| `proof/LR/WorldProps.agda` | renaming laws for descriptors and tags; extension is reflexive and transitive |
+| `proof/LR/WorldProps.agda` | the lemmas about worlds: prefixes and runs (`steps`, `Steps-grows`), store contents (`StoreRen-steps`), the world after two reductions (`stepExt`); renaming laws for descriptors and tags; extension is reflexive and transitive |
 | `proof/TermRename.agda` | `renameᵗᵐ π (renameᵗᵐ η M) ≡ renameᵗᵐ (π ∘↪ η) M` and `renameᵗᵐ id↪ᵗ M ≡ M`, without funext |
 | `proof/LR/InterpProps.agda` | equivalence of interpretations `≈ᴵ`; transport along `⊒-refl` and `⊒-trans`; `𝒱`, `G` and `ℰ` respect `≈ᴵ` |
 | `proof/LR/Monotone.agda` | world monotonicity and downward closure of `𝒱`, `G` and their helpers; the relation's own semantic leaves are good |
@@ -612,9 +615,10 @@ only strengthens the clauses.
   structurally.  A renaming keeps pairs and left-only variables.  A
   substitution sends each paired `X ↔ Y` to a derivation of
   `σl X ⊑ σr Y`, and each left-only `X` to a derivation of `σl X ⊑ ★`.
-  So every rule is kept except at the variables, with one more
-  exception: `∀⊑★` over a left-only variable sent to `★` becomes
-  `∀★⊑★` (`∀★ᵖ`), since `∀⊑★` needs a non-`★` body.  `∀⊑` never has a
+  So every rule is kept except at the variables.  (`∀⊑★` has no
+  side condition on its body, so a body `X` that the substitution
+  sends to `★` needs no other rule: `∀⊑★ (X⊑★ x)` becomes
+  `∀⊑★ ★⊑★`.)  `∀⊑` never has a
   variable on the right (`∀⊑-var⊥`), so the right type of a substituted
   `∀⊑` is `★` exactly when it was.
 * The renaming lemma (`𝒱-ren`): `𝒱` at `renᵖ R p` under `δ₂` is `𝒱` at
@@ -765,7 +769,7 @@ only strengthens the clauses.
   * every `∀` case, reveal and conceal, per descriptor
     (`PairRev`, `PairRevL`, `PairCon`, `PairConL`, `OnlyRev`, `OnlyCon`,
     `DeadConv`), and at the value level (`PairV`, `OnlyV`, `DeadV`).
-    `∀★⊑★` is `∀⊑★` at `★⊑★`, through `allDeadStar-★`;
+    `∀X.★ ⊑ ★` is the dead case at `★⊑★`;
   * the two lemmas, by induction on the precision derivation: at `★`
     (`rev★`, `con★`, the right not converted) and the main one
     (`revC`, `conC`; into `★` it is the lemma at `★` followed by the
@@ -1201,7 +1205,7 @@ the terms of the descriptors.
   newest.** `_⊒_` now has a field `grows : Grows ρR`: e's scope
   embedding is a prefix's (`proof.LR.World`), so the scope only grows at its
   new end. Every extension the proofs build grows (`Steps-grows` in
-  `Arrive` and `stepExt`, `Grows-id` in `⊒-refl`, `Grows-∘` in
+  `stepExt`, which `Arrive` uses, `Grows-id` in `⊒-refl`, `Grows-∘` in
   `⊒-trans`), so no proof changed beyond those three places.
   * Why (`NoGrowth` in `proof/LR/Replay.agda`): w₂ has scope and store
     `[α′ β′]`, the cast-time run from the store `[α′]` having allocated
@@ -1555,9 +1559,9 @@ open", at the end of this note).
 | `∀ᶜ` | `∀ᶜ` | `∀⊑` to `∀⊑` | done (`caseAllOnly`): case 7's `MainO` with the whole right `∀ᶜ` |
 | `∀ᶜ` | `∀ᶜ` | `∀⊑∀` to `∀⊑` (or back) | impossible (`crossPO`, `crossOP`) |
 | `∀ᶜ` | `↦` | `∀⊑` to `∀⊑` (the only shapes) | done (`caseAllFun`, `proof/LR/CaseAll.agda`): case 7's `MainO`, the right a function proxy (a value) |
-| `∀ᶜ` | `c′ !` | into `∀★⊑★`, `bot⊑★` | done (`stepAll!`, through `bang∀`): the right's `ground` step, the hypothesis at the whole left against c′, the injection; or the left cast alone.  Ground `ι` or `★⇒★` there: impossible by shapes (`allShape`); a ground variable: `onlyNotIn` |
-| `∀ᶜ` | `c′ !` | into `∀⊑` (left-only, grounds `★⇒★`, `∀★`) or `∀⊑★` (dead, ground `∀★`) | done (`bangO⇒`, `bangO∀`, `proof/LR/CaseBRows.agda`): the hypothesis at the whole left against c′ at the target lifted to the ground, then the injection (I1)/(I2) (below, "Two-sided rows") |
-| `∀ᶜ` | `？ c′` | from `∀⊑` into `★`, `∀★⊑★`, `∀⊑★`, `bot⊑★` | done (`proj？F`, `proj？A`): the ground has the source's shape (`allProjShape`); the right untags (the converses of (I1)/(I2)), then the hypothesis at the whole left against c′ at the source lifted to the ground, or the left cast alone if c′ is the identity |
+| `∀ᶜ` | `c′ !` | into `bot⊑★` | done (`stepAll!`, through `bang∀`): the right's `ground` step, the hypothesis at the whole left against c′, the injection; or the left cast alone.  Ground `ι` or `★⇒★` there: impossible by shapes (`allShape`); a ground variable: `onlyNotIn` |
+| `∀ᶜ` | `c′ !` | into `∀⊑` (left-only, grounds `★⇒★`, `∀★`) or `∀⊑★` (dead, ground `∀★`; `∀X.★ ⊑ ★` is `∀⊑★ ★⊑★`) | done (`bangO⇒`, `bangO∀`, `proof/LR/CaseBRows.agda`): the hypothesis at the whole left against c′ at the target lifted to the ground, then the injection (I1)/(I2) (below, "Two-sided rows") |
+| `∀ᶜ` | `？ c′` | from `∀⊑` into `★`, `∀⊑★`, `bot⊑★` | done (`proj？F`, `proj？A`): the ground has the source's shape (`allProjShape`); the right untags (the converses of (I1)/(I2)), then the hypothesis at the whole left against c′ at the source lifted to the ground, or the left cast alone if c′ is the identity |
 | `∀ᶜ` | `gen` | `∀⊑` to `∀⊑∀` | done (case 7, `case7`, `proof/LR/Case7.agda`) |
 | `∀ᶜ` | `gen` | `∀⊑` to `∀⊑` | done (`case7o`): the left-only clause, the hypothesis at c against the whole `gen` (a value) |
 | `∀ᶜ` | `gen` | `∀⊑∀` to any | impossible (`genAllPair`, `genAllOnly`), or the right's source is `∀X.X` (`caseBotR`) |
@@ -1569,7 +1573,7 @@ open", at the end of this note).
 | `!`, `？` | any but `!`, `？`, `id ★` | — | impossible: `★` is below `★` only |
 | `inst` | `inst` | `∀⊑∀` | done (`caseInstInst`, `proof/LR/CaseInstInst.agda`): its hypothesis at `c [★/0]ᶜ` against `c′ [★/0]ᶜ` (`castSize-instInst`); below, "`inst` against `inst`" |
 | `inst` | not `inst` | `∀⊑∀` | impossible; mechanized for a right `∀ᶜ` or `gen` (`instPair`, through `OpenInst`); a right `c′ !` needs no case (`bangO∀` holds for every c′) |
-| `inst` | `c′ !` | into `ι⊑★`, `⇒⊑★`, `∀★⊑★`, `bot⊑★` | done (`instι!`, `bang⇒`, `bang∀`, `proof/LR/CaseBInst.agda`): the target's shape is the ground's; the right's `ground` step, the hypothesis at `inst c` against `c′`, the injection; or the left cast alone if `c′` is the identity at its ground.  A ground variable is impossible (`onlyNotIn`) |
+| `inst` | `c′ !` | into `ι⊑★`, `⇒⊑★`, `bot⊑★` | done (`instι!`, `bang⇒`, `bang∀`, `proof/LR/CaseBInst.agda`): the target's shape is the ground's; the right's `ground` step, the hypothesis at `inst c` against `c′`, the injection; or the left cast alone if `c′` is the identity at its ground.  A ground variable is impossible (`onlyNotIn`) |
 | `inst` | `c′ !` | into `∀⊑` (left-only, grounds `★⇒★`, `∀★`) or `∀⊑★` (dead, ground `∀★`) | done (`bangO⇒`, `bangO∀`; below, "Two-sided rows"), for every right cast c′ (the induction hypothesis covers it) |
 | `inst` | any but `!`, `id ★` | `∀⊑` or into `★` | done (`rowInst`, `caseInstOnly`, `proof/LR/CaseInstInst.agda`): case 4 with the right in the frame `□ ⟨ c′ ⟩`, the hypothesis at `c₀ [★/0]ᶜ` against the right cast; the other sources impossible or empty (below, "Case 4 against a moving right cast") |
 | `gen` | `gen` | to `∀⊑∀` | open (`rowGen`), case 1 at the shared type application; true on its example (below, "Two-sided `gen`: open") |
@@ -1669,8 +1673,8 @@ open", at the end of this note).
   Example: left `？ (∀ᶜ (id ★))` from `★` to `∀★`, right `id ★`, at
   `★⊑★` to `∀★ ⊑ ★`.  Left `W ⟨ (∀ᶜ id ★) ! ⟩`, right
   `Wr ⟨ (∀ᶜ id ★) ! ⟩`, related at `★`: the payload is the pair clause
-  `∀⊑∀ ★⊑★` (`starAll`, instantiations at a descriptor's two types).
-  After `tag-untag` the left is `W`, and the goal `∀★⊑★` is `allStar`:
+  `∀⊑∀ ★⊑★` (instantiations at a descriptor's two types).
+  After `tag-untag` the left is `W`, and the goal `∀★⊑★` was `allStar`:
   instantiations at every pair `T`, `T′`, e.g. `T = ℕ`, `T′ = 𝔹`,
   while the pair clause offers only a descriptor's two types, which its
   core relates by precision.  The injection
@@ -1678,17 +1682,29 @@ open", at the end of this note).
   projection needs the two to agree.  Candidate fixes (in
   `proof/LR/Relation.agda`): read `∀★⊑★` by the pair clause at `★⊑★`, as
   Section 6.5 states, or read `★`'s `∀★` payload by `allStar`.
-  * **Done:** `∀★⊑★` is now read by `starAll`, the pair clause at
-    `★⊑★` with the bodies read by `starAt` (calling `𝒱` at `★⊑★` from
-    the clause would not pass the termination checker, since `★⊑★` is
-    not a subterm of `∀★⊑★`; `starAt` is kept for this).  `allStar` is
-    deleted.  The `？` case at `∀★` is proved (`proj∀`, `case？★`), and
-    `inj∀` is the identity.  The dead-variable clause (`allDead`) also
-    instantiates at a well-formed descriptor's two types, for the same
-    reason: otherwise `∀X.★` with X dead (`∀⊑★` at `★⊑★`) and
-    `∀★⊑★` differ, and the substitution lemma (`∀★ᵖ`, `allDeadStar-★`)
-    and the conversion lemmas at `∀★⊑★`, which go through
-    `allDeadStar-★`, fail.  The conversion lemma's dead case
+  * **Done:** `∀X.★ ⊑ ★` is read by the pair clause at `★⊑★`, as
+    `★`'s `∀★` payload is.  `allStar` is deleted.  The `？` case at
+    `∀★` is proved (`proj∀`, `case？★`), and `inj∀` is the identity.
+    The dead-variable clause (`allDead`) also instantiates at a
+    well-formed descriptor's two types, for the same reason: otherwise
+    `∀X.★` with X dead (`∀⊑★` at `★⊑★`) and the rule `∀★⊑★` differ,
+    and the substitution lemma and the conversion lemmas at `∀★⊑★`
+    fail.
+  * **Simplified since (one rule):** once the dead clause and the
+    `∀★⊑★` clause agreed, the two-context precision needed only one
+    of the two rules.  `∀★⊑★` is deleted and `∀⊑★` has no side
+    condition, so `∀X.★ ⊑ ★` is `∀⊑★ ★⊑★`, read by `allDeadStar` (at
+    `★⊑★` the dead clause is the pair clause: a dead variable's leaf
+    is never read).  `★`'s `∀★` payload is `allDeadStar` at `★⊑★` one
+    stage down (`starGround`), as its `★⇒★` payload is `funStar` at
+    `★⊑★`; both pass the termination checker because the stage drops.
+    Deleted with the rule: `starAll`, `starAt` (the bodies of the old
+    clause, read through a `≤′` proof), `starFun`, and the lemmas
+    that related the two readings (`∀★ᵖ`, `allDeadStar-★`,
+    `deadStarRel`, `starAt→𝒱`).  `Imprecision` keeps both rules;
+    `forget` and `back` (`proof/LR/PrecisionImp.agda`) translate, and
+    uniqueness of derivations still holds (`∀⊑` asks that X occur in
+    the body, `∀⊑★` that it be dead).  The conversion lemma's dead case
     instantiates the hypothesis at the descriptor with the new left
     store variable prepended (`deadRev`, `deadCon`), as `pairRevL`
     does.
@@ -1699,7 +1715,7 @@ open", at the end of this note).
     while `allStar` asks for instantiations at ℕ on the left and 𝔹 on
     the right.  No descriptor has those types: a descriptor's left type
     is a seal variable or the left type of a precision derivation, and
-    no derivation relates ℕ to 𝔹.  The current `∀★⊑★` clause has the
+    no derivation relates ℕ to 𝔹.  The `∀★⊑★` clause of that time had the
     same problem at the one-sided rule: left `Λ ($1 ⟨ℕ!⟩)`, right
     `Λ ($1 ⟨ℕ!⟩) ⟨ (∀ᶜ (id ★)) ! ⟩`, from `∀⊑∀ ★⊑★` to `∀★⊑★`.
 * **The `!` against `!` case needs ground agreement** (now
@@ -1781,8 +1797,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     left `∀ᶜ (id X ↦ id ★)` from `∀X.X→★`, right `(ƛ y) ⟨★⇒★!⟩`, at
     `∀X.X→★ ⊑ ★` on both sides: both bodies predict `★→★`.
   * Over a dead variable into `★` (`caseLAllDead`, `MainDL`):
-    `∀★⊑★` or `∀⊑★` on either side, read as `allDeadStar` at the body
-    (`allDeadStar-★` for `∀★⊑★`; `deadV`).  The right is `Wr ⟨∀★!⟩`;
+    `∀⊑★` on both sides, read as `allDeadStar` at the two bodies.
+    The right is `Wr ⟨∀★!⟩`;
     at the clause's descriptor both instantiate, the left also takes
     `β-∀`, the right's `Wr ⦂∀ ★ [T₀]` is typed by `typed∀`, `inst★`;
     the induction hypothesis at the bodies, the new variable dead
@@ -1790,8 +1806,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     `∀ᶜ (id ★)`, right `(Λ ($1 ⟨ℕ!⟩)) ⟨∀★!⟩`, at `∀★ ⊑ ★`.
   * Impossible, as in `Positions` with the right's cast the identity:
     `∀⊑∀` against `∀⊑` either way (`crossPOL`, `crossOPL`); a
-    left-only binder against `★` or a dead one, either way
-    (`onlyTo★`, `onlyToDead`, `onlyFrom★`, `onlyFromDead`); a target
+    left-only binder against a dead one, either way
+    (`onlyToDead`, `onlyFromDead`); a target
     `∀X.X` forces a source `∀X.X` (`caseL∀Var`, by `castVar`).
   * No new hypothesis: `CastHyp`, `VarI` and the relation are
     unchanged, so the fundamental lemma owes nothing new.
@@ -1799,7 +1815,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
 * **Left `inst` alone: done** (`caseLInst`, `proof/LR/CaseLInst.agda`;
   case 4, source `∀⊑`).  The other source shapes are impossible
   (`instPairL`: the left sends X to `★`, `fresh←`, where the right keeps
-  X's partner; `∀★⊑★`, `∀⊑★` contradict `zero ∈ᵗ A`, `deadZ`; `∀X.X`
+  X's partner; `∀⊑★` contradicts `zero ∈ᵗ A`, `deadZ`; `∀X.X`
   is empty).
   * Example: left `(Λ ƛ x) ⟨inst (？X ↦ X!)⟩`, right `ƛ y`, from
     `∀X.X→X ⊑ ★→★` to `★→★ ⊑ ★→★`; into `★` in `≻` (probe B with the
@@ -1893,8 +1909,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     store's environment is a proof at every νL′ (and νR′).  No
     counterexample; the stop rule did not fire.
 * **Left `gen` alone: done** (`caseLGen`, `proof/LR/CaseLGen.agda`;
-  case 5).  The target `∀⊑∀` is impossible (`genPairL`); `∀★⊑★`,
-  `∀⊑★` contradict `zero ∈ᵗ B`; `∀X.X` contradicts `NonVar B`.
+  case 5).  The target `∀⊑∀` is impossible (`genPairL`);
+  `∀⊑★` contradicts `zero ∈ᵗ B`; `∀X.X` contradicts `NonVar B`.
   * Example: left `(ƛ x) ⟨gen (X! ↦ ？X)⟩`, right `ƛ y`, from
     `★→★ ⊑ ★→★` to `∀X.X→X ⊑ ★→★`.  At the clause at T the left
     allocates α := T; applied to an argument a, the left reveals and
@@ -2253,8 +2269,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
 
         injOf (⇒⊑★ p q) V = injFun V      -- V = W ⟨ c ⟩, c injects at ★→★
         injOf (∀⊑ Anv z p) V = injOf p V
-        injOf ∀★⊑★ V = injAll V          -- c injects at ∀★
-        injOf (∀⊑★ ns p) V = injAll V
+        injOf (∀⊑★ p) V = injAll V        -- c injects at ∀★
         injOf p V = ⊤                     -- not bodies
 
     Examples: `∀X.X→X ⊑ ★` predicts `★→★`; `∀X.∀Y.X→Y ⊑ ★` predicts
@@ -2267,8 +2282,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
     interpretations, the conversion lemmas (the right is not converted
     at `★`, or takes an identity step), identity casts, renaming
     (`injOf-ren`) and substitution (`injOf-subst`: a body is not a
-    variable; a dead body over a left-only variable sent to `★` becomes
-    `∀★⊑★`, with the same prediction).
+    variable, and a dead `∀` stays a dead `∀`).
 * **Dischargeability (checked on paper).**  No counterexample was
   found; the stop rule did not fire.
   * F1 by `lamOnly` (left-only `Λ V` against `Vr`): the right does not
@@ -2370,7 +2384,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
     (`gpair`).  Ground variable: `VarI.toP`.  Closed ground: both casts
     the identity: both sides are injections (`injPairι`, `injPair⇒`,
     `injPair∀`; the pair clause at `★⊑★` is `★`'s `∀★` payload one
-    stage down, `pair→starAll`); neither the identity: both `ground`
+    stage down, `pair→dead★`); neither the identity: both `ground`
     steps (`ℰ-step2`), the hypothesis at the grounds, both injections;
     a collapse is refuted by `starFree` (left) or `starFreeR` (right);
     only the left the identity: then the right is too (`aboveι`,
@@ -2456,9 +2470,9 @@ everything that needs no new descriptor syntax).
   `ConvRight` and `Case6`.
 * **In `≺`** the rule is the mirror: entries (always a left seal) read
   one stage down; `star ≺` charges a stage at the left injections
-  `★⇒★`, `∀★` (`starFun`, `starAll` at k); the right injections of
-  `funStar ≺`, `allDeadStar ≺` and `starAll ≺` at `∀★⊑★` are uncounted
-  and read at the same stage (R3).
+  `★⇒★`, `∀★` (`funStar`, `allDeadStar` at `★⊑★` and k); the right
+  injections of `funStar ≺` and `allDeadStar ≺` are uncounted and read
+  at the same stage (R3).
 
 **The audit** (every place where `≻` reads a leaf, entry, core or clause
 body; "consistent" means a convention other than R1 that no proved or
@@ -2473,8 +2487,8 @@ planned lemma crosses without a step):
 | `G (k+1) ι⊑★` | no contents | — | agrees |
 | `G (k+1) (⇒⊑★ p q)` | `funStar ≻ k` | R1 (right `★⇒★!`) | agrees |
 | `G (k+1) (X⊑★ x)` | the leaf at k + 1 | R3 (no wrapper peeled here) | agrees |
-| `G (k+1)` at `∀⊑` into `★` | clause at k + 1, body by `Gᵇ`, leaf bound n′ − 1 | R1, charged once by the body's `funStar k`, `starAll k`, `allDeadStar k` | agrees (F2 fixed the double charge) |
-| `G (k+1)` at `∀★⊑★`, `∀⊑★` | `starAll k`, `allDeadStar k` | R1 (right `∀★!`) | agrees |
+| `G (k+1)` at `∀⊑` into `★` | clause at k + 1, body by `Gᵇ`, leaf bound n′ − 1 | R1, charged once by the body's `funStar k`, `allDeadStar k` | agrees (F2 fixed the double charge) |
+| `G (k+1) (∀⊑★ p)` | `allDeadStar ≻ k` | R1 (right `∀★!`) | agrees |
 | `G (k+1) p`, p not into `★` | `𝒱 ≻ k p` | guard | agrees |
 | `entry`, right list empty | `G` at the same stage | R3 | agrees |
 | `entry`, right list nonempty | contents at k − 1 (`later`) | R1 | agrees |
@@ -2484,7 +2498,7 @@ planned lemma crosses without a step):
 | `onlyLeafS ≻` behind right wrappers | the wrappers peeled, then the core one stage down (`laterΩ`: `⊤` at 0, `leafBelow` at k at k + 1) | R1 | agrees (D-1, done) |
 | `allPair ≻` | body at n′ ≤ n, leaf below n′ | R2 | agrees |
 | `allOnly ≻` (right type not `★`) | body at n′, leaf up to n′ | R3 | agrees |
-| `allDead ≻`, `starAll ≻`, `starFun ≻` | body or payload at the stage given | the callers charge R1 | agrees |
+| `allDead ≻`; `funStar ≻`, `allDeadStar ≻` as `★`'s payloads | body or payload at the stage given | the callers charge R1 | agrees |
 | `Monotone`, `InterpProps`, `Replay` | stage-preserving | — | agrees |
 | `SubstLemma` (`onlyBound ≻ n′ = n′ + 1`, positive stages) | as the leaves | R3 | agrees |
 | `ConvLemma`, `SealI` pair mode | reveal k to k − 1; conceal k to k (k < N) | R1 both sides; R2 both sides | agrees |
@@ -3022,13 +3036,13 @@ done).
     precision, since `★` is below `★` only.
   * Left `inst` against `c′ !`: the target's shape is the ground's
     (`instShape`).  At `ι` the target is `ι ⊑ ★` (`shape-sb`); at
-    `★⇒★` it is `⇒⊑★` or `∀⊑` into `★`; at `∀★` it is `∀★⊑★`,
+    `★⇒★` it is `⇒⊑★` or `∀⊑` into `★`; at `∀★` it is
     `bot⊑★`, `∀⊑` into `★`, or `∀⊑★`; a ground variable is impossible.
 * **Stages.**  `projR⇒`: in `≻` the right's `tag-untag` is paid by the
   guard of `⇒⊑★` (`funStar ≻ k` at stage k + 1); in `≺` it is free.
   The right's `ground` and `expand` steps are counted in `≻` before the
-  hypothesis.  `injR∀` reads the pair clause at the same stage in `≺`
-  (`pair→starAll₀`) and one stage down in `≻` (`pair→starAll`).
+  hypothesis.  At the ground `∀★` the injection is (I2) below
+  (`pairToDead`), at the same stage.
 * **No new hypothesis.**  The rows use only the induction hypothesis,
   the left cast alone, and `CastHyp`'s existing fields (`starFreeR` for
   the right collapses); nothing new for the fundamental lemma to
@@ -3040,8 +3054,8 @@ done).
   is the original one lifted to the ground (`Lift`):
 
       ⇒⊑★ q₁ q₂  ↦  ⇒⊑⇒ q₁ q₂          (ground ★→★)
-      ∀★⊑★       ↦  ∀⊑∀ ★⊑★
-      ∀⊑★ ns q   ↦  ∀⊑∀ (dp q)          (ground ∀★; X dead read paired)
+      ∀⊑★ q      ↦  ∀⊑∀ (dp q)          (ground ∀★; X dead read paired;
+                                         ∀⊑★ ★⊑★ ↦ ∀⊑∀ ★⊑★)
       bot⊑★      ↦  bot-elim
       ∀⊑ a z q   ↦  ∀⊑ a z q′           (q′ the lift of q)
 
@@ -3102,12 +3116,12 @@ done).
     whole right `↦` (the hypothesis at c against `c₁′ ↦ c₂′`).
   * `id ι`, `id Y`: impossible, X would occur below `ι` or `Y`
     (`onlyNotInι`, `onlyNotIn`).
-  * `c′ !` into `∀★⊑★` or `bot⊑★` (done, `bang∀`).  Example: left
-    `∀ᶜ ((？ι ↦ ι!) !)` from `∀X.ι→ι` to `∀★`, right
-    `(∀ᶜ ((？ι ↦ ι!) !)) !` from `∀Y.ι→ι`, at `∀⊑∀ (ι→ι ⊑ ι→ι)` to
-    `∀★⊑★`.  A ground `ι` or `★⇒★` there is impossible by shapes
-    (`allShape`), a ground variable by `onlyNotIn`.  Into `∀⊑` or
-    `∀⊑★`: done (`bangO⇒`, `bangO∀`), the injection lemmas above.
+  * `c′ !` into `bot⊑★` (done, `bang∀`).  A ground `ι` or `★⇒★`
+    there is impossible by shapes (`allShape`), a ground variable by
+    `onlyNotIn`.  Into `∀⊑` or `∀⊑★`: done (`bangO⇒`, `bangO∀`), the
+    injection lemmas above.  Example: left `∀ᶜ ((？ι ↦ ι!) !)` from
+    `∀X.ι→ι` to `∀★`, right `(∀ᶜ ((？ι ↦ ι!) !)) !` from `∀Y.ι→ι`, at
+    `∀⊑∀ (ι→ι ⊑ ι→ι)` to `∀⊑★ ★⊑★`.
   * `？ c′` (done, `proj？F`, `proj？A`): the right's value is an
     injection, which the right untags; then the hypothesis at the whole
     left against c′, by the converses of (I1) and (I2).  A ground `ι`
@@ -3158,7 +3172,7 @@ done).
   (`caseInstInst`), against a right `∀ᶜ` or `gen` impossible
   (`instPair`), against `bot-elim` empty (`caseBotR`), against
   `bot-intro` impossible (X paired below `★`, `pairNotOnly`); the
-  sources `bot-elim`, `bot⊑★`, `∀★⊑★`, `∀⊑★` contradict `NonVar A` or
+  sources `bot-elim`, `bot⊑★`, `∀⊑★` contradict `NonVar A` or
   `zero ∈ᵗ A`.  `OpenInst` is deleted.
 * No new hypothesis.
 
@@ -3218,7 +3232,7 @@ is gone; `stepGen` in `proof/LR/CastInduction.agda`; the open field is
     `proj？F`, `proj？A` with the source lifted to the ground, whose
     shape is the left source's (`projShape`, `shapeG`).
 * **The `∀⊑★` (dead variable) clause:** impossible, X occurs in the
-  `gen`'s target (`deadZ`); so are `∀★⊑★` (`zero ∈ᵗ ★`), `bot⊑★` and
+  `gen`'s target (`deadZ`; this includes `∀X.★ ⊑ ★`); so are `bot⊑★` and
   a target `∀X.X` (`NonVar`).
 * **Impossible:** `gen` against `∀ᶜ` into `∀⊑∀` (`genAllPairR`: the
   target puts X where the right keeps its binder, X is not in the

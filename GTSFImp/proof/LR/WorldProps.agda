@@ -17,7 +17,7 @@ open import Data.List using (List; []; _∷_; map)
 import Data.Fin as Fin
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (zero; suc)
-open import Data.Product using (_,_; _×_)
+open import Data.Product using (Σ-syntax; _,_; _×_)
 open import Data.Vec using (Vec) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
 import Data.Vec as Vec
 open import Data.Vec.Properties using (lookup-map)
@@ -27,13 +27,14 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
-open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id)
-open import TyStore using (TyStore)
-open import Reduction using (StoreChanges; keep; []; _∷_; applyStore;
-  applyStores)
+open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id;
+  StoreRename-wk-bind; renameᵗ-pointwise-id)
+open import TyStore using (TyStore; _∋_⦂_)
+open import Reduction using (StoreChange; StoreChanges; keep; bind; [];
+  _∷_; applyStore; applyStores)
 open import proof.Reduction using (_++χ_)
 open import proof.LR.Desc
-open import proof.LR.Steps using (embedᶜˢ)
+open import proof.LR.Steps using (embedᶜ; embedᶜˢ)
 open import proof.LR.World
 
 ------------------------------------------------------------------------
@@ -62,6 +63,146 @@ open import proof.LR.World
 ∘↪-assoc (keep π) (keep η) (skip θ) = cong skip (∘↪-assoc π η θ)
 ∘↪-assoc (keep π) (skip η) (keep θ) = cong skip (∘↪-assoc π η (keep θ))
 ∘↪-assoc (keep π) (skip η) (skip θ) = cong skip (∘↪-assoc π η (skip θ))
+
+------------------------------------------------------------------------
+-- The right store inside the right scope: runs, coherence, growth
+------------------------------------------------------------------------
+
+-- every run has its steps
+step1 : ∀ {Θ Θ′ Δ} (p : Prefix Θ Δ) (χ : StoreChange Θ Θ′)
+  → Σ[ Δ′ ∈ TyCtx ] Σ[ p′ ∈ Prefix Θ′ Δ′ ] Σ[ ρ ∈ Δ ↪ᵗ Δ′ ] Step1 p χ p′ ρ
+step1 pid χ = _ , pid , embedᶜ χ , fresh
+step1 (pres p) keep = _ , pres p , id↪ᵗ , stay
+step1 (pres p) (bind A) = _ , consumeᴾ p , id↪ᵗ , take
+
+steps : ∀ {Θ Θ′ Δ} (p : Prefix Θ Δ) (χs : StoreChanges Θ Θ′)
+  → Σ[ Δ′ ∈ TyCtx ] Σ[ p′ ∈ Prefix Θ′ Δ′ ] Σ[ ρ ∈ Δ ↪ᵗ Δ′ ] Steps p χs p′ ρ
+steps p [] = _ , p , id↪ᵗ , done refl
+steps p (χ ∷ χs) with step1 p χ
+steps p (χ ∷ χs) | Δ₁ , p₁ , ρ₁ , s₁ with steps p₁ χs
+steps p (χ ∷ χs) | Δ₁ , p₁ , ρ₁ , s₁ | Δ′ , p′ , ρ₂ , ss =
+  Δ′ , p′ , ρ₂ ∘↪ ρ₁ , more s₁ ss refl
+
+ιᴾ-consume : ∀ {Θ Δ} (p : Prefix Θ Δ) (X : TyVar Θ)
+  → toRenameᵗ (ιᴾ (consumeᴾ p)) (Fin.suc X) ≡ Fin.suc (toRenameᵗ (ιᴾ p) X)
+ιᴾ-consume pid X = refl
+ιᴾ-consume (pres p) X = cong Fin.suc (ιᴾ-consume p X)
+
+coh-id : ∀ {Θ Δ} (p : Prefix Θ Δ) → Coh p p id↪ᵗ id↪ᵗ
+coh-id p X =
+  trans (toRename-id-eq _) (cong (toRenameᵗ (ιᴾ p)) (sym (toRename-id-eq X)))
+
+coh-step : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {χ : StoreChange Θ Θ′}
+    {p′ : Prefix Θ′ Δ′} {ρ} → Step1 p χ p′ ρ → Coh p p′ (embedᶜ χ) ρ
+coh-step {χ = χ} fresh X =
+  trans (cong (toRenameᵗ (embedᶜ χ)) (toRename-id-eq X))
+    (sym (toRename-id-eq _))
+coh-step {p = pres p} stay = coh-id (pres p)
+coh-step {p = pres p} take X =
+  trans (toRename-id-eq _)
+    (trans (sym (ιᴾ-consume p X))
+      (cong (λ Y → toRenameᵗ (ιᴾ (consumeᴾ p)) (Fin.suc Y))
+        (sym (toRename-id-eq X))))
+
+coh-∘ : ∀ {Θ₁ Θ₂ Θ₃ Δ₁ Δ₂ Δ₃}
+  {p₁ : Prefix Θ₁ Δ₁} {p₂ : Prefix Θ₂ Δ₂} {p₃ : Prefix Θ₃ Δ₃}
+  {σ₁ : Θ₁ ↪ᵗ Θ₂} {σ₂ : Θ₂ ↪ᵗ Θ₃} {ρ₁ : Δ₁ ↪ᵗ Δ₂} {ρ₂ : Δ₂ ↪ᵗ Δ₃}
+  → Coh p₁ p₂ σ₁ ρ₁ → Coh p₂ p₃ σ₂ ρ₂ → Coh p₁ p₃ (σ₂ ∘↪ σ₁) (ρ₂ ∘↪ ρ₁)
+coh-∘ {p₁ = p₁} {p₃ = p₃} {σ₁} {σ₂} {ρ₁} {ρ₂} c₁ c₂ X =
+  trans (toRenameᵗ-∘ ρ₂ ρ₁ _)
+    (trans (cong (toRenameᵗ ρ₂) (c₁ X))
+      (trans (c₂ _) (cong (toRenameᵗ (ιᴾ p₃)) (sym (toRenameᵗ-∘ σ₂ σ₁ X)))))
+
+coh-steps : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {χs : StoreChanges Θ Θ′}
+    {p′ : Prefix Θ′ Δ′} {ρ} → Steps p χs p′ ρ → Coh p p′ (embedᶜˢ χs) ρ
+coh-steps {p = p} (done refl) = coh-id p
+coh-steps {p = p} {χs = χ ∷ χs} {p′ = p′} (more {p₁ = p₁} s₁ ss refl) =
+  coh-∘ {p₁ = p} {p₂ = p₁} {p₃ = p′} (coh-step s₁) (coh-steps ss)
+
+infixr 5 _++ᴾ_
+
+_++ᴾ_ : ∀ {Θ Δ Δ′} → Prefix Θ Δ → Prefix Δ Δ′ → Prefix Θ Δ′
+p ++ᴾ pid = p
+p ++ᴾ pres q = pres (p ++ᴾ q)
+
+∘↪-idˡ : ∀ {Δ Δ′} (η : Δ ↪ᵗ Δ′) → id↪ᵗ ∘↪ η ≡ η
+∘↪-idˡ empty = refl
+∘↪-idˡ (keep η) = cong keep (∘↪-idˡ η)
+∘↪-idˡ (skip η) = cong skip (∘↪-idˡ η)
+
+skip-∘ : ∀ {Δ₁ Δ₂ Δ₃} (π : Δ₂ ↪ᵗ Δ₃) (η : Δ₁ ↪ᵗ Δ₂)
+  → skip π ∘↪ η ≡ skip (π ∘↪ η)
+skip-∘ π empty = refl
+skip-∘ π (keep η) = refl
+skip-∘ π (skip η) = refl
+
+ιᴾ-++ : ∀ {Θ Δ Δ′} (p : Prefix Θ Δ) (q : Prefix Δ Δ′)
+  → ιᴾ (p ++ᴾ q) ≡ ιᴾ q ∘↪ ιᴾ p
+ιᴾ-++ p pid = sym (∘↪-idˡ (ιᴾ p))
+ιᴾ-++ p (pres q) =
+  trans (cong skip (ιᴾ-++ p q)) (sym (skip-∘ (ιᴾ q) (ιᴾ p)))
+
+Grows-id : ∀ {Δ} → Grows (id↪ᵗ {Δ})
+Grows-id = pid , refl
+
+Grows-∘ : ∀ {Δ₁ Δ₂ Δ₃} {π : Δ₂ ↪ᵗ Δ₃} {η : Δ₁ ↪ᵗ Δ₂}
+  → Grows π → Grows η → Grows (π ∘↪ η)
+Grows-∘ (q , refl) (q′ , refl) = q′ ++ᴾ q , sym (ιᴾ-++ q′ q)
+
+-- a run's scope embedding grows
+Step1-grows : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {χ : StoreChange Θ Θ′}
+    {p′ : Prefix Θ′ Δ′} {ρ} → Step1 p χ p′ ρ → Grows ρ
+Step1-grows (fresh {χ = keep}) = pid , refl
+Step1-grows (fresh {χ = bind A}) = pres pid , refl
+Step1-grows stay = pid , refl
+Step1-grows take = pid , refl
+
+Steps-grows : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {χs : StoreChanges Θ Θ′}
+    {p′ : Prefix Θ′ Δ′} {ρ} → Steps p χs p′ ρ → Grows ρ
+Steps-grows (done refl) = Grows-id
+Steps-grows (more s ss refl) = Grows-∘ (Steps-grows ss) (Step1-grows s)
+
+StoreRen-id : ∀ {Θ} {Σ : TyStore Θ} → StoreRen id↪ᵗ Σ Σ
+StoreRen-id {Σ = Σ} {X} {A} X∈ =
+  subst₂ (λ Y B → Σ ∋ Y ⦂ B) (sym (toRename-id-eq X))
+    (sym (renameᵗ-pointwise-id (toRenameᵗ id↪ᵗ) A toRename-id-eq)) X∈
+
+StoreRen-∘ : ∀ {Θ₁ Θ₂ Θ₃} {π : Θ₂ ↪ᵗ Θ₃} {η : Θ₁ ↪ᵗ Θ₂}
+    {Σ₁ : TyStore Θ₁} {Σ₂ : TyStore Θ₂} {Σ₃ : TyStore Θ₃}
+  → StoreRen η Σ₁ Σ₂ → StoreRen π Σ₂ Σ₃ → StoreRen (π ∘↪ η) Σ₁ Σ₃
+StoreRen-∘ {π = π} {η} {Σ₃ = Σ₃} hη hπ {X} {A} X∈ =
+  subst₂ (λ Y B → Σ₃ ∋ Y ⦂ B) (sym (toRenameᵗ-∘ π η X))
+    (trans (renameᵗ-comp (toRenameᵗ η) (toRenameᵗ π) A)
+      (renameᵗ-cong A (λ Y → sym (toRenameᵗ-∘ π η Y))))
+    (hπ (hη X∈))
+
+-- a store change keeps the old entries
+StoreRen-step : ∀ {Θ Θ′} (χ : StoreChange Θ Θ′) {Σ : TyStore Θ}
+  → StoreRen (embedᶜ χ) Σ (applyStore χ Σ)
+StoreRen-step keep = StoreRen-id
+StoreRen-step (bind A) = StoreRename-wk-bind
+
+StoreRen-steps : ∀ {Θ Θ′} (χs : StoreChanges Θ Θ′) {Σ : TyStore Θ}
+  → StoreRen (embedᶜˢ χs) Σ (applyStores χs Σ)
+StoreRen-steps [] = StoreRen-id
+StoreRen-steps (χ ∷ χs) = StoreRen-∘ (StoreRen-step χ) (StoreRen-steps χs)
+
+------------------------------------------------------------------------
+-- The extension made by two reductions
+------------------------------------------------------------------------
+
+-- the right run's steps give the new scope and the store's place in it
+stepExt : ∀ {w : World} {ΔL₁ ΘR₁ Δ₁}
+    (χsL : StoreChanges (ΔL w) ΔL₁) (χsR : StoreChanges (storeR w) ΘR₁)
+    {p₁ : Prefix ΘR₁ Δ₁} {ρ : ΔR w ↪ᵗ Δ₁}
+  → Steps (pre w) χsR p₁ ρ
+  → (tags : TyVar ΔL₁ → Tag ΔL₁ Δ₁)
+  → (∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
+         ≡ renameTag (embedᶜˢ χsL) ρ (tag w X))
+  → mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w)) ⊒ w
+stepExt χsL χsR {ρ = ρ} st tags ok =
+  ext (embedᶜˢ χsL) ρ (embedᶜˢ χsR) (coh-steps st) (Steps-grows st) ok
+    (StoreRen-steps χsR)
 
 ------------------------------------------------------------------------
 -- Variables, lists and types

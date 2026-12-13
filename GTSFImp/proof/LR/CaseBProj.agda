@@ -21,14 +21,14 @@ module proof.LR.CaseBProj where
 --         Only the left the identity contradicts precision (`aboveι`,
 --         `above⇒`, `above∀`); a collapse is refuted by `starFree` or
 --         `starFreeR`.
---   * Plumbing: `starAll→pair` (`★`'s `∀★` payload is the pair clause
---     at `★ ⊑ ★`, the converse of `pair→starAll`).
+--   * Plumbing: `dead★→pair` (`★`'s `∀★` payload, the dead clause at
+--     `★ ⊑ ★`, is the pair clause there; the converse of `pair→dead★`).
 
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
 open import Data.Nat.Properties using (n≤1+n; ≤-refl)
-open import Data.Product using (_,_)
+open import Data.Product using (_,_; proj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; subst)
@@ -44,12 +44,12 @@ open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
 open import proof.TypeSafety.Progress using (from-ground; same; other)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map)
-open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast)
+open import proof.LR.Monotone using (𝒱-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
   ℰ-bind₂ᵀ)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB; PreB-↑)
-open import proof.LR.IdentityCast using (ℰ-stepL≤; starAt→𝒱)
+open import proof.LR.IdentityCast using (ℰ-stepL≤)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.WorldProps using (⊒-refl)
 open import proof.LR.GroundAgree using (ShapeRel; shapeOf; shape-cast;
@@ -59,7 +59,7 @@ open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
   varAt; ren-refl; fromW; VarI)
 open import proof.LR.CastCases using (ℰ-blameStep; untag)
 open import proof.LR.CastCases2 using (castRen; typedCast)
-open import proof.LR.CastCases3 using (★-at; StarView; tagged; starView;
+open import proof.LR.CastCases3 using (★-at; ★≤-at; StarView; tagged; starView;
   funOfStar; untagBad; collapse？ι; collapse？⇒; collapse？∀)
 open import proof.LR.CastCases4 using (ℰ-step2; GPair; gpair; pv; pι;
   p⇒; p∀; aboveι; above⇒; above∀)
@@ -73,16 +73,14 @@ open import proof.LR.CaseBFun using (projR⇒)
 injA : ∀ {Θ} (μ : Env∼ Θ) → μ ⊢ `∀ ★ ∼ ★
 injA μ = _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★) ⦃ Ans = nonstar-∀ ⦄
 
--- `★`'s `∀★` payload is the pair clause at `★ ⊑ ★`
-starAll→pair : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′} {A′} {c : μ′ ⊢ A′ ∼ ★} {W Wr}
-  → starAll d k w W (Wr ⟨ c ⟩)
+-- `★`'s `∀★` payload, the dead clause at `★ ⊑ ★`, is the pair clause
+-- there
+dead★→pair : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {W Wr}
+  → allDead d k (★⊑★ {Φ = dead []}) w closedI W Wr
   → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
-starAll→pair d k w (ij , f) e le c₀ wf T₀ eqT ★ refl =
-  ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ a →
-      𝒱≤-cast d ≤′-refl (≤′-trans le′ le) ★⊑★ w″
-        (★-at d _ w″ (starAt→𝒱 d (≤′-trans le′ le) w″ a)))
+dead★→pair d k w f e le c₀ wf T₀ eqT ★ refl =
+  ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
     (f e le c₀ wf T₀ eqT)
 
 module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
@@ -220,7 +218,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
         (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
           ⦃ Gns = nonstar-∀ ⦄ wr)
         (ℰ-value ≺ k (∀⊑∀ ★⊑★) w wv wr
-          (starAll→pair ≺ k w {δ = δ} {c = injA μr} a)))
+          (dead★→pair ≺ k w {δ = δ} (proj₂ a))))
   untagB∀ ≻ k w {δ} {bl = nonstar-∀} {br = nonstar-∀}
       (_《_》 {μ = μr} wr (inj ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄
         ⦃ Gns = nonstar-∀ ⦄))
@@ -232,7 +230,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
         (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
           ⦃ Gns = nonstar-∀ ⦄ wv)
         (ℰ-value ≻ k (∀⊑∀ ★⊑★) w wv wr
-          (starAll→pair ≻ k w {δ = δ} {c = injA μr} a)))
+          (dead★→pair ≻ k w {δ = δ} (proj₂ a))))
   untagB∀ d k w vr (tagged {Hᵍ = ＇ X} wv a) =
     ℰ-blameStep d (suc k) (∀⊑∀ ★⊑★) w (untagBad wv (λ ()))
   untagB∀ d k w vr (tagged {Hᵍ = ‵ ι} wv a) =

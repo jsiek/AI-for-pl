@@ -358,37 +358,6 @@ fromℰ d le p w =
 ℰ-stepL≤ d n p w sl k =
   ℰ-app-steps d p w nothing ≤-refl sl refl (λ s≤ _ → k s≤)
 
--- `★` at a stage up to n, as the value relation at `★ ⊑ ★`
-starAt→𝒱 : ∀ d {m n} (le : m ≤′ n) w {V V′}
-  → starAt d le w V V′ → 𝒱 d m (★⊑★ {Φ = []}) w closedI V V′
-starAt→𝒱 ≺ ≤′-refl w r = r
-starAt→𝒱 ≻ ≤′-refl w r = r
-starAt→𝒱 ≺ (Data.Nat.≤′-step le) w r = starAt→𝒱 ≺ le w r
-starAt→𝒱 ≻ (Data.Nat.≤′-step le) w r = starAt→𝒱 ≻ le w r
-
-𝒱→starAt : ∀ d {m n} (le : m ≤′ n) w {V V′}
-  → 𝒱 d m (★⊑★ {Φ = []}) w closedI V V′ → starAt d le w V V′
-𝒱→starAt ≺ ≤′-refl w r = r
-𝒱→starAt ≻ ≤′-refl w r = r
-𝒱→starAt ≺ (Data.Nat.≤′-step le) w r = 𝒱→starAt ≺ le w r
-𝒱→starAt ≻ (Data.Nat.≤′-step le) w r = 𝒱→starAt ≻ le w r
-
-starTo : ∀ d {n n′} (le : n′ ≤′ n) w {M M′}
-  → ℰᵍ d n′ w (λ le′ w″ e′ → starAt d (≤′-trans le′ le) w″) M M′
-  → ℰ d n′ (★⊑★ {Φ = []}) w closedI M M′
-starTo d le w =
-  ℰᵍ-map d _ w (λ le′ w″ e′ V V′ r →
-    𝒱≤-cast d ≤′-refl le′ ★⊑★ w″
-      (★★-δ d _ (starAt→𝒱 d (≤′-trans le′ le) w″ r)))
-
-starFrom : ∀ d {n n′} (le : n′ ≤′ n) w {M M′}
-  → ℰ d n′ (★⊑★ {Φ = []}) w closedI M M′
-  → ℰᵍ d n′ w (λ le′ w″ e′ → starAt d (≤′-trans le′ le) w″) M M′
-starFrom d le w =
-  ℰᵍ-map d _ w (λ le′ w″ e′ V V′ r →
-    𝒱→starAt d (≤′-trans le′ le) w″
-      (★★-δ d _ (𝒱≤-cast d le′ ≤′-refl ★⊑★ w″ r)))
-
 ------------------------------------------------------------------------
 -- Function proxies
 ------------------------------------------------------------------------
@@ -693,29 +662,6 @@ allDeadStarId d n p rp w δ g h vl (CT.$ k) ()
 allDeadStarId d n p rp w δ g h vl (v CT.↑ rv) ()
 allDeadStarId d n p rp w δ g h vl (v CT.↓ cv) ()
 
--- `∀★` against the right's `∀★` payload
-starAllId : ∀ d n w {μ : Env∼ (ΔL w)} {Vl Vr} → Value Vl → Value Vr
-  → starAll d n w Vl Vr
-  → starAll d n w (Vl ⟨ ∀ᶜ (id {μ = extᵐ μ} ★) ⟩) Vr
-starAllId d n w {μ} {Vl} vl (v CT.《 i 》) (inj , f) =
-  inj , λ {w′} e {n′} le c₀ wf T₀ eqT →
-    starFrom d le w′
-      (ℰ-stepL≤ d n′ ★⊑★ w′
-        (β-∀ (renameᵗᵐ-preserves-Value (ρL e) vl) refl)
-        (λ {s} s≤ →
-          ℰ-bind₂ d s ★⊑★ ★⊑★ w′ {δ₁ = closedI} {δ₂ = closedI}
-            (just (cast (id {μ = renameEnv∼ (ρL e) μ} ★))) nothing
-            (ℰ-down d s≤ ★⊑★ w′ good-closedI
-              (starTo d le w′ (f e le c₀ wf T₀ eqT)))
-            (λ e″ k≤s ql qr r →
-              ℰ-steps? d _ ★⊑★ _ (GoodI-↑ {δ = closedI} good-closedI e″)
-                (step (β-id ql)) stay ql qr r)))
-starAllId d n w vl (CT.ƛ N) ()
-starAllId d n w vl (CT.Λ v) ()
-starAllId d n w vl (CT.$ k) ()
-starAllId d n w vl (v CT.↑ rv) ()
-starAllId d n w vl (v CT.↓ cv) ()
-
 ------------------------------------------------------------------------
 -- The lemma, by induction on the derivation within a stage
 ------------------------------------------------------------------------
@@ -738,8 +684,7 @@ idB zero bv bg ι⊑★ nv w δ g h vl vr i r = tt
 idB zero bv bg (X⊑★ x) () w δ g h vl vr i r
 idB zero bv bg (⇒⊑★ p q) nv w δ g h vl vr i r = tt
 idB zero bv bg (∀⊑ Anv z p) nv w δ g h vl vr i r = tt
-idB zero bv bg ∀★⊑★ nv w δ g h vl vr i r = tt
-idB zero bv bg (∀⊑★ ns p) nv w δ g h vl vr i r = tt
+idB zero bv bg (∀⊑★ p) nv w δ g h vl vr i r = tt
 idB zero bv bg bot⊑★ nv w δ g h vl vr i ()
 idB (suc k) bv bg ★⊑★ nv w δ g h vl vr () r
 idB (suc k) bv bg ι⊑★ nv w δ g h vl vr () r
@@ -757,9 +702,7 @@ idB (suc k) bv bg (∀⊑ Anv z p) nv w δ g h {μ} vl vr i (j , r) =
   rp m≤ with ≤-split m≤
   rp m≤ | inj₁ lt = bv lt p
   rp m≤ | inj₂ refl = idB (suc k) bv bg p Anv
-idB (suc k) bv bg ∀★⊑★ nv w δ g h {μ} vl vr i r =
-  starAllId ≻ k w {μ = μ} vl vr r
-idB (suc k) bv bg (∀⊑★ ns p) nv w δ g h {μ} vl vr i r =
+idB (suc k) bv bg (∀⊑★ p) nv w δ g h {μ} vl vr i r =
   allDeadStarId ≻ k p (λ m≤ → bv (s≤s m≤) p) w δ g h {μ = μ} vl vr r
 idB (suc k) bv bg bot⊑★ nv w δ g h vl vr i ()
 
@@ -792,9 +735,7 @@ idG (suc k) bv bg (∀⊑ {B = B ⇒ C} Anv z p) w δ g h {μ} vl vr i r =
   bv ≤-refl (∀⊑ Anv z p) w δ g h {μ = μ} vl vr i r
 idG (suc k) bv bg (∀⊑ {B = `∀ B} Anv z p) w δ g h {μ} vl vr i r =
   bv ≤-refl (∀⊑ Anv z p) w δ g h {μ = μ} vl vr i r
-idG (suc k) bv bg ∀★⊑★ w δ g h {μ} vl vr i r =
-  starAllId ≻ k w {μ = μ} vl vr r
-idG (suc k) bv bg (∀⊑★ ns p) w δ g h {μ} vl vr i r =
+idG (suc k) bv bg (∀⊑★ p) w δ g h {μ} vl vr i r =
   allDeadStarId ≻ k p (λ m≤ → bv (s≤s m≤) p) w δ g h {μ = μ} vl vr r
 idG (suc k) bv bg bot-elim w δ g h vl vr i ()
 idG (suc k) bv bg bot⊑★ w δ g h vl vr i ()
@@ -874,15 +815,11 @@ idV ≻ n bv bg (∀⊑ {B = B ⇒ C} Anv z p) w δ g h {μ} vl vr i r =
 idV ≻ n bv bg (∀⊑ {B = `∀ B} Anv z p) w δ g h {μ} vl vr i r =
   allOnlyId ≻ 0 n p (λ m≤ → idV ≻ _ (Below-≤ ≻ m≤ bv) (BG-≤ ≻ m≤ bg) p)
     bv (upG n bv bg) w δ g h {μ = μ} vl vr r
-idV ≺ n bv bg ∀★⊑★ w δ g h {μ} vl vr i r =
-  starAllId ≺ n w {μ = μ} vl vr r
-idV ≻ n bv bg ∀★⊑★ w δ g h {μ} vl vr i r =
-  idG n bv bg ∀★⊑★ w δ g h {μ = μ} vl vr i r
-idV ≺ n bv bg (∀⊑★ ns p) w δ g h {μ} vl vr i r =
+idV ≺ n bv bg (∀⊑★ p) w δ g h {μ} vl vr i r =
   allDeadStarId ≺ n p (λ m≤ → idV ≺ _ (Below-≤ ≺ m≤ bv) tt₁ p)
     w δ g h {μ = μ} vl vr r
-idV ≻ n bv bg (∀⊑★ ns p) w δ g h {μ} vl vr i r =
-  idG n bv bg (∀⊑★ ns p) w δ g h {μ = μ} vl vr i r
+idV ≻ n bv bg (∀⊑★ p) w δ g h {μ} vl vr i r =
+  idG n bv bg (∀⊑★ p) w δ g h {μ = μ} vl vr i r
 idV ≺ n bv bg bot-elim w δ g h vl vr i ()
 idV ≻ n bv bg bot-elim w δ g h vl vr i ()
 idV ≺ n bv bg bot⊑★ w δ g h vl vr i ()

@@ -92,7 +92,8 @@ open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst)
 open import proof.LR.WorldProps using (renameTy-id; repL-rename; ⊒-trans;
-  WFDesc-rename)
+  WFDesc-rename;
+  ∘↪-idˡ)
 open import proof.LR.InterpProps using (exts-cong; ℰᵍ-≡; ℰᵍ-map;
   Typedᴿ-≡; 𝒱-resp; _≈ᴵ_; ≈ᴵ-refl; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans; ↑ᴵ-resp;
   δl≡;

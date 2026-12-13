@@ -23,8 +23,8 @@ open import Consistency using (_↪ᵗ_; keep; skip; wk↪ᵗ; id↪ᵗ)
 open import CastTerms
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-∘)
-open import proof.LR.WorldProps using (∘↪-idʳ)
-open import proof.LR.World using (∘↪-idˡ; skip-∘)
+open import proof.LR.WorldProps using (∘↪-idʳ;
+  ∘↪-idˡ; skip-∘)
 open import proof.LR.Semantic using (close)
 
 private

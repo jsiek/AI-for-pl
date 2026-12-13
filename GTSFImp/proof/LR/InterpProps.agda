@@ -273,10 +273,8 @@ mutual
   𝒱-resp ≻ n (∀⊑ {B = ‵ ι} Anv z p) w h r = allOnly-resp ≻ n p w h r
   𝒱-resp ≻ n (∀⊑ {B = B ⇒ C} Anv z p) w h r = allOnly-resp ≻ n p w h r
   𝒱-resp ≻ n (∀⊑ {B = `∀ B} Anv z p) w h r = allOnly-resp ≻ n p w h r
-  𝒱-resp ≺ n ∀★⊑★ w h r = r
-  𝒱-resp ≻ n ∀★⊑★ w h r = G-resp n ∀★⊑★ w h r
-  𝒱-resp ≺ n (∀⊑★ ns p) w h r = allDeadStar-resp ≺ n p w h r
-  𝒱-resp ≻ n (∀⊑★ ns p) w h r = G-resp n (∀⊑★ ns p) w h r
+  𝒱-resp ≺ n (∀⊑★ p) w h r = allDeadStar-resp ≺ n p w h r
+  𝒱-resp ≻ n (∀⊑★ p) w h r = G-resp n (∀⊑★ p) w h r
   𝒱-resp ≺ n bot-elim w h ()
   𝒱-resp ≻ n bot-elim w h ()
   𝒱-resp ≺ n bot⊑★ w h ()
@@ -311,8 +309,7 @@ mutual
     𝒱-resp ≻ k (∀⊑ Anv z p) w h r
   G-resp (suc k) (∀⊑ {B = `∀ B} Anv z p) w h r =
     𝒱-resp ≻ k (∀⊑ Anv z p) w h r
-  G-resp (suc k) ∀★⊑★ w h r = r
-  G-resp (suc k) (∀⊑★ ns p) w h r = allDeadStar-resp ≻ k p w h r
+  G-resp (suc k) (∀⊑★ p) w h r = allDeadStar-resp ≻ k p w h r
   G-resp (suc k) bot-elim w h ()
   G-resp (suc k) bot⊑★ w h ()
 
@@ -323,9 +320,7 @@ mutual
   Gᵇ-resp d (suc k) (⇒⊑★ p q) w h r = funStar-resp d k p q w h r
   Gᵇ-resp d (suc k) (∀⊑ Anv z p) w h (i , r) =
     i , allOnlyG-resp d (suc k) p w h r
-  Gᵇ-resp ≺ (suc k) ∀★⊑★ w h r = r
-  Gᵇ-resp ≻ (suc k) ∀★⊑★ w h r = r
-  Gᵇ-resp d (suc k) (∀⊑★ ns p) w h r = allDeadStar-resp d k p w h r
+  Gᵇ-resp d (suc k) (∀⊑★ p) w h r = allDeadStar-resp d k p w h r
   Gᵇ-resp d (suc k) ★⊑★ w h ()
   Gᵇ-resp d (suc k) ι⊑★ w h ()
   Gᵇ-resp d (suc k) (X⊑★ x) w h ()

@@ -66,7 +66,7 @@ open import proof.LR.CastSubst using (module CastR; Agree; renAfter;
 open import proof.TermRename using (cast-id; renameEnv∼-id; toRenameᵗ-∘′)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
-open import proof.LR.WorldProps using (⊒-trans; ∘↪-idʳ)
+open import proof.LR.WorldProps using (⊒-trans; ∘↪-idʳ; steps)
 open import proof.LR.InterpProps using (↑ᴵ-trans; ≈ᴵ-sym; 𝒱-resp; ℰ-resp;
   ℰᵍ-≡; Typedᴿ-≡)
 open import proof.LR.Expression using (arriveTyped)
@@ -94,8 +94,7 @@ nonVarL (∀⊑∀ p) nv y = nonvar-all
 nonVarL (⇒⊑★ p q) nv y = nonvar-fun
 nonVarL ι⊑★ nv y = nonvar-base
 nonVarL (∀⊑ a z p) nv y = nonvar-all
-nonVarL ∀★⊑★ nv y = nonvar-all
-nonVarL (∀⊑★ ns p) nv y = nonvar-all
+nonVarL (∀⊑★ p) nv y = nonvar-all
 nonVarL bot-elim nv y = nonvar-all
 nonVarL bot⊑★ nv y = nonvar-all
 

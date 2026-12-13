@@ -57,7 +57,7 @@ its left-only clause for X, then its pair clause for W against Y at
 
 ## 2. The decoupled clause, precisely
 
-For `allPair` (the dead clause and `starAll` the same way), at world w
+For `allPair` (the dead clause the same way), at world w
 and stage n:
 
     ∀ wr ⊒ w, n′ ≤ n, T₀ : Ty (storeR wr) (and the annotation's preimage B₀):
@@ -232,8 +232,8 @@ stated at derivations).
 
 ## 8. Q5: scope
 
-* **Decoupled clause:** `LR/Relation.agda` (`allPair`, `allDead`,
-  `starAll`), then every file that reads them: `Monotone`, `InterpProps`,
+* **Decoupled clause:** `LR/Relation.agda` (`allPair`, `allDead`),
+  then every file that reads them: `Monotone`, `InterpProps`,
   `SubstLemma`, `ConvLemma`, `ConvMain`, `ConvRight`, `ConvClose`,
   `ConvLambda`, `IdentityCast`, `IdentityCastR`, `StarAgree`, `CaseAll`,
   `CaseLAll`, `CaseGenGen`, `CaseInstInst`, `Case6`, `Case7`, `CaseBInj`,

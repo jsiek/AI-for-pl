@@ -41,7 +41,8 @@ open import Conversion using (〖_,_↑_〗)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-trans; ∘↪-idʳ;
-  ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id)
+  ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id;
+  ∘↪-idˡ; Grows-id; stepExt)
 open import proof.LR.InterpProps using (_≈ˡ_; _≈ᴵ_; δl≡; δr≡; leaf≈;
   ≈ˡ-refl; ≈ˡ-sym; ≈ᴵ-refl; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans; ↑ᴵ-resp;
   extPairI-resp; exts-cong; ℰᵍ-≡; ℰᵍ-map; 𝒱≤-resp; 𝒱-resp; ℰ-resp;
@@ -84,7 +85,7 @@ open import proof.Reduction.Determinism using (det-value-run;
 open import proof.TypeSafety.InstValue using (rv-ren)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (renameᵗ-id)
-open import proof.LR.Expression using (stepExt; Typedᴿ-mono)
+open import proof.LR.Expression using (Typedᴿ-mono)
 open import proof.LR.FrameProps using (frame-steps)
 open import proof.LR.InterpProps using (extOnlyI-resp; Typedᴿ-≡)
 open import proof.LR.Monotone using (onlyLeafS-≈; 𝒱-down)

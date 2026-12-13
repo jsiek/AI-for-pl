@@ -12,13 +12,12 @@ module proof.LR.CaseBInst where
 --   * Used for a left `inst` against a right `!` (notes/logrel-dgg.md,
 --     "The cast lemma: the case table", `rowInst!`): the target's shape
 --     is the right ground's (`instShape`, ground agreement), so at `ι`
---     the target is `ι ⊑ ★` (`shape-sb`), at `∀★` it is `∀★ ⊑ ★`,
---     `∀X.X ⊑ ★`, or a `∀` over a left-only or dead variable into `★`
---     (the last two by `proof.LR.CaseBRows`, `bangO∀`).  `allShape` is
+--     the target is `ι ⊑ ★` (`shape-sb`), at `∀★` it is `∀X.X ⊑ ★` or
+--     a `∀` over a left-only or dead variable into `★` (the last two by
+--     `proof.LR.CaseBRows`, `bangO∀`).  `allShape` is
 --     the same for a left `∀ᶜ` (`proof.LR.CastInduction`, `stepAll!`).
---   * The injections: `injRι` (`ι ⊑ ι` to `ι ⊑ ★`), `injR∀` (the pair
---     clause at `★ ⊑ ★` to `★`'s `∀★` payload, the same stage in `≺`,
---     one down in `≻`), `injBot` (`∀X.X ⊑ ∀★` is empty).
+--   * The injections: `injRι` (`ι ⊑ ι` to `ι ⊑ ★`), `injBot`
+--     (`∀X.X ⊑ ∀★` is empty).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -41,17 +40,15 @@ open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
 open import proof.TypeSafety.Progress using (to-ground; same; other)
 open import proof.LR.InterpProps using (ℰᵍ-map)
-open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast)
+open import proof.LR.Monotone using (𝒱-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepR; ℰ-bind₂)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB)
-open import proof.LR.IdentityCast using (𝒱→starAt)
 open import proof.LR.GroundAgree using (Shape; ShapeRel; shapeOf; sb; sv;
   sf; sa; sn; down; shape-in; groundAgree; rb; rf; ra)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
   sR; σR; goodS; starFreeR; srcI)
 open import proof.LR.CastCases3 using (★-at; collapse!ι; collapse!∀)
-open import proof.LR.CastCases4 using (pair→starAll)
 
 -- the right's injections at `ι` and `∀★`
 injCι : ∀ {Θ} (μ : Env∼ Θ) ι → μ ⊢ ‵ ι ∼ ★
@@ -129,31 +126,6 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   injRι ≺ k w (κ , refl , refl) = refl , refl
   injRι ≻ zero w a = tt
   injRι ≻ (suc k) w (κ , refl , refl) = refl , refl
-
-  -- the pair clause at `★ ⊑ ★` is `★`'s `∀★` payload at the same stage
-  pair→starAll₀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′} {W Wr}
-    → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
-    → starAll d k w W
-        (Wr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-               ⦃ Ans = nonstar-∀ ⦄ ⟩)
-  pair→starAll₀ d k w f =
-    tt , λ e le c₀ wf T₀ eqT →
-      ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ a →
-          𝒱→starAt d (≤′-trans le′ le) w″
-            (★-at d _ w″
-              (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl ★⊑★ w″ a)))
-        (f e le c₀ wf T₀ eqT ★ refl)
-
-  injR∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)}
-      {Ql Qr}
-    → 𝒱 d k (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ Ql Qr
-    → 𝒱 d k (∀★⊑★ {Φ = Φ}) w δ Ql
-        (Qr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Ans = nonstar-∀ ⦄ ⟩)
-  injR∀ ≺ k w {δ} {μ′} f = pair→starAll₀ ≺ k w {δ = δ} {μ′ = μ′} f
-  injR∀ ≻ zero w f = tt
-  injR∀ ≻ (suc k) w {δ} {μ′} f = pair→starAll ≻ k w {δ = δ} {μ′ = μ′} f
 
   injBot : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)}
       {Ql Qr}

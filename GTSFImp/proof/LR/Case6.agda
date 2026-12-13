@@ -77,7 +77,8 @@ open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
 open import proof.TypeSafety.Preservation using (reveal-zero-typing;
   applyBody-open-zero)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-trans; ∘↪-idʳ;
-  ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id)
+  ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id;
+  ∘↪-idˡ; Grows-id)
 open import proof.LR.InterpProps using (_≈ˡ_; _≈ᴵ_; δl≡; δr≡; leaf≈;
   ≈ˡ-refl; ≈ˡ-sym; ≈ˡ-trans; ≈ᴵ-refl; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans; ↑ᴵ-resp;
   transportLeaf-resp; leafRel-resp; extPairI-resp; exts-cong; ℰᵍ-≡;

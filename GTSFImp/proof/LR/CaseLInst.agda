@@ -54,12 +54,12 @@ open import proof.LR.Steps using (embedᶜˢ; more; none)
 open import proof.LR.Frame using (reveal; cast)
 open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
-open import proof.LR.WorldProps using (⊒-trans)
+open import proof.LR.WorldProps using (⊒-trans;
+  stepExt)
 open import proof.LR.InterpProps using (_≈ᴵ_; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans;
   ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡)
 open import proof.LR.Monotone using (GoodI-↑; onlyLeafS-good; 𝒱≤-cast)
-open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-anti-≺; stepExt;
-  ℰ-anti-≻; Typedᴿ-mono; MFrame; mplug; renameMFrame)
+open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-anti-≺; ℰ-anti-≻; Typedᴿ-mono; MFrame; mplug; renameMFrame)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; Gᵇ-subst; 𝒱-substR; 𝒱-XY; 𝒱-X★; leafBelow-⇔;
@@ -164,8 +164,7 @@ Gᵇ→𝒱 j ι⊑★ w ()
 Gᵇ→𝒱 j (X⊑★ x) w ()
 Gᵇ→𝒱 j (⇒⊑★ p q) w r = r
 Gᵇ→𝒱 j (∀⊑ a z p) w r = r
-Gᵇ→𝒱 j ∀★⊑★ w r = r
-Gᵇ→𝒱 j (∀⊑★ ns p) w r = r
+Gᵇ→𝒱 j (∀⊑★ p) w r = r
 Gᵇ→𝒱 j bot⊑★ w ()
 
 ------------------------------------------------------------------------

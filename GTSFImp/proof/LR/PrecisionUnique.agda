@@ -12,11 +12,14 @@ module proof.LR.PrecisionUnique where
 --     refuted by `forget`: their images in `Imprecision` start with
 --     different rules, and `Imprecision`'s derivations are unique.
 
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Fin using (zero)
+open import Relation.Binary.PropositionalEquality
+  using (_≡_; refl; sym; cong)
 
 open import Types
 open import proof.LR.Precision
-open import proof.LR.Precision using (forget)
+open import proof.LR.PrecisionImp using (forget)
 import proof.Imprecision as PI
 
 ↔-unique : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x y : Φ ∋ X ↔ Y) → x ≡ y
@@ -33,6 +36,19 @@ only-unique (only-only x) (only-only y) = cong only-only (only-unique x y)
 only-unique (only-dead x) (only-dead y) = cong only-dead (only-unique x y)
 only-unique only-gonly-here only-gonly-here = refl
 only-unique (only-gonly x) (only-gonly y) = cong only-gonly (only-unique x y)
+
+-- the images of `∀⊑` and `∀⊑★` start with different rules
+private
+  ∀⊑≢∀⊑★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} {a : NonVar A} {z : zero ∈ᵗ A}
+      (p : only Φ ⊢ A ⊑ ★) (q : dead Φ ⊢ A ⊑ ★)
+    → forget (∀⊑ a z p) ≡ forget (∀⊑★ q) → ⊥
+  ∀⊑≢∀⊑★ p ★⊑★ ()
+  ∀⊑≢∀⊑★ p (⇒⊑★ q₁ q₂) ()
+  ∀⊑≢∀⊑★ p ι⊑★ ()
+  ∀⊑≢∀⊑★ p (X⊑★ x) ()
+  ∀⊑≢∀⊑★ p (∀⊑ a z q) ()
+  ∀⊑≢∀⊑★ p (∀⊑★ q) ()
+  ∀⊑≢∀⊑★ p bot⊑★ ()
 
 ⊑-unique : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p q : Φ ⊢ A ⊑ B) → p ≡ q
 ⊑-unique ★⊑★ ★⊑★ = refl
@@ -61,27 +77,17 @@ only-unique (only-gonly x) (only-gonly y) = cong only-gonly (only-unique x y)
           | PI.∈ᵗ-unique z z′
           | ⊑-unique p p′ =
   refl
-⊑-unique (∀⊑ a () p) ∀★⊑★
-⊑-unique (∀⊑ a z p) (∀⊑★ ns q)
-    with PI.⊑-unique (forget (∀⊑ a z p)) (forget (∀⊑★ ns q))
-⊑-unique (∀⊑ a z p) (∀⊑★ ns q) | ()
+⊑-unique (∀⊑ a z p) (∀⊑★ q) =
+  ⊥-elim (∀⊑≢∀⊑★ {a = a} {z = z} p q (PI.⊑-unique _ _))
 ⊑-unique (∀⊑ () z p) bot-elim
 ⊑-unique (∀⊑ () z p) bot⊑★
-⊑-unique ∀★⊑★ (∀⊑ a () q)
-⊑-unique ∀★⊑★ ∀★⊑★ = refl
-⊑-unique ∀★⊑★ (∀⊑★ () q)
-⊑-unique (∀⊑★ ns p) (∀⊑ a z q)
-    with PI.⊑-unique (forget (∀⊑★ ns p)) (forget (∀⊑ a z q))
-⊑-unique (∀⊑★ ns p) (∀⊑ a z q) | ()
-⊑-unique (∀⊑★ () p) ∀★⊑★
-⊑-unique (∀⊑★ ns p) (∀⊑★ ns′ p′)
-    rewrite nonStar-unique ns ns′
-          | ⊑-unique p p′ =
-  refl
-⊑-unique (∀⊑★ ns (X⊑★ ())) bot⊑★
+⊑-unique (∀⊑★ p) (∀⊑ a z q) =
+  ⊥-elim (∀⊑≢∀⊑★ {a = a} {z = z} q p (sym (PI.⊑-unique _ _)))
+⊑-unique (∀⊑★ p) (∀⊑★ p′) = cong ∀⊑★ (⊑-unique p p′)
+⊑-unique (∀⊑★ (X⊑★ ())) bot⊑★
 ⊑-unique bot-elim (∀⊑∀ (X⊑★ ()))
 ⊑-unique bot-elim (∀⊑ () z q)
 ⊑-unique bot-elim bot-elim = refl
 ⊑-unique bot⊑★ (∀⊑ () z q)
-⊑-unique bot⊑★ (∀⊑★ ns (X⊑★ ()))
+⊑-unique bot⊑★ (∀⊑★ (X⊑★ ()))
 ⊑-unique bot⊑★ bot⊑★ = refl

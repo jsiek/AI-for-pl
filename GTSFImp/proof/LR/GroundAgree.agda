@@ -256,9 +256,8 @@ only★ ι⊑★ ()
 only★ (X⊑★ o) var-∈ = o
 only★ (∀⊑ a z p) (∈-all i) with only★ p i
 only★ (∀⊑ a z p) (∈-all i) | only-only o = o
-only★ ∀★⊑★ (∈-all ())
-only★ (∀⊑★ ns p) (∈-all i) with only★ p i
-only★ (∀⊑★ ns p) (∈-all i) | only-dead o = o
+only★ (∀⊑★ p) (∈-all i) with only★ p i
+only★ (∀⊑★ p) (∈-all i) | only-dead o = o
 only★ bot⊑★ (∈-all ())
 
 ↔-fun : ∀ {Φ : Corr Δ Δ′} {X Y Y′} → Φ ∋ X ↔ Y → Φ ∋ X ↔ Y′ → Y ≡ Y′
@@ -290,8 +289,7 @@ mutual
   pair→ ι⊑★ x ()
   pair→ (X⊑★ o) x var-∈ = ⊥-elim (↔-only-⊥ x o)
   pair→ (∀⊑ a z p) x (∈-all i) = pair→ p (↔-only x) i
-  pair→ ∀★⊑★ x (∈-all ())
-  pair→ r@(∀⊑★ ns p) x i = ⊥-elim (↔-only-⊥ x (only★ r i))
+  pair→ r@(∀⊑★ p) x i = ⊥-elim (↔-only-⊥ x (only★ r i))
   pair→ bot-elim x (∈-all ())
   pair→ bot⊑★ x (∈-all ())
 
@@ -307,8 +305,7 @@ mutual
   pair← ι⊑★ x ()
   pair← (X⊑★ o) x ()
   pair← (∀⊑ a z p) x i = ∈-all (pair← p (↔-only x) i)
-  pair← ∀★⊑★ x ()
-  pair← (∀⊑★ ns p) x ()
+  pair← (∀⊑★ p) x ()
   pair← bot-elim x (∈-all ())
   pair← bot⊑★ x ()
 
@@ -348,8 +345,7 @@ shape-prec (X⊑★ o) ne = ⊥-elim (ne refl)
 shape-prec {C = `∀ A} {C′} (∀⊑ a z p) ne =
   subst (λ s → ShapeRel _ s (shapeOf C′)) (sym (shape-in z))
     (downO (shape-prec p ne))
-shape-prec ∀★⊑★ ne = ⊥-elim (ne refl)
-shape-prec (∀⊑★ ns p) ne = ⊥-elim (ne refl)
+shape-prec (∀⊑★ p) ne = ⊥-elim (ne refl)
 shape-prec bot-elim ne = ra
 shape-prec bot⊑★ ne = ⊥-elim (ne refl)
 
@@ -454,9 +450,8 @@ injOf-sf ι⊑★ () i
 injOf-sf (X⊑★ o) () i
 injOf-sf {B = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf-sf p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)) {V = V} i
-injOf-sf ∀★⊑★ () i
-injOf-sf (∀⊑★ ns p) eq i with trans (sym (deadShape p)) eq
-injOf-sf (∀⊑★ ns p) eq i | ()
+injOf-sf (∀⊑★ p) eq i with trans (sym (deadShape p)) eq
+injOf-sf (∀⊑★ p) eq i | ()
 injOf-sf bot⊑★ () i
 
 injOf-sa : ∀ {Φ : Corr Δ Δ′} {B} (r : Φ ⊢ B ⊑ ★) → shapeOf B ≡ sa
@@ -468,8 +463,7 @@ injOf-sa (X⊑★ o) () i
 injOf-sa {B = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf-sa p
     (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a)) {V = V} i
-injOf-sa ∀★⊑★ eq i = i
-injOf-sa (∀⊑★ ns p) eq i = i
+injOf-sa (∀⊑★ p) eq i = i
 injOf-sa bot⊑★ eq i = tt
 
 -- at a right ground `★ → ★` or `∀★` reached as in `groundAgree`
@@ -494,7 +488,6 @@ injOf-all {B = B} r ra | sa = injOf-sa r eq
 ⊑★⇒★ (X⊑★ o) ()
 ⊑★⇒★ {B = `∀ A} (∀⊑ a z p) eq =
   ∀⊑ a z (⊑★⇒★ p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)))
-⊑★⇒★ ∀★⊑★ ()
-⊑★⇒★ (∀⊑★ ns p) eq with trans (sym (deadShape p)) eq
-⊑★⇒★ (∀⊑★ ns p) eq | ()
+⊑★⇒★ (∀⊑★ p) eq with trans (sym (deadShape p)) eq
+⊑★⇒★ (∀⊑★ p) eq | ()
 ⊑★⇒★ bot⊑★ ()

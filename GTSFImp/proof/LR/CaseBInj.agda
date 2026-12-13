@@ -4,9 +4,9 @@ module proof.LR.CaseBInj where
 --   * The right's injection and projection at a target `∀` into `★`
 --     (notes/logrel-dgg.md, "Two-sided rows", (I1) and (I2)): a left
 --     type `B` below `★` whose shape is a function's or `∀★`'s is also
---     below the ground (`Lift`): `⇒⊑★` lifts to `⇒⊑⇒`, `∀★⊑★` to
---     `∀⊑∀ ★⊑★`, a dead `∀⊑★` to the pair clause at the same body read
---     with the variable paired (`dp`), `bot⊑★` to `bot-elim`, and a
+--     below the ground (`Lift`): `⇒⊑★` lifts to `⇒⊑⇒`, a dead `∀⊑★`
+--     to the pair clause at the same body read with the variable paired
+--     (`dp`; `∀⊑★ ★⊑★` to `∀⊑∀ ★⊑★`), `bot⊑★` to `bot-elim`, and a
 --     left-only `∀⊑` to `∀⊑` at the lifted body.
 --   * (I1) `injTop`: the value relation at the lifted derivation gives
 --     the relation at the original one with the right value injected,
@@ -63,7 +63,6 @@ open import proof.LR.Expression using (MFrame; mplug; renameMFrame;
 open import proof.LR.SubstLemma using (_⇔_; iff; to; from; SubI; sl≡; sr≡;
   sonly; spair; SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; ℰᵍ-map⁺; ℰᵍ-zero)
 open import proof.LR.CastLemma using (𝒱-at; onlyLeafS-lower)
-open import proof.LR.IdentityCast using (𝒱→starAt; starAt→𝒱)
 open import proof.LR.CastCases3 using (★-at)
 
 open import proof.LR.GroundAgree using (shapeOf; shape-in; down≡sf;
@@ -317,10 +316,8 @@ data Lift : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {B} (k : Kind)
   l-fun : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} {q₁ : Φ ⊢ A ⊑ ★}
       {q₂ : Φ ⊢ B ⊑ ★}
     → Lift kf (⇒⊑★ q₁ q₂) (⇒⊑⇒ q₁ q₂)
-  l-star : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → Lift {Φ = Φ} ka ∀★⊑★ (∀⊑∀ ★⊑★)
-  l-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (ns : NonStar A)
-      (q : dead Φ ⊢ A ⊑ ★)
-    → Lift ka (∀⊑★ ns q) (∀⊑∀ (dp q))
+  l-dead : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (q : dead Φ ⊢ A ⊑ ★)
+    → Lift ka (∀⊑★ q) (∀⊑∀ (dp q))
   l-bot : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → Lift {Φ = Φ} ka bot⊑★ bot-elim
   l-all : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} {k} {a : NonVar A}
       {z : zero ∈ᵗ A} {q : only Φ ⊢ A ⊑ ★} {q′ : only Φ ⊢ A ⊑ gTy k}
@@ -335,9 +332,8 @@ lift⇒ (X⊑★ o) ()
 lift⇒ {B = `∀ A} (∀⊑ a z p) eq
     with lift⇒ p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq))
 lift⇒ {B = `∀ A} (∀⊑ a z p) eq | p′ , L = ∀⊑ a z p′ , l-all L
-lift⇒ ∀★⊑★ ()
-lift⇒ (∀⊑★ ns p) eq with trans (sym (deadShape p)) eq
-lift⇒ (∀⊑★ ns p) eq | ()
+lift⇒ (∀⊑★ p) eq with trans (sym (deadShape p)) eq
+lift⇒ (∀⊑★ p) eq | ()
 lift⇒ bot⊑★ ()
 
 lift∀ : ∀ {Φ : Corr Δ Δ′} {B} (r : Φ ⊢ B ⊑ ★) → shapeOf B ≡ sa
@@ -350,8 +346,7 @@ lift∀ {B = `∀ A} (∀⊑ a z p) eq
     with lift∀ p
       (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a))
 lift∀ {B = `∀ A} (∀⊑ a z p) eq | p′ , L = ∀⊑ a z p′ , l-all L
-lift∀ ∀★⊑★ eq = ∀⊑∀ ★⊑★ , l-star
-lift∀ (∀⊑★ ns p) eq = ∀⊑∀ (dp p) , l-dead ns p
+lift∀ (∀⊑★ p) eq = ∀⊑∀ (dp p) , l-dead p
 lift∀ bot⊑★ eq = bot-elim , l-bot
 
 -- the prediction of the original derivation, for an injection at the
@@ -360,8 +355,7 @@ injOfK : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift
   → ∀ {Θ} {W : Term Θ} {μ : Env∼ Θ} {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀}
   → IsInjK k c → injOf q (W ⟨ c ⟩)
 injOfK l-fun jc = jc
-injOfK l-star jc = jc
-injOfK (l-dead ns q) jc = jc
+injOfK (l-dead q) jc = jc
 injOfK l-bot jc = tt
 injOfK (l-all L) jc = injOfK L jc
 
@@ -370,40 +364,9 @@ injOfA : ∀ {Φ : Corr (suc Δ) Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′}
   → Lift k q q′
   → zero ∈ᵗ B → ∀ {Θ} {V : Term Θ} → injOf q V → injK k V
 injOfA l-fun z i = i
-injOfA l-star z i = i
-injOfA (l-dead ns q) z i = i
+injOfA (l-dead q) z i = i
 injOfA l-bot (∈-all ()) i
 injOfA (l-all {z = z′} L) z i = injOfA L z′ i
-
-------------------------------------------------------------------------
--- `★`'s `∀★` payload and the pair clause at `★ ⊑ ★`
-------------------------------------------------------------------------
-
-module _ {Φ : Corr Δ Δ′} where
-
-  pairStar₀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)}
-      {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀} {W Wr}
-    → IsInj∀ c → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
-    → starAll d k w W (Wr ⟨ c ⟩)
-  pairStar₀ d k w ic f =
-    ic , λ e le c₀ wf T₀ eqT →
-      ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ a →
-          𝒱→starAt d (≤′-trans le′ le) w″
-            (★-at d _ w″
-              (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl ★⊑★ w″ a)))
-        (f e le c₀ wf T₀ eqT ★ refl)
-
-  starPair : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)}
-      {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀} {W Wr}
-    → starAll d k w W (Wr ⟨ c ⟩)
-    → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
-  starPair d k w (ij , f) e le c₀ wf T₀ eqT ★ refl =
-    ℰᵍ-map d _ _
-      (λ le′ w″ e′ V V′ a →
-        𝒱≤-cast d ≤′-refl (≤′-trans le′ le) ★⊑★ w″
-          (★-at d _ w″ (starAt→𝒱 d (≤′-trans le′ le) w″ a)))
-      (f e le c₀ wf T₀ eqT)
 
 ------------------------------------------------------------------------
 -- (I1), (I2): the right's injection
@@ -417,8 +380,7 @@ mutual
     → Inert c → IsInjK k c
     → 𝒱 ≺ m q′ w δ V W → 𝒱 ≺ m q w δ V (W ⟨ c ⟩)
   inj≺ l-fun m w ic jc r = jc , r
-  inj≺ l-star m w ic jc r = pairStar₀ ≺ m w jc r
-  inj≺ (l-dead ns q) m w ic jc r = jc , pairToDead ≺ m q w r
+  inj≺ (l-dead q) m w ic jc r = jc , pairToDead ≺ m q w r
   inj≺ l-bot m w ic jc ()
   inj≺ (l-all {k = kf} L) m w ic jc r =
     injOfK L jc , allInj≺ L m w ic jc r
@@ -466,10 +428,8 @@ mutual
   injGb (l-fun {q₁ = q₁} {q₂}) (suc i) N w h le ic jc r =
     jc , agreeV (⇒⊑⇒ q₁ q₂) w h (s≤s z≤n) le
            (funRel-down ≻ (n≤1+n (suc i)) q₁ q₂ w r)
-  injGb l-star i N w h le ic jc r =
-    pairStar₀ ≻ i w jc (allPair-down ≻ (n≤1+n i) ★⊑★ w r)
-  injGb (l-dead ns q) zero N w h le ic jc r = jc , allDead0 ≻ q w
-  injGb (l-dead ns q) (suc i) N w h le ic jc r =
+  injGb (l-dead q) zero N w h le ic jc r = jc , allDead0 ≻ q w
+  injGb (l-dead q) (suc i) N w h le ic jc r =
     jc , pairToDead ≻ (suc i) q w
            (agreeV (∀⊑∀ (dp q)) w h (s≤s z≤n) le
              (allPair-down ≻ (n≤1+n (suc i)) (dp q) w r))
@@ -536,15 +496,12 @@ injTop : ∀ {Φ : Corr Δ Δ′} {B} {k} {r : Φ ⊢ B ⊑ ★} {r′} → Lift
   → 𝒱 d n r′ w δ V W → 𝒱 d n r w δ V (W ⟨ c ⟩)
 injTop L ≺ n w ic jc a = inj≺ L n w ic jc a
 injTop l-fun ≻ zero w ic jc a = tt
-injTop l-star ≻ zero w ic jc a = tt
-injTop (l-dead ns q) ≻ zero w ic jc a = tt
+injTop (l-dead q) ≻ zero w ic jc a = tt
 injTop l-bot ≻ n w ic jc ()
 injTop (l-all L) ≻ zero w ic jc a = tt
 injTop L@l-fun ≻ (suc j) w ic jc a =
   injGb L j (suc j) w (agreeRefl _ w _) ≤-refl ic jc a
-injTop L@l-star ≻ (suc j) w ic jc a =
-  injGb L j (suc j) w (agreeRefl _ w _) ≤-refl ic jc a
-injTop L@(l-dead ns q) ≻ (suc j) w ic jc a =
+injTop L@(l-dead q) ≻ (suc j) w ic jc a =
   injGb L j (suc j) w (agreeRefl _ w _) ≤-refl ic jc a
 injTop L@(l-all L′) ≻ (suc j) w ic jc a =
   injGb L j (suc j) w (agreeRefl _ w _) ≤-refl ic jc a
@@ -559,8 +516,7 @@ mutual
       {c : μ ⊢ A₀ ∼ B₀} {V W}
     → Value (W ⟨ c ⟩) → 𝒱 ≺ m q w δ V (W ⟨ c ⟩) → 𝒱 ≺ m q′ w δ V W
   proj≺ l-fun m w vc r = proj₂ r
-  proj≺ l-star m w vc r = starPair ≺ m w r
-  proj≺ (l-dead ns q) m w vc r = deadToPair ≺ m q w (proj₂ r)
+  proj≺ (l-dead q) m w vc r = deadToPair ≺ m q w (proj₂ r)
   proj≺ l-bot m w vc ()
   proj≺ (l-all {k = kf} L) m w vc r = allProj≺ L m w vc (proj₂ r)
   proj≺ (l-all {k = ka} L) m w vc r = allProj≺ L m w vc (proj₂ r)
@@ -591,8 +547,7 @@ mutual
       {c : μ ⊢ A₀ ∼ B₀} {V W}
     → Value (W ⟨ c ⟩) → Gᵇ ≻ (suc s) q w δ V (W ⟨ c ⟩) → 𝒱 ≻ s q′ w δ V W
   projGb l-fun s w vc r = proj₂ r
-  projGb l-star s w vc r = starPair ≻ s w r
-  projGb (l-dead ns q) s w vc r = deadToPair ≻ s q w (proj₂ r)
+  projGb (l-dead q) s w vc r = deadToPair ≻ s q w (proj₂ r)
   projGb l-bot s w vc ()
   projGb (l-all {k = kf} L) s w vc r = allProjG L s w vc (proj₂ r)
   projGb (l-all {k = ka} L) s w vc r = allProjG L s w vc (proj₂ r)
@@ -628,7 +583,6 @@ projTop : ∀ {Φ : Corr Δ Δ′} {B} {k} {r : Φ ⊢ B ⊑ ★} {r′} → Lif
   → 𝒱 d n r′ w δ V W
 projTop L ≺ n w vc a = proj≺ L n w vc a
 projTop L@l-fun ≻ n w vc a = projGb L n w vc a
-projTop L@l-star ≻ n w vc a = projGb L n w vc a
-projTop L@(l-dead ns q) ≻ n w vc a = projGb L n w vc a
+projTop L@(l-dead q) ≻ n w vc a = projGb L n w vc a
 projTop l-bot ≻ n w vc ()
 projTop L@(l-all L′) ≻ n w vc a = projGb L n w vc a

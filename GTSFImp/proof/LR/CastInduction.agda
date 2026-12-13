@@ -41,7 +41,7 @@ module proof.LR.CastInduction where
 --       - a left `inst` against a right `c′ !` (`proof.LR.CaseBInst`):
 --         at a ground variable impossible (`onlyNotIn`); otherwise the
 --         target's shape is the ground's (`instShape`), and into `ι ⊑ ★`,
---         `⇒⊑★`, `∀★ ⊑ ★`, `∀X.X ⊑ ★` it is `instι!`, `bang⇒`, `bang∀`:
+--         `⇒⊑★`, `∀X.X ⊑ ★` it is `instι!`, `bang⇒`, `bang∀`:
 --         the right's `ground` step and the hypothesis at `inst c`
 --         against c′, or the left cast alone if c′ is the identity.
 --   * Case 7 (left `∀ᶜ` against right `gen`), by the shapes of the
@@ -69,9 +69,10 @@ module proof.LR.CastInduction where
 --     precision: `★` is below `★` only.
 --   * A left `∀ᶜ` against a right `↦` (`proof.LR.CaseAll`,
 --     `caseAllFun`), against `id ι`, `id Y` (impossible: `onlyNotInι`,
---     `onlyNotIn`), and against `c′ !` (`stepAll!`): into `∀★ ⊑ ★`,
---     `∀X.X ⊑ ★` by `bang∀`; other grounds impossible by shapes; into
---     a `∀` over a left-only or a dead variable by `bangO⇒`, `bangO∀`
+--     `onlyNotIn`), and against `c′ !` (`stepAll!`): into `∀X.X ⊑ ★`
+--     by `bang∀`; other grounds impossible by shapes; into a `∀` over
+--     a left-only or a dead variable (`∀X.★ ⊑ ★` among the latter) by
+--     `bangO⇒`, `bangO∀`
 --     (`proof.LR.CaseBRows`: the hypothesis at the target lifted to the
 --     ground, then the right's injection, `proof.LR.CaseBInj`).
 --   * A left `∀ᶜ` against a right `？ c′` (`proj？F`, `proj？A`): the
@@ -136,7 +137,7 @@ open import proof.LR.CaseLAll using (deadZ)
 open import proof.LR.CaseAll using (caseAllPair; caseAllOnly; caseAllFun)
 open import proof.LR.CaseBFun using (case↦!; case↦？; bang⇒)
 open import proof.LR.CaseBProj using (case？？)
-open import proof.LR.CaseBInst using (instι!; bang∀; injR∀; injBot;
+open import proof.LR.CaseBInst using (instι!; bang∀; injBot;
   instShape; allShape; shape-sb; sbOf; sfOf; saOf; sb≢sf; sv≢sf; sa≢sf;
   sb≢sa; sv≢sa; sf≢sa)
 open import proof.LR.GroundAgree using (deadShape; only★)
@@ -238,8 +239,7 @@ rowInst c B≢★ c′ nb (e-inst e₀) e′ ih (∀⊑ a z q) r d n =
     d n a z q r
 rowInst ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot-elim r
 rowInst ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot⊑★ r
-rowInst ⦃ z∈A = () ⦄ c B≢★ c′ nb e e′ ih ∀★⊑★ r
-rowInst ⦃ z∈A = zA ⦄ c B≢★ c′ nb e e′ ih (∀⊑★ ns q) r d n w h pC pA vl vr
+rowInst ⦃ z∈A = zA ⦄ c B≢★ c′ nb e e′ ih (∀⊑★ q) r d n w h pC pA vl vr
     hyp = ⊥-elim (deadZ q zA)
 rowInst c B≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) n′) nb (e-inst e₀)
     (e-inst e₀′) ih (∀⊑∀ p₁) r =
@@ -348,19 +348,12 @@ module _ where
     bangO⇒ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄
       (ih (∀ᶜ c) c′ e e′ (+-monoʳ-< (castSize (∀ᶜ c)) (n<1+n (castSize c′))))
       (lemL (∀ᶜ c) e) d n p r (sfOf (allShape c ★⇒★ c′ a′ p)) w h pC
-  stepAll! c ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p ∀★⊑★ =
-    ⊥-elim (sa≢sf (sfOf (allShape c ★⇒★ c′ a′ p)))
-  stepAll! c ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p (∀⊑★ ns q) =
+  stepAll! c ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p (∀⊑★ q) =
     ⊥-elim (sa≢sf
       (trans (sym (deadShape q)) (sfOf (allShape c ★⇒★ c′ a′ p))))
   stepAll! c ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p bot⊑★ =
     ⊥-elim (sa≢sf (sfOf (allShape c ★⇒★ c′ a′ p)))
   -- `∀★`
-  stepAll! c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
-      ∀★⊑★ w h pC pA =
-    bang∀ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄
-      (ih (∀ᶜ c) c′ e e′ (+-monoʳ-< (castSize (∀ᶜ c)) (n<1+n (castSize c′))))
-      (lemL (∀ᶜ c) e) d n p (∀⊑∀ ★⊑★) ∀★⊑★ (λ {k} {w₁} → injR∀ d k w₁) w h pC
   stepAll! c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
       bot⊑★ w h pC pA =
     bang∀ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄
@@ -372,7 +365,7 @@ module _ where
       (ih (∀ᶜ c) c′ e e′ (+-monoʳ-< (castSize (∀ᶜ c)) (n<1+n (castSize c′))))
       (lemL (∀ᶜ c) e) d n p r (saOf (allShape c ∀★ c′ a′ p)) w h pC
   stepAll! c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
-      r@(∀⊑★ ns q) w h pC pA =
+      r@(∀⊑★ q) w h pC pA =
     bangO∀ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄
       (ih (∀ᶜ c) c′ e e′ (+-monoʳ-< (castSize (∀ᶜ c)) (n<1+n (castSize c′))))
       (lemL (∀ᶜ c) e) d n p r (saOf (allShape c ∀★ c′ a′ p)) w h pC
@@ -449,8 +442,7 @@ module _ where
       bot-elim = ⊥-elim (noZero★ zD)
   step∀ c c′@((gen c₁′) C≢★) e e′ ih d n p@bot-elim r =
     caseBotL (∀ᶜ c) c′ d n p r
-  step∀ c ((gen c₁′) C≢★) e e′ ih d n ∀★⊑★ r = ⊥-elim (C≢★ refl)
-  step∀ c ((gen c₁′) C≢★) e e′ ih d n (∀⊑★ ns q) r = ⊥-elim (C≢★ refl)
+  step∀ c ((gen c₁′) C≢★) e e′ ih d n (∀⊑★ q) r = ⊥-elim (C≢★ refl)
   step∀ c ((gen c₁′) C≢★) e e′ ih d n bot⊑★ r = ⊥-elim (C≢★ refl)
   step∀ c c′@bot-elim e e′ ih = caseBotR (∀ᶜ c) c′
   step∀ c c′@bot-intro e e′ ih = caseAllBotIntro c
@@ -466,9 +458,7 @@ module _ where
   step∀ c c′@((inst c₁′) B≢★) e e′ ih d n (∀⊑∀ p₁) bot-elim =
     caseAllVar c c′ d n (∀⊑∀ p₁) bot-elim
   step∀ c ((inst c₁′) B≢★) (e-∀ e) (e-inst e′) ih
-      d n (∀⊑∀ p₁) ∀★⊑★ w h pC pA vl vr hyp = ⊥-elim (B≢★ refl)
-  step∀ c ((inst c₁′) B≢★) (e-∀ e) (e-inst e′) ih
-      d n (∀⊑∀ p₁) (∀⊑★ ns r₁) w h pC pA vl vr hyp = ⊥-elim (B≢★ refl)
+      d n (∀⊑∀ p₁) (∀⊑★ r₁) w h pC pA vl vr hyp = ⊥-elim (B≢★ refl)
   step∀ c ((inst c₁′) B≢★) (e-∀ e) (e-inst e′) ih
       d n (∀⊑∀ p₁) bot⊑★ w h pC pA vl vr hyp = ⊥-elim (B≢★ refl)
   step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) (e-∀ e) (e-inst e′) ih
@@ -481,9 +471,7 @@ module _ where
     ∀instOnly c c₁′ B≢★ e e′ ih Cnv z q r₁ d n w h pC pA vl vr hyp
   step∀ c c′@((inst c₁′) B≢★) e e′ ih d n p@(∀⊑ Cnv z q) bot-elim =
     caseAllVar c c′ d n p bot-elim
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) ∀★⊑★ =
-    ⊥-elim (B≢★ refl)
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) (∀⊑★ ns r₁) =
+  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) (∀⊑★ r₁) =
     ⊥-elim (B≢★ refl)
   step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) bot⊑★ =
     ⊥-elim (B≢★ refl)
@@ -603,19 +591,12 @@ module _ where
     ⊥-elim (sb≢sf (sfOf (instShape c B≢★ ★⇒★ c′ a′ p)))
   stepInst! c B≢★ ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p (X⊑★ o) =
     ⊥-elim (sv≢sf (sfOf (instShape c B≢★ ★⇒★ c′ a′ p)))
-  stepInst! c B≢★ ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p ∀★⊑★ =
-    ⊥-elim (sa≢sf (sfOf (instShape c B≢★ ★⇒★ c′ a′ p)))
-  stepInst! c B≢★ ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p (∀⊑★ ns q) =
+  stepInst! c B≢★ ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p (∀⊑★ q) =
     ⊥-elim (sa≢sf
       (trans (sym (deadShape q)) (sfOf (instShape c B≢★ ★⇒★ c′ a′ p))))
   stepInst! c B≢★ ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p bot⊑★ =
     ⊥-elim (sa≢sf (sfOf (instShape c B≢★ ★⇒★ c′ a′ p)))
   -- `∀★`
-  stepInst! c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-inst e₀)
-      (e-! e′) ih d n p ∀★⊑★ w h pC pA =
-    bang∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄
-      (ih ((inst c) B≢★) c′ e e′ (lt! c B≢★ c′)) (lemL ((inst c) B≢★) e)
-      d n p (∀⊑∀ ★⊑★) ∀★⊑★ (λ {k} {w₁} → injR∀ d k w₁) w h pC
   stepInst! c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-inst e₀)
       (e-! e′) ih d n p bot⊑★ w h pC pA =
     bang∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄
@@ -627,7 +608,7 @@ module _ where
       (ih ((inst c) B≢★) c′ e e′ (lt! c B≢★ c′)) (lemL ((inst c) B≢★) e)
       d n p r (saOf (instShape c B≢★ ∀★ c′ a′ p)) w h pC
   stepInst! c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-inst e₀)
-      (e-! e′) ih d n p r@(∀⊑★ ns q) w h pC pA =
+      (e-! e′) ih d n p r@(∀⊑★ q) w h pC pA =
     bangO∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄
       (ih ((inst c) B≢★) c′ e e′ (lt! c B≢★ c′)) (lemL ((inst c) B≢★) e)
       d n p r (saOf (instShape c B≢★ ∀★ c′ a′ p)) w h pC
@@ -698,12 +679,10 @@ module _ where
       (lemL ((gen c) A≢★) e) d n p r
       (saOf (genShape c A≢★ ∀★ c′ a′ p)) w h pC
   -- the other targets into `★`: X occurs in B, which is not a variable
-  stepGen! ⦃ z∈B = () ⦄ c A≢★ ★⇒★ c′ e e′ ih d n p ∀★⊑★
-  stepGen! ⦃ z∈B = zB ⦄ c A≢★ ★⇒★ c′ e e′ ih d n p (∀⊑★ ns q) w h pC pA
+  stepGen! ⦃ z∈B = zB ⦄ c A≢★ ★⇒★ c′ e e′ ih d n p (∀⊑★ q) w h pC pA
       vl vr hyp = ⊥-elim (deadZ q zB)
   stepGen! ⦃ Bnv = () ⦄ c A≢★ ★⇒★ c′ e e′ ih d n p bot⊑★
-  stepGen! ⦃ z∈B = () ⦄ c A≢★ ∀★ c′ e e′ ih d n p ∀★⊑★
-  stepGen! ⦃ z∈B = zB ⦄ c A≢★ ∀★ c′ e e′ ih d n p (∀⊑★ ns q) w h pC pA
+  stepGen! ⦃ z∈B = zB ⦄ c A≢★ ∀★ c′ e e′ ih d n p (∀⊑★ q) w h pC pA
       vl vr hyp = ⊥-elim (deadZ q zB)
   stepGen! ⦃ Bnv = () ⦄ c A≢★ ∀★ c′ e e′ ih d n p bot⊑★
 
@@ -785,8 +764,7 @@ module _ where
       (∀⊑∀ r₁) =
     genInstPair c A≢★ ⦃ Anv′ = Anv′ ⦄ ⦃ z′ = z′ ⦄ c₁′ B≢★ e e′ ih p r₁ d n
   stepGen ⦃ Bnv = () ⦄ c A≢★ ((inst c₁′) B≢★) e e′ ih d n p bot-elim
-  stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p ∀★⊑★ = ⊥-elim (B≢★ refl)
-  stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p (∀⊑★ ns q) =
+  stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p (∀⊑★ q) =
     ⊥-elim (B≢★ refl)
   stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p bot⊑★ = ⊥-elim (B≢★ refl)
   -- `bot-elim`: a right source `∀Y.Y` is empty

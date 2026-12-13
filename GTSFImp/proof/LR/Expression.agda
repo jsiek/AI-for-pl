@@ -54,23 +54,6 @@ open import proof.LR.Monotone using (𝒱≤-cast; CohE-ty)
 open import proof.LR.FrameProps
 
 ------------------------------------------------------------------------
--- The extension made by two reductions
-------------------------------------------------------------------------
-
--- the right run's steps give the new scope and the store's place in it
-stepExt : ∀ {w : World} {ΔL₁ ΘR₁ Δ₁}
-    (χsL : StoreChanges (ΔL w) ΔL₁) (χsR : StoreChanges (storeR w) ΘR₁)
-    {p₁ : Prefix ΘR₁ Δ₁} {ρ : ΔR w ↪ᵗ Δ₁}
-  → Steps (pre w) χsR p₁ ρ
-  → (tags : TyVar ΔL₁ → Tag ΔL₁ Δ₁)
-  → (∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
-         ≡ renameTag (embedᶜˢ χsL) ρ (tag w X))
-  → mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w)) ⊒ w
-stepExt χsL χsR {ρ = ρ} st tags ok =
-  ext (embedᶜˢ χsL) ρ (embedᶜˢ χsR) (coh-steps st) (Steps-grows st) ok
-    (StoreRen-steps χsR)
-
-------------------------------------------------------------------------
 -- Values and blame
 ------------------------------------------------------------------------
 

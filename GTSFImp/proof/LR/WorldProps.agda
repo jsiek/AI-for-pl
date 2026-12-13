@@ -199,10 +199,11 @@ stepExt : ∀ {w : World} {ΔL₁ ΘR₁ Δ₁}
   → (tags : TyVar ΔL₁ → Tag ΔL₁ Δ₁)
   → (∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
          ≡ renameTag (embedᶜˢ χsL) ρ (tag w X))
-  → mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w)) ⊒ w
+  → mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w))
+      (applyStores χsL (ΣL w)) ⊒ w
 stepExt χsL χsR {ρ = ρ} st tags ok =
   ext (embedᶜˢ χsL) ρ (embedᶜˢ χsR) (coh-steps st) (Steps-grows st) ok
-    (StoreRen-steps χsR)
+    (StoreRen-steps χsR) (StoreRen-steps χsL)
 
 ------------------------------------------------------------------------
 -- Variables, lists and types
@@ -433,6 +434,7 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
 ⊒-refl : ∀ (w : World) → w ⊒ w
 ⊒-refl w =
   ext id↪ᵗ id↪ᵗ id↪ᵗ (coh-id (pre w)) Grows-id tags≡′ StoreRen-id
+    StoreRen-id
   where
   tags≡′ : ∀ X → tag w (toRenameᵗ id↪ᵗ X) ≡ renameTag id↪ᵗ id↪ᵗ (tag w X)
   tags≡′ X = trans (cong (tag w) (toRename-id-eq X))
@@ -443,6 +445,7 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
   ext (ρL e′ ∘↪ ρL e) (ρR e′ ∘↪ ρR e) (ρS e′ ∘↪ ρS e)
     (coh-∘ {p₁ = pre w} {p₂ = pre w′} {p₃ = pre w″} (coh e) (coh e′))
     (Grows-∘ (grows e′) (grows e)) tags≡′ (StoreRen-∘ (ΣR⊒ e) (ΣR⊒ e′))
+    (StoreRen-∘ (ΣL⊒ e) (ΣL⊒ e′))
   where
   tags≡′ : ∀ X → tag w″ (toRenameᵗ (ρL e′ ∘↪ ρL e) X)
     ≡ renameTag (ρL e′ ∘↪ ρL e) (ρR e′ ∘↪ ρR e) (tag w X)

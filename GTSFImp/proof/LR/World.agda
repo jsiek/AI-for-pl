@@ -112,8 +112,8 @@ StoreRen ρ Σ Σ′ = StoreRename (toRenameᵗ ρ) Σ Σ′
 -- Worlds
 ------------------------------------------------------------------------
 
--- the right store's contents `ΣR` are those the right program's
--- allocations gave it, so that right terms can be typed in it
+-- the stores' contents `ΣL` and `ΣR` are those the two programs'
+-- allocations gave them, so that terms can be typed in them
 record World : Set where
   constructor mkWorld
   field
@@ -123,11 +123,12 @@ record World : Set where
     storeR : TyCtx
     pre : Prefix storeR ΔR
     ΣR : TyStore storeR
+    ΣL : TyStore ΔL
 
 open World public
 
 -- an ordinary world: the right store is the whole scope
-pattern world ΔL ΔR tag Σ = mkWorld ΔL ΔR tag _ pid Σ
+pattern world ΔL ΔR tag Σ ΣL = mkWorld ΔL ΔR tag _ pid Σ ΣL
 
 -- the right store's embedding in the scope
 ιʷ : (w : World) → storeR w ↪ᵗ ΔR w
@@ -146,6 +147,7 @@ record _⊒_ (w′ w : World) : Set where
     grows : Grows ρR
     tags≡ : ∀ X → tag w′ (toRenameᵗ ρL X) ≡ renameTag ρL ρR (tag w X)
     ΣR⊒ : StoreRen ρS (ΣR w) (ΣR w′)
+    ΣL⊒ : StoreRen ρL (ΣL w) (ΣL w′)
 
 open _⊒_ public
 

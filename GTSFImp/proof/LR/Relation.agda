@@ -36,12 +36,20 @@ module proof.LR.Relation where
 --   * The `∀⊑`-into-`★` clause also says, at every stage in `≺` and at
 --     positive stages in `≻`, that the right value is injected at the
 --     ground its body predicts (`injOf`; F1).
---   * Typing the right (notes/logrel-dgg.md, Section 7, "Typing the
---     right"): `Typedᴿ w T M` types M in the world's right store at a
---     store preimage of T.  A function clause takes typed right
---     arguments only; `𝒱ᵀ` is the value relation with the right value
---     typed, the hypothesis of the cast lemma.  Results of runs are
---     typed by preservation (`proof.LR.Expression`, `ℰᵍ-typed`).
+--   * Typing (notes/logrel-dgg.md, Section 7, "Typing the right"):
+--     `Typedᴸ w T M` types M in the world's left store, and
+--     `Typedᴿ w T M` in its right store at a store preimage of T.  A
+--     function clause takes typed arguments only; `𝒱ᵀ` is the value
+--     relation with both values typed, the hypothesis of the cast lemma.
+--     Results of runs are typed by preservation.
+--   * What typing determines is not checked again.  A typed value at a
+--     store variable is a seal at that variable, and the store says
+--     what it hides; so an entry only counts the seals it peels, and
+--     says of the contents that they are typed at the descriptor's two
+--     types (`typedAt`).  A typed injection of a constant injects at
+--     the constant's base type.  What typing does not determine stays:
+--     the ground of an injection at a function, a `∀` or a store
+--     variable.
 --   * Right terms are in the world's right store; tags, descriptors and
 --     interpretations are in its right scope (`proof.LR.World`, Design (W)).
 --     A `∀` clause gives the right program the store preimages of its
@@ -82,7 +90,6 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency using (_⊢_∼_; _!; _↪ᵗ_; toRenameᵗ; id↪ᵗ; keep)
-open import Conversion using (Conv↓; seal; _↦↓_; `∀↓_; id↓)
 open import CastTerms using (Term; $; _·_; _⦂∀_[_]; _⟨_⟩; _↓_; blame;
   Value; renameᵗᵐ; ⟨_,_,_⟩; _⊢_⦂_)
 open import Primitives using (Const)
@@ -175,21 +182,6 @@ closedI = interp (λ ()) (λ ()) (λ ())
 -- Shapes of values
 ------------------------------------------------------------------------
 
--- the conversion seals with X, at the representation type R
-IsSeal : ∀ {Δ A B} → TyVar Δ → Ty Δ → Conv↓ Δ A B → Set
-IsSeal X R (seal X′ R′) = X′ ≡ X × R′ ≡ R
-IsSeal X R (c ↦↓ d) = ⊥
-IsSeal X R (`∀↓ c) = ⊥
-IsSeal X R (id↓ A) = ⊥
-
--- a right store conversion seals with the scope variable Y, at R
-IsSealᴿ : ∀ {Θ Δ A B} → Θ ↪ᵗ Δ → TyVar Δ → Ty Δ → Conv↓ Θ A B → Set
-IsSealᴿ ι Y R (seal Y′ R′) =
-  toRenameᵗ ι Y′ ≡ Y × renameᵗ (toRenameᵗ ι) R′ ≡ R
-IsSealᴿ ι Y R (c ↦↓ d) = ⊥
-IsSealᴿ ι Y R (`∀↓ c) = ⊥
-IsSealᴿ ι Y R (id↓ A) = ⊥
-
 -- a right store cast injects at the scope variable Y
 IsInjVarᴿ : ∀ {Θ Δ} {μ} {A B : Ty Θ} → Θ ↪ᵗ Δ → TyVar Δ → μ ⊢ A ∼ B → Set
 IsInjVarᴿ ι Y (_! ⦃ Gᵍ = ＇ Y′ ⦄ c) = toRenameᵗ ι Y′ ≡ Y
@@ -200,6 +192,10 @@ IsInjVarᴿ ι Y c = ⊥
 PreTy : ∀ {Θ Δ} → Θ ↪ᵗ Δ → Ty Δ → (Ty Θ → Set) → Set
 PreTy ι T P = ∀ T₀ → T ≡ renameᵗ (toRenameᵗ ι) T₀ → P T₀
 
+-- a left term is typed in the world's left store
+Typedᴸ : (w : World) → Ty (ΔL w) → Term (ΔL w) → Set
+Typedᴸ w T M = ⟨ ΔL w , ΣL w , [] ⟩ ⊢ M ⦂ T
+
 -- a right term is typed in the world's right store, at a store
 -- preimage of the scope type T
 record Typedᴿ (w : World) (T : Ty (ΔR w)) (M : Term (storeR w)) : Set where
@@ -209,10 +205,6 @@ record Typedᴿ (w : World) (T : Ty (ΔR w)) (M : Term (storeR w)) : Set where
     preTy≡ : T ≡ renameᵗ (toRenameᵗ (ιʷ w)) preTy
     typed : ⟨ storeR w , ΣR w , [] ⟩ ⊢ M ⦂ preTy
 
-IsInjBase : ∀ {Δ} {μ} {A B : Ty Δ} → Base → μ ⊢ A ∼ B → Set
-IsInjBase ι (_! ⦃ Gᵍ = ‵ ι′ ⦄ c) = ι′ ≡ ι
-IsInjBase ι c = ⊥
-
 IsInj⇒ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
 IsInj⇒ (_! ⦃ Gᵍ = ★⇒★ ⦄ c) = ⊤
 IsInj⇒ c = ⊥
@@ -221,10 +213,10 @@ IsInj∀ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
 IsInj∀ (_! ⦃ Gᵍ = ∀★ ⦄ c) = ⊤
 IsInj∀ c = ⊥
 
--- a constant against its injection at a base type
-baseInj : ∀ {ΔL ΔR} → Base → Term ΔL → Term ΔR → Set
-baseInj ι ($ κ) (W ⟨ c ⟩) = IsInjBase ι c × W ≡ $ κ
-baseInj ι Vl Vr = ⊥
+-- a constant against its injection
+baseInj : ∀ {ΔL ΔR} → Term ΔL → Term ΔR → Set
+baseInj ($ κ) (W ⟨ c ⟩) = W ≡ $ κ
+baseInj Vl Vr = ⊥
 
 -- a value injected at `★ → ★`, or at `∀★`
 injFun injAll : ∀ {Θ} → Term Θ → Set
@@ -247,24 +239,28 @@ injOf p V = ⊤
 -- Peeling a list of seals around a semantic relation
 ------------------------------------------------------------------------
 
-peelSL : ∀ {ΘL ΘR Θ} → List (TyVar ΘL) → Desc ΘL ΘR
+-- one left seal for each variable of the list
+peelSL : ∀ {ΘL Θ} → List (TyVar ΘL)
   → (Term ΘL → Term Θ → Set) → Term ΘL → Term Θ → Set
-peelSL [] c P V V′ = P V V′
-peelSL (X ∷ Xs) c P (V ↓ s) V′ = IsSeal X (repL Xs c) s × peelSL Xs c P V V′
-peelSL (X ∷ Xs) c P V V′ = ⊥
+peelSL [] P V V′ = P V V′
+peelSL (X ∷ Xs) P (V ↓ s) V′ = peelSL Xs P V V′
+peelSL (X ∷ Xs) P V V′ = ⊥
 
--- peel one right wrapper, whose contents have type R, then P
-peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set)
-  → Term Θ → Set
-peelW ι (rseal Y) R P (V ↓ s) = IsSealᴿ ι Y R s × P V
-peelW ι (rseal Y) R P V = ⊥
-peelW ι (rtag Y) R P (V ⟨ c ⟩) = IsInjVarᴿ ι Y c × P V
-peelW ι (rtag Y) R P V = ⊥
+-- peel one right wrapper, then P
+peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → (Term Θ → Set) → Term Θ → Set
+peelW ι (rseal Y) P (V ↓ s) = P V
+peelW ι (rseal Y) P V = ⊥
+peelW ι (rtag Y) P (V ⟨ c ⟩) = IsInjVarᴿ ι Y c × P V
+peelW ι (rtag Y) P V = ⊥
 
-peelSR : ∀ {ΘL ΘR Θ} → Θ ↪ᵗ ΘR → List (Wrap ΘR) → Desc ΘL ΘR
+peelSR : ∀ {ΘL ΘR Θ} → Θ ↪ᵗ ΘR → List (Wrap ΘR)
   → (Term ΘL → Term Θ → Set) → Term ΘL → Term Θ → Set
-peelSR ι [] c P V V′ = P V V′
-peelSR ι (W ∷ Ys) c P V V′ = peelW ι W (repR Ys c) (peelSR ι Ys c P V) V′
+peelSR ι [] P V V′ = P V V′
+peelSR ι (W ∷ Ys) P V V′ = peelW ι W (peelSR ι Ys P V) V′
+
+-- the contents of a descriptor are typed at its two types
+typedAt : (w : World) → Desc (ΔL w) (ΔR w) → Rel w
+typedAt w c V V′ = Typedᴸ w (leftTy c) V × Typedᴿ w (rightTy c) V′
 
 ------------------------------------------------------------------------
 -- The generic expression closure
@@ -353,7 +349,7 @@ mutual
   𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   -- `≺`, into `★` (the first clause makes `𝒱` wait for its direction)
   𝒱 ≺ n ★⊑★ w δ Vl Vr = star ≺ n w Vl Vr
-  𝒱 ≺ n (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
+  𝒱 ≺ n ι⊑★ w δ Vl Vr = baseInj Vl Vr
   𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
   𝒱 ≺ n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnly ≺ n p w δ Vl Vr
@@ -389,7 +385,7 @@ mutual
   G : ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   G zero p w δ Vl Vr = ⊤
   G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
-  G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
+  G (suc k) ι⊑★ w δ Vl Vr = baseInj Vl Vr
   G (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar ≻ k p q w δ Vl Vr
   G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = leafRel ≻ (suc k) w (leaf δ X) Vl Vr
   G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
@@ -433,21 +429,20 @@ mutual
   -- an entry: peel the seals, then read the contents
   entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
   entry d n w (seals X Xs Ys c) (V ↓ s) Vr =
-    IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
+    peelL d n w (modeOf d Ys) Xs Ys c V Vr
   entry d n w (seals X Xs Ys c) Vl Vr = ⊥
 
   peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
   peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
-  peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr =
-    IsSeal X (repL Xs c) s × peelL d n w g Xs Ys c V Vr
+  peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr = peelL d n w g Xs Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
 
   peelR : Dir → ℕ → (w : World) → Mode
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
-  peelR d n w g [] c V V′ = contents d n w g c V V′
+  peelR d n w g [] c V V′ = typedAt w c V V′ × contents d n w g c V V′
   peelR d n w g (W ∷ Ys) c V V′ =
-    peelW (ιʷ w) W (repR Ys c) (peelR d n w g Ys c V) V′
+    peelW (ιʷ w) W (peelR d n w g Ys c V) V′
 
   contents : Dir → ℕ → (w : World) → Mode → Desc (ΔL w) (ΔR w) → Rel w
   contents d zero w later c V V′ = ⊤
@@ -463,7 +458,7 @@ mutual
 
   starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G → Rel w
   starGround d n w (＇ X) W Vr = tagRel d n w (tag w X) W Vr
-  starGround d n w (‵ ι) W Vr = baseInj ι W Vr
+  starGround d n w (‵ ι) W Vr = baseInj W Vr
   starGround d zero w ★⇒★ W Vr = ⊤
   starGround d (suc k) w ★⇒★ W Vr =
     funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
@@ -481,9 +476,10 @@ mutual
   -- typed, give related results
   funRel : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
     → Φ ⊢ A ⊑ A′ → Φ ⊢ B ⊑ B′ → IRel Δ Δ′
-  funRel d n {A′ = A′} p q w δ Vl Vr =
+  funRel d n {A = A} {A′ = A′} p q w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) Wl Wr → Value Wl → Value Wr
     → 𝒱≤ d le p w′ (δ ↑ᴵ e) Wl Wr
+    → Typedᴸ w′ (substᵗ (δl (δ ↑ᴵ e)) A) Wl
     → Typedᴿ w′ (substᵗ (δr (δ ↑ᴵ e)) A′) Wr
     → ℰᵍ d n′ w′
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) q w″ ((δ ↑ᴵ e) ↑ᴵ e′))
@@ -524,14 +520,15 @@ mutual
   onlyLeaf ≻ le [] c = leafG le c
   onlyLeaf ≻ le (W ∷ Ys) c = laterΩ (leafBelow ≻ le c)
 
-  -- a sealed descriptor's leaf: peel the seals, then read the
-  -- descriptor below n′ at the same stage
+  -- a sealed descriptor's leaf: peel the seals, then read the typed
+  -- contents by the descriptor below n′ at the same stage
   leafBelowS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
   leafBelowS d le (sdesc Xs Ys c) m w τL τR =
-    peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (leafBelow d le c m w τL τR))
+    peelSL (map (renameVar τL) Xs)
+      (peelSR (ιʷ w) (map (renameWrap τR) Ys) λ V V′ →
+        typedAt w (renameDesc τL τR c) V V′
+        × leafBelow d le c m w τL τR V V′)
 
   -- both instantiate, at any well-formed sealed descriptor
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
@@ -554,9 +551,10 @@ mutual
   onlyLeafS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
   onlyLeafS d le (sdesc Xs Ys c) m w τL τR =
-    peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
-      (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (onlyLeaf d le Ys c m w τL τR))
+    peelSL (map (renameVar τL) Xs)
+      (peelSR (ιʷ w) (map (renameWrap τR) Ys) λ V V′ →
+        typedAt w (renameDesc τL τR c) V V′
+        × onlyLeaf d le Ys c m w τL τR V V′)
 
   -- only the left instantiates, at any well-formed sealed descriptor
   -- whose core relates into `★`
@@ -621,9 +619,10 @@ mutual
 -- Typed values
 ------------------------------------------------------------------------
 
--- related values whose right value is typed at its right type: the
--- hypothesis of the cast lemma and the fundamental lemma's
--- environments (notes/logrel-dgg.md, Section 7, "Typing the right")
+-- related values that are typed at their two types: the hypothesis of
+-- the cast lemma and the fundamental lemma's environments
+-- (notes/logrel-dgg.md, Section 7, "Typing the right")
 𝒱ᵀ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-𝒱ᵀ d n {A′ = A′} p w δ Vl Vr =
-  Typedᴿ w (substᵗ (δr δ) A′) Vr × 𝒱 d n p w δ Vl Vr
+𝒱ᵀ d n {A = A} {A′ = A′} p w δ Vl Vr =
+  Typedᴸ w (substᵗ (δl δ) A) Vl × Typedᴿ w (substᵗ (δr δ) A′) Vr
+  × 𝒱 d n p w δ Vl Vr

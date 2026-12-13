@@ -10,10 +10,11 @@ module proof.LR.Desc where
 --     first), the right values are wrapped by a list of right wrappers,
 --     seals or injections at store variables (`Wrap`, notes/logrel-dgg.md,
 --     "The wrapper rule"), and the contents are related by a descriptor.
---     Each seal records its representation type, the next wrapper's
---     type or, for the innermost one, the contents' type (`repL`,
---     `repR`; after a right tag it is `★`); a reveal only unseals a seal
---     with the representation it expects.
+--     The type under each wrapper is the next wrapper's or, for the
+--     innermost one, the contents' (`repL`, `repR`; after a right tag
+--     it is `★`).  The relation does not check a seal against it: the
+--     values are typed, and the store says what a store variable's seal
+--     hides (`proof.LR.Relation`, `typedAt`).
 --       - shared variable:      seals Xl [] [ rseal Xr ] c
 --       - left-only variable:   seals Xl [] [] c
 --       - after a right `inst` (notes/denotational-dgg.md, 8b):

@@ -17,7 +17,7 @@ open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst₂)
+  using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
@@ -237,6 +237,13 @@ Typedᴿ-resp : ∀ {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} (A�
 Typedᴿ-resp A′ h (typedᴿ T₀ eq t) =
   typedᴿ T₀ (trans (sym (substᵗ-cong A′ (δr≡ h))) eq) t
 
+-- typing at a left type under equivalent interpretations
+Typedᴸ-resp : ∀ {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} (A : Ty Δ)
+    {V} → δ ≈ᴵ δ′
+  → Typedᴸ w (substᵗ (δl δ) A) V → Typedᴸ w (substᵗ (δl δ′) A) V
+Typedᴸ-resp {w = w} A {V} h t =
+  subst (λ T → Typedᴸ w T V) (substᵗ-cong A (δl≡ h)) t
+
 leafRel-resp : ∀ d n w {l l′ : Leaf (ΔL w) (ΔR w)} {Vl Vr}
   → l ≈ˡ l′ → leafRel d n w l Vl Vr → leafRel d n w l′ Vl Vr
 leafRel-resp d n w (syn≈ refl) r = r
@@ -352,11 +359,13 @@ mutual
       (p : Φ ⊢ A ⊑ A′) (q : Φ ⊢ B ⊑ B′) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → δ ≈ᴵ δ′ → funRel d n p q w δ Vl Vr → funRel d n p q w δ′ Vl Vr
-  funRel-resp d n {A′ = A′} p q w h r e le Wl Wr vl vr a t =
+  funRel-resp d n {A = A} {A′ = A′} p q w h r {w′} e le Wl Wr vl vr a tl
+      t =
     ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) q w″ (↑ᴵ-resp (↑ᴵ-resp h e) e′))
       (r e le Wl Wr vl vr (𝒱≤-resp d le p _ (↑ᴵ-resp (≈ᴵ-sym h) e) a)
+        (Typedᴸ-resp {w = w′} A (↑ᴵ-resp (≈ᴵ-sym h) e) tl)
         (Typedᴿ-resp A′ (↑ᴵ-resp (≈ᴵ-sym h) e) t))
 
   funStar-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B}

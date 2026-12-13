@@ -92,13 +92,13 @@ leaf≈ (≈ᴵ-trans h h′) X = ≈ˡ-trans (leaf≈ h X) (leaf≈ h′ X)
 transportLeaf-resp : (σL : ΔL₁ ↪ᵗ ΔL₂) (σR : ΔR₁ ↪ᵗ ΔR₂)
     {l l′ : Leaf ΔL₁ ΔR₁}
   → l ≈ˡ l′ → transportLeaf σL σR l ≈ˡ transportLeaf σL σR l′
-transportLeaf-resp σL σR (syn≈ e) = syn≈ (cong (renameEntry σL σR) e)
+transportLeaf-resp σL σR (syn≈ e) = syn≈ (cong (renameVar σL) e)
 transportLeaf-resp σL σR (sem≈ to from) =
   sem≈ (λ k w τL τR → to k w (τL ∘↪ σL) (τR ∘↪ σR))
        (λ k w τL τR → from k w (τL ∘↪ σL) (τR ∘↪ σR))
 
 transportLeaf-id : (l : Leaf ΘL ΘR) → transportLeaf id↪ᵗ id↪ᵗ l ≈ˡ l
-transportLeaf-id (syn e) = syn≈ (renameEntry-id e)
+transportLeaf-id (syn e) = syn≈ (renameVar-id e)
 transportLeaf-id (sem R) =
   sem≈ (λ k w τL τR V V′ →
           subst₂ (λ a b → R k w a b V V′) (∘↪-idʳ τL) (∘↪-idʳ τR))
@@ -110,7 +110,7 @@ transportLeaf-∘ : (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
     (πR : ΔR₂ ↪ᵗ ΔR₃) (ηR : ΔR₁ ↪ᵗ ΔR₂) (l : Leaf ΔL₁ ΔR₁)
   → transportLeaf πL πR (transportLeaf ηL ηR l)
     ≈ˡ transportLeaf (πL ∘↪ ηL) (πR ∘↪ ηR) l
-transportLeaf-∘ πL ηL πR ηR (syn e) = syn≈ (renameEntry-∘ πL ηL πR ηR e)
+transportLeaf-∘ πL ηL πR ηR (syn e) = syn≈ (renameVar-∘ πL ηL e)
 transportLeaf-∘ πL ηL πR ηR (sem R) =
   sem≈ (λ k w τL τR V V′ →
           subst₂ (λ a b → R k w a b V V′)

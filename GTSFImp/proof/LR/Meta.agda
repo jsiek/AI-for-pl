@@ -25,10 +25,11 @@ open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
 open import EagerCast using (eager)
 open import proof.LR.EagerCast using (Eager)
 open import proof.LR.Precision
+open import proof.LR.PrecisionImp
 open import proof.LR.CastPrecision
 open import Elaborate
 import proof.LR.EagerCast as P-E
-import proof.LR.Precision as P-P
+import proof.LR.PrecisionImp as P-P
 import proof.LR.Elaboration as P-El
 open import TypeRenaming using (renameᵗ-id)
 open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-id)

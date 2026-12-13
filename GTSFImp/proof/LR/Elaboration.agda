@@ -64,6 +64,7 @@ open import proof.LR.EagerCast using (Eager; e-id; e-↦; e-？)
 open import proof.LR.CastPrecision
 open import Elaborate
 open import proof.LR.Precision
+open import proof.LR.PrecisionImp
 
 ------------------------------------------------------------------------
 -- The relation

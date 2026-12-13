@@ -89,6 +89,7 @@ open import Reduction using (StoreChanges; _—↠[_]_; applyStores)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
+open import proof.LR.WorldProps using (stepExt)
 open import proof.LR.Steps
 
 ------------------------------------------------------------------------
@@ -285,9 +286,7 @@ Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
   Σ[ tags ∈ (TyVar ΔL′ → Tag ΔL′ Δ′) ]
   Σ[ ok ∈ (∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
                    ≡ renameTag (embedᶜˢ χsL) ρ (tag w X)) ]
-    VR le (mkWorld ΔL′ Δ′ tags ΘR′ p′ (applyStores χsR (ΣR w)))
-      (ext (embedᶜˢ χsL) ρ (embedᶜˢ χsR) (coh-steps st)
-        (Steps-grows st) ok (StoreRen-steps χsR)) Vl Vr
+    VR le _ (stepExt {w = w} χsL χsR st tags ok) Vl Vr
 
 ℰᵍ : Dir → (n : ℕ) (w : World) → VRel n w → Rel w
 -- the left runs out, blames within the steps, or reaches a value in k

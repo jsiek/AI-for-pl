@@ -16,7 +16,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Types
 open import proof.LR.Precision
-open import proof.LR.Precision using (forget)
+open import proof.LR.PrecisionImp using (forget)
 import proof.Imprecision as PI
 
 ↔-unique : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x y : Φ ∋ X ↔ Y) → x ≡ y

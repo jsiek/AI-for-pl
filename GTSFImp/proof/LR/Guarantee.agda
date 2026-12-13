@@ -64,7 +64,7 @@ open import proof.LR.Semantic
 open import Elaborate using (compileᴱ)
 open import proof.LR.Meta using (elaboration-preserves-precision)
 open import proof.LR.Monotone using (GoodI; 𝒱-down; 𝒱≤-cast)
-open import proof.LR.Expression using (stepExt)
+open import proof.LR.WorldProps using (stepExt)
 open import proof.LR.CompatSubst using (subst-id)
 open import proof.LR.Fundamental using (fundamental)
 

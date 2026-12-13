@@ -45,7 +45,7 @@ open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.FrameProps
 open import proof.LR.Monotone using (GoodI; GoodI-↑; 𝒱≤-cast)
-open import proof.LR.Expression using (stepExt; runs-prefix)
+open import proof.LR.Expression using (runs-prefix)
 open import proof.LR.CastLemma using (AllocB; RunB; arrW; arrE; arrTags;
   arrOk)
 open import proof.LR.Replay using (replayW; replayArr; releaseArr;

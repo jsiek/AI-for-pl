@@ -108,7 +108,8 @@ open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.Reduction.Determinism using (det)
 open import proof.TypeSafety.InstValue using (inst-cast-value)
-open import proof.LR.WorldProps using (renameTy-id; ⊒-refl; ⊒-trans)
+open import proof.LR.WorldProps using (renameTy-id; ⊒-refl; ⊒-trans;
+  stepExt; steps)
 open import proof.LR.InterpProps using (exts-cong; ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; _≈ˡ_;
   ≈ˡ-sym; ≈ᴵ-sym; ≈ᴵ-refl; ↑ᴵ-refl; ↑ᴵ-trans; transportLeaf-resp;
   leafRel-resp; 𝒱-resp; ℰ-resp)
@@ -121,7 +122,7 @@ open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   renameEnv-flip; agree-ren; agree-flip; irr)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI; 𝒱≤-cast;
   onlyLeafS-good; G≤→G; G→G≤; peelSL-map; peelS-map; 𝒱-down)
-open import proof.LR.Expression using (runs-prefix; stepExt; ℰ-value;
+open import proof.LR.Expression using (runs-prefix; ℰ-value;
   ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-bind₂ᵀ)
 open import proof.LR.Frame using (cast)
 open import proof.LR.ConvBase using (ℰ-zero)

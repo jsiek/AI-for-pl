@@ -25,7 +25,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
   ≤′-step; _≤?_)
 open import Data.Nat.Properties using (≤⇒≤′; ≤-trans)
-open import Data.Product using (_,_; _×_; proj₂)
+open import Data.Product using (_,_; _×_)
 open import Data.Unit using (tt)
 open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
 import Data.Vec as Vec
@@ -826,7 +826,7 @@ mutual
   leafRel-mono d n {w} {w′} e {Vl = Vl} {Vr} (good-syn {en = X}) r =
     subst (λ c → entry d n w′ (renameVar (ρL e) X) c
                    (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr))
-      (sym (cong proj₂ (tags≡ e X)))
+      (sym (sdescOf-↑ e X))
       (entry-mono d n e X (sdescOf w X) r)
   leafRel-mono d n {w′ = w′} e {Vl = Vl} {Vr} (good-sem {R = R} mono down) r =
     subst₂ (λ a b → R n w′ a b (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr))

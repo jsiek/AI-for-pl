@@ -11,12 +11,11 @@ module proof.LR.Semantic where
 --     its term variables.
 --   * The fundamental lemma's interpretations (`FundI`, Section 6.4):
 --     every type variable is a store variable, `＇ ηL X` on the left and
---     the store variable `ηR Y` read in the right scope; every leaf is a
---     syntactic entry; a paired variable's store variable is tagged by
---     its right partner with that entry, a left-only one by no right
---     variable (`(nothing , entry)`, notes/logrel-dgg.md, "`LamOnly`
---     generalized").  So `★` reads a value injected at X's store
---     variable through X's own leaf.
+--     the store variable `ηR Y` read in the right scope; every leaf is
+--     the variable's name, read by the world; a paired variable's name
+--     has its right partner's name as partner, a left-only one has none
+--     (notes/logrel-dgg.md, "`LamOnly` generalized").  `★` reads a value
+--     injected at X's name by the same tag as X's leaf.
 --   * Related closing substitutions (`𝒢`): at every variable of γ, two
 --     values related at its precision, the right one typed.
 --   * The judgment also types the right term (`typedR`), in the right
@@ -29,7 +28,7 @@ open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
@@ -40,7 +39,7 @@ open import CastTerms using (Term; Subst; Value; subst; renameᵗᵐ; _⊢_⦂_;
   ⟨_,_,_⟩)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
-open import proof.LR.Desc using (Entry; entryTy; RSealed)
+open import proof.LR.Desc using (RSealed)
 open import proof.LR.World
 open import proof.LR.Relation
 
@@ -63,20 +62,19 @@ close η σ M = subst σ (renameᵗᵐ η M)
 record FundI (Φ : Corr Δ Δ′) (w : World) (ηL : Δ ↪ᵗ ΔL w)
     (ηR : Δ′ ↪ᵗ storeR w) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) : Set₁ where
   field
-    ent : TyVar Δ → Entry (ΔL w) (ΔR w)
     δl≡ : ∀ X → δl δ X ≡ ＇ toRenameᵗ ηL X
     δr≡ : ∀ Y → δr δ Y ≡ ＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)
-    leaf≡ : ∀ X → leaf δ X ≡ syn (ent X)
+    leaf≡ : ∀ X → leaf δ X ≡ syn (toRenameᵗ ηL X)
     tagP : ∀ {X Y} → Φ ∋ X ↔ Y
-      → tag w (toRenameᵗ ηL X)
-        ≡ (just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) , ent X)
-    tagO : ∀ {X} → Φ ∋ X only → tag w (toRenameᵗ ηL X) ≡ (nothing , ent X)
-    -- an entry's outermost seal is the variable's store variable, and a
-    -- paired variable's is right-sealed by its partner's: an entry is a
-    -- well-formed descriptor's (`WFDesc`, for the type applications)
-    entL : ∀ X → entryTy (ent X) ≡ ＇ toRenameᵗ ηL X
+      → proj₁ (tag w (toRenameᵗ ηL X))
+        ≡ just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y))
+    tagO : ∀ {X} → Φ ∋ X only → proj₁ (tag w (toRenameᵗ ηL X)) ≡ nothing
+    -- a paired variable's name is right-sealed by its partner: the
+    -- names are a well-formed descriptor's (`WFDesc`, for the type
+    -- applications)
     rsealP : ∀ {X Y} → Φ ∋ X ↔ Y
-      → RSealed (ent X) (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y))
+      → RSealed (sdescOf w (toRenameᵗ ηL X))
+          (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y))
     -- no right variable is an orphan: the program binds none
     noOrphan : ∀ {Y} → Φ ∋ Y orphan → ⊥
 

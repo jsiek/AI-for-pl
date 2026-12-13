@@ -1098,10 +1098,10 @@ mutual
 -- the semantic leaf of the bound variable, below its stage, is the value
 -- relation of its descriptor
 leafBelow-⇔ : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
+    (q : Φ ⊢ T ⊑ T′) (env : Vec (TyVar ΘL) Δ) (envR : Vec (Ty ΘR) Δ′)
     {k} → k < n′ → ∀ w τL τR {V V′}
   → leafBelow d le (desc q env envR) k w τL τR V V′
-    ⇔ 𝒱 d k q w (envI (renameEntries τL τR env)
+    ⇔ 𝒱 d k q w (envI (Vec.map (renameVar τL) env)
           (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
 leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR with suc k ≤? n′
 leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | yes lt′ =
@@ -1111,10 +1111,10 @@ leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | no ¬lt = ⊥-elim (¬lt
 
 
 -- the descriptor's own interpretation, read in a future world
-envI-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) {env : Vec (Entry (ΔL w) (ΔR w)) Δ}
+envI-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) {env : Vec (TyVar (ΔL w)) Δ}
     {envR : Vec (Ty (ΔR w)) Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
-  → envI (renameEntries (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) env)
+  → envI (Vec.map (renameVar (id↪ᵗ ∘↪ ρL e)) env)
       (Vec.map (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρR e))) envR)
     ≈ᴵ δ ↑ᴵ e
 envI-↑ e {env} {envR} hδ =
@@ -1127,7 +1127,7 @@ envI-↑ e {env} {envR} hδ =
 -- over the interpretation's own entries, substitutes `q` for the bound
 -- variable below the clause's stage
 SubI-single : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
+    (q : Φ ⊢ T ⊑ T′) {w} (env : Vec (TyVar (ΔL w)) Δ)
     (envR : Vec (Ty (ΔR w)) Δ′) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
   → SubI (singleˢ q) d n′ w
@@ -1160,7 +1160,7 @@ spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
 𝒱-tyapp : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′ A B}
     (q : Φ ⊢ T ⊑ T′) (p : pair Φ ⊢ A ⊑ B)
     (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ)
-    {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
+    {w} (env : Vec (TyVar (ΔL w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
   → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < n′ → ∀ {Vl Vr}
@@ -1184,10 +1184,10 @@ spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
 -- the guarded leaf of a left-only bound variable, up to its stage, is
 -- `G` at its descriptor
 leafG-⇔ : ∀ {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
+    (q : Φ ⊢ T ⊑ T′) (env : Vec (TyVar ΘL) Δ) (envR : Vec (Ty ΘR) Δ′)
     {k} → k ≤ n′ → ∀ w τL τR {V V′}
   → leafG le (desc q env envR) k w τL τR V V′
-    ⇔ G k q w (envI (renameEntries τL τR env)
+    ⇔ G k q w (envI (Vec.map (renameVar τL) env)
           (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
 leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR with k ≤? n′
 leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | yes le₂ =
@@ -1205,7 +1205,7 @@ onlyBound ≻ n′ = suc n′
 -- over the interpretation's own entries, substitutes `q` for the bound
 -- variable, at positive stages up to the clause's
 SubI-singleO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T}
-    (q : Φ ⊢ T ⊑ ★) {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
+    (q : Φ ⊢ T ⊑ ★) {w} (env : Vec (TyVar (ΔL w)) Δ)
     (envR : Vec (Ty (ΔR w)) Δ′) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
   → SubI (singleOˢ q) d (onlyBound d n′) w
@@ -1250,7 +1250,7 @@ spair (SubI-singleO d le q env envR hδ) (↔-only x) e {k} lt =
 -- expression relation needs a value at stage 0 (`ℰᵍ-map⁺`).
 𝒱-tyappO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T A B}
     (q : Φ ⊢ T ⊑ ★) (p : only Φ ⊢ A ⊑ B) (r : Φ ⊢ A [ T ]ᵗ ⊑ B)
-    {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
+    {w} (env : Vec (TyVar (ΔL w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
   → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < onlyBound d n′ → ∀ {Vl Vr}

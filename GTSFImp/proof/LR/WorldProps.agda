@@ -390,11 +390,22 @@ RightStar-rename σL σR [] c h = CoreStar-rename σL σR c h
 RightStar-rename σL σR (rseal Y ∷ Ys) c ()
 RightStar-rename σL σR (rtag Y ∷ Ys) c h = h
 
+-- a name's sealed descriptor in a future
+sdescOf-↑ : ∀ {w w′} (e : w′ ⊒ w) X
+  → sdescOf w′ (renameVar (ρL e) X)
+    ≡ renameSDesc (ρL e) (ρR e) (sdescOf w X)
+sdescOf-↑ {w} e X = trans (cong proj₂ (tags≡ e X)) (snd (tag w X))
+  where
+  snd : ∀ t → proj₂ (renameTag (ρL e) (ρR e) t)
+    ≡ renameSDesc (ρL e) (ρR e) (proj₂ t)
+  snd (just Y , c) = refl
+  snd (nothing , c) = refl
+
 -- a well-formed sealed descriptor stays one in every future
 WFS-↑ : ∀ {w w′} (e : w′ ⊒ w) (c : SDesc (ΔL w) (ΔR w))
   → WFS w c → WFS w′ (renameSDesc (ρL e) (ρR e) c)
 WFS-↑ e (sdesc Ys c) wf =
-  WFDesc-rename (ρL e) (ρR e) (λ X → cong proj₂ (tags≡ e X)) c wf
+  WFDesc-rename (ρL e) (ρR e) (sdescOf-↑ e) c wf
 
 OnlyS-↑ : ∀ {w w′} (e : w′ ⊒ w) (c : SDesc (ΔL w) (ΔR w))
   → OnlyS w c → OnlyS w′ (renameSDesc (ρL e) (ρR e) c)

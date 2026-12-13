@@ -39,8 +39,7 @@ module proof.LR.Desc where
 open import Data.List using (List; []; _∷_; map)
 open import Data.Vec using (Vec; lookup)
 import Data.Vec as Vec
-open import Data.Maybe using (Maybe)
-import Data.Maybe as Maybe
+open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (_×_; _,_)
 open import Data.Empty using (⊥)
 open import Data.Unit using (⊤)
@@ -126,7 +125,8 @@ renameSDesc σL σR (sdesc Ys c) =
 
 renameTag : ∀ {ΔL ΔL′ ΔR ΔR′}
   → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → Tag ΔL ΔR → Tag ΔL′ ΔR′
-renameTag σL σR (Y , c) = Maybe.map (renameVar σR) Y , renameSDesc σL σR c
+renameTag σL σR (just Y , c) = just (renameVar σR Y) , renameSDesc σL σR c
+renameTag σL σR (nothing , c) = nothing , renameSDesc σL σR c
 
 ------------------------------------------------------------------------
 -- Well-formed descriptors

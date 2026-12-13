@@ -857,7 +857,7 @@ rules that bind one:
     Φ ⊢ ∀X.A ⊑ B
 
     Φ, X dead ⊢ A ⊑ ★
-    ------------------ (∀⊑★)   A ≠ ★
+    ------------------ (∀⊑★)   A ≠ ★       (why this rule? -Jeremy)
     Φ ⊢ ∀X.A ⊑ ★
 
 `∀⊑` extends only the left context: `B` gains no variable.  Example:
@@ -903,13 +903,16 @@ A type application on the left alone, at a type `T ⊑ ★`:
     ---------------------------------------------- (•⊑)
     Φ ∣ γ ⊢ M ⦂∀X.A [T] ⊑ M′ ⦂ A[X:=T] ⊑ B ∶ r
 
-(for any `r : Φ ⊢ A[X:=T] ⊑ B`).  Casts on both sides, at any eager
-casts whose types are related:
+(for any `r : Φ ⊢ A[X:=T] ⊑ B`).   (surprising? or doesn't matter because uniqueness?)
+Casts on both sides, at any eager casts whose types are related:
 
     Φ ∣ γ ⊢ M ⊑ M′ ⦂ C ⊑ C′ ∶ p    Φ ⊢ A ⊑ A′
     ------------------------------------------ (⟨⟩⊑⟨⟩)   c : C ∼ A,
     Φ ∣ γ ⊢ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′                c′ : C′ ∼ A′,
                                                         both eager
+
+   (where's the : p in the conclusion? -Jeremy)
+
 
 A cast on the right alone, only the one that elaboration inserts on an
 operator of type `★`:

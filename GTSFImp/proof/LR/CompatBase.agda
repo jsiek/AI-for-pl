@@ -20,7 +20,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂; subst)
+  using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 
 open import Types
 open import TyStore using (TyStore; _∋_⦂_; store-empty; store-lift;
@@ -40,8 +40,9 @@ open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
 open import proof.LR.CastSubst using (subst-varᵗ)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
-open import proof.LR.Desc using (Entry; renameEntry; renameTag; entryTy;
-  RSealed; rsealed; seals)
+open import proof.LR.Desc using (SDesc; renameSDesc; renameTag;
+  RSealed; rsealed)
+open import proof.LR.WorldProps using (sdescOf-↑)
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Semantic
@@ -70,121 +71,125 @@ goodF f X = subst GoodLeaf (sym (leaf≡ f X)) good-syn
   trans (coh e (toRenameᵗ ηR Y))
     (cong (toRenameᵗ (ιʷ w′)) (sym (toRenameᵗ-∘ (ρS e) ηR Y)))
 
--- renaming an entry renames its outermost seal and its right seal
-entryTy-ren : ∀ {ΘL ΘR ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
-    (en : Entry ΘL ΘR)
-  → entryTy (renameEntry σL σR en) ≡ renameᵗ (toRenameᵗ σL) (entryTy en)
-entryTy-ren σL σR (seals X Xs Ys c) = refl
-
+-- renaming a sealed descriptor renames its right seal
 RSealed-ren : ∀ {ΘL ΘR ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
-    {en : Entry ΘL ΘR} {T}
-  → RSealed en T
-  → RSealed (renameEntry σL σR en) (renameᵗ (toRenameᵗ σR) T)
+    {c : SDesc ΘL ΘR} {T}
+  → RSealed c T
+  → RSealed (renameSDesc σL σR c) (renameᵗ (toRenameᵗ σR) T)
 RSealed-ren σL σR rsealed = rsealed
+
+-- a name's partner in a future
+partner-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) X {Y}
+  → proj₁ (tag w X) ≡ just Y
+  → proj₁ (tag w′ (toRenameᵗ (ρL e) X)) ≡ just (toRenameᵗ (ρR e) Y)
+partner-↑ {w} e X {Y} h = trans (cong proj₁ (tags≡ e X)) (go (tag w X) h)
+  where
+  go : ∀ t → proj₁ t ≡ just Y
+    → proj₁ (renameTag (ρL e) (ρR e) t) ≡ just (toRenameᵗ (ρR e) Y)
+  go (just Y₁ , c) refl = refl
+  go (nothing , c) ()
+
+noPartner-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) X
+  → proj₁ (tag w X) ≡ nothing
+  → proj₁ (tag w′ (toRenameᵗ (ρL e) X)) ≡ nothing
+noPartner-↑ {w} e X h = trans (cong proj₁ (tags≡ e X)) (go (tag w X) h)
+  where
+  go : ∀ t → proj₁ t ≡ nothing
+    → proj₁ (renameTag (ρL e) (ρR e) t) ≡ nothing
+  go (just Y₁ , c) ()
+  go (nothing , c) refl = refl
 
 FundI-↑ : ∀ {Φ : Corr Δ Δ′} {w w′ : World} {ηL ηR}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL ηR δ → (e : w′ ⊒ w)
   → FundI Φ w′ (ρL e ∘↪ ηL) (ρS e ∘↪ ηR) (δ ↑ᴵ e)
-ent (FundI-↑ f e) X = renameEntry (ρL e) (ρR e) (ent f X)
 δl≡ (FundI-↑ {ηL = ηL} f e) X =
   trans (cong (renameᵗ (toRenameᵗ (ρL e))) (δl≡ f X))
     (cong ＇_ (sym (toRenameᵗ-∘ (ρL e) ηL X)))
 δr≡ (FundI-↑ {ηR = ηR} f e) Y =
   trans (cong (renameᵗ (toRenameᵗ (ρR e))) (δr≡ f Y))
     (cong ＇_ (ιη-↑ e ηR Y))
-leaf≡ (FundI-↑ f e) X = cong (transportLeaf (ρL e) (ρR e)) (leaf≡ f X)
+leaf≡ (FundI-↑ {ηL = ηL} f e) X =
+  trans (cong (transportLeaf (ρL e) (ρR e)) (leaf≡ f X))
+    (cong syn (sym (toRenameᵗ-∘ (ρL e) ηL X)))
 tagP (FundI-↑ {w′ = w′} {ηL} {ηR} f e) {X} {Y} x =
-  trans (cong (tag w′) (toRenameᵗ-∘ (ρL e) ηL X))
-    (trans (tags≡ e (toRenameᵗ ηL X))
-      (trans (cong (renameTag (ρL e) (ρR e)) (tagP f x))
-        (cong (λ Z → just Z , renameEntry (ρL e) (ρR e) (ent f X))
-          (ιη-↑ e ηR Y))))
+  trans (cong (λ Z → proj₁ (tag w′ Z)) (toRenameᵗ-∘ (ρL e) ηL X))
+    (trans (partner-↑ e (toRenameᵗ ηL X) (tagP f x))
+      (cong just (ιη-↑ e ηR Y)))
 tagO (FundI-↑ {w′ = w′} {ηL} f e) {X} o =
-  trans (cong (tag w′) (toRenameᵗ-∘ (ρL e) ηL X))
-    (trans (tags≡ e (toRenameᵗ ηL X))
-      (cong (renameTag (ρL e) (ρR e)) (tagO f o)))
-entL (FundI-↑ {ηL = ηL} f e) X =
-  trans (entryTy-ren (ρL e) (ρR e) (ent f X))
-    (trans (cong (renameᵗ (toRenameᵗ (ρL e))) (entL f X))
-      (cong ＇_ (sym (toRenameᵗ-∘ (ρL e) ηL X))))
-rsealP (FundI-↑ {ηR = ηR} f e) {X} {Y} x =
-  subst (RSealed (renameEntry (ρL e) (ρR e) (ent f X)))
+  trans (cong (λ Z → proj₁ (tag w′ Z)) (toRenameᵗ-∘ (ρL e) ηL X))
+    (noPartner-↑ e (toRenameᵗ ηL X) (tagO f o))
+rsealP (FundI-↑ {w′ = w′} {ηL} {ηR} f e) {X} {Y} x =
+  subst₂ RSealed
+    (sym (trans (cong (sdescOf w′) (toRenameᵗ-∘ (ρL e) ηL X))
+      (sdescOf-↑ e (toRenameᵗ ηL X))))
     (cong ＇_ (ιη-↑ e ηR Y)) (RSealed-ren (ρL e) (ρR e) (rsealP f x))
 noOrphan (FundI-↑ f e) = noOrphan f
 
 -- one more variable, paired, read as the store variables of ηL₂ and ηR₂
--- at zero, with the entry E as its leaf and its tag
+-- at zero: the name's partner is the right one, which seals its values
 FundI-pair : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR₁} {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL₁ ηR₁ δ₁
   → (ηL₂ : suc Δ ↪ᵗ ΔL w) (ηR₂ : suc Δ′ ↪ᵗ storeR w)
   → (∀ X → toRenameᵗ ηL₂ (Fin.suc X) ≡ toRenameᵗ ηL₁ X)
   → (∀ Y → toRenameᵗ ηR₂ (Fin.suc Y) ≡ toRenameᵗ ηR₁ Y)
-  → (E : Entry (ΔL w) (ΔR w))
-  → tag w (toRenameᵗ ηL₂ Fin.zero)
-    ≡ (just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero)) , E)
-  → entryTy E ≡ ＇ toRenameᵗ ηL₂ Fin.zero
-  → RSealed E (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero))
+  → proj₁ (tag w (toRenameᵗ ηL₂ Fin.zero))
+    ≡ just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero))
+  → RSealed (sdescOf w (toRenameᵗ ηL₂ Fin.zero))
+      (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero))
   → FundI (pair Φ) w ηL₂ ηR₂
       (extPairI (＇ toRenameᵗ ηL₂ Fin.zero)
-        (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero)) (syn E) δ₁)
-ent (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = E
-ent (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = ent f X
-δl≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
-δl≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) =
+        (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero))
+        (syn (toRenameᵗ ηL₂ Fin.zero)) δ₁)
+δl≡ (FundI-pair f ηL₂ ηR₂ hL hR tE sE) Fin.zero = refl
+δl≡ (FundI-pair f ηL₂ ηR₂ hL hR tE sE) (Fin.suc X) =
   trans (δl≡ f X) (cong ＇_ (sym (hL X)))
-δr≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
-δr≡ (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc Y) =
+δr≡ (FundI-pair f ηL₂ ηR₂ hL hR tE sE) Fin.zero = refl
+δr≡ (FundI-pair {w = w} f ηL₂ ηR₂ hL hR tE sE) (Fin.suc Y) =
   trans (δr≡ f Y) (cong (λ U → ＇ toRenameᵗ (ιʷ w) U) (sym (hR Y)))
-leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
-leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = leaf≡ f X
-tagP (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) ↔-here = tE
-tagP (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE) (↔-pair {X = X} {Y} x) =
-  trans (cong (tag w) (hL X))
+leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR tE sE) Fin.zero = refl
+leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR tE sE) (Fin.suc X) =
+  trans (leaf≡ f X) (cong syn (sym (hL X)))
+tagP (FundI-pair f ηL₂ ηR₂ hL hR tE sE) ↔-here = tE
+tagP (FundI-pair {w = w} f ηL₂ ηR₂ hL hR tE sE) (↔-pair {X = X} {Y} x) =
+  trans (cong (λ Z → proj₁ (tag w Z)) (hL X))
     (trans (tagP f x)
-      (cong (λ U → just (toRenameᵗ (ιʷ w) U) , ent f X) (sym (hR Y))))
-tagO (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE) (only-pair {X = X} o) =
-  trans (cong (tag w) (hL X)) (tagO f o)
-entL (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = eE
-entL (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) =
-  trans (entL f X) (cong ＇_ (sym (hL X)))
-rsealP (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) ↔-here = sE
-rsealP (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE)
+      (cong (λ U → just (toRenameᵗ (ιʷ w) U)) (sym (hR Y))))
+tagO (FundI-pair {w = w} f ηL₂ ηR₂ hL hR tE sE) (only-pair {X = X} o) =
+  trans (cong (λ Z → proj₁ (tag w Z)) (hL X)) (tagO f o)
+rsealP (FundI-pair f ηL₂ ηR₂ hL hR tE sE) ↔-here = sE
+rsealP (FundI-pair {w = w} f ηL₂ ηR₂ hL hR tE sE)
     (↔-pair {X = X} {Y} x) =
-  subst (RSealed (ent f X))
+  subst₂ RSealed (cong (sdescOf w) (sym (hL X)))
     (cong (λ U → ＇ toRenameᵗ (ιʷ w) U) (sym (hR Y))) (rsealP f x)
-noOrphan (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (orph-pair o) =
+noOrphan (FundI-pair f ηL₂ ηR₂ hL hR tE sE) (orph-pair o) =
   noOrphan f o
 
 -- one more variable, left-only, read as the store variable of ηL₂ at
--- zero, with the entry E as its leaf and its tag
+-- zero: the name has no partner
 FundI-only : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR} {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL₁ ηR δ₁
   → (ηL₂ : suc Δ ↪ᵗ ΔL w)
   → (∀ X → toRenameᵗ ηL₂ (Fin.suc X) ≡ toRenameᵗ ηL₁ X)
-  → (E : Entry (ΔL w) (ΔR w))
-  → tag w (toRenameᵗ ηL₂ Fin.zero) ≡ (nothing , E)
-  → entryTy E ≡ ＇ toRenameᵗ ηL₂ Fin.zero
+  → proj₁ (tag w (toRenameᵗ ηL₂ Fin.zero)) ≡ nothing
   → FundI (only Φ) w ηL₂ ηR
-      (extOnlyI (＇ toRenameᵗ ηL₂ Fin.zero) (syn E) δ₁)
-ent (FundI-only f ηL₂ hL E tE eE) Fin.zero = E
-ent (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = ent f X
-δl≡ (FundI-only f ηL₂ hL E tE eE) Fin.zero = refl
-δl≡ (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) =
+      (extOnlyI (＇ toRenameᵗ ηL₂ Fin.zero)
+        (syn (toRenameᵗ ηL₂ Fin.zero)) δ₁)
+δl≡ (FundI-only f ηL₂ hL tE) Fin.zero = refl
+δl≡ (FundI-only f ηL₂ hL tE) (Fin.suc X) =
   trans (δl≡ f X) (cong ＇_ (sym (hL X)))
-δr≡ (FundI-only f ηL₂ hL E tE eE) Y = δr≡ f Y
-leaf≡ (FundI-only f ηL₂ hL E tE eE) Fin.zero = refl
-leaf≡ (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = leaf≡ f X
-tagP (FundI-only {w = w} f ηL₂ hL E tE eE) (↔-only {X = X} x) =
-  trans (cong (tag w) (hL X)) (tagP f x)
-tagO (FundI-only f ηL₂ hL E tE eE) only-here = tE
-tagO (FundI-only {w = w} f ηL₂ hL E tE eE) (only-only {X = X} o) =
-  trans (cong (tag w) (hL X)) (tagO f o)
-entL (FundI-only f ηL₂ hL E tE eE) Fin.zero = eE
-entL (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) =
-  trans (entL f X) (cong ＇_ (sym (hL X)))
-rsealP (FundI-only f ηL₂ hL E tE eE) (↔-only x) = rsealP f x
-noOrphan (FundI-only f ηL₂ hL E tE eE) (orph-only o) = noOrphan f o
+δr≡ (FundI-only f ηL₂ hL tE) Y = δr≡ f Y
+leaf≡ (FundI-only f ηL₂ hL tE) Fin.zero = refl
+leaf≡ (FundI-only f ηL₂ hL tE) (Fin.suc X) =
+  trans (leaf≡ f X) (cong syn (sym (hL X)))
+tagP (FundI-only {w = w} f ηL₂ hL tE) (↔-only {X = X} x) =
+  trans (cong (λ Z → proj₁ (tag w Z)) (hL X)) (tagP f x)
+tagO (FundI-only f ηL₂ hL tE) only-here = tE
+tagO (FundI-only {w = w} f ηL₂ hL tE) (only-only {X = X} o) =
+  trans (cong (λ Z → proj₁ (tag w Z)) (hL X)) (tagO f o)
+rsealP (FundI-only {w = w} f ηL₂ hL tE) (↔-only {X = X} x) =
+  subst (λ Z → RSealed (sdescOf w Z) _) (sym (hL X)) (rsealP f x)
+noOrphan (FundI-only f ηL₂ hL tE) (orph-only o) = noOrphan f o
 
 ------------------------------------------------------------------------
 -- Related closing substitutions

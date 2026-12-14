@@ -1,0 +1,273 @@
+# GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
+
+Status: plan, not started (2026-12-14).
+
+Sources:
+
+* **c26**: `papers/cambridge26.lagda.md` (Siek, Thiemann, Wadler,
+  version 25 with Phil's notes at the top).  Line numbers below are
+  that file's.
+* **GTSFImp**: the starting point.  Its dynamic gradual guarantee
+  (DGG) is proved by a step-indexed logical relation
+  (`GTSFImp/notes/overview.md`, Section 10).
+* **GTSF's ν calculus**: `GTSF/Coercions.agda`, `GTSF/NuTerms.agda`,
+  `GTSF/NuReduction.agda`, `GTSF/NuStore.agda`, with progress and
+  preservation in `GTSF/proof/DGG/Core/NuProgress.agda` and
+  `NuPreservation.agda`; rationale in `GTSF/notes.md`, "Strict
+  Coercions" (lines 200-650).
+* **The comparison**: `GTSFImp/notes/cambridge26-comparison.md`.  It
+  cites the copy `GTSF/cambridge26.lagda.md`, so its c26 line numbers
+  are that copy's.
+
+
+## Why: one example
+
+The more precise program (mp) instantiates a polymorphic function twice;
+the less precise one (lp) casts it to `★ → ★` once (comparison,
+Section 3.1).  The lp's side:
+
+    GTSFImp   V ⟨ inst X. (？X ↦ X!) ⟩
+              —→[β₁:=★]   …  (β-inst)
+              —→[β₂:=β₁]  …  (β-gen, inside the instantiation)
+    GTSFNu    V ⟨ ν̅α. α♯→α♭ ⟩
+              —→          να:=★. V α ⟨ α♯→α♭ ⟩
+              —→_{β₁:=★}  V β₁ ⟨ β₁♯→β₁♭ ⟩
+              (V′⟨να.d[α]⟩) β₁  —→  V′ ⟨ d[β₁] ⟩    (no allocation)
+
+GTSFImp allocates once for every `∀` layer an instantiation passes
+through.  GTSF's ν calculus, like c26, allocates once per instantiation
+site.  In GTSFImp the lp's instantiation inside a cast allocates, so a
+`∀` clause that re-runs it lands in a world it did not choose.  That is
+why the relation needs reserved right names and replay (overview,
+"Replay: the right may allocate first").  Under GTSF's rules the re-run
+allocates nothing.  If that carries over to the relation, replay and
+the reserved scope disappear: the main hypothesis of this experiment
+(Step 2).
+
+
+## Goal
+
+A DGG proof, by the GTSFImp logical relation, for a calculus that is
+c26's (types, coercions, terms and reduction, lines 2451-2775) except
+for the departures listed below, each with a recorded reason.
+
+The proof technique stays the logical relation.  c26's narrowing,
+term narrowing and simulation proof (3188-5054) are not adopted: term
+narrowing was designed for the simulation proof, and there is reason
+to think it is flawed (comparison, Section 3.3: in version 25 it
+relates an lp that blames to an mp that is a value).  The relation
+keeps its own cast-calculus precision, adapted at each step.
+
+The headline theorem stays GTSFImp's source-level guarantee
+(`GradualGuarantee.agda`), with the compiler retargeted at each step.
+
+
+## Departures from c26
+
+| departure | reason |
+|---|---|
+| ν and instantiation as in GTSF's ν calculus: coercion typing has a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); the binder `να:=A. L α ⟨c[α]⟩` takes any term `L`; the application `V α` exists only at run time, at the newest name, created by the allocation step and restricted by an invariant (GTSF's `RuntimeOK`) | type preservation.  Example (`GTSF/notes.md` 251-297): `(V⟨να.α?⟩) β —→ V⟨β?⟩`, and c26 types `β?` only if `β ∉ dom(Σ)` (line 2499), but `β` was just allocated.  Modes check the occurrence against its binder instead. |
+| keep GTSFImp's restriction on `να.c` (GTSFImp's GenSafe on `gen`, `CastTerms.agda` 62-104): its source type is not `★`, and its body `c` holds no projection or other check that can fail (`ν̅` is allowed).  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half. | otherwise a failing check hides under `να` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".) |
+| keep `∀⊑★`, the ground `∀★` and the rules for `∀X.X` (`bot-elim`, `bot⊑★`, `bot-intro`), for now | they decide which source programs type-check (without them `∀X. ℕ ⊑ ★` fails); `∀★` exists so that a `∀` below `★` by `∀⊑★` can be injected.  Revisit after Step 2. |
+| keep GTSFImp's source language, compiler and source-level theorem | c26 has no source language |
+| keep GTSFImp's cast-calculus precision, not c26's narrowing and term narrowing | see Goal |
+| keep GTSFImp's sides inside the proof (more precise on the left; c26 puts it on the right) | avoids rewriting every lemma |
+
+
+## Notation
+
+As close to c26 as possible, in the notes and in the Agda, above all
+for the ν forms.  GTSFImp's and GTSF's names are replaced, not kept as
+aliases:
+
+| c26 | GTSFImp | GTSF | GTSFNu |
+|---|---|---|---|
+| `να.c[α]` | `gen X. c` | `gen A c` | `να.c[α]` |
+| `ν̅α.c[α]` | `inst X. c` | `inst B c` | `ν̅α.c[α]` |
+| `να:=A. L α ⟨c[α]⟩` | — | `ν A L c` | `να:=A. L α ⟨c[α]⟩` |
+| `V α` | `V ⦂∀ B [A]` | `V •` | `V α` (run time only) |
+| `α♯`, `α♭` | `seal α A`, `unseal α A` | `seal A α`, `unseal α A` | `α♯`, `α♭` |
+| `G!`, `G?ℓ` | `c !`, `？ c` (fused) | `G !`, `G ？` | `G!`, `G?ℓ` |
+| `id_A`, `c;d`, `c→d`, `∀X.c` | `id`, —, `c ↦ d`, `∀ᶜ c` | `id A`, `c ︔ d`, `c ↦ d`, `` `∀ c `` | `id_A`, `c;d`, `c→d`, `∀X.c` |
+| `—→_{α:=A}` | `—→[ bind A ]` | `—→[ bind A ]` | `—→_{α:=A}` in the notes |
+
+Where Agda cannot follow c26, the Agda uses the nearest symbol and the
+table in the development's README records it.  Known cases: `;`, `→`
+and `:=` are reserved in Agda (so `c ⨟ d`, `c ↦ d`, and a separate
+argument for the type of `να:=A`); bound variables are de Bruijn
+indices, so `να.c[α]` is `ν c` and `V α` is applied at index 0.
+Agda accepts `ν̅` (with the combining macron), `α♯` and `α♭` in
+names (checked with Agda 2.8.0, `--safe`).
+
+
+## The directory
+
+**`GTSFNu`**: "GTSF" for the lineage; "Nu" for the ν binder, as in
+`GTNF` and `PolyNuBar`.
+
+
+## How every step is run
+
+1. A branch `gtsfnu-step-N` and a draft PR at the start.
+2. First commit: the step's design section in `GTSFNu/notes/overview.md`,
+   with the before/after trace of an example program.
+3. Counterexample hunt before the bulk Agda work: run the step's risk
+   list on concrete programs (the O1 programs of the comparison,
+   Section 3.1; c26 Examples 8, 19, 20, 21).  If a lemma the step
+   needs is false, stop and bring the counterexample back for a
+   design decision.
+4. Definitions, then type safety, then the relation's definitions
+   (`proof/LR/Relation.agda` checks, termination included), then the
+   proofs bottom-up, committing and pushing each group of modules that
+   checks.
+5. Done when `make check` passes (`--safe`, no postulates).  The PR
+   records the full build's time, the relation's definition size (code
+   lines and declared names of `Steps`, `Desc`, `World`, `Relation`,
+   `Precision`), the development's total size, and what was deleted.
+6. Merged before the next step starts.
+
+Long proof repairs go to background agents with complete briefs that
+carry the repository's Bash rules.
+
+Recorded timing, for scale: a full check of GTSFImp's
+`GradualGuarantee.agda` took 223 to 275 s (PR #257).
+
+Blast-radius figures are grep counts over GTSFImp's 135 Agda files
+outside parametricity (69,152 lines): lines that mention the step's
+constructs.  They are rough and overlap.
+
+
+## Step 0: set up
+
+Copy into `GTSFNu/` the part of GTSFImp that the DGG uses: the import
+closure of `GradualGuarantee.agda` and `TypeSafety.agda`, plus the
+examples.  Leave out parametricity (`Parametricity*`, `Param*`,
+`FreeTheorems`, `Resizing`, `proof/Param`), `alt/` and `experimental/`.
+Add `README.md`, `Makefile`, `All.agda`, `notes/overview.md`
+(GTSFImp's, trimmed to the DGG) and a root README entry.
+
+No language change.  Exit: `make check` passes; baseline time and
+sizes recorded.
+
+
+## Step 1: one coercion language
+
+**Change.**
+* Coercions, in c26's notation (see Notation): `id_A` at every type,
+  `c;d`, `c→d`, `∀X.c`, `να.c`, `ν̅α.c`, `G!`, `G?ℓ`, `α♯`, `α♭`.
+* Removed: GTSFImp's separate conversions (`↑`, `↓`, `Conv↑`,
+  `Conv↓`), the fused `c !` and `？ c`, the steps `ground` and
+  `expand`, and the reveal/conceal steps (`β-reveal-*`,
+  `β-conceal-*`, `id-reveal`, `id-conceal`), whose work `c → d` and
+  `∀X.c` now do.
+* Reduction: c26's rules for `id`, `;`, `→`, `G! G?`, `α♯ α♭`, with
+  blame labels.
+* Allocation stays as in GTSFImp: `β-Λ` allocates and wraps the
+  generated coercion `B[α♯]` (GTSF's `reveal`, `GTSF/Coercions.agda`
+  79-100), as GTSF's earlier store-allocating rule did
+  (`GTSF/notes.md` 288-292).  `να.c` and `ν̅α.c` take GTSFImp's
+  `gen` and `inst` semantics for now (`ν̅α.c` still closes its body at
+  `★`); Step 2 gives them c26's.
+* Coercion typing: GTSFImp's consistency modes carry over; GTSF's
+  mode-typed judgment is the reference.
+* GenSafe is restated for the new coercions: the body of a suspended
+  `να.c` is built from `id`, `→`, `∀X`, `ν̅`, `ν`, tags, seals and `;`
+  of those, never a projection `G?`.  Projections move outside, as in
+  c26's narrowing grammar `G?;i` (3194-3196).
+
+**Example.**  `(ΛX. λx.x) ⦂∀ (X⇒X) [ℕ]` steps, allocating `α:=ℕ`, to
+`(λx.x) ⟨α♯→α♭⟩` instead of `(λx.x) ↑ (seal α ℕ ↦↑ unseal α ℕ)`.
+
+**Decision inside the step.**  GTSFImp's proofs rely on casts in eager
+normal form (`EagerCast`).  Recommended: keep a normal form, taken
+from GTSF's normal coercions (`narrowing-determinedᵐ`) or c26's
+grammar `G?;i`, `i̅;G!` (3194-3200).
+
+**Relation and proofs.**  The conversion lemmas (`ConvLemma`,
+`ConvMain`, `ConvRight`, `ConvClose`, `ConvLambda`) become the `α♯`
+and `α♭` rows of the cast lemma; the cast lemma gains `;` rows and
+loses the `ground`/`expand` rows.  The codes' right wrappers
+(`rseal`, `rtag`) describe `⟨α♯⟩` and `⟨α!⟩` as before.
+
+**Risks.**
+* `B[α♯]` walks the whole type and leaves proxies such as `id_ℕ→α♭`;
+  whether an oracle-like closure is still needed is open (comparison,
+  Section 5).
+* Mixing `α!` and `α♯` on one name: c26's own example (2520-2542)
+  breaks its invariant (i).  The modes must rule this out, or the
+  relation must not depend on it.
+
+Blast radius: conversions 3,395 lines in 73 files; fused tags and
+projections 1,531 lines in 58 files.
+
+
+## Step 2: ν and instantiation, as in GTSF
+
+**Change.**
+* Terms: the binder `να:=A. L α ⟨c[α]⟩`; the application `V α`, at
+  run time only.
+* Reduction (c26, 2737-2762; as mechanized in `GTSF/NuReduction.agda`):
+  * `(ΛX.V) α —→ V[α]`
+  * `(V⟨∀X.c⟩) α —→ V α ⟨c[α]⟩`
+  * `(V⟨να.c⟩) α —→ V⟨c[α]⟩`: no allocation, no reveal
+  * `V⟨ν̅α.c⟩ —→ να:=★. V α ⟨c[α]⟩`
+  * `E[να:=A. V α ⟨c[α]⟩] —→_{α:=A} E[V α ⟨c[α]⟩]`: the only allocation
+* Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`) and
+  its run-time invariant (`RuntimeOK`, `GTSF/NuTerms.agda`); GTSF's
+  modes for coercions; `Λ`-bound variables get no store entry
+  (`GTSF/NuStore.agda`).  GTSF's `cast-gen` gains GenSafe (Step 1), so
+  GTSF's preservation proof must be redone with it; check that
+  `(V⟨να.c⟩) α —→ V⟨c[α]⟩` preserves it, since `V⟨c[α]⟩` must again be
+  a value or step without a hidden check.
+* Compilation: the source `L [A]` becomes `να:=A. L α ⟨B[α♯]⟩`, where
+  `B[α♯]` is the coercion from `B[α]` to `B[A]` (c26's embedding of
+  System F, 2466-2471).
+* Type safety: port GTSF's `NuProgress` and `NuPreservation`.
+
+**Hypothesis.**  Re-running an instantiation allocates nothing, so a
+`∀` clause can quantify over names already in the world, relating
+`Vl α` to `Vr β` (to `Vr` for a left-only binder),
+instead of over codes `S`.  If this holds, then the following go:
+* the reserved scope (`Prefix`, `pres`, `consumeᴾ`, `Steps`, `Grows`);
+* replay (`Replay.agda`, `AtReplay`, `PreTy`, case 6's replay);
+* possibly the semantic leaves (`sem`, `leafBelow`, `leafG`,
+  `onlyLeaf`, `laterΩ`, the sealed variants), because a bound
+  variable is then a name with a world entry.
+
+That is the part of the relation the simplification experiments
+(PRs #258, #259) could not reach.
+
+**Checked first, on paper, before Step 1's bulk work.**  So that a
+failure of the hypothesis is learned early:
+* the O1 programs (comparison, Section 3.1), including the variant
+  where the mp holds `g`, tagging at `α₁`, while an instantiation
+  tagging at `α₂` runs, and the lp holds `W` twice, tagging at `β₁`;
+* whether a body of `να` that starts with `ν̅` makes `(V⟨να.c⟩) α`
+  allocate after all (comparison, Section 5, caveat);
+* that applying only at the newest name is enough for the `∀` clauses, which
+  instantiate in a future world where the newest name may be one the
+  clause chose.
+
+Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
+(to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.
+
+
+## Later: the remaining type-level departures
+
+After Step 2, decide whether `∀⊑★`, the ground `∀★` and the `∀X.X`
+rules go (bringing the grounds to c26's `α | ι | ★→★`, line 2454), with
+their cost measured on the Step 2 development.
+
+
+## Decisions
+
+1. **Directory name**: `GTSFNu` (decided 2026-12-14).
+2. **The normal form for casts** (Step 1, inside the step): open.
+   Whatever is chosen must keep GenSafe.
+
+
+## Out of scope
+
+Parametricity (`GTSFImp/proof/Param`); c26's narrowing, term
+narrowing, simulation and Catchup; `GTSF/`'s simulation proof of the
+DGG (only its ν calculus and type safety are used); space efficiency.

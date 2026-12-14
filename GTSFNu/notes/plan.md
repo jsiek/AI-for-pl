@@ -29,10 +29,10 @@ Section 3.1).  The lp's side:
     GTSFImp   V ⟨ inst X. (？X ↦ X!) ⟩
               —→[β₁:=★]   …  (β-inst)
               —→[β₂:=β₁]  …  (β-gen, inside the instantiation)
-    GTSF ν    V ⟨ inst B c ⟩
-              —→          ν ★ V c                  (β-inst)
-              —→[bind ★]  (V •) ⟨ c ⟩              (ν-step)
-              (V′⟨gen A d⟩) •  —→  V′ ⟨ d[0] ⟩      (β-gen•, no allocation)
+    GTSFNu    V ⟨ ν̅α. α♯→α♭ ⟩
+              —→          να:=★. V α ⟨ α♯→α♭ ⟩
+              —→_{β₁:=★}  V β₁ ⟨ β₁♯→β₁♭ ⟩
+              (V′⟨να.d[α]⟩) β₁  —→  V′ ⟨ d[β₁] ⟩    (no allocation)
 
 GTSFImp allocates once for every `∀` layer an instantiation passes
 through.  GTSF's ν calculus, like c26, allocates once per instantiation
@@ -66,12 +66,38 @@ The headline theorem stays GTSFImp's source-level guarantee
 
 | departure | reason |
 |---|---|
-| ν and instantiation as in GTSF: a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); `ν A L c` with `L` any term; type application `•` only at run time, at the newest name, created by `ν-step` and restricted by `RuntimeOK` | type preservation.  Example (`GTSF/notes.md` 251-297): `V⟨gen β. β?⟩ • α —→ V⟨α?⟩`, and c26 types `α?` only if `α ∉ dom(Σ)` (line 2499), but `α` was just allocated.  Modes check the occurrence against its binder instead. |
-| keep GTSFImp's restriction on `gen` (GenSafe, `CastTerms.agda` 62-104): its source type is not `★`, and its suspended body holds no projection or other check that can fail (`inst` is allowed).  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half. | otherwise a failing check hides under `gen` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".) |
+| ν and instantiation as in GTSF's ν calculus: coercion typing has a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); the binder `να:=A. L α ⟨c[α]⟩` takes any term `L`; the application `V α` exists only at run time, at the newest name, created by the allocation step and restricted by an invariant (GTSF's `RuntimeOK`) | type preservation.  Example (`GTSF/notes.md` 251-297): `(V⟨να.α?⟩) β —→ V⟨β?⟩`, and c26 types `β?` only if `β ∉ dom(Σ)` (line 2499), but `β` was just allocated.  Modes check the occurrence against its binder instead. |
+| keep GTSFImp's restriction on `να.c` (GTSFImp's GenSafe on `gen`, `CastTerms.agda` 62-104): its source type is not `★`, and its body `c` holds no projection or other check that can fail (`ν̅` is allowed).  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half. | otherwise a failing check hides under `να` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".) |
 | keep `∀⊑★`, the ground `∀★` and the rules for `∀X.X` (`bot-elim`, `bot⊑★`, `bot-intro`), for now | they decide which source programs type-check (without them `∀X. ℕ ⊑ ★` fails); `∀★` exists so that a `∀` below `★` by `∀⊑★` can be injected.  Revisit after Step 2. |
 | keep GTSFImp's source language, compiler and source-level theorem | c26 has no source language |
 | keep GTSFImp's cast-calculus precision, not c26's narrowing and term narrowing | see Goal |
 | keep GTSFImp's sides inside the proof (more precise on the left; c26 puts it on the right) | avoids rewriting every lemma |
+
+
+## Notation
+
+As close to c26 as possible, in the notes and in the Agda, above all
+for the ν forms.  GTSFImp's and GTSF's names are replaced, not kept as
+aliases:
+
+| c26 | GTSFImp | GTSF | GTSFNu |
+|---|---|---|---|
+| `να.c[α]` | `gen X. c` | `gen A c` | `να.c[α]` |
+| `ν̅α.c[α]` | `inst X. c` | `inst B c` | `ν̅α.c[α]` |
+| `να:=A. L α ⟨c[α]⟩` | — | `ν A L c` | `να:=A. L α ⟨c[α]⟩` |
+| `V α` | `V ⦂∀ B [A]` | `V •` | `V α` (run time only) |
+| `α♯`, `α♭` | `seal α A`, `unseal α A` | `seal A α`, `unseal α A` | `α♯`, `α♭` |
+| `G!`, `G?ℓ` | `c !`, `？ c` (fused) | `G !`, `G ？` | `G!`, `G?ℓ` |
+| `id_A`, `c;d`, `c→d`, `∀X.c` | `id`, —, `c ↦ d`, `∀ᶜ c` | `id A`, `c ︔ d`, `c ↦ d`, `` `∀ c `` | `id_A`, `c;d`, `c→d`, `∀X.c` |
+| `—→_{α:=A}` | `—→[ bind A ]` | `—→[ bind A ]` | `—→_{α:=A}` in the notes |
+
+Where Agda cannot follow c26, the Agda uses the nearest symbol and the
+table in the development's README records it.  Known cases: `;`, `→`
+and `:=` are reserved in Agda (so `c ⨟ d`, `c ↦ d`, and a separate
+argument for the type of `να:=A`); bound variables are de Bruijn
+indices, so `να.c[α]` is `ν c` and `V α` is applied at index 0.
+Agda accepts `ν̅` (with the combining macron), `α♯` and `α♭` in
+names (checked with Agda 2.8.0, `--safe`).
 
 
 ## The directory
@@ -127,8 +153,8 @@ sizes recorded.
 ## Step 1: one coercion language
 
 **Change.**
-* Coercions: `id_A` at every type, `c ; d`, `c → d`, `∀X.c`, `gen`,
-  `inst`, `G!`, `G?ℓ`, `α♯`, `α♭`.
+* Coercions, in c26's notation (see Notation): `id_A` at every type,
+  `c;d`, `c→d`, `∀X.c`, `να.c`, `ν̅α.c`, `G!`, `G?ℓ`, `α♯`, `α♭`.
 * Removed: GTSFImp's separate conversions (`↑`, `↓`, `Conv↑`,
   `Conv↓`), the fused `c !` and `？ c`, the steps `ground` and
   `expand`, and the reveal/conceal steps (`β-reveal-*`,
@@ -139,12 +165,14 @@ sizes recorded.
 * Allocation stays as in GTSFImp: `β-Λ` allocates and wraps the
   generated coercion `B[α♯]` (GTSF's `reveal`, `GTSF/Coercions.agda`
   79-100), as GTSF's earlier store-allocating rule did
-  (`GTSF/notes.md` 288-292).  `gen` and `inst` keep GTSFImp's bodies.
+  (`GTSF/notes.md` 288-292).  `να.c` and `ν̅α.c` take GTSFImp's
+  `gen` and `inst` semantics for now (`ν̅α.c` still closes its body at
+  `★`); Step 2 gives them c26's.
 * Coercion typing: GTSFImp's consistency modes carry over; GTSF's
   mode-typed judgment is the reference.
-* GenSafe is restated for the new coercions: a suspended `gen` body is
-  built from `id`, `→`, `∀X`, `inst`, `gen`, tags, seals and `;` of
-  those, never a projection `G?`.  Projections move outside, as in
+* GenSafe is restated for the new coercions: the body of a suspended
+  `να.c` is built from `id`, `→`, `∀X`, `ν̅`, `ν`, tags, seals and `;`
+  of those, never a projection `G?`.  Projections move outside, as in
   c26's narrowing grammar `G?;i` (3194-3196).
 
 **Example.**  `(ΛX. λx.x) ⦂∀ (X⇒X) [ℕ]` steps, allocating `α:=ℕ`, to
@@ -176,27 +204,29 @@ projections 1,531 lines in 58 files.
 ## Step 2: ν and instantiation, as in GTSF
 
 **Change.**
-* Terms: `ν A L c`; run-time type application `V •`.
-* Reduction (`GTSF/NuReduction.agda`):
-  * `(Λ V) • —→ V[0]`
-  * `(V⟨∀ c⟩) • —→ (V •)⟨c[0]⟩`
-  * `(V⟨gen A c⟩) • —→ V⟨c[0]⟩`: no allocation, no reveal
-  * `V⟨inst B c⟩ —→ ν ★ V c`
-  * `ν A V c —→[bind A] (⇑V •)⟨c⟩`: the only allocation
-* Typing: `⊢ν`, `⊢•` and `RuntimeOK` (`GTSF/NuTerms.agda`); GTSF's
+* Terms: the binder `να:=A. L α ⟨c[α]⟩`; the application `V α`, at
+  run time only.
+* Reduction (c26, 2737-2762; as mechanized in `GTSF/NuReduction.agda`):
+  * `(ΛX.V) α —→ V[α]`
+  * `(V⟨∀X.c⟩) α —→ V α ⟨c[α]⟩`
+  * `(V⟨να.c⟩) α —→ V⟨c[α]⟩`: no allocation, no reveal
+  * `V⟨ν̅α.c⟩ —→ να:=★. V α ⟨c[α]⟩`
+  * `E[να:=A. V α ⟨c[α]⟩] —→_{α:=A} E[V α ⟨c[α]⟩]`: the only allocation
+* Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`) and
+  its run-time invariant (`RuntimeOK`, `GTSF/NuTerms.agda`); GTSF's
   modes for coercions; `Λ`-bound variables get no store entry
   (`GTSF/NuStore.agda`).  GTSF's `cast-gen` gains GenSafe (Step 1), so
   GTSF's preservation proof must be redone with it; check that
-  `(V⟨gen A c⟩) • —→ V⟨c[0]⟩` preserves it, since `V⟨c[0]⟩` must again
-  be a value or step without a hidden check.
-* Compilation: the source `L [A]` becomes `ν A L (B[α♯])`, where
+  `(V⟨να.c⟩) α —→ V⟨c[α]⟩` preserves it, since `V⟨c[α]⟩` must again be
+  a value or step without a hidden check.
+* Compilation: the source `L [A]` becomes `να:=A. L α ⟨B[α♯]⟩`, where
   `B[α♯]` is the coercion from `B[α]` to `B[A]` (c26's embedding of
   System F, 2466-2471).
 * Type safety: port GTSF's `NuProgress` and `NuPreservation`.
 
 **Hypothesis.**  Re-running an instantiation allocates nothing, so a
 `∀` clause can quantify over names already in the world, relating
-`Vl •` at `α` to `Vr •` at `β` (to `Vr` for a left-only binder),
+`Vl α` to `Vr β` (to `Vr` for a left-only binder),
 instead of over codes `S`.  If this holds, then the following go:
 * the reserved scope (`Prefix`, `pres`, `consumeᴾ`, `Steps`, `Grows`);
 * replay (`Replay.agda`, `AtReplay`, `PreTy`, case 6's replay);
@@ -212,14 +242,14 @@ failure of the hypothesis is learned early:
 * the O1 programs (comparison, Section 3.1), including the variant
   where the mp holds `g`, tagging at `α₁`, while an instantiation
   tagging at `α₂` runs, and the lp holds `W` twice, tagging at `β₁`;
-* whether a body of `gen` that starts with `inst` makes
-  `(V⟨gen A c⟩) •` allocate after all (comparison, Section 5, caveat);
-* that `•` at the newest name is enough for the `∀` clauses, which
+* whether a body of `να` that starts with `ν̅` makes `(V⟨να.c⟩) α`
+  allocate after all (comparison, Section 5, caveat);
+* that applying only at the newest name is enough for the `∀` clauses, which
   instantiate in a future world where the newest name may be one the
   clause chose.
 
 Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
-1,397 lines in 53 files; every user of a `∀` clause.
+(to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.
 
 
 ## Later: the remaining type-level departures

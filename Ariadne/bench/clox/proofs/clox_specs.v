@@ -457,14 +457,14 @@ Definition patchJump_spec :=
 Definition initCompiler_spec :=
  DECLARE _initCompiler
  WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
-      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z,
+      cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, cv : bool, i : Z,
       c : val, ty : Z
  PRE [ tptr tCompiler, tint ]
    PROP (0 <= ty <= 3; ty <> 3 -> pv = true) PARAMS (c; vint ty) GLOBALS (gv)
-   SEP (cstate gv U sh s base cs ccs L pv true i; data_at_ Tsh tCompiler c)
+   SEP (cstate gv U sh s base cs ccs L pv cv i; data_at_ Tsh tCompiler c)
  POST [ tvoid ] EX U' : universe, EX f : val,
    PROP (grows U U') RETURN ()
-   SEP (cstate gv U' sh s base ((c, (f, 0)) :: cs) ccs L pv true i).
+   SEP (cstate gv U' sh s base ((c, (f, 0)) :: cs) ccs L pv cv i).
 
 (* endCompiler: the compiler popped; its function returned, still lent
    (fun_node), and the Compiler struct with its upvalues *)
@@ -480,7 +480,7 @@ Definition endCompiler_spec :=
    EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z,
    EX varr : val, EX enc : val, EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z,
    EX ups : list (reptype tUpv), EX sd : Z,
-   PROP (forall a, 0 <= a < uc -> upv_in (Znth a ups))
+   PROP (forall a, 0 <= a < uc -> upv_in (Znth a ups); In (f, 3) U)
    RETURN (f)
    SEP (cstate gv U sh s base cs ccs (f :: L) true true i;
         fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr;
@@ -658,7 +658,7 @@ Definition parsePrecedence_spec :=
  DECLARE _parsePrecedence
  WITH gv : globals, U : universe, sh : share, s : list byte, base : val,
       cs : list (val * (val * Z)), ccs : list val, L : list val, pv : bool, i : Z, pr : Z
- PRE [ tint ] PROP (cs <> []; 0 <= pr <= 10) PARAMS (vint pr) GLOBALS (gv)
+ PRE [ tint ] PROP (cs <> []; 1 <= pr <= 10) PARAMS (vint pr) GLOBALS (gv)
    SEP (cstate gv U sh s base cs ccs L pv true i)
  POST [ tvoid ] PROP () RETURN () SEP (cpost gv U sh s base cs ccs L i).
 
@@ -822,20 +822,42 @@ Definition newClosure_spec :=
    SEP (new_post gv q 2 U L js t stk; field_at sh tFunction (DOT _upvalueCount) (vint n) f;
         lent_hdrs hs).
 
-(* allocateString owns chars; it pushes the string while interning it *)
+(* the VM, or (ni = true) the VM while initVM sets vm.initString up *)
+Definition vmw_ni (ni : bool) (gv : globals) (U : universe) (L : list val)
+    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
+  if ni then vmw0 gv U L js t stk else vmw gv U L js t stk.
+
+Lemma vmw_ni_false : forall gv U L js t stk, vmw gv U L js t stk |-- vmw_ni false gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_false' : forall gv U L js t stk, vmw_ni false gv U L js t stk |-- vmw gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_true : forall gv U L js t stk, vmw0 gv U L js t stk |-- vmw_ni true gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+Lemma vmw_ni_true' : forall gv U L js t stk, vmw_ni true gv U L js t stk |-- vmw0 gv U L js t stk.
+Proof. intros. apply derives_refl. Qed.
+
+(* around a call with ni = false: the caller's vmw to vmw_ni false, and back *)
+Ltac ni_pre := match goal with |- context [vmw ?g ?U ?L ?js ?t ?s] =>
+  sep_apply (vmw_ni_false g U L js t s) end.
+Ltac ni_post := match goal with |- context [vmw_ni false ?g ?U ?L ?js ?t ?s] =>
+  sep_apply (vmw_ni_false' g U L js t s) end.
+
+(* allocateString owns chars; it pushes the string while interning it
+   (ni = true: inside initVM, where no push may overflow) *)
 Definition allocateString_spec :=
  DECLARE _allocateString
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      c : val, bs : list byte, h : int, hs : list (val * reptype tObj)
+      c : val, bs : list byte, h : int, hs : list (val * reptype tObj), ni : bool
  PRE [ tptr tschar, tint, tuint ]
-   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L; incl L (map fst hs))
+   PROP (~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L; incl L (map fst hs);
+         ni = true -> t < 16384)
    PARAMS (c; vint (Zlength bs); Vint h) GLOBALS (gv)
-   SEP (vmw gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
+   SEP (vmw_ni ni gv U L js t stk; malloc_token Ews (tarray tschar (Zlength bs + 1)) c;
         data_at Ews (tarray tschar (Zlength bs + 1)) (map Vbyte (bs ++ [Byte.zero])) c;
         lent_hdrs hs)
  POST [ tptr tString ] EX q : val, EX stk' : list (reptype tValue),
    PROP (isptr q; ~ In q (map fst U)) RETURN (q)
-   SEP (vmw gv ((q, 6) :: U) L js t stk'; lent_hdrs hs).
+   SEP (vmw_ni ni gv ((q, 6) :: U) L js t stk'; lent_hdrs hs).
 
 Definition hashString_spec :=
  DECLARE _hashString
@@ -860,23 +882,9 @@ Definition takeString_spec :=
  POST [ tptr tString ] EX U' : universe, EX q : val, EX stk' : list (reptype tValue),
    PROP (grows U U'; In (q, 6) U') RETURN (q) SEP (vmw gv U' L js t stk').
 
-(* the VM, or (ni = true) the VM while initVM sets vm.initString up *)
-Definition vmw_ni (ni : bool) (gv : globals) (U : universe) (L : list val)
-    (js : list Z) (t : Z) (stk : list (reptype tValue)) : mpred :=
-  if ni then vmw0 gv U L js t stk else vmw gv U L js t stk.
-
-Lemma vmw_ni_false : forall gv U L js t stk, vmw gv U L js t stk |-- vmw_ni false gv U L js t stk.
-Proof. intros. apply derives_refl. Qed.
-Lemma vmw_ni_false' : forall gv U L js t stk, vmw_ni false gv U L js t stk |-- vmw gv U L js t stk.
-Proof. intros. apply derives_refl. Qed.
-Lemma vmw_ni_true : forall gv U L js t stk, vmw0 gv U L js t stk |-- vmw_ni true gv U L js t stk.
-Proof. intros. apply derives_refl. Qed.
-Lemma vmw_ni_true' : forall gv U L js t stk, vmw_ni true gv U L js t stk |-- vmw0 gv U L js t stk.
-Proof. intros. apply derives_refl. Qed.
-
 (* copyString(chars, length): chars a literal of the program (lit: "init",
    "clock", "this", "super") or the caller's (the source); initVM calls it
-   before vm.initString is set (ni = true) *)
+   before vm.initString is set (ni = true), where no push may overflow *)
 Definition copyString_spec :=
  DECLARE _copyString
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
@@ -884,7 +892,7 @@ Definition copyString_spec :=
       ni : bool
  PRE [ tptr tschar, tint ]
    PROP (readable_share shc; ~ In Byte.zero bs; Zlength bs < Int.max_signed; trace_ok js L;
-         lit = true -> is_lit gv c bs; incl L (map fst hs))
+         lit = true -> is_lit gv c bs; incl L (map fst hs); ni = true -> t < 16384)
    PARAMS (c; vint (Zlength bs)) GLOBALS (gv)
    SEP (vmw_ni ni gv U L js t stk;
         if lit then emp else data_at shc (tarray tschar (Zlength bs)) (map Vbyte bs) c;
@@ -1406,7 +1414,8 @@ Proof. intros. unfold push_frame. apply sepcon_derives; [apply derives_refl | ap
 (* the side conditions of a push of a caller's own cell, nothing lent away *)
 Ltac push_side := repeat match goal with |- _ /\ _ => split end;
   try apply push_src_cell; try apply push_frame_same;
-  try (left; reflexivity); try (right; reflexivity); try assumption.
+  try (left; reflexivity); try (right; reflexivity); try assumption;
+  try (let Hni := fresh in intro Hni; discriminate Hni).
 
 (* what the caller lends push (a WITH cannot hold an mpred): an object
    it has lent out of the list (lq = Some (q, k)), else its own cell
@@ -1426,20 +1435,22 @@ Lemma push_res_cell' : forall gv U sh vp v,
   push_res gv U sh vp v None None |-- data_at sh tValue v vp.
 Proof. intros. apply derives_refl. Qed.
 
-(* push: stack overflow is a runtime error and exit(70) *)
+(* push: stack overflow is a runtime error and exit(70); ni = true: the
+   VM inside initVM (vm.initString maybe NULL), where push cannot overflow *)
 Definition push_spec :=
  DECLARE _push
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
       vp : val, sh : share, v : reptype tValue, src : option Z, lq : option (val * Z),
-      L0 : list val
+      L0 : list val, ni : bool
  PRE [ tptr tValue ]
    PROP (readable_share sh; value_in U v; trace_ok js L0;
          push_src gv stk sh vp v src (push_res gv U sh vp v src lq);
-         push_frame gv U L L0 js t stk (push_res gv U sh vp v src lq))
+         push_frame gv U L L0 js t stk (push_res gv U sh vp v src lq);
+         ni = true -> t < 16384)
    PARAMS (vp) GLOBALS (gv)
-   SEP (vmw gv U L js t stk; push_res gv U sh vp v src lq)
+   SEP (vmw_ni ni gv U L js t stk; push_res gv U sh vp v src lq)
  POST [ tvoid ] PROP (t < 16384) RETURN ()
-   SEP (vmw gv U L js (t + 1) (upd_Znth t stk v); push_res gv U sh vp v src lq).
+   SEP (vmw_ni ni gv U L js (t + 1) (upd_Znth t stk v); push_res gv U sh vp v src lq).
 
 Definition pop_spec :=
  DECLARE _pop

@@ -14,7 +14,6 @@ Proof.
   2: { destruct H as [? [? [? [? ?]]]]. repeat split; auto. simpl. repeat (first [left; reflexivity | right]). }
   apply derives_refl.
 Qed.
-Lemma body_errorTrace : semax_body Vprog Gprog f_errorTrace errorTrace_spec. Proof. Admitted.
 Lemma body_peek : semax_body Vprog Gprog f_peek peek_spec.
 Proof.
   start_function.
@@ -30,12 +29,7 @@ Proof.
     f_equal. lia.
 Qed.
 (* body_call: verif_vm4.v *)
-Lemma body_callValue : semax_body Vprog Gprog f_callValue callValue_spec. Proof. Admitted.
-Lemma body_invokeFromClass : semax_body Vprog Gprog f_invokeFromClass invokeFromClass_spec. Proof. Admitted.
-Lemma body_invoke : semax_body Vprog Gprog f_invoke invoke_spec. Proof. Admitted.
-Lemma body_bindMethod : semax_body Vprog Gprog f_bindMethod bindMethod_spec. Proof. Admitted.
 Lemma body_captureUpvalue : semax_body Vprog Gprog f_captureUpvalue captureUpvalue_spec. Proof. Admitted.
-Lemma body_concatenate : semax_body Vprog Gprog f_concatenate concatenate_spec. Proof. Admitted.
 Lemma sub_pp_offset : forall b0 i pos, 0 <= pos <= Int.max_signed ->
   force_val (sem_sub_pp tuchar (Vptr b0 (Ptrofs.add i (Ptrofs.repr pos))) (Vptr b0 i))
   = Vlong (Int64.repr pos).

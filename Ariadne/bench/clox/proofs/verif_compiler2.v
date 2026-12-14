@@ -17,9 +17,6 @@ Proof.
   change (two_p 8) with 256 in H. rep_lia.
 Qed.
 
-Lemma body_compile : semax_body Vprog Gprog f_compile compile_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 
 

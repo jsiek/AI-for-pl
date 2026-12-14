@@ -179,11 +179,13 @@ Proof.
   forward_call (v_method__1, 3, false, Float.of_int (Int.repr 0), q).
   set (vb := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q)))).
   sep_apply (push_res_cell gv ((q, 0) :: U) Ews v_method__1 vb).
+  ni_pre.
   forward_call (gv, (q, 0) :: U, @nil val, js, t - 1, stk, v_method__1, Ews, vb, @None Z,
-                @None (val * Z), @nil val).
-  { repeat match goal with |- _ /\ _ => split end; try apply push_src_cell; try apply push_frame_same;
+                @None (val * Z), @nil val, false).
+  { repeat match goal with |- _ /\ _ => split end; try (let Hn := fresh in intro Hn; discriminate Hn); try apply push_src_cell; try apply push_frame_same;
       try (right; reflexivity); auto with share.
     apply (value_in_obj ((q, 0) :: U) q 0); [left; reflexivity | auto]. }
+  Intros. ni_post.
   sep_apply (push_res_cell' gv ((q, 0) :: U) Ews v_method__1 vb).
   forward.
   replace (t - 1 + 1) with t by lia.
@@ -803,11 +805,12 @@ Proof.
         intro E9. apply Vint_inj in E9. apply (f_equal Int.unsigned) in E9.
         rewrite !Int.unsigned_repr in E9 by rep_lia. lia. }
       sep_apply (push_res_cell gv U Ews v_result vr).
+      ni_pre.
       forward_call (gv, U, @nil val, js, t - a - 1, stk, v_result, Ews, vr, @None Z,
-                    @None (val * Z), @nil val).
-      all: try solve [repeat match goal with |- _ /\ _ => split end; try apply push_src_cell;
+                    @None (val * Z), @nil val, false).
+      all: try solve [repeat match goal with |- _ /\ _ => split end; try (let Hn := fresh in intro Hn; discriminate Hn); try apply push_src_cell;
                       try apply push_frame_same; try (right; reflexivity); auto with share].
-      Intros.
+      Intros. ni_post.
       sep_apply (push_res_cell' gv U Ews v_result vr).
       forward. Exists true. unfold call_post.
       Exists U js (t - a - 1 + 1) (upd_Znth (t - a - 1) stk vr).

@@ -101,7 +101,3 @@ Proof.
     by list_solve.
   unfold nil_entry. simpl fst. simpl snd. cancel.
 Qed.
-
-Lemma body_adjustCapacity : semax_body Vprog Gprog f_adjustCapacity adjustCapacity_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

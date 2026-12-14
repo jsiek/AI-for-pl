@@ -4,7 +4,7 @@ Require Import Clox.clox_full Clox.spec_clox Clox.clox_preds Clox.clox_specs Clo
 Require Import Clox.obj_lemmas Clox.objl_lemmas.
 Require Import Clox.ariadne_tactics.
 Require Import Clox.verif_object.
-Require Import Clox.grpA Clox.grpB.
+Require Import Clox.grpA Clox.grpB Clox.grpB2.
 #[export] Existing Instance NullExtension.Espec.
 Local Ltac simplify_remove_localdef_temp ::= fast_remove_localdef_temp.
 Local Open Scope logic.
@@ -111,13 +111,135 @@ Lemma vm_props_js : forall gv U L js t stk frs ini os,
   vm_props gv U L js t stk frs ini os -> Forall (fun j => 0 <= j <= t) js /\ 0 <= t.
 Proof. unfold vm_props. intros. intuition lia. Qed.
 
+(* ---------- the VM, or (ni = true) the VM inside initVM ---------- *)
+
+Definition vm_props_ni (ni : bool) (gv : globals) (U : universe) (L : list val) (js : list Z)
+    (t : Z) (stk : list (reptype tValue)) (frs : list (reptype tFrame)) (ini : val)
+    (os : list (val * Z)) : Prop :=
+  Zlength frs = 64 /\ Zlength js <= 64 /\
+  (forall a, 0 <= a < Zlength js -> frame_in gv U (Znth a frs) (Znth a js)) /\
+  (forall a b, 0 <= a <= b /\ b < Zlength js -> Znth a js <= Znth b js) /\
+  Forall (fun j => 0 <= j <= t) js /\
+  Zlength stk = 16384 /\ Forall (value_in U) stk /\ 0 <= t <= 16384 /\
+  ini_ok ni U ini /\ U_ok U /\ lent_ok U L /\
+  Forall (fun q => ~ In q (map fst os)) L.
+
+Lemma vm_state_ni_unfold : forall ni gv U L js t stk,
+  vm_state_ni ni gv U L js t stk =
+  EX frs : list (reptype tFrame), EX gl : reptype tTable, EX st : reptype tTable,
+  EX ini : val, EX os : list (val * Z),
+    !! vm_props_ni ni gv U L js t stk frs ini os &&
+    vm_data gv frs js t stk gl st ini (head_ptr os) (head_ptr U) *
+     table_at U gl * table_at U st *
+     open_chain gv U os (head_ptr os) *
+     objlist_l gv U (L ++ map fst os) U.
+Proof. intros. rewrite vm_state_ni_eq. reflexivity. Qed.
+
+Lemma vmw_ni_split : forall ni gv U L js t stk,
+  vmw_ni ni gv U L js t stk = vm_state_ni ni gv U L js t stk * lits gv * stdio gv * mem_mgr gv.
+Proof. intros. destruct ni; reflexivity. Qed.
+
+Lemma vmw_ni_fold : forall ni gv U L js t stk,
+  vm_state_ni ni gv U L js t stk * lits gv * stdio gv * mem_mgr gv |-- vmw_ni ni gv U L js t stk.
+Proof. intros. rewrite vmw_ni_split. apply derives_refl. Qed.
+
+Lemma vm_props_ni_Uok : forall ni gv U L js t stk frs ini os,
+  vm_props_ni ni gv U L js t stk frs ini os -> U_ok U.
+Proof. intros. unfold vm_props_ni in H. tauto. Qed.
+
+Lemma vm_props_ni_js : forall ni gv U L js t stk frs ini os,
+  vm_props_ni ni gv U L js t stk frs ini os -> Forall (fun j => 0 <= j <= t) js /\ 0 <= t.
+Proof. unfold vm_props_ni. intros. intuition lia. Qed.
+
+Lemma vm_props_ni_dec : forall ni gv U L js t stk frs ini os,
+  vm_props_ni ni gv U L js (t + 1) stk frs ini os -> Forall (fun j => 0 <= j <= t) js -> 0 <= t ->
+  vm_props_ni ni gv U L js t stk frs ini os.
+Proof. unfold vm_props_ni. intros. intuition lia. Qed.
+
+Lemma lent_ok_os_ni : forall ni gv U L js t stk frs ini os,
+  vm_props_ni ni gv U L js t stk frs ini os -> NoDup (map fst os) ->
+  Forall (fun e => In (fst e, 7) U) os -> lent_ok U (L ++ map fst os).
+Proof.
+  intros ni gv U L js t stk frs ini os Hp Hnd Hos.
+  destruct Hp as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & [HnL HfL] & H12).
+  split.
+  - apply nodup_app_L; auto.
+  - apply Forall_app. split; auto.
+    rewrite Forall_map. eapply Forall_impl; [|exact Hos].
+    intros [u i] Hu. exists 7. split; [lia | exact Hu].
+Qed.
+
+Lemma vm_state_fold_ni : forall ni gv U L js t stk frs gl st ini os,
+  vm_props_ni ni gv U L js t stk frs ini os ->
+  vm_data gv frs js t stk gl st ini (head_ptr os) (head_ptr U) * table_at U gl * table_at U st *
+  open_chain gv U os (head_ptr os) * objlist_l gv U (L ++ map fst os) U |--
+  vm_state_ni ni gv U L js t stk.
+Proof. intros. rewrite vm_state_ni_unfold. Exists frs gl st ini os. entailer!. Qed.
+
+Lemma vm_alloc_ni : forall ni gv U L js t stk q k frs gl st ini os,
+  0 <= k <= 7 -> isptr q -> ~ In q L ->
+  vm_props_ni ni gv U L js t stk frs ini os ->
+  vm_data gv frs js t stk gl st ini (head_ptr os) q *
+  table_at U gl * table_at U st * open_chain gv U os (head_ptr os) *
+  objlist_l gv U (L ++ map fst os) U *
+  node gv ((q, k) :: U) q k (head_ptr U)
+  |-- !! (~ In q (map fst U)) && vm_state_ni ni gv ((q, k) :: U) L js t stk.
+Proof.
+  intros ni gv U L js t stk q k frs gl st ini os Hk Hq HqL Hp.
+  apply (prop_from _ _ (~ In q (map fst os))).
+  { unfold node. sep_apply (open_chain_fresh gv U os (head_ptr os) q (vint k, head_ptr U)).
+    Intros. apply prop_right. auto. }
+  intros Hqo.
+  apply (prop_from _ _ (forall x k', In (x, k') U -> ~ In x (L ++ map fst os) -> x <> q)).
+  { unfold node. sep_apply (objlist_fresh gv U (L ++ map fst os) U q (vint k, head_ptr U)).
+    Intros. apply prop_right. auto. }
+  intros Hqu.
+  assert (Hfresh : ~ In q (map fst U)).
+  { intros X. apply list_in_map_inv in X. destruct X as [[x k'] [E X]]. simpl in E. subst x.
+    destruct (in_dec Val.eq q (L ++ map fst os)) as [I|I].
+    - apply in_app_or in I. destruct I; contradiction.
+    - exact (Hqu q k' X I eq_refl). }
+  unfold vm_props_ni in Hp.
+  destruct Hp as (H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8 & H9 & [Hnd Hfa] & [HnL HfL] & H12).
+  assert (Hg : grows U ((q, k) :: U)) by apply grows_cons.
+  assert (Hi : incl U ((q, k) :: U)) by (apply grows_incl; auto).
+  assert (Hnd' : NoDup (map fst ((q, k) :: U))) by (simpl; constructor; auto).
+  apply andp_right; [apply prop_right; auto|].
+  rewrite vm_state_ni_unfold. Exists frs gl st ini os.
+  rewrite (objlist_l_cons gv ((q, k) :: U) (L ++ map fst os) q k U).
+  rewrite if_false by (intro I; apply in_app_or in I; destruct I; contradiction).
+  sep_apply (objlist_l_mono gv U ((q, k) :: U) (L ++ map fst os) U Hi).
+  sep_apply (open_chain_mono gv U ((q, k) :: U) os (head_ptr os) Hg Hnd').
+  sep_apply (table_at_mono U ((q, k) :: U) gl Hi).
+  sep_apply (table_at_mono U ((q, k) :: U) st Hi).
+  change (head_ptr ((q, k) :: U)) with q.
+  rewrite ?sepcon_andp_prop'. apply andp_right; [apply prop_right | cancel].
+  unfold vm_props_ni, U_ok, lent_ok.
+  refine (conj H1 (conj H2 (conj _ (conj H4 (conj H5 (conj H6 (conj _ (conj H8 (conj _
+           (conj (conj Hnd' _) (conj (conj HnL _) H12))))))))))).
+  - intros a Ha. eapply frame_in_mono; eauto.
+  - eapply Forall_impl; [|exact H7]. intros. eapply value_in_mono; eauto.
+  - eapply ini_ok_mono; eauto.
+  - constructor; try assumption. simpl. split; auto.
+  - eapply Forall_impl; [|exact HfL]. intros x [k' [Hk' Hx]]. exists k'. split; auto.
+Qed.
+
+Ltac vm_open_ni :=
+  rewrite vmw_ni_split, vm_state_ni_unfold;
+  Intros frs gl st ini os;
+  match goal with H : vm_props_ni _ _ _ _ _ _ _ _ _ _ |- _ =>
+    pose proof (head_ptr_pon _ (vm_props_ni_Uok _ _ _ _ _ _ _ _ _ _ H)) as Hh end;
+  match goal with |- context [vm_data ?g ?f ?j ?t ?s ?a ?b ?c ?d ?e] =>
+    sep_apply (vm_data_ramif g f j t s a b c d e) end.
+
 Lemma body_allocateString : semax_body Vprog Gprog f_allocateString allocateString_spec.
 Proof.
   start_function.
+  match goal with H : ni = true -> _ |- _ => rename H into Hni end.
   rewrite pv_tsh_split. Intros.
-  vm_open.
-  match goal with H : vm_props _ _ _ _ _ _ _ _ _ |- _ =>
-    destruct (vm_props_js _ _ _ _ _ _ _ _ _ H) as [Hjs Ht0] end.
+  vm_open_ni.
+  match goal with H : vm_props_ni _ _ _ _ _ _ _ _ _ _ |- _ =>
+    destruct (vm_props_ni_js _ _ _ _ _ _ _ _ _ _ H) as [Hjs Ht0] end.
   forward_call (gv, 6, head_ptr U).
   { cancel. } Intros r.
   assert_PROP (~ In r (map fst hs)) as Hrh
@@ -128,10 +250,10 @@ Proof.
   sep_apply (vm_data_back gv frs js t stk gl st ini (head_ptr os) r).
   sep_apply (str_body gv ((r, 6) :: U) r bs c h); auto.
   sep_apply (node_fold gv ((r, 6) :: U) r 6 (head_ptr U)).
-  sep_apply (vm_alloc gv U L js t stk r 6 frs gl st ini os); auto.
+  sep_apply (vm_alloc_ni ni gv U L js t stk r 6 frs gl st ini os); auto.
   { lia. }
   Intros.
-  sep_apply (vmw_fold gv ((r, 6) :: U) L js t stk).
+  sep_apply (vmw_ni_fold ni gv ((r, 6) :: U) L js t stk).
   set (U' := (r, 6) :: U).
   forward_call (v_value, 3, false, Float.zero, r).
   set (vo := (vint 3, (Val.of_bool false, (Vfloat Float.zero, r)))).
@@ -139,7 +261,7 @@ Proof.
   { unfold vo, value_in. split; [exists 3; split; auto; lia|].
     simpl. repeat split; auto. intros _. exists 6. left; auto. }
   sep_apply (push_res_cell gv U' Ews v_value vo).
-  forward_call (gv, U', L, js, t, stk, v_value, Ews, vo, @None Z, @None (val * Z), L).
+  forward_call (gv, U', L, js, t, stk, v_value, Ews, vo, @None Z, @None (val * Z), L, ni).
   all: try solve [push_side].
   Intros.
   sep_apply (push_res_cell' gv U' Ews v_value vo).
@@ -147,15 +269,15 @@ Proof.
   forward_call (v_value, 1, false, Float.zero, nullval).
   set (vn := (vint 1, (Val.of_bool false, (Vfloat Float.zero, nullval)))).
   clear dependent frs. clear dependent gl. clear dependent st. clear dependent ini. clear dependent os.
-  unfold vmw. rewrite vm_state_unfold. Intros frs gl st ini os.
-  match goal with H : vm_props _ _ _ _ _ _ _ _ _ |- _ => rename H into Hvp end.
+  rewrite vmw_ni_split, vm_state_ni_unfold. Intros frs gl st ini os.
+  match goal with H : vm_props_ni _ _ _ _ _ _ _ _ _ _ |- _ => rename H into Hvp end.
   sep_apply (vm_strings_focus gv U' frs js (t + 1) (upd_Znth t stk vo) gl st ini (head_ptr os) (head_ptr U')).
   Intros cnt cap es e.
   assert_PROP (NoDup (map fst os)) as Hnd by (sep_apply (open_chain_nodup gv U' os (head_ptr os)); entailer!).
   assert_PROP (Forall (fun e => In (fst e, 7) U') os) as Hos
     by (sep_apply (open_chain_in gv U' os (head_ptr os)); entailer!).
-  pose proof (lent_ok_os _ _ _ _ _ _ _ _ _ Hvp Hnd Hos) as Hlo.
-  pose proof (vm_props_Uok _ _ _ _ _ _ _ _ _ Hvp) as HU.
+  pose proof (lent_ok_os_ni _ _ _ _ _ _ _ _ _ _ Hvp Hnd Hos) as Hlo.
+  pose proof (vm_props_ni_Uok _ _ _ _ _ _ _ _ _ _ Hvp) as HU.
   assert (Hvn : value_in U' vn).
   { unfold vn, value_in. split; [exists 1; split; auto; lia|].
     simpl. repeat split; auto. intro X. inv X. }
@@ -181,12 +303,12 @@ Proof.
                gl (table_val cnt' cap' e') ini (head_ptr os) (head_ptr U') (stack_slot gv t)).
   forward.
   Exists r (upd_Znth t stk vo).
-  unfold vmw. rewrite vm_state_unfold. Exists frs gl (table_val cnt' cap' e') ini os.
+  rewrite vmw_ni_split, vm_state_ni_unfold. Exists frs gl (table_val cnt' cap' e') ini os.
   sep_apply (data_at_data_at_ Ews tValue vn v_value).
   sep_apply (tsh_join tValue v_value).
   unfold vm_data.
   entailer!.
-  apply vm_props_dec; auto.
+  apply vm_props_ni_dec; auto.
   unfold U'. cancel.
 Qed.
 
@@ -233,10 +355,12 @@ Proof.
     { exfalso; discriminate. }
     sep_apply (vm_state_fold0 gv U js t stk frs gl (table_val cnt cap e) ini os Hvp).
     sep_apply (vmw_fold gv U [] js t stk).
-    forward_call (gv, U, @nil val, js, t, stk, c, bs, hv, @nil (val * reptype tObj)).
+    ni_pre.
+    forward_call (gv, U, @nil val, js, t, stk, c, bs, hv, @nil (val * reptype tObj), false).
     { unfold lent_hdrs; simpl; cancel. }
-    { try (intros x []). }
+    all: try (repeat split; first [solve [intros x []] | (intros Hn; discriminate Hn) | idtac]).
     Intros vret. destruct vret as [q stk']. simpl fst in *. simpl snd in *.
+    ni_post.
     forward.
     Exists ((q, 6) :: U) q stk'. unfold lent_hdrs; simpl.
     entailer!. all: first [apply grows_cons | (left; reflexivity) | (split; [apply grows_cons | left; reflexivity])].

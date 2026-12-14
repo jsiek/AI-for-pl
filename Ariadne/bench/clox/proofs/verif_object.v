@@ -26,8 +26,6 @@ Proof.
     entailer!.
     destruct (zeq t 3), (zeq k ty); reflexivity.
 Qed.
-Lemma body_copyString : semax_body Vprog Gprog f_copyString copyString_spec. Proof. Admitted.
-Lemma body_printObject : semax_body Vprog Gprog f_printObject printObject_spec. Proof. Admitted.
 Lemma pv_cstringn_split : forall sh s n p,
   cstringn sh s n p |--
   !! (Zlength s + 1 <= n) &&

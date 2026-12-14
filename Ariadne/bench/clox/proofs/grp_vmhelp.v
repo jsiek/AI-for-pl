@@ -412,7 +412,7 @@ Ltac bad := first [ discriminate | contradiction
 
 Ltac push_fin frs gl st ini os :=
   rewrite vh_add_pi by (auto; rep_lia); rewrite Z.mul_1_r, vh_slot_succ;
-  unfold vmw, vm_state; go_lower;
+  rewrite vm_state_ni_eq; go_lower;
   repeat rewrite exp_sepcon1; Exists frs;
   repeat rewrite exp_sepcon1; Exists gl;
   repeat rewrite exp_sepcon1; Exists st;
@@ -621,10 +621,34 @@ Lemma push_ovf : forall gv U L L0 js t stk R, push_frame gv U L L0 js t stk R ->
   vm_state gv U L js t stk * lits gv * stdio gv * mem_mgr gv * R |-- vmw gv U L0 js t stk * TT.
 Proof. intros. unfold push_frame, vmw in *. eapply derives_trans; [|exact H]. cancel. Qed.
 
+Lemma vh_slot_inj : forall gv a b, field_compatible tVM (DOT _stack) (gv _vm) ->
+  0 <= a <= 16384 -> 0 <= b <= 16384 -> stack_slot gv a = stack_slot gv b -> a = b.
+Proof.
+  intros gv a b FC Ha Hb E. unfold stack_slot in E.
+  rewrite field_address_offset in E by auto.
+  destruct FC as [Hp [_ [Hsz _]]].
+  destruct (gv _vm) as [| | | | | blk o]; try contradiction.
+  simpl in E, Hsz. inv E.
+  pose proof (Ptrofs.unsigned_range o) as Ho.
+  match goal with H : Ptrofs.Z_mod_modulus _ = _ |- _ => rename H into E end.
+  rewrite !Ptrofs.Z_mod_modulus_eq, Ptrofs.add_unsigned in E.
+  rewrite (Ptrofs.unsigned_repr 1544), (Ptrofs.unsigned_repr (24 * a)),
+    (Ptrofs.unsigned_repr (24 * b)) in E by rep_lia.
+  rewrite (Ptrofs.unsigned_repr (Ptrofs.unsigned o + 1544)) in E by rep_lia.
+  rewrite !Z.mod_small in E by rep_lia.
+  lia.
+Qed.
+
+Lemma vh_vmw_ni_split : forall ni gv U L js t stk,
+  vmw_ni ni gv U L js t stk = vm_state_ni ni gv U L js t stk * lits gv * stdio gv * mem_mgr gv.
+Proof. intros. destruct ni; reflexivity. Qed.
+
 Lemma body_push : semax_body Vprog Gprog f_push push_spec.
 Proof.
   start_function.
-  unfold vmw, vm_state. Intros frs gl st ini os. repeat flatten_sepcon_in_SEP.
+  match goal with H : ni = true -> _ |- _ => rename H into Hni end.
+  unfold POSTCONDITION, abbreviate. rewrite !vh_vmw_ni_split.
+  rewrite vm_state_ni_eq. Intros frs gl st ini os. repeat flatten_sepcon_in_SEP.
   assert_PROP (field_compatible tVM (DOT _stack) (gv _vm)) as FCs.
   { entailer!. }
   assert (Hvm : isptr (gv _vm)) by (destruct FCs; auto).
@@ -642,7 +666,13 @@ Proof.
     rewrite offset_offset_val.
     apply denote_tc_test_eq_split;
     repeat apply sepcon_valid_pointer1; apply vh_vm_vp; simpl; rep_lia. }
-  - fold_vm gv U L js t stk frs gl st ini os.
+  - destruct ni.
+    { exfalso. specialize (Hni eq_refl).
+      assert (t = 16384); [|lia].
+      match goal with H : stack_slot gv t = _ |- _ =>
+        rewrite ?Hend in H; apply (vh_slot_inj gv t 16384 FCs); [lia | lia | exact H] end. }
+    change (ini_ok false U ini) with (In (ini, 6) U) in *.
+    fold_vm gv U L js t stk frs gl st ini os.
     match goal with HF : push_frame _ _ _ _ _ _ _ ?R |- _ =>
       sep_apply (push_ovf gv U L L0 js t stk R HF) end.
     repeat flatten_sepcon_in_SEP.
@@ -1152,7 +1182,8 @@ Proof.
       | (left; reflexivity)
       | (unfold bytes_of; rewrite Zlength_map; cbn; rep_lia)
       | (intro X; apply (in_map Byte.unsigned) in X; compute in X; intuition discriminate)
-      | (intros _; exists ___stringlit_36; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity]) ]. }
+      | (intros _; exists ___stringlit_36; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity])
+      | (intros _; rep_lia) ]. }
   Intros vret. destruct vret as [[U1 q] stk1]. simpl fst; simpl snd. Intros.
   sep_apply (vmw_ni_true' gv U1 [] [] 0 stk1).
   unfold vmw0, vm_state0. Intros frs1 gl1 st1 ini1 os1. repeat flatten_sepcon_in_SEP.
@@ -1357,20 +1388,23 @@ Proof.
       | (left; reflexivity)
       | (unfold bytes_of; rewrite Zlength_map; cbn; rep_lia)
       | (intro X; apply (in_map Byte.unsigned) in X; compute in X; intuition discriminate)
-      | (intros _; exists ___stringlit_88; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity]) ]. }
+      | (intros _; exists ___stringlit_88; split; [unfold lit_table; repeat first [apply in_eq | apply in_cons] | reflexivity])
+      | (intros _; rep_lia) ]. }
   Intros vret. destruct vret as [[U1 q1] stk1]. simpl fst; simpl snd. Intros.
   sep_apply (vmw_ni_false' gv U1 [] [] 0 stk1).
   sep_apply (vh_vmw_U gv U1 [] [] 0 stk1). Intros.
   assert (Hq1 : isptr q1) by (eapply vh_U_ptr; eauto).
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q1).
   sep_apply (push_res_cell gv U1 Ews v_value (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
+  ni_pre.
   forward_call (gv, U1, @nil val, @nil Z, 0, stk1, v_value, Ews,
                 (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1))), @None Z,
-                @None (val * Z), @nil val).
-  { repeat split; try apply push_src_cell; try apply push_frame_same;
+                @None (val * Z), @nil val, false).
+  { repeat split; try (let Hn := fresh in intro Hn; discriminate Hn); try apply push_src_cell; try apply push_frame_same;
     auto with share; try (left; reflexivity);
     try (exists 3; split; [reflexivity | lia]); try (intros _; eexists; eassumption);
     simpl; auto. }
+  Intros. ni_post.
   sep_apply (push_res_cell' gv U1 Ews v_value (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
   simpl in H, H0.
   set (v1 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q1)))).
@@ -1380,12 +1414,14 @@ Proof.
   forward_call (v_value, 3, false, Float.of_int (Int.repr 0), q2).
   set (v2 := (vint 3, (Val.of_bool false, (Vfloat (Float.of_int (Int.repr 0)), q2)))).
   sep_apply (push_res_cell gv ((q2, 5) :: U1) Ews v_value v2).
+  ni_pre.
   forward_call (gv, (q2, 5) :: U1, @nil val, @nil Z, 1, upd_Znth 0 stk1 v1, v_value, Ews, v2, @None Z,
-                @None (val * Z), @nil val).
-  { repeat split; try apply push_src_cell; try apply push_frame_same;
+                @None (val * Z), @nil val, false).
+  { repeat split; try (let Hn := fresh in intro Hn; discriminate Hn); try apply push_src_cell; try apply push_frame_same;
     auto with share; try (left; reflexivity);
     try (exists 3; split; [reflexivity | lia]); try (intros _; exists 5; left; reflexivity);
     simpl; auto. }
+  Intros. ni_post.
   sep_apply (push_res_cell' gv ((q2, 5) :: U1) Ews v_value v2).
   replace (1 + 1) with 2 by lia.
   set (U2 := (q2, 5) :: U1).

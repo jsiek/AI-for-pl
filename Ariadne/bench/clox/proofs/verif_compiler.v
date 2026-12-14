@@ -22,10 +22,8 @@ Proof.
     simpl compilers. Exists ty locs lc ups sd ar uc nm. Exists bs ls cap code lines vals vcap varr.
     unfold fun_node, fun_body. entailer!.
 Qed.
-Lemma body_errorAt : semax_body Vprog Gprog f_errorAt errorAt_spec. Proof. Admitted.
 Lemma body_advance : semax_body Vprog Gprog f_advance advance_spec. Proof. Admitted.
 Lemma body_initCompiler : semax_body Vprog Gprog f_initCompiler initCompiler_spec. Proof. Admitted.
-Lemma body_endCompiler : semax_body Vprog Gprog f_endCompiler endCompiler_spec. Proof. Admitted.
 Lemma body_beginScope : semax_body Vprog Gprog f_beginScope beginScope_spec.
 Proof.
   start_function.
@@ -58,9 +56,6 @@ Proof.
   - rewrite HL. cancel.
 Qed.
 Lemma body_resolveLocal : semax_body Vprog Gprog f_resolveLocal resolveLocal_spec. Proof. Admitted.
-Lemma body_addUpvalue : semax_body Vprog Gprog f_addUpvalue addUpvalue_spec. Proof. Admitted.
-Lemma body_resolveUpvalue : semax_body Vprog Gprog f_resolveUpvalue resolveUpvalue_spec. Proof. Admitted.
-Lemma body_addLocal : semax_body Vprog Gprog f_addLocal addLocal_spec. Proof. Admitted.
 Lemma body_declareVariable : semax_body Vprog Gprog f_declareVariable declareVariable_spec. Proof. Admitted.
 Lemma body_markInitialized : semax_body Vprog Gprog f_markInitialized markInitialized_spec. Proof. Admitted.
 Lemma body_parsePrecedence : semax_body Vprog Gprog f_parsePrecedence parsePrecedence_spec. Proof. Admitted.
@@ -72,7 +67,6 @@ Proof.
   rewrite arr_field_address by (auto; lia). reflexivity.
 Qed.
 Lemma body_function : semax_body Vprog Gprog f_function function_spec. Proof. Admitted.
-Lemma body_method : semax_body Vprog Gprog f_method method_spec. Proof. Admitted.
 Lemma body_classDeclaration : semax_body Vprog Gprog f_classDeclaration classDeclaration_spec. Proof. Admitted.
 Lemma body_forStatement : semax_body Vprog Gprog f_forStatement forStatement_spec. Proof. Admitted.
 Lemma body_statement : semax_body Vprog Gprog f_statement statement_spec. Proof. Admitted.

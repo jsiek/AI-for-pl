@@ -65,7 +65,3 @@ Proof. intros. rewrite (field_at_data_at sh tEntry (DOT _value)). reflexivity. Q
 
 
 
-
-Lemma body_tableSet : semax_body Vprog Gprog f_tableSet tableSet_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.

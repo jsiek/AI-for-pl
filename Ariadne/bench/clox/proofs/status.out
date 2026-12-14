@@ -1,9 +1,23 @@
-The four split runs (2026-12-10/11; groups of ../notes/split4.toml, the
-last three re-run as ../notes/split3.toml after the cap raise), merged by
-hand: 130 of 164 bodies proved, 34 Admitted;
-then the spec changes below: 134 of 164 proved; then the initString
-invariant: 135 of 164 proved, 29 Admitted.  Every file compiles; the
-leak lint passes; coqchk lists only the Admitted bodies.
+Merged proof (2026-12-13/14): 148 of 164 bodies proved, 16 Admitted.
+Every file compiles (slowest: grp_compiler.v 851 s); the leak lint
+passes; coqchk lists only the Admitted bodies.
+
+History: the four split runs (../notes/split4.toml, split3.toml) merged
+by hand, 130; the owner-approved spec changes, 134; the initString
+invariant (callValue proved; errorAt, counted as proved there, was still
+an Admitted stub), 134; split5 (compiler, objects) and split6 (VM)
+merged by hand, 148.
+
+split5/split6 (../notes/split5.toml, split6.toml): compiler 5/20 plus
+resolveUpvalue ($44.26), objects 4/4 ($22.24), VM 3/5 ($47.78).
+Merge repairs (by Claude, no paid run): allocateString and push take
+vmw_ni ni like copyString; copyString needs t < 16384 when ni = true
+(initVM has t = 0).  errorAt (grp_compiler2.v) and resolveUpvalue
+(grp_compiler3.v) replace their stubs.  grpB.v and grp_compiler.v are
+split (grpB2.v, grp_compiler2.v) to stay well under the 1800 s limit.
+The compiler group's internal spec changes: initCompiler takes the
+current-token flag cv; endCompiler's post has In (f, 3) U;
+parsePrecedence needs 1 <= pr.
 
 By group (proved / functions): compiler 45/65 ($46.26), objects 21/25
 ($43.80; its proofs are in grpA.v, grpB.v, grpC.v, since one file took
@@ -15,14 +29,32 @@ grp_vmhelp.v: initVM and defineNative call copyString with hs = [].
 grp_run.v: interpret lends the compiled function to newClosure, so it
 now passes that function's header (node3_ucount_hdr, lent_hdrs_one).
 
-Open (29):
-  compiler: identifier, advance, initCompiler, endCompiler, endScope,
-    identifierConstant, resolveLocal, addUpvalue, resolveUpvalue,
-    addLocal, declareVariable, markInitialized, string, parsePrecedence,
-    function, method, classDeclaration, forStatement, statement, compile
-  objects: copyString, printObject, adjustCapacity, tableSet
-  vmhelp: errorTrace, captureUpvalue, concatenate
-  run: run, clox_main
+Open (16):
+  compiler: identifier, advance, initCompiler, endScope,
+    identifierConstant, resolveLocal, declareVariable, markInitialized,
+    string, parsePrecedence, function, classDeclaration, forStatement,
+    statement
+  VM: captureUpvalue, run
+
+What they need (agents' reports):
+- markInitialized: localCount 0 with scope depth > 0 writes locals[-1];
+  initCompiler reserves slot 0, so the compiler chain can carry 1 <= lc.
+- endScope: the spec allows scope depth 0 (scopeDepth-- gives -1), and
+  emitByte's post hides localCount.
+- function, classDeclaration, forStatement, statement: match/consume
+  should say they advanced (i < i') on a non-EOF token.
+- parsePrecedence: advance should say the new previous is the old current.
+- advance: parser_in needs a bound on token length.
+- initCompiler, identifierConstant, string: copyString/newFunction while
+  objects are lent out (L <> []); string needs previous a TOKEN_STRING.
+- declareVariable: error_spec should keep the compiler chain.
+- identifier: identifierType returning something other than 38.
+- resolveLocal: token bytes split out of the source for identifiersEqual.
+- captureUpvalue: newUpvalue_spec's post says nothing about the new
+  upvalue's fields (location, closed, next).
+- run: 11 of 37 opcode cases plus default proved in
+  ../notes/run_partial/run_body.v (on run_lemmas.v; push calls there
+  still need the new `, false` argument).
 
 Owner-approved spec changes (2026-12-11), made by Claude (no paid run;
 newly proved: readUpvalue, invokeFromClass, bindMethod, invoke, the last
@@ -43,5 +75,3 @@ vm_state0 / vmw0 (NULL allowed) only inside initVM.  copyString takes
 ni : bool (vmw_ni: if ni then vmw0 else vmw; ni = false is the old spec)
 because initVM calls it while vm.initString is NULL.  callValue proved
 (grp_vmcall.v).
-clox_main: no longer blocked by its spec; it needs the ~120 globals
-converted to world and back.

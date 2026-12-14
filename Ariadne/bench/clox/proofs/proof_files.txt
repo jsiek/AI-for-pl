@@ -24,9 +24,12 @@ verif_vm4.v
 verif_more.v
 grpA.v
 grpB.v
+grpB2.v
 grpC.v
 grp_objects.v
 grp_compiler.v
+grp_compiler2.v
+grp_compiler3.v
 grp_vmhelp.v
 grp_run.v
 grp_vmcall.v

@@ -66,3 +66,37 @@ Proof.
     subst. eapply derives_trans; [apply andp_right; [exact HP | apply derives_refl] |].
     Intros. contradiction.
 Qed.
+
+(* vm_state and vm_state0 (initVM's, initString maybe NULL) as one
+   predicate, for the proofs of push, allocateString and copyString that
+   serve both *)
+Definition ini_ok (ni : bool) (U : universe) (ini : val) : Prop :=
+  if ni then null_or U 6 ini else In (ini, 6) U.
+
+Definition vm_state_ni (ni : bool) : globals -> universe -> list val -> list Z -> Z ->
+    list (reptype tValue) -> mpred :=
+  if ni then vm_state0 else vm_state.
+
+Lemma vm_state_ni_eq : forall ni gv U L js t stk,
+  vm_state_ni ni gv U L js t stk =
+  EX frs : list (reptype tFrame), EX gl : reptype tTable, EX st : reptype tTable,
+  EX ini : val, EX os : list (val * Z),
+    !! (Zlength frs = 64 /\ Zlength js <= 64 /\
+        (forall a, 0 <= a < Zlength js -> frame_in gv U (Znth a frs) (Znth a js)) /\
+        (forall a b, 0 <= a <= b /\ b < Zlength js -> Znth a js <= Znth b js) /\
+        Forall (fun j => 0 <= j <= t) js /\
+        Zlength stk = 16384 /\ Forall (value_in U) stk /\ 0 <= t <= 16384 /\
+        ini_ok ni U ini /\ U_ok U /\ lent_ok U L /\
+        Forall (fun q => ~ In q (map fst os)) L) &&
+    data_at Ews tVM (frs, (vint (Zlength js), (stk, (stack_slot gv t, (gl, (st, (ini,
+      (head_ptr os, head_ptr U)))))))) (gv _vm) *
+    table_at U gl * table_at U st *
+    open_chain gv U os (head_ptr os) *
+    objlist_l gv U (L ++ map fst os) U.
+Proof. intros. destruct ni; reflexivity. Qed.
+
+Lemma ini_ok_mono : forall ni U U' ini, incl U U' -> ini_ok ni U ini -> ini_ok ni U' ini.
+Proof.
+  intros [|] U U' ini Hi H; simpl in *; auto.
+  destruct H as [H|H]; [left | right; apply Hi]; auto.
+Qed.

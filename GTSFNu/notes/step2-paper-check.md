@@ -27,11 +27,12 @@ replay exactly as GTSFImp does (Section 6).
 
 Two further findings:
 
-* **GTSF's `•` is not enough** (Section 4).  The relation needs `V α`
-  at a name that is not the newest, so Step 2 should take c26's own
-  form `V α` with the side condition that `α` is newer than every name
-  in `V`, which c26's typing rule (2667-2669) and weakening (2677)
-  already give.  This is also c26's notation.
+* **GTSF's `•` is enough** (Section 4, corrected 2026-12-14).  A first
+  version of this note concluded that the relation needs `V α` at a
+  name that is not the newest; it does not.  `V •` is never a value,
+  so monotonicity never transports it, and the cast lemma can use its
+  hypothesis in an intermediate world where the lp's new name is the
+  newest.  Step 2 keeps GTSF's syntax and rules.
 * **If allocation at instantiation is ruled out, the payoff is as
   hoped** (Sections 1 and 5): the bound variable of a `∀` clause is a
   name with a world entry, so the semantic leaves and the codes of the
@@ -237,35 +238,48 @@ what forced replay; that allocation is gone.
 ## 4. Applying at the newest name
 
 GTSF's run-time application `V •` means "`V` applied to the newest
-name" (de Bruijn index 0), and renaming leaves it alone
-(`GTSF/NuTerms.agda` 115: `renameᵗᵐ ρ (M •) = renameᵗᵐ ρ M •`), so a
-`•` term changes meaning when the world grows.  GTSF keeps it sound by
-allowing a `•` only right after the allocation (`RuntimeOK`,
-`⊢•` at a store whose head is the new name).  **[hand]**
+name" (de Bruijn index 0); the notes write it `V α`, with `α` that
+name.  Renaming leaves the `•` alone (`GTSF/NuTerms.agda` 115:
+`renameᵗᵐ ρ (M •) = renameᵗᵐ ρ M •`), so a `•` term changes meaning
+when a newer name is added **[hand]**:
 
-The relation needs more:
+    store [β₁]        (⇑V) •             V applied to β₁
+    store [β₁, β₂]    renamed: (⇑⇑V) •   V applied to β₂
 
-* **The cast lemma** in Section 3 uses `V β₁` in the world `[α₁, α₂] /
-  [β₁]`.  There `β₁` happens to be the lp's newest name, but in the
-  counterexample's world `[…] / [β₁, β₂]` it is not, and in general the
-  lp may allocate elsewhere between its cast and the mp's
-  instantiation.  **[hand]**
-* **Monotonicity:** a related pair containing `V α` must stay related
-  in every future world, where `α` is no longer newest.  **[hand]**
+GTSF keeps this sound by allowing a `•` only right after the
+allocation that creates its name (`RuntimeOK`, and `⊢•` at a store
+whose head is that name); the next step consumes it.
 
-c26's own form handles both: `Γ ⊢ V : ∀X.B` gives `Γ, α:=A ⊢ V α :
-B[α]` (2667-2669), and weakening (2677) keeps it typed as names are
-added after `α`.  So `V α` is typed whenever `α` is newer than every
-name in `V`.  The `∀` clauses only instantiate at names new in `w′`,
-and `Vl′`, `Vr′` live in `w`, so the condition holds there, and
-extension preserves it.  The left-only clause needs nothing more: the
-lp does not instantiate.  **[hand]**
+A first version of this section concluded that the relation needs
+`V α` at a name that is not the newest, for monotonicity and for the
+cast lemma, and recommended c26's `V α` with a side condition instead.
+That conclusion was wrong **[hand]**:
 
-Recommendation: Step 2 uses `V α`, with `α` a store name and the side
-condition "`α` is newer than every name in `V`", in place of `•`.
-Whether GTSF's preservation proof carries over with this change is
-**[not checked]**; the mode discipline is what makes opening at a
-store name safe, and it does not depend on the name being the newest.
+* **Monotonicity** is required of the value relation `𝒱` only, and
+  `V •` is never a value.  By `RuntimeOK` a `•` term exists for one
+  step, so no proof carries one into a later world, and the example
+  above never arises.
+* **The cast lemma** does not need `V β₁` in the current world.  The
+  lp's `ν̅` allocates `β₁` right after the hypothesis world `w`, so the
+  proof can use the hypothesis in the intermediate world "`w` with `α₁`
+  added on the left and `β₁` on the right", where both are newest.
+  Determinism identifies the lp's result with the program's own value,
+  and monotonicity of `𝒱` moves the resulting values to the current
+  world; no `•` is moved.  The intermediate world embeds in the current
+  one: on the left, embeddings may skip names; on the right, the scope
+  only grows at its new end, and `β₁` is the first right allocation
+  after `w`.
+* **The `∀` clauses** can therefore quantify over futures `w′` with
+  exactly one new name on each side, newest, which is what the
+  allocation step produces (Section 1's clauses, read with "new"
+  meaning "newest").
+
+**[not checked]**: whether the intermediate-world argument still works
+in the replay cases of fix B (Section 6), where the lp's re-run
+allocates again.
+
+Recommendation: Step 2 keeps GTSF's `•`; GTSF's preservation proof
+stays usable as planned.
 
 
 ## 5. Fundamental lemma and cast lemma
@@ -349,8 +363,9 @@ programs are related; not recommended.
 * Independently of replay, Step 2 should still remove the semantic
   leaves and the codes of the `∀` clauses (Section 1): that part of
   the payoff stands.
-* Step 2 uses c26's `V α` (with "`α` newer than every name in `V`"),
-  not GTSF's `•` (Section 4).  This is also closer to c26's notation.
+* Step 2 keeps GTSF's `•` (application at the newest name; written
+  `V α` in the notes), and the `∀` clauses instantiate at one new,
+  newest name on each side (Section 4, corrected).
 * GenSafe in Step 1 must forbid `ν̅` at the head of a `να` body.
 * Step 1's choice of normal form matters here: with c26's grammar,
   `ν̅` reaches an instantiation only through a `∀X` cross in a

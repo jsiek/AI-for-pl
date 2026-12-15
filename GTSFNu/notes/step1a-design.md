@@ -51,9 +51,17 @@ in `Coercion.agda`), and `∼` stays as it is.
 Typing of the seals.  As GTSFImp's conversions do now, a seal records
 its representation: `α♯ R : μ ⊢ R ⇝ α` and `α♭ R : μ ⊢ α ⇝ R`.  The
 typing of `M ⟨ c ⟩` gains a store check that every seal in `c` agrees
-with the store (`Σ ∋ α ⦂ R`), the job `⊢↑`/`⊢↓` do now.  The mode of
-`α` must allow seals (GTSF's `seal-or-id`); how this meets GTSFImp's
-`Var∼` modes is the first thing to settle in the Agda.
+with the store (`Σ ∋ α ⦂ R`), the job `⊢↑`/`⊢↓` do now.
+
+Modes (decided 2026-12-15): as in GTSF, a seal needs its own mode.
+GTSFImp's `Var∼` (`X∼X`, `X∼★`, `★∼X`, `★∼X∼★`) gains a fifth mode
+`X♯`, GTSF's `seal-or-id`: at a variable of mode `X♯`, `α♯`, `α♭` and
+`id` are allowed and tags are not; `flipVar∼ X♯ = X♯`.  This is chosen
+now so that Step 2's mixed coercions, such as `ν̅α. α♯→α♭` (GTSF's
+`instᵈ` gives the bound variable `seal-or-id`), already type in 1a's
+datatype.  Open: the mode `μ` of a cast is chosen per cast, so modes
+alone do not stop one cast from sealing at `α` and another from
+tagging at `α` (see the counterexample hunt).
 
 **What holds of `∼` but may fail for `⇝`** (each to be checked; the
 statements stay about `∼`):
@@ -68,7 +76,7 @@ statements stay about `∼`):
 | the cast lemma never meets a seal | fails: seals now reach it (the conversion lemmas become its rows) |
 
 
-## Instantiating `∀X.c` when `c` is a seal coercion (open)
+## Instantiating `∀` over a seal coercion (decided: keep GTSFImp's runs)
 
 Today `∀` over evidence and `∀` over a conversion reduce differently:
 the conversion's rule allocates.
@@ -83,17 +91,31 @@ wraps `∀Y. α♯ → α♭`.  Then `[𝔹]`:
   `β := 𝔹`; one allocation.
 * (ii) GTSFImp's semantics: `β-reveal-∀` allocates `β := 𝔹`, then the
   inner `ΛY` allocates `β′ := β`; two allocations, as now.
+* (iii) GTSF's ν design now, merging Step 2 into 1a: one allocation
+  per type application, made by the binder.
 
-(ii) keeps Step 1a a change of representation (the relation's worlds
-and replay see the same runs), at the price of two rules for one
-constructor, chosen by whether its body holds seals; that is only
-coherent if no `∀X.c` body mixes seals with tags, which compiled
-programs never produce in Step 1a.  (i) changes the runs, which Step 2
-does anyway.
+**Decided (2026-12-15): (ii).**  Step 1a stays a change of
+representation: the relation's worlds and replay see the same runs,
+and a build of Step 1a is a checkpoint before Step 2 changes the runs.
+(iii) was rejected because it would make 1a one large step carrying
+Step 2's open checks; (i) because it changes the runs without Step
+2's payoff.
+
+How (ii) is represented: the rule cannot be chosen by looking inside
+the body, because `∀Y. id` arises both as evidence (`∀ᶜ id`) and as a
+generated reveal (`∀↑ id↑`), and the two must reduce differently
+(otherwise `det` fails).  So `⇝` keeps a second, temporary
+constructor `∀♯X.c` for the generated `∀` (the reveal's), reduced by
+the allocating rule; `∀X.c` keeps `β-∀`.  Step 2 deletes `∀♯` and its
+rule.  This is a departure from c26 for one step only; its rows in the
+cast lemma are the throwaway (`β-reveal-∀` and `β-conceal-∀` appear 32
+times in 12 files).
 
 
 ## Counterexample hunt (before the Agda)
 
+* Does `∀♯X.c` ever meet a cast-lemma row other than those of
+  `β-reveal-∀`/`β-conceal-∀`?
 * Do mixed coercions arise by reduction in Step 1a?  Expected: no;
   `β-⇒`, `β-∀`, `β-inst`, `β-gen` split or substitute, and compiled
   casts are seal-free.

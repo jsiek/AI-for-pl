@@ -30,18 +30,23 @@ data Var∼ : Set where
   X∼★ : Var∼
   ★∼X : Var∼
   ★∼X∼★ : Var∼
+  -- seal-or-id (GTSF): seals `α♯`, `α♭` and `id` are allowed at the
+  -- variable, tags are not; used only by coercions (`Coercion`)
+  X♯ : Var∼
 
 flipVar∼ : Var∼ → Var∼
 flipVar∼ X∼X = X∼X
 flipVar∼ X∼★ = ★∼X
 flipVar∼ ★∼X = X∼★
 flipVar∼ ★∼X∼★ = ★∼X∼★
+flipVar∼ X♯ = X♯
 
 flipVar∼-involutive : ∀ v → flipVar∼ (flipVar∼ v) ≡ v
 flipVar∼-involutive X∼X = refl
 flipVar∼-involutive X∼★ = refl
 flipVar∼-involutive ★∼X = refl
 flipVar∼-involutive ★∼X∼★ = refl
+flipVar∼-involutive X♯ = refl
 
 flipVar∼-to-X∼★ : ∀ {v}
   → flipVar∼ v ≡ X∼★
@@ -50,6 +55,7 @@ flipVar∼-to-X∼★ {X∼X} ()
 flipVar∼-to-X∼★ {X∼★} ()
 flipVar∼-to-X∼★ {★∼X} refl = refl
 flipVar∼-to-X∼★ {★∼X∼★} ()
+flipVar∼-to-X∼★ {X♯} ()
 
 flipVar∼-to-★∼X : ∀ {v}
   → flipVar∼ v ≡ ★∼X
@@ -58,6 +64,7 @@ flipVar∼-to-★∼X {X∼X} ()
 flipVar∼-to-★∼X {X∼★} refl = refl
 flipVar∼-to-★∼X {★∼X} ()
 flipVar∼-to-★∼X {★∼X∼★} ()
+flipVar∼-to-★∼X {X♯} ()
 
 flipVar∼-to-★∼X∼★ : ∀ {v}
   → flipVar∼ v ≡ ★∼X∼★
@@ -66,6 +73,7 @@ flipVar∼-to-★∼X∼★ {X∼X} ()
 flipVar∼-to-★∼X∼★ {X∼★} ()
 flipVar∼-to-★∼X∼★ {★∼X} ()
 flipVar∼-to-★∼X∼★ {★∼X∼★} refl = refl
+flipVar∼-to-★∼X∼★ {X♯} ()
 
 -- the mode of each type variable; a vector rather than a function, so
 -- that equal environments are equal as data (no function extensionality)

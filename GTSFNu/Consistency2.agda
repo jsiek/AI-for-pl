@@ -36,6 +36,7 @@ leftᵐ μ X | C.X∼X = I.X⊑X
 leftᵐ μ X | C.★∼X∼★ = I.X⊑X
 leftᵐ μ X | C.X∼★ = I.X⊑X
 leftᵐ μ X | C.★∼X = I.X⊑★
+leftᵐ μ X | C.X♯ = I.X⊑X
 
 rightᵐ : ∀ {Δ} → C.Env∼ Δ → I.ImpEnv Δ
 rightᵐ μ X with μ C.‼ X
@@ -43,6 +44,7 @@ rightᵐ μ X | C.X∼X = I.X⊑X
 rightᵐ μ X | C.★∼X∼★ = I.X⊑X
 rightᵐ μ X | C.X∼★ = I.X⊑★
 rightᵐ μ X | C.★∼X = I.X⊑X
+rightᵐ μ X | C.X♯ = I.X⊑X
 
 ------------------------------------------------------------------------
 -- Constructing imprecision to the dynamic type

@@ -2,7 +2,7 @@ module proof.TypeInTermSubst where
 
 -- File Charter:
 --   * Type-variable renaming and store transport for GTSFImp terms.
---   * Proves that renaming preserves values, conversion typing, and term
+--   * Proves that renaming preserves values, coercion validity, and term
 --     typing, with both lifted and freshly bound store corollaries.
 --   * Supplies store replacement and lookup uniqueness used by preservation.
 
@@ -19,11 +19,13 @@ open import Types
 open import TyStore
 open import TermCtx hiding (_∋_⦂_)
 open import Consistency
-open import Conversion
+open import Coercion
 open import Primitives
 open import CastTerms
+open import proof.Coercion using (⌈⌉-rename; ⌈⌉-renameᵐ)
 open import proof.Consistency using
-  (gen-safe; renameGroundᵐ; rename∼★ᵐ; renameᵐᶜ-idᵍ!)
+  (renameGenSafe; subst-left-gen-safe; renameGroundᵐ; rename∼★ᵐ;
+   renameᵐᶜ-idᵍ!)
 
 ------------------------------------------------------------------------
 -- Store lookup transport
@@ -158,74 +160,38 @@ StoreTransport-lift-bind : ∀ {Δ} {Σ : TyStore Δ} {C : Ty Δ}
 StoreTransport-lift-bind (S-lift∋ X∈ eq) = S-bind∋ X∈ eq
 
 ------------------------------------------------------------------------
--- Conversion typing under renaming and store transport
+-- Coercion validity under renaming and store transport
 ------------------------------------------------------------------------
 
-mutual
-  reveal-renameᵗ : ∀ {Δ Δ′} {rho : Δ ⇒ʳ Δ′}
-      {Σ : TyStore Δ} {Σ′ : TyStore Δ′} {A B}
-      {c : Conv↑ Δ A B}
-    → StoreRename rho Σ Σ′
-    → Σ ⊢↑ c
-    → Σ′ ⊢↑ rename↑ rho c
-  reveal-renameᵗ hΣ (⊢↑-unseal X∈) = ⊢↑-unseal (hΣ X∈)
-  reveal-renameᵗ hΣ (⊢↑-⇒ c⊢ d⊢) =
-    ⊢↑-⇒ (conceal-renameᵗ hΣ c⊢) (reveal-renameᵗ hΣ d⊢)
-  reveal-renameᵗ {rho = rho} hΣ (⊢↑-∀ c⊢) =
-    ⊢↑-∀ (reveal-renameᵗ (StoreRename-ext hΣ) c⊢)
-  reveal-renameᵗ hΣ ⊢↑-id = ⊢↑-id
+⊢♯-rename : ∀ {Δ Δ′} {rho : Δ ⇒ʳ Δ′}
+    {Σ : TyStore Δ} {Σ′ : TyStore Δ′}
+    {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {A B} {c : μ ⊢ A ⇝ B}
+  → (eq : ∀ X → μ′ ‼ rho X ≡ μ ‼ X)
+  → StoreRename rho Σ Σ′
+  → Σ ⊢♯ c
+  → Σ′ ⊢♯ rename⇝ rho eq c
+⊢♯-rename {rho = rho} {μ′ = μ′} eq hΣ (♯-⌈⌉ e refl) =
+  ♯-⌈⌉ (rename∼ rho eq e) (⌈⌉-rename μ′ rho eq e)
+⊢♯-rename {rho = rho} {μ = μ} {μ′ = μ′} eq hΣ (♯-↦ c⊢ d⊢) =
+  ♯-↦ (⊢♯-rename (flip-rename-env {μ = μ} {μ′ = μ′} rho eq) hΣ c⊢)
+    (⊢♯-rename eq hΣ d⊢)
+⊢♯-rename eq hΣ (♯-seal X∈) = ♯-seal (hΣ X∈)
+⊢♯-rename eq hΣ (♯-unseal X∈) = ♯-unseal (hΣ X∈)
+⊢♯-rename {rho = rho} eq hΣ (♯-∀♯ c⊢) =
+  ♯-∀♯ (⊢♯-rename (extᵐ-rename rho eq) (StoreRename-ext hΣ) c⊢)
 
-  conceal-renameᵗ : ∀ {Δ Δ′} {rho : Δ ⇒ʳ Δ′}
-      {Σ : TyStore Δ} {Σ′ : TyStore Δ′} {A B}
-      {c : Conv↓ Δ A B}
-    → StoreRename rho Σ Σ′
-    → Σ ⊢↓ c
-    → Σ′ ⊢↓ rename↓ rho c
-  conceal-renameᵗ hΣ (⊢↓-seal X∈) = ⊢↓-seal (hΣ X∈)
-  conceal-renameᵗ hΣ (⊢↓-⇒ c⊢ d⊢) =
-    ⊢↓-⇒ (reveal-renameᵗ hΣ c⊢) (conceal-renameᵗ hΣ d⊢)
-  conceal-renameᵗ {rho = rho} hΣ (⊢↓-∀ c⊢) =
-    ⊢↓-∀ (conceal-renameᵗ (StoreRename-ext hΣ) c⊢)
-  conceal-renameᵗ hΣ ⊢↓-id = ⊢↓-id
-
-reveal-rename-id : ∀ {Δ} {Σ : TyStore Δ} {A B}
-    {c : Conv↑ Δ A B}
-  → Σ ⊢↑ c
-  → Σ ⊢↑ rename↑ (λ X → X) c
-reveal-rename-id = reveal-renameᵗ StoreRename-id
-
-conceal-rename-id : ∀ {Δ} {Σ : TyStore Δ} {A B}
-    {c : Conv↓ Δ A B}
-  → Σ ⊢↓ c
-  → Σ ⊢↓ rename↓ (λ X → X) c
-conceal-rename-id = conceal-renameᵗ StoreRename-id
-
-mutual
-  reveal-store-transport : ∀ {Δ} {Σ Σ′ : TyStore Δ} {A B}
-      {c : Conv↑ Δ A B}
-    → StoreTransport Σ Σ′
-    → Σ ⊢↑ c
-    → Σ′ ⊢↑ c
-  reveal-store-transport hΣ (⊢↑-unseal X∈) = ⊢↑-unseal (hΣ X∈)
-  reveal-store-transport hΣ (⊢↑-⇒ c⊢ d⊢) =
-    ⊢↑-⇒ (conceal-store-transport hΣ c⊢)
-      (reveal-store-transport hΣ d⊢)
-  reveal-store-transport hΣ (⊢↑-∀ c⊢) =
-    ⊢↑-∀ (reveal-store-transport (StoreTransport-lift hΣ) c⊢)
-  reveal-store-transport hΣ ⊢↑-id = ⊢↑-id
-
-  conceal-store-transport : ∀ {Δ} {Σ Σ′ : TyStore Δ} {A B}
-      {c : Conv↓ Δ A B}
-    → StoreTransport Σ Σ′
-    → Σ ⊢↓ c
-    → Σ′ ⊢↓ c
-  conceal-store-transport hΣ (⊢↓-seal X∈) = ⊢↓-seal (hΣ X∈)
-  conceal-store-transport hΣ (⊢↓-⇒ c⊢ d⊢) =
-    ⊢↓-⇒ (reveal-store-transport hΣ c⊢)
-      (conceal-store-transport hΣ d⊢)
-  conceal-store-transport hΣ (⊢↓-∀ c⊢) =
-    ⊢↓-∀ (conceal-store-transport (StoreTransport-lift hΣ) c⊢)
-  conceal-store-transport hΣ ⊢↓-id = ⊢↓-id
+⊢♯-transport : ∀ {Δ} {Σ Σ′ : TyStore Δ} {μ : Env∼ Δ} {A B}
+    {c : μ ⊢ A ⇝ B}
+  → StoreTransport Σ Σ′
+  → Σ ⊢♯ c
+  → Σ′ ⊢♯ c
+⊢♯-transport hΣ (♯-⌈⌉ e eq) = ♯-⌈⌉ e eq
+⊢♯-transport hΣ (♯-↦ c⊢ d⊢) =
+  ♯-↦ (⊢♯-transport hΣ c⊢) (⊢♯-transport hΣ d⊢)
+⊢♯-transport hΣ (♯-seal X∈) = ♯-seal (hΣ X∈)
+⊢♯-transport hΣ (♯-unseal X∈) = ♯-unseal (hΣ X∈)
+⊢♯-transport hΣ (♯-∀♯ c⊢) =
+  ♯-∀♯ (⊢♯-transport (StoreTransport-lift hΣ) c⊢)
 
 ------------------------------------------------------------------------
 -- Renaming values and type application
@@ -267,7 +233,9 @@ renameᵗᵐ-preserves-Value rho
       ⦃ Gns = Gns ⦄ 》)
     =
   renameᵗᵐ-preserves-Value rho vV
-    《 subst≡ Inert (sym (renameᵐᶜ-idᵍ! rho Gᵍ))
+    《 subst≡ Inert
+      (sym (trans (⌈⌉-renameᵐ rho (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ (idᵍ Gᵍ) ⦃ Gns ⦄))
+        (cong ⌈_⌉ (renameᵐᶜ-idᵍ! rho Gᵍ))))
       (inj ⦃ Gᵍ = renameGroundᵐ rho Gᵍ ⦄
         ⦃ G∼★ = rename∼★ᵐ rho G∼★ ⦄
         ⦃ Gns = renameNonStar (toRenameᵗ rho) Gns ⦄) 》
@@ -276,23 +244,20 @@ renameᵗᵐ-preserves-Value rho (vV 《 fun 》) =
 renameᵗᵐ-preserves-Value rho (vV 《 all 》) =
   renameᵗᵐ-preserves-Value rho vV 《 all 》
 renameᵗᵐ-preserves-Value rho
-    (vV 《 genᵥ {B = B} ⦃ Bnv ⦄ ⦃ z∈B ⦄ A≠★ safe 》) =
+    (vV 《 genᵥ {μ = μ} {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ A≠★ safe 》) =
   renameᵗᵐ-preserves-Value rho vV
-    《 genᵥ ⦃ Bnv = _ ⦄ ⦃ z∈B = _ ⦄ A′≠★
-      (gen-safe _ A′≠★ (renameNonVar _ Bnv)
-        (rename-occurs _ z∈B)) 》
-  where
-  A′≠★ = λ eq → A≠★ (rename-star-injective _ eq)
-renameᵗᵐ-preserves-Value rho (vV ↑ fun) =
-  renameᵗᵐ-preserves-Value rho vV ↑ fun
-renameᵗᵐ-preserves-Value rho (vV ↑ all) =
-  renameᵗᵐ-preserves-Value rho vV ↑ all
-renameᵗᵐ-preserves-Value rho (vV ↓ seal) =
-  renameᵗᵐ-preserves-Value rho vV ↓ seal
-renameᵗᵐ-preserves-Value rho (vV ↓ fun) =
-  renameᵗᵐ-preserves-Value rho vV ↓ fun
-renameᵗᵐ-preserves-Value rho (vV ↓ all) =
-  renameᵗᵐ-preserves-Value rho vV ↓ all
+    《 genᵥ ⦃ renameNonVar (extᵗ (toRenameᵗ rho)) Bnv ⦄
+        ⦃ rename-∈ᵗ (extᵗ (toRenameᵗ rho)) z∈B ⦄
+        (rename-≢★ (toRenameᵗ rho) A≠★)
+      (subst-left-gen-safe (renameᵗ-shift (toRenameᵗ rho) A)
+        (renameGenSafe (extᵗ (toRenameᵗ rho))
+          (genᵐ-rename (toRenameᵗ rho) (renameEnv∼-preserves rho μ))
+          safe)) 》
+renameᵗᵐ-preserves-Value rho (vV 《 seal {μ = μ} {X = X} ⦃ m ⦄ 》) =
+  renameᵗᵐ-preserves-Value rho vV
+    《 seal ⦃ trans (renameEnv∼-preserves rho μ X) m ⦄ 》
+renameᵗᵐ-preserves-Value rho (vV 《 all♯ 》) =
+  renameᵗᵐ-preserves-Value rho vV 《 all♯ 》
 
 renameCtx-shift : ∀ {Δ Δ′} (rho : Δ ⇒ʳ Δ′) Γ
   → renameCtx (extᵗ rho) (⇑ᶜ Γ) ≡ ⇑ᶜ (renameCtx rho Γ)
@@ -387,12 +352,9 @@ typing-renameᵗ hΣ (⊢⊕ addℕ L⊢ M⊢) =
   ⊢⊕ addℕ (typing-renameᵗ hΣ L⊢) (typing-renameᵗ hΣ M⊢)
 typing-renameᵗ hΣ (⊢⊕ and𝔹 L⊢ M⊢) =
   ⊢⊕ and𝔹 (typing-renameᵗ hΣ L⊢) (typing-renameᵗ hΣ M⊢)
-typing-renameᵗ {rho = rho} hΣ (⊢⟨⟩ M⊢ c) =
-  ⊢⟨⟩ (typing-renameᵗ hΣ M⊢) (renameᵐᶜ rho c)
-typing-renameᵗ hΣ (⊢reveal c⊢ M⊢) =
-  ⊢reveal (reveal-renameᵗ hΣ c⊢) (typing-renameᵗ hΣ M⊢)
-typing-renameᵗ hΣ (⊢conceal c⊢ M⊢) =
-  ⊢conceal (conceal-renameᵗ hΣ c⊢) (typing-renameᵗ hΣ M⊢)
+typing-renameᵗ {rho = rho} hΣ (⊢⟨⟩ {μ = μ} M⊢ c c⊢) =
+  ⊢⟨⟩ (typing-renameᵗ hΣ M⊢) (renameᵐ⇝ rho c)
+    (⊢♯-rename (renameEnv∼-preserves rho μ) hΣ c⊢)
 typing-renameᵗ hΣ ⊢blame = ⊢blame
 
 typing-shiftᵗ-lift : ∀ {Δ} {Σ : TyStore Δ} {Γ M A}
@@ -435,14 +397,8 @@ typing-store-transport hΣ (⊢$ κ) = ⊢$ κ
 typing-store-transport hΣ (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-store-transport hΣ L⊢)
     (typing-store-transport hΣ M⊢)
-typing-store-transport hΣ (⊢⟨⟩ M⊢ c) =
-  ⊢⟨⟩ (typing-store-transport hΣ M⊢) c
-typing-store-transport hΣ (⊢reveal c⊢ M⊢) =
-  ⊢reveal (reveal-store-transport hΣ c⊢)
-    (typing-store-transport hΣ M⊢)
-typing-store-transport hΣ (⊢conceal c⊢ M⊢) =
-  ⊢conceal (conceal-store-transport hΣ c⊢)
-    (typing-store-transport hΣ M⊢)
+typing-store-transport hΣ (⊢⟨⟩ M⊢ c c⊢) =
+  ⊢⟨⟩ (typing-store-transport hΣ M⊢) c (⊢♯-transport hΣ c⊢)
 typing-store-transport hΣ ⊢blame = ⊢blame
 
 typing-lift-to-bind : ∀ {Δ} {Σ : TyStore Δ} {Γ M A} {C : Ty Δ}

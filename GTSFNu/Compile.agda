@@ -13,6 +13,8 @@ open import Types
 open import TyStore using (TyStore; store-lift)
 open import TermCtx using (TermCtx)
 open import Consistency
+open import Coercion using (⌈_⌉; ♯-⌈⌉)
+open import Relation.Binary.PropositionalEquality using (refl)
 
 open import GradualTerms
   using (GTerm)
@@ -63,6 +65,14 @@ open import CastTerms
 -- Compilation
 ------------------------------------------------------------------------
 
+-- a compiled cast: embedded evidence, valid in every store
+cast : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {M : Term Δ}
+    {μ : Env∼ Δ} {A B : Ty Δ}
+  → ⟨ Δ , Σ , Γ ⟩ ⊢ᵀ M ⦂ A
+  → (c : μ ⊢ A ∼ B)
+  → ⟨ Δ , Σ , Γ ⟩ ⊢ᵀ M ⟨ᵀ ⌈ c ⌉ ⟩ ⦂ B
+cast M⊢ c = ⊢ᵀ⟨⟩ M⊢ ⌈ c ⌉ (♯-⌈⌉ c refl)
+
 compile : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {M : GTerm Δ}
     {A : Ty Δ}
   → Δ ∣ Γ ⊢ᴳ M ⦂ A
@@ -81,13 +91,14 @@ compile (⊢ᴳƛ M⊢) | N , N⊢ =
   ƛᵀ N , ⊢ᵀƛ N⊢
 compile (⊢ᴳ· L⊢ M⊢ A∼A′) with compile L⊢ | compile M⊢
 compile (⊢ᴳ· L⊢ M⊢ A∼A′) | L′ , L′⊢ | M′ , M′⊢ =
-  L′ ·ᵀ (M′ ⟨ᵀ symᶜ A∼A′ ⟩) ,
-  ⊢ᵀ· L′⊢ (⊢ᵀ⟨⟩ M′⊢ (symᶜ A∼A′))
+  L′ ·ᵀ (M′ ⟨ᵀ ⌈ symᶜ A∼A′ ⌉ ⟩) ,
+  ⊢ᵀ· L′⊢ (cast M′⊢ (symᶜ A∼A′))
 compile (⊢ᴳ·★ L⊢ M⊢ A′∼★) with compile L⊢ | compile M⊢
 compile (⊢ᴳ·★ L⊢ M⊢ A′∼★) | L′ , L′⊢ | M′ , M′⊢ =
   let c : ★ ∼ (★ ⇒ ★)
       c = (？ (id ★ ↦ id ★)) in
-  L′ ⟨ᵀ c ⟩ ·ᵀ (M′ ⟨ᵀ A′∼★ ⟩) , ⊢ᵀ· (⊢ᵀ⟨⟩ L′⊢ c) (⊢ᵀ⟨⟩ M′⊢ A′∼★)
+  L′ ⟨ᵀ ⌈ c ⌉ ⟩ ·ᵀ (M′ ⟨ᵀ ⌈ A′∼★ ⌉ ⟩) ,
+  ⊢ᵀ· (cast L′⊢ c) (cast M′⊢ A′∼★)
 compile {Σ = Σ} (⊢ᴳΛ vM M⊢)
     with compile {Σ = store-lift Σ} M⊢
        | compile-value {Σ = store-lift Σ} vM M⊢
@@ -102,8 +113,8 @@ compile (⊢ᴳ⊕ op L⊢ A∼arg M⊢ B∼arg)
     with compile L⊢ | compile M⊢
 compile (⊢ᴳ⊕ op L⊢ A∼arg M⊢ B∼arg)
     | L′ , L′⊢ | M′ , M′⊢ =
-  (L′ ⟨ᵀ A∼arg ⟩) ⊕ᵀ[ op ] (M′ ⟨ᵀ B∼arg ⟩) ,
-  ⊢ᵀ⊕ op (⊢ᵀ⟨⟩ L′⊢ A∼arg) (⊢ᵀ⟨⟩ M′⊢ B∼arg)
+  (L′ ⟨ᵀ ⌈ A∼arg ⌉ ⟩) ⊕ᵀ[ op ] (M′ ⟨ᵀ ⌈ B∼arg ⌉ ⟩) ,
+  ⊢ᵀ⊕ op (cast L′⊢ A∼arg) (cast M′⊢ B∼arg)
 
 compile-value {Σ = Σ} (ƛᴳ A ⇒ M) (⊢ᴳƛ M⊢)
     with compile {Σ = Σ} M⊢

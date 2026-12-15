@@ -4,15 +4,19 @@ module proof.Coercion where
 --   * The embedding `⌈_⌉` of consistency evidence into coercions
 --     commutes with renaming and with the substitutions the cast
 --     calculus performs (`Coercion`).
+--   * Inversion of store validity (`Σ ⊢♯ c`): the body of a valid
+--     evidence constructor is embedded evidence.
 
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂)
+  using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary using (yes; no)
 
+open import Data.Product using (∃-syntax; _×_; _,_)
 open import Types
+open import TyStore
 open import Consistency
 open import Coercion
 
@@ -282,3 +286,95 @@ open SubstEnv⇝
   trans (cong (subst-right-⇝ (shift-openᵗ B ★))
           (⌈⌉-subst close-inst-env⇝ c))
     (sym (⌈⌉-subst-right (shift-openᵗ B ★) (subst∼ close-inst-env c)))
+
+------------------------------------------------------------------------
+-- Inverting store validity
+------------------------------------------------------------------------
+
+-- the coercion is embedded evidence
+Embedded : ∀ {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set
+Embedded {μ = μ} {A} {B} c = ∃[ e ] (_≡_ {A = μ ⊢ A ⇝ B} c ⌈ e ⌉)
+
+⊢♯-seal-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
+  → Σ ⊢♯ _♯_ {μ = μ} X R ⦃ m ⦄
+  → Σ ∋ X ⦂ R
+⊢♯-seal-inv (♯-seal X∈) = X∈
+⊢♯-seal-inv (♯-⌈⌉ (id a) ())
+⊢♯-seal-inv (♯-⌈⌉ (？ e) ())
+⊢♯-seal-inv (♯-⌈⌉ (inst_ e B≢★) ())
+
+⊢♯-unseal-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
+  → Σ ⊢♯ _♭_ {μ = μ} X R ⦃ m ⦄
+  → Σ ∋ X ⦂ R
+⊢♯-unseal-inv (♯-unseal X∈) = X∈
+⊢♯-unseal-inv (♯-⌈⌉ (id a) ())
+⊢♯-unseal-inv (♯-⌈⌉ (e !) ())
+⊢♯-unseal-inv (♯-⌈⌉ (gen_ e A≢★) ())
+
+⊢♯-↦-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A A′ B B′}
+    {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
+  → Σ ⊢♯ c ↦ d
+  → Σ ⊢♯ c × Σ ⊢♯ d
+⊢♯-↦-inv (♯-↦ c⊢ d⊢) = c⊢ , d⊢
+⊢♯-↦-inv (♯-⌈⌉ (e ↦ f) refl) = ♯-⌈⌉ e refl , ♯-⌈⌉ f refl
+
+⊢♯-∀♯-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
+    {c : extᵐ μ ⊢ A ⇝ B}
+  → Σ ⊢♯ ∀♯ c
+  → store-lift Σ ⊢♯ c
+⊢♯-∀♯-inv (♯-∀♯ c⊢) = c⊢
+⊢♯-∀♯-inv (♯-⌈⌉ (∀ᶜ e) ())
+⊢♯-∀♯-inv (♯-⌈⌉ (inst_ e B≢★) ())
+⊢♯-∀♯-inv (♯-⌈⌉ (gen_ e A≢★) ())
+⊢♯-∀♯-inv (♯-⌈⌉ bot-elim ())
+⊢♯-∀♯-inv (♯-⌈⌉ bot-intro ())
+
+⊢♯-∀-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
+    {c : extᵐ μ ⊢ A ⇝ B}
+  → Σ ⊢♯ ∀ᶜ c
+  → Embedded c
+⊢♯-∀-inv (♯-⌈⌉ (∀ᶜ e) refl) = e , refl
+⊢♯-∀-inv (♯-⌈⌉ (inst_ e B≢★) ())
+⊢♯-∀-inv (♯-⌈⌉ (gen_ e A≢★) ())
+⊢♯-∀-inv (♯-⌈⌉ bot-elim ())
+⊢♯-∀-inv (♯-⌈⌉ bot-intro ())
+
+⊢♯-!-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A G}
+    {g : Ground G} {G∼★ : μ ⊢ G ∼★} {c : μ ⊢ A ⇝ G} {Ans : NonStar A}
+  → Σ ⊢♯ _! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄
+  → Embedded c
+⊢♯-!-inv (♯-⌈⌉ (e !) refl) = e , refl
+⊢♯-!-inv (♯-⌈⌉ (id a) ())
+⊢♯-!-inv (♯-⌈⌉ (inst_ e B≢★) ())
+
+⊢♯-？-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {G B}
+    {g : Ground G} {★∼G : μ ⊢★∼ G} {c : μ ⊢ G ⇝ B} {Bns : NonStar B}
+  → Σ ⊢♯ ？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄
+  → Embedded c
+⊢♯-？-inv (♯-⌈⌉ (？ e) refl) = e , refl
+⊢♯-？-inv (♯-⌈⌉ (id a) ())
+⊢♯-？-inv (♯-⌈⌉ (gen_ e A≢★) ())
+
+⊢♯-inst-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
+    {Anv : NonVar A} {z∈A : zero ∈ᵗ A}
+    {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B} {B≢★ : B ≢ ★}
+  → Σ ⊢♯ inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★
+  → Embedded c
+⊢♯-inst-inv (♯-⌈⌉ (inst_ e B≢★) refl) = e , refl
+⊢♯-inst-inv (♯-⌈⌉ (e !) ())
+⊢♯-inst-inv (♯-⌈⌉ (∀ᶜ e) ())
+⊢♯-inst-inv (♯-⌈⌉ (gen_ e A≢★) ())
+⊢♯-inst-inv (♯-⌈⌉ bot-elim ())
+⊢♯-inst-inv (♯-⌈⌉ bot-intro ())
+
+⊢♯-gen-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
+    {Bnv : NonVar B} {z∈B : zero ∈ᵗ B}
+    {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B} {A≢★ : A ≢ ★}
+  → Σ ⊢♯ gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★
+  → Embedded c
+⊢♯-gen-inv (♯-⌈⌉ (gen_ e A≢★) refl) = e , refl
+⊢♯-gen-inv (♯-⌈⌉ (？ e) ())
+⊢♯-gen-inv (♯-⌈⌉ (∀ᶜ e) ())
+⊢♯-gen-inv (♯-⌈⌉ (inst_ e B≢★) ())
+⊢♯-gen-inv (♯-⌈⌉ bot-elim ())
+⊢♯-gen-inv (♯-⌈⌉ bot-intro ())

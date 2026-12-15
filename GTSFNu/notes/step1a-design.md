@@ -173,6 +173,22 @@ composite is the unseal `Z ♭ ★`.  So `SubstEnv⇝` extends
 `subst⇝` covers every coercion, and `⌈_⌉` commutes with it
 (`proof/Coercion.agda`).
 
+**The store check must also say where seals may occur.**  If the
+check `Σ ⊢♯ c` only asks that every seal agree with the store,
+progress fails:
+
+    (Λ ($3⟨ℕ!⟩)) ⟨ (∀♯ (id ★)) ! ⟩ : ★
+
+passes the check but is stuck, because no rule reduces `!` over a
+`∀♯`.  And `(Λ ($3⟨ℕ!⟩)) ⟨ gen (∀♯ (？ id(＇1))) ⟩` is not `GenSafe`,
+so neither `β-gen` nor the value form applies.  In GTSFImp, a
+conversion could not appear inside evidence.  So `Σ ⊢♯ c` now admits
+exactly GTSFImp's shapes: embedded evidence `⌈ e ⌉` (`♯-⌈⌉`), `↦` of
+valid coercions, seals and unseals that agree with the store, and
+`∀♯` of a coercion valid under `store-lift Σ`.  Seals, unseals and
+`∀♯` occur only outside embedded evidence.  This is GTSFImp's
+syntactic split restated as a typing condition.
+
 **Local choices.**
 
 * Generation (`〖_,_↑_〗`, `makeConceal`) is polymorphic in the mode

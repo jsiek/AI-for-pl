@@ -14,7 +14,8 @@ module Coercion where
 --     at `★` (`c [ ★/0 ]⇝`).  `proof.Coercion` shows that `⌈_⌉`
 --     commutes with them.
 --   * Store validity (`Σ ⊢♯ c`): every seal in `c` records the
---     representation the store gives its variable.
+--     representation the store gives its variable, and seals occur
+--     only outside embedded evidence.
 --   * Generation of the reveal `〖 X , R ↑ B 〗 : B ⇝ B[X := R]` and the
 --     conceal `makeConceal X R B : B[X := R] ⇝ B` (GTSF's `reveal`,
 --     `conceal`), from `id`, `↦`, `∀♯` and the seals at X.
@@ -842,52 +843,27 @@ close-inst⇝ {B = B} c =
 -- Store validity
 ------------------------------------------------------------------------
 
--- every seal in the coercion records its variable's representation
+-- every seal in the coercion records its variable's representation,
+-- and seals and `∀♯` occur only outside embedded evidence: a valid
+-- coercion is embedded evidence, a seal, an unseal, or built from
+-- valid coercions by `↦` and `∀♯`.  (Without the second condition
+-- progress fails: `V ⟨ (∀♯ (id ★)) ! ⟩`, at `∀★`, is stuck.)
 infix 4 _⊢♯_
 
 data _⊢♯_ {Δ : TyCtx} (Σ : TyStore Δ) :
     ∀ {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set where
 
-  ♯-id : ∀ {μ : Env∼ Δ} {A} {a : Atom A}
-    → Σ ⊢♯ id {μ = μ} a
+  -- embedded evidence: seal-free, so valid in every store
+  ♯-⌈⌉ : ∀ {μ : Env∼ Δ} {A B} {c : μ ⊢ A ⇝ B}
+    → (e : μ ⊢ A ∼ B)
+    → c ≡ ⌈ e ⌉
+    → Σ ⊢♯ c
 
   ♯-↦ : ∀ {μ : Env∼ Δ} {A A′ B B′}
       {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
     → Σ ⊢♯ c
     → Σ ⊢♯ d
     → Σ ⊢♯ c ↦ d
-
-  ♯-∀ : ∀ {μ : Env∼ Δ} {A B} {c : extᵐ μ ⊢ A ⇝ B}
-    → store-lift Σ ⊢♯ c
-    → Σ ⊢♯ ∀ᶜ c
-
-  ♯-! : ∀ {μ : Env∼ Δ} {A G}
-      {g : Ground G} {G∼★ : μ ⊢ G ∼★} {c : μ ⊢ A ⇝ G} {Ans : NonStar A}
-    → Σ ⊢♯ c
-    → Σ ⊢♯ _! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄
-
-  ♯-？ : ∀ {μ : Env∼ Δ} {G B}
-      {g : Ground G} {★∼G : μ ⊢★∼ G} {c : μ ⊢ G ⇝ B} {Bns : NonStar B}
-    → Σ ⊢♯ c
-    → Σ ⊢♯ ？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄
-
-  ♯-inst : ∀ {μ : Env∼ Δ} {A B}
-      {Anv : NonVar A} {z∈A : zero ∈ᵗ A}
-      {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B} {B≢★ : B ≢ ★}
-    → store-lift Σ ⊢♯ c
-    → Σ ⊢♯ inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★
-
-  ♯-gen : ∀ {μ : Env∼ Δ} {A B}
-      {Bnv : NonVar B} {z∈B : zero ∈ᵗ B}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B} {A≢★ : A ≢ ★}
-    → store-lift Σ ⊢♯ c
-    → Σ ⊢♯ gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★
-
-  ♯-bot-elim : ∀ {μ : Env∼ Δ}
-    → Σ ⊢♯ bot-elim {μ = μ}
-
-  ♯-bot-intro : ∀ {μ : Env∼ Δ}
-    → Σ ⊢♯ bot-intro {μ = μ}
 
   ♯-seal : ∀ {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
     → Σ ∋ X ⦂ R
@@ -940,3 +916,8 @@ mutual
     〖 X , R ↑ A 〗 ⦃ flip-X♯ μ X m ⦄ ↦ makeConceal X R B ⦃ m ⦄
   makeConceal X R (`∀ A) ⦃ m ⦄ =
     ∀♯ (makeConceal (suc X) (⇑ᵗ R) A ⦃ m ⦄)
+
+-- the reveal that reduction wraps, at the mode `sealᵐ`
+〖_,_↑_〗♯ : (X : TyVar Δ) (R B : Ty Δ)
+  → sealᵐ ⊢ B ⇝ replaceTy X R B
+〖 X , R ↑ B 〗♯ = 〖 X , R ↑ B 〗 ⦃ sealᵐ-‼ X ⦄

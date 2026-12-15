@@ -1,12 +1,13 @@
 module Eval where
 
 -- File Charter:
---   * Fuel-bounded executable evaluation for intrinsically scoped GTSFImp
+--   * Fuel-bounded executable evaluation for intrinsically scoped GTSFNu
 --     terms.
 --   * Decides values and one-step reduction directly from syntax and returns
 --     reduction witnesses suitable for executable examples and traces.
---   * Intrinsic conversion endpoints determine polymorphic reveal/conceal
---     reduct annotations without consulting typing derivations.
+--   * Intrinsic coercion endpoints determine the generated reveal
+--     annotations of polymorphic reducts without consulting typing
+--     derivations.
 --   * Reads a run back as the list of rules it fired and the list of its
 --     terms, so examples can check traces step by step.
 
@@ -22,51 +23,70 @@ open import Relation.Nullary using (yes; no)
 open import Types
 open import TyStore
 open import Consistency
-open import Conversion
+open import Coercion
 open import Primitives
 open import CastTerms
 open import Reduction
-import proof.Consistency as ConsProof
-import proof.TypeSafety.Progress as Progress
 
 ------------------------------------------------------------------------
 -- Executable value classification
 ------------------------------------------------------------------------
 
+-- the coercion is the embedded identity at a ground type
+data IsIdᵍ {Δ} {μ : Env∼ Δ} {G : Ty Δ} (Gᵍ : Ground G) :
+    μ ⊢ G ⇝ G → Set where
+  is-id : IsIdᵍ Gᵍ ⌈ idᵍ Gᵍ ⌉
+
+idᵍ? : ∀ {Δ} {μ : Env∼ Δ} {G : Ty Δ}
+  → (Gᵍ : Ground G)
+  → (c : μ ⊢ G ⇝ G)
+  → Maybe (IsIdᵍ Gᵍ c)
+idᵍ? (‵ ι) (id (‵ ι)) = just is-id
+idᵍ? ★⇒★ (id ★ ↦ id ★) = just is-id
+idᵍ? (＇ X) (id (＇ X)) = just is-id
+idᵍ? ∀★ (∀ᶜ (id ★)) = just is-id
+idᵍ? Gᵍ c = nothing
+
+gen-safe? : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
+  → (c : μ ⊢ A ⇝ B)
+  → Maybe (GenSafe c)
+gen-safe? (c ↦ d) = just safe-⇒
+gen-safe? (∀ᶜ c) = just safe-∀
+gen-safe? (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) =
+  just (safe-inst ⦃ Anv = Anv ⦄ ⦃ z∈A = z∈A ⦄ B≢★)
+gen-safe? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) with gen-safe? c
+gen-safe? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) | just safe =
+  just (safe-gen ⦃ Bnv = Bnv ⦄ ⦃ z∈B = z∈B ⦄ A≢★ safe)
+gen-safe? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) | nothing = nothing
+gen-safe? c = nothing
+
 inert? : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
-  → (c : μ ⊢ A ∼ B)
+  → (c : μ ⊢ A ⇝ B)
   → Maybe (Inert c)
 inert? (id a) = nothing
 inert? (c ↦ d) = just fun
 inert? (∀ᶜ c) = just all
-inert? (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-    with Progress.to-ground Gᵍ c
-inert? (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ .(idᵍ Gᵍ) ⦃ Ans ⦄)
-    | Progress.same =
+inert? (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄) with A ≟Ty G
+inert? (_! {A = .G} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄) | yes refl
+    with idᵍ? Gᵍ c
+inert? (_! {A = .G} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ .(⌈ idᵍ Gᵍ ⌉) ⦃ Ans ⦄)
+    | yes refl | just is-id =
   just (inj ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ ⦃ Gns = Ans ⦄)
-inert? (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-    | Progress.other A≠G =
+inert? (_! {A = .G} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄) | yes refl
+    | nothing = nothing
+inert? (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄) | no A≠G =
   nothing
 inert? (？ c) = nothing
 inert? (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) = nothing
-inert? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) =
-  just (genᵥ A≢★ (ConsProof.gen-safe c A≢★ Bnv z∈B))
+inert? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) with gen-safe? c
+inert? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) | just safe =
+  just (genᵥ A≢★ safe)
+inert? (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) | nothing = nothing
 inert? bot-elim = nothing
 inert? bot-intro = nothing
-
-revealValue? : ∀ {Δ A B} (c : Conv↑ Δ A B)
-  → Maybe (RevealValue c)
-revealValue? (unseal X R) = nothing
-revealValue? (c ↦↑ d) = just fun
-revealValue? (`∀↑ c) = just all
-revealValue? (id↑ A) = nothing
-
-concealValue? : ∀ {Δ A B} (c : Conv↓ Δ A B)
-  → Maybe (ConcealValue c)
-concealValue? (seal X R) = just seal
-concealValue? (c ↦↓ d) = just fun
-concealValue? (`∀↓ c) = just all
-concealValue? (id↓ A) = nothing
+inert? (_♯_ X R ⦃ m ⦄) = just (seal ⦃ m = m ⦄)
+inert? (_♭_ X R) = nothing
+inert? (∀♯ c) = just all♯
 
 value? : ∀ {Δ} (M : Term Δ) → Maybe (Value M)
 value? (` x) = nothing
@@ -83,16 +103,6 @@ value? (M ⟨ c ⟩) | nothing = nothing
 value? (M ⟨ c ⟩) | just vM with inert? c
 value? (M ⟨ c ⟩) | just vM | just ic = just (vM 《 ic 》)
 value? (M ⟨ c ⟩) | just vM | nothing = nothing
-value? (M ↑ c) with value? M
-value? (M ↑ c) | nothing = nothing
-value? (M ↑ c) | just vM with revealValue? c
-value? (M ↑ c) | just vM | just cv = just (vM ↑ cv)
-value? (M ↑ c) | just vM | nothing = nothing
-value? (M ↓ c) with value? M
-value? (M ↓ c) | nothing = nothing
-value? (M ↓ c) | just vM with concealValue? c
-value? (M ↓ c) | just vM | just cv = just (vM ↓ cv)
-value? (M ↓ c) | just vM | nothing = nothing
 value? blame = nothing
 
 ------------------------------------------------------------------------
@@ -123,13 +133,8 @@ app-redex? (vL 《 fun 》) vM =
   just (pure-result (β-⇒ vL vM))
 app-redex? (vL 《 all 》) vM = nothing
 app-redex? (vL 《 genᵥ A≠★ safe 》) vM = nothing
-app-redex? (vL ↑ fun) vM =
-  just (pure-result (β-reveal-⇒ vL vM))
-app-redex? (vL ↑ all) vM = nothing
-app-redex? (vL ↓ seal) vM = nothing
-app-redex? (vL ↓ fun) vM =
-  just (pure-result (β-conceal-⇒ vL vM))
-app-redex? (vL ↓ all) vM = nothing
+app-redex? (vL 《 seal 》) vM = nothing
+app-redex? (vL 《 all♯ 》) vM = nothing
 
 app-value-final? : ∀ {Δ} {L : Term Δ}
   → Value L
@@ -174,17 +179,11 @@ type-app-redex? Σ .C A
 type-app-redex? Σ B A
     (vV 《 genᵥ {B = C} A≠★ safe 》) | no C≠B =
   nothing
-type-app-redex? Σ B A (vV ↑ fun) = nothing
-type-app-redex? Σ B A (vV ↑ (all {B = D})) with D ≟Ty B
-type-app-redex? Σ .D A (vV ↑ (all {B = D})) | yes refl =
-  just (step-result (bind A) _ (β-reveal-∀ vV))
-type-app-redex? Σ B A (vV ↑ (all {B = D})) | no D≠B = nothing
-type-app-redex? Σ B A (vV ↓ seal) = nothing
-type-app-redex? Σ B A (vV ↓ fun) = nothing
-type-app-redex? Σ B A (vV ↓ (all {B = D})) with D ≟Ty B
-type-app-redex? Σ .D A (vV ↓ (all {B = D})) | yes refl =
-  just (step-result (bind A) _ (β-conceal-∀ vV))
-type-app-redex? Σ B A (vV ↓ (all {B = D})) | no D≠B = nothing
+type-app-redex? Σ B A (vV 《 seal 》) = nothing
+type-app-redex? Σ B A (vV 《 all♯ {B = D} 》) with D ≟Ty B
+type-app-redex? Σ .D A (vV 《 all♯ {B = D} 》) | yes refl =
+  just (step-result (bind A) _ (β-∀♯ vV))
+type-app-redex? Σ B A (vV 《 all♯ {B = D} 》) | no D≠B = nothing
 
 type-app-final? : ∀ {Δ}
   → TyStore Δ
@@ -199,7 +198,7 @@ type-app-final? Σ L B A | nothing = nothing
 
 cast-redex? : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
   → (M : Term Δ)
-  → (c : μ ⊢ A ∼ B)
+  → (c : μ ⊢ A ⇝ B)
   → Maybe (Step (M ⟨ c ⟩))
 cast-redex? blame c = just (pure-result blame-⟨⟩)
 cast-redex? M (id a) with value? M
@@ -208,80 +207,98 @@ cast-redex? M (id a) | nothing = nothing
 cast-redex? M (c ↦ d) = nothing
 cast-redex? M (∀ᶜ c) = nothing
 cast-redex? M
-    (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+    (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
     with value? M
 cast-redex? M
-    (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+    (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
     | nothing = nothing
 cast-redex? M
-    (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-    | just vM with Progress.to-ground Gᵍ c
+    (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+    | just vM with A ≟Ty G
 cast-redex? M
-    (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ .(idᵍ Gᵍ) ⦃ Ans ⦄)
-    | just vM | Progress.same = nothing
+    (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+    | just vM | yes A≡G = nothing
 cast-redex? M
-    (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
-    | just vM | Progress.other A≠G =
+    (_! {A = A} {G = G} ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
+    | just vM | no A≠G =
   just (pure-result
     (ground ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄
       ⦃ Ans = Ans ⦄ ⦃ Gns = ground-nonstar Gᵍ ⦄ vM A≠G))
 cast-redex? M
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    (？_ {G = G} {B = B} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
     with value? M
 cast-redex? M
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    (？_ {G = G} {B = B} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
     | nothing = nothing
 cast-redex? M
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
-    | just vM with Progress.from-ground Gᵍ c
+    (？_ {G = G} {B = B} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    | just vM with G ≟Ty B
 cast-redex? M
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
-    | just vM | Progress.other B≠G =
+    (？_ {G = G} {B = B} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    | just vM | no G≠B =
   just (pure-result
     (expand ⦃ Gᵍ = Gᵍ ⦄ ⦃ ★∼G = ★∼G ⦄
-      ⦃ Bns = Bns ⦄ ⦃ Gns = ground-nonstar Gᵍ ⦄
-      vM (λ G≡B → B≠G (sym G≡B))))
+      ⦃ Bns = Bns ⦄ ⦃ Gns = ground-nonstar Gᵍ ⦄ vM G≠B))
+cast-redex? M
+    (？_ {G = G} {B = .G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    | just vM | yes refl with idᵍ? Gᵍ c
+cast-redex? M
+    (？_ {G = G} {B = .G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
+    | just vM | yes refl | nothing = nothing
 cast-redex? ._
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
+    (？_ {G = G} {B = .G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(⌈ idᵍ Gᵍ ⌉) ⦃ Bns ⦄)
     | just (vW 《 inj {G = H} ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ ⦃ Hns ⦄ 》)
-    | Progress.same with H ≟Ty G
+    | yes refl | just is-id with H ≟Ty G
 cast-redex? ._
-    (？_ {G = .H} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
+    (？_ {G = .H} {B = .H} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(⌈ idᵍ Gᵍ ⌉) ⦃ Bns ⦄)
     | just (vW 《 inj {G = H} ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ ⦃ Hns ⦄ 》)
-    | Progress.same | yes refl
+    | yes refl | just is-id | yes refl
     rewrite nonStar-unique Bns Hns | ground-unique Gᵍ Hᵍ =
   just (pure-result
     (tag-untag ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄
       ⦃ ★∼G = ★∼G ⦄ ⦃ Gns = Hns ⦄ vW))
 cast-redex? ._
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
+    (？_ {G = G} {B = .G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(⌈ idᵍ Gᵍ ⌉) ⦃ Bns ⦄)
     | just (vW 《 inj {G = H} ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ ⦃ Hns ⦄ 》)
-    | Progress.same | no H≠G =
+    | yes refl | just is-id | no H≠G =
   just (pure-result
     (tag-untag-bad ⦃ Gᵍ = Hᵍ ⦄ ⦃ Hᵍ = Gᵍ ⦄
       ⦃ G∼★ = H∼★ ⦄ ⦃ ★∼H = ★∼G ⦄
       ⦃ Gns = Hns ⦄ ⦃ Hns = Bns ⦄ vW H≠G))
 cast-redex? M
-    (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
-    | just vM | Progress.same = nothing
+    (？_ {G = G} {B = .G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(⌈ idᵍ Gᵍ ⌉) ⦃ Bns ⦄)
+    | just vM | yes refl | just is-id = nothing
 cast-redex? M (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
     with value? M
 cast-redex? M (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
     | nothing = nothing
 cast-redex? M (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
     | just vM =
-  just (step-result (bind ★) _ (β-inst vM B≢★))
-cast-redex? M (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    with value? M
-cast-redex? M (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    | nothing = nothing
-cast-redex? M (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    | just vM = nothing
+  just (step-result (bind ★) _ (β-inst vM B≢★ refl))
+cast-redex? M (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) = nothing
 cast-redex? M bot-elim = nothing
 cast-redex? M bot-intro with value? M
 cast-redex? M bot-intro | just vM =
   just (pure-result (blame-bot-intro vM))
 cast-redex? M bot-intro | nothing = nothing
+cast-redex? M (_♯_ X R) = nothing
+cast-redex? M (_♭_ X R ⦃ m′ ⦄) with value? M
+cast-redex? ._ (_♭_ X R ⦃ m′ ⦄)
+    | just (vV 《 seal {X = Y} {R = S} ⦃ m ⦄ 》) with X ≟ Y
+cast-redex? ._ (_♭_ .Y R ⦃ m′ ⦄)
+    | just (vV 《 seal {X = Y} {R = S} ⦃ m ⦄ 》) | yes refl
+    with R ≟Ty S
+cast-redex? ._ (_♭_ .Y .S ⦃ m′ ⦄)
+    | just (vV 《 seal {X = Y} {R = S} ⦃ m ⦄ 》) | yes refl | yes refl =
+  just (pure-result (seal-unseal ⦃ m = m ⦄ ⦃ m′ = m′ ⦄ vV))
+cast-redex? ._ (_♭_ .Y R ⦃ m′ ⦄)
+    | just (vV 《 seal {X = Y} {R = S} ⦃ m ⦄ 》) | yes refl | no R≠S =
+  nothing
+cast-redex? ._ (_♭_ X R ⦃ m′ ⦄)
+    | just (vV 《 seal {X = Y} {R = S} ⦃ m ⦄ 》) | no X≠Y = nothing
+cast-redex? M (_♭_ X R ⦃ m′ ⦄) | just vM = nothing
+cast-redex? M (_♭_ X R ⦃ m′ ⦄) | nothing = nothing
+cast-redex? M (∀♯ c) = nothing
 
 prim-value-final? : ∀ {Δ} {L : Term Δ}
   → (op : Prim)
@@ -303,45 +320,6 @@ prim-final? op blame M = just (pure-result blame-⊕₁)
 prim-final? op L M with value? L
 prim-final? op L M | just vL = prim-value-final? op vL M
 prim-final? op L M | nothing = nothing
-
-reveal-final? : ∀ {Δ}
-  → (M : Term Δ)
-  → ∀ {A B} (c : Conv↑ Δ A B)
-  → Maybe (Step (M ↑ c))
-reveal-final? blame c = just (pure-result blame-reveal)
-reveal-final? M (unseal X R) with value? M
-reveal-final? ._ (unseal X R)
-    | just (vV ↓ seal {X = Y} {R = S}) with X ≟ Y
-reveal-final? ._ (unseal .Y R)
-    | just (vV ↓ seal {X = Y} {R = S}) | yes refl
-    with R ≟Ty S
-reveal-final? ._ (unseal .Y .S)
-    | just (vV ↓ seal {X = Y} {R = S}) | yes refl | yes refl =
-  just (pure-result (conceal-reveal vV))
-reveal-final? ._ (unseal .Y R)
-    | just (vV ↓ seal {X = Y} {R = S}) | yes refl | no R≠S =
-  nothing
-reveal-final? ._ (unseal X R)
-    | just (vV ↓ seal {X = Y} {R = S}) | no X≠Y = nothing
-reveal-final? M (unseal X R) | just vM = nothing
-reveal-final? M (unseal X R) | nothing = nothing
-reveal-final? M (c ↦↑ d) = nothing
-reveal-final? M (`∀↑ c) = nothing
-reveal-final? M (id↑ A) with value? M
-reveal-final? M (id↑ A) | just vM = just (pure-result (id-reveal vM))
-reveal-final? M (id↑ A) | nothing = nothing
-
-conceal-final? : ∀ {Δ}
-  → (M : Term Δ)
-  → ∀ {A B} (c : Conv↓ Δ A B)
-  → Maybe (Step (M ↓ c))
-conceal-final? blame c = just (pure-result blame-conceal)
-conceal-final? M (seal X R) = nothing
-conceal-final? M (c ↦↓ d) = nothing
-conceal-final? M (`∀↓ c) = nothing
-conceal-final? M (id↓ A) with value? M
-conceal-final? M (id↓ A) | just vM = just (pure-result (id-conceal vM))
-conceal-final? M (id↓ A) | nothing = nothing
 
 step? : ∀ {Δ} → TyStore Δ → (M : Term Δ) → Maybe (Step M)
 step? Σ (` x) = nothing
@@ -389,16 +367,6 @@ step? Σ (M ⟨ c ⟩) | just (step-result χ M′ M→M′) =
   just (step-result χ (M′ ⟨ χ ▷ᶜ c ⟩)
     (ξ-⟨⟩ M→M′ refl))
 step? Σ (M ⟨ c ⟩) | nothing = cast-redex? M c
-step? Σ (M ↑ c) with step? Σ M
-step? Σ (M ↑ c) | just (step-result χ M′ M→M′) =
-  just (step-result χ (M′ ↑ rename↑ (λ X → χ ▷ᵛ X) c)
-    (ξ-reveal M→M′ refl))
-step? Σ (M ↑ c) | nothing = reveal-final? M c
-step? Σ (M ↓ c) with step? Σ M
-step? Σ (M ↓ c) | just (step-result χ M′ M→M′) =
-  just (step-result χ (M′ ↓ rename↓ (λ X → χ ▷ᵛ X) c)
-    (ξ-conceal M→M′ refl))
-step? Σ (M ↓ c) | nothing = conceal-final? M c
 
 ------------------------------------------------------------------------
 -- Fuel-bounded traces
@@ -484,10 +452,9 @@ eval = evalFrom store-empty
 -- constructors are named after those of _—→_ and _—→[_]_
 data Rule : Set where
   δ-⊕ β β-id β-⇒ β-∀ ground expand tag-untag tag-untag-bad
-    blame-bot-intro β-reveal-⇒ β-conceal-⇒ id-reveal id-conceal
-    conceal-reveal blame-·₁ blame-·₂ blame-• blame-⟨⟩ blame-reveal
-    blame-conceal blame-⊕₁ blame-⊕₂ : Rule
-  β-Λ β-inst β-gen β-reveal-∀ β-conceal-∀ : Rule
+    blame-bot-intro seal-unseal blame-·₁ blame-·₂ blame-• blame-⟨⟩
+    blame-⊕₁ blame-⊕₂ : Rule
+  β-Λ β-inst β-gen β-∀♯ : Rule
 
 pureRule : ∀ {Δ} {M N : Term Δ} → M —→ N → Rule
 pureRule (δ-⊕ _) = δ-⊕
@@ -500,17 +467,11 @@ pureRule (expand _ _) = expand
 pureRule (tag-untag _) = tag-untag
 pureRule (tag-untag-bad _ _) = tag-untag-bad
 pureRule (blame-bot-intro _) = blame-bot-intro
-pureRule (β-reveal-⇒ _ _) = β-reveal-⇒
-pureRule (β-conceal-⇒ _ _) = β-conceal-⇒
-pureRule (id-reveal _) = id-reveal
-pureRule (id-conceal _) = id-conceal
-pureRule (conceal-reveal _) = conceal-reveal
+pureRule (seal-unseal _) = seal-unseal
 pureRule blame-·₁ = blame-·₁
 pureRule (blame-·₂ _) = blame-·₂
 pureRule blame-• = blame-•
 pureRule blame-⟨⟩ = blame-⟨⟩
-pureRule blame-reveal = blame-reveal
-pureRule blame-conceal = blame-conceal
 pureRule blame-⊕₁ = blame-⊕₁
 pureRule (blame-⊕₂ _) = blame-⊕₂
 
@@ -518,16 +479,13 @@ stepRule : ∀ {Δ Δ′} {M : Term Δ} {χ : StoreChange Δ Δ′} {N : Term Δ
   → M —→[ χ ] N → Rule
 stepRule (pure-step red) = pureRule red
 stepRule (β-Λ _) = β-Λ
-stepRule (β-inst _ _) = β-inst
+stepRule (β-inst _ _ _) = β-inst
 stepRule (β-gen _ _ _) = β-gen
-stepRule (β-reveal-∀ _) = β-reveal-∀
-stepRule (β-conceal-∀ _) = β-conceal-∀
+stepRule (β-∀♯ _) = β-∀♯
 stepRule (ξ-·₁ red _) = stepRule red
 stepRule (ξ-·₂ _ red _) = stepRule red
 stepRule (ξ-• red _ _) = stepRule red
 stepRule (ξ-⟨⟩ red _) = stepRule red
-stepRule (ξ-reveal red _) = stepRule red
-stepRule (ξ-conceal red _) = stepRule red
 stepRule (ξ-⊕₁ red _) = stepRule red
 stepRule (ξ-⊕₂ _ red _) = stepRule red
 

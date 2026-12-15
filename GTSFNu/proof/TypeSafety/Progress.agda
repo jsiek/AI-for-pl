@@ -1,7 +1,7 @@
 module proof.TypeSafety.Progress where
 
 -- File Charter:
---   * Proves progress for closed, well-typed GTSFImp terms.
+--   * Proves progress for closed, well-typed GTSFNu terms.
 --   * Supplies the canonical forms and cast classifications used by the proof.
 --   * Depends on CastTerms typing and the store-changing Reduction relation.
 
@@ -20,10 +20,12 @@ open import Types
 open import TyStore
 open import TermCtx using (TermCtx)
 open import Consistency
-open import Conversion
+open import Coercion
 open import Primitives
 open import CastTerms
 open import Reduction
+open import proof.Coercion
+  using (⊢♯-seal-inv; ⊢♯-unseal-inv; ⊢♯-∀-inv; ⊢♯-∀♯-inv)
 open import proof.Consistency using (gen-safe)
 
 ------------------------------------------------------------------------
@@ -40,38 +42,27 @@ data Progress {Δ : TyCtx} {Σ : TyStore Δ} (M : Term Δ) : Set where
 data FunView {Δ : TyCtx} (V : Term Δ) : Set where
   fv-ƛ : ∀ {N} → V ≡ ƛ N → FunView V
   fv-⇒ : ∀ {μ : Env∼ Δ} {W} {A A′ B B′ : Ty Δ}
-      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
     → Value W
     → V ≡ W ⟨ c ↦ d ⟩
     → FunView V
-  fv-reveal : ∀ {W A A′ B B′}
-      {c : Conv↓ Δ A′ A} {d : Conv↑ Δ B B′}
-    → Value W → V ≡ W ↑ (c ↦↑ d) → FunView V
-  fv-conceal : ∀ {W A A′ B B′}
-      {c : Conv↑ Δ A′ A} {d : Conv↓ Δ B B′}
-    → Value W → V ≡ W ↓ (c ↦↓ d) → FunView V
 
 data AllView {Δ : TyCtx} (C : Ty (suc Δ)) (V : Term Δ) : Set where
   av-Λ : ∀ {W} → Value W → V ≡ Λ W → AllView C V
   av-∀ : ∀ {μ : Env∼ Δ} {W} {A : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ∼ C}
+      {c : extᵐ μ ⊢ A ⇝ C}
     → Value W → V ≡ W ⟨ ∀ᶜ c ⟩ → AllView C V
   av-gen : ∀ {μ : Env∼ Δ} {W} {A : Ty Δ}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ C}
+      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ C}
       ⦃ Cnv : NonVar C ⦄ ⦃ z∈C : 0 ∈ᵗ C ⦄
     → Value W
     → (A≢★ : A ≢ ★)
     → GenSafe c
     → V ≡ W ⟨ (gen c) A≢★ ⟩
     → AllView C V
-  av-reveal : ∀ {W A} {c : Conv↑ (suc Δ) A C}
-    → Value W
-    → V ≡ W ↑ `∀↑ c
-    → AllView C V
-  av-conceal : ∀ {W A} {c : Conv↓ (suc Δ) A C}
-    → Value W
-    → V ≡ W ↓ `∀↓ c
-    → AllView C V
+  av-∀♯ : ∀ {μ : Env∼ Δ} {W} {A : Ty (suc Δ)}
+      {c : extᵐ μ ⊢ A ⇝ C}
+    → Value W → V ≡ W ⟨ ∀♯ c ⟩ → AllView C V
 
 data NatView {Δ : TyCtx} (V : Term Δ) : Set where
   nv-const : ∀ {n} → V ≡ $ (κℕ n) → NatView V
@@ -83,15 +74,15 @@ data StarView {Δ : TyCtx} (V : Term Δ) : Set where
   sv-tag : ∀ {μ : Env∼ Δ} {W G} {Gᵍ : Ground G}
       ⦃ G∼★ : μ ⊢ G ∼★ ⦄ ⦃ Gns : NonStar G ⦄
     → Value W
-    → V ≡ W ⟨ _! ⦃ Gᵍ ⦄ (idᵍ {μ = μ} Gᵍ) ⟩
+    → V ≡ W ⟨ _! ⦃ Gᵍ ⦄ ⌈ idᵍ {μ = μ} Gᵍ ⌉ ⟩
     → StarView V
 
 data SealView {Δ : TyCtx} (Σ : TyStore Δ) (X : TyVar Δ)
     (V : Term Δ) : Set where
-  sv-conceal : ∀ {W R}
+  sv-seal : ∀ {μ : Env∼ Δ} {W R} ⦃ m : μ ‼ X ≡ X♯ ⦄
     → Σ ∋ X ⦂ R
     → Value W
-    → V ≡ W ↓ seal X R
+    → V ≡ W ⟨ _♯_ {μ = μ} X R ⦃ m ⦄ ⟩
     → SealView Σ X V
 
 lookup-unique : ∀ {Δ} {Σ : TyStore Δ} {X A B}
@@ -117,16 +108,11 @@ canonical-⇒ (Λ vV) ()
 canonical-⇒ ($ (κℕ n)) ()
 canonical-⇒ ($ (κ𝔹 b)) ()
 canonical-⇒ (vW 《 inj 》) ()
-canonical-⇒ (vW 《 fun 》) (⊢⟨⟩ W⊢ c) = fv-⇒ vW refl
+canonical-⇒ (vW 《 fun 》) (⊢⟨⟩ W⊢ c c⊢) = fv-⇒ vW refl
 canonical-⇒ (vW 《 all 》) ()
 canonical-⇒ (vW 《 genᵥ A≠★ safe 》) ()
-canonical-⇒ (vW ↑ fun) (⊢reveal (⊢↑-⇒ c⊢ d⊢) W⊢) =
-  fv-reveal vW refl
-canonical-⇒ (vW ↑ all) ()
-canonical-⇒ (vW ↓ seal) ()
-canonical-⇒ (vW ↓ fun) (⊢conceal (⊢↓-⇒ c⊢ d⊢) W⊢) =
-  fv-conceal vW refl
-canonical-⇒ (vW ↓ all) ()
+canonical-⇒ (vW 《 seal 》) ()
+canonical-⇒ (vW 《 all♯ 》) ()
 
 canonical-∀ : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
     {V : Term Δ} {A : Ty (suc Δ)}
@@ -139,18 +125,11 @@ canonical-∀ ($ (κℕ n)) ()
 canonical-∀ ($ (κ𝔹 b)) ()
 canonical-∀ (vW 《 inj 》) ()
 canonical-∀ (vW 《 fun 》) ()
-canonical-∀ (vW 《 all 》) (⊢⟨⟩ W⊢ c) = av-∀ vW refl
-canonical-∀ (vW 《 genᵥ A≠★ safe 》) (⊢⟨⟩ W⊢ c) =
+canonical-∀ (vW 《 all 》) (⊢⟨⟩ W⊢ c c⊢) = av-∀ vW refl
+canonical-∀ (vW 《 genᵥ A≠★ safe 》) (⊢⟨⟩ W⊢ c c⊢) =
   av-gen vW A≠★ safe refl
-canonical-∀ (vW ↑ fun) ()
-canonical-∀ (vW ↑ all)
-    (⊢reveal (⊢↑-∀ {A = A} c⊢) W⊢) =
-  av-reveal vW refl
-canonical-∀ (vW ↓ seal) ()
-canonical-∀ (vW ↓ fun) ()
-canonical-∀ (vW ↓ all)
-    (⊢conceal (⊢↓-∀ {A = A} c⊢) W⊢) =
-  av-conceal vW refl
+canonical-∀ (vW 《 seal 》) ()
+canonical-∀ (vW 《 all♯ 》) (⊢⟨⟩ W⊢ c c⊢) = av-∀♯ vW refl
 
 canonical-ℕ : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
   → Value V
@@ -164,11 +143,8 @@ canonical-ℕ (vW 《 inj 》) ()
 canonical-ℕ (vW 《 fun 》) ()
 canonical-ℕ (vW 《 all 》) ()
 canonical-ℕ (vW 《 genᵥ A≠★ safe 》) ()
-canonical-ℕ (vW ↑ fun) ()
-canonical-ℕ (vW ↑ all) ()
-canonical-ℕ (vW ↓ seal) ()
-canonical-ℕ (vW ↓ fun) ()
-canonical-ℕ (vW ↓ all) ()
+canonical-ℕ (vW 《 seal 》) ()
+canonical-ℕ (vW 《 all♯ 》) ()
 
 canonical-𝔹 : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
   → Value V
@@ -182,11 +158,8 @@ canonical-𝔹 (vW 《 inj 》) ()
 canonical-𝔹 (vW 《 fun 》) ()
 canonical-𝔹 (vW 《 all 》) ()
 canonical-𝔹 (vW 《 genᵥ A≠★ safe 》) ()
-canonical-𝔹 (vW ↑ fun) ()
-canonical-𝔹 (vW ↑ all) ()
-canonical-𝔹 (vW ↓ seal) ()
-canonical-𝔹 (vW ↓ fun) ()
-canonical-𝔹 (vW ↓ all) ()
+canonical-𝔹 (vW 《 seal 》) ()
+canonical-𝔹 (vW 《 all♯ 》) ()
 
 canonical-★ : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {V : Term Δ}
   → Value V
@@ -196,16 +169,13 @@ canonical-★ (ƛ N) ()
 canonical-★ (Λ vV) ()
 canonical-★ ($ (κℕ n)) ()
 canonical-★ ($ (κ𝔹 b)) ()
-canonical-★ (vW 《 inj 》) (⊢⟨⟩ W⊢ c) =
+canonical-★ (vW 《 inj 》) (⊢⟨⟩ W⊢ c c⊢) =
   sv-tag vW refl
 canonical-★ (vW 《 fun 》) ()
 canonical-★ (vW 《 all 》) ()
 canonical-★ (vW 《 genᵥ A≠★ safe 》) ()
-canonical-★ (vW ↑ fun) ()
-canonical-★ (vW ↑ all) ()
-canonical-★ (vW ↓ seal) ()
-canonical-★ (vW ↓ fun) ()
-canonical-★ (vW ↓ all) ()
+canonical-★ (vW 《 seal 》) ()
+canonical-★ (vW 《 all♯ 》) ()
 
 canonical-X : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
     {V : Term Δ} {X : TyVar Δ}
@@ -220,12 +190,9 @@ canonical-X (vW 《 inj 》) ()
 canonical-X (vW 《 fun 》) ()
 canonical-X (vW 《 all 》) ()
 canonical-X (vW 《 genᵥ A≠★ safe 》) ()
-canonical-X (vW ↑ fun) ()
-canonical-X (vW ↑ all) ()
-canonical-X (vW ↓ seal) (⊢conceal (⊢↓-seal X∈) W⊢) =
-  sv-conceal X∈ vW refl
-canonical-X (vW ↓ fun) ()
-canonical-X (vW ↓ all) ()
+canonical-X (vW 《 seal 》) (⊢⟨⟩ W⊢ c c⊢) =
+  sv-seal (⊢♯-seal-inv c⊢) vW refl
+canonical-X (vW 《 all♯ 》) ()
 
 ------------------------------------------------------------------------
 -- Fresh type-variable contradictions
@@ -287,21 +254,14 @@ no-fresh-representation : ∀ {Δ} {Σ : TyStore Δ}
 no-fresh-representation (S-lift∋ {A = A} X∈ eq) =
   fresh-not-shift A eq
 
-reveal-to-fresh : ∀ {Δ} {Σ : TyStore Δ} {A : Ty (suc Δ)}
-    {c : Conv↑ (suc Δ) A (＇ Fin.zero)}
-  → store-lift Σ ⊢↑ c
+-- a valid coercion into the fresh variable of a lifted store
+coercion-to-fresh : ∀ {Δ} {Σ : TyStore Δ} {μ : Env∼ Δ}
+    {A : Ty (suc Δ)} {c : extᵐ μ ⊢ A ⇝ ＇ Fin.zero}
+  → store-lift Σ ⊢♯ c
   → A ≡ ＇ Fin.zero
-reveal-to-fresh (⊢↑-unseal X∈) =
-  ⊥-elim (no-fresh-representation X∈)
-reveal-to-fresh ⊢↑-id = refl
-
-conceal-to-fresh : ∀ {Δ} {Σ : TyStore Δ} {A : Ty (suc Δ)}
-    {c : Conv↓ (suc Δ) A (＇ Fin.zero)}
-  → store-lift Σ ⊢↓ c
-  → A ≡ ＇ Fin.zero
-conceal-to-fresh (⊢↓-seal X∈) =
-  ⊥-elim (no-zero-store-lift X∈)
-conceal-to-fresh ⊢↓-id = refl
+coercion-to-fresh (♯-⌈⌉ e refl) = consistency-to-fresh e
+coercion-to-fresh (♯-seal {m = ()} X∈)
+coercion-to-fresh (♯-unseal X∈) = ⊥-elim (no-fresh-representation X∈)
 
 no-fresh-value : ∀ {Δ} {Σ : TyStore Δ}
     {Γ : TermCtx (suc Δ)} {V : Term (suc Δ)}
@@ -316,12 +276,9 @@ no-fresh-value (vW 《 inj 》) ()
 no-fresh-value (vW 《 fun 》) ()
 no-fresh-value (vW 《 all 》) ()
 no-fresh-value (vW 《 genᵥ A≠★ safe 》) ()
-no-fresh-value (vW ↑ fun) ()
-no-fresh-value (vW ↑ all) ()
-no-fresh-value (vW ↓ seal) (⊢conceal (⊢↓-seal X∈) W⊢) =
-  no-zero-store-lift X∈
-no-fresh-value (vW ↓ fun) ()
-no-fresh-value (vW ↓ all) ()
+no-fresh-value (vW 《 seal 》) (⊢⟨⟩ W⊢ c c⊢) =
+  no-zero-store-lift (⊢♯-seal-inv c⊢)
+no-fresh-value (vW 《 all♯ 》) ()
 
 no-bot-value : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
     {V : Term Δ}
@@ -331,17 +288,15 @@ no-bot-value : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
 no-bot-value (Λ vV) (⊢Λ _ V⊢) = no-fresh-value vV V⊢
 no-bot-value ($ (κℕ n)) ()
 no-bot-value ($ (κ𝔹 b)) ()
-no-bot-value (vW 《 all 》) (⊢⟨⟩ W⊢ (∀ᶜ c))
-    with consistency-to-fresh c
-no-bot-value (vW 《 all 》) (⊢⟨⟩ W⊢ (∀ᶜ c)) | refl =
+no-bot-value (vW 《 all 》) (⊢⟨⟩ W⊢ (∀ᶜ c) c⊢)
+    with ⊢♯-∀-inv c⊢
+no-bot-value (vW 《 all 》) (⊢⟨⟩ W⊢ (∀ᶜ c) c⊢) | e , refl
+    with consistency-to-fresh e
+no-bot-value (vW 《 all 》) (⊢⟨⟩ W⊢ (∀ᶜ c) c⊢) | e , refl | refl =
   no-bot-value vW W⊢
-no-bot-value (vW ↑ all) (⊢reveal (⊢↑-∀ c⊢) W⊢)
-    with reveal-to-fresh c⊢
-no-bot-value (vW ↑ all) (⊢reveal (⊢↑-∀ c⊢) W⊢) | refl =
-  no-bot-value vW W⊢
-no-bot-value (vW ↓ all) (⊢conceal (⊢↓-∀ c⊢) W⊢)
-    with conceal-to-fresh c⊢
-no-bot-value (vW ↓ all) (⊢conceal (⊢↓-∀ c⊢) W⊢) | refl =
+no-bot-value (vW 《 all♯ 》) (⊢⟨⟩ W⊢ (∀♯ c) c⊢)
+    with coercion-to-fresh (⊢♯-∀♯-inv c⊢)
+no-bot-value (vW 《 all♯ 》) (⊢⟨⟩ W⊢ (∀♯ c) c⊢) | refl =
   no-bot-value vW W⊢
 
 ------------------------------------------------------------------------
@@ -479,50 +434,50 @@ occurrence-nonstar (∈-fun-right X∉A X∈B) = nonstar-⇒
 occurrence-nonstar (∈-all X∈A) = nonstar-∀
 
 ------------------------------------------------------------------------
--- Progress for values under casts and conversions
+-- Progress for values under casts
 ------------------------------------------------------------------------
 
-cast-value-progress : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
+evidence-value-progress : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
     {A B : Ty Δ} {μ : Env∼ Δ}
   → ⟨ Δ , Σ , [] ⟩ ⊢ V ⦂ A
   → Value V
   → (c : μ ⊢ A ∼ B)
-  → Progress {Σ = Σ} (V ⟨ c ⟩)
-cast-value-progress V⊢ vV (id a) = step (pure-step (β-id vV))
-cast-value-progress V⊢ vV (c ↦ d) = done (vV 《 fun 》)
-cast-value-progress V⊢ vV (∀ᶜ c) = done (vV 《 all 》)
-cast-value-progress V⊢ vV
+  → Progress {Σ = Σ} (V ⟨ ⌈ c ⌉ ⟩)
+evidence-value-progress V⊢ vV (id a) = step (pure-step (β-id vV))
+evidence-value-progress V⊢ vV (c ↦ d) = done (vV 《 fun 》)
+evidence-value-progress V⊢ vV (∀ᶜ c) = done (vV 《 all 》)
+evidence-value-progress V⊢ vV
     (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
     with to-ground Gᵍ c
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ .(idᵍ Gᵍ) ⦃ Ans ⦄)
     | same =
   done (vV 《 inj ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ ⦃ Gns = Ans ⦄ 》)
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄)
     | other A≠G =
   step (pure-step
     (ground ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄
       ⦃ Ans = Ans ⦄ ⦃ Gns = ground-nonstar Gᵍ ⦄ vV A≠G))
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
     with from-ground Gᵍ c
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄)
     | other B≠G =
   step (pure-step
     (expand ⦃ Gᵍ = Gᵍ ⦄ ⦃ ★∼G = ★∼G ⦄
       ⦃ Bns = Bns ⦄ ⦃ Gns = ground-nonstar Gᵍ ⦄
       vV (λ G≡B → B≠G (sym G≡B))))
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
     | same with canonical-★ vV V⊢
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
     | same | sv-tag {G = H} {Gᵍ = Hᵍ} ⦃ G∼★ = H∼★ ⦄
         ⦃ Gns ⦄ vW refl
     with H ≟Ty G
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = .H} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
     | same | sv-tag {G = H} {Gᵍ = Hᵍ} ⦃ G∼★ = H∼★ ⦄
         ⦃ Gns ⦄ vW refl
@@ -531,7 +486,7 @@ cast-value-progress V⊢ vV
   step (pure-step
     (tag-untag ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄
       ⦃ ★∼G = ★∼G ⦄ ⦃ Gns = Gns ⦄ vW))
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (？_ {G = G} ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ .(idᵍ Gᵍ) ⦃ Bns ⦄)
     | same | sv-tag {G = H} {Gᵍ = Hᵍ} ⦃ G∼★ = H∼★ ⦄
         ⦃ Gns ⦄ vW refl
@@ -540,42 +495,34 @@ cast-value-progress V⊢ vV
     (tag-untag-bad ⦃ Gᵍ = Hᵍ ⦄ ⦃ Hᵍ = Gᵍ ⦄
       ⦃ G∼★ = H∼★ ⦄ ⦃ ★∼H = ★∼G ⦄
       ⦃ Gns = Gns ⦄ ⦃ Hns = Bns ⦄ vW H≠G))
-cast-value-progress V⊢ vV
+evidence-value-progress V⊢ vV
     (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) =
-  step (β-inst vV B≢★)
-cast-value-progress V⊢ vV
+  step (β-inst vV B≢★ refl)
+evidence-value-progress V⊢ vV
     (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) =
   done (vV 《 genᵥ A≢★ (gen-safe c A≢★ Bnv z∈B) 》)
-cast-value-progress V⊢ vV bot-elim =
+evidence-value-progress V⊢ vV bot-elim =
   ⊥-elim (no-bot-value vV V⊢)
-cast-value-progress V⊢ vV bot-intro =
+evidence-value-progress V⊢ vV bot-intro =
   step (pure-step (blame-bot-intro vV))
 
-reveal-value-progress : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
-    {A B : Ty Δ} {c : Conv↑ Δ A B}
-  → Σ ⊢↑ c
+cast-value-progress : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
+    {A B : Ty Δ} {μ : Env∼ Δ} {c : μ ⊢ A ⇝ B}
   → ⟨ Δ , Σ , [] ⟩ ⊢ V ⦂ A
   → Value V
-  → Progress {Σ = Σ} (V ↑ c)
-reveal-value-progress (⊢↑-unseal X∈) V⊢ vV
-    with canonical-X vV V⊢
-reveal-value-progress (⊢↑-unseal X∈) V⊢ vV
-    | sv-conceal X∈′ vW refl
+  → Σ ⊢♯ c
+  → Progress {Σ = Σ} (V ⟨ c ⟩)
+cast-value-progress V⊢ vV (♯-⌈⌉ e refl) =
+  evidence-value-progress V⊢ vV e
+cast-value-progress V⊢ vV (♯-↦ c⊢ d⊢) = done (vV 《 fun 》)
+cast-value-progress V⊢ vV (♯-seal {m = m} X∈) =
+  done (vV 《 seal ⦃ m = m ⦄ 》)
+cast-value-progress V⊢ vV (♯-unseal X∈) with canonical-X vV V⊢
+cast-value-progress V⊢ vV (♯-unseal {m = m′} X∈)
+    | sv-seal ⦃ m = m ⦄ X∈′ vW refl
     rewrite lookup-unique X∈′ X∈ =
-  step (pure-step (conceal-reveal vW))
-reveal-value-progress (⊢↑-⇒ c⊢ d⊢) V⊢ vV = done (vV ↑ fun)
-reveal-value-progress (⊢↑-∀ c⊢) V⊢ vV = done (vV ↑ all)
-reveal-value-progress ⊢↑-id V⊢ vV = step (pure-step (id-reveal vV))
-
-conceal-value-progress : ∀ {Δ} {Σ : TyStore Δ} {V : Term Δ}
-    {A B : Ty Δ} {c : Conv↓ Δ A B}
-  → Σ ⊢↓ c
-  → Value V
-  → Progress {Σ = Σ} (V ↓ c)
-conceal-value-progress (⊢↓-seal X∈) vV = done (vV ↓ seal)
-conceal-value-progress (⊢↓-⇒ c⊢ d⊢) vV = done (vV ↓ fun)
-conceal-value-progress (⊢↓-∀ c⊢) vV = done (vV ↓ all)
-conceal-value-progress ⊢↓-id vV = step (pure-step (id-conceal vV))
+  step (pure-step (seal-unseal ⦃ m = m ⦄ ⦃ m′ = m′ ⦄ vW))
+cast-value-progress V⊢ vV (♯-∀♯ c⊢) = done (vV 《 all♯ 》)
 
 ------------------------------------------------------------------------
 -- Progress
@@ -603,12 +550,6 @@ progress (⊢· L⊢ M⊢) | done vL | done vM | fv-ƛ refl =
 progress (⊢· L⊢ M⊢) | done vL | done vM
     | fv-⇒ vW refl =
   step (pure-step (β-⇒ vW vM))
-progress (⊢· L⊢ M⊢) | done vL | done vM
-    | fv-reveal vW refl =
-  step (pure-step (β-reveal-⇒ vW vM))
-progress (⊢· L⊢ M⊢) | done vL | done vM
-    | fv-conceal vW refl =
-  step (pure-step (β-conceal-⇒ vW vM))
 progress (⊢Λ vM M⊢) = done (Λ vM)
 progress (⊢• {C = C} L⊢) with progress L⊢
 progress (⊢• {C = C} L⊢) | step L→L′ =
@@ -624,12 +565,8 @@ progress (⊢• {C = C} L⊢) | done vL | av-∀ vW refl =
 progress (⊢• {C = C} L⊢) | done vL
     | av-gen vW A≠★ safe refl =
   step (β-gen vW A≠★ safe)
-progress (⊢• {C = C} L⊢) | done vL
-    | av-reveal vW refl =
-  step (β-reveal-∀ vW)
-progress (⊢• {C = C} L⊢) | done vL
-    | av-conceal vW refl =
-  step (β-conceal-∀ vW)
+progress (⊢• {C = C} L⊢) | done vL | av-∀♯ vW refl =
+  step (β-∀♯ vW)
 progress (⊢$ κ) = done ($ κ)
 progress (⊢⊕ addℕ L⊢ M⊢) with progress L⊢
 progress (⊢⊕ addℕ L⊢ M⊢) | step L→L′ =
@@ -661,26 +598,12 @@ progress (⊢⊕ and𝔹 L⊢ M⊢) | done vL | done vM
 progress (⊢⊕ and𝔹 L⊢ M⊢) | done vL | done vM
     | bv-const refl | bv-const refl =
   step (pure-step (δ-⊕ δ-and))
-progress (⊢⟨⟩ M⊢ c) with progress M⊢
-progress (⊢⟨⟩ M⊢ c) | step M→M′ =
+progress (⊢⟨⟩ M⊢ c c⊢) with progress M⊢
+progress (⊢⟨⟩ M⊢ c c⊢) | step M→M′ =
   step (ξ-⟨⟩ M→M′ refl)
-progress (⊢⟨⟩ M⊢ c) | crash refl =
+progress (⊢⟨⟩ M⊢ c c⊢) | crash refl =
   step (pure-step blame-⟨⟩)
-progress (⊢⟨⟩ M⊢ c) | done vM = cast-value-progress M⊢ vM c
-progress (⊢reveal c⊢ M⊢) with progress M⊢
-progress (⊢reveal c⊢ M⊢) | step M→M′ =
-  step (ξ-reveal M→M′ refl)
-progress (⊢reveal c⊢ M⊢) | crash refl =
-  step (pure-step blame-reveal)
-progress (⊢reveal c⊢ M⊢) | done vM =
-  reveal-value-progress c⊢ M⊢ vM
-progress (⊢conceal c⊢ M⊢) with progress M⊢
-progress (⊢conceal c⊢ M⊢) | step M→M′ =
-  step (ξ-conceal M→M′ refl)
-progress (⊢conceal c⊢ M⊢) | crash refl =
-  step (pure-step blame-conceal)
-progress (⊢conceal c⊢ M⊢) | done vM =
-  conceal-value-progress c⊢ vM
+progress (⊢⟨⟩ M⊢ c c⊢) | done vM = cast-value-progress M⊢ vM c⊢
 progress ⊢blame = crash refl
 
 -- progress as a disjunction (the statement of `TypeSafety.progress`)

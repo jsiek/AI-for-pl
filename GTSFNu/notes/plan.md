@@ -89,7 +89,7 @@ aliases:
 | `να:=A. L α ⟨c[α]⟩` | — | `ν A L c` | `να:=A. L α ⟨c[α]⟩` |
 | `V α` | `V ⦂∀ B [A]` | `V •` | `V α` (run time only) |
 | `α♯`, `α♭` | `seal α A`, `unseal α A` | `seal A α`, `unseal α A` | `α♯`, `α♭` |
-| `G!`, `G?ℓ` | `c !`, `？ c` (fused) | `G !`, `G ？` | `G!`, `G?ℓ` |
+| `G!`, `G?ℓ` | `c !`, `？ c` (fused) | `G !`, `G ？` | fused, written `c;G!`, `G?;c`; `G!`, `G?ℓ` only if Step 1b is done |
 | `id_A`, `c;d`, `c→d`, `∀X.c` | `id`, —, `c ↦ d`, `∀ᶜ c` | `id A`, `c ︔ d`, `c ↦ d`, `` `∀ c `` | `id_A`, `c;d`, `c→d`, `∀X.c` |
 | `—→_{α:=A}` | `—→[ bind A ]` | `—→[ bind A ]` | `—→_{α:=A}` in the notes |
 
@@ -152,47 +152,47 @@ No language change.  Exit: `make check` passes; baseline time and
 sizes recorded.
 
 
-## Step 1: one coercion language
+## Step 1a: seals as coercions
+
+Step 1 was split in two (2026-12-15): 1a, seals, is the part this
+experiment needs; 1b, c26's tags, projections and `;`, may not be
+needed and is decided later (see Step 1b).
 
 **Change.**
-* Coercions, in c26's notation (see Notation): `id_A` at every type,
-  `c;d`, `c→d`, `∀X.c`, `να.c`, `ν̅α.c`, `G!`, `G?ℓ`, `α♯`, `α♭`.
+* Coercions: GTSFImp's (`id`, `↦`, `∀ᶜ`, the fused `c !` and `？ c`,
+  `inst`, `gen`) plus the seals `α♯` and `α♭`.  Notation as in c26 for
+  the forms that exist (`id_A`, `c→d`, `∀X.c`, `να.c`, `ν̅α.c`, `α♯`,
+  `α♭`); the fused tags keep GTSFImp's constructors and are written
+  `c;G!` and `G?;c` in the notes, which is what they are in c26.
 * Removed: GTSFImp's separate conversions (`↑`, `↓`, `Conv↑`,
-  `Conv↓`), the fused `c !` and `？ c`, the steps `ground` and
-  `expand`, and the reveal/conceal steps (`β-reveal-*`,
-  `β-conceal-*`, `id-reveal`, `id-conceal`), whose work `c → d` and
-  `∀X.c` now do.
-* Reduction: c26's rules for `id`, `;`, `→`, `G! G?`, `α♯ α♭`, with
-  blame labels.
+  `Conv↓`) and the reveal/conceal steps (`β-reveal-*`, `β-conceal-*`,
+  `id-reveal`, `id-conceal`), whose work `c→d` and `∀X.c` now do.
+* Reduction: c26's rules for `α♯ α♭`; the rest as in GTSFImp.
 * Allocation stays as in GTSFImp: `β-Λ` allocates and wraps the
   generated coercion `B[α♯]` (GTSF's `reveal`, `GTSF/Coercions.agda`
   79-100), as GTSF's earlier store-allocating rule did
-  (`GTSF/notes.md` 288-292).  `να.c` and `ν̅α.c` take GTSFImp's
+  (`GTSF/notes.md` 288-292).  `B[α♯]` is built from `id`, `→`, `∀`,
+  `α♯`, `α♭` only, with no `;`.  `να.c` and `ν̅α.c` keep GTSFImp's
   `gen` and `inst` semantics for now (`ν̅α.c` still closes its body at
   `★`); Step 2 gives them c26's.
-* Coercion typing: GTSFImp's consistency modes carry over; GTSF's
-  mode-typed judgment is the reference.
-* GenSafe is restated for the new coercions: the body of a suspended
-  `να.c` is built from `id`, `→`, `∀X`, `ν̅`, `ν`, tags, seals and `;`
-  of those, never a projection `G?`, and `c` does not start with `ν̅`.
-  Projections move outside, as in c26's narrowing grammar `G?;i`
-  (3194-3196).
+* Coercion typing: GTSFImp's consistency modes carry over, with a rule
+  for each seal; GTSF's mode-typed judgment is the reference.
+* GenSafe is restated for the seals: the body of a suspended `να.c`
+  holds no projection `？ c`, and does not start with `ν̅`; seals are
+  allowed.
 
 **Example.**  `(ΛX. λx.x) ⦂∀ (X⇒X) [ℕ]` steps, allocating `α:=ℕ`, to
 `(λx.x) ⟨α♯→α♭⟩` instead of `(λx.x) ↑ (seal α ℕ ↦↑ unseal α ℕ)`.
 
-**Decision inside the step.**  GTSFImp's proofs rely on casts in eager
-normal form (`EagerCast`).  Recommended: keep a normal form, taken
-from GTSF's normal coercions (`narrowing-determinedᵐ`) or c26's
-grammar `G?;i`, `i̅;G!` (3194-3200).
-
 **Relation and proofs.**  The conversion lemmas (`ConvLemma`,
 `ConvMain`, `ConvRight`, `ConvClose`, `ConvLambda`) become the `α♯`
-and `α♭` rows of the cast lemma; the cast lemma gains `;` rows and
-loses the `ground`/`expand` rows.  The codes' right wrappers
-(`rseal`, `rtag`) describe `⟨α♯⟩` and `⟨α!⟩` as before.
+and `α♭` rows of the cast lemma.  The codes' right wrapper `rseal`
+describes `⟨α♯⟩` as before.
 
 **Risks.**
+* Seals are not consistency evidence, so
+  `consistency-iff-common-lower` (stated for cross-free evidence) may
+  need restating for seal-free coercions.
 * `B[α♯]` walks the whole type and leaves proxies such as `id_ℕ→α♭`;
   whether an oracle-like closure is still needed is open (comparison,
   Section 5).
@@ -200,8 +200,39 @@ loses the `ground`/`expand` rows.  The codes' right wrappers
   breaks its invariant (i).  The modes must rule this out, or the
   relation must not depend on it.
 
-Blast radius: conversions 3,395 lines in 73 files; fused tags and
-projections 1,531 lines in 58 files.
+Blast radius: conversions 3,395 lines in 73 files.
+
+
+## Step 1b: c26's tags, projections and `;` (to be decided)
+
+**Undecided whether to do it.**  Decide after Step 1a merges, or
+after Step 2 if Step 1a shows no need.
+
+**What it would change.**  Split the fused `c !` and `？ c` into
+`c;G!` and `G?;c` with a general `c;d`; c26's rules for `id`, `;`,
+`→`, `G! G?`, with blame labels; remove the steps `ground` and
+`expand`; choose a normal form for casts.
+
+**Against.**  GTSFImp's fused forms already have the shape of c26's
+normal forms `i̅;G!` and `G?;i` (3194-3200), so the gain may be only
+notation.  A general `;` is a risk for the cast lemma, which now
+inducts on consistency evidence, where every cast is in normal form:
+splitting `M⟨c;d⟩` into `M⟨c⟩⟨d⟩` needs the intermediate type to be
+related by precision to the other side's type, and in general it is
+not.
+
+**If done**, start with a paper check: does the proof need a general
+`;`, or only `G?;i` and `i̅;G!`?  Do the `ground`/`expand` steps then
+go, and does c26's reduction ever build a `;` outside the normal
+forms?  The normal form would be GTSF's normal coercions
+(`narrowing-determinedᵐ`) or c26's grammar; whichever is chosen must
+keep GenSafe and `EagerCast`'s role.
+
+**Relation and proofs**, if done: the cast lemma gains `;` rows and
+loses the `ground`/`expand` rows; the code wrapper `rtag` describes
+`⟨α!⟩` as before.
+
+Blast radius: fused tags and projections 1,531 lines in 58 files.
 
 
 ## Step 2: ν and instantiation, as in GTSF
@@ -218,7 +249,7 @@ projections 1,531 lines in 58 files.
 * Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`) and
   its run-time invariant (`RuntimeOK`, `GTSF/NuTerms.agda`); GTSF's
   modes for coercions; `Λ`-bound variables get no store entry
-  (`GTSF/NuStore.agda`).  GTSF's `cast-gen` gains GenSafe (Step 1), so
+  (`GTSF/NuStore.agda`).  GTSF's `cast-gen` gains GenSafe (Step 1a), so
   GTSF's preservation proof must be redone with it; check that
   `(V⟨να.c⟩) α —→ V⟨c[α]⟩` preserves it, since `V⟨c[α]⟩` must again be
   a value or step without a hidden check.
@@ -280,8 +311,9 @@ their cost measured on the Step 2 development.
 ## Decisions
 
 1. **Directory name**: `GTSFNu` (decided 2026-12-14).
-2. **The normal form for casts** (Step 1, inside the step): open.
-   Whatever is chosen must keep GenSafe.
+2. **Step 1 split** into 1a (seals) and 1b (tags, projections, `;`)
+   (decided 2026-12-15).  Whether to do Step 1b, and if so with which
+   normal form for casts: open, decided after Step 1a.
 3. **Instantiations that reach a `ν̅`** (Step 2): keep replay
    (decided 2026-12-15); fix A is recorded under "Later".
 

@@ -39,10 +39,12 @@ through.  GTSF's ν calculus, like c26, allocates once per instantiation
 site.  In GTSFImp the lp's instantiation inside a cast allocates, so a
 `∀` clause that re-runs it lands in a world it did not choose.  That is
 why the relation needs reserved right names and replay (overview,
-"Replay: the right may allocate first").  Under GTSF's rules the re-run
-allocates nothing.  If that carries over to the relation, replay and
-the reserved scope disappear: the main hypothesis of this experiment
-(Step 2).
+"Replay: the right may allocate first").  Under GTSF's rules this
+re-run allocates nothing.  The paper check
+(`notes/step2-paper-check.md`) found that this holds unless the
+instantiation reaches a `ν̅`, which a widening `∀X.ν̅γ.i̅` allows; so
+Step 2 keeps replay for that case and removes the semantic leaves and
+codes of the `∀` clauses (Step 2, "Expected result").
 
 
 ## Goal
@@ -67,7 +69,7 @@ The headline theorem stays GTSFImp's source-level guarantee
 | departure | reason |
 |---|---|
 | ν and instantiation as in GTSF's ν calculus: coercion typing has a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); the binder `να:=A. L α ⟨c[α]⟩` takes any term `L`; the application `V α` exists only at run time, at the newest name, created by the allocation step and restricted by an invariant (GTSF's `RuntimeOK`) | type preservation.  Example (`GTSF/notes.md` 251-297): `(V⟨να.α?⟩) β —→ V⟨β?⟩`, and c26 types `β?` only if `β ∉ dom(Σ)` (line 2499), but `β` was just allocated.  Modes check the occurrence against its binder instead. |
-| keep GTSFImp's restriction on `να.c` (GTSFImp's GenSafe on `gen`, `CastTerms.agda` 62-104): its source type is not `★`, and its body `c` holds no projection or other check that can fail (`ν̅` is allowed).  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half. | otherwise a failing check hides under `να` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".) |
+| keep GTSFImp's restriction on `να.c` (GTSFImp's GenSafe on `gen`, `CastTerms.agda` 62-104): its source type is not `★`, and its body `c` holds no projection or other check that can fail, and does not start with `ν̅`.  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half; c26's narrowing grammar (`i ::= g \| να.i`, 3195) excludes the leading `ν̅`. | otherwise a failing check hides under `να` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".)  A leading `ν̅` would make `(V⟨να.ν̅γ.d⟩) α` allocate `γ`, a second case for replay (paper check, Section 6). |
 | keep `∀⊑★`, the ground `∀★` and the rules for `∀X.X` (`bot-elim`, `bot⊑★`, `bot-intro`), for now | they decide which source programs type-check (without them `∀X. ℕ ⊑ ★` fails); `∀★` exists so that a `∀` below `★` by `∀⊑★` can be injected.  Revisit after Step 2. |
 | keep GTSFImp's source language, compiler and source-level theorem | c26 has no source language |
 | keep GTSFImp's cast-calculus precision, not c26's narrowing and term narrowing | see Goal |
@@ -172,8 +174,9 @@ sizes recorded.
   mode-typed judgment is the reference.
 * GenSafe is restated for the new coercions: the body of a suspended
   `να.c` is built from `id`, `→`, `∀X`, `ν̅`, `ν`, tags, seals and `;`
-  of those, never a projection `G?`.  Projections move outside, as in
-  c26's narrowing grammar `G?;i` (3194-3196).
+  of those, never a projection `G?`, and `c` does not start with `ν̅`.
+  Projections move outside, as in c26's narrowing grammar `G?;i`
+  (3194-3196).
 
 **Example.**  `(ΛX. λx.x) ⦂∀ (X⇒X) [ℕ]` steps, allocating `α:=ℕ`, to
 `(λx.x) ⟨α♯→α♭⟩` instead of `(λx.x) ↑ (seal α ℕ ↦↑ unseal α ℕ)`.
@@ -224,32 +227,47 @@ projections 1,531 lines in 58 files.
   System F, 2466-2471).
 * Type safety: port GTSF's `NuProgress` and `NuPreservation`.
 
-**Hypothesis.**  Re-running an instantiation allocates nothing, so a
-`∀` clause can quantify over names already in the world, relating
-`Vl α` to `Vr β` (to `Vr` for a left-only binder),
-instead of over codes `S`.  If this holds, then the following go:
-* the reserved scope (`Prefix`, `pres`, `consumeᴾ`, `Steps`, `Grows`);
-* replay (`Replay.agda`, `AtReplay`, `PreTy`, case 6's replay);
-* possibly the semantic leaves (`sem`, `leafBelow`, `leafG`,
-  `onlyLeaf`, `laterΩ`, the sealed variants), because a bound
-  variable is then a name with a world entry.
+**Expected result** (paper check, `notes/step2-paper-check.md`,
+decided 2026-12-15).  A `∀` clause quantifies over futures with one
+new name on each side, the newest, relating `Vl α` to `Vr β` (to `Vr`
+for a left-only binder), instead of over codes `S`.  The bound
+variable is then a name with a world entry, so the following go:
+* the semantic leaves (`sem`, `RelΩ`, `leafBelow`, `descBelow`,
+  `leafG`, `descG`, `onlyLeaf`, `laterΩ`, `leafBelowS`, `onlyLeafS`);
+* the codes of the `∀` clauses (`SDesc`, `WFS`, `OnlyS`, `leftTyS`,
+  `rightTyS`, `peelSL`, `peelSR`), `∸1-≤′`, and probably `𝒱<`.
 
 That is the part of the relation the simplification experiments
 (PRs #258, #259) could not reach.
 
-**Checked first, on paper, before Step 1's bulk work.**  So that a
-failure of the hypothesis is learned early:
-* the O1 programs (comparison, Section 3.1), including the variant
-  where the mp holds `g`, tagging at `α₁`, while an instantiation
-  tagging at `α₂` runs, and the lp holds `W` twice, tagging at `β₁`;
-* whether a body of `να` that starts with `ν̅` makes `(V⟨να.c⟩) α`
-  allocate after all (comparison, Section 5, caveat);
-* that applying only at the newest name is enough for the `∀` clauses, which
-  instantiate in a future world where the newest name may be one the
-  clause chose.
+**Replay stays** (option B of the paper check).  Re-running an
+instantiation allocates when it reaches a `ν̅` under a `∀X` cross.
+Example: the lp casts `U = ΛX.ΛY.λx.λy.x` by `∀X.ν̅γ.(id_X→γ♯→id_X)`
+and then to `★→★→★`; each run of `W β₁` allocates a new `γ`, so a
+re-run from a world that holds the program's `β₂` produces `β₃`
+(paper check, "The counterexample").  The reserved scope (`Prefix`,
+`pres`, `consumeᴾ`, `Steps`, `Grows`) and replay (`Replay.agda`,
+`AtReplay`, `PreTy`, case 6) are kept, and replay is re-proved for
+this path.  The reduction rules are as above, with no change.
+
+**Open, to check during the step.**
+* The cast lemma uses its hypothesis in an intermediate world where
+  the lp's new name is the newest (paper check, Section 4); whether
+  this works in the replay cases.
+* F2's failing case (the `•⊑` case at `B = ★`) with a name in place
+  of a semantic leaf (paper check, Section 1).
 
 Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
 (to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.
+
+
+## Later: allocating a `ν̅` under `∀X` once
+
+Fix A of the paper check: `V⟨∀X.ν̅γ.i̅⟩ —→ νγ:=★. V⟨∀X.(@γ ; i̅)⟩`,
+with a new coercion `@γ` (type application at a name), so that no
+re-run allocates and replay goes too.  A departure from c26 (one seal
+shared across instantiations of `X`); consider it only after Step 2
+builds, with replay's size measured.
 
 
 ## Later: the remaining type-level departures
@@ -264,6 +282,8 @@ their cost measured on the Step 2 development.
 1. **Directory name**: `GTSFNu` (decided 2026-12-14).
 2. **The normal form for casts** (Step 1, inside the step): open.
    Whatever is chosen must keep GenSafe.
+3. **Instantiations that reach a `ν̅`** (Step 2): keep replay
+   (decided 2026-12-15); fix A is recorded under "Later".
 
 
 ## Out of scope

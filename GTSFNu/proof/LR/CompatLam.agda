@@ -28,13 +28,12 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import TyStore using (store-lift)
 open import TermCtx using (renameCtx)
-open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; _∘↪_; toRenameᵗ-∘)
 open import Conversion using (〖_,_↑_〗)
 open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
   renameᵗᵐ; liftˢ; ⟨_,_,_⟩; ⊢Λ; _⊢_⦂_)
 import CastTerms as CT
 open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TermInTermSubst using (subst-preserves-Value)
 open import proof.LR.Precision

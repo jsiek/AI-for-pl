@@ -52,7 +52,6 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (embedᶜˢ; more; none)
 open import proof.LR.Frame using (reveal; cast)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.WorldProps using (⊒-trans;
   stepExt)

@@ -79,7 +79,6 @@ open import proof.LR.ConvMain using (pre∀; allOnlyG→Cl; Cl→allOnlyG;
 open import proof.LR.Case6 using (to-∘∘; retype; here→)
 open import proof.LR.Case7 using (𝒱→only; pair→𝒱; oneStepL)
 open import proof.LR.CaseAll using (VarI-extP; 𝒱→pair)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘)
 open import proof.LR.WorldProps using (⊒-trans)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.IdentityCast using (refl-rename; open-•; selfP-pair;

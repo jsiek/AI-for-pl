@@ -115,7 +115,6 @@ open import proof.LR.InterpProps using (exts-cong; ℰᵍ-≡; ℰᵍ-map; _≈�
   leafRel-resp; 𝒱-resp; ℰ-resp)
 open import proof.TermRename using (cast-id; renameEnv∼-id; renameEnv∼-∘;
   toRenameᵗ-∘′)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   acto; acfrom; _≅ᶜ_; hrefl; ≅ᶜ-⟨⟩; ≅-sym; flip-flip;
   agree-FLg; agree-FFg;

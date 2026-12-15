@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import Conversion using (Conv↑)
 open import CastTerms using (Term; Value; _↑_; renameᵗᵐ)
 open import TyStore using (TyStore)
@@ -34,7 +34,6 @@ open import Reduction using (StoreChange; StoreChanges; []; _∷_;
 open import proof.Reduction using (_++χ_; composeReduction)
 open import proof.Reduction.Determinism using (det-value-run;
   det-value-↠; value-run-stops)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.Precision
 open import proof.LR.Desc

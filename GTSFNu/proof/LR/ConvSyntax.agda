@@ -1,90 +1,54 @@
 module proof.LR.ConvSyntax where
 
 -- File Charter:
---   * Syntactic facts about the generated reveal and conceal conversions
+--   * Syntactic facts about the generated reveal and conceal coercions
 --     `〖 X , R ↑ B 〗` and `makeConceal X R B`, for the conversion lemma
 --     of the logical relation (notes/logrel-dgg.md, Section 6.9, item 5).
---   * Conversions with different endpoints are compared packed with
---     their endpoints (`⟪ c ⟫↑`, `⟪ c ⟫↓`), using `_≡_`.
---   * Renaming a generated conversion along an injective renaming
---     generates the conversion of the renamed variable, representation
---     and type.
+--   * Coercions with different endpoints are compared packed with their
+--     endpoints at one mode (`_≈ᶜ_`, from `proof.TermRename`).
+--   * Renaming a generated coercion along an injective renaming
+--     generates the coercion of the renamed variable, representation
+--     and type, at the renamed mode.
 --   * `replaceTy` commutes with substitution; at a variable it gives the
 --     representation, or leaves another variable alone, and so the
---     generated conversions there are `unseal`/`seal` or the identity.
+--     generated coercions there are the unseal/seal or the identity.
 
+open import Axiom.UniquenessOfIdentityProofs.WithK using (uip)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Fin.Properties using (_≟_; suc-injective)
-open import Data.Nat using (ℕ) renaming (suc to sucℕ)
-open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Conversion
-open import CastTerms using (Term; _↑_; _↓_)
+open import Consistency using
+  (Env∼; _‼_; X♯; flipᵐ; extᵐ; flip-rename-env; extᵐ-rename)
+open import Coercion
+open import CastTerms using (Term; _⟨_⟩)
+open import proof.TermRename using
+  (⟪_⟫; _≈ᶜ_; castPacked; ↦-≈; ∀♯-≈)
 
 private
   variable
     Δ Δ′ : TyCtx
 
 ------------------------------------------------------------------------
--- Packed conversions
+-- Packed coercions
 ------------------------------------------------------------------------
 
-Conv↑ᵖ : TyCtx → Set
-Conv↑ᵖ Δ = Σ[ A ∈ Ty Δ ] Σ[ B ∈ Ty Δ ] Conv↑ Δ A B
+-- equal packed coercions make equal casts and have equal endpoints
+⟨⟩-pk : ∀ {μ : Env∼ Δ} {M : Term Δ} {A B C D}
+    {c : μ ⊢ A ⇝ B} {c′ : μ ⊢ C ⇝ D}
+  → c ≈ᶜ c′ → M ⟨ c ⟩ ≡ M ⟨ c′ ⟩
+⟨⟩-pk {μ = μ} {M = M} eq = cong (castPacked {μ = μ} M) eq
 
-Conv↓ᵖ : TyCtx → Set
-Conv↓ᵖ Δ = Σ[ A ∈ Ty Δ ] Σ[ B ∈ Ty Δ ] Conv↓ Δ A B
-
-⟪_⟫↑ : ∀ {A B} → Conv↑ Δ A B → Conv↑ᵖ Δ
-⟪ c ⟫↑ = _ , _ , c
-
-⟪_⟫↓ : ∀ {A B} → Conv↓ Δ A B → Conv↓ᵖ Δ
-⟪ c ⟫↓ = _ , _ , c
-
-pk-↦↑ : ∀ {A A′ B B′ C C′ D D′}
-    {c : Conv↓ Δ A′ A} {c′ : Conv↓ Δ C′ C}
-    {d : Conv↑ Δ B B′} {d′ : Conv↑ Δ D D′}
-  → ⟪ c ⟫↓ ≡ ⟪ c′ ⟫↓ → ⟪ d ⟫↑ ≡ ⟪ d′ ⟫↑ → ⟪ c ↦↑ d ⟫↑ ≡ ⟪ c′ ↦↑ d′ ⟫↑
-pk-↦↑ refl refl = refl
-
-pk-↦↓ : ∀ {A A′ B B′ C C′ D D′}
-    {c : Conv↑ Δ A′ A} {c′ : Conv↑ Δ C′ C}
-    {d : Conv↓ Δ B B′} {d′ : Conv↓ Δ D D′}
-  → ⟪ c ⟫↑ ≡ ⟪ c′ ⟫↑ → ⟪ d ⟫↓ ≡ ⟪ d′ ⟫↓ → ⟪ c ↦↓ d ⟫↓ ≡ ⟪ c′ ↦↓ d′ ⟫↓
-pk-↦↓ refl refl = refl
-
-pk-∀↑ : ∀ {A B C D} {c : Conv↑ (sucℕ Δ) A B} {c′ : Conv↑ (sucℕ Δ) C D}
-  → ⟪ c ⟫↑ ≡ ⟪ c′ ⟫↑ → ⟪ `∀↑ c ⟫↑ ≡ ⟪ `∀↑ c′ ⟫↑
-pk-∀↑ refl = refl
-
-pk-∀↓ : ∀ {A B C D} {c : Conv↓ (sucℕ Δ) A B} {c′ : Conv↓ (sucℕ Δ) C D}
-  → ⟪ c ⟫↓ ≡ ⟪ c′ ⟫↓ → ⟪ `∀↓ c ⟫↓ ≡ ⟪ `∀↓ c′ ⟫↓
-pk-∀↓ refl = refl
-
--- equal packed conversions make equal terms and have equal endpoints
-↑-pk : ∀ {M : Term Δ} {A B C D} {c : Conv↑ Δ A B} {c′ : Conv↑ Δ C D}
-  → ⟪ c ⟫↑ ≡ ⟪ c′ ⟫↑ → M ↑ c ≡ M ↑ c′
-↑-pk refl = refl
-
-↓-pk : ∀ {M : Term Δ} {A B C D} {c : Conv↓ Δ A B} {c′ : Conv↓ Δ C D}
-  → ⟪ c ⟫↓ ≡ ⟪ c′ ⟫↓ → M ↓ c ≡ M ↓ c′
-↓-pk refl = refl
-
-src↑ : ∀ {A B C D} {c : Conv↑ Δ A B} {c′ : Conv↑ Δ C D}
-  → ⟪ c ⟫↑ ≡ ⟪ c′ ⟫↑ → A ≡ C
-src↑ refl = refl
-
-tgt↑ : ∀ {A B C D} {c : Conv↑ Δ A B} {c′ : Conv↑ Δ C D}
-  → ⟪ c ⟫↑ ≡ ⟪ c′ ⟫↑ → B ≡ D
-tgt↑ refl = refl
+tgtᶜ : ∀ {μ : Env∼ Δ} {A B C D} {c : μ ⊢ A ⇝ B} {c′ : μ ⊢ C ⇝ D}
+  → c ≈ᶜ c′ → B ≡ D
+tgtᶜ refl = refl
 
 ------------------------------------------------------------------------
--- Renaming generated conversions
+-- Renaming generated coercions
 ------------------------------------------------------------------------
 
 Injective : (Δ ⇒ʳ Δ′) → Set
@@ -100,44 +64,84 @@ suc-inj : Injective {Δ = Δ} suc
 suc-inj = suc-injective
 
 mutual
-  〖〗-rename : (ρ : Δ ⇒ʳ Δ′) → Injective ρ → ∀ X R B
-    → ⟪ rename↑ ρ 〖 X , R ↑ B 〗 ⟫↑
-      ≡ ⟪ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ B 〗 ⟫↑
-  〖〗-rename ρ inj X R (＇ Y) with X ≟ Y | ρ X ≟ ρ Y
-  〖〗-rename ρ inj X R (＇ .X) | yes refl | yes refl = refl
-  〖〗-rename ρ inj X R (＇ .X) | yes refl | no ne = ⊥-elim (ne refl)
-  〖〗-rename ρ inj X R (＇ Y) | no ne | yes eq = ⊥-elim (ne (inj eq))
-  〖〗-rename ρ inj X R (＇ Y) | no ne | no ne′ = refl
-  〖〗-rename ρ inj X R (‵ ι) = refl
-  〖〗-rename ρ inj X R ★ = refl
-  〖〗-rename ρ inj X R (A ⇒ B) =
-    pk-↦↑ (makeConceal-rename ρ inj X R A) (〖〗-rename ρ inj X R B)
-  〖〗-rename ρ inj X R (`∀ A) =
-    pk-∀↑ (trans (〖〗-rename (extᵗ ρ) (ext-injective inj) (suc X) (⇑ᵗ R) A)
-      (cong (λ R′ → ⟪ 〖 suc (ρ X) , R′ ↑ renameᵗ (extᵗ ρ) A 〗 ⟫↑)
+  〖〗-rename : ∀ {μ : Env∼ Δ} {μ′ : Env∼ Δ′}
+    → (ρ : Δ ⇒ʳ Δ′) → Injective ρ
+    → (eq : ∀ X → μ′ ‼ (ρ X) ≡ μ ‼ X)
+    → ∀ X R B (m : μ ‼ X ≡ X♯)
+    → rename⇝ {μ′ = μ′} ρ eq (〖_,_↑_〗 {μ = μ} X R B ⦃ m ⦄)
+      ≈ᶜ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ B 〗 ⦃ trans (eq X) m ⦄
+  〖〗-rename ρ inj eq X R (＇ Y) m with X ≟ Y | ρ X ≟ ρ Y
+  〖〗-rename ρ inj eq X R (＇ .X) m | yes refl | yes refl = refl
+  〖〗-rename ρ inj eq X R (＇ .X) m | yes refl | no ne = ⊥-elim (ne refl)
+  〖〗-rename ρ inj eq X R (＇ Y) m | no ne | yes e = ⊥-elim (ne (inj e))
+  〖〗-rename ρ inj eq X R (＇ Y) m | no ne | no ne′ = refl
+  〖〗-rename ρ inj eq X R (‵ ι) m = refl
+  〖〗-rename ρ inj eq X R ★ m = refl
+  〖〗-rename {μ = μ} {μ′} ρ inj eq X R (A ⇒ B) m =
+    ↦-≈
+      (trans
+        (makeConceal-rename {μ = flipᵐ μ} {μ′ = flipᵐ μ′} ρ inj
+          (flip-rename-env {μ = μ} {μ′ = μ′} ρ eq) X R A (flip-X♯ μ X m))
+        (cong (λ m′ → ⟪ makeConceal (ρ X) (renameᵗ ρ R) (renameᵗ ρ A)
+                          ⦃ m′ ⦄ ⟫)
+          (uip _ _)))
+      (〖〗-rename {μ = μ} {μ′ = μ′} ρ inj eq X R B m)
+  〖〗-rename {μ = μ} {μ′} ρ inj eq X R (`∀ A) m =
+    ∀♯-≈ (trans
+      (〖〗-rename {μ = extᵐ μ} {μ′ = extᵐ μ′} (extᵗ ρ) (ext-injective inj)
+        (extᵐ-rename ρ eq) (suc X) (⇑ᵗ R) A m)
+      (cong (λ R′ → ⟪ 〖 suc (ρ X) , R′ ↑ renameᵗ (extᵗ ρ) A 〗
+                        ⦃ trans (eq X) m ⦄ ⟫)
         (renameᵗ-shift ρ R)))
 
-  makeConceal-rename : (ρ : Δ ⇒ʳ Δ′) → Injective ρ → ∀ X R B
-    → ⟪ rename↓ ρ (makeConceal X R B) ⟫↓
-      ≡ ⟪ makeConceal (ρ X) (renameᵗ ρ R) (renameᵗ ρ B) ⟫↓
-  makeConceal-rename ρ inj X R (＇ Y) with X ≟ Y | ρ X ≟ ρ Y
-  makeConceal-rename ρ inj X R (＇ .X) | yes refl | yes refl = refl
-  makeConceal-rename ρ inj X R (＇ .X) | yes refl | no ne = ⊥-elim (ne refl)
-  makeConceal-rename ρ inj X R (＇ Y) | no ne | yes eq = ⊥-elim (ne (inj eq))
-  makeConceal-rename ρ inj X R (＇ Y) | no ne | no ne′ = refl
-  makeConceal-rename ρ inj X R (‵ ι) = refl
-  makeConceal-rename ρ inj X R ★ = refl
-  makeConceal-rename ρ inj X R (A ⇒ B) =
-    pk-↦↓ (〖〗-rename ρ inj X R A) (makeConceal-rename ρ inj X R B)
-  makeConceal-rename ρ inj X R (`∀ A) =
-    pk-∀↓ (trans
-      (makeConceal-rename (extᵗ ρ) (ext-injective inj) (suc X) (⇑ᵗ R) A)
-      (cong (λ R′ → ⟪ makeConceal (suc (ρ X)) R′ (renameᵗ (extᵗ ρ) A) ⟫↓)
+  makeConceal-rename : ∀ {μ : Env∼ Δ} {μ′ : Env∼ Δ′}
+    → (ρ : Δ ⇒ʳ Δ′) → Injective ρ
+    → (eq : ∀ X → μ′ ‼ (ρ X) ≡ μ ‼ X)
+    → ∀ X R B (m : μ ‼ X ≡ X♯)
+    → rename⇝ {μ′ = μ′} ρ eq (makeConceal {μ = μ} X R B ⦃ m ⦄)
+      ≈ᶜ makeConceal (ρ X) (renameᵗ ρ R) (renameᵗ ρ B) ⦃ trans (eq X) m ⦄
+  makeConceal-rename ρ inj eq X R (＇ Y) m with X ≟ Y | ρ X ≟ ρ Y
+  makeConceal-rename ρ inj eq X R (＇ .X) m | yes refl | yes refl = refl
+  makeConceal-rename ρ inj eq X R (＇ .X) m | yes refl | no ne =
+    ⊥-elim (ne refl)
+  makeConceal-rename ρ inj eq X R (＇ Y) m | no ne | yes e =
+    ⊥-elim (ne (inj e))
+  makeConceal-rename ρ inj eq X R (＇ Y) m | no ne | no ne′ = refl
+  makeConceal-rename ρ inj eq X R (‵ ι) m = refl
+  makeConceal-rename ρ inj eq X R ★ m = refl
+  makeConceal-rename {μ = μ} {μ′} ρ inj eq X R (A ⇒ B) m =
+    ↦-≈
+      (trans
+        (〖〗-rename {μ = flipᵐ μ} {μ′ = flipᵐ μ′} ρ inj
+          (flip-rename-env {μ = μ} {μ′ = μ′} ρ eq) X R A (flip-X♯ μ X m))
+        (cong (λ m′ → ⟪ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ A 〗 ⦃ m′ ⦄ ⟫)
+          (uip _ _)))
+      (makeConceal-rename {μ = μ} {μ′ = μ′} ρ inj eq X R B m)
+  makeConceal-rename {μ = μ} {μ′} ρ inj eq X R (`∀ A) m =
+    ∀♯-≈ (trans
+      (makeConceal-rename {μ = extᵐ μ} {μ′ = extᵐ μ′} (extᵗ ρ)
+        (ext-injective inj) (extᵐ-rename ρ eq) (suc X) (⇑ᵗ R) A m)
+      (cong (λ R′ → ⟪ makeConceal (suc (ρ X)) R′ (renameᵗ (extᵗ ρ) A)
+                        ⦃ trans (eq X) m ⦄ ⟫)
         (renameᵗ-shift ρ R)))
+
+-- the renaming of the seal mode along any renaming
+sealᵐ-rename : (ρ : Δ ⇒ʳ Δ′) → ∀ X → sealᵐ ‼ (ρ X) ≡ sealᵐ ‼ X
+sealᵐ-rename ρ X = trans (sealᵐ-‼ (ρ X)) (sym (sealᵐ-‼ X))
+
+-- the reveal that reduction wraps, renamed
+〖〗♯-rename : (ρ : Δ ⇒ʳ Δ′) → Injective ρ → ∀ X R B
+  → rename⇝ ρ (sealᵐ-rename ρ) 〖 X , R ↑ B 〗♯
+    ≈ᶜ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ B 〗♯
+〖〗♯-rename ρ inj X R B =
+  trans (〖〗-rename {μ = sealᵐ} {μ′ = sealᵐ} ρ inj (sealᵐ-rename ρ)
+          X R B (sealᵐ-‼ X))
+    (cong (λ m → ⟪ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ B 〗 ⦃ m ⦄ ⟫)
+      (uip _ _))
 
 replaceTy-rename : (ρ : Δ ⇒ʳ Δ′) → Injective ρ → ∀ X R B
   → renameᵗ ρ (replaceTy X R B) ≡ replaceTy (ρ X) (renameᵗ ρ R) (renameᵗ ρ B)
-replaceTy-rename ρ inj X R B = tgt↑ (〖〗-rename ρ inj X R B)
+replaceTy-rename ρ inj X R B = tgtᶜ (〖〗♯-rename ρ inj X R B)
 
 ------------------------------------------------------------------------
 -- `replaceTy` at variables and under substitution
@@ -170,32 +174,36 @@ replaceTy-subst X R σ (`∀ A) =
   eq (suc Z) = sym (replaceTy-rename suc suc-inj X R (σ Z))
 
 ------------------------------------------------------------------------
--- The generated conversions at a variable
+-- The generated coercions at a variable
 ------------------------------------------------------------------------
 
-〖〗-self : ∀ (X : TyVar Δ) R {T} → T ≡ ＇ X
-  → ⟪ 〖 X , R ↑ T 〗 ⟫↑ ≡ ⟪ unseal X R ⟫↑
-〖〗-self X R refl with X ≟ X
-〖〗-self X R refl | yes refl = refl
-〖〗-self X R refl | no ne = ⊥-elim (ne refl)
+〖〗-self : ∀ {μ : Env∼ Δ} (X : TyVar Δ) R {T} (m : μ ‼ X ≡ X♯) → T ≡ ＇ X
+  → 〖_,_↑_〗 {μ = μ} X R T ⦃ m ⦄ ≈ᶜ _♭_ X R ⦃ m ⦄
+〖〗-self X R m refl with X ≟ X
+〖〗-self X R m refl | yes refl = refl
+〖〗-self X R m refl | no ne = ⊥-elim (ne refl)
 
-〖〗-other : ∀ {X Y : TyVar Δ} R {T} → T ≡ ＇ Y → Y ≢ X
-  → ⟪ 〖 X , R ↑ T 〗 ⟫↑ ≡ ⟪ id↑ (＇ Y) ⟫↑
-〖〗-other {X = X} {Y} R refl ne with X ≟ Y
-〖〗-other {X = X} {.X} R refl ne | yes refl = ⊥-elim (ne refl)
-〖〗-other {X = X} {Y} R refl ne | no ne′ = refl
+〖〗-other : ∀ {μ : Env∼ Δ} {X Y : TyVar Δ} R {T} (m : μ ‼ X ≡ X♯)
+  → T ≡ ＇ Y → Y ≢ X
+  → 〖 X , R ↑ T 〗 ⦃ m ⦄ ≈ᶜ id {μ = μ} (＇ Y)
+〖〗-other {X = X} {Y} R m refl ne with X ≟ Y
+〖〗-other {X = X} {.X} R m refl ne | yes refl = ⊥-elim (ne refl)
+〖〗-other {X = X} {Y} R m refl ne | no ne′ = refl
 
-makeConceal-self : ∀ (X : TyVar Δ) R {T} → T ≡ ＇ X
-  → ⟪ makeConceal X R T ⟫↓ ≡ ⟪ seal X R ⟫↓
-makeConceal-self X R refl with X ≟ X
-makeConceal-self X R refl | yes refl = refl
-makeConceal-self X R refl | no ne = ⊥-elim (ne refl)
+makeConceal-self : ∀ {μ : Env∼ Δ} (X : TyVar Δ) R {T} (m : μ ‼ X ≡ X♯)
+  → T ≡ ＇ X
+  → makeConceal {μ = μ} X R T ⦃ m ⦄ ≈ᶜ _♯_ X R ⦃ m ⦄
+makeConceal-self X R m refl with X ≟ X
+makeConceal-self X R m refl | yes refl = refl
+makeConceal-self X R m refl | no ne = ⊥-elim (ne refl)
 
-makeConceal-other : ∀ {X Y : TyVar Δ} R {T} → T ≡ ＇ Y → Y ≢ X
-  → ⟪ makeConceal X R T ⟫↓ ≡ ⟪ id↓ (＇ Y) ⟫↓
-makeConceal-other {X = X} {Y} R refl ne with X ≟ Y
-makeConceal-other {X = X} {.X} R refl ne | yes refl = ⊥-elim (ne refl)
-makeConceal-other {X = X} {Y} R refl ne | no ne′ = refl
+makeConceal-other : ∀ {μ : Env∼ Δ} {X Y : TyVar Δ} R {T}
+    (m : μ ‼ X ≡ X♯)
+  → T ≡ ＇ Y → Y ≢ X
+  → makeConceal X R T ⦃ m ⦄ ≈ᶜ id {μ = μ} (＇ Y)
+makeConceal-other {X = X} {Y} R m refl ne with X ≟ Y
+makeConceal-other {X = X} {.X} R m refl ne | yes refl = ⊥-elim (ne refl)
+makeConceal-other {X = X} {Y} R m refl ne | no ne′ = refl
 
 -- a variable outside the renaming's image is not replaced
 replaceTy-new : (ρ : Δ ⇒ʳ Δ′) {β : TyVar Δ′} (R : Ty Δ′)

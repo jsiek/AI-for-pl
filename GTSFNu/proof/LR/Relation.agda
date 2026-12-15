@@ -81,9 +81,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_⊢_∼_; _!; _↪ᵗ_; toRenameᵗ; id↪ᵗ; keep)
-open import Conversion using (Conv↓; seal; _↦↓_; `∀↓_; id↓)
-open import CastTerms using (Term; $; _·_; _⦂∀_[_]; _⟨_⟩; _↓_; blame;
+open import Consistency using (Env∼; _↪ᵗ_; toRenameᵗ; id↪ᵗ; keep)
+open import Coercion using (_⊢_⇝_; _!; _♯_)
+open import CastTerms using (Term; $; _·_; _⦂∀_[_]; _⟨_⟩; blame;
   Value; renameᵗᵐ; ⟨_,_,_⟩; _⊢_⦂_)
 open import Primitives using (Const)
 open import Reduction using (StoreChanges; _—↠[_]_; applyStores)
@@ -175,23 +175,20 @@ closedI = interp (λ ()) (λ ()) (λ ())
 -- Shapes of values
 ------------------------------------------------------------------------
 
--- the conversion seals with X, at the representation type R
-IsSeal : ∀ {Δ A B} → TyVar Δ → Ty Δ → Conv↓ Δ A B → Set
-IsSeal X R (seal X′ R′) = X′ ≡ X × R′ ≡ R
-IsSeal X R (c ↦↓ d) = ⊥
-IsSeal X R (`∀↓ c) = ⊥
-IsSeal X R (id↓ A) = ⊥
+-- the coercion seals with X, at the representation type R
+IsSeal : ∀ {Δ} {μ : Env∼ Δ} {A B} → TyVar Δ → Ty Δ → μ ⊢ A ⇝ B → Set
+IsSeal X R (_♯_ X′ R′) = X′ ≡ X × R′ ≡ R
+IsSeal X R c = ⊥
 
--- a right store conversion seals with the scope variable Y, at R
-IsSealᴿ : ∀ {Θ Δ A B} → Θ ↪ᵗ Δ → TyVar Δ → Ty Δ → Conv↓ Θ A B → Set
-IsSealᴿ ι Y R (seal Y′ R′) =
+-- a right store coercion seals with the scope variable Y, at R
+IsSealᴿ : ∀ {Θ Δ} {μ : Env∼ Θ} {A B}
+  → Θ ↪ᵗ Δ → TyVar Δ → Ty Δ → μ ⊢ A ⇝ B → Set
+IsSealᴿ ι Y R (_♯_ Y′ R′) =
   toRenameᵗ ι Y′ ≡ Y × renameᵗ (toRenameᵗ ι) R′ ≡ R
-IsSealᴿ ι Y R (c ↦↓ d) = ⊥
-IsSealᴿ ι Y R (`∀↓ c) = ⊥
-IsSealᴿ ι Y R (id↓ A) = ⊥
+IsSealᴿ ι Y R c = ⊥
 
 -- a right store cast injects at the scope variable Y
-IsInjVarᴿ : ∀ {Θ Δ} {μ} {A B : Ty Θ} → Θ ↪ᵗ Δ → TyVar Δ → μ ⊢ A ∼ B → Set
+IsInjVarᴿ : ∀ {Θ Δ} {μ} {A B : Ty Θ} → Θ ↪ᵗ Δ → TyVar Δ → μ ⊢ A ⇝ B → Set
 IsInjVarᴿ ι Y (_! ⦃ Gᵍ = ＇ Y′ ⦄ c) = toRenameᵗ ι Y′ ≡ Y
 IsInjVarᴿ ι Y c = ⊥
 
@@ -209,15 +206,15 @@ record Typedᴿ (w : World) (T : Ty (ΔR w)) (M : Term (storeR w)) : Set where
     preTy≡ : T ≡ renameᵗ (toRenameᵗ (ιʷ w)) preTy
     typed : ⟨ storeR w , ΣR w , [] ⟩ ⊢ M ⦂ preTy
 
-IsInjBase : ∀ {Δ} {μ} {A B : Ty Δ} → Base → μ ⊢ A ∼ B → Set
+IsInjBase : ∀ {Δ} {μ} {A B : Ty Δ} → Base → μ ⊢ A ⇝ B → Set
 IsInjBase ι (_! ⦃ Gᵍ = ‵ ι′ ⦄ c) = ι′ ≡ ι
 IsInjBase ι c = ⊥
 
-IsInj⇒ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
+IsInj⇒ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set
 IsInj⇒ (_! ⦃ Gᵍ = ★⇒★ ⦄ c) = ⊤
 IsInj⇒ c = ⊥
 
-IsInj∀ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
+IsInj∀ : ∀ {Δ} {μ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set
 IsInj∀ (_! ⦃ Gᵍ = ∀★ ⦄ c) = ⊤
 IsInj∀ c = ⊥
 
@@ -250,13 +247,13 @@ injOf p V = ⊤
 peelSL : ∀ {ΘL ΘR Θ} → List (TyVar ΘL) → Desc ΘL ΘR
   → (Term ΘL → Term Θ → Set) → Term ΘL → Term Θ → Set
 peelSL [] c P V V′ = P V V′
-peelSL (X ∷ Xs) c P (V ↓ s) V′ = IsSeal X (repL Xs c) s × peelSL Xs c P V V′
+peelSL (X ∷ Xs) c P (V ⟨ s ⟩) V′ = IsSeal X (repL Xs c) s × peelSL Xs c P V V′
 peelSL (X ∷ Xs) c P V V′ = ⊥
 
 -- peel one right wrapper, whose contents have type R, then P
 peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set)
   → Term Θ → Set
-peelW ι (rseal Y) R P (V ↓ s) = IsSealᴿ ι Y R s × P V
+peelW ι (rseal Y) R P (V ⟨ s ⟩) = IsSealᴿ ι Y R s × P V
 peelW ι (rseal Y) R P V = ⊥
 peelW ι (rtag Y) R P (V ⟨ c ⟩) = IsInjVarᴿ ι Y c × P V
 peelW ι (rtag Y) R P V = ⊥
@@ -432,14 +429,14 @@ mutual
 
   -- an entry: peel the seals, then read the contents
   entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
-  entry d n w (seals X Xs Ys c) (V ↓ s) Vr =
+  entry d n w (seals X Xs Ys c) (V ⟨ s ⟩) Vr =
     IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
   entry d n w (seals X Xs Ys c) Vl Vr = ⊥
 
   peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
   peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
-  peelL d n w g (X ∷ Xs) Ys c (V ↓ s) Vr =
+  peelL d n w g (X ∷ Xs) Ys c (V ⟨ s ⟩) Vr =
     IsSeal X (repL Xs c) s × peelL d n w g Xs Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
 

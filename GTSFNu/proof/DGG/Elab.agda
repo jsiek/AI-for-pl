@@ -12,7 +12,7 @@ open import Data.List using (_∷_)
 import Data.Fin as Fin
 import Data.Nat as Nat
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂; subst)
+  using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 
 open import Types
 open import TyStore using (TyStore; store-lift)
@@ -20,7 +20,7 @@ open import TermCtx using (TermCtx; ⇑ᶜ)
 import TermCtx as T
 open import Consistency
   using (_⊢_∼_; _∼_; id; _↦_; ？_; symᶜ; renameᶜ;
-         _↪ᵗ_; keep; toRenameᵗ; wk↪ᵗ; renameᵐᶜ)
+         _↪ᵗ_; keep; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; renameᵐᶜ)
 open import Imprecision
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 import GradualTerms as G
@@ -32,7 +32,9 @@ open C using ()
   renaming (`_ to `ᵀ_; ƛ_ to ƛᵀ_; _·_ to _·ᵀ_; Λ_ to Λᵀ_;
             _⦂∀_[_] to _⦂∀ᵀ_[_]; $ to $ᵀ;
             _⊕[_]_ to _⊕ᵀ[_]_; _⟨_⟩ to _⟨ᵀ_⟩)
-open import Compile using (compile; compile-value)
+open import Coercion using (⌈_⌉)
+open import proof.Coercion using (⌈⌉-renameᵐ)
+open import Compile using (compile; compile-value; cast)
 open import Elaborate using (dynamic-function-cast)
 open import proof.ImprecisionConsistency
   using (toRenameᵗ-injective; ty-all-injective)
@@ -40,7 +42,8 @@ open import TypeRenaming using (rename-occurs)
 open import proof.TypeInTermSubst
   using (renameCtx-wk-eq; renameᵗ-wk-eq; renameCtx-keep-shift;
          rename-openᵗ; toRename-keep-eq;
-         toRename-wk-eq; renameᵗᵐ-preserves-Value)
+         toRename-wk-eq; renameᵗᵐ-preserves-Value;
+         renameᵗ-pointwise-id; toRename-id-eq)
 
 lookup-uniqueᴳ : ∀ {Δ} {Γ : TermCtx Δ} {x A B}
   → Γ T.∋ x ⦂ A
@@ -151,7 +154,7 @@ data Elab {Δ : TyCtx} (Σ : TyStore Δ) (Γ : TermCtx Δ) :
     → A ∼ D
     → (c : _⊢_∼_ {Δ = Δ} ν D A)
     → Elab Σ Γ (L G.·[ ℓ ] M)
-        (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ c ⟩)) B
+        (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ ⌈ c ⌉ ⟩)) B
 
   E-·★ : ∀ {L Lᶜ M Mᶜ A ν ν′ ℓ}
     → Elab Σ Γ L Lᶜ ★
@@ -160,7 +163,7 @@ data Elab {Δ : TyCtx} (Σ : TyStore Δ) (Γ : TermCtx Δ) :
     → (c : _⊢_∼_ {Δ = Δ} ν ★ (★ ⇒ ★))
     → (d : _⊢_∼_ {Δ = Δ} ν′ A ★)
     → Elab Σ Γ (L G.·[ ℓ ] M)
-        ((Lᶜ ⟨ᵀ c ⟩) ·ᵀ (Mᶜ ⟨ᵀ d ⟩)) ★
+        ((Lᶜ ⟨ᵀ ⌈ c ⌉ ⟩) ·ᵀ (Mᶜ ⟨ᵀ ⌈ d ⌉ ⟩)) ★
 
   E-Λ : ∀ {M N A}
     → (zero∈A : zero ∈ᵗ A)
@@ -187,7 +190,7 @@ data Elab {Δ : TyCtx} (Σ : TyStore Δ) (Γ : TermCtx Δ) :
     → B ∼ primArgTy op
     → (d : _⊢_∼_ {Δ = Δ} ν′ B (primArgTy op))
     → Elab Σ Γ (L G.⊕[ op at ℓ ] M)
-        ((Lᶜ ⟨ᵀ c ⟩) ⊕ᵀ[ op ] (Mᶜ ⟨ᵀ d ⟩))
+        ((Lᶜ ⟨ᵀ ⌈ c ⌉ ⟩) ⊕ᵀ[ op ] (Mᶜ ⟨ᵀ ⌈ d ⌉ ⟩))
         (primResultTy op)
 
 elab-gradual-typing : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
@@ -222,10 +225,10 @@ elab-cast-typing (E-ƛ Mᴱ) =
   C.⊢ƛ (elab-cast-typing Mᴱ)
 elab-cast-typing (E-· Lᴱ Mᴱ A∼D c) =
   C.⊢· (elab-cast-typing Lᴱ)
-    (C.⊢⟨⟩ (elab-cast-typing Mᴱ) c)
+    (cast (elab-cast-typing Mᴱ) c)
 elab-cast-typing (E-·★ Lᴱ Mᴱ A∼★ c d) =
-  C.⊢· (C.⊢⟨⟩ (elab-cast-typing Lᴱ) c)
-    (C.⊢⟨⟩ (elab-cast-typing Mᴱ) d)
+  C.⊢· (cast (elab-cast-typing Lᴱ) c)
+    (cast (elab-cast-typing Mᴱ) d)
 elab-cast-typing (E-Λ zero∈A vM vN Mᴱ) =
   C.⊢Λ vN (elab-cast-typing Mᴱ)
 elab-cast-typing (E-[] Mᴱ eq) =
@@ -233,8 +236,8 @@ elab-cast-typing (E-[] Mᴱ eq) =
     (C.⊢• (elab-cast-typing Mᴱ))
 elab-cast-typing (E-$ κ) = C.⊢$ κ
 elab-cast-typing (E-⊕ op Lᴱ A∼arg c Mᴱ B∼arg d) =
-  C.⊢⊕ op (C.⊢⟨⟩ (elab-cast-typing Lᴱ) c)
-    (C.⊢⟨⟩ (elab-cast-typing Mᴱ) d)
+  C.⊢⊕ op (cast (elab-cast-typing Lᴱ) c)
+    (cast (elab-cast-typing Mᴱ) d)
 
 compile-elab : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
     {M : GTerm Δ} {A : Ty Δ}
@@ -321,6 +324,68 @@ Grenameᵐ-to-rename η (L G.⊕[ op at ℓ ] M) =
   cong₂ (λ L′ M′ → L′ G.⊕[ op at ℓ ] M′)
     (Grenameᵐ-to-rename η L) (Grenameᵐ-to-rename η M)
 
+renameᵗ-id↪ᵗ : ∀ {Δ} (A : Ty Δ)
+  → renameᵗ (toRenameᵗ id↪ᵗ) A ≡ A
+renameᵗ-id↪ᵗ A =
+  renameᵗ-pointwise-id (toRenameᵗ id↪ᵗ) A toRename-id-eq
+
+Grenameᵐ-rename : ∀ {Δ₀ Δ Δ′} (ρ : Δ ⇒ʳ Δ′)
+    (η : Δ₀ ↪ᵗ Δ) (η′ : Δ₀ ↪ᵗ Δ′)
+  → (∀ X → ρ (toRenameᵗ η X) ≡ toRenameᵗ η′ X)
+  → (M : GTerm Δ₀)
+  → G.renameᵗᴳ ρ (Grenameᵐ η M) ≡ Grenameᵐ η′ M
+Grenameᵐ-rename ρ η η′ eq (G.` x) = refl
+Grenameᵐ-rename ρ η η′ eq (G.ƛ A ⇒ M) =
+  cong₂ G.ƛ_⇒_ A-eq (Grenameᵐ-rename ρ η η′ eq M)
+  where
+  A-eq =
+    trans (renameᵗ-comp (toRenameᵗ η) ρ A)
+      (renameᵗ-cong A eq)
+Grenameᵐ-rename ρ η η′ eq (L G.·[ ℓ ] M) =
+  cong₂ (λ L′ M′ → L′ G.·[ ℓ ] M′)
+    (Grenameᵐ-rename ρ η η′ eq L)
+    (Grenameᵐ-rename ρ η η′ eq M)
+Grenameᵐ-rename ρ η η′ eq (G.Λ M) =
+  cong G.Λ_ (Grenameᵐ-rename (extᵗ ρ) (keep η) (keep η′) ext-eq M)
+  where
+  ext-eq : ∀ X
+    → extᵗ ρ (toRenameᵗ (keep η) X) ≡ toRenameᵗ (keep η′) X
+  ext-eq Fin.zero = refl
+  ext-eq (Fin.suc X) = cong Fin.suc (eq X)
+Grenameᵐ-rename ρ η η′ eq (M G.`[ A ]) =
+  cong₂ G._`[_] (Grenameᵐ-rename ρ η η′ eq M) A-eq
+  where
+  A-eq =
+    trans (renameᵗ-comp (toRenameᵗ η) ρ A)
+      (renameᵗ-cong A eq)
+Grenameᵐ-rename ρ η η′ eq (G.$ κ) = refl
+Grenameᵐ-rename ρ η η′ eq (L G.⊕[ op at ℓ ] M) =
+  cong₂ (λ L′ M′ → L′ G.⊕[ op at ℓ ] M′)
+    (Grenameᵐ-rename ρ η η′ eq L)
+    (Grenameᵐ-rename ρ η η′ eq M)
+
+Grenameᵐ-skip : ∀ {Δᴿ Δ} (η : Δᴿ ↪ᵗ Δ) (M : GTerm Δᴿ)
+  → G.⇑ᵗᴳ (Grenameᵐ η M) ≡ Grenameᵐ (skip η) M
+Grenameᵐ-skip η M =
+  Grenameᵐ-rename Fin.suc η (skip η) (λ X → refl) M
+
+Grenameᵐ-id : ∀ {Δ} (M : GTerm Δ)
+  → Grenameᵐ id↪ᵗ M ≡ M
+Grenameᵐ-id (G.` x) = refl
+Grenameᵐ-id (G.ƛ A ⇒ M) =
+  cong₂ G.ƛ_⇒_ (renameᵗ-id↪ᵗ A) (Grenameᵐ-id M)
+Grenameᵐ-id (L G.·[ ℓ ] M) =
+  cong₂ (λ L′ M′ → L′ G.·[ ℓ ] M′)
+    (Grenameᵐ-id L) (Grenameᵐ-id M)
+Grenameᵐ-id (G.Λ M) =
+  cong G.Λ_ (Grenameᵐ-id M)
+Grenameᵐ-id (M G.`[ A ]) =
+  cong₂ G._`[_] (Grenameᵐ-id M) (renameᵗ-id↪ᵗ A)
+Grenameᵐ-id (G.$ κ) = refl
+Grenameᵐ-id (L G.⊕[ op at ℓ ] M) =
+  cong₂ (λ L′ M′ → L′ G.⊕[ op at ℓ ] M′)
+    (Grenameᵐ-id L) (Grenameᵐ-id M)
+
 rename-elab : ∀ {Δ Δ′} {Σ : TyStore Δ} {Σ′ : TyStore Δ′}
     {Γ : TermCtx Δ} {M : GTerm Δ} {N : C.Term Δ} {A : Ty Δ}
     (η : Δ ↪ᵗ Δ′)
@@ -332,13 +397,24 @@ rename-elab η (E-` x∈) =
   E-` (T.renameᵗ-∋ (toRenameᵗ η) x∈)
 rename-elab η (E-ƛ Mᴱ) =
   E-ƛ (rename-elab η Mᴱ)
-rename-elab η (E-· Lᴱ Mᴱ A∼D c) =
-  E-· (rename-elab η Lᴱ) (rename-elab η Mᴱ)
-    (renameᶜ (toRenameᵗ η) A∼D) (renameᵐᶜ η c)
-rename-elab η (E-·★ Lᴱ Mᴱ A∼★ c d) =
-  E-·★ (rename-elab η Lᴱ) (rename-elab η Mᴱ)
-    (renameᶜ (toRenameᵗ η) A∼★)
-    (renameᵐᶜ η c) (renameᵐᶜ η d)
+rename-elab {Σ′ = Σ′} {Γ = Γ} η
+    (E-· {Lᶜ = Lᶜ} {Mᶜ = Mᶜ} {B = B} Lᴱ Mᴱ A∼D c) =
+  subst
+    (λ c′ → Elab Σ′ (T.renameCtx (toRenameᵗ η) Γ) _
+      (C.renameᵗᵐ η Lᶜ ·ᵀ (C.renameᵗᵐ η Mᶜ ⟨ᵀ c′ ⟩))
+      (renameᵗ (toRenameᵗ η) B))
+    (sym (⌈⌉-renameᵐ η c))
+    (E-· (rename-elab η Lᴱ) (rename-elab η Mᴱ)
+      (renameᶜ (toRenameᵗ η) A∼D) (renameᵐᶜ η c))
+rename-elab {Σ′ = Σ′} {Γ = Γ} η
+    (E-·★ {Lᶜ = Lᶜ} {Mᶜ = Mᶜ} Lᴱ Mᴱ A∼★ c d) =
+  subst₂
+    (λ c′ d′ → Elab Σ′ (T.renameCtx (toRenameᵗ η) Γ) _
+      ((C.renameᵗᵐ η Lᶜ ⟨ᵀ c′ ⟩) ·ᵀ (C.renameᵗᵐ η Mᶜ ⟨ᵀ d′ ⟩)) ★)
+    (sym (⌈⌉-renameᵐ η c)) (sym (⌈⌉-renameᵐ η d))
+    (E-·★ (rename-elab η Lᴱ) (rename-elab η Mᴱ)
+      (renameᶜ (toRenameᵗ η) A∼★)
+      (renameᵐᶜ η c) (renameᵐᶜ η d))
 rename-elab {Σ′ = Σ′} {Γ = Γ} η
     (E-Λ {M = M} {N = N} {A = A} zero∈A vM vN Mᴱ) =
   subst
@@ -385,18 +461,28 @@ rename-elab {Σ′ = Σ′} {Γ = Γ} η (E-$ κ) =
     (λ T′ → Elab Σ′ (T.renameCtx (toRenameᵗ η) Γ)
       (G.$ κ) ($ᵀ κ) T′)
     (constTy-renameᵗ (toRenameᵗ η) κ) (E-$ κ)
-rename-elab η
-    (E-⊕ addℕ Lᴱ A∼arg c Mᴱ B∼arg d) =
-  E-⊕ addℕ (rename-elab η Lᴱ)
-    (renameᶜ (toRenameᵗ η) A∼arg) (renameᵐᶜ η c)
-    (rename-elab η Mᴱ)
-    (renameᶜ (toRenameᵗ η) B∼arg) (renameᵐᶜ η d)
-rename-elab η
-    (E-⊕ and𝔹 Lᴱ A∼arg c Mᴱ B∼arg d) =
-  E-⊕ and𝔹 (rename-elab η Lᴱ)
-    (renameᶜ (toRenameᵗ η) A∼arg) (renameᵐᶜ η c)
-    (rename-elab η Mᴱ)
-    (renameᶜ (toRenameᵗ η) B∼arg) (renameᵐᶜ η d)
+rename-elab {Σ′ = Σ′} {Γ = Γ} η
+    (E-⊕ {Lᶜ = Lᶜ} {Mᶜ = Mᶜ} addℕ Lᴱ A∼arg c Mᴱ B∼arg d) =
+  subst₂
+    (λ c′ d′ → Elab Σ′ (T.renameCtx (toRenameᵗ η) Γ) _
+      ((C.renameᵗᵐ η Lᶜ ⟨ᵀ c′ ⟩) ⊕ᵀ[ addℕ ] (C.renameᵗᵐ η Mᶜ ⟨ᵀ d′ ⟩))
+      (primResultTy addℕ))
+    (sym (⌈⌉-renameᵐ η c)) (sym (⌈⌉-renameᵐ η d))
+    (E-⊕ addℕ (rename-elab η Lᴱ)
+      (renameᶜ (toRenameᵗ η) A∼arg) (renameᵐᶜ η c)
+      (rename-elab η Mᴱ)
+      (renameᶜ (toRenameᵗ η) B∼arg) (renameᵐᶜ η d))
+rename-elab {Σ′ = Σ′} {Γ = Γ} η
+    (E-⊕ {Lᶜ = Lᶜ} {Mᶜ = Mᶜ} and𝔹 Lᴱ A∼arg c Mᴱ B∼arg d) =
+  subst₂
+    (λ c′ d′ → Elab Σ′ (T.renameCtx (toRenameᵗ η) Γ) _
+      ((C.renameᵗᵐ η Lᶜ ⟨ᵀ c′ ⟩) ⊕ᵀ[ and𝔹 ] (C.renameᵗᵐ η Mᶜ ⟨ᵀ d′ ⟩))
+      (primResultTy and𝔹))
+    (sym (⌈⌉-renameᵐ η c)) (sym (⌈⌉-renameᵐ η d))
+    (E-⊕ and𝔹 (rename-elab η Lᴱ)
+      (renameᶜ (toRenameᵗ η) A∼arg) (renameᵐᶜ η c)
+      (rename-elab η Mᴱ)
+      (renameᶜ (toRenameᵗ η) B∼arg) (renameᵐᶜ η d))
 
 shift-elab : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ}
     {M : GTerm Δ} {N : C.Term Δ} {A : Ty Δ}

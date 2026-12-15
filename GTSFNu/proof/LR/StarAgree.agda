@@ -19,7 +19,7 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency using (toRenameᵗ)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
-  $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
+  $; _⊕[_]_; _⟨_⟩; blame)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
@@ -169,8 +169,6 @@ mutual
   funStar-agree d n p q w {Vr = L ⊕[ op ] M} h ()
   funStar-agree d n p q w {Vr = Wr ⟨ c ⟩} h (i , r) =
     i , funRel★-agree d n p q w h r
-  funStar-agree d n p q w {Vr = M ↑ c} h ()
-  funStar-agree d n p q w {Vr = M ↓ c} h ()
   funStar-agree d n p q w {Vr = blame} h ()
 
   allOnly★-agree : ∀ d n {Φ : Corr Δ Δ′} {A}
@@ -217,6 +215,4 @@ mutual
   allDeadStar-agree d n p w {Vr = L ⊕[ op ] M} h ()
   allDeadStar-agree d n p w {Vr = Wr ⟨ c ⟩} h (i , r) =
     i , allDead-agree d n p w h r
-  allDeadStar-agree d n p w {Vr = M ↑ c} h ()
-  allDeadStar-agree d n p w {Vr = M ↓ c} h ()
   allDeadStar-agree d n p w {Vr = blame} h ()

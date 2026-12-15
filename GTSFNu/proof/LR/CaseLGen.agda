@@ -45,7 +45,6 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (embedᶜˢ)
 open import proof.ImprecisionConsistency using (nonvar-occurs-nonstar)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   renameᵗ-id)

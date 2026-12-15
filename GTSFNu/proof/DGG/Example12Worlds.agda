@@ -20,17 +20,18 @@ open import TyStore using
   (TyStore; store-empty; store-bind; _∋_⦂_; Z∋; S-bind∋)
 open import Consistency using
   (_∼_; _↪ᵗ_; empty; ε↪ᵗ; keep; skip; toRenameᵗ; id; _!)
-open import Conversion using
-  (Conv↑; _⊢↑_; `∀↑_; id↑; ⊢↑-∀; ⊢↑-id;
-   _⊢↑[_]_; ⊢↑-∀-idˣ; ⊢↑-idˣ)
+open import Coercion using
+  (_⊢_⇝_; ⌈_⌉; ∀♯_; _⊢♯_; ♯-⌈⌉; ♯-↦; ♯-∀♯; sealᵐ)
+import Coercion as ⇝
+open import Compile using (cast)
 open import Imprecision using
   (ImpEnv; X⊑X; X⊑★; ★⊑★; ι⊑ι; ι⊑★; ⇒⊑⇒)
 open import CastTerms using
-  (Term; _⊢_⦂_; _·_; _⦂∀_[_]; _⟨_⟩; _↑_;
-   ⊢·; ⊢⟨⟩; ⊢•; ⊢reveal)
+  (Term; _⊢_⦂_; _·_; _⦂∀_[_]; _⟨_⟩; ⊢·; ⊢⟨⟩; ⊢•)
 open import proof.DGG.CtxImp using
   (World; world; _⊑ᵂ⟨_⟩_; StoreRepImp; store-rep-imp;
-   RebaseAt; rebase-at; same-runtime)
+   RebaseAt; rebase-at; same-runtime;
+   _⊢↑[_]_; ⊢↑-∀-idˣ; ⊢↑-⇒ˣ; join-none; ⊢↓-idˣ; ⊢↑-idˣ)
 import proof.DGG.ExampleTerms as Ex
 
 ------------------------------------------------------------------------
@@ -157,11 +158,12 @@ example12-Y-function-to-star :
 example12-Y-function-to-star = ⇒⊑⇒ (X⊑★ refl) (X⊑★ refl)
 
 ------------------------------------------------------------------------
--- β-reveal-∀ followed by β-Λ: a path to ℕ, not ★
+-- β-∀♯ followed by β-Λ: a path to ℕ, not ★
 ------------------------------------------------------------------------
 
--- The target wraps the polymorphic identity in an explicit universal reveal.
--- When applied at ℕ, β-reveal-∀ first allocates X ↦ ℕ.  The β-Λ exposed under
+-- The target wraps the polymorphic identity in an explicit generated
+-- `∀♯` whose body is the identity at X ⇒ X.  When applied at ℕ, β-∀♯
+-- first allocates X ↦ ℕ.  The β-Λ exposed under
 -- that reveal then instantiates at the fresh X and allocates Y ↦ X.  Comparing
 -- the source's ordinary X ↦ ℕ cell against target Y therefore needs the
 -- representation path Y ↦ X ↦ ℕ, not a path to ★.
@@ -174,26 +176,29 @@ example12-nat-chain-source-⊢ :
 example12-nat-chain-source-⊢ = Ex.example12-left-⊢
 
 example12-nat-chain-reveal :
-  Conv↑ 0 (`∀ Ex.X⇒X) (`∀ Ex.X⇒X)
-example12-nat-chain-reveal = `∀↑ (id↑ Ex.X⇒X)
+  sealᵐ ⊢ `∀ Ex.X⇒X ⇝ `∀ Ex.X⇒X
+example12-nat-chain-reveal = ∀♯ (⇝.id (＇ 0) ⇝.↦ ⇝.id (＇ 0))
 
 example12-nat-chain-reveal-⊢ :
-  store-empty ⊢↑ example12-nat-chain-reveal
-example12-nat-chain-reveal-⊢ = ⊢↑-∀ ⊢↑-id
+  store-empty ⊢♯ example12-nat-chain-reveal
+example12-nat-chain-reveal-⊢ =
+  ♯-∀♯ (♯-↦ (♯-⌈⌉ (id (＇ 0)) refl) (♯-⌈⌉ (id (＇ 0)) refl))
 
 example12-nat-chain-reveal-⊢ˣ :
   store-empty ⊢↑[ nothing ] example12-nat-chain-reveal
-example12-nat-chain-reveal-⊢ˣ = ⊢↑-∀-idˣ ⊢↑-idˣ
+example12-nat-chain-reveal-⊢ˣ =
+  ⊢↑-∀-idˣ (⊢↑-⇒ˣ join-none ⊢↓-idˣ ⊢↑-idˣ)
 
 example12-nat-chain-target : Term 0
 example12-nat-chain-target =
-  ((Ex.polyId ↑ example12-nat-chain-reveal)
+  ((Ex.polyId ⟨ example12-nat-chain-reveal ⟩)
     ⦂∀ Ex.X⇒X [ Ex.ℕᵗ ]) · Ex.c
 
 example12-nat-chain-target-⊢ :
   Ex.∅ ⊢ example12-nat-chain-target ⦂ Ex.ℕᵗ
 example12-nat-chain-target-⊢ =
-  ⊢· (⊢• (⊢reveal example12-nat-chain-reveal-⊢ Ex.polyId-⊢))
+  ⊢· (⊢• (⊢⟨⟩ Ex.polyId-⊢ example12-nat-chain-reveal
+    example12-nat-chain-reveal-⊢))
     Ex.c-⊢
 
 example12-nat-chain-source-store : TyStore 1
@@ -278,14 +283,14 @@ example12-ℕ! = id (‵ `ℕ) !
 
 example12-left-path-target : Term 0
 example12-left-path-target =
-  (Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩)
-    · (Ex.c ⟨ example12-ℕ! ⟩)
+  (Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩)
+    · (Ex.c ⟨ ⌈ example12-ℕ! ⌉ ⟩)
 
 example12-left-path-target-⊢ :
   Ex.∅ ⊢ example12-left-path-target ⦂ ★
 example12-left-path-target-⊢ =
-  ⊢· (⊢⟨⟩ Ex.polyId-⊢ Ex.ν̅α-α♯→α♭)
-    (⊢⟨⟩ Ex.c-⊢ example12-ℕ!)
+  ⊢· (cast Ex.polyId-⊢ Ex.ν̅α-α♯→α♭)
+    (cast Ex.c-⊢ example12-ℕ!)
 
 example12-left-path-source-store : TyStore 3
 example12-left-path-source-store =

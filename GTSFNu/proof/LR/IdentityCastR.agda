@@ -55,7 +55,6 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;

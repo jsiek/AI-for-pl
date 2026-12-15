@@ -47,7 +47,6 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (embedᶜˢ; more; none)
 open import proof.LR.Frame using (reveal; cast)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   typing-shiftᵗ-bind)
 open import proof.TypeSafety.Preservation using (reveal-zero-typing;

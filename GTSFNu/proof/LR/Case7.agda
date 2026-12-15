@@ -88,7 +88,6 @@ open import proof.LR.ConvMain using (allPair-from; OnlyCl-mono; pre∀;
   ℰ-pairI)
 open import proof.LR.Case6 using (upRefl; PreB-σ; FreshP-resp; FreshO-resp;
   FreshR-resp; to-∘∘; here→)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst)
 open import proof.LR.WorldProps using (renameTy-id; repL-rename; ⊒-trans;

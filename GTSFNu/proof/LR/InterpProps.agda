@@ -20,11 +20,10 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst₂)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
-  $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
+  $; _⊕[_]_; _⟨_⟩; blame)
 open import Reduction using (StoreChanges)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
@@ -372,8 +371,6 @@ mutual
   funStar-resp d n p q w {Vr = L ⊕[ op ] M} h ()
   funStar-resp d n p q w {Vr = Wr ⟨ c ⟩} h (i , r) =
     i , funRel-resp d n p q w h r
-  funStar-resp d n p q w {Vr = M ↑ c} h ()
-  funStar-resp d n p q w {Vr = M ↓ c} h ()
   funStar-resp d n p q w {Vr = blame} h ()
 
   allPair-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
@@ -436,8 +433,6 @@ mutual
   allDeadStar-resp d n p w {Vr = L ⊕[ op ] M} h ()
   allDeadStar-resp d n p w {Vr = Wr ⟨ c ⟩} h (i , r) =
     i , allDead-resp d n p w h r
-  allDeadStar-resp d n p w {Vr = M ↑ c} h ()
-  allDeadStar-resp d n p w {Vr = M ↓ c} h ()
   allDeadStar-resp d n p w {Vr = blame} h ()
 
 ------------------------------------------------------------------------

@@ -46,7 +46,7 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
   $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
 open import proof.LR.Precision
@@ -55,7 +55,6 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (_—→^_[_]_; none)
 open import Reduction using ([])
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps

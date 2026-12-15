@@ -27,8 +27,7 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)

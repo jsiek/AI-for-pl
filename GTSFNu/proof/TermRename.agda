@@ -22,7 +22,6 @@ open import Types
 open import Consistency
 open import Coercion
 open import CastTerms
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.Imprecision using (∈ᵗ-unique)
 open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id)
 

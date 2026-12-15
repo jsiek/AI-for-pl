@@ -38,7 +38,6 @@ open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ)
 open import proof.LR.Relation
 open import proof.LR.Frame using (reveal)
 open import Conversion using (〖_,_↑_〗)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-trans; ∘↪-idʳ;
   ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id;

@@ -13,10 +13,9 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ-syntax)
 
 open import Types
-open import Consistency using (_↪ᵗ_; empty; keep; skip; id↪ᵗ; wk↪ᵗ)
+open import Consistency using (_↪ᵗ_; empty; keep; skip; id↪ᵗ; wk↪ᵗ; _∘↪_)
 open import CastTerms
 open import Reduction
-open import proof.DGG.CenterRename using (_∘↪_)
 
 ------------------------------------------------------------------------
 -- Embeddings of stores

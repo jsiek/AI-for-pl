@@ -38,7 +38,6 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ; ⊢⟨⟩)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import Elaborate using (dynamic-function-cast)
 open import proof.TermRename using (renameEnv∼-∘; toRenameᵗ-∘′)
 open import proof.LR.Precision

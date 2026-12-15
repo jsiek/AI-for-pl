@@ -58,9 +58,8 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; toRenameᵗ-∘; _∘↪_)
   renaming (keep to keepᵗ)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   renameᵗᵐ-preserves-Value; renameᵗ-wk-eq)

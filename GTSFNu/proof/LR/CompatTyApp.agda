@@ -37,9 +37,8 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; id↪ᵗ; _∘↪_; toRenameᵗ-∘)
 open import CastTerms using (Term; Value; _⦂∀_[_]; renameᵗᵐ; ⊢•)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.LR.Precision hiding (back)

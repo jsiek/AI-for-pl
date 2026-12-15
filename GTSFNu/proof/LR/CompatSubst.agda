@@ -19,9 +19,8 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂)
 
 open import Types
-open import Consistency using (_↪ᵗ_; keep; skip; wk↪ᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; keep; skip; wk↪ᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.LR.WorldProps using (∘↪-idʳ;
   ∘↪-idˡ; skip-∘)

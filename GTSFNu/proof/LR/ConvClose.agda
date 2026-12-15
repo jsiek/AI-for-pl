@@ -51,8 +51,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; empty; keep; skip;
-  _⊢_∼_; renameᵐᶜ)
-open import proof.DGG.CenterRename using (_∘↪_)
+  _⊢_∼_; renameᵐᶜ; _∘↪_; toRenameᵗ-∘)
 open import Conversion
 open import CastTerms using (Term; _↑_; _↓_; _⟨_⟩; Value; Inert; `_; ƛ_;
   _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_; blame)
@@ -65,7 +64,6 @@ open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
   renameᵗ-injective)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘)
 open import proof.LR.Precision hiding (back)
 open import proof.LR.Desc
 open import proof.LR.World

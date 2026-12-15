@@ -157,7 +157,18 @@ and two `β-id` steps instead.  Generation never produces a compound
 identity (`〖_,_↑_〗` and `makeConceal` put `id` at atoms only), so no
 compiled program's run changes.  Only hand-written proof examples in
 `proof/DGG` are affected (`Example12Worlds`, and `Examples2`'s
-`nat-chain-target-id-X-reveal`); their expected runs change.
+`nat-chain-target-id-X-reveal`); their expected runs change.  With
+`∀♯ (id (＇0) ↦ id (＇0))`, Example 2 of `Examples2` (`P = ƛ x. x`,
+applied to 7) takes 10 steps instead of 8:
+
+    β-∀♯, β-Λ, β-⇒, β-⇒ (on id↦id), β-id, β-⇒, β,
+    seal-unseal, β-id, seal-unseal
+
+The old run was `β-reveal-∀, β-Λ, β-reveal-⇒, id-reveal,
+β-reveal-⇒, β, conceal-reveal, conceal-reveal`.  The extra steps
+come from the function identity: one `β-⇒` and two `β-id` replace one
+`id-reveal`.  Its checkpoints moved accordingly.  Every other example
+run keeps its length and shape, with rules renamed.
 
 **Substitution into a coercion needs composites.**  `subst∼` maps a
 tag at a variable to the tag at its image.  With seals that is not

@@ -8,8 +8,9 @@ module proof.LR.CastPrecision where
 --   * Two contexts: left terms in Δ, right terms in Δ′, related by a
 --     variable correspondence `Φ` (`proof.LR.Precision`).  A left-only `Λ`
 --     relates its body to the right term itself, unshifted.
---   * It covers the terms that elaboration produces: no conversions, no
---     `blame`, no runtime seals.  Those occur only after reduction, and
+--   * It covers the terms that elaboration produces: every cast is
+--     embedded evidence `⌈ c ⌉`, and there is no `blame` and no seal
+--     coercion.  Those occur only after reduction, and
 --     the logical relation relates them semantically, not by this
 --     relation.
 --   * Casts are related by a two-sided rule and a one-sided right rule.
@@ -26,6 +27,7 @@ open import Data.Fin using (zero)
 
 open import Types
 open import Consistency using (Env∼; _⊢_∼_)
+open import Coercion using (⌈_⌉)
 open import CastTerms
 open import Primitives
   using (Const; Prim; addℕ; and𝔹; κℕ; κ𝔹; constTy; primArgTy;
@@ -169,7 +171,7 @@ data _∣_⊢_⊑_⦂_⊑_∶_ {Δ Δ′} (Φ : Corr Δ Δ′) (γ : PrecCtx Φ)
     → Eager c′
     → (r : Φ ⊢ A ⊑ A′)
       ------------------------------------------
-    → Φ ∣ γ ⊢ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′ ∶ r
+    → Φ ∣ γ ⊢ M ⟨ ⌈ c ⌉ ⟩ ⊑ M′ ⟨ ⌈ c′ ⌉ ⟩ ⦂ A ⊑ A′ ∶ r
 
   -- the one-sided right cast rule, at the one cast elaboration inserts
   -- on the right alone: `？(id ★ ↦ id ★)` on an operator of type `★`
@@ -177,4 +179,4 @@ data _∣_⊢_⊑_⦂_⊑_∶_ {Δ Δ′} (Φ : Corr Δ Δ′) (γ : PrecCtx Φ)
     → Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ ★ ∶ p
     → (r : Φ ⊢ A ⊑ ★ ⇒ ★)
       ---------------------------------------------------------
-    → Φ ∣ γ ⊢ M ⊑ M′ ⟨ dynamic-function-cast ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r
+    → Φ ∣ γ ⊢ M ⊑ M′ ⟨ ⌈ dynamic-function-cast ⌉ ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r

@@ -29,11 +29,10 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Primitives
 open import TermCtx using () renaming (_∋_⦂_ to _∋ᶜ_⦂_)
-open import Consistency using (_↪ᵗ_)
+open import Consistency using (_↪ᵗ_; _∘↪_)
 open import CastTerms hiding (subst)
 import CastTerms
 open import Reduction using (β; δ-⊕)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.World

@@ -25,9 +25,8 @@ import Consistency as C
 open C using
   (_⊢_∼_; _↪ᵗ_; empty; keep; skip; id; _!; ？_; _↦_; gen_;
    renameEnv∼; wk↪ᵗ; idᶜ; genᵐ)
-open import Conversion using
-  (Conv↑; Conv↓; _⊢↑_; _⊢↓_; id↑; `∀↑_; unseal; seal; _↦↑_;
-   _↦↓_; ⊢↑-id; ⊢↑-∀; ⊢↑-unseal; ⊢↑-⇒; ⊢↓-seal; ⊢↓-⇒)
+import Coercion as ⇝
+open ⇝ using (_⊢_⇝_; ⌈_⌉; _♯_; _♭_; sealᵐ)
 open import Imprecision using
   (ImpEnv; VarImp; X⊑X; X⊑★; ★⊑★; ι⊑ι; ⇒⊑⇒; ∀⊑∀; ∀⊑; ι⊑★)
 open import Primitives using (κℕ)
@@ -39,7 +38,6 @@ import proof.DGG.ExampleTerms as Ex
 import proof.DGG.OneStep as Step
 open Step
   using (Δ′; change; next; reduction)
-import Conversion as Conv
 import proof.DGG.CastTermImprecision as CTI2
 import proof.DGG.CtxImp as CTX
 import proof.DGG.Example12Worlds as Ex12
@@ -207,7 +205,7 @@ example12-ℕ⇒ℕ⊑ℕ⇒ℕ-X =
 
 example12-initial-poly :
   reflWorld store-empty ∣ [] ⊢² Ex.polyId
-    ⊑ ((Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩) ⟨ Ex.να-α!→α? ⟩)
+    ⊑ ((Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩) ⟨ ⌈ Ex.να-α!→α? ⌉ ⟩)
     ∶ example12-∀⊑∀
 example12-initial-poly =
   ⊑cast² Ex.να-α!→α?
@@ -237,164 +235,116 @@ example12-rebase-Z-to-Y =
     Ex12.example12-Y-representation
 
 example12-target-Y-reveal :
-  Conv↑ 3
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-    (＇ (Fin.suc (Fin.suc Fin.zero))
-      ⇒ ＇ (Fin.suc (Fin.suc Fin.zero)))
-example12-target-Y-reveal =
-  seal (Fin.suc Fin.zero) (＇ (Fin.suc (Fin.suc Fin.zero))) ↦↑
-  unseal (Fin.suc Fin.zero) (＇ (Fin.suc (Fin.suc Fin.zero)))
+  C.extᵐ (sealᵐ {2}) ⊢ (＇ 1 ⇒ ＇ 1) ⇝ (＇ 2 ⇒ ＇ 2)
+example12-target-Y-reveal = 1 ♯ (＇ 2) ⇝.↦ 1 ♭ (＇ 2)
 
 example12-target-Z-reveal :
-  Conv↑ 3
-    (＇ (Fin.suc (Fin.suc Fin.zero))
-      ⇒ ＇ (Fin.suc (Fin.suc Fin.zero)))
-    (★ ⇒ ★)
-example12-target-Z-reveal =
-  seal (Fin.suc (Fin.suc Fin.zero)) ★ ↦↑
-  unseal (Fin.suc (Fin.suc Fin.zero)) ★
+  C.extᵐ (C.extᵐ (sealᵐ {1})) ⊢ (＇ 2 ⇒ ＇ 2) ⇝ (★ ⇒ ★)
+example12-target-Z-reveal = 2 ♯ ★ ⇝.↦ 2 ♭ ★
 
 example12-source-X-reveal :
-  Conv↑ 1 (＇ Fin.zero ⇒ ＇ Fin.zero) (‵ `ℕ ⇒ ‵ `ℕ)
-example12-source-X-reveal =
-  seal Fin.zero (‵ `ℕ) ↦↑ unseal Fin.zero (‵ `ℕ)
+  sealᵐ {1} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (‵ `ℕ ⇒ ‵ `ℕ)
+example12-source-X-reveal = 0 ♯ (‵ `ℕ) ⇝.↦ 0 ♭ (‵ `ℕ)
 
 example12-target-X-reveal :
-  Conv↑ 3 (＇ Fin.zero ⇒ ＇ Fin.zero) (‵ `ℕ ⇒ ‵ `ℕ)
-example12-target-X-reveal =
-  seal Fin.zero (‵ `ℕ) ↦↑ unseal Fin.zero (‵ `ℕ)
+  sealᵐ {3} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (‵ `ℕ ⇒ ‵ `ℕ)
+example12-target-X-reveal = 0 ♯ (‵ `ℕ) ⇝.↦ 0 ♭ (‵ `ℕ)
 
-example12-source-X-seal : Conv↓ 1 (‵ `ℕ) (＇ Fin.zero)
-example12-source-X-seal = seal Fin.zero (‵ `ℕ)
+example12-source-X-seal : sealᵐ {1} ⊢ ‵ `ℕ ⇝ ＇ 0
+example12-source-X-seal = 0 ♯ (‵ `ℕ)
 
-example12-target-X-seal : Conv↓ 3 (‵ `ℕ) (＇ Fin.zero)
-example12-target-X-seal = seal Fin.zero (‵ `ℕ)
+example12-target-X-seal : sealᵐ {3} ⊢ ‵ `ℕ ⇝ ＇ 0
+example12-target-X-seal = 0 ♯ (‵ `ℕ)
 
-example12-source-X-unseal : Conv↑ 1 (＇ Fin.zero) (‵ `ℕ)
-example12-source-X-unseal = unseal Fin.zero (‵ `ℕ)
+example12-source-X-unseal : sealᵐ {1} ⊢ ＇ 0 ⇝ ‵ `ℕ
+example12-source-X-unseal = 0 ♭ (‵ `ℕ)
 
-example12-target-X-unseal : Conv↑ 3 (＇ Fin.zero) (‵ `ℕ)
-example12-target-X-unseal = unseal Fin.zero (‵ `ℕ)
+example12-target-X-unseal : sealᵐ {3} ⊢ ＇ 0 ⇝ ‵ `ℕ
+example12-target-X-unseal = 0 ♭ (‵ `ℕ)
 
-example12-target-Z-seal :
-  Conv↓ 3 ★ (＇ (Fin.suc (Fin.suc Fin.zero)))
-example12-target-Z-seal =
-  seal (Fin.suc (Fin.suc Fin.zero)) ★
+example12-target-Z-seal : C.extᵐ (C.extᵐ (sealᵐ {1})) ⊢ ★ ⇝ ＇ 2
+example12-target-Z-seal = 2 ♯ ★
 
-example12-target-Y-seal :
-  Conv↓ 3 (＇ (Fin.suc (Fin.suc Fin.zero))) (＇ (Fin.suc Fin.zero))
-example12-target-Y-seal =
-  seal (Fin.suc Fin.zero) (＇ (Fin.suc (Fin.suc Fin.zero)))
+example12-target-Y-seal : C.extᵐ (sealᵐ {2}) ⊢ ＇ 2 ⇝ ＇ 1
+example12-target-Y-seal = 1 ♯ (＇ 2)
 
-example12-target-Y-unseal :
-  Conv↑ 3 (＇ (Fin.suc Fin.zero)) (＇ (Fin.suc (Fin.suc Fin.zero)))
-example12-target-Y-unseal =
-  unseal (Fin.suc Fin.zero) (＇ (Fin.suc (Fin.suc Fin.zero)))
+example12-target-Y-unseal : C.extᵐ (sealᵐ {2}) ⊢ ＇ 1 ⇝ ＇ 2
+example12-target-Y-unseal = 1 ♭ (＇ 2)
 
-example12-target-Z-unseal :
-  Conv↑ 3 (＇ (Fin.suc (Fin.suc Fin.zero))) ★
-example12-target-Z-unseal =
-  unseal (Fin.suc (Fin.suc Fin.zero)) ★
+example12-target-Z-unseal : C.extᵐ (C.extᵐ (sealᵐ {1})) ⊢ ＇ 2 ⇝ ★
+example12-target-Z-unseal = 2 ♭ ★
 
 example12-target-Y-reveal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-target-store CTX.⊢↑[ just (Fin.suc Fin.zero) ]
     example12-target-Y-reveal
 example12-target-Y-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both
-    (Conv.⊢↓-sealˣ Ex12.example12-target-Y∋)
-    (Conv.⊢↑-unsealˣ Ex12.example12-target-Y∋)
+  CTX.⊢↑-⇒ˣ CTX.join-both
+    (CTX.⊢↓-sealˣ Ex12.example12-target-Y∋)
+    (CTX.⊢↑-unsealˣ Ex12.example12-target-Y∋)
 
 example12-target-Z-reveal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex12.example12-target-store CTX.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-reveal
 example12-target-Z-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both
-    (Conv.⊢↓-sealˣ Ex12.example12-target-Z∋)
-    (Conv.⊢↑-unsealˣ Ex12.example12-target-Z∋)
-
-example12-source-X-reveal-⊢ :
-  Ex12.example12-source-store ⊢↑ example12-source-X-reveal
-example12-source-X-reveal-⊢ =
-  ⊢↑-⇒ (⊢↓-seal Ex12.example12-source-X∋)
-    (⊢↑-unseal Ex12.example12-source-X∋)
-
-example12-target-X-reveal-⊢ :
-  Ex12.example12-target-store ⊢↑ example12-target-X-reveal
-example12-target-X-reveal-⊢ =
-  ⊢↑-⇒ (⊢↓-seal Ex12.example12-target-X∋)
-    (⊢↑-unseal Ex12.example12-target-X∋)
-
-example12-source-X-seal-⊢ :
-  Ex12.example12-source-store ⊢↓ example12-source-X-seal
-example12-source-X-seal-⊢ = ⊢↓-seal Ex12.example12-source-X∋
-
-example12-target-X-seal-⊢ :
-  Ex12.example12-target-store ⊢↓ example12-target-X-seal
-example12-target-X-seal-⊢ = ⊢↓-seal Ex12.example12-target-X∋
+  CTX.⊢↑-⇒ˣ CTX.join-both
+    (CTX.⊢↓-sealˣ Ex12.example12-target-Z∋)
+    (CTX.⊢↑-unsealˣ Ex12.example12-target-Z∋)
 
 example12-source-X-seal-⊢ˣ :
-  Ex12.example12-source-store Conv.⊢↓[ just Fin.zero ] example12-source-X-seal
+  Ex12.example12-source-store CTX.⊢↓[ just Fin.zero ] example12-source-X-seal
 example12-source-X-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-source-X∋
+  CTX.⊢↓-sealˣ Ex12.example12-source-X∋
 
 example12-target-X-seal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↓[ just Fin.zero ] example12-target-X-seal
+  Ex12.example12-target-store CTX.⊢↓[ just Fin.zero ] example12-target-X-seal
 example12-target-X-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-target-X∋
-
-example12-source-X-unseal-⊢ :
-  Ex12.example12-source-store ⊢↑ example12-source-X-unseal
-example12-source-X-unseal-⊢ = ⊢↑-unseal Ex12.example12-source-X∋
-
-example12-target-X-unseal-⊢ :
-  Ex12.example12-target-store ⊢↑ example12-target-X-unseal
-example12-target-X-unseal-⊢ = ⊢↑-unseal Ex12.example12-target-X∋
+  CTX.⊢↓-sealˣ Ex12.example12-target-X∋
 
 example12-source-X-unseal-⊢ˣ :
-  Ex12.example12-source-store Conv.⊢↑[ just Fin.zero ] example12-source-X-unseal
+  Ex12.example12-source-store CTX.⊢↑[ just Fin.zero ] example12-source-X-unseal
 example12-source-X-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-source-X∋
+  CTX.⊢↑-unsealˣ Ex12.example12-source-X∋
 
 example12-target-X-unseal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just Fin.zero ] example12-target-X-unseal
+  Ex12.example12-target-store CTX.⊢↑[ just Fin.zero ] example12-target-X-unseal
 example12-target-X-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-target-X∋
+  CTX.⊢↑-unsealˣ Ex12.example12-target-X∋
 
 example12-source-X-reveal-⊢ˣ :
-  Ex12.example12-source-store Conv.⊢↑[ just Fin.zero ] example12-source-X-reveal
+  Ex12.example12-source-store CTX.⊢↑[ just Fin.zero ] example12-source-X-reveal
 example12-source-X-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both example12-source-X-seal-⊢ˣ
+  CTX.⊢↑-⇒ˣ CTX.join-both example12-source-X-seal-⊢ˣ
     example12-source-X-unseal-⊢ˣ
 
 example12-target-X-reveal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just Fin.zero ] example12-target-X-reveal
+  Ex12.example12-target-store CTX.⊢↑[ just Fin.zero ] example12-target-X-reveal
 example12-target-X-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both example12-target-X-seal-⊢ˣ
+  CTX.⊢↑-⇒ˣ CTX.join-both example12-target-X-seal-⊢ˣ
     example12-target-X-unseal-⊢ˣ
 
 example12-target-Z-seal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↓[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex12.example12-target-store CTX.⊢↓[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-seal
 example12-target-Z-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-target-Z∋
+  CTX.⊢↓-sealˣ Ex12.example12-target-Z∋
 
 example12-target-Y-seal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↓[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-target-store CTX.⊢↓[ just (Fin.suc Fin.zero) ]
     example12-target-Y-seal
 example12-target-Y-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-target-Y∋
+  CTX.⊢↓-sealˣ Ex12.example12-target-Y∋
 
 example12-target-Y-unseal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-target-store CTX.⊢↑[ just (Fin.suc Fin.zero) ]
     example12-target-Y-unseal
 example12-target-Y-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-target-Y∋
+  CTX.⊢↑-unsealˣ Ex12.example12-target-Y∋
 
 example12-target-Z-unseal-⊢ˣ :
-  Ex12.example12-target-store Conv.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex12.example12-target-store CTX.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-unseal
 example12-target-Z-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-target-Z∋
+  CTX.⊢↑-unsealˣ Ex12.example12-target-Z∋
 
 example12-X-function-to-star :
   (＇ Fin.zero ⇒ ＇ Fin.zero) ⊑ᵂ⟨ Ex12.example12-world-X ⟩
@@ -453,20 +403,22 @@ example12-lambda-Y =
 
 example12-lambda-Z :
   Ex12.example12-world-Z ∣ [] ⊢² ƛ (` 0)
-    ⊑ (ƛ (` 0)) ↑ example12-target-Y-reveal ∶
+    ⊑ (ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩ ∶
       example12-Z-function-local
 example12-lambda-Z =
-  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y) CTX.same-[]
+  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y)
+    CTX.same-[]
     example12-target-Y-reveal-⊢ˣ example12-lambda-Y
     example12-Z-function-local
 
 example12-lambda-star :
   Ex12.example12-world-X ∣ [] ⊢² ƛ (` 0)
-    ⊑ ((ƛ (` 0)) ↑ example12-target-Y-reveal)
-        ↑ example12-target-Z-reveal ∶
+    ⊑ ((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+        ⟨ example12-target-Z-reveal ⟩ ∶
       example12-X-function-to-star
 example12-lambda-star =
-  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z) CTX.same-[]
+  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z)
+    CTX.same-[]
     example12-target-Z-reveal-⊢ˣ example12-lambda-Z
     example12-X-function-to-star
 
@@ -518,9 +470,9 @@ example12-target-★?X = ？ (id (＇ Fin.zero))
 
 example12-lambda-star-id :
   Ex12.example12-world-X ∣ [] ⊢² ƛ (` 0)
-    ⊑ (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-        ↑ example12-target-Z-reveal)
-        ⟨ example12-target-id★↦id★ ⟩ ∶
+    ⊑ (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+        ⟨ example12-target-Z-reveal ⟩)
+        ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩ ∶
       example12-X-function-to-star
 example12-lambda-star-id =
   ⊑cast² example12-target-id★↦id★ example12-lambda-star
@@ -528,10 +480,10 @@ example12-lambda-star-id =
 
 example12-lambda-X :
   Ex12.example12-world-X ∣ [] ⊢² ƛ (` 0)
-    ⊑ ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-        ↑ example12-target-Z-reveal)
-        ⟨ example12-target-id★↦id★ ⟩)
-        ⟨ example12-target-X?↦X? ⟩ ∶
+    ⊑ ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+        ⟨ example12-target-Z-reveal ⟩)
+        ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+        ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩ ∶
       example12-X-function-local
 example12-lambda-X =
   ⊑cast² example12-target-X?↦X? example12-lambda-star-id
@@ -539,12 +491,12 @@ example12-lambda-X =
 
 example12-function-checkpoint₁ :
   Ex12.example12-world-X ∣ [] ⊢²
-    (ƛ (` 0)) ↑ example12-source-X-reveal
-    ⊑ (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-        ↑ example12-target-Z-reveal)
-        ⟨ example12-target-id★↦id★ ⟩)
-        ⟨ example12-target-X?↦X? ⟩)
-        ↑ example12-target-X-reveal ∶
+    (ƛ (` 0)) ⟨ example12-source-X-reveal ⟩
+    ⊑ (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+        ⟨ example12-target-Z-reveal ⟩)
+        ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+        ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩)
+        ⟨ example12-target-X-reveal ⟩ ∶
       example12-ℕ⇒ℕ⊑ℕ⇒ℕ-X
 example12-function-checkpoint₁ =
   reveal⊑reveal² (λ _ eq → eq) example12-rebase-X-same CTX.same-[]
@@ -561,8 +513,8 @@ example12-checkpoint₁ =
 
 example12-sealed-const :
   Ex12.example12-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ ($ (κℕ 7)) ↓ example12-target-X-seal ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ ($ (κℕ 7)) ⟨ example12-target-X-seal ⟩ ∶
       example12-X-var⊑
 example12-sealed-const =
   CTI2.conceal⊑conceal²
@@ -573,12 +525,12 @@ example12-sealed-const =
 
 example12-application-checkpoint₂ :
   Ex12.example12-world-X ∣ [] ⊢²
-    (ƛ (` 0)) · (($ (κℕ 7)) ↓ example12-source-X-seal)
-    ⊑ (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-        ↑ example12-target-Z-reveal)
-        ⟨ example12-target-id★↦id★ ⟩)
-        ⟨ example12-target-X?↦X? ⟩)
-        · (($ (κℕ 7)) ↓ example12-target-X-seal) ∶
+    (ƛ (` 0)) · (($ (κℕ 7)) ⟨ example12-source-X-seal ⟩)
+    ⊑ (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+        ⟨ example12-target-Z-reveal ⟩)
+        ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+        ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩)
+        · (($ (κℕ 7)) ⟨ example12-target-X-seal ⟩) ∶
       example12-X-var⊑
 example12-application-checkpoint₂ =
   ·⊑·² example12-lambda-X example12-sealed-const
@@ -594,9 +546,9 @@ example12-checkpoint₂ =
 
 example12-target-X!-checkpoint₃ :
   Ex12.example12-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ (($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩ ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ (($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩ ∶
       example12-X-var-to-star
 example12-target-X!-checkpoint₃ =
   ⊑cast² example12-target-X! example12-sealed-const
@@ -604,68 +556,72 @@ example12-target-X!-checkpoint₃ =
 
 example12-target-Z-seal-checkpoint₃ :
   Ex12.example12-world-Z ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ ((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩ ∶
       example12-Z-var⊑
 example12-target-Z-seal-checkpoint₃ =
-  CTI2.⊑conceal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z) CTX.same-[]
+  CTI2.⊑conceal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z)
+    CTX.same-[]
     example12-target-Z-seal-⊢ˣ example12-target-X!-checkpoint₃
     example12-Z-var⊑
 
 example12-target-Y-seal-checkpoint₃ :
   Ex12.example12-world-Y ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ (((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩ ∶
       example12-Y-var⊑
 example12-target-Y-seal-checkpoint₃ =
-  CTI2.⊑conceal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y) CTX.same-[]
+  CTI2.⊑conceal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y)
+    CTX.same-[]
     example12-target-Y-seal-⊢ˣ example12-target-Z-seal-checkpoint₃
     example12-Y-var⊑
 
 example12-target-Y-unseal-checkpoint₃ :
   Ex12.example12-world-Z ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ (((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal
-        ↑ example12-target-Y-unseal ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩
+        ⟨ example12-target-Y-unseal ⟩ ∶
       example12-Z-var⊑
 example12-target-Y-unseal-checkpoint₃ =
-  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y) CTX.same-[]
+  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ example12-rebase-Z-to-Y)
+    CTX.same-[]
     example12-target-Y-unseal-⊢ˣ example12-target-Y-seal-checkpoint₃
     example12-Z-var⊑
 
 example12-target-Z-unseal-checkpoint₃ :
   Ex12.example12-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ (((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal
-        ↑ example12-target-Y-unseal
-        ↑ example12-target-Z-unseal ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩
+        ⟨ example12-target-Y-unseal ⟩
+        ⟨ example12-target-Z-unseal ⟩ ∶
       example12-X-var-to-star
 example12-target-Z-unseal-checkpoint₃ =
-  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z) CTX.same-[]
+  CTI2.⊑reveal² (λ _ eq → eq) (CTX.rebase-varᴿ Ex12.example12-rebase-X-to-Z)
+    CTX.same-[]
     example12-target-Z-unseal-⊢ˣ example12-target-Y-unseal-checkpoint₃
     example12-X-var-to-star
 
 example12-target-id★-checkpoint₃ :
   Ex12.example12-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ (((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal
-        ↑ example12-target-Y-unseal)
-        ↑ example12-target-Z-unseal)
-        ⟨ example12-target-id★ ⟩ ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ (((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩
+        ⟨ example12-target-Y-unseal ⟩)
+        ⟨ example12-target-Z-unseal ⟩)
+        ⟨ ⌈ example12-target-id★ ⌉ ⟩ ∶
       example12-X-var-to-star
 example12-target-id★-checkpoint₃ =
   ⊑cast² example12-target-id★ example12-target-Z-unseal-checkpoint₃
@@ -673,15 +629,15 @@ example12-target-id★-checkpoint₃ =
 
 example12-target-★?X-checkpoint₃ :
   Ex12.example12-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ example12-source-X-seal
-    ⊑ ((((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal
-        ↑ example12-target-Y-unseal)
-        ↑ example12-target-Z-unseal)
-        ⟨ example12-target-id★ ⟩)
-        ⟨ example12-target-★?X ⟩ ∶
+    ($ (κℕ 7)) ⟨ example12-source-X-seal ⟩
+    ⊑ ((((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩
+        ⟨ example12-target-Y-unseal ⟩)
+        ⟨ example12-target-Z-unseal ⟩)
+        ⟨ ⌈ example12-target-id★ ⌉ ⟩)
+        ⟨ ⌈ example12-target-★?X ⌉ ⟩ ∶
       example12-X-var⊑
 example12-target-★?X-checkpoint₃ =
   ⊑cast² example12-target-★?X example12-target-id★-checkpoint₃
@@ -697,8 +653,23 @@ example12-checkpoint₃ =
     example12-ℕ⊑ℕ-X
 
 ------------------------------------------------------------------------
--- Example 2: β-reveal-∀ followed by β-Λ, with a path to ℕ
+-- Example 2: β-∀♯ followed by β-Λ, with a path to ℕ
 ------------------------------------------------------------------------
+
+-- The target run (P = ƛ (` 0), Y = 0, X = 1 after step 2):
+--   0. ((Λ P ⟨ ∀♯ (id ↦ id) ⟩) ⦂∀ [ ℕ ]) · 7
+--   1. β-∀♯:        ((Λ P ⦂∀ [ X ]) ⟨ id ↦ id ⟩ ⟨ X♯ ↦ X♭ ⟩) · 7
+--   2. β-Λ:         (P ⟨ Y♯ ↦ Y♭ ⟩ ⟨ id ↦ id ⟩ ⟨ X♯ ↦ X♭ ⟩) · 7
+--   3. β-⇒:         ((P ⟨ Y♯ ↦ Y♭ ⟩ ⟨ id ↦ id ⟩) · 7 ⟨ X♯ ⟩) ⟨ X♭ ⟩
+--   4. β-⇒:         ((P ⟨ Y♯ ↦ Y♭ ⟩) · 7 ⟨ X♯ ⟩ ⟨ id ⟩) ⟨ id ⟩ ⟨ X♭ ⟩
+--   5. β-id:        ((P ⟨ Y♯ ↦ Y♭ ⟩) · 7 ⟨ X♯ ⟩) ⟨ id ⟩ ⟨ X♭ ⟩
+--   6. β-⇒:         ((P · 7 ⟨ X♯ ⟩ ⟨ Y♯ ⟩) ⟨ Y♭ ⟩) ⟨ id ⟩ ⟨ X♭ ⟩
+--   7. β:           7 ⟨ X♯ ⟩ ⟨ Y♯ ⟩ ⟨ Y♭ ⟩ ⟨ id ⟩ ⟨ X♭ ⟩
+--   8. seal-unseal: 7 ⟨ X♯ ⟩ ⟨ id ⟩ ⟨ X♭ ⟩
+--   9. β-id:        7 ⟨ X♯ ⟩ ⟨ X♭ ⟩
+--  10. seal-unseal: 7
+-- The source steps β-Λ, β-⇒, β, seal-unseal are matched by target
+-- steps 1-2, 3, 4-9 and 10 (checkpoints 1-4 below).
 
 nat-chain-more-precise : Term 0
 nat-chain-more-precise = Ex12.example12-nat-chain-source
@@ -790,15 +761,36 @@ nat-target-step₇ : Step.OneStep nat-target-store₇ nat-target₇
 nat-target-step₇ =
   Step.from-just-step (step? nat-target-store₇ nat-target₇) refl
 
-nat-target-final : Term (Δ′ nat-target-step₇)
-nat-target-final = next nat-target-step₇
+nat-target₈ : Term (Δ′ nat-target-step₇)
+nat-target₈ = next nat-target-step₇
 
-nat-target-changes : StoreChanges 0 (Δ′ nat-target-step₇)
+nat-target-store₈ : TyStore (Δ′ nat-target-step₇)
+nat-target-store₈ = Step.store-after nat-target-step₇
+
+nat-target-step₈ : Step.OneStep nat-target-store₈ nat-target₈
+nat-target-step₈ =
+  Step.from-just-step (step? nat-target-store₈ nat-target₈) refl
+
+nat-target₉ : Term (Δ′ nat-target-step₈)
+nat-target₉ = next nat-target-step₈
+
+nat-target-store₉ : TyStore (Δ′ nat-target-step₈)
+nat-target-store₉ = Step.store-after nat-target-step₈
+
+nat-target-step₉ : Step.OneStep nat-target-store₉ nat-target₉
+nat-target-step₉ =
+  Step.from-just-step (step? nat-target-store₉ nat-target₉) refl
+
+nat-target-final : Term (Δ′ nat-target-step₉)
+nat-target-final = next nat-target-step₉
+
+nat-target-changes : StoreChanges 0 (Δ′ nat-target-step₉)
 nat-target-changes =
   change nat-target-step₀ ∷ change nat-target-step₁ ∷
   change nat-target-step₂ ∷ change nat-target-step₃ ∷
   change nat-target-step₄ ∷ change nat-target-step₅ ∷
-  change nat-target-step₆ ∷ change nat-target-step₇ ∷ []
+  change nat-target-step₆ ∷ change nat-target-step₇ ∷
+  change nat-target-step₈ ∷ change nat-target-step₉ ∷ []
 
 nat-chain-more-imprecise-reduction :
   nat-chain-more-imprecise —↠[ nat-target-changes ] nat-target-final
@@ -819,6 +811,10 @@ nat-chain-more-imprecise-reduction =
   —→[ change nat-target-step₆ ]⟨ reduction nat-target-step₆ ⟩
   nat-target₇
   —→[ change nat-target-step₇ ]⟨ reduction nat-target-step₇ ⟩
+  nat-target₈
+  —→[ change nat-target-step₈ ]⟨ reduction nat-target-step₈ ⟩
+  nat-target₉
+  —→[ change nat-target-step₉ ]⟨ reduction nat-target-step₉ ⟩
   nat-target-final ∎[]
 
 nat-chain-ℕ⊑ℕ₀ :
@@ -835,129 +831,90 @@ nat-chain-ℕ⇒ℕ⊑ℕ⇒ℕ-X :
 nat-chain-ℕ⇒ℕ⊑ℕ⇒ℕ-X =
   ℕ⇒ℕ⊑ℕ⇒ℕ² {W = Ex12.example12-nat-chain-world-X}
 
-nat-chain-source-X-seal : Conv↓ 1 (‵ `ℕ) (＇ Fin.zero)
-nat-chain-source-X-seal = seal Fin.zero (‵ `ℕ)
+nat-chain-source-X-seal : sealᵐ {1} ⊢ ‵ `ℕ ⇝ ＇ 0
+nat-chain-source-X-seal = 0 ♯ (‵ `ℕ)
 
-nat-chain-source-X-unseal : Conv↑ 1 (＇ Fin.zero) (‵ `ℕ)
-nat-chain-source-X-unseal = unseal Fin.zero (‵ `ℕ)
+nat-chain-source-X-unseal : sealᵐ {1} ⊢ ＇ 0 ⇝ ‵ `ℕ
+nat-chain-source-X-unseal = 0 ♭ (‵ `ℕ)
 
 nat-chain-source-X-reveal :
-  Conv↑ 1 (＇ Fin.zero ⇒ ＇ Fin.zero) (‵ `ℕ ⇒ ‵ `ℕ)
+  sealᵐ {1} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (‵ `ℕ ⇒ ‵ `ℕ)
 nat-chain-source-X-reveal =
-  nat-chain-source-X-seal ↦↑ nat-chain-source-X-unseal
+  nat-chain-source-X-seal ⇝.↦ nat-chain-source-X-unseal
 
-nat-chain-target-X-seal :
-  Conv↓ 2 (‵ `ℕ) (＇ (Fin.suc Fin.zero))
-nat-chain-target-X-seal = seal (Fin.suc Fin.zero) (‵ `ℕ)
+nat-chain-target-X-seal : C.extᵐ (sealᵐ {1}) ⊢ ‵ `ℕ ⇝ ＇ 1
+nat-chain-target-X-seal = 1 ♯ (‵ `ℕ)
 
-nat-chain-target-X-unseal :
-  Conv↑ 2 (＇ (Fin.suc Fin.zero)) (‵ `ℕ)
-nat-chain-target-X-unseal = unseal (Fin.suc Fin.zero) (‵ `ℕ)
+nat-chain-target-X-unseal : C.extᵐ (sealᵐ {1}) ⊢ ＇ 1 ⇝ ‵ `ℕ
+nat-chain-target-X-unseal = 1 ♭ (‵ `ℕ)
 
 nat-chain-target-X-reveal :
-  Conv↑ 2
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-    (‵ `ℕ ⇒ ‵ `ℕ)
+  C.extᵐ (sealᵐ {1}) ⊢ (＇ 1 ⇒ ＇ 1) ⇝ (‵ `ℕ ⇒ ‵ `ℕ)
 nat-chain-target-X-reveal =
-  nat-chain-target-X-seal ↦↑ nat-chain-target-X-unseal
+  nat-chain-target-X-seal ⇝.↦ nat-chain-target-X-unseal
 
-nat-chain-target-Y-seal :
-  Conv↓ 2 (＇ (Fin.suc Fin.zero)) (＇ Fin.zero)
-nat-chain-target-Y-seal = seal Fin.zero (＇ (Fin.suc Fin.zero))
+nat-chain-target-Y-seal : sealᵐ {2} ⊢ ＇ 1 ⇝ ＇ 0
+nat-chain-target-Y-seal = 0 ♯ (＇ 1)
 
-nat-chain-target-Y-unseal :
-  Conv↑ 2 (＇ Fin.zero) (＇ (Fin.suc Fin.zero))
-nat-chain-target-Y-unseal = unseal Fin.zero (＇ (Fin.suc Fin.zero))
+nat-chain-target-Y-unseal : sealᵐ {2} ⊢ ＇ 0 ⇝ ＇ 1
+nat-chain-target-Y-unseal = 0 ♭ (＇ 1)
 
 nat-chain-target-Y-reveal :
-  Conv↑ 2
-    (＇ Fin.zero ⇒ ＇ Fin.zero)
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
+  sealᵐ {2} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (＇ 1 ⇒ ＇ 1)
 nat-chain-target-Y-reveal =
-  nat-chain-target-Y-seal ↦↑ nat-chain-target-Y-unseal
+  nat-chain-target-Y-seal ⇝.↦ nat-chain-target-Y-unseal
 
+-- β-∀♯ exposes the body `id ↦ id` of Example12Worlds' generated `∀♯`
+-- (mode `C.extᵐ sealᵐ`); β-Λ's `bind` extends that mode once more.
 nat-chain-target-id-X-reveal :
-  Conv↑ 2
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-nat-chain-target-id-X-reveal =
-  id↑ (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-
-nat-chain-source-X-seal-⊢ :
-  Ex12.example12-nat-chain-source-store ⊢↓ nat-chain-source-X-seal
-nat-chain-source-X-seal-⊢ =
-  ⊢↓-seal Ex12.example12-nat-chain-source-X∋
+  C.extᵐ (C.extᵐ (sealᵐ {0})) ⊢ (＇ 1 ⇒ ＇ 1) ⇝ (＇ 1 ⇒ ＇ 1)
+nat-chain-target-id-X-reveal = ⇝.id (＇ 1) ⇝.↦ ⇝.id (＇ 1)
 
 nat-chain-source-X-seal-⊢ˣ :
-  Ex12.example12-nat-chain-source-store Conv.⊢↓[ just Fin.zero ]
+  Ex12.example12-nat-chain-source-store CTX.⊢↓[ just Fin.zero ]
     nat-chain-source-X-seal
 nat-chain-source-X-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-nat-chain-source-X∋
-
-nat-chain-source-X-unseal-⊢ :
-  Ex12.example12-nat-chain-source-store ⊢↑ nat-chain-source-X-unseal
-nat-chain-source-X-unseal-⊢ =
-  ⊢↑-unseal Ex12.example12-nat-chain-source-X∋
+  CTX.⊢↓-sealˣ Ex12.example12-nat-chain-source-X∋
 
 nat-chain-source-X-unseal-⊢ˣ :
-  Ex12.example12-nat-chain-source-store Conv.⊢↑[ just Fin.zero ]
+  Ex12.example12-nat-chain-source-store CTX.⊢↑[ just Fin.zero ]
     nat-chain-source-X-unseal
 nat-chain-source-X-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-nat-chain-source-X∋
-
-nat-chain-source-X-reveal-⊢ :
-  Ex12.example12-nat-chain-source-store ⊢↑ nat-chain-source-X-reveal
-nat-chain-source-X-reveal-⊢ =
-  ⊢↑-⇒ nat-chain-source-X-seal-⊢ nat-chain-source-X-unseal-⊢
+  CTX.⊢↑-unsealˣ Ex12.example12-nat-chain-source-X∋
 
 nat-chain-source-X-reveal-⊢ˣ :
-  Ex12.example12-nat-chain-source-store Conv.⊢↑[ just Fin.zero ]
+  Ex12.example12-nat-chain-source-store CTX.⊢↑[ just Fin.zero ]
     nat-chain-source-X-reveal
 nat-chain-source-X-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both nat-chain-source-X-seal-⊢ˣ
+  CTX.⊢↑-⇒ˣ CTX.join-both nat-chain-source-X-seal-⊢ˣ
     nat-chain-source-X-unseal-⊢ˣ
 
-nat-chain-target-X-seal-⊢ :
-  Ex12.example12-nat-chain-target-store ⊢↓ nat-chain-target-X-seal
-nat-chain-target-X-seal-⊢ =
-  ⊢↓-seal Ex12.example12-nat-chain-target-X∋
-
 nat-chain-target-X-seal-⊢ˣ :
-  Ex12.example12-nat-chain-target-store Conv.⊢↓[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-nat-chain-target-store CTX.⊢↓[ just (Fin.suc Fin.zero) ]
     nat-chain-target-X-seal
 nat-chain-target-X-seal-⊢ˣ =
-  Conv.⊢↓-sealˣ Ex12.example12-nat-chain-target-X∋
-
-nat-chain-target-X-unseal-⊢ :
-  Ex12.example12-nat-chain-target-store ⊢↑ nat-chain-target-X-unseal
-nat-chain-target-X-unseal-⊢ =
-  ⊢↑-unseal Ex12.example12-nat-chain-target-X∋
+  CTX.⊢↓-sealˣ Ex12.example12-nat-chain-target-X∋
 
 nat-chain-target-X-unseal-⊢ˣ :
-  Ex12.example12-nat-chain-target-store Conv.⊢↑[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-nat-chain-target-store CTX.⊢↑[ just (Fin.suc Fin.zero) ]
     nat-chain-target-X-unseal
 nat-chain-target-X-unseal-⊢ˣ =
-  Conv.⊢↑-unsealˣ Ex12.example12-nat-chain-target-X∋
-
-nat-chain-target-X-reveal-⊢ :
-  Ex12.example12-nat-chain-target-store ⊢↑ nat-chain-target-X-reveal
-nat-chain-target-X-reveal-⊢ =
-  ⊢↑-⇒ nat-chain-target-X-seal-⊢ nat-chain-target-X-unseal-⊢
+  CTX.⊢↑-unsealˣ Ex12.example12-nat-chain-target-X∋
 
 nat-chain-target-X-reveal-⊢ˣ :
-  Ex12.example12-nat-chain-target-store Conv.⊢↑[ just (Fin.suc Fin.zero) ]
+  Ex12.example12-nat-chain-target-store CTX.⊢↑[ just (Fin.suc Fin.zero) ]
     nat-chain-target-X-reveal
 nat-chain-target-X-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both nat-chain-target-X-seal-⊢ˣ
+  CTX.⊢↑-⇒ˣ CTX.join-both nat-chain-target-X-seal-⊢ˣ
     nat-chain-target-X-unseal-⊢ˣ
 
 nat-chain-target-Y-reveal-⊢ˣ :
-  Ex12.example12-nat-chain-target-store Conv.⊢↑[ just Fin.zero ]
+  Ex12.example12-nat-chain-target-store CTX.⊢↑[ just Fin.zero ]
     nat-chain-target-Y-reveal
 nat-chain-target-Y-reveal-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both
-    (Conv.⊢↓-sealˣ Ex12.example12-nat-chain-target-Y∋)
-    (Conv.⊢↑-unsealˣ Ex12.example12-nat-chain-target-Y∋)
+  CTX.⊢↑-⇒ˣ CTX.join-both
+    (CTX.⊢↓-sealˣ Ex12.example12-nat-chain-target-Y∋)
+    (CTX.⊢↑-unsealˣ Ex12.example12-nat-chain-target-Y∋)
 
 nat-chain-X-var⊑ :
   ＇ Fin.zero ⊑ᵂ⟨ Ex12.example12-nat-chain-world-X ⟩
@@ -991,7 +948,7 @@ nat-chain-Y-function-local =
 
 nat-chain-polyId-target-reveal :
   reflWorld store-empty ∣ [] ⊢² Ex.polyId
-    ⊑ Ex.polyId ↑ Ex12.example12-nat-chain-reveal ∶
+    ⊑ Ex.polyId ⟨ Ex12.example12-nat-chain-reveal ⟩ ∶
       example12-∀⊑∀
 nat-chain-polyId-target-reveal =
   CTI2.⊑reveal² (λ _ eq → eq) CTX.rebase-idᴿ CTX.same-[]
@@ -1019,7 +976,7 @@ nat-chain-lambda-Y =
 
 nat-chain-lambda-X :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢² ƛ (` 0)
-    ⊑ (ƛ (` 0)) ↑ nat-chain-target-Y-reveal ∶
+    ⊑ (ƛ (` 0)) ⟨ nat-chain-target-Y-reveal ⟩ ∶
       nat-chain-X-function-local
 nat-chain-lambda-X =
   CTI2.⊑reveal² (λ _ eq → eq)
@@ -1029,20 +986,20 @@ nat-chain-lambda-X =
 
 nat-chain-lambda-X-id :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢² ƛ (` 0)
-    ⊑ ((ƛ (` 0)) ↑ nat-chain-target-Y-reveal)
-        ↑ nat-chain-target-id-X-reveal ∶
+    ⊑ ((ƛ (` 0)) ⟨ nat-chain-target-Y-reveal ⟩)
+        ⟨ nat-chain-target-id-X-reveal ⟩ ∶
       nat-chain-X-function-local
 nat-chain-lambda-X-id =
   CTI2.⊑reveal² (λ _ eq → eq) CTX.rebase-idᴿ CTX.same-[]
-    Conv.⊢↑-idˣ nat-chain-lambda-X
+    (CTX.⊢↑-⇒ˣ CTX.join-none CTX.⊢↓-idˣ CTX.⊢↑-idˣ) nat-chain-lambda-X
     nat-chain-X-function-local
 
 nat-chain-function-checkpoint₁ :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢²
-    (ƛ (` 0)) ↑ nat-chain-source-X-reveal
-    ⊑ (((ƛ (` 0)) ↑ nat-chain-target-Y-reveal)
-        ↑ nat-chain-target-id-X-reveal)
-        ↑ nat-chain-target-X-reveal ∶
+    (ƛ (` 0)) ⟨ nat-chain-source-X-reveal ⟩
+    ⊑ (((ƛ (` 0)) ⟨ nat-chain-target-Y-reveal ⟩)
+        ⟨ nat-chain-target-id-X-reveal ⟩)
+        ⟨ nat-chain-target-X-reveal ⟩ ∶
       nat-chain-ℕ⇒ℕ⊑ℕ⇒ℕ-X
 nat-chain-function-checkpoint₁ =
   reveal⊑reveal² (λ _ eq → eq) nat-chain-rebase-X-same CTX.same-[]
@@ -1059,8 +1016,8 @@ nat-chain-checkpoint₁ =
 
 nat-chain-sealed-const-X :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢²
-    ($ (κℕ 7)) ↓ nat-chain-source-X-seal
-    ⊑ ($ (κℕ 7)) ↓ nat-chain-target-X-seal ∶
+    ($ (κℕ 7)) ⟨ nat-chain-source-X-seal ⟩
+    ⊑ ($ (κℕ 7)) ⟨ nat-chain-target-X-seal ⟩ ∶
       nat-chain-X-var⊑
 nat-chain-sealed-const-X =
   CTI2.conceal⊑conceal²
@@ -1071,16 +1028,17 @@ nat-chain-sealed-const-X =
 
 nat-chain-application-checkpoint₂ :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢²
-    (ƛ (` 0)) · (($ (κℕ 7)) ↓ nat-chain-source-X-seal)
-    ⊑ ((ƛ (` 0)) ↑ nat-chain-target-Y-reveal)
-        · (($ (κℕ 7)) ↓ nat-chain-target-X-seal) ∶
+    (ƛ (` 0)) · (($ (κℕ 7)) ⟨ nat-chain-source-X-seal ⟩)
+    ⊑ (((ƛ (` 0)) ⟨ nat-chain-target-Y-reveal ⟩)
+        ⟨ nat-chain-target-id-X-reveal ⟩)
+        · (($ (κℕ 7)) ⟨ nat-chain-target-X-seal ⟩) ∶
       nat-chain-X-var⊑
 nat-chain-application-checkpoint₂ =
-  ·⊑·² nat-chain-lambda-X nat-chain-sealed-const-X
+  ·⊑·² nat-chain-lambda-X-id nat-chain-sealed-const-X
 
 nat-chain-checkpoint₂ :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢² Ex.left₂
-    ⊑ nat-target₄ ∶ nat-chain-ℕ⊑ℕ-X
+    ⊑ nat-target₃ ∶ nat-chain-ℕ⊑ℕ-X
 nat-chain-checkpoint₂ =
   reveal⊑reveal² (λ _ eq → eq) nat-chain-rebase-X-same CTX.same-[]
     nat-chain-source-X-unseal-⊢ˣ nat-chain-target-X-unseal-⊢ˣ
@@ -1089,7 +1047,7 @@ nat-chain-checkpoint₂ =
 
 nat-chain-checkpoint₃ :
   Ex12.example12-nat-chain-world-X ∣ [] ⊢² Ex.left₃
-    ⊑ nat-target₇ ∶ nat-chain-ℕ⊑ℕ-X
+    ⊑ nat-target₉ ∶ nat-chain-ℕ⊑ℕ-X
 nat-chain-checkpoint₃ =
   reveal⊑reveal² (λ _ eq → eq) nat-chain-rebase-X-same CTX.same-[]
     nat-chain-source-X-unseal-⊢ˣ nat-chain-target-X-unseal-⊢ˣ
@@ -1380,7 +1338,7 @@ left-path-id★↦id★₂-target :
   applyEnv (bind (＇ Fin.zero)) (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))
     ⊢ (★ ⇒ ★) ∼ (★ ⇒ ★)
 left-path-id★↦id★₂-target =
-  applyConsistency (bind (＇ Fin.zero)) left-path-id★↦id★₁-target
+  C.rename∼ Fin.suc (λ _ → refl) left-path-id★↦id★₁-target
 
 left-path-X⇒X₁ : Ty 2
 left-path-X⇒X₁ = ＇ Fin.zero ⇒ ＇ Fin.zero
@@ -1412,8 +1370,8 @@ left-path-gen₂ =
         (id (＇ Fin.zero))))
     (λ ())
 
-left-path-reveal★₁ : Conv↑ 1 (＇ Fin.zero ⇒ ＇ Fin.zero) (★ ⇒ ★)
-left-path-reveal★₁ = seal Fin.zero ★ ↦↑ unseal Fin.zero ★
+left-path-reveal★₁ : sealᵐ {1} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (★ ⇒ ★)
+left-path-reveal★₁ = 0 ♯ ★ ⇝.↦ 0 ♭ ★
 
 left-path-source-U∋₁ : Ex.right-store₁ ∋ Fin.zero ⦂ ★
 left-path-source-U∋₁ = Z∋ refl
@@ -1430,40 +1388,24 @@ left-path-rebase-U₁ :
 left-path-rebase-U₁ =
   CTX.sameWorldRebaseAt refl left-path-U-rep₁
 
-left-path-reveal★₁-source-⊢ : Ex.right-store₁ ⊢↑ left-path-reveal★₁
-left-path-reveal★₁-source-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-source-U∋₁)
-    (⊢↑-unseal left-path-source-U∋₁)
-
-left-path-reveal★₁-target-⊢ :
-  left-path-target-store₁ ⊢↑ left-path-reveal★₁
-left-path-reveal★₁-target-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-target-U∋₁)
-    (⊢↑-unseal left-path-target-U∋₁)
-
 left-path-reveal★₁-source-⊢ˣ :
-  Ex.right-store₁ Conv.⊢↑[ just Fin.zero ] left-path-reveal★₁
+  Ex.right-store₁ CTX.⊢↑[ just Fin.zero ] left-path-reveal★₁
 left-path-reveal★₁-source-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-U∋₁)
-    (Conv.⊢↑-unsealˣ left-path-source-U∋₁)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-U∋₁)
+    (CTX.⊢↑-unsealˣ left-path-source-U∋₁)
 
 left-path-reveal★₁-target-⊢ˣ :
-  left-path-target-store₁ Conv.⊢↑[ just Fin.zero ] left-path-reveal★₁
+  left-path-target-store₁ CTX.⊢↑[ just Fin.zero ] left-path-reveal★₁
 left-path-reveal★₁-target-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-U∋₁)
-    (Conv.⊢↑-unsealˣ left-path-target-U∋₁)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-U∋₁)
+    (CTX.⊢↑-unsealˣ left-path-target-U∋₁)
 
-left-path-Y-reveal₂ :
-  Conv↑ 2 (＇ Fin.zero ⇒ ＇ Fin.zero)
-    (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero))
-left-path-Y-reveal₂ =
-  seal Fin.zero (＇ (Fin.suc Fin.zero)) ↦↑
-  unseal Fin.zero (＇ (Fin.suc Fin.zero))
+left-path-Y-reveal₂ : sealᵐ {2} ⊢ (＇ 0 ⇒ ＇ 0) ⇝ (＇ 1 ⇒ ＇ 1)
+left-path-Y-reveal₂ = 0 ♯ (＇ 1) ⇝.↦ 0 ♭ (＇ 1)
 
 left-path-Z-reveal₂ :
-  Conv↑ 2 (＇ (Fin.suc Fin.zero) ⇒ ＇ (Fin.suc Fin.zero)) (★ ⇒ ★)
-left-path-Z-reveal₂ =
-  seal (Fin.suc Fin.zero) ★ ↦↑ unseal (Fin.suc Fin.zero) ★
+  C.extᵐ (sealᵐ {1}) ⊢ (＇ 1 ⇒ ＇ 1) ⇝ (★ ⇒ ★)
+left-path-Z-reveal₂ = 1 ♯ ★ ⇝.↦ 1 ♭ ★
 
 left-path-source-Y∋₂ :
   Ex.right-store₂ ∋ Fin.zero ⦂ ＇ (Fin.suc Fin.zero)
@@ -1502,51 +1444,29 @@ left-path-rebase-Z₂ :
 left-path-rebase-Z₂ =
   CTX.sameWorldRebaseAt refl left-path-Z-rep₂
 
-left-path-Y-reveal₂-source-⊢ : Ex.right-store₂ ⊢↑ left-path-Y-reveal₂
-left-path-Y-reveal₂-source-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-source-Y∋₂)
-    (⊢↑-unseal left-path-source-Y∋₂)
-
-left-path-Y-reveal₂-target-⊢ :
-  left-path-target-store₂ ⊢↑ left-path-Y-reveal₂
-left-path-Y-reveal₂-target-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-target-Y∋₂)
-    (⊢↑-unseal left-path-target-Y∋₂)
-
-left-path-Z-reveal₂-source-⊢ : Ex.right-store₂ ⊢↑ left-path-Z-reveal₂
-left-path-Z-reveal₂-source-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-source-Z∋₂)
-    (⊢↑-unseal left-path-source-Z∋₂)
-
-left-path-Z-reveal₂-target-⊢ :
-  left-path-target-store₂ ⊢↑ left-path-Z-reveal₂
-left-path-Z-reveal₂-target-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-target-Z∋₂)
-    (⊢↑-unseal left-path-target-Z∋₂)
-
 left-path-Y-reveal₂-source-⊢ˣ :
-  Ex.right-store₂ Conv.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
+  Ex.right-store₂ CTX.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
 left-path-Y-reveal₂-source-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Y∋₂)
-    (Conv.⊢↑-unsealˣ left-path-source-Y∋₂)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Y∋₂)
+    (CTX.⊢↑-unsealˣ left-path-source-Y∋₂)
 
 left-path-Y-reveal₂-target-⊢ˣ :
-  left-path-target-store₂ Conv.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
+  left-path-target-store₂ CTX.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
 left-path-Y-reveal₂-target-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Y∋₂)
-    (Conv.⊢↑-unsealˣ left-path-target-Y∋₂)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Y∋₂)
+    (CTX.⊢↑-unsealˣ left-path-target-Y∋₂)
 
 left-path-Z-reveal₂-source-⊢ˣ :
-  Ex.right-store₂ Conv.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
+  Ex.right-store₂ CTX.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
 left-path-Z-reveal₂-source-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Z∋₂)
-    (Conv.⊢↑-unsealˣ left-path-source-Z∋₂)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Z∋₂)
+    (CTX.⊢↑-unsealˣ left-path-source-Z∋₂)
 
 left-path-Z-reveal₂-target-⊢ˣ :
-  left-path-target-store₂ Conv.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
+  left-path-target-store₂ CTX.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
 left-path-Z-reveal₂-target-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Z∋₂)
-    (Conv.⊢↑-unsealˣ left-path-target-Z∋₂)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Z∋₂)
+    (CTX.⊢↑-unsealˣ left-path-target-Z∋₂)
 
 left-path-X⇒X⊑X⇒X₁ :
   (＇ Fin.zero ⇒ ＇ Fin.zero) ⊑ᵂ⟨ left-path-world₁ ⟩
@@ -1566,8 +1486,8 @@ left-path-Z⇒Z⊑Z⇒Z₂ = ⇒⊑⇒ X⊑X X⊑X
 
 left-path-initial-upcast :
   reflWorld store-empty ∣ [] ⊢²
-    Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩
-    ⊑ Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩ ∶
+    Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩
+    ⊑ Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩ ∶
       ★⇒★⊑★⇒★² {W = reflWorld store-empty}
 left-path-initial-upcast =
   cast⊑cast²
@@ -1578,8 +1498,8 @@ left-path-initial-upcast =
 
 left-path-initial-poly-to-star :
   reflWorld store-empty ∣ [] ⊢²
-    (Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩) ⟨ Ex.να-α!→α? ⟩
-    ⊑ Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩ ∶
+    (Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩) ⟨ ⌈ Ex.να-α!→α? ⌉ ⟩
+    ⊑ Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩ ∶
       ∀X⇒X⊑★⇒★² {W = reflWorld store-empty}
 left-path-initial-poly-to-star =
   CTI2.cast⊑²
@@ -1589,9 +1509,9 @@ left-path-initial-poly-to-star =
 
 left-path-initial-function :
   reflWorld store-empty ∣ [] ⊢²
-    ((Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩) ⟨ Ex.να-α!→α? ⟩)
+    ((Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩) ⟨ ⌈ Ex.να-α!→α? ⌉ ⟩)
       ⦂∀ Ex.X⇒X [ Ex.ℕᵗ ]
-    ⊑ Ex.polyId ⟨ Ex.ν̅α-α♯→α♭ ⟩ ∶
+    ⊑ Ex.polyId ⟨ ⌈ Ex.ν̅α-α♯→α♭ ⌉ ⟩ ∶
       ℕ⇒ℕ⊑★⇒★² {W = reflWorld store-empty}
 left-path-initial-function =
   CTI2.•⊑²
@@ -1602,7 +1522,7 @@ left-path-initial-function =
 
 left-path-argument₀ :
   reflWorld store-empty ∣ [] ⊢² $ (κℕ 7)
-    ⊑ $ (κℕ 7) ⟨ Ex12.example12-ℕ! ⟩ ∶ left-path-ℕ⊑★₀
+    ⊑ $ (κℕ 7) ⟨ ⌈ Ex12.example12-ℕ! ⌉ ⟩ ∶ left-path-ℕ⊑★₀
 left-path-argument₀ =
   ⊑cast² Ex12.example12-ℕ!
     (κ⊑κ² (κℕ 7) (ℕ⊑ℕ² {W = reflWorld store-empty}))
@@ -1611,11 +1531,11 @@ left-path-argument₀ =
 left-path-base₁ :
   left-path-world₁ ∣ [] ⊢²
     (((Λ (ƛ (` 0))) ⦂∀ left-path-X⇒X₁ [ ＇ Fin.zero ])
-      ↑ left-path-reveal★₁)
-      ⟨ left-path-id★↦id★₁-source ⟩
+      ⟨ left-path-reveal★₁ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₁-source ⌉ ⟩
     ⊑ (((Λ (ƛ (` 0))) ⦂∀ left-path-X⇒X₁ [ ＇ Fin.zero ])
-      ↑ left-path-reveal★₁)
-      ⟨ left-path-id★↦id★₁-target ⟩ ∶
+      ⟨ left-path-reveal★₁ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₁-target ⌉ ⟩ ∶
         ★⇒★⊑★⇒★² {W = left-path-world₁}
 left-path-base₁ =
   cast⊑cast² left-path-id★↦id★₁-source left-path-id★↦id★₁-target
@@ -1634,13 +1554,13 @@ left-path-base₁ =
 left-path-function₁ :
   left-path-world₁ ∣ [] ⊢²
     ((((Λ (ƛ (` 0))) ⦂∀ left-path-X⇒X₁ [ ＇ Fin.zero ])
-      ↑ left-path-reveal★₁)
-      ⟨ left-path-id★↦id★₁-source ⟩
-      ⟨ left-path-gen₁ ⟩)
+      ⟨ left-path-reveal★₁ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₁-source ⌉ ⟩
+      ⟨ ⌈ left-path-gen₁ ⌉ ⟩)
       ⦂∀ left-path-X⇒X₁ [ ‵ `ℕ ]
     ⊑ (((Λ (ƛ (` 0))) ⦂∀ left-path-X⇒X₁ [ ＇ Fin.zero ])
-      ↑ left-path-reveal★₁)
-      ⟨ left-path-id★↦id★₁-target ⟩ ∶
+      ⟨ left-path-reveal★₁ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₁-target ⌉ ⟩ ∶
         ℕ⇒ℕ⊑★⇒★² {W = left-path-world₁}
 left-path-function₁ =
   CTI2.•⊑²
@@ -1655,7 +1575,7 @@ left-path-function₁ =
 
 left-path-argument₁ :
   left-path-world₁ ∣ [] ⊢² $ (κℕ 7)
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₁ ⟩ ∶ left-path-ℕ⊑★₁
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₁ ⌉ ⟩ ∶ left-path-ℕ⊑★₁
 left-path-argument₁ =
   ⊑cast² left-path-ℕ!₁
     (κ⊑κ² (κℕ 7) (ℕ⊑ℕ² {W = left-path-world₁}))
@@ -1673,12 +1593,12 @@ left-path-lambda₂ =
 
 left-path-base₂ :
   left-path-world₂ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ left-path-Y-reveal₂)
-      ↑ left-path-Z-reveal₂)
-      ⟨ left-path-id★↦id★₂-source ⟩
-    ⊑ (((ƛ (` 0)) ↑ left-path-Y-reveal₂)
-      ↑ left-path-Z-reveal₂)
-      ⟨ left-path-id★↦id★₂-target ⟩ ∶
+    (((ƛ (` 0)) ⟨ left-path-Y-reveal₂ ⟩)
+      ⟨ left-path-Z-reveal₂ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₂-source ⌉ ⟩
+    ⊑ (((ƛ (` 0)) ⟨ left-path-Y-reveal₂ ⟩)
+      ⟨ left-path-Z-reveal₂ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₂-target ⌉ ⟩ ∶
         ★⇒★⊑★⇒★² {W = left-path-world₂}
 left-path-base₂ =
   cast⊑cast² left-path-id★↦id★₂-source left-path-id★↦id★₂-target
@@ -1693,14 +1613,14 @@ left-path-base₂ =
 
 left-path-function₂ :
   left-path-world₂ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ left-path-Y-reveal₂)
-      ↑ left-path-Z-reveal₂)
-      ⟨ left-path-id★↦id★₂-source ⟩
-      ⟨ left-path-gen₂ ⟩)
+    ((((ƛ (` 0)) ⟨ left-path-Y-reveal₂ ⟩)
+      ⟨ left-path-Z-reveal₂ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₂-source ⌉ ⟩
+      ⟨ ⌈ left-path-gen₂ ⌉ ⟩)
       ⦂∀ left-path-X⇒X₂ [ ‵ `ℕ ]
-    ⊑ (((ƛ (` 0)) ↑ left-path-Y-reveal₂)
-      ↑ left-path-Z-reveal₂)
-      ⟨ left-path-id★↦id★₂-target ⟩ ∶
+    ⊑ (((ƛ (` 0)) ⟨ left-path-Y-reveal₂ ⟩)
+      ⟨ left-path-Z-reveal₂ ⟩)
+      ⟨ ⌈ left-path-id★↦id★₂-target ⌉ ⟩ ∶
         ℕ⇒ℕ⊑★⇒★² {W = left-path-world₂}
 left-path-function₂ =
   CTI2.•⊑²
@@ -1715,7 +1635,7 @@ left-path-function₂ =
 
 left-path-argument₂ :
   left-path-world₂ ∣ [] ⊢² $ (κℕ 7)
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶ left-path-ℕ⊑★₂
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶ left-path-ℕ⊑★₂
 left-path-argument₂ =
   ⊑cast² left-path-ℕ!₂
     (κ⊑κ² (κℕ 7) (ℕ⊑ℕ² {W = left-path-world₂}))
@@ -1809,47 +1729,36 @@ left-path-rebase-XZ-X₃ :
 left-path-rebase-XZ-X₃ =
   CTX.sameWorldRebaseAt refl left-path-source-X-rep₃
 
-left-path-source-Y-reveal₃-⊢ : Ex.right-store₃ ⊢↑ example12-target-Y-reveal
-left-path-source-Y-reveal₃-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-source-Y∋₃)
-    (⊢↑-unseal left-path-source-Y∋₃)
-
-left-path-target-Y-reveal₃-⊢ :
-  left-path-target-store₃ ⊢↑ left-path-Y-reveal₂
-left-path-target-Y-reveal₃-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-target-Y∋₃)
-    (⊢↑-unseal left-path-target-Y∋₃)
-
 left-path-source-Y-reveal₃-⊢ˣ :
-  Ex.right-store₃ Conv.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-reveal
+  Ex.right-store₃ CTX.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-reveal
 left-path-source-Y-reveal₃-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Y∋₃)
-    (Conv.⊢↑-unsealˣ left-path-source-Y∋₃)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Y∋₃)
+    (CTX.⊢↑-unsealˣ left-path-source-Y∋₃)
 
 left-path-target-Y-reveal₃-⊢ˣ :
-  left-path-target-store₃ Conv.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
+  left-path-target-store₃ CTX.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
 left-path-target-Y-reveal₃-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Y∋₃)
-    (Conv.⊢↑-unsealˣ left-path-target-Y∋₃)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Y∋₃)
+    (CTX.⊢↑-unsealˣ left-path-target-Y∋₃)
 
 left-path-source-Z-reveal₃-⊢ˣ :
-  Ex.right-store₃ Conv.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex.right-store₃ CTX.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-reveal
 left-path-source-Z-reveal₃-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Z∋₃)
-    (Conv.⊢↑-unsealˣ left-path-source-Z∋₃)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Z∋₃)
+    (CTX.⊢↑-unsealˣ left-path-source-Z∋₃)
 
 left-path-target-Z-reveal₃-⊢ˣ :
-  left-path-target-store₃ Conv.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
+  left-path-target-store₃ CTX.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
 left-path-target-Z-reveal₃-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Z∋₃)
-    (Conv.⊢↑-unsealˣ left-path-target-Z∋₃)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Z∋₃)
+    (CTX.⊢↑-unsealˣ left-path-target-Z∋₃)
 
 left-path-source-X-reveal₃-⊢ˣ :
-  Ex.right-store₃ Conv.⊢↑[ just Fin.zero ] example12-target-X-reveal
+  Ex.right-store₃ CTX.⊢↑[ just Fin.zero ] example12-target-X-reveal
 left-path-source-X-reveal₃-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-X∋₃)
-    (Conv.⊢↑-unsealˣ left-path-source-X∋₃)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-X∋₃)
+    (CTX.⊢↑-unsealˣ left-path-source-X∋₃)
 
 left-path-Y-var⊑YZ₃ :
   ＇ (Fin.suc Fin.zero) ⊑ᵂ⟨ left-path-world₃-YZ ⟩ ＇ Fin.zero
@@ -1947,8 +1856,8 @@ left-path-lambda₃-YZ =
 
 left-path-Y-revealed₃-YZ :
   left-path-world₃-YZ ∣ [] ⊢²
-    (ƛ (` 0)) ↑ example12-target-Y-reveal
-    ⊑ left-path-target-lambda₃ ↑ left-path-Y-reveal₂ ∶
+    (ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩
+    ⊑ left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩ ∶
       left-path-Z⇒Z⊑Z⇒Z-YZ₃
 left-path-Y-revealed₃-YZ =
   reveal⊑reveal² (λ _ eq → eq) left-path-rebase-Y-YZ₃ CTX.same-[]
@@ -1957,9 +1866,9 @@ left-path-Y-revealed₃-YZ =
 
 left-path-target-Z-revealed₃-YZ :
   left-path-world₃-YZ ∣ [] ⊢²
-    (ƛ (` 0)) ↑ example12-target-Y-reveal
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    (ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       left-path-Z⇒Z⊑★⇒★-YZ₃
 left-path-target-Z-revealed₃-YZ =
   CTI2.⊑reveal² (λ _ eq → eq)
@@ -1969,10 +1878,10 @@ left-path-target-Z-revealed₃-YZ =
 
 left-path-both-Z-revealed₃-YZ :
   left-path-world₃-YZ ∣ [] ⊢²
-    ((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    ((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ★⇒★⊑★⇒★² {W = left-path-world₃-YZ}
 left-path-both-Z-revealed₃-YZ =
   CTI2.reveal⊑² (λ _ eq → eq)
@@ -1982,11 +1891,11 @@ left-path-both-Z-revealed₃-YZ =
 
 left-path-source-id₃-YZ :
   left-path-world₃-YZ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ★⇒★⊑★⇒★² {W = left-path-world₃-YZ}
 left-path-source-id₃-YZ =
   CTI2.cast⊑² example12-target-id★↦id★
@@ -1995,12 +1904,12 @@ left-path-source-id₃-YZ =
 
 left-path-source-X?₃-YZ :
   left-path-world₃-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      ⟨ example12-target-X?↦X? ⟩
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       left-path-X⇒X⊑★⇒★-YZ₃
 left-path-source-X?₃-YZ =
   CTI2.cast⊑² example12-target-X?↦X? left-path-source-id₃-YZ
@@ -2008,13 +1917,13 @@ left-path-source-X?₃-YZ =
 
 left-path-function₃ :
   left-path-world₃-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      ⟨ example12-target-X?↦X? ⟩)
-      ↑ example12-target-X-reveal
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩)
+      ⟨ example12-target-X-reveal ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ℕ⇒ℕ⊑★⇒★² {W = left-path-world₃-YZ}
 left-path-function₃ =
   CTI2.reveal⊑² (λ _ eq → eq) left-path-rebase-X-YZ₃ᴸ
@@ -2032,12 +1941,12 @@ left-path-target-result-id★₃ :
   applyEnv (bind (＇ Fin.zero)) (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))
     ⊢ ★ ∼ ★
 left-path-target-result-id★₃ =
-  applyConsistency (bind (＇ Fin.zero)) (C.↑ᶜ (C.close-instᶜ Ex.X!))
+  C.rename∼ Fin.suc (λ _ → refl) (C.↑ᶜ (C.close-instᶜ Ex.X!))
 
 left-path-argument₃ :
   left-path-world₃-YZ ∣ [] ⊢² $ (κℕ 7)
-    ⊑ ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ C.sym∼ left-path-target-result-id★₃ ⟩ ∶
+    ⊑ ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ C.sym∼ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ℕ⊑★² {W = left-path-world₃-YZ}
 left-path-argument₃ =
   ⊑cast² (C.sym∼ left-path-target-result-id★₃)
@@ -2076,14 +1985,14 @@ left-path-rebase-XZ-X₄ =
   CTX.sameWorldRebaseAt refl left-path-source-X-rep₄
 
 left-path-source-X-seal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↓[ just Fin.zero ] example12-target-X-seal
+  Ex.right-store₄ CTX.⊢↓[ just Fin.zero ] example12-target-X-seal
 left-path-source-X-seal₄-⊢ˣ =
-  Conv.⊢↓-sealˣ left-path-source-X∋₄
+  CTX.⊢↓-sealˣ left-path-source-X∋₄
 
 left-path-source-X-unseal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↑[ just Fin.zero ] example12-target-X-unseal
+  Ex.right-store₄ CTX.⊢↑[ just Fin.zero ] example12-target-X-unseal
 left-path-source-X-unseal₄-⊢ˣ =
-  Conv.⊢↑-unsealˣ left-path-source-X∋₄
+  CTX.⊢↑-unsealˣ left-path-source-X∋₄
 
 left-path-ℕ⊑★₄-YZ :
   (‵ `ℕ) ⊑ᵂ⟨ left-path-world₄-YZ ⟩ ★
@@ -2103,18 +2012,18 @@ left-path-rebase-X-YZ₄ᴸ =
 
 left-path-source-X?₄-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      ⟨ example12-target-X?↦X? ⟩
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ⇒⊑⇒ left-path-X-var⊑★-YZ₄ left-path-X-var⊑★-YZ₄
 left-path-source-X?₄-YZ = left-path-source-X?₃-YZ
 
 left-path-argument₄-base :
   left-path-world₄-YZ ∣ [] ⊢² $ (κℕ 7)
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶ left-path-ℕ⊑★₄-YZ
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶ left-path-ℕ⊑★₄-YZ
 left-path-argument₄-base =
   ⊑cast² left-path-ℕ!₂
     (κ⊑κ² (κℕ 7) (ℕ⊑ℕ² {W = left-path-world₄-YZ}))
@@ -2122,27 +2031,27 @@ left-path-argument₄-base =
 
 left-path-argument₄ :
   left-path-world₄-YZ ∣ [] ⊢² $ (κℕ 7)
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶
       left-path-ℕ⊑★₄-YZ
 left-path-argument₄ = left-path-argument₄-base
 
 {-
 The old checkpoint-4-through-14 chain depended on comparing
-`($ 7) ↓ seal X ℕ` directly with `$ 7 ⟨ℕ!⟩`.  The source-seal
+`($ 7) ⟨ X ♯ ℕ ⟩` directly with `$ 7 ⟨ℕ!⟩`.  The source-seal
 side condition rejects that wrapper; the surviving semantic endpoint is
 the payload comparison recorded by `left-path-argument₄`.
 
 left-path-application₄ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      ⟨ example12-target-X?↦X? ⟩)
-      · (($ (κℕ 7)) ↓ example12-target-X-seal)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      ⟨ ⌈ example12-target-X?↦X? ⌉ ⟩)
+      · (($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-application₄ =
   ⊑cast² left-path-target-result-id★₃
@@ -2159,64 +2068,64 @@ left-path-checkpoint₄ =
 
 left-path-source-id₄-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ★⇒★⊑★⇒★² {W = left-path-world₄-YZ}
 left-path-source-id₄-YZ = left-path-source-id₃-YZ
 
 left-path-source-X!₄ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶
+    (($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-X!₄ =
   CTI2.cast⊑² example12-target-X! left-path-argument₄ ★⊑★
 
 left-path-application₅-base :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩) ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩) ∶
       ★⊑★
 left-path-application₅-base =
   ·⊑·² left-path-source-id₄-YZ left-path-source-X!₄
 
 left-path-application₅-target-id :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-application₅-target-id =
   ⊑cast² left-path-target-result-id★₃ left-path-application₅-base ★⊑★
 
 left-path-source-result-?X₅ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      ⟨ example12-target-id★↦id★ ⟩)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩))
-      ⟨ example12-target-★?X ⟩
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      ⟨ ⌈ example12-target-id★↦id★ ⌉ ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩))
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₅ =
   CTI2.cast⊑² example12-target-★?X left-path-application₅-target-id
@@ -2232,10 +2141,10 @@ left-path-checkpoint₅ =
 
 left-path-source-bare-Z₄-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂ ∶
+    ((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩ ∶
       ★⇒★⊑★⇒★² {W = left-path-world₄-YZ}
 left-path-source-bare-Z₄-YZ = left-path-both-Z-revealed₃-YZ
 
@@ -2256,40 +2165,40 @@ left-path-source-result-id★₆ = id ★
 
 left-path-source-X!-id₆ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ⟨ left-path-source-arg-id★₆ ⟩
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶
+    ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ ⌈ left-path-source-arg-id★₆ ⌉ ⟩
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-X!-id₆ =
   CTI2.cast⊑² left-path-source-arg-id★₆ left-path-source-X!₄ ★⊑★
 
 left-path-application₆-base :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ⟨ left-path-source-arg-id★₆ ⟩)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩) ∶
+    (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ ⌈ left-path-source-arg-id★₆ ⌉ ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩) ∶
       ★⊑★
 left-path-application₆-base =
   ·⊑·² left-path-source-bare-Z₄-YZ left-path-source-X!-id₆
 
 left-path-source-result-id₆ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ⟨ left-path-source-arg-id★₆ ⟩))
-      ⟨ left-path-source-result-id★₆ ⟩
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ ⌈ left-path-source-arg-id★₆ ⌉ ⟩))
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-result-id₆ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -2297,17 +2206,17 @@ left-path-source-result-id₆ =
 
 left-path-source-result-?X₆ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ⟨ left-path-source-arg-id★₆ ⟩))
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ ⌈ left-path-source-arg-id★₆ ⌉ ⟩))
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₆ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₆
@@ -2323,28 +2232,28 @@ left-path-checkpoint₆ =
 
 left-path-application₇-base :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩) ∶
+    (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩) ∶
       ★⊑★
 left-path-application₇-base =
   ·⊑·² left-path-source-bare-Z₄-YZ left-path-source-X!₄
 
 left-path-source-result-id₇ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩))
-      ⟨ left-path-source-result-id★₆ ⟩
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩))
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-result-id₇ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -2352,16 +2261,16 @@ left-path-source-result-id₇ =
 
 left-path-source-result-?X₇ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      ↑ example12-target-Z-reveal)
-      · ((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩))
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        ↑ left-path-Z-reveal₂)
-        · ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      ⟨ example12-target-Z-reveal ⟩)
+      · ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩))
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        ⟨ left-path-Z-reveal₂ ⟩)
+        · ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₇ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₇
@@ -2415,142 +2324,86 @@ left-path-rebase-Z-YZ₄ :
 left-path-rebase-Z-YZ₄ =
   CTX.sameWorldRebaseAt refl left-path-source-Z-rep₄-YZ
 
-left-path-source-Y-reveal₄-⊢ :
-  Ex.right-store₄ ⊢↑ example12-target-Y-reveal
-left-path-source-Y-reveal₄-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-source-Y∋₄)
-    (⊢↑-unseal left-path-source-Y∋₄)
-
-left-path-target-Y-reveal₄-⊢ :
-  left-path-target-store₄ ⊢↑ left-path-Y-reveal₂
-left-path-target-Y-reveal₄-⊢ =
-  ⊢↑-⇒ (⊢↓-seal left-path-target-Y∋₄)
-    (⊢↑-unseal left-path-target-Y∋₄)
-
 left-path-source-Y-reveal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-reveal
+  Ex.right-store₄ CTX.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-reveal
 left-path-source-Y-reveal₄-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Y∋₄)
-    (Conv.⊢↑-unsealˣ left-path-source-Y∋₄)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Y∋₄)
+    (CTX.⊢↑-unsealˣ left-path-source-Y∋₄)
 
 left-path-target-Y-reveal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
+  left-path-target-store₄ CTX.⊢↑[ just Fin.zero ] left-path-Y-reveal₂
 left-path-target-Y-reveal₄-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Y∋₄)
-    (Conv.⊢↑-unsealˣ left-path-target-Y∋₄)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Y∋₄)
+    (CTX.⊢↑-unsealˣ left-path-target-Y∋₄)
 
 left-path-source-Z-reveal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex.right-store₄ CTX.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-reveal
 left-path-source-Z-reveal₄-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-source-Z∋₄)
-    (Conv.⊢↑-unsealˣ left-path-source-Z∋₄)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-source-Z∋₄)
+    (CTX.⊢↑-unsealˣ left-path-source-Z∋₄)
 
 left-path-target-Z-reveal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
+  left-path-target-store₄ CTX.⊢↑[ just (Fin.suc Fin.zero) ] left-path-Z-reveal₂
 left-path-target-Z-reveal₄-⊢ˣ =
-  Conv.⊢↑-⇒ˣ Conv.join-both (Conv.⊢↓-sealˣ left-path-target-Z∋₄)
-    (Conv.⊢↑-unsealˣ left-path-target-Z∋₄)
+  CTX.⊢↑-⇒ˣ CTX.join-both (CTX.⊢↓-sealˣ left-path-target-Z∋₄)
+    (CTX.⊢↑-unsealˣ left-path-target-Z∋₄)
 
-left-path-target-Z-seal₂ : Conv↓ 2 ★ (＇ (Fin.suc Fin.zero))
-left-path-target-Z-seal₂ = seal (Fin.suc Fin.zero) ★
+left-path-target-Z-seal₂ : C.extᵐ (sealᵐ {1}) ⊢ ★ ⇝ ＇ 1
+left-path-target-Z-seal₂ = 1 ♯ ★
 
-left-path-target-Z-unseal₂ : Conv↑ 2 (＇ (Fin.suc Fin.zero)) ★
-left-path-target-Z-unseal₂ = unseal (Fin.suc Fin.zero) ★
+left-path-target-Z-unseal₂ : C.extᵐ (sealᵐ {1}) ⊢ ＇ 1 ⇝ ★
+left-path-target-Z-unseal₂ = 1 ♭ ★
 
-left-path-target-Y-seal₂ :
-  Conv↓ 2 (＇ (Fin.suc Fin.zero)) (＇ Fin.zero)
-left-path-target-Y-seal₂ =
-  seal Fin.zero (＇ (Fin.suc Fin.zero))
+left-path-target-Y-seal₂ : sealᵐ {2} ⊢ ＇ 1 ⇝ ＇ 0
+left-path-target-Y-seal₂ = 0 ♯ (＇ 1)
 
-left-path-target-Y-unseal₂ :
-  Conv↑ 2 (＇ Fin.zero) (＇ (Fin.suc Fin.zero))
-left-path-target-Y-unseal₂ =
-  unseal Fin.zero (＇ (Fin.suc Fin.zero))
+left-path-target-Y-unseal₂ : sealᵐ {2} ⊢ ＇ 0 ⇝ ＇ 1
+left-path-target-Y-unseal₂ = 0 ♭ (＇ 1)
 
 left-path-source-Z-unseal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex.right-store₄ CTX.⊢↑[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-unseal
 left-path-source-Z-unseal₄-⊢ˣ =
-  Conv.⊢↑-unsealˣ left-path-source-Z∋₄
-
-left-path-source-Z-unseal₄-⊢ :
-  Ex.right-store₄ ⊢↑ example12-target-Z-unseal
-left-path-source-Z-unseal₄-⊢ =
-  ⊢↑-unseal left-path-source-Z∋₄
+  CTX.⊢↑-unsealˣ left-path-source-Z∋₄
 
 left-path-target-Z-unseal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↑[ just (Fin.suc Fin.zero) ]
+  left-path-target-store₄ CTX.⊢↑[ just (Fin.suc Fin.zero) ]
     left-path-target-Z-unseal₂
 left-path-target-Z-unseal₄-⊢ˣ =
-  Conv.⊢↑-unsealˣ left-path-target-Z∋₄
-
-left-path-target-Z-unseal₄-⊢ :
-  left-path-target-store₄ ⊢↑ left-path-target-Z-unseal₂
-left-path-target-Z-unseal₄-⊢ =
-  ⊢↑-unseal left-path-target-Z∋₄
-
-left-path-source-Z-seal₄-⊢ :
-  Ex.right-store₄ ⊢↓ example12-target-Z-seal
-left-path-source-Z-seal₄-⊢ =
-  ⊢↓-seal left-path-source-Z∋₄
+  CTX.⊢↑-unsealˣ left-path-target-Z∋₄
 
 left-path-source-Z-seal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↓[ just (Fin.suc (Fin.suc Fin.zero)) ]
+  Ex.right-store₄ CTX.⊢↓[ just (Fin.suc (Fin.suc Fin.zero)) ]
     example12-target-Z-seal
 left-path-source-Z-seal₄-⊢ˣ =
-  Conv.⊢↓-sealˣ left-path-source-Z∋₄
-
-left-path-target-Z-seal₄-⊢ :
-  left-path-target-store₄ ⊢↓ left-path-target-Z-seal₂
-left-path-target-Z-seal₄-⊢ =
-  ⊢↓-seal left-path-target-Z∋₄
+  CTX.⊢↓-sealˣ left-path-source-Z∋₄
 
 left-path-target-Z-seal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↓[ just (Fin.suc Fin.zero) ]
+  left-path-target-store₄ CTX.⊢↓[ just (Fin.suc Fin.zero) ]
     left-path-target-Z-seal₂
 left-path-target-Z-seal₄-⊢ˣ =
-  Conv.⊢↓-sealˣ left-path-target-Z∋₄
-
-left-path-source-Y-seal₄-⊢ :
-  Ex.right-store₄ ⊢↓ example12-target-Y-seal
-left-path-source-Y-seal₄-⊢ =
-  ⊢↓-seal left-path-source-Y∋₄
+  CTX.⊢↓-sealˣ left-path-target-Z∋₄
 
 left-path-source-Y-seal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↓[ just (Fin.suc Fin.zero) ] example12-target-Y-seal
+  Ex.right-store₄ CTX.⊢↓[ just (Fin.suc Fin.zero) ] example12-target-Y-seal
 left-path-source-Y-seal₄-⊢ˣ =
-  Conv.⊢↓-sealˣ left-path-source-Y∋₄
-
-left-path-target-Y-seal₄-⊢ :
-  left-path-target-store₄ ⊢↓ left-path-target-Y-seal₂
-left-path-target-Y-seal₄-⊢ =
-  ⊢↓-seal left-path-target-Y∋₄
+  CTX.⊢↓-sealˣ left-path-source-Y∋₄
 
 left-path-target-Y-seal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↓[ just Fin.zero ] left-path-target-Y-seal₂
+  left-path-target-store₄ CTX.⊢↓[ just Fin.zero ] left-path-target-Y-seal₂
 left-path-target-Y-seal₄-⊢ˣ =
-  Conv.⊢↓-sealˣ left-path-target-Y∋₄
-
-left-path-source-Y-unseal₄-⊢ :
-  Ex.right-store₄ ⊢↑ example12-target-Y-unseal
-left-path-source-Y-unseal₄-⊢ =
-  ⊢↑-unseal left-path-source-Y∋₄
+  CTX.⊢↓-sealˣ left-path-target-Y∋₄
 
 left-path-source-Y-unseal₄-⊢ˣ :
-  Ex.right-store₄ Conv.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-unseal
+  Ex.right-store₄ CTX.⊢↑[ just (Fin.suc Fin.zero) ] example12-target-Y-unseal
 left-path-source-Y-unseal₄-⊢ˣ =
-  Conv.⊢↑-unsealˣ left-path-source-Y∋₄
-
-left-path-target-Y-unseal₄-⊢ :
-  left-path-target-store₄ ⊢↑ left-path-target-Y-unseal₂
-left-path-target-Y-unseal₄-⊢ =
-  ⊢↑-unseal left-path-target-Y∋₄
+  CTX.⊢↑-unsealˣ left-path-source-Y∋₄
 
 left-path-target-Y-unseal₄-⊢ˣ :
-  left-path-target-store₄ Conv.⊢↑[ just Fin.zero ] left-path-target-Y-unseal₂
+  left-path-target-store₄ CTX.⊢↑[ just Fin.zero ] left-path-target-Y-unseal₂
 left-path-target-Y-unseal₄-⊢ˣ =
-  Conv.⊢↑-unsealˣ left-path-target-Y∋₄
+  CTX.⊢↑-unsealˣ left-path-target-Y∋₄
 
 left-path-Y-var⊑YZ₄ :
   ＇ (Fin.suc Fin.zero) ⊑ᵂ⟨ left-path-world₄-YZ ⟩ ＇ Fin.zero
@@ -2606,8 +2459,8 @@ left-path-lambda₄-YZ =
 
 left-path-Y-revealed₄-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (ƛ (` 0)) ↑ example12-target-Y-reveal
-    ⊑ left-path-target-lambda₃ ↑ left-path-Y-reveal₂ ∶
+    (ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩
+    ⊑ left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩ ∶
       left-path-Z⇒Z⊑Z⇒Z-YZ₄
 left-path-Y-revealed₄-YZ =
   reveal⊑reveal² (λ _ eq → eq) left-path-rebase-Y-YZ₄ CTX.same-[]
@@ -2616,11 +2469,11 @@ left-path-Y-revealed₄-YZ =
 
 left-path-argument-Z₈-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal
-    ⊑ ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂ ∶
+    ((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩
+    ⊑ ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩ ∶
       left-path-Z-var⊑YZ₄
 left-path-argument-Z₈-YZ =
   CTI2.conceal⊑conceal²
@@ -2633,27 +2486,27 @@ left-path-argument-Z₈-YZ =
 
 left-path-application₈-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ↓ example12-target-Z-seal)
-    ⊑ (left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        · (($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-            ↓ left-path-target-Z-seal₂) ∶
+    ((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ example12-target-Z-seal ⟩)
+    ⊑ (left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        · (($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+            ⟨ left-path-target-Z-seal₂ ⟩) ∶
       left-path-Z-var⊑YZ₄
 left-path-application₈-YZ =
   ·⊑·² left-path-Y-revealed₄-YZ left-path-argument-Z₈-YZ
 
 left-path-target-Z-revealed₈-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ↓ example12-target-Z-seal)
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        · (($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-            ↓ left-path-target-Z-seal₂))
-        ↑ left-path-target-Z-unseal₂ ∶
+    ((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ example12-target-Z-seal ⟩)
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        · (($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+            ⟨ left-path-target-Z-seal₂ ⟩))
+        ⟨ left-path-target-Z-unseal₂ ⟩ ∶
       left-path-Z-var⊑★-YZ₄
 left-path-target-Z-revealed₈-YZ =
   CTI2.⊑reveal² (λ _ eq → eq)
@@ -2663,15 +2516,15 @@ left-path-target-Z-revealed₈-YZ =
 
 left-path-both-Z-revealed₈-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ↓ example12-target-Z-seal))
-      ↑ example12-target-Z-unseal
-    ⊑ ((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        · (($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-            ↓ left-path-target-Z-seal₂))
-        ↑ left-path-target-Z-unseal₂ ∶
+    (((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ example12-target-Z-seal ⟩))
+      ⟨ example12-target-Z-unseal ⟩
+    ⊑ ((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        · (($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+            ⟨ left-path-target-Z-seal₂ ⟩))
+        ⟨ left-path-target-Z-unseal₂ ⟩ ∶
       ★⊑★
 left-path-both-Z-revealed₈-YZ =
   CTI2.reveal⊑² (λ _ eq → eq)
@@ -2681,17 +2534,17 @@ left-path-both-Z-revealed₈-YZ =
 
 left-path-source-result-id₈ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ↓ example12-target-Z-seal))
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩
-    ⊑ (((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        · (($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-            ↓ left-path-target-Z-seal₂))
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    ((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ example12-target-Z-seal ⟩))
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩
+    ⊑ (((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        · (($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+            ⟨ left-path-target-Z-seal₂ ⟩))
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-result-id₈ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -2699,18 +2552,18 @@ left-path-source-result-id₈ =
 
 left-path-source-result-?X₈ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((ƛ (` 0)) ↑ example12-target-Y-reveal)
-      · (((($ (κℕ 7)) ↓ example12-target-X-seal)
-          ⟨ example12-target-X! ⟩)
-          ↓ example12-target-Z-seal))
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩
-    ⊑ (((left-path-target-lambda₃ ↑ left-path-Y-reveal₂)
-        · (($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-            ↓ left-path-target-Z-seal₂))
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((((ƛ (` 0)) ⟨ example12-target-Y-reveal ⟩)
+      · (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+          ⟨ ⌈ example12-target-X! ⌉ ⟩)
+          ⟨ example12-target-Z-seal ⟩))
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
+    ⊑ (((left-path-target-lambda₃ ⟨ left-path-Y-reveal₂ ⟩)
+        · (($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+            ⟨ left-path-target-Z-seal₂ ⟩))
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₈ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₈
@@ -2726,18 +2579,19 @@ left-path-checkpoint₈ =
 
 left-path-argument-Y₉-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-    ⊑ ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂) ∶
+    ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+    ⊑ ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩) ∶
       left-path-Y-var⊑YZ₄
 left-path-argument-Y₉-YZ =
   CTI2.conceal⊑conceal²
     (CTX.matched-seal-star-partner
-      (CTX.rep★-untagged CTX.not-↓))
+      (CTX.rep★-untagged
+        (CTX.not-↓ left-path-target-Z-seal₄-⊢ˣ)))
     (λ _ eq → eq) left-path-rebase-Y-YZ₄
     CTX.same-[] left-path-source-Y-seal₄-⊢ˣ
     left-path-target-Y-seal₄-⊢ˣ
@@ -2746,14 +2600,14 @@ left-path-argument-Y₉-YZ =
 left-path-application₉-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
     (ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal)
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩)
     ⊑ left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂) ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩) ∶
       left-path-Y-var⊑YZ₄
 left-path-application₉-YZ =
   ·⊑·² left-path-lambda₄-YZ left-path-argument-Y₉-YZ
@@ -2761,16 +2615,16 @@ left-path-application₉-YZ =
 left-path-Y-unsealed₉-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
     ((ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal))
-      ↑ example12-target-Y-unseal
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩))
+      ⟨ example12-target-Y-unseal ⟩
     ⊑ (left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂))
-        ↑ left-path-target-Y-unseal₂ ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩))
+        ⟨ left-path-target-Y-unseal₂ ⟩ ∶
       left-path-Z-var⊑YZ₄
 left-path-Y-unsealed₉-YZ =
   reveal⊑reveal² (λ _ eq → eq) left-path-rebase-Y-YZ₄ CTX.same-[]
@@ -2780,17 +2634,17 @@ left-path-Y-unsealed₉-YZ =
 left-path-target-Z-unsealed₉-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
     ((ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal))
-      ↑ example12-target-Y-unseal
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩))
+      ⟨ example12-target-Y-unseal ⟩
     ⊑ ((left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂))
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂ ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩))
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩ ∶
       left-path-Z-var⊑★-YZ₄
 left-path-target-Z-unsealed₉-YZ =
   CTI2.⊑reveal² (λ _ eq → eq)
@@ -2801,18 +2655,18 @@ left-path-target-Z-unsealed₉-YZ =
 left-path-both-Z-unsealed₉-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
     (((ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal))
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩))
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩
     ⊑ ((left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂))
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂ ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩))
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩ ∶
       ★⊑★
 left-path-both-Z-unsealed₉-YZ =
   CTI2.reveal⊑² (λ _ eq → eq)
@@ -2823,20 +2677,20 @@ left-path-both-Z-unsealed₉-YZ =
 left-path-source-result-id₉ :
   left-path-world₄-YZ ∣ [] ⊢²
     ((((ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal))
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩))
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩
     ⊑ (((left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂))
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩))
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-result-id₉ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -2845,21 +2699,21 @@ left-path-source-result-id₉ =
 left-path-source-result-?X₉ :
   left-path-world₄-YZ ∣ [] ⊢²
     (((((ƛ (` 0)) ·
-      ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-        ⟨ example12-target-X! ⟩)
-        ↓ example12-target-Z-seal)
-        ↓ example12-target-Y-seal))
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩
+      ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+        ⟨ ⌈ example12-target-X! ⌉ ⟩)
+        ⟨ example12-target-Z-seal ⟩)
+        ⟨ example12-target-Y-seal ⟩))
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
     ⊑ (((left-path-target-lambda₃ ·
-        ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-          ↓ left-path-target-Z-seal₂)
-          ↓ left-path-target-Y-seal₂))
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+        ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+          ⟨ left-path-target-Z-seal₂ ⟩)
+          ⟨ left-path-target-Y-seal₂ ⟩))
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₉ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₉
@@ -2875,15 +2729,15 @@ left-path-checkpoint₉ =
 
 left-path-Y-unsealed₁₀-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-      ↑ example12-target-Y-unseal)
-    ⊑ (((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂)
-        ↑ left-path-target-Y-unseal₂) ∶
+    (((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+      ⟨ example12-target-Y-unseal ⟩)
+    ⊑ (((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩)
+        ⟨ left-path-target-Y-unseal₂ ⟩) ∶
       left-path-Z-var⊑YZ₄
 left-path-Y-unsealed₁₀-YZ =
   reveal⊑reveal² (λ _ eq → eq) left-path-rebase-Y-YZ₄ CTX.same-[]
@@ -2892,16 +2746,16 @@ left-path-Y-unsealed₁₀-YZ =
 
 left-path-target-Z-unsealed₁₀-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-      ↑ example12-target-Y-unseal)
-    ⊑ ((((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂)
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂) ∶
+    (((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+      ⟨ example12-target-Y-unseal ⟩)
+    ⊑ ((((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩)
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩) ∶
       left-path-Z-var⊑★-YZ₄
 left-path-target-Z-unsealed₁₀-YZ =
   CTI2.⊑reveal² (λ _ eq → eq)
@@ -2911,17 +2765,17 @@ left-path-target-Z-unsealed₁₀-YZ =
 
 left-path-both-Z-unsealed₁₀-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal)
-    ⊑ ((((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂)
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂) ∶
+    ((((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+    ⊑ ((((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩)
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩) ∶
       ★⊑★
 left-path-both-Z-unsealed₁₀-YZ =
   CTI2.reveal⊑² (λ _ eq → eq)
@@ -2931,19 +2785,19 @@ left-path-both-Z-unsealed₁₀-YZ =
 
 left-path-source-result-id₁₀ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-    ⊑ (((((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂)
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩) ∶
+    (((((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+    ⊑ (((((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩)
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩) ∶
       ★⊑★
 left-path-source-result-id₁₀ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -2951,20 +2805,20 @@ left-path-source-result-id₁₀ =
 
 left-path-source-result-?X₁₀ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↓ example12-target-Y-seal)
-      ↑ example12-target-Y-unseal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩
-    ⊑ (((((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↓ left-path-target-Y-seal₂)
-        ↑ left-path-target-Y-unseal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩) ∶
+    (((((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Y-seal ⟩)
+      ⟨ example12-target-Y-unseal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩
+    ⊑ (((((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Y-seal₂ ⟩)
+        ⟨ left-path-target-Y-unseal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩) ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₁₀ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₁₀
@@ -2980,13 +2834,13 @@ left-path-checkpoint₁₀ =
 
 left-path-both-Z-unsealed₁₁-YZ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↑ example12-target-Z-unseal
-    ⊑ ((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↑ left-path-target-Z-unseal₂) ∶
+    (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Z-unseal ⟩
+    ⊑ ((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩) ∶
       ★⊑★
 left-path-both-Z-unsealed₁₁-YZ =
   reveal⊑reveal² (λ _ eq → eq) left-path-rebase-Z-YZ₄ CTX.same-[]
@@ -2995,15 +2849,15 @@ left-path-both-Z-unsealed₁₁-YZ =
 
 left-path-source-result-id₁₁ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-    ⊑ (((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩) ∶
+    (((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+    ⊑ (((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩) ∶
       ★⊑★
 left-path-source-result-id₁₁ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -3011,16 +2865,16 @@ left-path-source-result-id₁₁ =
 
 left-path-source-result-?X₁₁ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ↓ example12-target-Z-seal)
-      ↑ example12-target-Z-unseal)
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩)
-    ⊑ (((($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ↓ left-path-target-Z-seal₂)
-        ↑ left-path-target-Z-unseal₂)
-        ⟨ left-path-target-result-id★₃ ⟩) ∶
+    ((((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ example12-target-Z-seal ⟩)
+      ⟨ example12-target-Z-unseal ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩)
+    ⊑ (((($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ left-path-target-Z-seal₂ ⟩)
+        ⟨ left-path-target-Z-unseal₂ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩) ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₁₁ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₁₁
@@ -3036,11 +2890,11 @@ left-path-checkpoint₁₁ =
 
 left-path-source-result-id₁₂ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ⟨ left-path-source-result-id★₆ ⟩)
-    ⊑ ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+    ⊑ ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       ★⊑★
 left-path-source-result-id₁₂ =
   cast⊑cast² left-path-source-result-id★₆ left-path-target-result-id★₃
@@ -3048,12 +2902,12 @@ left-path-source-result-id₁₂ =
 
 left-path-source-result-?X₁₂ :
   left-path-world₄-YZ ∣ [] ⊢²
-    ((((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ⟨ left-path-source-result-id★₆ ⟩)
-      ⟨ example12-target-★?X ⟩)
-    ⊑ ($ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩)
-        ⟨ left-path-target-result-id★₃ ⟩ ∶
+    ((((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ ⌈ left-path-source-result-id★₆ ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩)
+    ⊑ ($ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩)
+        ⟨ ⌈ left-path-target-result-id★₃ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₁₂ =
   CTI2.cast⊑² example12-target-★?X left-path-source-result-id₁₂
@@ -3069,10 +2923,10 @@ left-path-checkpoint₁₂ =
 
 left-path-source-result-?X₁₃ :
   left-path-world₄-YZ ∣ [] ⊢²
-    (((($ (κℕ 7)) ↓ example12-target-X-seal)
-      ⟨ example12-target-X! ⟩)
-      ⟨ example12-target-★?X ⟩)
-    ⊑ $ (κℕ 7) ⟨ left-path-ℕ!₂ ⟩ ∶
+    (((($ (κℕ 7)) ⟨ example12-target-X-seal ⟩)
+      ⟨ ⌈ example12-target-X! ⌉ ⟩)
+      ⟨ ⌈ example12-target-★?X ⌉ ⟩)
+    ⊑ $ (κℕ 7) ⟨ ⌈ left-path-ℕ!₂ ⌉ ⟩ ∶
       left-path-X-var⊑★-YZ₄
 left-path-source-result-?X₁₃ =
   CTI2.cast⊑² example12-target-★?X left-path-source-X!₄

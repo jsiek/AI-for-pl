@@ -168,11 +168,6 @@ sourceId-⊑-eq : ∀ {Δᴿ Δ} {W : World Δ Δᴿ Δ}
   → A CTX.⊑ᵂ⟨ W ⟩ B
 sourceId-⊑-eq {W = W} sid refl p = sourceId-⊑ {W = W} sid p
 
-renameᵗ-id↪ᵗ : ∀ {Δ} (A : Ty Δ)
-  → renameᵗ (toRenameᵗ id↪ᵗ) A ≡ A
-renameᵗ-id↪ᵗ A =
-  renameᵗ-pointwise-id (toRenameᵗ id↪ᵗ) A toRename-id-eq
-
 renameᵗ-skip-eq : ∀ {Δᴿ Δ} (η : Δᴿ ↪ᵗ Δ) (B : Ty Δᴿ)
   → renameᵗ (toRenameᵗ (skip η)) B
       ≡ ⇑ᵗ (renameᵗ (toRenameᵗ η) B)
@@ -214,63 +209,6 @@ primResultTy-embedᴿ : ∀ {Δᴿ Δ} {W : World Δ Δᴿ Δ}
   → CTX.embedᴿ W (primResultTy op) ≡ primResultTy op
 primResultTy-embedᴿ addℕ = refl
 primResultTy-embedᴿ and𝔹 = refl
-
-Grenameᵐ-rename : ∀ {Δ₀ Δ Δ′} (ρ : Δ ⇒ʳ Δ′)
-    (η : Δ₀ ↪ᵗ Δ) (η′ : Δ₀ ↪ᵗ Δ′)
-  → (∀ X → ρ (toRenameᵗ η X) ≡ toRenameᵗ η′ X)
-  → (M : GTerm Δ₀)
-  → G.renameᵗᴳ ρ (CPI.Grenameᵐ η M) ≡ CPI.Grenameᵐ η′ M
-Grenameᵐ-rename ρ η η′ eq (G.` x) = refl
-Grenameᵐ-rename ρ η η′ eq (G.ƛ A ⇒ M) =
-  cong₂ G.ƛ_⇒_ A-eq (Grenameᵐ-rename ρ η η′ eq M)
-  where
-  A-eq =
-    trans (renameᵗ-comp (toRenameᵗ η) ρ A)
-      (renameᵗ-cong A eq)
-Grenameᵐ-rename ρ η η′ eq (L G.·[ ℓ ] M) =
-  cong₂ (λ L′ M′ → L′ G.·[ ℓ ] M′)
-    (Grenameᵐ-rename ρ η η′ eq L)
-    (Grenameᵐ-rename ρ η η′ eq M)
-Grenameᵐ-rename ρ η η′ eq (G.Λ M) =
-  cong G.Λ_ (Grenameᵐ-rename (extᵗ ρ) (keep η) (keep η′) ext-eq M)
-  where
-  ext-eq : ∀ X
-    → extᵗ ρ (toRenameᵗ (keep η) X) ≡ toRenameᵗ (keep η′) X
-  ext-eq Fin.zero = refl
-  ext-eq (Fin.suc X) = cong Fin.suc (eq X)
-Grenameᵐ-rename ρ η η′ eq (M G.`[ A ]) =
-  cong₂ G._`[_] (Grenameᵐ-rename ρ η η′ eq M) A-eq
-  where
-  A-eq =
-    trans (renameᵗ-comp (toRenameᵗ η) ρ A)
-      (renameᵗ-cong A eq)
-Grenameᵐ-rename ρ η η′ eq (G.$ κ) = refl
-Grenameᵐ-rename ρ η η′ eq (L G.⊕[ op at ℓ ] M) =
-  cong₂ (λ L′ M′ → L′ G.⊕[ op at ℓ ] M′)
-    (Grenameᵐ-rename ρ η η′ eq L)
-    (Grenameᵐ-rename ρ η η′ eq M)
-
-Grenameᵐ-skip : ∀ {Δᴿ Δ} (η : Δᴿ ↪ᵗ Δ) (M : GTerm Δᴿ)
-  → G.⇑ᵗᴳ (CPI.Grenameᵐ η M) ≡ CPI.Grenameᵐ (skip η) M
-Grenameᵐ-skip η M =
-  Grenameᵐ-rename Fin.suc η (skip η) (λ X → refl) M
-
-Grenameᵐ-id : ∀ {Δ} (M : GTerm Δ)
-  → CPI.Grenameᵐ id↪ᵗ M ≡ M
-Grenameᵐ-id (G.` x) = refl
-Grenameᵐ-id (G.ƛ A ⇒ M) =
-  cong₂ G.ƛ_⇒_ (renameᵗ-id↪ᵗ A) (Grenameᵐ-id M)
-Grenameᵐ-id (L G.·[ ℓ ] M) =
-  cong₂ (λ L′ M′ → L′ G.·[ ℓ ] M′)
-    (Grenameᵐ-id L) (Grenameᵐ-id M)
-Grenameᵐ-id (G.Λ M) =
-  cong G.Λ_ (Grenameᵐ-id M)
-Grenameᵐ-id (M G.`[ A ]) =
-  cong₂ G._`[_] (Grenameᵐ-id M) (renameᵗ-id↪ᵗ A)
-Grenameᵐ-id (G.$ κ) = refl
-Grenameᵐ-id (L G.⊕[ op at ℓ ] M) =
-  cong₂ (λ L′ M′ → L′ G.⊕[ op at ℓ ] M′)
-    (Grenameᵐ-id L) (Grenameᵐ-id M)
 
 data EmbeddedCtx {Δᴿ Δ} (W : World Δ Δᴿ Δ) (sid : SourceId W) :
     GTI.CtxImp (CTX.impEnvʷ W) → TermCtx Δᴿ →
@@ -660,7 +598,7 @@ compile-preserves-embedded² {W = W} sid rel
   where
   term-eq =
     trans (cong G.⇑ᵗᴳ eqM)
-      (Grenameᵐ-skip (CTX.ηᴿʷ W) _)
+      (CPI.Grenameᵐ-skip (CTX.ηᴿʷ W) _)
 
   type-eq =
     trans (cong ⇑ᵗ eqB)
@@ -791,7 +729,7 @@ compile-preserves-elab² {μ = μ} {Σ = Σ} {γ = γ} {M′ = M′}
   ⊢²-retarget
     (compile-preserves-embedded² {W = initialWorld μ Σ}
       (sourceId-initial {μ = μ} {Σ = Σ})
-      (initialEmbeddedCtx {Σ = Σ} γ) M⊑M′ (sym (Grenameᵐ-id M′))
+      (initialEmbeddedCtx {Σ = Σ} γ) M⊑M′ (sym (CPI.Grenameᵐ-id M′))
       (sym (initial-embedᴿ {μ = μ} {Σ = Σ} B)) M′ᴱ)
 
 compile-preserves-imprecision²-statement : Set

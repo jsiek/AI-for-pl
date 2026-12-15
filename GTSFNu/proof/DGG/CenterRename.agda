@@ -20,8 +20,9 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency using
-  (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; ε↪ᵗ)
-open import Conversion using (Conv↓)
+  (Env∼; _↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; ε↪ᵗ; _∘↪_;
+   toRenameᵗ-∘)
+open import Coercion using (_⊢_⇝_)
 open import Imprecision
 open import CastTerms using (Term; ⟨_,_,_⟩; _⊢_⦂_)
 import proof.DGG.CastTermImprecision as CTI2
@@ -34,33 +35,6 @@ import proof.Imprecision as PI
 ------------------------------------------------------------------------
 -- Embedding composition
 ------------------------------------------------------------------------
-
-infixr 9 _∘↪_
-
-_∘↪_ : ∀ {Δ₁ Δ₂ Δ₃}
-  → Δ₂ ↪ᵗ Δ₃
-  → Δ₁ ↪ᵗ Δ₂
-  → Δ₁ ↪ᵗ Δ₃
-π ∘↪ empty = π
-(skip π) ∘↪ η = skip (π ∘↪ η)
-(keep π) ∘↪ (keep η) = keep (π ∘↪ η)
-(keep π) ∘↪ (skip η) = skip (π ∘↪ η)
-
-toRenameᵗ-∘ : ∀ {Δ₁ Δ₂ Δ₃}
-  → (π : Δ₂ ↪ᵗ Δ₃)
-  → (η : Δ₁ ↪ᵗ Δ₂)
-  → ∀ X
-  → toRenameᵗ (π ∘↪ η) X ≡ toRenameᵗ π (toRenameᵗ η X)
-toRenameᵗ-∘ π empty ()
-toRenameᵗ-∘ (skip π) (keep η) X =
-  cong Fin.suc (toRenameᵗ-∘ π (keep η) X)
-toRenameᵗ-∘ (skip π) (skip η) X =
-  cong Fin.suc (toRenameᵗ-∘ π (skip η) X)
-toRenameᵗ-∘ (keep π) (keep η) Fin.zero = refl
-toRenameᵗ-∘ (keep π) (keep η) (Fin.suc X) =
-  cong Fin.suc (toRenameᵗ-∘ π η X)
-toRenameᵗ-∘ (keep π) (skip η) X =
-  cong Fin.suc (toRenameᵗ-∘ π η X)
 
 record EmbeddingPushout {Δ Δ′ Δᵐ}
     (π : Δ ↪ᵗ Δ′) (old : Δ ↪ᵗ Δᵐ) : Set where
@@ -706,8 +680,8 @@ renameNoTargetOccupantAtSource {W = W} {X = X} π no-target
 
 renameSourceConcealOK : ∀ {Δᴸ Δᴿ Δ Δ′}
     {W : CTX.World Δᴸ Δᴿ Δ}
-    {M : Term Δᴸ} {A A′ : Ty Δᴸ}
-    {c : Conv↓ Δᴸ A A′} {Xᴿ? M′}
+    {M : Term Δᴸ} {μ : Env∼ Δᴸ} {A A′ : Ty Δᴸ}
+    {c : μ ⊢ A ⇝ A′} {Xᴿ? M′}
   → (π : Δ ↪ᵗ Δ′)
   → CTX.SourceConcealOK W M c Xᴿ? M′
   → CTX.SourceConcealOK (renameWorld π W) M c Xᴿ? M′
@@ -728,8 +702,8 @@ renameSourceConcealOK π CTX.id-conceal-ok =
 
 renameMatchedConcealPartnerOK : ∀ {Δᴸ Δᴿ Δ Δ′}
     {W : CTX.World Δᴸ Δᴿ Δ}
-    {M : Term Δᴸ} {A A′ : Ty Δᴸ}
-    {c : Conv↓ Δᴸ A A′} {Y M′}
+    {M : Term Δᴸ} {μ : Env∼ Δᴸ} {A A′ : Ty Δᴸ}
+    {c : μ ⊢ A ⇝ A′} {Y M′}
   → (π : Δ ↪ᵗ Δ′)
   → CTX.MatchedConcealPartnerOK W M c Y M′
   → CTX.MatchedConcealPartnerOK (renameWorld π W) M c Y M′

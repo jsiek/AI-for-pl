@@ -64,7 +64,6 @@ open import proof.LR.ConvMain using (pre∀)
 open import proof.LR.Case6 using (to-∘∘; retype)
 open import proof.LR.Case7 using (module OldVars; module ExtEnvs;
   module MainO; pair→𝒱)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘)
 open import proof.LR.WorldProps using (⊒-trans)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.IdentityCast using (refl-rename; open-•; selfP-pair)

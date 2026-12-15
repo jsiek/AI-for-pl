@@ -40,14 +40,14 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import TyStore using (TyStore; store-lift)
-open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; id↪ᵗ)
+open import Consistency
+  using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; id↪ᵗ; _∘↪_; toRenameᵗ-∘)
 open import Conversion using (〖_,_↑_〗)
 open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
   renameᵗᵐ; liftˢ; blame; _⊢_⦂_; ⟨_,_,_⟩)
 import CastTerms as CT
 open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_; StoreChanges;
   _—↠[_]_; ↠-refl; ↠-step; applyStores)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id; renameᵗᵐ-∘)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   renameᵗ-id)

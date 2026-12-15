@@ -27,11 +27,10 @@ open import TyStore using (TyStore; _∋_⦂_; store-empty; store-lift;
   S-lift∋)
 open import TermCtx using (TermCtx; renameCtx) renaming (_∋_⦂_ to _∋ᶜ_⦂_)
 import TermCtx as TC
-open import Consistency using (_↪ᵗ_; toRenameᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; _∘↪_; toRenameᵗ-∘)
 open import CastTerms using (Term; Subst; Value; renameᵗᵐ; _⊢_⦂_;
   ⟨_,_,_⟩)
 open import Primitives using (Const)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (StoreRename; typing-renameᵗ;
   renameᵗᵐ-preserves-Value)
 open import proof.TermInTermSubst using (SubstWf; typing-subst)

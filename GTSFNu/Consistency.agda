@@ -654,6 +654,33 @@ wk↪ᵗ = skip id↪ᵗ
 ε↪ᵗ {zero} = empty
 ε↪ᵗ {suc Δ} = skip ε↪ᵗ
 
+infixr 9 _∘↪_
+
+_∘↪_ : ∀ {Δ₁ Δ₂ Δ₃}
+  → Δ₂ ↪ᵗ Δ₃
+  → Δ₁ ↪ᵗ Δ₂
+  → Δ₁ ↪ᵗ Δ₃
+π ∘↪ empty = π
+(skip π) ∘↪ η = skip (π ∘↪ η)
+(keep π) ∘↪ (keep η) = keep (π ∘↪ η)
+(keep π) ∘↪ (skip η) = skip (π ∘↪ η)
+
+toRenameᵗ-∘ : ∀ {Δ₁ Δ₂ Δ₃}
+  → (π : Δ₂ ↪ᵗ Δ₃)
+  → (η : Δ₁ ↪ᵗ Δ₂)
+  → ∀ X
+  → toRenameᵗ (π ∘↪ η) X ≡ toRenameᵗ π (toRenameᵗ η X)
+toRenameᵗ-∘ π empty ()
+toRenameᵗ-∘ (skip π) (keep η) X =
+  cong suc (toRenameᵗ-∘ π (keep η) X)
+toRenameᵗ-∘ (skip π) (skip η) X =
+  cong suc (toRenameᵗ-∘ π (skip η) X)
+toRenameᵗ-∘ (keep π) (keep η) zero = refl
+toRenameᵗ-∘ (keep π) (keep η) (suc X) =
+  cong suc (toRenameᵗ-∘ π η X)
+toRenameᵗ-∘ (keep π) (skip η) X =
+  cong suc (toRenameᵗ-∘ π η X)
+
 renameEnv∼ : ∀ {Δ Δ′} → Δ ↪ᵗ Δ′ → Env∼ Δ → Env∼ Δ′
 renameEnv∼ empty μ = []
 renameEnv∼ (keep ρ) (v ∷ μ) = v ∷ renameEnv∼ ρ μ

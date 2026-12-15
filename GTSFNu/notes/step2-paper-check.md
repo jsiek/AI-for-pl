@@ -359,7 +359,9 @@ programs are related; not recommended.
 
 * Step 2's main hypothesis is false as stated.  The plan should say:
   "re-running allocates nothing, provided no instantiation reaches a
-  `ν̅`", and choose fix A or B before Step 2 starts.
+  `ν̅`", and choose fix A or B before Step 2 starts.  Decided
+  2026-12-15: fix B (keep replay); fix A recorded in the plan as a
+  later option.
 * Independently of replay, Step 2 should still remove the semantic
   leaves and the codes of the `∀` clauses (Section 1): that part of
   the payoff stands.

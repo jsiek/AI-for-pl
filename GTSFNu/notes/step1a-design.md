@@ -140,3 +140,50 @@ Results, by hand against `Reduction.agda`; none blocks the step.
   rows: to check in the Agda.**  Each conversion lemma (`ConvLemma`,
   `ConvMain`, `ConvRight`, `ConvClose`, `ConvLambda`) should become the
   cast-lemma rows for seal coercions, with the same proof.
+
+
+## Findings during the Agda
+
+**A compound identity reveal has no `⇝` counterpart with the same
+run.**  `proof/DGG/Example12Worlds.agda` writes by hand
+
+    (polyId ↑ ∀↑ (id↑ (X ⇒ X))) ⦂∀ (X ⇒ X) [ℕ] · c
+
+After `β-reveal-∀`, the inner `V ↑ id↑ (X ⇒ X)` takes one
+`id-reveal` step to `V`.  In `⇝`, `id` is at atoms only, so the
+nearest coercion is `∀♯ (id X ↦ id X)`.  After `β-∀♯`,
+`V ⟨id X ↦ id X⟩` is a value, and the application then takes `β-⇒`
+and two `β-id` steps instead.  Generation never produces a compound
+identity (`〖_,_↑_〗` and `makeConceal` put `id` at atoms only), so no
+compiled program's run changes.  Only hand-written proof examples in
+`proof/DGG` are affected (`Example12Worlds`, and `Examples2`'s
+`nat-chain-target-id-X-reveal`); their expected runs change.
+
+**Substitution into a coercion needs composites.**  `subst∼` maps a
+tag at a variable to the tag at its image.  With seals that is not
+closed: in `_! ⦃＇X⦄ (Z ♭ ＇X)` (unseal `Z` to `X`, then tag at `X`),
+opening the `∀` that binds `X` at `ℕ` would need `Z ♭ ℕ` followed by a
+tag at `ℕ`, a composite.  The cast calculus only ever substitutes in
+two ways, and in both, a variable that may be tagged goes to a
+variable or to `★`.  Opening a `∀` at `C` maps the bound variable,
+whose mode is `X∼X`, so it is never sealed or tagged.  Closing an
+instantiation at `★` maps a tagged variable to `★`, where the
+composite is the unseal `Z ♭ ★`.  So `SubstEnv⇝` extends
+`SubstEnv∼` with fields that give these composites concretely.
+`subst⇝` covers every coercion, and `⌈_⌉` commutes with it
+(`proof/Coercion.agda`).
+
+**Local choices.**
+
+* Generation (`〖_,_↑_〗`, `makeConceal`) is polymorphic in the mode
+  `μ`, with an instance `μ ‼ X ≡ X♯`, because the domain of `↦` is at
+  `flipᵐ μ`.  Reduction wraps it at the canonical mode `sealᵐ` (every
+  variable `X♯`): `〖 X , R ↑ B 〗♯`.
+* `M ⟨ c ⟩`'s typing `⊢⟨⟩` takes the store check `Σ ⊢♯ c` as a third
+  argument.
+* `β-inst` gains an equation premise `d ≡ ↑⇝ (c [ ★/0 ]⇝)`, like
+  `β-∀`'s `d ≡ c [ C ]⇝`, so proofs can supply `⌈ ↑ᶜ (c [ ★/0 ]ᶜ) ⌉`
+  through the commuting lemmas.
+* Names: `conceal-reveal` becomes `seal-unseal`; the allocating rule is
+  `β-∀♯`; `Inert` gains `seal` and `all♯`; `applyConsistency` becomes
+  `applyCoercion` (same syntax `χ ▷ᶜ c`).

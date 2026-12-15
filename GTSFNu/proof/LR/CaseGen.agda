@@ -38,10 +38,12 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
-open import CastTerms using (Term; Value; _⟨_⟩; _《_》; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
+open import CastTerms using (Term; Value; _⟨_⟩; _《_》; _⦂∀_[_]; ⇑ᵗᵐ;
   renameᵗᵐ; GenSafe)
 import CastTerms as CT
-open import Conversion using (〖_,_↑_〗)
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯; subst-left-⇝; rename⇝;
+  renameᵐ⇝)
+open import proof.Coercion using (⌈⌉-rename; ⌈⌉-subst-left; ⌈⌉-renameᵐ)
 open import Reduction using (_—→[_]_; bind; []; _∷_; StoreChanges)
 open import proof.LR.Precision
 open import proof.LR.Desc
@@ -156,7 +158,7 @@ module MainGB {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
   cg : genᵐ (νL h) ⊢ ⇑ᵗ (substᵗ (δl δ) A) ∼ substᵗ (extsᵗ (δl δ)) B
   cg = subst-left-∼ (substᵗ-shift (δl δ) A) (subst∼ (gen-SubstEnv∼ (sL h)) c)
 
-  safe₀ : GenSafe cg
+  safe₀ : GenSafe ⌈ cg ⌉
   safe₀ = gen-safe cg ne (substNonVar (extsᵗ (δl δ)) Bnv) (subst-∈ᵗ zB var-∈)
 
   cw : νL h ⊢ substᵗ (δl δ) A ∼ `∀ (substᵗ (extsᵗ (δl δ)) B)
@@ -204,23 +206,30 @@ module MainGB {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     eBg : substᵗ (extsᵗ (δl δe)) B ≡ Bt
     eBg = sym (∀-inj (renameᵗ-subst ρv (δl δ) (`∀ B)))
 
+    eSh : renameᵗ (extᵗ ρv) (⇑ᵗ (substᵗ (δl δ) A))
+      ≡ ⇑ᵗ (renameᵗ ρv (substᵗ (δl δ) A))
+    eSh = renameᵗ-shift ρv (substᵗ (δl δ) A)
+
     cgρ : genᵐ (renameEnv∼ ρ (νL h))
       ⊢ ⇑ᵗ (renameᵗ ρv (substᵗ (δl δ) A)) ∼ Bt
-    cgρ = subst-left-∼ (renameᵗ-shift ρv (substᵗ (δl δ) A))
-      (rename∼ (extᵗ ρv) eg cg)
+    cgρ = subst-left-∼ eSh (rename∼ (extᵗ ρv) eg cg)
 
-    safeE : GenSafe cgρ
-    safeE = subst-left-gen-safe (renameᵗ-shift ρv (substᵗ (δl δ) A))
-      (renameGenSafe (extᵗ ρv) eg safe₀)
+    -- the renamed `gen`'s body is `⌈ cgρ ⌉`
+    cgρ≡ : subst-left-⇝ eSh (rename⇝ (extᵗ ρv) eg ⌈ cg ⌉) ≡ ⌈ cgρ ⌉
+    cgρ≡ = trans (cong (subst-left-⇝ eSh) (⌈⌉-rename _ _ eg cg))
+      (sym (⌈⌉-subst-left eSh (rename∼ (extᵗ ρv) eg cg)))
 
     Ml₁ : Term (suc (ΔL w′))
-    Ml₁ = ⇑ᵗᵐ Vl′ ⟨ cgρ ⟩ ↑ 〖 zero , ⇑ᵗ T ↑ Bt 〗
+    Ml₁ = ⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ Bt 〗♯ ⟩
 
-    stepL : renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
+    stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
       —→[ bind T ] Ml₁
     stepL =
-      subst (λ X → renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ X [ T ] —→[ bind T ] Ml₁)
-        (sym eBg) (β-gen′ (renameᵗᵐ-preserves-Value ρ vl) safeE)
+      subst₂ (λ X c₀ → renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ X [ T ] —→[ bind T ]
+                         ⇑ᵗᵐ Vl′ ⟨ c₀ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ Bt 〗♯ ⟩)
+        (sym eBg) cgρ≡
+        (β-gen′ (renameᵗᵐ-preserves-Value ρ vl)
+          (subst-left-gen-safe eSh (renameGenSafe (extᵗ ρv) eg safe₀)))
 
     -- α's tag is its entry: the clause's descriptor sealed by α
     ρ₁ : ΔL w′ ↪ᵗ suc (ΔL w′)
@@ -460,7 +469,8 @@ module MainGB {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     preA₂ = PreB-↑ (PreB-↑ preA e) e₁
 
     -- the casts, read through the hypotheses
-    castL₂ : ∀ (Q : Term (ΔL w₁)) → Q ⟨ subst∼ (sL hyp₂) c ⟩ ≡ Q ⟨ cgρ ⟩
+    castL₂ : ∀ (Q : Term (ΔL w₁))
+      → Q ⟨ ⌈ subst∼ (sL hyp₂) c ⌉ ⟩ ≡ Q ⟨ ⌈ cgρ ⌉ ⟩
     castL₂ Q =
       ≅ᶜ-⟨⟩ Q
         (≅-sym (rns (extᵗ ρv) eg (rq-gen (ren-after ρv prsL (sL h))) c)
@@ -469,12 +479,16 @@ module MainGB {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
               (subst∼ (gen-SubstEnv∼ (sL h)) c)))
 
     castR₂ : ∀ (Q : Term (storeR w₁))
-      → Q ⟨ subst∼ (sR hyp₂) g ⟩
-        ≡ Q ⟨ renameᵐᶜ (ρS e₁) (renameᵐᶜ ρs cr) ⟩
+      → Q ⟨ ⌈ subst∼ (sR hyp₂) g ⌉ ⟩
+        ≡ Q ⟨ renameᵐ⇝ (ρS e₁) (renameᵐ⇝ ρs ⌈ cr ⌉) ⟩
     castR₂ Q =
-      ≅ᶜ-⟨⟩ Q
-        (≅-sym (rns ρ″ e₂ (ren-after ρ″ e₂ (renSE ρs (sR h))) g)
-        ⟫ ren-≅ e₂ e₂ (≅-sym (rns ρsv prs (ren-after ρsv prs (sR h)) g)))
+      trans
+        (≅ᶜ-⟨⟩ Q
+          (≅-sym (rns ρ″ e₂ (ren-after ρ″ e₂ (renSE ρs (sR h))) g)
+          ⟫ ren-≅ e₂ e₂ (≅-sym (rns ρsv prs (ren-after ρsv prs (sR h)) g))))
+        (cong (Q ⟨_⟩) (sym (trans
+          (cong (renameᵐ⇝ (ρS e₁)) (⌈⌉-renameᵐ ρs cr))
+          (⌈⌉-renameᵐ (ρS e₁) (renameᵐᶜ ρs cr)))))
       where
       ρ″ = toRenameᵗ (ρS e₁)
       ρsv = toRenameᵗ ρs
@@ -521,23 +535,26 @@ module MainGB {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
 
     -- the body against the whole right cast, by the induction hypothesis
     inner : ∀ {s} → s ≤ n
-      → ℰ d s r₁ w₁ L.δβ (⇑ᵗᵐ Vl′ ⟨ cgρ ⟩) (renameᵗᵐ ρs (Vr ⟨ cr ⟩))
+      → ℰ d s r₁ w₁ L.δβ (⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩)
+          (renameᵗᵐ ρs (Vr ⟨ ⌈ cr ⌉ ⟩))
     inner {s} s≤ =
       ℰ-resp d s r₁ w₁ δ′≈
         (ℰᵍ-≡ (castL₂ (⇑ᵗᵐ Vl′))
-          (trans (castR₂ Vr₁) (renameᵗᵐ-id (renameᵗᵐ ρs (Vr ⟨ cr ⟩))))
+          (trans (castR₂ Vr₁)
+            (renameᵗᵐ-id (renameᵗᵐ ρs (Vr ⟨ ⌈ cr ⌉ ⟩))))
           (ih d s p₁ r₁ w₁ hyp₂ preC₂ preA₂ vl₁ vr₁ (typed₁ , srcH s≤)))
 
     out : ℰ d n′ r₁ w′ (extOnlyI T L.Lt δe)
-      (renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
-      (renameᵗᵐ ρs (Vr ⟨ cr ⟩))
+      (renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
+      (renameᵗᵐ ρs (Vr ⟨ ⌈ cr ⌉ ⟩))
     out = allocL d r₁ stepL (tagsLE w′ tg) (okBindLE w′ T tg)
       (λ {s} ls₀ →
-        ℰᵍ-≡ (cong (λ X → ⇑ᵗᵐ Vl′ ⟨ cgρ ⟩ ↑ 〖 zero , ⇑ᵗ T ↑ X 〗) eBg) refl
+        ℰᵍ-≡ (cong (λ X → ⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ X 〗♯ ⟩) eBg)
+          refl
           (L.lamOnly (≤-trans (LStage-≤ d ls₀) (m≤n+m∸n n′ sl))
             (inner (≤-trans (LStage-≤ d ls₀) (≤′⇒≤ le)))))
 
-  goal : OnlyCl d sl n r₁ w δ (Vl ⟨ cw ⟩) (Vr ⟨ cr ⟩)
+  goal : OnlyCl d sl n r₁ w δ (Vl ⟨ ⌈ cw ⌉ ⟩) (Vr ⟨ ⌈ cr ⌉ ⟩)
   goal e le (sdesc Xs Ys c₀) oc =
     ℰᵍ-map d _ _
       (λ l w″ e′ V V′ a′ → 𝒱≤-cast d l (≤′-trans l le) r₁ w″ a′)
@@ -552,7 +569,7 @@ genValueR : ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ : Ty Δ′} {D : Ty (suc Δ
     ⦃ Dnv : NonVar D ⦄ ⦃ zD : zero ∈ᵗ D ⦄
     (c′ : genᵐ ν′ ⊢ ⇑ᵗ C′ ∼ D) (C≢★ : C′ ≢ ★) {Θ} {νR : Env∼ Θ}
     {σ : Δ′ ⇒ˢ Θ} (s : SubstEnv∼ ν′ νR σ) {V : Term Θ}
-  → Value V → Value (V ⟨ subst∼ s ((gen c′) C≢★) ⟩)
+  → Value V → Value (V ⟨ ⌈ subst∼ s ((gen c′) C≢★) ⌉ ⟩)
 genValueR {C′ = C′} c′ C≢★ {σ = σ} s v with substᵗ σ C′ ≟Ty ★
 genValueR {C′ = C′} ⦃ Dnv ⦄ ⦃ zD ⦄ c′ C≢★ {σ = σ} s v | yes eq =
   ⊥-elim (genSrc★ Dnv zD c′ C≢★ σ eq)
@@ -568,14 +585,14 @@ caseGenVal : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
     (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★) {C′ T′ : Ty Δ′}
     (g : ν′ ⊢ C′ ∼ T′) → T′ ≢ ★ → CastCase c g
   → (∀ {Θ} {νR : Env∼ Θ} {σ : Δ′ ⇒ˢ Θ} (s : SubstEnv∼ ν′ νR σ)
-       {V : Term Θ} → Value V → Value (V ⟨ subst∼ s g ⟩))
+       {V : Term Θ} → Value V → Value (V ⟨ ⌈ subst∼ s g ⌉ ⟩))
   → ∀ d n {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ C′) (b : NonVar B)
       (z : zero ∈ᵗ B) (r₁ : only Φt ⊢ B ⊑ T′) w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) T′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ subst∼ (sL h) ((gen c) A≢★) ⟩)
-      (Vr ⟨ subst∼ (sR h) g ⟩)
+  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) ((gen c) A≢★) ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) g ⌉ ⟩)
 caseGenVal {A = A} c A≢★ g T≢★ ih gv d n p b z r₁ w {δ} h pC pA vl vr hyp
     with substᵗ (δl δ) A ≟Ty ★
 caseGenVal {A = A} ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ g T≢★ ih gv d n p b z r₁ w {δ} h
@@ -668,7 +685,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {B : Ty 
   -- a clause of the target's left-only clause, at the arrival of the
   -- right's run
   module AtClause {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
-      (run : Vr ⟨ cr ⟩ —→^ K [ χs ] U) (vU : Value U)
+      (run : Vr ⟨ ⌈ cr ⌉ ⟩ —→^ K [ χs ] U) (vU : Value U)
       {Δ₁} {p₁ : Prefix Θ′ Δ₁} {ρ} (st : Steps (pre w) χs p₁ ρ)
       {m} (bb : RunB d K m n) {w′} (e : w′ ⊒ arrW w st) {n′} (le : n′ ≤ m)
       (Xs : List (TyVar (ΔL w′))) (Ys : List (Wrap (ΔR w′)))
@@ -709,27 +726,27 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {B : Ty 
     le₀ : s₀ ≤′ n
     le₀ = stg≤ d le bb
 
-    eqM : renameᵗᵐ (ρL R) (Vl ⟨ cw ⟩)
+    eqM : renameᵗᵐ (ρL R) (Vl ⟨ ⌈ cw ⌉ ⟩)
         ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ R))) B [ T ]
-      ≡ renameᵗᵐ (ρL e) (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ]
+      ≡ renameᵗᵐ (ρL e) (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ]
     eqM = cong₂ (λ M C → M ⦂∀ C [ T ])
-      (trans (sym (renameᵗᵐ-∘ (ρL e) id↪ᵗ (Vl ⟨ cw ⟩)))
-        (cong (renameᵗᵐ (ρL e)) (renameᵗᵐ-id (Vl ⟨ cw ⟩))))
+      (trans (sym (renameᵗᵐ-∘ (ρL e) id↪ᵗ (Vl ⟨ ⌈ cw ⌉ ⟩)))
+        (cong (renameᵗᵐ (ρL e)) (renameᵗᵐ-id (Vl ⟨ ⌈ cw ⌉ ⟩))))
       (substᵗ-cong B (exts-cong (δl≡ δR≈)))
 
     -- at the replay world: `MainGB`'s clause, the right at its
     -- cast-time term
     coreR : ℰ d s₀ r₁ (replayW w′ (replayPre E) (ΣR w)) (δᵇ s₀)
-      (renameᵗᵐ (ρL e) (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ])
-      (Vr ⟨ cr ⟩)
+      (renameᵗᵐ (ρL e) (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ])
+      (Vr ⟨ ⌈ cr ⌉ ⟩)
     coreR =
-      ℰᵍ-≡ eqM (renameᵗᵐ-id (Vr ⟨ cr ⟩))
+      ℰᵍ-≡ eqM (renameᵗᵐ-id (Vr ⟨ ⌈ cr ⌉ ⟩))
         (ℰ-resp d _ r₁ _
           (extOnlyI-resp (onlyLeafS-≈ d le₀ ≤′-refl cd) δR≈)
           (GB.Clause.out R le₀ Xs Ys c₀))
 
     clause : ℰ d n′ r₁ w′ (δᵇ n′)
-      (renameᵗᵐ (ρL e) (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ])
+      (renameᵗᵐ (ρL e) (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) B [ T ])
       (renameᵗᵐ (ρS e) U)
     clause =
       replay0 d r₁ (arrE w st) e δᵇ gb run vU (ΣR⊒ e)
@@ -737,17 +754,17 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {B : Ty 
 
   -- the right runs to a value; the left is one
   fromRun : ∀ {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
-    → Vr ⟨ cr ⟩ —→^ K [ χs ] U → Value U
-    → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ cw ⟩) (Vr ⟨ cr ⟩)
+    → Vr ⟨ ⌈ cr ⌉ ⟩ —→^ K [ χs ] U → Value U
+    → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ cw ⌉ ⟩) (Vr ⟨ ⌈ cr ⌉ ⟩)
   fromRun run vU =
     ℰ-runR d (∀⊑ b z r₁) w (genValueL ⦃ Bnv ⦄ ⦃ zB ⦄ (sL h) c ne vl) run vU
       (λ st {m} bb →
         only→𝒱 d m b z r₁ B≢★ _
-          (allOnly-from d m r₁ _ {Vl = Vl ⟨ cw ⟩}
+          (allOnly-from d m r₁ _ {Vl = Vl ⟨ ⌈ cw ⌉ ⟩}
             (λ { e le (sdesc Xs Ys c₀) oc →
                    AtClause.clause run vU st bb e le Xs Ys c₀ })))
 
-  caseGenInstO′ : ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ cw ⟩) (Vr ⟨ cr ⟩)
+  caseGenInstO′ : ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ cw ⌉ ⟩) (Vr ⟨ ⌈ cr ⌉ ⟩)
   caseGenInstO′ with subst∼-inst (sR h) c₁′ B≢★
   caseGenInstO′ | ne′ , eq
       with inst-cast-value ⦃ substNonVar (extsᵗ (σR h)) Anv′ ⦄
@@ -756,7 +773,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {B : Ty 
           (subst∼ (inst-SubstEnv∼ (sR h)) c₁′))
         ne′ vr (pre-typed preC (proj₁ hyp))
   caseGenInstO′ | ne′ , eq | K , Θ′ , χs , U , run , vU =
-    fromRun (subst (λ cc → Vr ⟨ cc ⟩ —→^ K [ χs ] U) (sym eq) run) vU
+    fromRun (subst (λ cc → Vr ⟨ ⌈ cc ⌉ ⟩ —→^ K [ χs ] U) (sym eq) run) vU
 
 -- case 5 against a right `inst`: the right runs first; each clause
 -- replays its run (`caseGenInstO′`)
@@ -771,8 +788,8 @@ caseGenInstO : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) (`∀ C₁′) → PreB w (δr δ) (σR h) B′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ subst∼ (sL h) ((gen c) A≢★) ⟩)
-      (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
+  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) ((gen c) A≢★) ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ ⟩)
 caseGenInstO {A = A} c A≢★ c₁′ B≢★ ih d n p b z r₁ w {δ} h pC pA vl vr
     hyp with substᵗ (δl δ) A ≟Ty ★
 caseGenInstO {A = A} ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ c₁′ B≢★ ih d n p b z r₁ w {δ} h

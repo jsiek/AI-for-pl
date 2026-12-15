@@ -33,6 +33,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _《_》; all;
   renameᵗᵐ)
 open import Reduction using (_—→_; StoreChanges; applyStores)
@@ -150,7 +151,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
   -- a clause of the target's left-only clause, at the arrival of the
   -- right's run
   module AtClause {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
-      (run : Vr ⟨ cr ⟩ —→^ K [ χs ] U) (vU : Value U)
+      (run : Vr ⟨ ⌈ cr ⌉ ⟩ —→^ K [ χs ] U) (vU : Value U)
       {Δ₁} {p₁ : Prefix Θ′ Δ₁} {ρ} (st : Steps (pre w) χs p₁ ρ)
       {m} (b : RunB d K m n) {w′} (e : w′ ⊒ arrW w st) {n′} (le : n′ ≤ m)
       (c : SDesc (ΔL w′) (ΔR w′)) (oc : OnlyS c)
@@ -184,33 +185,34 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
     module C₀ = Clause R (≤′-refl {n}) c oc
 
     -- the left's `β-∀`, as `MainO` takes it at R
-    stepL : renameᵗᵐ (ρL e) (Vl ⟨ ∀ᶜ cl₁ ⟩)
+    stepL : renameᵗᵐ (ρL e) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
         ⦂∀ substᵗ (extsᵗ (δl δ₀)) A₁ [ T ]
       —→ C₀.Ml₁
     stepL = subst (λ M → M —→ C₀.Ml₁) eqM C₀.stepL
       where
-      eqM : renameᵗᵐ (ρL R) (Vl ⟨ ∀ᶜ cl₁ ⟩)
+      eqM : renameᵗᵐ (ρL R) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
           ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ R))) A₁ [ T ]
-        ≡ renameᵗᵐ (ρL e) (Vl ⟨ ∀ᶜ cl₁ ⟩)
+        ≡ renameᵗᵐ (ρL e) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
           ⦂∀ substᵗ (extsᵗ (δl δ₀)) A₁ [ T ]
       eqM = cong₂ (λ M C → M ⦂∀ C [ T ])
-        (trans (sym (renameᵗᵐ-∘ (ρL e) id↪ᵗ (Vl ⟨ ∀ᶜ cl₁ ⟩)))
-          (cong (renameᵗᵐ (ρL e)) (renameᵗᵐ-id (Vl ⟨ ∀ᶜ cl₁ ⟩))))
+        (trans (sym (renameᵗᵐ-∘ (ρL e) id↪ᵗ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)))
+          (cong (renameᵗᵐ (ρL e)) (renameᵗᵐ-id (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩))))
         (substᵗ-cong A₁ (exts-cong (δl≡ δR≈)))
 
     -- at the replay world: `MainO`'s core, the right at its cast-time
     -- term
     coreR : ∀ {s} → RStage d K n′ s
       → ℰ d s r₁ (replayW w′ (replayPre E) (ΣR w)) (δᵇ (bnd d s)) C₀.Ml₁
-          (Vr ⟨ cr ⟩)
+          (Vr ⟨ ⌈ cr ⌉ ⟩)
     coreR rs =
-      ℰᵍ-≡ refl (renameᵗᵐ-id (Vr ⟨ cr ⟩))
+      ℰᵍ-≡ refl (renameᵗᵐ-id (Vr ⟨ ⌈ cr ⌉ ⟩))
         (ℰ-resp d _ r₁ _
           (extOnlyI-resp (onlyLeafS-≈ d (bnd≤ d rs le b) ≤′-refl c) δR≈)
           (Clause.coreO R (bnd≤ d rs le b) c oc (bnd≥ d rs)))
 
     clause : ℰ d n′ r₁ w′ (δᵇ n′)
-      (renameᵗᵐ (ρL e) (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δ₀)) A₁ [ T ])
+      (renameᵗᵐ (ρL e) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
+        ⦂∀ substᵗ (extsᵗ (δl δ₀)) A₁ [ T ])
       (renameᵗᵐ (ρS e) U)
     clause =
       stepReplayB d r₁ (arrE w st) e δᵇ g stepL run vU (ΣR⊒ e)
@@ -218,8 +220,8 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
 
   -- the right runs to a value; the left is one
   fromRun : ∀ {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
-    → Vr ⟨ cr ⟩ —→^ K [ χs ] U → Value U
-    → ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) (Vr ⟨ cr ⟩)
+    → Vr ⟨ ⌈ cr ⌉ ⟩ —→^ K [ χs ] U → Value U
+    → ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) (Vr ⟨ ⌈ cr ⌉ ⟩)
   fromRun run vU =
     ℰ-runR d (∀⊑ Bnv zB r₁) w (vl 《 all 》) run vU
       (λ st {m} b →
@@ -227,7 +229,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
           (allOnly-from d m r₁ _
             (λ e le c oc → AtClause.clause run vU st b e le c oc)))
 
-  ∀instOnlyO : ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) (Vr ⟨ cr ⟩)
+  ∀instOnlyO : ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) (Vr ⟨ ⌈ cr ⌉ ⟩)
   ∀instOnlyO with subst∼-inst (sR h) c₁′ B≢★
   ∀instOnlyO | ne , eq
       with inst-cast-value ⦃ substNonVar (extsᵗ (σR h)) Anv′ ⦄
@@ -236,4 +238,4 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
           (subst∼ (inst-SubstEnv∼ (sR h)) c₁′))
         ne vr (pre-typed preC (proj₁ hyp))
   ∀instOnlyO | ne , eq | K , Θ′ , χs , U , run , vU =
-    fromRun (subst (λ cc → Vr ⟨ cc ⟩ —→^ K [ χs ] U) (sym eq) run) vU
+    fromRun (subst (λ cc → Vr ⟨ ⌈ cc ⌉ ⟩ —→^ K [ χs ] U) (sym eq) run) vU

@@ -90,8 +90,10 @@ open import Relation.Nullary using (yes; no; ¬_)
 
 open import Types
 open import Consistency
-open import Conversion using (〖_,_↑_〗)
-open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯; ↑⇝_; _[_]⇝)
+open import proof.Coercion using (⌈⌉-rename; ⌈⌉-renameᵐ; ⌈⌉-↑; ⌈⌉-[];
+  ⌈⌉-close-inst)
+open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; ⇑ᵗᵐ;
   renameᵗᵐ; _《_》; all)
 open import Reduction using (StoreChanges; []; _∷_; bind; applyBody; _—→_;
   _—→[_]_;
@@ -191,45 +193,47 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       -- alone") at X ⊑ Y and at X ⊑ ★
       selfP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (x′ : Φt ∋ Z ↔ Y′) k
         → CastRel d k (X⊑Y x) (X⊑Y x′) w δs δt
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
-            (λ V → V ⟨ SubstEnv∼.self sR Y′ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL Z ⌉ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sR Y′ ⌉ ⟩)
       selfPL : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (x′ : Φt ∋ Z ↔ Y′) k
         → CastRel d k (X⊑Y x) (X⊑Y x′) w δs δt
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩) (λ V → V)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL Z ⌉ ⟩) (λ V → V)
       selfO : ∀ {Z} (o : Φs ∋ Z only) (o′ : Φt ∋ Z only) k
         → CastRel d k (X⊑★ o) (X⊑★ o′) w δs δt
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩) (λ V → V)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL Z ⌉ ⟩) (λ V → V)
       -- `Z!` against `Y′!`, and alone
       toP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {v v′}
         (eq : ν ‼ Z ≡ v) (t : VarTo★ v) (eq′ : ν′ ‼ Y′ ≡ v′)
         (t′ : VarTo★ v′) k
         → CastRel d k (X⊑Y x) (★⊑★ {Φ = Φt}) w δs δt
-            (λ V → V ⟨ toW sL Z eq t ⟩) (λ V → V ⟨ toW sR Y′ eq′ t′ ⟩)
+            (λ V → V ⟨ ⌈ toW sL Z eq t ⌉ ⟩)
+            (λ V → V ⟨ ⌈ toW sR Y′ eq′ t′ ⌉ ⟩)
       toO : ∀ {Z} (o : Φs ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : VarTo★ v) k
         → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
-            (λ V → V ⟨ toW sL Z eq t ⟩) (λ V → V)
+            (λ V → V ⟨ ⌈ toW sL Z eq t ⌉ ⟩) (λ V → V)
       -- `？Z` against `？Y′`, and alone
       fromP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {v v′}
         (eq : ν ‼ Z ≡ v) (t : ★ToVar v) (eq′ : ν′ ‼ Y′ ≡ v′)
         (t′ : ★ToVar v′) k
         → CastRel d k (★⊑★ {Φ = Φs}) (X⊑Y x) w δs δt
-            (λ V → V ⟨ fromW sL Z eq t ⟩) (λ V → V ⟨ fromW sR Y′ eq′ t′ ⟩)
+            (λ V → V ⟨ ⌈ fromW sL Z eq t ⌉ ⟩)
+            (λ V → V ⟨ ⌈ fromW sR Y′ eq′ t′ ⌉ ⟩)
       fromO : ∀ {Z} (o : Φt ∋ Z only) {v} (eq : ν ‼ Z ≡ v) (t : ★ToVar v) k
         → CastRel d k (★⊑★ {Φ = Φs}) (X⊑★ o) w δs δt
-            (λ V → V ⟨ fromW sL Z eq t ⟩) (λ V → V)
+            (λ V → V ⟨ ⌈ fromW sL Z eq t ⌉ ⟩) (λ V → V)
       -- `id Z` against `Y′!`, Z paired in the source and left-only in
       -- the target, and against `？Y′`, the other way (case 7: Y′ is
       -- bound by the right's `gen`)
       genTo : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) (o : Φt ∋ Z only) {v′}
         (eq′ : ν′ ‼ Y′ ≡ v′) (t′ : VarTo★ v′) k
         → CastRel d k (X⊑Y x) (X⊑★ o) w δs δt
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
-            (λ V → V ⟨ toW sR Y′ eq′ t′ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL Z ⌉ ⟩)
+            (λ V → V ⟨ ⌈ toW sR Y′ eq′ t′ ⌉ ⟩)
       genFrom : ∀ {Z Y′} (o : Φs ∋ Z only) (x : Φt ∋ Z ↔ Y′) {v′}
         (eq′ : ν′ ‼ Y′ ≡ v′) (t′ : ★ToVar v′) k
         → CastRel d k (X⊑★ o) (X⊑Y x) w δs δt
-            (λ V → V ⟨ SubstEnv∼.self sL Z ⟩)
-            (λ V → V ⟨ fromW sR Y′ eq′ t′ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL Z ⌉ ⟩)
+            (λ V → V ⟨ ⌈ fromW sR Y′ eq′ t′ ⌉ ⟩)
 
 -- an environment renamed along an embedding (into a future world)
 renSE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (ρ : Θ ↪ᵗ Θ′)
@@ -432,24 +436,24 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
       to (𝒱-X★ d _ (only-only o) w′)
         (up _ w′ e (from (𝒱-X★ d _ o w′) a))
 
-    selfL : ∀ Z V → V ⟨ SubstEnv∼.self sL₁ Z ⟩
-      ≡ V ⟨ SubstEnv∼.self sL₂ (suc Z) ⟩
+    selfL : ∀ Z V → V ⟨ ⌈ SubstEnv∼.self sL₁ Z ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sL₂ (suc Z) ⌉ ⟩
     selfL Z V = ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))
 
-    selfR : ∀ Y′ V → V ⟨ SubstEnv∼.self sR₁ Y′ ⟩
-      ≡ V ⟨ SubstEnv∼.self sR₂ Y′ ⟩
+    selfR : ∀ Y′ V → V ⟨ ⌈ SubstEnv∼.self sR₁ Y′ ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sR₂ Y′ ⌉ ⟩
     selfR Y′ V = ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y′))
 
   VarI-ext : VarI Φs Φt d w δ₁s δ₁t sL₁ sR₁
     → (∀ k → CastRel d k (X⊑★ (only-here {Φ = Φs})) (X⊑★ (only-here {Φ = Φt}))
          w δ₂s δ₂t
-         (λ V → V ⟨ SubstEnv∼.self sL₂ zero ⟩) (λ V → V))
+         (λ V → V ⟨ ⌈ SubstEnv∼.self sL₂ zero ⌉ ⟩) (λ V → V))
     → (∀ k {u} (eq : v ≡ u) (t : VarTo★ u)
          → CastRel d k (X⊑★ (only-here {Φ = Φs})) (★⊑★ {Φ = only Φt})
-             w δ₂s δ₂t (λ V → V ⟨ toW sL₂ zero eq t ⟩) (λ V → V))
+             w δ₂s δ₂t (λ V → V ⟨ ⌈ toW sL₂ zero eq t ⌉ ⟩) (λ V → V))
     → (∀ k {u} (eq : v ≡ u) (t : ★ToVar u)
          → CastRel d k (★⊑★ {Φ = only Φs}) (X⊑★ (only-here {Φ = Φt}))
-             w δ₂s δ₂t (λ V → V ⟨ fromW sL₂ zero eq t ⟩) (λ V → V))
+             w δ₂s δ₂t (λ V → V ⟨ ⌈ fromW sL₂ zero eq t ⌉ ⟩) (λ V → V))
     → VarI (only Φs) (only Φt) d w δ₂s δ₂t sL₂ sR₂
   VarI.selfP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) (↔-only x′)
       k =
@@ -537,10 +541,12 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
       CastRel-resp d k p r w hs ht
         (CastRel-map d k w (λ a → a) (λ w′ e a → a) el er c)
 
-    sl : ∀ Z V → V ⟨ SubstEnv∼.self sL₁ Z ⟩ ≡ V ⟨ SubstEnv∼.self sL₂ Z ⟩
+    sl : ∀ Z V → V ⟨ ⌈ SubstEnv∼.self sL₁ Z ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sL₂ Z ⌉ ⟩
     sl Z V = ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))
 
-    sr : ∀ Y V → V ⟨ SubstEnv∼.self sR₁ Y ⟩ ≡ V ⟨ SubstEnv∼.self sR₂ Y ⟩
+    sr : ∀ Y V → V ⟨ ⌈ SubstEnv∼.self sR₁ Y ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sR₂ Y ⌉ ⟩
     sr Y V = ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y))
 
   VarI-≅ : VarI Φs Φt d w δ₁s δ₁t sL₁ sR₁ → VarI Φs Φt d w δ₂s δ₂t sL₂ sR₂
@@ -721,7 +727,8 @@ CastCase {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ =
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) A′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) c ⟩) (Vr ⟨ subst∼ (sR h) c′ ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ subst∼ (sL h) c ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
 
 CastLemma : Set₁
 CastLemma =
@@ -738,7 +745,7 @@ CastCaseL {Δ} {ν} {C} {A} c =
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) c ⟩) Vr
+  → ℰ d n r w δ (Vl ⟨ ⌈ subst∼ (sL h) c ⌉ ⟩) Vr
 
 -- a right `id ★`: its one step is added in front (the cheap direction;
 -- dropping it is not free, `proof.LR.DropId`)
@@ -760,7 +767,7 @@ dropIdR c L ≻ (suc m) p r w h pC pA vl vr (t , a) =
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr} {μ μ′} {B B′}
     (al : Atom B) (ar : Atom B′)
   → GoodI δ → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
-  → ℰ d n p w δ (Vl ⟨ id {μ = μ} al ⟩) (Vr ⟨ id {μ = μ′} ar ⟩)
+  → ℰ d n p w δ (Vl ⟨ ⌈ id {μ = μ} al ⌉ ⟩) (Vr ⟨ ⌈ id {μ = μ′} ar ⌉ ⟩)
 ℰ-ids ≺ zero p w al ar g vl vr r = ℰ-zero ≺ p w
 ℰ-ids ≺ (suc m) p w al ar g vl vr r =
   ℰ-stepL ≺ m p w (β-id vl)
@@ -798,12 +805,15 @@ caseIdι {ι = ι} ≻ n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
 
 -- a cast renamed along the identity embedding
 ren-refl : ∀ {Θ} {μ : Env∼ Θ} {A B} (c : μ ⊢ A ∼ B) (M : Term Θ)
-  → M ⟨ rename∼ {μ = μ} {renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
-          (renameEnv∼-preserves id↪ᵗ μ) c ⟩
-    ≡ M ⟨ c ⟩
+  → M ⟨ ⌈ rename∼ {μ = μ} {renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
+          (renameEnv∼-preserves id↪ᵗ μ) c ⌉ ⟩
+    ≡ M ⟨ ⌈ c ⌉ ⟩
 ren-refl {μ = μ} c M =
-  cast-id (toRenameᵗ id↪ᵗ) (renameEnv∼-preserves id↪ᵗ μ) refl
-    (renameEnv∼-id μ) toRename-id-eq c
+  trans (cong (λ c′ → M ⟨ c′ ⟩)
+          (sym (⌈⌉-rename (renameEnv∼ id↪ᵗ μ) (toRenameᵗ id↪ᵗ)
+            (renameEnv∼-preserves id↪ᵗ μ) c)))
+    (cast-id (toRenameᵗ id↪ᵗ) (renameEnv∼-preserves id↪ᵗ μ) refl
+      (renameEnv∼-id μ) toRename-id-eq ⌈ c ⌉)
 
 -- the base cases at the reflexive extension
 module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
@@ -1216,8 +1226,8 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
 
   -- the right's term after it allocates α′ := ★
   Mr₁ : Term (suc (storeR w))
-  Mr₁ = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ↑ 〖 0 , ★ ↑ A₀ 〗
-    ⟨ ↑ᶜ (cwI [ ★/0 ]ᶜ) ⟩
+  Mr₁ = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ⟨ 〖 0 , ★ ↑ A₀ 〗♯ ⟩
+    ⟨ ⌈ ↑ᶜ (cwI [ ★/0 ]ᶜ) ⌉ ⟩
 
   w₁ : World
   w₁ = worldR w ★
@@ -1231,7 +1241,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
   Ml₁ ρ T =
     (renameᵗᵐ ρ Vl
        ⦂∀ renameᵗ (extᵗ (toRenameᵗ ρ)) (substᵗ (extsᵗ (δl δ)) C₁) [ T ])
-    ⟨ clρ ρ [ T ]ᶜ ⟩
+    ⟨ ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
 
   -- the annotation of the left's type application
   ann≡ : ∀ {Θ} (ρ : ΔL w ↪ᵗ Θ) (τ : Δ ⇒ˢ Θ)
@@ -1296,7 +1306,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       → ℰ d n′ r₁ w′
           (extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {n′}) c))
             (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e))
-          (renameᵗᵐ (ρL e) (Vl ⟨ ∀ᶜ cl₁ ⟩)
+          (renameᵗᵐ (ρL e) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
              ⦂∀ substᵗ (extsᵗ (δl (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e))) A₁
              [ leftTyS c ])
           (renameᵗᵐ (ρS e) U)
@@ -1319,20 +1329,26 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       eqδ X = cong (renameᵗ (toRenameᵗ ρ))
         (trans (renameTy-id _) (renameTy-id (δl δ X)))
 
-      stepL : renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩)
+      stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
           ⦂∀ substᵗ (extsᵗ (δl (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e))) A₁ [ T ]
         —→ Ml₁ ρ T
       stepL =
-        subst (λ B → renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ B [ T ] —→ Ml₁ ρ T)
+        subst (λ B → renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ B [ T ] —→ Ml₁ ρ T)
           (sym (ann≡ ρ _ eqδ))
-          (β-∀ (renameᵗᵐ-preserves-Value ρ vl) refl)
+          (β-∀ (renameᵗᵐ-preserves-Value ρ vl)
+            (trans (sym (⌈⌉-[] (clρ ρ) T))
+              (cong (_[ T ]⇝)
+                (sym (⌈⌉-rename _ (extᵗ (toRenameᵗ ρ))
+                  (extᵐ-rename (toRenameᵗ ρ)
+                    (renameEnv∼-preserves ρ (νL h)))
+                  cl₁)))))
 
     -- the right's run, after its first step
     afterInst : ∀ {k₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂}
         {U : Term Θ₂}
       → Mr₁ —→^ k₀ [ χs₀ ] U → Value U
       → ∀ {s} → s ≤ n → AllocB d s n
-      → ℰ d s (∀⊑ Anv z r₁) w₁ (δ ↑ᴵ e₁) (Vl ⟨ ∀ᶜ cl₁ ⟩) Mr₁
+      → ℰ d s (∀⊑ Anv z r₁) w₁ (δ ↑ᴵ e₁) (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) Mr₁
     afterInst run vU s≤n up =
       ℰ-runR d (∀⊑ Anv z r₁) w₁ (vl 《 all 》) run vU
         (λ st {m} b →
@@ -1347,20 +1363,22 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       cw = (inst_ ⦃ substNonVar (extsᵗ (σR h)) Anv′ ⦄
               ⦃ subst-∈ᵗ z′ var-∈ ⦄ cwI) ne
 
-      stepR : Vr ⟨ cw ⟩ —→[ bind ★ ] Mr₁
+      stepR : Vr ⟨ ⌈ cw ⌉ ⟩ —→[ bind ★ ] Mr₁
       stepR = β-inst ⦃ Anv = substNonVar (extsᵗ (σR h)) Anv′ ⦄
         ⦃ z∈A = subst-∈ᵗ z′ var-∈ ⦄ vr ne
+        (sym (trans (cong ↑⇝_ (⌈⌉-close-inst cwI))
+          (⌈⌉-↑ (cwI [ ★/0 ]ᶜ))))
 
       fromRun : ∀ {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
-        → Vr ⟨ cw ⟩ —→^ K [ χs ] U → Value U
-        → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) (Vr ⟨ cw ⟩)
+        → Vr ⟨ ⌈ cw ⌉ ⟩ —→^ K [ χs ] U → Value U
+        → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) (Vr ⟨ ⌈ cw ⌉ ⟩)
       fromRun none (v 《 () 》)
       fromRun (more s rest) vU with det s stepR
       fromRun (more s rest) vU | refl =
         antiR₁⁺ d (∀⊑ Anv z r₁) stepR (stᴬ w ★) (tagsR w ★)
           (okBindR w ★) (afterInst rest vU)
 
-      atNo : ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) (Vr ⟨ cw ⟩)
+      atNo : ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) (Vr ⟨ ⌈ cw ⌉ ⟩)
       atNo with inst-cast-value ⦃ substNonVar (extsᵗ (σR h)) Anv′ ⦄
           ⦃ subst-∈ᵗ z′ var-∈ ⦄ cwI ne vr (pre-typed preC (proj₁ hyp))
       atNo | K , Θ′ , χs , U , run , vU = fromRun run vU
@@ -1407,7 +1425,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       ⦂∀ renameᵗ (extᵗ (toRenameᵗ ρ)) (substᵗ (extsᵗ (δl δ)) C₁) [ T ]
 
     Ir : Term (suc (storeR w))
-    Ir = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ↑ 〖 0 , ★ ↑ A₀ 〗
+    Ir = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ⟨ 〖 0 , ★ ↑ A₀ 〗♯ ⟩
 
     -- the body's derivation with X left-only and the right's variable
     -- instantiated at `★`
@@ -1434,21 +1452,28 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
         preA₂ : ∀ {w″} (e″ : w″ ⊒ wR)
           → PreB w″ (δr (δ₃ ↑ᴵ e″)) (σR (hyp₂ e″)) B′
         castL₂ : ∀ {w″} (e″ : w″ ⊒ wR) (Q : Term (ΔL w″))
-          → Q ⟨ subst∼ (sL (hyp₂ e″)) c₁ ⟩
-            ≡ Q ⟨ renameᵐᶜ (ρL e″) (clρ ρ [ T ]ᶜ) ⟩
+          → Q ⟨ ⌈ subst∼ (sL (hyp₂ e″)) c₁ ⌉ ⟩
+            ≡ Q ⟨ ⌈ renameᵐᶜ (ρL e″) (clρ ρ [ T ]ᶜ) ⌉ ⟩
         castR₂ : ∀ {w″} (e″ : w″ ⊒ wR) (Q : Term (storeR w″))
-          → Q ⟨ subst∼ (sR (hyp₂ e″)) (c₁′ [ ★/0 ]ᶜ) ⟩
-            ≡ Q ⟨ renameᵐᶜ (ρS e″) (↑ᶜ (cwI [ ★/0 ]ᶜ)) ⟩
+          → Q ⟨ ⌈ subst∼ (sR (hyp₂ e″)) (c₁′ [ ★/0 ]ᶜ) ⌉ ⟩
+            ≡ Q ⟨ ⌈ renameᵐᶜ (ρS e″) (↑ᶜ (cwI [ ★/0 ]ᶜ)) ⌉ ⟩
 
     -- the core from its obligations and the induction hypothesis
     coreFrom : Ob → CastCase c₁ (c₁′ [ ★/0 ]ᶜ)
       → ℰ d s r₁ wR δ₃ (Ml₁ ρ T) Mr₁
     coreFrom ob ih =
       ℰ-bind₂ᵀ d s p₂ r₁ wR {δ₁ = δ₃s} {δ₂ = δ₃}
-        (just (cast (clρ ρ [ T ]ᶜ))) (just (cast (↑ᶜ (cwI [ ★/0 ]ᶜ))))
+        (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉))
+        (just (cast ⌈ ↑ᶜ (cwI [ ★/0 ]ᶜ) ⌉))
         (Ob.typed ob) (Ob.inner ob)
         (λ e″ {k} k≤ {Ql} {Qr} ql qr q t →
-          ℰᵍ-≡ (Ob.castL₂ ob e″ Ql) (Ob.castR₂ ob e″ Qr)
+          ℰᵍ-≡
+            (trans (Ob.castL₂ ob e″ Ql)
+              (cong (λ c′ → Ql ⟨ c′ ⟩)
+                (sym (⌈⌉-renameᵐ (ρL e″) (clρ ρ [ T ]ᶜ)))))
+            (trans (Ob.castR₂ ob e″ Qr)
+              (cong (λ c′ → Qr ⟨ c′ ⟩)
+                (sym (⌈⌉-renameᵐ (ρS e″) (↑ᶜ (cwI [ ★/0 ]ᶜ))))))
             (ih d k p₂ r₁ _ (Ob.hyp₂ ob e″) (Ob.preC₂ ob e″)
               (Ob.preA₂ ob e″) ql qr
               (t , 𝒱-resp d k p₂ _ (Ob.srcEq ob e″) q)))
@@ -1468,8 +1493,8 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
 
   -- case 6, from its core
   case6 : Low6 → Core6R → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
-    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c₁) ⟩)
-        (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
+    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c₁) ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ ⟩)
   case6 low core hyp with substᵗ (σR h) B′ ≟Ty ★
   case6 low core hyp | yes eq = ⊥-elim (only≢★ (σR h) r₁ Anv B≢★ eq)
   case6 low core hyp | no ne = atNo low core hyp ne
@@ -1477,6 +1502,6 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
   -- case 6, from its obligations and the induction hypothesis
   case6′ : Case6Ob → CastCase c₁ (c₁′ [ ★/0 ]ᶜ)
     → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
-    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c₁) ⟩)
-        (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
+    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c₁) ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ ⟩)
   case6′ ob ih = case6 low6 (core6 ob ih)

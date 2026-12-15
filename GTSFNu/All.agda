@@ -21,11 +21,6 @@ import ImprecisionConsistency
 import ConsistencyProperties
 import CompileTyping
 
--- Step 1a, stage B: coercions, not yet used by the cast calculus
--- (temporary; stage C reaches them through CastTerms)
-import Coercion
-import proof.Coercion
-
 ------------------------------------------------------------------------
 -- The dynamic gradual guarantee (notes/overview.md)
 ------------------------------------------------------------------------

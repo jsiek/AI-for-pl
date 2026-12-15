@@ -32,6 +32,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (ground)
 open import proof.LR.Precision
@@ -121,8 +122,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {ι} {Ql Qr}
     → 𝒱 d k (ι⊑ι {Φ = Φ} {ι = ι}) w δ Ql Qr
     → 𝒱 d k (ι⊑★ {Φ = Φ} {ι = ι}) w δ Ql
-        (Qr ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
-                ⦃ Ans = nonstar-ι ⦄ ⟩)
+        (Qr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
+                ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
   injRι ≺ k w (κ , refl , refl) = refl , refl
   injRι ≻ zero w a = tt
   injRι ≻ (suc k) w (κ , refl , refl) = refl , refl
@@ -131,8 +132,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {Ql Qr}
     → 𝒱 d k (bot-elim {Φ = Φ}) w δ Ql Qr
     → 𝒱 d k (bot⊑★ {Φ = Φ}) w δ Ql
-        (Qr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Ans = nonstar-∀ ⦄ ⟩)
+        (Qr ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
+                ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
   injBot ≺ k w ()
   injBot ≻ k w ()
 
@@ -147,10 +148,10 @@ injAfterι : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {B} {ι : Base} (r′ : Φ 
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 d k r′ w₁ δ₁ Ql Qr
-     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ (injCι μ₁ ι) ⟩))
-  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr → ℰ d n r w δ Ml (Mr ⟨ (injCι μ′ ι) ⟩)
+     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ ⌈ injCι μ₁ ι ⌉ ⟩))
+  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr → ℰ d n r w δ Ml (Mr ⟨ ⌈ injCι μ′ ι ⌉ ⟩)
 injAfterι d n {ι = ι} r′ r w {μ′ = μ′} f R =
-  ℰ-bind₂ d n r′ r w nothing (just (cast ((injCι μ′ ι)))) R
+  ℰ-bind₂ d n r′ r w nothing (just (cast ⌈ injCι μ′ ι ⌉)) R
     (λ e k≤ ql qr a → ℰ-value d _ r _ ql (qr 《 inj 》) (f a))
 
 bangι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
@@ -162,13 +163,13 @@ bangι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 dr k r′ w₁ δ₁ Ql Qr
-     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ (injCι μ₁ ι) ⟩))
+     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ ⌈ injCι μ₁ ι ⌉ ⟩))
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = (‵ ι) ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = (‵ ι) ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bangι cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     with to-ground (‵ _) c′
 bangι cl .(id _) ih L dr n p r′ r f w h pC vl vr hyp | same =
@@ -205,10 +206,10 @@ injAfter∀ : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {B} (r′ : Φ ⊢ B ⊑ `
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 d k r′ w₁ δ₁ Ql Qr
-     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ (injC∀ μ₁) ⟩))
-  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr → ℰ d n r w δ Ml (Mr ⟨ (injC∀ μ′) ⟩)
+     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ ⌈ injC∀ μ₁ ⌉ ⟩))
+  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr → ℰ d n r w δ Ml (Mr ⟨ ⌈ injC∀ μ′ ⌉ ⟩)
 injAfter∀ d n r′ r w {μ′ = μ′} f R =
-  ℰ-bind₂ d n r′ r w nothing (just (cast ((injC∀ μ′)))) R
+  ℰ-bind₂ d n r′ r w nothing (just (cast ⌈ injC∀ μ′ ⌉)) R
     (λ e k≤ ql qr a → ℰ-value d _ r _ ql (qr 《 inj 》) (f a))
 
 bang∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
@@ -220,13 +221,13 @@ bang∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 dr k r′ w₁ δ₁ Ql Qr
-     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ (injC∀ μ₁) ⟩))
+     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ ⌈ injC∀ μ₁ ⌉ ⟩))
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bang∀ cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     with to-ground ∀★ c′
 bang∀ cl .(∀ᶜ (id ★)) ih L dr n p r′ r f w h pC vl vr hyp | same =

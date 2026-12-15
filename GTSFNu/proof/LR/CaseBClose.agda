@@ -26,11 +26,12 @@ open import Data.Nat.Properties using (≰⇒>)
 
 open import Types
 open import Consistency
-open import Conversion using (〖_,_↑_〗)
-open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
-  renameᵗᵐ; _⊢_⦂_; ⟨_,_,_⟩)
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯; ↑⇝_; renameᵐ⇝)
+open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; ⇑ᵗᵐ;
+  renameᵗᵐ; _⊢_⦂_; ⟨_,_,_⟩; _《_》)
 open import Reduction using (StoreChanges; []; _∷_; bind; applyBody;
   _—→[_]_; β-inst)
+open import proof.Coercion using (⌈⌉-close-inst; ⌈⌉-↑; ⌈⌉-renameᵐ)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Steps using (_—→^_[_]_; steps→↠; embedᶜˢ; none)
@@ -47,8 +48,8 @@ open import proof.LR.CastLemma using (pairStarᵖ; arrW; arrE; arrTags;
   freshRS)
 open import proof.LR.Expression using (ℰ-anti-≺; ℰ-anti-≻; runs-prefix)
 open import proof.LR.FrameProps using (frame-steps)
-open import proof.TypeSafety.InstValue using (inst-value; module RV;
-  conv-rv)
+open import proof.TypeSafety.InstValue using (inst-value; conv-rv♯;
+  wrap-inert; wrap-apply; run-⟨⟩)
 open import TyStore using (TyStore)
 import Data.List as L
 open import proof.TypeInTermSubst using (typing-shiftᵗ-bind;
@@ -63,7 +64,8 @@ open import proof.LR.CastLemma using (RunB; CastHyp-↑; VarI-≅; renSE;
   agree-refl; νL; νR; ls)
 open import proof.LR.CastSubst using (module CastR; Agree; renAfter;
   agree-ren; agree-flip; rns; ren-after; ≅ᶜ-⟨⟩; ≅-sym)
-open import proof.TermRename using (cast-id; renameEnv∼-id; toRenameᵗ-∘′)
+open import proof.TermRename using (toRenameᵗ-∘′)
+open import proof.LR.CastLemma using (ren-refl)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.LR.WorldProps using (⊒-trans; ∘↪-idʳ; steps)
 open import proof.LR.InterpProps using (↑ᴵ-trans; ≈ᴵ-sym; 𝒱-resp; ℰ-resp;
@@ -111,7 +113,7 @@ closeQ nv () bot-elim
 ------------------------------------------------------------------------
 
 Ir : ∀ {Θ} → Term Θ → Ty (suc Θ) → Term (suc Θ)
-Ir V A₀ = ⇑ᵗᵐ V ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ↑ 〖 0 , ★ ↑ A₀ 〗
+Ir V A₀ = ⇑ᵗᵐ V ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ 0 ] ⟨ 〖 0 , ★ ↑ A₀ 〗♯ ⟩
 
 -- the right's revealed instantiation runs to a value
 irRun : ∀ {Θ} {Σ : TyStore Θ} {V : Term Θ} {A₀ : Ty (suc Θ)}
@@ -123,10 +125,9 @@ irRun {A₀ = A₀} nv z v t
            (typing-shiftᵗ-bind {C = ★} t)
            (renameNonVar (extᵗ suc) nv) (rename-occurs (extᵗ suc)
              (ext-injective fin-suc-injective) z) zero
-irRun {A₀ = A₀} nv z v t | K₀ , Θ₂ , χs₀ , U , r , vU
-    with RV.run-↑ (conv-rv {X = zero} {R = ★} nv z) r
-irRun {A₀ = A₀} nv z v t | K₀ , Θ₂ , χs₀ , U , r , vU | RV.run↑ rv r′ =
-  K₀ , Θ₂ , χs₀ , _ , r′ , vU ↑ rv
+irRun {A₀ = A₀} nv z v t | K₀ , Θ₂ , χs₀ , U , r , vU =
+  K₀ , Θ₂ , χs₀ , _ , run-⟨⟩ 〖 0 , ★ ↑ A₀ 〗♯ r ,
+  vU 《 wrap-inert (wrap-apply χs₀ (conv-rv♯ zero ★ nv z)) 》
 
 ------------------------------------------------------------------------
 -- The statement of the value-level case 6
@@ -194,12 +195,11 @@ vstB ≻ b s≤n up = ≤-trans (s≤s b) up
 renId : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (ρ : Θ ↪ᵗ Θ)
   → ρ ≡ id↪ᵗ → (s : SubstEnv∼ μ ν σ) → ∀ {A B} (c : μ ⊢ A ∼ B)
   → (M : Term Θ)
-  → M ⟨ subst∼ (renSE ρ s) c ⟩ ≡ M ⟨ subst∼ s c ⟩
+  → M ⟨ ⌈ subst∼ (renSE ρ s) c ⌉ ⟩ ≡ M ⟨ ⌈ subst∼ s c ⌉ ⟩
 renId {ν = ν} ρ refl s c M =
   trans (≅ᶜ-⟨⟩ M (≅-sym (rns (toRenameᵗ id↪ᵗ) e (ren-after (toRenameᵗ id↪ᵗ)
           e s) c)))
-    (cast-id (toRenameᵗ id↪ᵗ) e refl (renameEnv∼-id ν) toRename-id-eq
-      (subst∼ s c))
+    (ren-refl (subst∼ s c) M)
   where
   e = renameEnv∼-preserves id↪ᵗ ν
 
@@ -271,7 +271,7 @@ module RightInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ
   G₀ = ↑ᶜ (cwI [ ★/0 ]ᶜ)
 
   Mr₁ : Term (suc (storeR w))
-  Mr₁ = Ir Vr A₀ ⟨ G₀ ⟩
+  Mr₁ = Ir Vr A₀ ⟨ ⌈ G₀ ⌉ ⟩
 
   -- the right's instantiation is typed in the store binding α′ to `★`
   typedIr : Typedᴿ w₁ (substᵗ (δr (δ ↑ᴵ e₁)) (C₁′ [ ★ ]ᵗ)) (Ir Vr A₀)
@@ -401,29 +401,32 @@ module RightInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ
         st a₀)
 
     atArr : ∀ {m} → 𝒱 d (vst d K₀ m) q w (srcI h) Vl Vr
-      → ℰ d m r a ((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) (Vl ⟨ cl ⟩)
-          (P ⟨ renameᵐᶜ ρ″ G₀ ⟩)
+      → ℰ d m r a ((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) (Vl ⟨ ⌈ cl ⌉ ⟩)
+          (P ⟨ renameᵐ⇝ ρ″ ⌈ G₀ ⌉ ⟩)
     atArr a₀ =
       ℰ-resp d _ r a (≈ᴵ-sym (↑ᴵ-trans δ (arrE w₁ st) e₁))
         (ℰᵍ-≡ (renId (ρL E) (∘↪-idʳ id↪ᵗ) (sL h) L Vl)
-          (CR.castR hσ c₁′ P)
+          (trans (CR.castR hσ c₁′ P)
+            (cong (λ cc → P ⟨ cc ⟩) (sym (⌈⌉-renameᵐ ρ″ G₀))))
           (ih d _ (closeQ Anv′ z′ q) r a hA preCa preAa vl vP
             (typedP , hypA a₀)))
 
   -- after the right's allocation
   after : ∀ {s} → s ≤ n → AllocB d s n
-    → ℰ d s r w₁ (δ ↑ᴵ e₁) (Vl ⟨ cl ⟩) Mr₁
+    → ℰ d s r w₁ (δ ↑ᴵ e₁) (Vl ⟨ ⌈ cl ⌉ ⟩) Mr₁
   after s≤n up with irRun Anv₀ z₀ vr (pre-typed preC (proj₁ hyp))
   after s≤n up | K₀ , Θ₂ , χs₀ , P , run , vP =
-    ℰ-runTo d r w₁ (frame-steps (cast G₀) run)
+    ℰ-runTo d r w₁ (frame-steps (cast ⌈ G₀ ⌉) run)
       (λ st b → Arr.atArr run vP st
         (𝒱-down d (vstB d b s≤n up) q w (goodS h) (proj₂ hyp)))
 
-  goal : ℰ d n r w δ (Vl ⟨ cl ⟩) (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
+  goal : ℰ d n r w δ (Vl ⟨ ⌈ cl ⌉ ⟩)
+    (Vr ⟨ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ ⟩)
   goal with subst∼-inst (sR h) c₁′ B≢★
   goal | ne , eq =
-    subst (λ cc → ℰ d n r w δ (Vl ⟨ cl ⟩) (Vr ⟨ cc ⟩)) (sym eq)
+    subst (λ cc → ℰ d n r w δ (Vl ⟨ ⌈ cl ⌉ ⟩) (Vr ⟨ ⌈ cc ⌉ ⟩)) (sym eq)
       (antiR₁⁺ d r stepR (stᴬ w ★) (tagsR w ★) (okBindR w ★) after)
     where
-    stepR : Vr ⟨ (inst_ ⦃ Anv₀ ⦄ ⦃ z₀ ⦄ cwI) ne ⟩ —→[ bind ★ ] Mr₁
+    stepR : Vr ⟨ ⌈ (inst_ ⦃ Anv₀ ⦄ ⦃ z₀ ⦄ cwI) ne ⌉ ⟩ —→[ bind ★ ] Mr₁
     stepR = β-inst ⦃ Anv = Anv₀ ⦄ ⦃ z∈A = z₀ ⦄ vr ne
+      (sym (trans (cong ↑⇝_ (⌈⌉-close-inst cwI)) (⌈⌉-↑ (cwI [ ★/0 ]ᶜ))))

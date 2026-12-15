@@ -42,8 +42,8 @@ open import Types
 open import TyStore using (TyStore; store-lift)
 open import Consistency
   using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; id↪ᵗ; _∘↪_; toRenameᵗ-∘)
-open import Conversion using (〖_,_↑_〗)
-open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
+open import Coercion using (〖_,_↑_〗♯)
+open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _⟨_⟩; ⇑ᵗᵐ;
   renameᵗᵐ; liftˢ; blame; _⊢_⦂_; ⟨_,_,_⟩)
 import CastTerms as CT
 open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_; StoreChanges;
@@ -216,7 +216,7 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
     BtL = substᵗ (extsᵗ (δl δe)) A
 
     stepL : renameᵗᵐ ρ VL ⦂∀ BtL [ T ]
-      —→[ bind T ] bL ↑ 〖 zero , ⇑ᵗ T ↑ BtL 〗
+      —→[ bind T ] bL ⟨ 〖 zero , ⇑ᵗ T ↑ BtL 〗♯ ⟩
     stepL = β-Λ vbL
 
     ρ₁ : ΔL w′ ↪ᵗ sucℕ (ΔL w′)

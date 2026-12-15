@@ -63,7 +63,8 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; ⟨_,_,_⟩; _⊢_⦂_; ⊢•;
-  renameᵗᵐ; ⇑ᵗᵐ; _⦂∀_[_]; _↓_)
+  renameᵗᵐ; ⇑ᵗᵐ; _⦂∀_[_])
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯)
 open import Data.List using (List; []; _∷_; map)
 open import Reduction using (StoreChanges; bind; []; _∷_; applyBody)
 open import proof.LR.Precision
@@ -92,19 +93,18 @@ open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; to; from; ℰᵍ-map⁺; leafBelow-⇔; leafG-⇔;
   𝒱≻★-G)
 open import proof.LR.PrecisionSubst using (substᵖ)
-open import proof.LR.Frame using (reveal)
-open import Conversion using (〖_,_↑_〗; seal)
+open import proof.LR.Frame using (cast)
 open import proof.LR.SubstLemma using (substᵗ-∘)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; PreB; pre≡;
   PreB-↑; _↑ˢ_; ∀-inj; ℰL-resp; FreshP-↑; FreshO-↑; embed-bind; pre-typed;
-  PreB-body; annot; ιT; PreS; PreS-↑; _,ᵖ_; PreB-ext; open0; pk-〖〗; pk-ren↑;
-  new-bind; bind-Σ)
-open import proof.LR.ConvSyntax using (↑-pk)
+  PreB-body; annot; ιT; PreS; PreS-↑; _,ᵖ_; PreB-ext; open0; ⟨rev⟩-ren;
+  revM-↑; new-bind; bind-Σ)
+open import proof.LR.ConvSyntax using (Spot; sealᶜ; sealₛ)
 open import proof.LR.ConvBase using (sealedR-map)
 open import proof.LR.ConvRight using (FreshR; FreshR-↑; FreshIR; SealR;
   r-pair; rStage; rBelow; rBelowS; UpBR; RConvI; RConvI-↑; RConvI-newR;
-  revR;
-  rcRenR; module SealNewR)
+  revR; rcR-↑; module SealNewR)
+import proof.LR.ConvRight as CR
 open import proof.LR.ConvClose using (PreB-map; oracle-all; oracleR-all;
   leafFreshR★)
 open import proof.LR.Replay using (replay-⊒; replayW; replayPre;
@@ -120,36 +120,36 @@ open import proof.LR.IdentityCast using (selfO-only; refl-rename)
 
 FreshP-resp : ∀ {d rk w} {L L′ : Leaf (ΔL w) (ΔR w)} {T T′}
   → L ≈ˡ L′ → FreshP d rk w L T T′ → FreshP d rk w L′ T T′
-FreshP-resp {d} l≈ f e′ rc ok nb nrc rs {k} =
+FreshP-resp {d} l≈ f e′ rc ok nb nrc rs {k} s s′ =
   (λ vl vr r → ℰL-resp d k _ L≈
      (proj₁ g vl vr (leafRel-resp d k _ (≈ˡ-sym L≈) r))) ,
   (λ wl wr r → ℰL-resp d k _ L≈
      (proj₂ g wl wr (leafRel-resp d k _ (≈ˡ-sym L≈) r)))
   where
   L≈ = transportLeaf-resp (ρL e′) (ρR e′) l≈
-  g = f e′ rc ok nb nrc rs {k}
+  g = f e′ rc ok nb nrc rs {k} s s′
 
 FreshO-resp : ∀ {d w} {L L′ : Leaf (ΔL w) (ΔR w)} {T}
   → L ≈ˡ L′ → FreshO d w L T → FreshO d w L′ T
-FreshO-resp {d} l≈ f e′ nb {k} =
+FreshO-resp {d} l≈ f e′ nb {k} s =
   (λ vl vr r → ℰL-resp d k _ L≈
      (proj₁ g vl vr (leafRel-resp d k _ (≈ˡ-sym L≈) r))) ,
   (λ wl vr r → ℰL-resp d k _ L≈
      (proj₂ g wl vr (leafRel-resp d k _ (≈ˡ-sym L≈) r)))
   where
   L≈ = transportLeaf-resp (ρL e′) (ρR e′) l≈
-  g = f e′ nb {k}
+  g = f e′ nb {k} s
 
 FreshR-resp : ∀ {d w} {L L′ : Leaf (ΔL w) (ΔR w)} {T′}
   → L ≈ˡ L′ → FreshR d w L T′ → FreshR d w L′ T′
-FreshR-resp {d} l≈ f e′ nb bs {k} =
+FreshR-resp {d} l≈ f e′ nb bs {k} s′ =
   (λ vl vr r → ℰL-resp d k _ L≈
      (proj₁ g vl vr (leafRel-resp d k _ (≈ˡ-sym L≈) r))) ,
   (λ vl wr r → ℰL-resp d k _ L≈
      (proj₂ g vl wr (leafRel-resp d k _ (≈ˡ-sym L≈) r)))
   where
   L≈ = transportLeaf-resp (ρL e′) (ρR e′) l≈
-  g = f e′ nb bs {k}
+  g = f e′ nb bs {k} s′
 
 ------------------------------------------------------------------------
 -- Store preimages, opened at `★`
@@ -282,14 +282,15 @@ SealR-tgt : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} {x : Φ ∋ X ↔ Y} {d N}
        → leafRel d k w′ (leaf (δt′ ↑ᴵ e) X) Vl Vr
        → leafRel d (rStage d k) w′ (leaf (δt ↑ᴵ e) X) Vl Vr)
   → SealR d N w (r-pair x α′) δs δt σt
-  → (∀ {w′} (e : w′ ⊒ w) {k} → rBelow d k N → ∀ {Vl Wr}
+  → (∀ {w′} (e : w′ ⊒ w) {k} → rBelow d k N
+       → (s′ : Spot (toRenameᵗ (ρS e) α′)) → ∀ {Vl Wr}
        → leafRel d k w′ (leaf (δt ↑ᴵ e) X) Vl Wr
        → leafRel d k w′ (leaf (δs ↑ᴵ e) X) Vl
-           (Wr ↓ seal (toRenameᵗ (ρS e) α′) ((σt ↑ˢ e) Y)))
+           (Wr ⟨ sealᶜ s′ ((σt ↑ˢ e) Y) ⟩))
   → SealR d N w (r-pair x α′) δs δt′ σt
 SealR-tgt {d = d} f g (hrev , _) hcon =
   (λ e pos le r → sealedR-map refl refl (f e pos le) (hrev e pos le r)) ,
-  (λ e pos le r → hcon e (rBelowS d pos le) (g e pos le r))
+  (λ e pos le s′ r → hcon e (rBelowS d pos le) s′ (g e pos le r))
 
 ------------------------------------------------------------------------
 -- Case 6
@@ -523,16 +524,16 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
 
       -- the new variable's world cast is `refl∼` of its left type
       selfZ : ∀ (Wl : Term (ΔL w‴))
-        → Wl ⟨ SubstEnv∼.self sL‴ zero ⟩
-          ≡ Wl ⟨ refl∼ {μ = νL′}
-                   (renameᵗ (toRenameᵗ (ρL (⊒-trans e‴ e″))) T) ⟩
+        → Wl ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩
+          ≡ Wl ⟨ ⌈ refl∼ {μ = νL′}
+                   (renameᵗ (toRenameᵗ (ρL (⊒-trans e‴ e″))) T) ⌉ ⟩
       selfZ Wl =
-        trans (cong (λ cc → Wl ⟨ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⟩)
+        trans (cong (λ cc → Wl ⟨ ⌈ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⌉ ⟩)
                 (refl-rename (toRenameᵗ (ρL e″)) h″ T))
-          (trans (cong (λ cc → Wl ⟨ cc ⟩)
+          (trans (cong (λ cc → Wl ⟨ ⌈ cc ⌉ ⟩)
                    (refl-rename (toRenameᵗ (ρL e‴)) h‴
                      (renameᵗ (toRenameᵗ (ρL e″)) T)))
-            (cong (λ A → Wl ⟨ refl∼ {μ = νL′} A ⟩)
+            (cong (λ A → Wl ⟨ ⌈ refl∼ {μ = νL′} A ⌉ ⟩)
               (trans (renameᵗ-comp (toRenameᵗ (ρL e″)) (toRenameᵗ (ρL e‴)) T)
                 (renameᵗ-cong T
                   (λ X → sym (toRenameᵗ-∘ (ρL e‴) (ρL e″) X))))))
@@ -542,7 +543,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
 
       new : ∀ k → CastRel d k (X⊑★ (only-here {Φ = Φs}))
         (X⊑★ (only-here {Φ = Φt})) w‴ ((δ₃s ↑ᴵ e″) ↑ᴵ e‴) ((δ₃ ↑ᴵ e″) ↑ᴵ e‴)
-        (λ V → V ⟨ SubstEnv∼.self sL‴ zero ⟩)
+        (λ V → V ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩)
         (λ V → V)
       new k {Wl} {Wr} wl wr r =
         subst (λ M → ℰ d k (X⊑★ (only-here {Φ = Φt})) w‴ ((δ₃ ↑ᴵ e″) ↑ᴵ e‴)
@@ -562,16 +563,14 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
       -- at the flipped environments: the new variable's world cast is
       -- `sym∼` of `refl∼`, which is `refl∼`
       selfZF : ∀ (Wl : Term (ΔL w‴))
-        → Wl ⟨ SubstEnv∼.self
-                 (flip-SubstEnv∼ sL‴) zero ⟩
-          ≡ Wl ⟨ refl∼ {μ = flipᵐ νL′}
-                   (renameᵗ (toRenameᵗ (ρL (⊒-trans e‴ e″))) T) ⟩
+        → Wl ⟨ ⌈ SubstEnv∼.self (flip-SubstEnv∼ sL‴) zero ⌉ ⟩
+          ≡ Wl ⟨ ⌈ refl∼ {μ = flipᵐ νL′}
+                   (renameᵗ (toRenameᵗ (ρL (⊒-trans e‴ e″))) T) ⌉ ⟩
       selfZF Wl = ≅ᶜ-⟨⟩ Wl (sym-≅ (⟨⟩-inj (selfZ Wl)) ⟫ sym-refl _)
 
       newF : ∀ k → CastRel d k (X⊑★ (only-here {Φ = Φt}))
         (X⊑★ (only-here {Φ = Φs})) w‴ ((δ₃ ↑ᴵ e″) ↑ᴵ e‴) ((δ₃s ↑ᴵ e″) ↑ᴵ e‴)
-        (λ V → V ⟨ SubstEnv∼.self
-                     (flip-SubstEnv∼ sL‴) zero ⟩)
+        (λ V → V ⟨ ⌈ SubstEnv∼.self (flip-SubstEnv∼ sL‴) zero ⌉ ⟩)
         (λ V → V)
       newF k {Wl} {Wr} wl wr r =
         subst (λ M → ℰ d k (X⊑★ (only-here {Φ = Φs})) w‴ ((δ₃s ↑ᴵ e″) ↑ᴵ e‴)
@@ -619,7 +618,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
     Ir₀ = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ zero ]
 
     revα : MFrame (storeR wR)
-    revα = just (reveal 〖 zero , ★ ↑ A₀ 〗)
+    revα = just (cast 〖 zero , ★ ↑ A₀ 〗♯)
 
     -- the right-only reveal of α′ as `★` (`revR`, mode `r-pair`), in
     -- every future of wR; proved below (`revealK`)
@@ -822,14 +821,17 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
     revealK {w₂} e₂ {k} k≤s {Ql} {Qr} ql qr q =
       ℰ-resp d k p₁ w₂ (↑ᴵ-resp (transportI-id (extPairI T ★ Lt δ₀s)) e₂)
         (ℰᵍ-≡ refl
-          (trans (rcRenR e₂ (r-pair {Φ = pair Φs} {X = zero} ↔-here zero)
-                    (＇ zero •ˢ (σ₀ ↑ˢ E₁)) ((★ •ˢ σ₀) ↑ˢ E₁) Qr C₁′)
-            (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₂)) (pk-〖〗 refl refl eqA))))
-          (revR d p₁ (RConvI-↑ e₂ hβ) (PreS-↑ psβ e₂)
-            (≤-trans k≤s (n≤1+n s)) ql qr
+          (trans (revM-↑ e₂ (rcR-↑ (ρS e₂) mβ σtg) (sealₛ zero) σtβ Qr C₁′)
+            (⟨rev⟩-ren (ρS e₂) refl (sealₛ zero) refl eqA))
+          (revR d p₁ (RConvI-↑ e₂ hβ) (CR.sR e₂ mβ σtβ σtg (sealₛ zero))
+            (PreS-↑ psβ e₂) (≤-trans k≤s (n≤1+n s)) ql qr
             (𝒱-resp d k p₁ w₂
               (↑ᴵ-resp (extPairI-resp Ls≈ (≈ᴵ-sym (transportI-id δ₀s))) e₂)
               q)))
+      where
+      mβ = r-pair {Φ = pair Φs} {X = zero} ↔-here zero
+      σtβ = ＇ zero •ˢ (σ₀ ↑ˢ E₁)
+      σtg = (★ •ˢ σ₀) ↑ˢ E₁
 
     -- the obligations at the replay
     module Assemble where
@@ -931,8 +933,8 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
   -- case 6, from the induction hypothesis
   case6R : CastCase c₁ (c₁′ [ ★/0 ]ᶜ)
     → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
-    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c₁) ⟩)
-        (Vr ⟨ subst∼ (sR h) ((inst c₁′) B≢★) ⟩)
+    → ℰ d n (∀⊑ Anv z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c₁) ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ ⟩)
   case6R =
     case6′ (λ hyp run vU st e rs s<n c oc →
       Replay.Assemble.ob hyp run vU st e rs s<n c oc)

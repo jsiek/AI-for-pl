@@ -36,8 +36,8 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ)
 open import proof.LR.Relation
-open import proof.LR.Frame using (reveal)
-open import Conversion using (〖_,_↑_〗)
+open import proof.LR.Frame using (cast)
+open import Coercion using (〖_,_↑_〗♯)
 open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-trans; ∘↪-idʳ;
   ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id;
@@ -54,12 +54,13 @@ open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; to; ℰᵍ-map⁺)
 open import proof.LR.PrecisionSubst using (substᵖ)
 open import proof.LR.ConvLemma using (PreB; pre≡; PreB-↑; _↑ˢ_; ∀-inj;
-  PreB-body; annot; ιT; PreS; PreS-↑; _,ᵖ_; PreB-ext; open0; pk-〖〗;
-  pk-ren↑; new-bind; bind-Σ; embed-bind)
-open import proof.LR.ConvSyntax using (↑-pk)
+  PreB-body; annot; ιT; PreS; PreS-↑; _,ᵖ_; PreB-ext; open0; ⟨rev⟩-ren;
+  revM-↑; new-bind; bind-Σ; embed-bind)
+open import proof.LR.ConvSyntax using (sealₛ)
 open import proof.LR.ConvRight using (FreshR; FreshR-↑; FreshIR; SealR;
-  r-pair; RConvI; RConvI-↑; RConvI-newR; revR; rcRenR; module SealNewR;
+  r-pair; RConvI; RConvI-↑; RConvI-newR; revR; rcR-↑; module SealNewR;
   worldR; extR)
+import proof.LR.ConvRight as CR
 open import proof.LR.ConvClose using (PreB-map; oracle-all; oracleR-all;
   leafFreshR★)
 open import proof.LR.ConvMain using (allOnly-from)
@@ -75,13 +76,13 @@ open import proof.LR.CaseBUnwrap using (ℰᵘ; ℰᵘ-anti-≺; ℰᵘ-anti-≻
   antiR₁⁺ᵘ; ℰᵘ-runR; module ReplayU)
 import Data.Empty
 open import Data.Sum using (inj₁; inj₂)
-open import CastTerms using (_↑_; RevealValue; fun; all)
-open import Conversion using (`∀↑_; rename↑; replaceTy)
-open import Reduction using (β-reveal-∀; ↠-refl)
-open import proof.LR.Frame using (reveal)
+open import CastTerms using (Inert; fun; all; _《_》)
+open import Coercion using (_⊢_⇝_; _↦_; ∀ᶜ_; ⌈_⌉; ↑⇝_; renameᵐ⇝;
+  subst⇝; SubstEnv⇝; subst-right-⇝; close-inst⇝; close-inst-env⇝)
+open import proof.Coercion using (⌈⌉-subst-right)
+open import Reduction using (β-inst; ↠-refl; _—→[_]_)
 open import proof.Reduction.Determinism using (det-value-run;
   det-value-↠; value-run-stops)
-open import proof.TypeSafety.InstValue using (rv-ren)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.Expression using (Typedᴿ-mono)
@@ -194,7 +195,7 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     Ir₀ = ⇑ᵗᵐ V ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ zero ]
 
     revα : MFrame (storeR wR)
-    revα = just (reveal 〖 zero , ★ ↑ A₀ 〗)
+    revα = just (cast 〖 zero , ★ ↑ A₀ 〗♯)
 
     RevealK : Set
     RevealK = ∀ {w₂} (e₂ : w₂ ⊒ wR) {k} → k ≤ suc b → ∀ {Ql Qr}
@@ -382,13 +383,17 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     revealK {w₂} e₂ {k} k≤ {Ql} {Qr} ql qr x =
       ℰ-resp d k q′ w₂ (↑ᴵ-resp (transportI-id (extPairI T ★ Lt δ₀)) e₂)
         (ℰᵍ-≡ refl
-          (trans (rcRenR e₂ (r-pair {Φ = pair Φ} {X = zero} ↔-here zero)
-                    (＇ zero •ˢ (σ₀ ↑ˢ E₁)) ((★ •ˢ σ₀) ↑ˢ E₁) Qr C′)
-            (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₂)) (pk-〖〗 refl refl eqA))))
-          (revR d q′ (RConvI-↑ e₂ hβ) (PreS-↑ psβ e₂) k≤ ql qr
+          (trans (revM-↑ e₂ (rcR-↑ (ρS e₂) mβ σtg) (sealₛ zero) σtβ Qr C′)
+            (⟨rev⟩-ren (ρS e₂) refl (sealₛ zero) refl eqA))
+          (revR d q′ (RConvI-↑ e₂ hβ) (CR.sR e₂ mβ σtβ σtg (sealₛ zero))
+            (PreS-↑ psβ e₂) k≤ ql qr
             (𝒱-resp d k q′ w₂
               (↑ᴵ-resp (extPairI-resp Ls≈ (≈ᴵ-sym (transportI-id δ₀))) e₂)
               x)))
+      where
+      mβ = r-pair {Φ = pair Φ} {X = zero} ↔-here zero
+      σtβ = ＇ zero •ˢ (σ₀ ↑ˢ E₁)
+      σtg = (★ •ˢ σ₀) ↑ˢ E₁
 
     inner : ℰ d s q₂ wR δ₃ Il (Ir V A₀)
     inner = innerFrom revealK
@@ -515,20 +520,114 @@ V6q d {Δ} {Δ′} {Φ} {C} {C′} nv z′ q =
   → 𝒱 d m (closeQ nv z′ q) (arrW (worldR w ★) st)
       ((δ ↑ᴵ extR w ★) ↑ᴵ arrE (worldR w ★) st) Q P
 
--- the replayed term: V revealed under its binder, instantiated at `★`;
--- it allocates α′ := ★ and continues as the right's instantiation
-M₀ : ∀ {Θ} → Term Θ → Ty (suc Θ) → Term Θ
-M₀ V A₀ = (V ↑ `∀↑ 〖 zero , ★ ↑ A₀ 〗) ⦂∀ replaceTy zero ★ A₀ [ ★ ]
+------------------------------------------------------------------------
+-- Evidence that closes variables at `★`, for the replayed `inst`
+------------------------------------------------------------------------
 
--- the reveal around the instantiation's result is a value former
-rvB : ∀ {Δ′ Θ} (σ : Δ′ ⇒ˢ Θ) {C′ : Ty (suc Δ′)} → NonVar C′
-  → zero ∈ᵗ C′
-  → RevealValue 〖 zero , ★ ↑ replaceTy zero ★ (substᵗ (extsᵗ σ) C′) 〗
-rvB σ {C₁ ⇒ C₂} nv z = fun
-rvB σ {`∀ C} nv z = all
-rvB σ {＇ X} () z
-rvB σ {‵ ι} nv ()
-rvB σ {★} nv ()
+-- τ X is X itself, or `★` where X has mode v
+data Cl {Δ} (v : Var∼) (μ : Env∼ Δ) : Ty Δ → TyVar Δ → Set where
+  cl-id : ∀ {X} → Cl v μ (＇ X) X
+  cl-★ : ∀ {X} → μ ‼ X ≡ v → Cl v μ ★ X
+
+Closes : ∀ {Δ} → Var∼ → Env∼ Δ → Δ ⇒ˢ Δ → Set
+Closes v μ τ = ∀ X → Cl v μ (τ X) X
+
+cl-flip : ∀ {Δ} {μ : Env∼ Δ} {v T X} → Cl v μ T X
+  → Cl (flipVar∼ v) (flipᵐ μ) T X
+cl-flip cl-id = cl-id
+cl-flip {μ = μ} {X = X} (cl-★ m) = cl-★ (trans (flipᵐ-‼ μ X) (cong flipVar∼ m))
+
+cl-ext : ∀ {Δ} {μ : Env∼ Δ} {v} {τ : Δ ⇒ˢ Δ}
+  → Closes v μ τ → Closes v (extᵐ μ) (extsᵗ τ)
+cl-ext c zero = cl-id
+cl-ext c (suc X) = shift (c X)
+  where
+  shift : ∀ {μ : Env∼ _} {v T X} → Cl v μ T X
+    → Cl v (extᵐ μ) (⇑ᵗ T) (suc X)
+  shift cl-id = cl-id
+  shift (cl-★ m) = cl-★ m
+
+mutual
+  -- a type against its closure, and back
+  closeTo : ∀ {Δ} {μ : Env∼ Δ} {τ : Δ ⇒ˢ Δ}
+    → Closes X∼★ μ τ → ∀ A → μ ⊢ A ∼ substᵗ τ A
+  closeTo {μ = μ} c (＇ X) = varTo (c X)
+    where
+    varTo : ∀ {T} → Cl X∼★ μ T X → μ ⊢ ＇ X ∼ T
+    varTo cl-id = id (＇ X)
+    varTo (cl-★ m) = _! ⦃ G∼★ = X∼★ᵍ m ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+  closeTo c (‵ ι) = id (‵ ι)
+  closeTo c ★ = id ★
+  closeTo c (A ⇒ B) = closeFrom (λ X → cl-flip (c X)) A ↦ closeTo c B
+  closeTo c (`∀ A) = ∀ᶜ closeTo (cl-ext c) A
+
+  closeFrom : ∀ {Δ} {μ : Env∼ Δ} {τ : Δ ⇒ˢ Δ}
+    → Closes ★∼X μ τ → ∀ A → μ ⊢ substᵗ τ A ∼ A
+  closeFrom {μ = μ} c (＇ X) = varFrom (c X)
+    where
+    varFrom : ∀ {T} → Cl ★∼X μ T X → μ ⊢ T ∼ ＇ X
+    varFrom cl-id = id (＇ X)
+    varFrom (cl-★ m) = ？_ ⦃ ★∼G = ★∼Xᵍ m ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+  closeFrom c (‵ ι) = id (‵ ι)
+  closeFrom c ★ = id ★
+  closeFrom c (A ⇒ B) = closeTo (λ X → cl-flip (c X)) A ↦ closeFrom c B
+  closeFrom c (`∀ A) = ∀ᶜ closeFrom (cl-ext c) A
+
+-- the variable 0 closed at `★`
+τ★ : ∀ {Θ} → suc Θ ⇒ˢ suc Θ
+τ★ X = ⇑ᵗ (singleSubᵗ ★ X)
+
+cl★ : ∀ {Θ} {μ : Env∼ Θ} → Closes X∼★ (instᵐ μ) τ★
+cl★ zero = cl-★ refl
+cl★ (suc X) = cl-id
+
+-- the evidence of the replayed `inst`
+instEv : ∀ {Θ} (A : Ty (suc Θ)) → instᵐ idᶜ ⊢ A ∼ ⇑ᵗ (A [ ★ ]ᵗ)
+instEv A = subst-right-∼ (sym (renameᵗ-subst suc (singleSubᵗ ★) A))
+  (closeTo cl★ A)
+
+-- coercions with a `↦` or `∀ᶜ` top, through closing and renaming
+data FA {Δ} {μ : Env∼ Δ} : ∀ {A B : Ty Δ} → μ ⊢ A ⇝ B → Set where
+  fa-fun : ∀ {A A′ B B′} {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
+    → FA (c ↦ d)
+  fa-all : ∀ {A B} {c : extᵐ μ ⊢ A ⇝ B} → FA (∀ᶜ c)
+
+fa-sr : ∀ {Δ} {μ : Env∼ Δ} {A B B′ : Ty Δ} {c : μ ⊢ A ⇝ B}
+  → (eq : B ≡ B′) → FA c → FA (subst-right-⇝ eq c)
+fa-sr refl f = f
+
+fa-subst : ∀ {Δ Δ′} {μ : Env∼ Δ} {ν : Env∼ Δ′} {σ : Δ ⇒ˢ Δ′}
+    {A B : Ty Δ} {c : μ ⊢ A ⇝ B} (s : SubstEnv⇝ μ ν σ)
+  → FA c → FA (subst⇝ s c)
+fa-subst s fa-fun = fa-fun
+fa-subst s fa-all = fa-all
+
+fa-ren : ∀ {Δ Δ′} {μ : Env∼ Δ} {A B : Ty Δ} {c : μ ⊢ A ⇝ B}
+    (ρ : Δ ↪ᵗ Δ′) → FA c → FA (renameᵐ⇝ ρ c)
+fa-ren ρ fa-fun = fa-fun
+fa-ren ρ fa-all = fa-all
+
+fa-inert : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} {c : μ ⊢ A ⇝ B}
+  → FA c → Inert c
+fa-inert fa-fun = fun
+fa-inert fa-all = all
+
+fa-ev : ∀ {Δ′ Θ} (σ : Δ′ ⇒ˢ Θ) {C′ : Ty (suc Δ′)} → NonVar C′
+  → zero ∈ᵗ C′ → FA ⌈ instEv (substᵗ (extsᵗ σ) C′) ⌉
+fa-ev σ {C′} nv z =
+  subst (λ c → FA c) (sym (⌈⌉-subst-right eq (closeTo cl★ A)))
+    (fa-sr eq (top C′ nv z))
+  where
+  A = substᵗ (extsᵗ σ) C′
+  eq = sym (renameᵗ-subst suc (singleSubᵗ ★) A)
+
+  top : ∀ C → NonVar C → zero ∈ᵗ C
+    → FA ⌈ closeTo (cl★ {μ = idᶜ}) (substᵗ (extsᵗ σ) C) ⌉
+  top (C₁ ⇒ C₂) nv z = fa-fun
+  top (`∀ C) nv z = fa-all
+  top (＇ X) () z
+  top (‵ ι) nv ()
+  top ★ nv ()
 
 -- the left runs while the right value waits; then the right's term
 -- M₀, from the same store, is read at the arrival
@@ -600,8 +699,24 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
   A₀ : Ty (suc (storeR w))
   A₀ = substᵗ (extsᵗ σ) C′
 
-  Bc : Ty (suc (storeR w))
-  Bc = replaceTy zero ★ A₀
+  nvA : NonVar A₀
+  nvA = substNonVar (extsᵗ σ) nv
+
+  zA : zero ∈ᵗ A₀
+  zA = subst-∈ᵗ z′ var-∈
+
+  B≢★ : A₀ [ ★ ]ᵗ ≢ ★
+  B≢★ = open★ nvA zA
+
+  -- the replayed term: V instantiated at `★`; it allocates α′ := ★ and
+  -- continues as the right's instantiation, under one cast d₀
+  M₀ : Term (storeR w)
+  M₀ = V ⟨ ⌈ (inst_ ⦃ nvA ⦄ ⦃ zA ⦄ (instEv A₀)) B≢★ ⌉ ⟩
+
+  d₀ = ↑⇝ (⌈ instEv A₀ ⌉ [ ★/0 ]⇝)
+
+  stepM : M₀ —→[ bind ★ ] Ir V A₀ ⟨ d₀ ⟩
+  stepM = β-inst ⦃ Anv = nvA ⦄ ⦃ z∈A = zA ⦄ vV B≢★ refl
 
   w₁ : World
   w₁ = worldR w ★
@@ -618,17 +733,18 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
   q₂ : only Φ ⊢ C₀ ⊑ C′ [ ★ ]ᵗ
   q₂ = closeQ nv z′ q′
 
-  -- the replayed term's run, to the right's P under one reveal
-  runR : Ir V A₀ ↑ 〖 zero , ★ ↑ Bc 〗 —→^ K₀ [ χs₀ ]
-    P ↑ rename↑ (toRenameᵗ (embedᶜˢ χs₀)) 〖 zero , ★ ↑ Bc 〗
-  runR = frame-steps (reveal 〖 zero , ★ ↑ Bc 〗) run
+  -- the replayed term's run, to the right's P under the cast d₀
+  runR : Ir V A₀ ⟨ d₀ ⟩ —→^ K₀ [ χs₀ ] P ⟨ renameᵐ⇝ (embedᶜˢ χs₀) d₀ ⟩
+  runR = frame-steps (cast d₀) run
 
-  runM : M₀ V A₀ —→^ suc K₀ [ bind ★ R.∷ χs₀ ]
-    P ↑ rename↑ (toRenameᵗ (embedᶜˢ χs₀)) 〖 zero , ★ ↑ Bc 〗
-  runM = more (β-reveal-∀ vV) runR
+  runM : M₀ —→^ suc K₀ [ bind ★ R.∷ χs₀ ]
+    P ⟨ renameᵐ⇝ (embedᶜˢ χs₀) d₀ ⟩
+  runM = more stepM runR
 
-  vPc : Value (P ↑ rename↑ (toRenameᵗ (embedᶜˢ χs₀)) 〖 zero , ★ ↑ Bc 〗)
-  vPc = vP ↑ rv-ren _ (rvB σ nv z′)
+  vPc : Value (P ⟨ renameᵐ⇝ (embedᶜˢ χs₀) d₀ ⟩)
+  vPc = vP 《 fa-inert (fa-ren (embedᶜˢ χs₀) (fa-ren wk↪ᵗ
+    (fa-sr (shift-openᵗ (A₀ [ ★ ]ᵗ) ★)
+      (fa-subst close-inst-env⇝ (fa-ev σ nv z′))))) 》
 
   allH : allOnly d (vst d K₀ m) q′ w δ Q V
   allH = from (𝒱-∀⊑∀ d _ a₀ z₀ q′ w) hyp
@@ -744,9 +860,9 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
           (substᵗ-cong (`∀ C′) (λ Y → sym (δr≡ D₃ Y)))
 
       cont : ∀ {n₁} → n₁ ≤ s → ∀ {Q′} → Value Q′
-        → 𝒱 d n₁ q′ w₃ δ₃ Q′ V → ℰᵘ d n₁ q₂ w₃ δ₃ Q′ (M₀ V A₀)
+        → 𝒱 d n₁ q′ w₃ δ₃ Q′ V → ℰᵘ d n₁ q₂ w₃ δ₃ Q′ M₀
       cont {n₁} n₁≤ {Q′} vQ′ x =
-        antiR₁⁺ᵘ d q₂ (β-reveal-∀ vV) (stᴬ w₃ ★) (tagsR w₃ ★)
+        antiR₁⁺ᵘ d q₂ stepM (stᴬ w₃ ★) (tagsR w₃ ★)
           (okBindR w₃ ★)
           (λ s≤ up →
             ℰᵘ-runR d q₂ (worldR w₃ ★) vQ′ runR vPc
@@ -754,7 +870,7 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
                 ih w₃ σ g₃ fR₃ preC₃ vQ′ vV tV₃ run vP st₄
                   (𝒱-down d (vstB d b s≤ up) q′ w₃ g₃ x)))
 
-    h : ℰᵘ d s q₂ wW δb Ml (M₀ V A₀)
+    h : ℰᵘ d s q₂ wW δb Ml M₀
     h = ℰ-thenR d s q′ q₂ wW vV hypCl
       (λ {ΔL′} {χsL} {tags} ok n₁≤ vQ′ x →
         Arr.cont {χsL = χsL} {tags = tags} ok n₁≤ vQ′ x)

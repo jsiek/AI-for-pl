@@ -27,18 +27,18 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; toRenameᵗ-∘)
+open import Consistency using (Env∼; _‼_; X♯; _↪ᵗ_; toRenameᵗ; id↪ᵗ;
+  toRenameᵗ-∘; renameEnv∼-preserves)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
-open import Conversion
+open import Coercion
 open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_;
-  _⟨_⟩; _↑_; _↓_; blame; Value; RevealValue; ConcealValue; renameᵗᵐ)
+  _⟨_⟩; blame; Value; renameᵗᵐ)
 import CastTerms as CT
-open import Reduction using (_—→_; id-reveal; id-conceal; conceal-reveal;
-  β-reveal-⇒; β-conceal-⇒)
-open import proof.LR.Frame using (Frame; reveal; conceal; app₂; plug;
-  renameFrame)
+open import Reduction using (_—→_; β-⇒)
+open import proof.LR.Frame using (Frame; cast; app₂; plug; renameFrame)
+open import proof.TermRename using (⟪_⟫; _≈ᶜ_)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
@@ -122,20 +122,34 @@ renRConv ρ nothing = nothing
 renRConv ρ (just (α′ , R)) =
   just (toRenameᵗ ρ α′ , renameᵗ (toRenameᵗ ρ) R)
 
+-- the mode of the right side's conversion
+RSpot : ∀ {Θ} → RConv Θ → Set
+RSpot nothing = ⊤
+RSpot (just (α′ , R)) = Spot α′
+
+renRS : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) (rc : RConv Θ) → RSpot rc
+  → RSpot (renRConv ρ rc)
+renRS ρ nothing tt = tt
+renRS ρ (just (α′ , R)) s′ = renₛ ρ s′
+
+flipRS : ∀ {Θ} (rc : RConv Θ) → RSpot rc → RSpot rc
+flipRS nothing tt = tt
+flipRS (just (α′ , R)) s′ = flipₛ s′
+
 -- the frames of the right side's reveal and conceal at the type B
-revFrame : ∀ {Θ} → RConv Θ → Ty Θ → MFrame Θ
-revFrame nothing B = nothing
-revFrame (just (α′ , R)) B = just (reveal 〖 α′ , R ↑ B 〗)
+revFrame : ∀ {Θ} (rc : RConv Θ) → RSpot rc → Ty Θ → MFrame Θ
+revFrame nothing tt B = nothing
+revFrame (just (α′ , R)) s′ B = just (cast (rev s′ R B))
 
-conFrame : ∀ {Θ} → RConv Θ → Ty Θ → MFrame Θ
-conFrame nothing B = nothing
-conFrame (just (α′ , R)) B = just (conceal (makeConceal α′ R B))
+conFrame : ∀ {Θ} (rc : RConv Θ) → RSpot rc → Ty Θ → MFrame Θ
+conFrame nothing tt B = nothing
+conFrame (just (α′ , R)) s′ B = just (cast (con s′ R B))
 
-revM : ∀ {Θ} → RConv Θ → Ty Θ → Term Θ → Term Θ
-revM rc B V = mplug (revFrame rc B) V
+revM : ∀ {Θ} (rc : RConv Θ) → RSpot rc → Ty Θ → Term Θ → Term Θ
+revM rc s′ B V = mplug (revFrame rc s′ B) V
 
-conM : ∀ {Θ} → RConv Θ → Ty Θ → Term Θ → Term Θ
-conM rc B V = mplug (conFrame rc B) V
+conM : ∀ {Θ} (rc : RConv Θ) → RSpot rc → Ty Θ → Term Θ → Term Θ
+conM rc s′ B V = mplug (conFrame rc s′ B) V
 
 -- the stages at which a conceal is needed: below N when the counted
 -- side converts, up to N otherwise (`≻`, the right not converting)
@@ -150,20 +164,34 @@ ConB ≻ (just c) k N = k < N
 
 sealedL : TyVar ΘL → Ty ΘL → (Term ΘL → Term ΘR → Set)
   → Term ΘL → Term ΘR → Set
-sealedL α R P (W ↓ s) Vr = IsSeal α R s × P W Vr
+sealedL α R P (W ⟨ s ⟩) Vr = IsSeal α R s × P W Vr
 sealedL α R P Vl Vr = ⊥
 
 sealedR : TyVar ΘR → Ty ΘR → (Term ΘL → Term ΘR → Set)
   → Term ΘL → Term ΘR → Set
-sealedR α R P Vl (W ↓ s) = IsSeal α R s × P Vl W
+sealedR α R P Vl (W ⟨ s ⟩) = IsSeal α R s × P Vl W
 sealedR α R P Vl Vr = ⊥
 
+-- V is W sealed with α at R, at some mode
+SealedBy : ∀ {Θ} → TyVar Θ → Ty Θ → Term Θ → Term Θ → Set
+SealedBy {Θ} α R V W =
+  Σ[ μ ∈ Env∼ Θ ] Σ[ m ∈ μ ‼ α ≡ X♯ ] (V ≡ W ⟨ _♯_ {μ = μ} α R ⦃ m ⦄ ⟩)
+
 sealedL-inv : ∀ {α : TyVar ΘL} {R} {P : Term ΘL → Term ΘR → Set} {Vl Vr}
-  → sealedL α R P Vl Vr → Σ[ W ∈ Term ΘL ] (Vl ≡ W ↓ seal α R × P W Vr)
-sealedL-inv {Vl = W ↓ seal X R′} ((refl , refl) , r) = W , refl , r
-sealedL-inv {Vl = W ↓ (c ↦↓ d)} (() , r)
-sealedL-inv {Vl = W ↓ (`∀↓ c)} (() , r)
-sealedL-inv {Vl = W ↓ id↓ A} (() , r)
+  → sealedL α R P Vl Vr → Σ[ W ∈ Term ΘL ] (SealedBy α R Vl W × P W Vr)
+sealedL-inv {Vl = _⟨_⟩ W {μ} (_♯_ X R′ ⦃ m ⦄)} ((refl , refl) , r) =
+  W , (μ , m , refl) , r
+sealedL-inv {Vl = W ⟨ id a₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ c₀ ↦ d₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ ∀ᶜ c₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ c₀ ! ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ ？ c₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ inst_ c₀ h₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ gen_ c₀ h₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ bot-elim ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ bot-intro ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ _♭_ X₀ R₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ ∀♯ c₀ ⟩} (() , r)
 sealedL-inv {Vl = ` x} ()
 sealedL-inv {Vl = ƛ M} ()
 sealedL-inv {Vl = L · M} ()
@@ -171,16 +199,23 @@ sealedL-inv {Vl = Λ M} ()
 sealedL-inv {Vl = L ⦂∀ C [ T ]} ()
 sealedL-inv {Vl = $ κ} ()
 sealedL-inv {Vl = L ⊕[ op ] M} ()
-sealedL-inv {Vl = W ⟨ c ⟩} ()
-sealedL-inv {Vl = M ↑ c} ()
 sealedL-inv {Vl = blame} ()
 
 sealedR-inv : ∀ {α : TyVar ΘR} {R} {P : Term ΘL → Term ΘR → Set} {Vl Vr}
-  → sealedR α R P Vl Vr → Σ[ W ∈ Term ΘR ] (Vr ≡ W ↓ seal α R × P Vl W)
-sealedR-inv {Vr = W ↓ seal X R′} ((refl , refl) , r) = W , refl , r
-sealedR-inv {Vr = W ↓ (c ↦↓ d)} (() , r)
-sealedR-inv {Vr = W ↓ (`∀↓ c)} (() , r)
-sealedR-inv {Vr = W ↓ id↓ A} (() , r)
+  → sealedR α R P Vl Vr → Σ[ W ∈ Term ΘR ] (SealedBy α R Vr W × P Vl W)
+sealedR-inv {Vr = _⟨_⟩ W {μ} (_♯_ X R′ ⦃ m ⦄)} ((refl , refl) , r) =
+  W , (μ , m , refl) , r
+sealedR-inv {Vr = W ⟨ id a₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ c₀ ↦ d₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ ∀ᶜ c₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ c₀ ! ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ ？ c₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ inst_ c₀ h₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ gen_ c₀ h₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ bot-elim ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ bot-intro ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ _♭_ X₀ R₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ ∀♯ c₀ ⟩} (() , r)
 sealedR-inv {Vr = ` x} ()
 sealedR-inv {Vr = ƛ M} ()
 sealedR-inv {Vr = L · M} ()
@@ -188,13 +223,11 @@ sealedR-inv {Vr = Λ M} ()
 sealedR-inv {Vr = L ⦂∀ C [ T ]} ()
 sealedR-inv {Vr = $ κ} ()
 sealedR-inv {Vr = L ⊕[ op ] M} ()
-sealedR-inv {Vr = W ⟨ c ⟩} ()
-sealedR-inv {Vr = M ↑ c} ()
 sealedR-inv {Vr = blame} ()
 
-value-sealed : ∀ {W : Term Δ} {A B} {s : Conv↓ Δ A B}
-  → Value (W ↓ s) → Value W
-value-sealed (v CT.↓ cv) = v
+value-sealed : ∀ {W : Term Δ} {μ : Env∼ Δ} {A B} {s : μ ⊢ A ⇝ B}
+  → Value (W ⟨ s ⟩) → Value W
+value-sealed (v CT.《 i 》) = v
 
 -- the stage of a left-only leaf's contents: one down in `≺`, the same
 -- in `≻`
@@ -216,14 +249,16 @@ sealedL-map : ∀ {α α′ : TyVar ΘL} {R R′}
   → α ≡ α′ → R ≡ R′ → (∀ {W V} → P W V → P′ W V)
   → sealedL α R P Vl Vr → sealedL α′ R′ P′ Vl Vr
 sealedL-map refl refl f s with sealedL-inv s
-sealedL-map refl refl f s | W , refl , r = (refl , refl) , f r
+sealedL-map {P′ = P′} {Vr = Vr} refl refl f s | W , (μ , m , eq) , r =
+  subst (λ V → sealedL _ _ P′ V Vr) (sym eq) ((refl , refl) , f r)
 
 sealedR-map : ∀ {α α′ : TyVar ΘR} {R R′}
     {P P′ : Term ΘL → Term ΘR → Set} {Vl Vr}
   → α ≡ α′ → R ≡ R′ → (∀ {W V} → P W V → P′ W V)
   → sealedR α R P Vl Vr → sealedR α′ R′ P′ Vl Vr
 sealedR-map refl refl f s with sealedR-inv s
-sealedR-map refl refl f s | W , refl , r = (refl , refl) , f r
+sealedR-map {P′ = P′} {Vl = Vl} refl refl f s | W , (μ , m , eq) , r =
+  subst (λ V → sealedR _ _ P′ Vl V) (sym eq) ((refl , refl) , f r)
 
 ------------------------------------------------------------------------
 -- At most one pure step on each side
@@ -270,7 +305,7 @@ data _—→?_ {Δ} : Term Δ → Term Δ → Set where
   ℰ-stepL ≻ n p w s (ℰ-stepR? ≻ n p w g sr vl vr r)
 
 ------------------------------------------------------------------------
--- Renaming the conversions of a reveal and of a conceal
+-- Renaming the coercions of a reveal and of a conceal
 ------------------------------------------------------------------------
 
 module _ {Θ Θ′ : TyCtx} (ρ : Θ ↪ᵗ Θ′) where
@@ -279,48 +314,51 @@ module _ {Θ Θ′ : TyCtx} (ρ : Θ ↪ᵗ Θ′) where
     ρv = toRenameᵗ ρ
     inj = toRenameᵗ-injective ρ
 
-  〖〗-ren : ∀ (α : TyVar Θ) R (σ : Δ ⇒ˢ Θ) A
-    → ⟪ rename↑ ρv 〖 α , R ↑ substᵗ σ A 〗 ⟫↑
-      ≡ ⟪ 〖 ρv α , renameᵗ ρv R ↑ substᵗ (λ Z → renameᵗ ρv (σ Z)) A 〗 ⟫↑
-  〖〗-ren α R σ A =
-    trans (〖〗-rename ρv inj α R (substᵗ σ A))
-      (cong (λ B → ⟪ 〖 ρv α , renameᵗ ρv R ↑ B 〗 ⟫↑)
+  rev-ren : ∀ {α : TyVar Θ} (s : Spot α) R (σ : Δ ⇒ˢ Θ) A
+    → renameᵐ⇝ ρ (rev s R (substᵗ σ A))
+      ≈ᶜ rev (renₛ ρ s) (renameᵗ ρv R) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A)
+  rev-ren {α = α} s R σ A =
+    trans (〖〗-rename ρv inj (renameEnv∼-preserves ρ (spotᵐ s)) α R
+            (substᵗ σ A) (spot‼ s))
+      (cong (λ B → ⟪ rev (renₛ ρ s) (renameᵗ ρv R) B ⟫)
         (renameᵗ-subst ρv σ A))
 
-  makeConceal-ren : ∀ (α : TyVar Θ) R (σ : Δ ⇒ˢ Θ) A
-    → ⟪ rename↓ ρv (makeConceal α R (substᵗ σ A)) ⟫↓
-      ≡ ⟪ makeConceal (ρv α) (renameᵗ ρv R)
-            (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) ⟫↓
-  makeConceal-ren α R σ A =
-    trans (makeConceal-rename ρv inj α R (substᵗ σ A))
-      (cong (λ B → ⟪ makeConceal (ρv α) (renameᵗ ρv R) B ⟫↓)
+  con-ren : ∀ {α : TyVar Θ} (s : Spot α) R (σ : Δ ⇒ˢ Θ) A
+    → renameᵐ⇝ ρ (con s R (substᵗ σ A))
+      ≈ᶜ con (renₛ ρ s) (renameᵗ ρv R) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A)
+  con-ren {α = α} s R σ A =
+    trans (makeConceal-rename ρv inj (renameEnv∼-preserves ρ (spotᵐ s)) α R
+            (substᵗ σ A) (spot‼ s))
+      (cong (λ B → ⟪ con (renₛ ρ s) (renameᵗ ρv R) B ⟫)
         (renameᵗ-subst ρv σ A))
 
-  revM-ren : ∀ (rc : RConv Θ) (σ : Δ ⇒ˢ Θ) A (V : Term Θ)
-    → renameᵗᵐ ρ (revM rc (substᵗ σ A) V)
-      ≡ revM (renRConv ρ rc) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A)
-          (renameᵗᵐ ρ V)
-  revM-ren nothing σ A V = refl
-  revM-ren (just (α′ , R)) σ A V = ↑-pk (〖〗-ren α′ R σ A)
+  revM-ren : ∀ (rc : RConv Θ) s′ (σ : Δ ⇒ˢ Θ) A (V : Term Θ)
+    → renameᵗᵐ ρ (revM rc s′ (substᵗ σ A) V)
+      ≡ revM (renRConv ρ rc) (renRS ρ rc s′)
+          (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) (renameᵗᵐ ρ V)
+  revM-ren nothing tt σ A V = refl
+  revM-ren (just (α′ , R)) s′ σ A V = ⟨⟩-pk (rev-ren s′ R σ A)
 
-  conM-ren : ∀ (rc : RConv Θ) (σ : Δ ⇒ˢ Θ) A (V : Term Θ)
-    → renameᵗᵐ ρ (conM rc (substᵗ σ A) V)
-      ≡ conM (renRConv ρ rc) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A)
-          (renameᵗᵐ ρ V)
-  conM-ren nothing σ A V = refl
-  conM-ren (just (α′ , R)) σ A V = ↓-pk (makeConceal-ren α′ R σ A)
+  conM-ren : ∀ (rc : RConv Θ) s′ (σ : Δ ⇒ˢ Θ) A (V : Term Θ)
+    → renameᵗᵐ ρ (conM rc s′ (substᵗ σ A) V)
+      ≡ conM (renRConv ρ rc) (renRS ρ rc s′)
+          (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) (renameᵗᵐ ρ V)
+  conM-ren nothing tt σ A V = refl
+  conM-ren (just (α′ , R)) s′ σ A V = ⟨⟩-pk (con-ren s′ R σ A)
 
-  revFrame-ren : ∀ (rc : RConv Θ) (σ : Δ ⇒ˢ Θ) A (V : Term Θ′)
-    → mplug (renameMFrame ρ (revFrame rc (substᵗ σ A))) V
-      ≡ revM (renRConv ρ rc) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) V
-  revFrame-ren nothing σ A V = refl
-  revFrame-ren (just (α′ , R)) σ A V = ↑-pk (〖〗-ren α′ R σ A)
+  revFrame-ren : ∀ (rc : RConv Θ) s′ (σ : Δ ⇒ˢ Θ) A (V : Term Θ′)
+    → mplug (renameMFrame ρ (revFrame rc s′ (substᵗ σ A))) V
+      ≡ revM (renRConv ρ rc) (renRS ρ rc s′)
+          (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) V
+  revFrame-ren nothing tt σ A V = refl
+  revFrame-ren (just (α′ , R)) s′ σ A V = ⟨⟩-pk (rev-ren s′ R σ A)
 
-  conFrame-ren : ∀ (rc : RConv Θ) (σ : Δ ⇒ˢ Θ) A (V : Term Θ′)
-    → mplug (renameMFrame ρ (conFrame rc (substᵗ σ A))) V
-      ≡ conM (renRConv ρ rc) (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) V
-  conFrame-ren nothing σ A V = refl
-  conFrame-ren (just (α′ , R)) σ A V = ↓-pk (makeConceal-ren α′ R σ A)
+  conFrame-ren : ∀ (rc : RConv Θ) s′ (σ : Δ ⇒ˢ Θ) A (V : Term Θ′)
+    → mplug (renameMFrame ρ (conFrame rc s′ (substᵗ σ A))) V
+      ≡ conM (renRConv ρ rc) (renRS ρ rc s′)
+          (substᵗ (λ Z → renameᵗ ρv (σ Z)) A) V
+  conFrame-ren nothing tt σ A V = refl
+  conFrame-ren (just (α′ , R)) s′ σ A V = ⟨⟩-pk (con-ren s′ R σ A)
 
 ------------------------------------------------------------------------
 -- Applications of converted functions
@@ -379,19 +417,19 @@ RStep (just c) M M′ = M —→ M′
   ℰ-stepL ≻ (suc n) q w sl (ℰ-stepR ≻ n q w sr (k (n≤1+n n) le))
 
 -- the right's application of a converted function, when it converts
-rightApp : ∀ {Θ} (rc : RConv Θ) {A B} {Vr Ur : Term Θ}
+rightApp : ∀ {Θ} (rc : RConv Θ) s′ {A B} {Vr Ur : Term Θ}
   → Value Vr → Value Ur
-  → RStep rc (revM rc (A ⇒ B) Vr · Ur)
-      (mplug (revFrame rc B) (Vr · conM rc A Ur))
-rightApp nothing vr ur = refl
-rightApp (just (α′ , R)) vr ur = β-reveal-⇒ vr ur
+  → RStep rc (revM rc s′ (A ⇒ B) Vr · Ur)
+      (mplug (revFrame rc s′ B) (Vr · conM rc (flipRS rc s′) A Ur))
+rightApp nothing tt vr ur = refl
+rightApp (just (α′ , R)) s′ vr ur = β-⇒ vr ur
 
-rightAppC : ∀ {Θ} (rc : RConv Θ) {A B} {Vr Ur : Term Θ}
+rightAppC : ∀ {Θ} (rc : RConv Θ) s′ {A B} {Vr Ur : Term Θ}
   → Value Vr → Value Ur
-  → RStep rc (conM rc (A ⇒ B) Vr · Ur)
-      (mplug (conFrame rc B) (Vr · revM rc A Ur))
-rightAppC nothing vr ur = refl
-rightAppC (just (α′ , R)) vr ur = β-conceal-⇒ vr ur
+  → RStep rc (conM rc s′ (A ⇒ B) Vr · Ur)
+      (mplug (conFrame rc s′ B) (Vr · revM rc (flipRS rc s′) A Ur))
+rightAppC nothing tt vr ur = refl
+rightAppC (just (α′ , R)) s′ vr ur = β-⇒ vr ur
 
 ConB-ren : ∀ {Θ Θ′} d (ρ : Θ ↪ᵗ Θ′) (rc : RConv Θ) {k N}
   → ConB d rc k N → ConB d (renRConv ρ rc) k N
@@ -444,6 +482,4 @@ funStar-map f (v CT.《 i 》) (inj , r) = inj , f v r
 funStar-map f (CT.ƛ N) ()
 funStar-map f (CT.Λ v) ()
 funStar-map f (CT.$ k) ()
-funStar-map f (v CT.↑ rv) ()
-funStar-map f (v CT.↓ cv) ()
 

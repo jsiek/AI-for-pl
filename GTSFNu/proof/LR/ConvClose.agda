@@ -22,7 +22,7 @@ module proof.LR.ConvClose where
 --     are never read (`σ★`).
 --   * A right tag passes the left's change like a right seal
 --     (`wrapTR`, `closeWr`); at a right tag the right's change is an
---     identity step (`idR★-rev`, `idR★-con`).  In `≻` the left-only leaf
+--     identity step (`closeR★`).  In `≻` the left-only leaf
 --     behind right wrappers reads its descriptor one stage down; its
 --     closure is the lemma at the stage below, read one stage up, and
 --     at stage 1 an identity step or a value (`LaterClose`).
@@ -51,20 +51,20 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; empty; keep; skip;
-  _⊢_∼_; renameᵐᶜ; _∘↪_; toRenameᵗ-∘)
-open import Conversion
-open import CastTerms using (Term; _↑_; _↓_; _⟨_⟩; Value; Inert; `_; ƛ_;
+  _∘↪_; toRenameᵗ-∘; Env∼; renameEnv∼-preserves)
+open import Coercion using (_⊢_⇝_; id; _♯_; renameᵐ⇝; replaceTy)
+open import CastTerms using (Term; _⟨_⟩; Value; Inert; `_; ƛ_;
   _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_; blame)
 import CastTerms as CT
-open import Reduction using (_—→_; id-reveal; id-conceal)
+open import Reduction using (_—→_; β-id)
 open import proof.LR.Steps using (more; embedᶜˢ)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
-open import proof.LR.Frame using (conceal; cast)
+open import proof.LR.Frame using (cast)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
   renameᵗ-injective)
-open import proof.LR.Precision hiding (back)
+open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
@@ -78,8 +78,8 @@ open import proof.LR.SubstLemma using (ℰᵍ-zero; _⇔_; iff; to; from; 𝒱-X
 open import proof.LR.ConvSyntax
 open import proof.LR.ConvBase
 open import proof.LR.ConvLemma
-open import proof.LR.ConvMain using (revC; conC; rev★; con★; rev★★;
-  con★★; rev★G; con★G; noRF; pre★; pre★⇒; allDeadStar-map; module DeadV)
+open import proof.LR.ConvMain using (revC; conC; rev★; con★; rev★G;
+  con★G; noRF; pre★; pre★⇒; allDeadStar-map; module DeadV)
 open import proof.LR.ConvRight
 
 private
@@ -170,25 +170,18 @@ rid★ (just c) = inj₁ refl
 
 module _ {d : Dir} {w : World} where
 
-  -- an entry's leaf, at the right store type ★
+  -- an entry's leaf, at the right store type ★ (where the right's
+  -- reveal and conceal are both the identity)
   private
     idR★ : ∀ k {w′ : World} {L : Leaf (ΔL w′) (ΔR w′)} → GoodLeaf L
-      → ∀ {Vl Vr} → Value Vl → Value Vr → leafRel d k w′ L Vl Vr
-      → ℰL d k w′ L Vl (Vr ↑ id↑ ★)
+      → ∀ {μ : Env∼ (storeR w′)} {Vl Vr} → Value Vl → Value Vr
+      → leafRel d k w′ L Vl Vr
+      → ℰL d k w′ L Vl (Vr ⟨ id {μ = μ} ★ ⟩)
     idR★ k {w′} {L} gl vl vr r =
       XY→ℰL d k (↔-here {Φ = []}) w′ {δ = extPairI ★ ★ L closedI}
         (ℰ-steps? d k (X⊑Y ↔-here) w′
           (GoodI-extPairI {T = ★} {T′ = ★} {δ = closedI} gl good-closedI)
-          stay (step (id-reveal vr)) vl vr (to (𝒱-XY d k ↔-here w′) r))
-
-    idC★ : ∀ k {w′ : World} {L : Leaf (ΔL w′) (ΔR w′)} → GoodLeaf L
-      → ∀ {Vl Wr} → Value Vl → Value Wr → leafRel d k w′ L Vl Wr
-      → ℰL d k w′ L Vl (Wr ↓ id↓ ★)
-    idC★ k {w′} {L} gl vl wr r =
-      XY→ℰL d k (↔-here {Φ = []}) w′ {δ = extPairI ★ ★ L closedI}
-        (ℰ-steps? d k (X⊑Y ↔-here) w′
-          (GoodI-extPairI {T = ★} {T′ = ★} {δ = closedI} gl good-closedI)
-          stay (step (id-conceal wr)) vl wr (to (𝒱-XY d k ↔-here w′) r))
+          stay (step (β-id vr)) vl vr (to (𝒱-XY d k ↔-here w′) r))
 
   entryConvPN : ∀ {N β} R (e : Entry (ΔL w) (ΔR w)) {T′} → SealNe β e
     → ConvLeafP d N w R nothing β (syn e) (syn e) (entryTy e) T′
@@ -201,16 +194,16 @@ module _ {d : Dir} {w : World} where
   entryConvPJ R (seals X Xs Ys c) ne (inj₂ (γ′ , refl , ne′)) e k≤N =
     storeConvP good-syn R (just _) ne ne′ e k≤N
   entryConvPJ R (seals X Xs Ys c) {β′ = β′} {R′} ne (inj₁ refl) {w′} e {k}
-      k≤N =
+      k≤N s s′ =
     (λ vl vr r →
       idRevP d k w′ (transportLeaf (ρL e) (ρR e) (syn (seals X Xs Ys c)))
-        good-syn (λ eq → ne (toRenameᵗ-injective (ρL e) eq))
-        (renRConv (ρS e) (just (β′ , R′)))
+        good-syn (λ eq → ne (toRenameᵗ-injective (ρL e) eq)) s
+        (renRConv (ρS e) (just (β′ , R′))) s′
         (rid★ (renRConv (ρS e) (just (β′ , R′)))) vl vr r) ,
     (λ wl wr r →
       idConP d k w′ (transportLeaf (ρL e) (ρR e) (syn (seals X Xs Ys c)))
-        good-syn (λ eq → ne (toRenameᵗ-injective (ρL e) eq))
-        (renRConv (ρS e) (just (β′ , R′)))
+        good-syn (λ eq → ne (toRenameᵗ-injective (ρL e) eq)) s
+        (renRConv (ρS e) (just (β′ , R′))) s′
         (rid★ (renRConv (ρS e) (just (β′ , R′)))) wl wr r)
 
   entryConvO : ∀ {N β} R (e : Entry (ΔL w) (ΔR w)) → SealNe β e
@@ -226,13 +219,13 @@ module _ {d : Dir} {w : World} where
   entryFreshPJ (seals X Xs Ys c) (inj₂ (γ′ , refl , ne)) e rc ok nb nrc rs =
     storeFreshP {N = zero} good-syn {rk = both} e rc ok nb nrc rs
   entryFreshPJ (seals X Xs Ys c) (inj₁ refl) {w′} e {β} {R} rc ok nb nrc
-      rs {k} =
+      rs {k} s s′ =
     (λ vl vr r →
       idRevP d k w′ (transportLeaf (ρL e) (ρR e) (syn (seals X Xs Ys c)))
-        good-syn (nb X) rc (rid★ rc) vl vr r) ,
+        good-syn (nb X) s rc s′ (rid★ rc) vl vr r) ,
     (λ wl wr r →
       idConP d k w′ (transportLeaf (ρL e) (ρR e) (syn (seals X Xs Ys c)))
-        good-syn (nb X) rc (rid★ rc) wl wr r)
+        good-syn (nb X) s rc s′ (rid★ rc) wl wr r)
 
   entryFreshO : ∀ (e : Entry (ΔL w) (ΔR w))
     → FreshO d w (syn e) (entryTy e)
@@ -242,23 +235,23 @@ module _ {d : Dir} {w : World} where
     → ConvLeafR d N w β′ R′ (syn e) (syn e) T′
   entryConvR R′ (inj₂ (γ′ , refl , ne)) e′ k≤N =
     storeConvR good-syn R′ ne e′ k≤N
-  entryConvR R′ (inj₁ refl) {w′} e′ {k} k≤N =
+  entryConvR R′ (inj₁ refl) {w′} e′ {k} k≤N s′ =
     (λ vl vr r → idR★ k good-syn vl vr r) ,
-    (λ vl wr r → idC★ k good-syn vl wr r)
+    (λ vl wr r → idR★ k good-syn vl wr r)
 
   entryFreshR : ∀ {e : Entry (ΔL w) (ΔR w)} {T′ β′} → RFresh★ β′ T′
     → FreshR d w (syn e) T′
   entryFreshR (inj₂ (γ′ , refl , ne)) e′ nb bs =
     storeFreshR {N = zero} good-syn e′ nb bs
-  entryFreshR (inj₁ refl) {w′} e′ nb bs {k} =
+  entryFreshR (inj₁ refl) {w′} e′ nb bs {k} s′ =
     (λ vl vr r → idR★ k good-syn vl vr r) ,
-    (λ vl wr r → idC★ k good-syn vl wr r)
+    (λ vl wr r → idR★ k good-syn vl wr r)
 
   -- any good leaf, at the right store type ★
   leafFreshR★ : ∀ {L : Leaf (ΔL w) (ΔR w)} → GoodLeaf L → FreshR d w L ★
-  leafFreshR★ gl e′ nb bs {k} =
+  leafFreshR★ gl e′ nb bs {k} s′ =
     (λ vl vr r → idR★ k (GoodLeaf-transport (ρL e′) (ρR e′) gl) vl vr r) ,
-    (λ vl wr r → idC★ k (GoodLeaf-transport (ρL e′) (ρR e′) gl) vl wr r)
+    (λ vl wr r → idR★ k (GoodLeaf-transport (ρL e′) (ρR e′) gl) vl wr r)
 
 ------------------------------------------------------------------------
 -- The lemmas at a descriptor's own interpretation
@@ -368,27 +361,29 @@ module Core (d : Dir) {w : World} {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     pNo (preM pre) eq = refl
     pJust (preM pre) eq = preW (pre eq) ,ᵖ preW (pre eq)
 
-    coreRev : (∀ {c} → rc ≡ just c → PreB w (lookup envR) σ B)
+    coreRev : (s : Spot β) (s′ : RSpot rc)
+      → (∀ {c} → rc ≡ just c → PreB w (lookup envR) σ B)
       → ∀ {k} → k ≤ N → ∀ {Vl Vr} → Value Vl → Value Vr
       → 𝒱 d k p w δ Vl Vr
-      → ℰ d k p w δ (Vl ↑ 〖 β , R ↑ substᵗ (δl δ) A 〗)
-          (revM rc (substᵗ σ B) Vr)
-    coreRev pre le {Vl} {Vr} vl vr r =
+      → ℰ d k p w δ (Vl ⟨ rev s R (substᵗ (δl δ) A) ⟩)
+          (revM rc s′ (substᵗ σ B) Vr)
+    coreRev s s′ pre le {Vl} {Vr} vl vr r =
       back
-        (ℰᵍ-≡ (cong (λ T → Vl ↑ 〖 β , R ↑ T 〗) tyA)
-          (cong (λ T → revM rc T Vr) (tyB σ))
-          (revC d p′ hyp (preM pre) le vl vr (inW r)))
+        (ℰᵍ-≡ (cong (λ T → Vl ⟨ rev s R T ⟩) tyA)
+          (cong (λ T → revM rc s′ T Vr) (tyB σ))
+          (revC d p′ hyp s s′ (preM pre) le vl vr (inW r)))
 
-    coreCon : (∀ {c} → rc ≡ just c → PreB w (lookup envR) σ B)
+    coreCon : (s : Spot β) (s′ : RSpot rc)
+      → (∀ {c} → rc ≡ just c → PreB w (lookup envR) σ B)
       → ∀ {k} → k ≤ N → ∀ {Wl Wr} → Value Wl → Value Wr
       → 𝒱 d k p w δ Wl Wr
-      → ℰ d k p w δ (Wl ↓ makeConceal β R (substᵗ (δl δ) A))
-          (conM rc (substᵗ σ B) Wr)
-    coreCon pre le {Wl} {Wr} wl wr r =
+      → ℰ d k p w δ (Wl ⟨ con s R (substᵗ (δl δ) A) ⟩)
+          (conM rc s′ (substᵗ σ B) Wr)
+    coreCon s s′ pre le {Wl} {Wr} wl wr r =
       back
-        (ℰᵍ-≡ (cong (λ T → Wl ↓ makeConceal β R T) tyA)
-          (cong (λ T → conM rc T Wr) (tyB σ))
-          (conC d p′ hyp (preM pre) le wl wr (inW r)))
+        (ℰᵍ-≡ (cong (λ T → Wl ⟨ con s R T ⟩) tyA)
+          (cong (λ T → conM rc s′ T Wr) (tyB σ))
+          (conC d p′ hyp s s′ (preM pre) le wl wr (inW r)))
 
   -- the right-only lemma, with no converted variable
   module _ {N} (orc : OracleR d N) {β′ : TyVar (storeR w)}
@@ -410,21 +405,21 @@ module Core (d : Dir) {w : World} {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     sealR hypR = tt
     oracleR hypR = orc
 
-    coreRevR : ∀ {k} → k ≤ N → ∀ {Vl Vr} → Value Vl → Value Vr
-      → 𝒱 d k p w δ Vl Vr
-      → ℰ d k p w δ Vl (Vr ↑ 〖 β′ , R′ ↑ substᵗ σ B 〗)
-    coreRevR le {Vl} {Vr} vl vr r =
+    coreRevR : (s′ : Spot β′) → ∀ {k} → k ≤ N → ∀ {Vl Vr}
+      → Value Vl → Value Vr → 𝒱 d k p w δ Vl Vr
+      → ℰ d k p w δ Vl (Vr ⟨ rev s′ R′ (substᵗ σ B) ⟩)
+    coreRevR s′ le {Vl} {Vr} vl vr r =
       back
-        (ℰᵍ-≡ refl (cong (λ T → Vr ↑ 〖 β′ , R′ ↑ T 〗) (tyB σ))
-          (revR d p′ hypR (preW pre ,ᵖ preW pre) le vl vr (inW r)))
+        (ℰᵍ-≡ refl (cong (λ T → Vr ⟨ rev s′ R′ T ⟩) (tyB σ))
+          (revR d p′ hypR s′ (preW pre ,ᵖ preW pre) le vl vr (inW r)))
 
-    coreConR : ∀ {k} → k ≤ N → ∀ {Vl Wr} → Value Vl → Value Wr
-      → 𝒱 d k p w δ Vl Wr
-      → ℰ d k p w δ Vl (Wr ↓ makeConceal β′ R′ (substᵗ σ B))
-    coreConR le {Vl} {Wr} vl wr r =
+    coreConR : (s′ : Spot β′) → ∀ {k} → k ≤ N → ∀ {Vl Wr}
+      → Value Vl → Value Wr → 𝒱 d k p w δ Vl Wr
+      → ℰ d k p w δ Vl (Wr ⟨ con s′ R′ (substᵗ σ B) ⟩)
+    coreConR s′ le {Vl} {Wr} vl wr r =
       back
-        (ℰᵍ-≡ refl (cong (λ T → Wr ↓ makeConceal β′ R′ T) (tyB σ))
-          (conR-none d p′ hypR (preW pre ,ᵖ preW pre) le vl wr (inW r)))
+        (ℰᵍ-≡ refl (cong (λ T → Wr ⟨ con s′ R′ T ⟩) (tyB σ))
+          (conR-none d p′ hypR s′ (preW pre ,ᵖ preW pre) le vl wr (inW r)))
 
 ------------------------------------------------------------------------
 -- Closure of a leaf, at the current world
@@ -484,51 +479,45 @@ stepR-ℰL ≻ L {suc k} s f =
 module _ (d : Dir) {w : World} {L : Leaf (ΔL w) (ΔR w)} (gl : GoodLeaf L)
     where
 
-  idL-rev : ∀ {β γ : TyVar (ΔL w)} R → γ ≢ β → ∀ {fr}
+  idL-rev : ∀ {β γ : TyVar (ΔL w)} (s : Spot β) R → γ ≢ β → ∀ {fr}
     → Close d w L (λ V → V) fr
-    → Close d w L (λ V → V ↑ 〖 β , R ↑ ＇ γ 〗) fr
-  idL-rev R ne cl {k} vl vr r =
-    ℰL-≡ d k w L (sym (↑-pk (〖〗-other R refl ne))) refl
-      (stepL-ℰL d L (id-reveal vl)
+    → Close d w L (λ V → V ⟨ rev s R (＇ γ) ⟩) fr
+  idL-rev s R ne cl {k} vl vr r =
+    ℰL-≡ d k w L (sym (⟨⟩-pk (rev-other s R refl ne))) refl
+      (stepL-ℰL d L (β-id vl)
         (λ le → cl vl vr (leafRel-down d le w gl r)))
 
-  idL-con : ∀ {β γ : TyVar (ΔL w)} R → γ ≢ β → ∀ {fr}
+  idL-con : ∀ {β γ : TyVar (ΔL w)} (s : Spot β) R → γ ≢ β → ∀ {fr}
     → Close d w L (λ V → V) fr
-    → Close d w L (λ V → V ↓ makeConceal β R (＇ γ)) fr
-  idL-con R ne cl {k} vl vr r =
-    ℰL-≡ d k w L (sym (↓-pk (makeConceal-other R refl ne))) refl
-      (stepL-ℰL d L (id-conceal vl)
+    → Close d w L (λ V → V ⟨ con s R (＇ γ) ⟩) fr
+  idL-con s R ne cl {k} vl vr r =
+    ℰL-≡ d k w L (sym (⟨⟩-pk (con-other s R refl ne))) refl
+      (stepL-ℰL d L (β-id vl)
         (λ le → cl vl vr (leafRel-down d le w gl r)))
 
-  idR-rev : ∀ {β′ γ′ : TyVar (storeR w)} R′ → γ′ ≢ β′ → ∀ {fl}
-    → Close d w L fl (λ V → V)
-    → Close d w L fl (λ V → V ↑ 〖 β′ , R′ ↑ ＇ γ′ 〗)
-  idR-rev R′ ne cl {k} vl vr r =
-    ℰL-≡ d k w L refl (sym (↑-pk (〖〗-other R′ refl ne)))
-      (stepR-ℰL d L (id-reveal vr)
+  idR-rev : ∀ {β′ γ′ : TyVar (storeR w)} (s′ : Spot β′) R′ → γ′ ≢ β′
+    → ∀ {fl} → Close d w L fl (λ V → V)
+    → Close d w L fl (λ V → V ⟨ rev s′ R′ (＇ γ′) ⟩)
+  idR-rev s′ R′ ne cl {k} vl vr r =
+    ℰL-≡ d k w L refl (sym (⟨⟩-pk (rev-other s′ R′ refl ne)))
+      (stepR-ℰL d L (β-id vr)
         (λ le → cl vl vr (leafRel-down d le w gl r)))
 
-  idR-con : ∀ {β′ γ′ : TyVar (storeR w)} R′ → γ′ ≢ β′ → ∀ {fl}
-    → Close d w L fl (λ V → V)
-    → Close d w L fl (λ V → V ↓ makeConceal β′ R′ (＇ γ′))
-  idR-con R′ ne cl {k} vl vr r =
-    ℰL-≡ d k w L refl (sym (↓-pk (makeConceal-other R′ refl ne)))
-      (stepR-ℰL d L (id-conceal vr)
+  idR-con : ∀ {β′ γ′ : TyVar (storeR w)} (s′ : Spot β′) R′ → γ′ ≢ β′
+    → ∀ {fl} → Close d w L fl (λ V → V)
+    → Close d w L fl (λ V → V ⟨ con s′ R′ (＇ γ′) ⟩)
+  idR-con s′ R′ ne cl {k} vl vr r =
+    ℰL-≡ d k w L refl (sym (⟨⟩-pk (con-other s′ R′ refl ne)))
+      (stepR-ℰL d L (β-id vr)
         (λ le → cl vl vr (leafRel-down d le w gl r)))
 
-  -- at the right store type ★ the right's conversion is an identity step
-  idR★-rev : ∀ {β′ : TyVar (storeR w)} R′ → ∀ {fl}
+  -- at the right store type ★ the right's reveal and conceal are the
+  -- identity, an identity step
+  closeR★ : ∀ {μ : Env∼ (storeR w)} {fl}
     → Close d w L fl (λ V → V)
-    → Close d w L fl (λ V → V ↑ 〖 β′ , R′ ↑ ★ 〗)
-  idR★-rev R′ cl {k} vl vr r =
-    stepR-ℰL d L (id-reveal vr)
-      (λ le → cl vl vr (leafRel-down d le w gl r))
-
-  idR★-con : ∀ {β′ : TyVar (storeR w)} R′ → ∀ {fl}
-    → Close d w L fl (λ V → V)
-    → Close d w L fl (λ V → V ↓ makeConceal β′ R′ ★)
-  idR★-con R′ cl {k} vl vr r =
-    stepR-ℰL d L (id-conceal vr)
+    → Close d w L fl (λ V → V ⟨ id {μ = μ} ★ ⟩)
+  closeR★ cl {k} vl vr r =
+    stepR-ℰL d L (β-id vr)
       (λ le → cl vl vr (leafRel-down d le w gl r))
 
   -- the trivial closure
@@ -555,11 +544,12 @@ tagRΩ Y R P k w τL τR Vl =
   peelW (ιʷ w) (rtag (toRenameᵗ τR Y)) (renameᵗ (toRenameᵗ τR) R)
     (P k w τL τR Vl)
 
--- a seal at the identity, renamed into a future, is the seal there
+-- a seal at the identity, renamed into a future, is the seal there (the
+-- shape of `IsSeal` at a renamed seal)
 seal-coh : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) (X : TyVar Θ) (R : Ty Θ)
-  → IsSeal (toRenameᵗ (id↪ᵗ ∘↪ ρ) X) (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρ)) R)
-      (seal (toRenameᵗ ρ (toRenameᵗ id↪ᵗ X))
-        (renameᵗ (toRenameᵗ ρ) (renameᵗ (toRenameᵗ id↪ᵗ) R)))
+  → toRenameᵗ ρ (toRenameᵗ id↪ᵗ X) ≡ toRenameᵗ (id↪ᵗ ∘↪ ρ) X
+    × renameᵗ (toRenameᵗ ρ) (renameᵗ (toRenameᵗ id↪ᵗ) R)
+      ≡ renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρ)) R
 seal-coh ρ X R =
   trans (cong (toRenameᵗ ρ) (toRename-id-eq X))
     (sym (trans (toRenameᵗ-∘ id↪ᵗ ρ X) (toRename-id-eq (toRenameᵗ ρ X)))) ,
@@ -568,40 +558,31 @@ seal-coh ρ X R =
 
 -- a right store seal read through the identity, renamed into a future
 sealᴿ-coh : ∀ {w w′ : World} (e : w′ ⊒ w) (Y : TyVar (ΔR w)) (R : Ty (ΔR w))
-    {Y₀ R₀}
-  → IsSealᴿ (ιʷ w) (toRenameᵗ id↪ᵗ Y) (renameᵗ (toRenameᵗ id↪ᵗ) R)
-      (seal Y₀ R₀)
+    {μ : Env∼ (storeR w)} {A B} (s : μ ⊢ A ⇝ B)
+  → IsSealᴿ (ιʷ w) (toRenameᵗ id↪ᵗ Y) (renameᵗ (toRenameᵗ id↪ᵗ) R) s
   → IsSealᴿ (ιʷ w′) (toRenameᵗ (id↪ᵗ ∘↪ ρR e) Y)
-      (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρR e)) R)
-      (seal (toRenameᵗ (ρS e) Y₀) (renameᵗ (toRenameᵗ (ρS e)) R₀))
-sealᴿ-coh e Y R {Y₀} {R₀} is =
-  subst (λ Z → IsSealᴿ _ Z _ (seal (toRenameᵗ (ρS e) Y₀) _)) (proj₁ sc)
-    (IsSealᴿ-rename (coh e) (seal Y₀ R₀) (sym (proj₂ sc)) is)
+      (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρR e)) R) (renameᵐ⇝ (ρS e) s)
+sealᴿ-coh e Y R {μ} s is =
+  subst (λ Z → IsSealᴿ _ Z _ (renameᵐ⇝ (ρS e) s)) (proj₁ sc)
+    (IsSealᴿ-rename (coh e) (renameEnv∼-preserves (ρS e) μ) s
+      (sym (proj₂ sc)) is)
   where
   sc = seal-coh (ρR e) Y R
 
-value-↓ : ∀ {Θ} {W : Term Θ} {A B} {s : Conv↓ Θ A B}
-  → Value (W ↓ s) → Value W
-value-↓ (v CT.↓ cv) = v
-
-value-⟨⟩ : ∀ {Θ} {W : Term Θ} {μ} {A B} {c : μ ⊢ A ∼ B}
-  → Value (W ⟨ c ⟩) → Value W
-value-⟨⟩ (v CT.《 i 》) = v
-
 -- an injection value's cast, renamed, is still inert
-inert-ren : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {W : Term Θ} {μ} {A B} {c : μ ⊢ A ∼ B}
-  → Value (W ⟨ c ⟩) → Inert (renameᵐᶜ ρ c)
+inert-ren : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {W : Term Θ} {μ} {A B} {c : μ ⊢ A ⇝ B}
+  → Value (W ⟨ c ⟩) → Inert (renameᵐ⇝ ρ c)
 inert-ren ρ v with renameᵗᵐ-preserves-Value ρ v
 inert-ren ρ v | v′ CT.《 i 》 = i
 
 -- a right tag at the identity, renamed into a future, is the tag there
-tagᴿ-coh : ∀ {w w′ : World} (e : w′ ⊒ w) (Y : TyVar (ΔR w)) {μ} {A B}
-    {c : μ ⊢ A ∼ B}
+tagᴿ-coh : ∀ {w w′ : World} (e : w′ ⊒ w) (Y : TyVar (ΔR w))
+    {μ : Env∼ (storeR w)} {A B} {c : μ ⊢ A ⇝ B}
   → IsInjVarᴿ (ιʷ w) (toRenameᵗ id↪ᵗ Y) c
-  → IsInjVarᴿ (ιʷ w′) (toRenameᵗ (id↪ᵗ ∘↪ ρR e) Y) (renameᵐᶜ (ρS e) c)
-tagᴿ-coh e Y {c = c} is =
-  subst (λ Z → IsInjVarᴿ _ Z (renameᵐᶜ (ρS e) c)) (proj₁ sc)
-    (IsInjVarᴿ-rename (coh e) _ c is)
+  → IsInjVarᴿ (ιʷ w′) (toRenameᵗ (id↪ᵗ ∘↪ ρR e) Y) (renameᵐ⇝ (ρS e) c)
+tagᴿ-coh e Y {μ} {c = c} is =
+  subst (λ Z → IsInjVarᴿ _ Z (renameᵐ⇝ (ρS e) c)) (proj₁ sc)
+    (IsInjVarᴿ-rename (coh e) (renameEnv∼-preserves (ρS e) μ) c is)
   where
   sc = seal-coh (ρR e) Y ★
 
@@ -611,13 +592,15 @@ module _ (d : Dir) {w : World} (P : RelΩ (ΔL w) (ΔR w)) where
   wrapL : ∀ X R {fr} → Close d w (sem P) (λ V → V) fr
     → Close d w (sem (sealLΩ X R P)) (λ V → V) fr
   wrapL X R {fr} cl {k} {Vl} {Vr} vl vr r with sealedL-inv r
-  wrapL X R {fr} cl {k} {_} {Vr} vl vr r | W , refl , q =
+  wrapL X R {fr} cl {k} {_} {Vr} vl vr r | W , (μ , m , refl) , q =
     I.toL d k
       (ℰ-bind₂ d k O.x₁ I.x₁ w {δ₁ = O.δ₁} {δ₂ = I.δ₁}
-        (just (conceal (seal X₀ R₀))) nothing
-        (O.fromL d k (cl (value-↓ vl) vr q))
+        (just (cast (_♯_ {μ = μ} X₀ R₀ ⦃ m ⦄))) nothing
+        (O.fromL d k (cl (value-sealed vl) vr q))
         (λ e₂ {n₂} le₂ {P₁} {P₂} p₁ p₂ q₂ →
-          ℰ-value d n₂ I.x₁ _ (p₁ CT.↓ CT.seal) p₂
+          ℰ-value d n₂ I.x₁ _
+            (p₁ CT.《 CT.seal ⦃ trans (renameEnv∼-preserves (ρL e₂) μ X₀) m ⦄ 》)
+            p₂
             (to (𝒱-XY d n₂ ↔-here _ {δ = I.δ₁ ↑ᴵ e₂})
               (seal-coh (ρL e₂) X R ,
                from (𝒱-XY d n₂ ↔-here _ {δ = O.δ₁ ↑ᴵ e₂}) q₂))))
@@ -631,17 +614,20 @@ module _ (d : Dir) {w : World} (P : RelΩ (ΔL w) (ΔR w)) where
   wrapR : ∀ Y R {fl} → Close d w (sem P) fl (λ V → V)
     → Close d w (sem (sealRΩ Y R P)) fl (λ V → V)
   wrapR Y R {fl} cl {k} {Vl} {Vr} vl vr r with sealedRᴿ-inv r
-  wrapR Y R {fl} cl {k} {Vl} {_} vl vr r | W , Y₀ , R₀ , refl , is , q =
+  wrapR Y R {fl} cl {k} {Vl} {_} vl vr r
+      | W , Y₀ , R₀ , (μ , m , refl) , is , q =
     I.toL d k
       (ℰ-bind₂ d k O.x₁ I.x₁ w {δ₁ = O.δ₁} {δ₂ = I.δ₁}
-        nothing (just (conceal (seal Y₀ R₀)))
-        (O.fromL d k (cl vl (value-↓ vr) q))
+        nothing (just (cast s₀))
+        (O.fromL d k (cl vl (value-sealed vr) q))
         (λ e₂ {n₂} le₂ {P₁} {P₂} p₁ p₂ q₂ →
-          ℰ-value d n₂ I.x₁ _ p₁ (p₂ CT.↓ CT.seal)
+          ℰ-value d n₂ I.x₁ _ p₁
+            (p₂ CT.《 CT.seal ⦃ trans (renameEnv∼-preserves (ρS e₂) μ Y₀) m ⦄ 》)
             (to (𝒱-XY d n₂ ↔-here _ {δ = I.δ₁ ↑ᴵ e₂})
-              (sealᴿ-coh e₂ Y R is ,
+              (sealᴿ-coh e₂ Y R s₀ is ,
                from (𝒱-XY d n₂ ↔-here _ {δ = O.δ₁ ↑ᴵ e₂}) q₂))))
     where
+    s₀ = _♯_ {μ = μ} Y₀ R₀ ⦃ m ⦄
     module O = One (sem P)
     module I = One (sem (sealRΩ Y R P))
 
@@ -652,7 +638,7 @@ module _ (d : Dir) {w : World} (P : RelΩ (ΔL w) (ΔR w)) where
     I.toL d k
       (ℰ-bind₂ d k O.x₁ I.x₁ w {δ₁ = O.δ₁} {δ₂ = I.δ₁}
         nothing (just (cast c))
-        (O.fromL d k (cl vl (value-⟨⟩ vr) q))
+        (O.fromL d k (cl vl (value-sealed vr) q))
         (λ e₂ {n₂} le₂ {P₁} {P₂} p₁ p₂ q₂ →
           ℰ-value d n₂ I.x₁ _ p₁ (p₂ CT.《 inert-ren (ρS e₂) vr 》)
             (to (𝒱-XY d n₂ ↔-here _ {δ = I.δ₁ ↑ᴵ e₂})
@@ -668,8 +654,6 @@ module _ (d : Dir) {w : World} (P : RelΩ (ΔL w) (ΔR w)) where
   wrapTR Y R cl {Vr = L₀ ⦂∀ C₀ [ T₀ ]} vl vr ()
   wrapTR Y R cl {Vr = $ κ₀} vl vr ()
   wrapTR Y R cl {Vr = L₀ ⊕[ op₀ ] M₀} vl vr ()
-  wrapTR Y R cl {Vr = M₀ ↑ c₀} vl vr ()
-  wrapTR Y R cl {Vr = M₀ ↓ c₀} vl vr ()
   wrapTR Y R cl {Vr = blame} vl vr ()
 
 -- a sealed descriptor's leaf, one seal at a time
@@ -847,18 +831,21 @@ module LeafCore (d : Dir) {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
 
       open Core d {w = w} p env envR using (coreRev; coreCon)
 
-      closeRev : Close d w L (λ V → V ↑ 〖 β , R ↑ leftTy c₀ 〗) (revM rc T′)
-      closeRev {Vr = Vr} vl vr r =
-        ℰL-≡ d _ w L refl (cong (λ T → revM rc T Vr) eq)
+      closeRev : (s : Spot β) (s′ : RSpot rc)
+        → Close d w L (λ V → V ⟨ rev s R (leftTy c₀) ⟩) (revM rc s′ T′)
+      closeRev s s′ {Vr = Vr} vl vr r =
+        ℰL-≡ d _ w L refl (cong (λ T → revM rc s′ T Vr) eq)
           (toLeaf (below r)
-            (coreRev (orc (below r)) nβ R ok rs pre ≤-refl vl vr (leafIn r)))
+            (coreRev (orc (below r)) nβ R ok rs s s′ pre ≤-refl vl vr
+              (leafIn r)))
 
-      closeCon : Close d w L (λ V → V ↓ makeConceal β R (leftTy c₀))
-        (conM rc T′)
-      closeCon {Vr = Wr} wl wr r =
-        ℰL-≡ d _ w L refl (cong (λ T → conM rc T Wr) eq)
+      closeCon : (s : Spot β) (s′ : RSpot rc)
+        → Close d w L (λ V → V ⟨ con s R (leftTy c₀) ⟩) (conM rc s′ T′)
+      closeCon s s′ {Vr = Wr} wl wr r =
+        ℰL-≡ d _ w L refl (cong (λ T → conM rc s′ T Wr) eq)
           (toLeaf (below r)
-            (coreCon (orc (below r)) nβ R ok rs pre ≤-refl wl wr (leafIn r)))
+            (coreCon (orc (below r)) nβ R ok rs s s′ pre ≤-refl wl wr
+              (leafIn r)))
 
     -- the right-only lemma, at the leaf
     module _ (orc : ∀ {k} → suc k ≤ n′ → OracleR d k)
@@ -869,20 +856,23 @@ module LeafCore (d : Dir) {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
 
       open Core d {w = w} p env envR using (coreRevR; coreConR)
 
-      closeRevR : Close d w L (λ V → V) (λ V → V ↑ 〖 β′ , R′ ↑ T′ 〗)
-      closeRevR {Vr = Vr} vl vr r =
+      closeRevR : (s′ : Spot β′)
+        → Close d w L (λ V → V) (λ V → V ⟨ rev s′ R′ T′ ⟩)
+      closeRevR s′ {Vr = Vr} vl vr r =
         ℰL-≡ d _ w L refl
-          (cong (λ T → Vr ↑ 〖 β′ , R′ ↑ T 〗) (rpre≡ pre eq))
+          (cong (λ T → Vr ⟨ rev s′ R′ T ⟩) (rpre≡ pre eq))
           (toLeaf (below r)
-            (coreRevR (orc (below r)) R′ pre f bs ≤-refl vl vr (leafIn r)))
+            (coreRevR (orc (below r)) R′ pre f bs s′ ≤-refl vl vr
+              (leafIn r)))
 
-      closeConR : Close d w L (λ V → V)
-        (λ V → V ↓ makeConceal β′ R′ T′)
-      closeConR {Vr = Wr} vl wr r =
+      closeConR : (s′ : Spot β′)
+        → Close d w L (λ V → V) (λ V → V ⟨ con s′ R′ T′ ⟩)
+      closeConR s′ {Vr = Wr} vl wr r =
         ℰL-≡ d _ w L refl
-          (cong (λ T → Wr ↓ makeConceal β′ R′ T) (rpre≡ pre eq))
+          (cong (λ T → Wr ⟨ con s′ R′ T ⟩) (rpre≡ pre eq))
           (toLeaf (below r)
-            (coreConR (orc (below r)) R′ pre f bs ≤-refl vl wr (leafIn r)))
+            (coreConR (orc (below r)) R′ pre f bs s′ ≤-refl vl wr
+              (leafIn r)))
 
 ------------------------------------------------------------------------
 -- A sealed descriptor's leaf, at the current world
@@ -931,51 +921,49 @@ module SealedNow (d : Dir) {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
       (f : ∀ Y′ → RFresh★ β′ (σ Y′)) (bs : RCΣ w (just (β′ , R′)))
       {T′ : Ty (storeR w)} (eq : rightTy c₀ ≡ ιT w T′) where
 
-    revRS : ∀ Xs
-      → Close d w (LS Xs []) (λ V → V) (λ V → V ↑ 〖 β′ , R′ ↑ T′ 〗)
-    revRS [] = closeRevR orc R′ pre f bs eq
-    revRS (X ∷ Xs) =
+    revRS : (s′ : Spot β′) → ∀ Xs
+      → Close d w (LS Xs []) (λ V → V) (λ V → V ⟨ rev s′ R′ T′ ⟩)
+    revRS s′ [] = closeRevR orc R′ pre f bs eq s′
+    revRS s′ (X ∷ Xs) =
       Close-resp d (≈ˡ-sym (leafSL≈ d le Xs [] c₀ X))
         (wrapL d {w = w} (leafBelowS d le (sdesc Xs [] c₀)) X (repL Xs c₀)
-          (revRS Xs))
+          (revRS s′ Xs))
 
-    conRS : ∀ Xs
-      → Close d w (LS Xs []) (λ V → V)
-          (λ V → V ↓ makeConceal β′ R′ T′)
-    conRS [] = closeConR orc R′ pre f bs eq
-    conRS (X ∷ Xs) =
+    conRS : (s′ : Spot β′) → ∀ Xs
+      → Close d w (LS Xs []) (λ V → V) (λ V → V ⟨ con s′ R′ T′ ⟩)
+    conRS s′ [] = closeConR orc R′ pre f bs eq s′
+    conRS s′ (X ∷ Xs) =
       Close-resp d (≈ˡ-sym (leafSL≈ d le Xs [] c₀ X))
         (wrapL d {w = w} (leafBelowS d le (sdesc Xs [] c₀)) X (repL Xs c₀)
-          (conRS Xs))
+          (conRS s′ Xs))
 
   -- the left side alone converts, past the right seals
   module _ (orc : ∀ {k} → suc k ≤ n′ → Oracle d k) {β : TyVar (ΔL w)}
       (nβ : ∀ Z → SealNe β (lookup env Z)) (R : Ty (ΔL w)) where
 
-    revLS : ∀ Ys
-      → Close d w (LS [] Ys) (λ V → V ↑ 〖 β , R ↑ leftTy c₀ 〗) (λ V → V)
-    revLS [] = closeRev {σ = σ} orc nβ R (λ ()) rc-none tt refl
-    revLS (rseal Y ∷ Ys) =
+    revLS : (s : Spot β) → ∀ Ys
+      → Close d w (LS [] Ys) (λ V → V ⟨ rev s R (leftTy c₀) ⟩) (λ V → V)
+    revLS s [] = closeRev {σ = σ} orc nβ R (λ ()) rc-none tt refl s tt
+    revLS s (rseal Y ∷ Ys) =
       Close-resp d (≈ˡ-sym (leafSR≈ d le [] Ys c₀ Y))
         (wrapR d {w = w} (leafBelowS d le (sdesc [] Ys c₀)) Y (repR Ys c₀)
-          (revLS Ys))
-    revLS (rtag Y ∷ Ys) =
+          (revLS s Ys))
+    revLS s (rtag Y ∷ Ys) =
       Close-resp d (≈ˡ-sym (leafTR≈ d le [] Ys c₀ Y))
         (wrapTR d {w = w} (leafBelowS d le (sdesc [] Ys c₀)) Y (repR Ys c₀)
-          (revLS Ys))
+          (revLS s Ys))
 
-    conLS : ∀ Ys
-      → Close d w (LS [] Ys) (λ V → V ↓ makeConceal β R (leftTy c₀))
-          (λ V → V)
-    conLS [] = closeCon {σ = σ} orc nβ R (λ ()) rc-none tt refl
-    conLS (rseal Y ∷ Ys) =
+    conLS : (s : Spot β) → ∀ Ys
+      → Close d w (LS [] Ys) (λ V → V ⟨ con s R (leftTy c₀) ⟩) (λ V → V)
+    conLS s [] = closeCon {σ = σ} orc nβ R (λ ()) rc-none tt refl s tt
+    conLS s (rseal Y ∷ Ys) =
       Close-resp d (≈ˡ-sym (leafSR≈ d le [] Ys c₀ Y))
         (wrapR d {w = w} (leafBelowS d le (sdesc [] Ys c₀)) Y (repR Ys c₀)
-          (conLS Ys))
-    conLS (rtag Y ∷ Ys) =
+          (conLS s Ys))
+    conLS s (rtag Y ∷ Ys) =
       Close-resp d (≈ˡ-sym (leafTR≈ d le [] Ys c₀ Y))
         (wrapTR d {w = w} (leafBelowS d le (sdesc [] Ys c₀)) Y (repR Ys c₀)
-          (conLS Ys))
+          (conLS s Ys))
 
   -- at a descriptor without right seals, its right type's store
   -- preimage
@@ -1002,107 +990,112 @@ module SealedNow (d : Dir) {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
       (R : Ty (ΔL w)) where
 
     -- both sides convert; T′ is a store preimage of the right type
-    revPS : ∀ {rc} Xs Ys {T′} → repR Ys c₀ ≡ ιT w T′
-      → FreshFor β rc Xs Ys T′
+    revPS : ∀ {rc} (s : Spot β) (s′ : RSpot rc) Xs Ys {T′}
+      → repR Ys c₀ ≡ ιT w T′ → FreshFor β rc Xs Ys T′
       → Close d w (LS Xs Ys)
-          (λ V → V ↑ 〖 β , R ↑ repL Xs c₀ 〗) (revM rc T′)
-    revPS {nothing} (X ∷ Xs) Ys eq fr =
-      idL-rev d (gLS (X ∷ Xs) Ys) R (headL fr) (close-id d (gLS (X ∷ Xs) Ys))
-    revPS {just (β′ , R′)} (X ∷ Xs) (rseal Y ∷ Ys) eq fr with headR fr
-    revPS {just (β′ , R′)} (X ∷ Xs) (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
-      idL-rev d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) R (headL fr)
-        (idR-rev d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) R′ ne
+          (λ V → V ⟨ rev s R (repL Xs c₀) ⟩) (revM rc s′ T′)
+    revPS {nothing} s s′ (X ∷ Xs) Ys eq fr =
+      idL-rev d (gLS (X ∷ Xs) Ys) s R (headL fr)
+        (close-id d (gLS (X ∷ Xs) Ys))
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) (rseal Y ∷ Ys) eq fr
+        with headR fr
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) (rseal Y ∷ Ys) eq fr
+        | γ′ , refl , ne =
+      idL-rev d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) s R (headL fr)
+        (idR-rev d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) s′ R′ ne
           (close-id d (gLS (X ∷ Xs) (rseal Y ∷ Ys))))
-    revPS {just (β′ , R′)} (X ∷ Xs) (rtag Y ∷ Ys) {T′} eq fr
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) (rtag Y ∷ Ys) {T′} eq fr
         with star-pre (ιʷ w) T′ eq
-    revPS {just (β′ , R′)} (X ∷ Xs) (rtag Y ∷ Ys) eq fr | refl =
-      idL-rev d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) R (headL fr)
-        (idR★-rev d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) {β′ = β′} R′
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) (rtag Y ∷ Ys) eq fr | refl =
+      idL-rev d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) s R (headL fr)
+        (closeR★ d (gLS (X ∷ Xs) (rtag Y ∷ Ys))
           (close-id d (gLS (X ∷ Xs) (rtag Y ∷ Ys))))
-    revPS {just (β′ , R′)} (X ∷ Xs) [] eq fr with entR fr
-    revPS {just (β′ , R′)} (X ∷ Xs) [] eq fr | rc-just f =
-      idL-rev d (gLS (X ∷ Xs) []) R (headL fr)
-        (revRS orcR R′ (preF fr) f (entΣ fr) eq (X ∷ Xs))
-    revPS {nothing} [] Ys eq fr = revLS orc (entL fr) R Ys
-    revPS {just (β′ , R′)} [] (rseal Y ∷ Ys) eq fr with headR fr
-    revPS {just (β′ , R′)} [] (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
-      idR-rev d (gLS [] (rseal Y ∷ Ys)) R′ ne
-        (revLS orc (entL fr) R (rseal Y ∷ Ys))
-    revPS {just (β′ , R′)} [] (rtag Y ∷ Ys) {T′} eq fr
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) [] eq fr with entR fr
+    revPS {just (β′ , R′)} s s′ (X ∷ Xs) [] eq fr | rc-just f =
+      idL-rev d (gLS (X ∷ Xs) []) s R (headL fr)
+        (revRS orcR R′ (preF fr) f (entΣ fr) eq s′ (X ∷ Xs))
+    revPS {nothing} s s′ [] Ys eq fr = revLS orc (entL fr) R s Ys
+    revPS {just (β′ , R′)} s s′ [] (rseal Y ∷ Ys) eq fr with headR fr
+    revPS {just (β′ , R′)} s s′ [] (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
+      idR-rev d (gLS [] (rseal Y ∷ Ys)) s′ R′ ne
+        (revLS orc (entL fr) R s (rseal Y ∷ Ys))
+    revPS {just (β′ , R′)} s s′ [] (rtag Y ∷ Ys) {T′} eq fr
         with star-pre (ιʷ w) T′ eq
-    revPS {just (β′ , R′)} [] (rtag Y ∷ Ys) eq fr | refl =
-      idR★-rev d (gLS [] (rtag Y ∷ Ys)) {β′ = β′} R′
-        (revLS orc (entL fr) R (rtag Y ∷ Ys))
-    revPS {just (β′ , R′)} [] [] eq fr =
+    revPS {just (β′ , R′)} s s′ [] (rtag Y ∷ Ys) eq fr | refl =
+      closeR★ d (gLS [] (rtag Y ∷ Ys))
+        (revLS orc (entL fr) R s (rtag Y ∷ Ys))
+    revPS {just (β′ , R′)} s s′ [] [] eq fr =
       closeRev orc (entL fr) R (λ _ → preF fr) (entR fr)
         (entΣ fr)
-        (rpre≡ (preF fr) eq)
+        (rpre≡ (preF fr) eq) s s′
 
-    conPS : ∀ {rc} Xs Ys {T′} → repR Ys c₀ ≡ ιT w T′
-      → FreshFor β rc Xs Ys T′
+    conPS : ∀ {rc} (s : Spot β) (s′ : RSpot rc) Xs Ys {T′}
+      → repR Ys c₀ ≡ ιT w T′ → FreshFor β rc Xs Ys T′
       → Close d w (LS Xs Ys)
-          (λ V → V ↓ makeConceal β R (repL Xs c₀)) (conM rc T′)
-    conPS {nothing} (X ∷ Xs) Ys eq fr =
-      idL-con d (gLS (X ∷ Xs) Ys) R (headL fr) (close-id d (gLS (X ∷ Xs) Ys))
-    conPS {just (β′ , R′)} (X ∷ Xs) (rseal Y ∷ Ys) eq fr with headR fr
-    conPS {just (β′ , R′)} (X ∷ Xs) (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
-      idL-con d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) R (headL fr)
-        (idR-con d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) R′ ne
+          (λ V → V ⟨ con s R (repL Xs c₀) ⟩) (conM rc s′ T′)
+    conPS {nothing} s s′ (X ∷ Xs) Ys eq fr =
+      idL-con d (gLS (X ∷ Xs) Ys) s R (headL fr)
+        (close-id d (gLS (X ∷ Xs) Ys))
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) (rseal Y ∷ Ys) eq fr
+        with headR fr
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) (rseal Y ∷ Ys) eq fr
+        | γ′ , refl , ne =
+      idL-con d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) s R (headL fr)
+        (idR-con d (gLS (X ∷ Xs) (rseal Y ∷ Ys)) s′ R′ ne
           (close-id d (gLS (X ∷ Xs) (rseal Y ∷ Ys))))
-    conPS {just (β′ , R′)} (X ∷ Xs) (rtag Y ∷ Ys) {T′} eq fr
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) (rtag Y ∷ Ys) {T′} eq fr
         with star-pre (ιʷ w) T′ eq
-    conPS {just (β′ , R′)} (X ∷ Xs) (rtag Y ∷ Ys) eq fr | refl =
-      idL-con d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) R (headL fr)
-        (idR★-con d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) {β′ = β′} R′
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) (rtag Y ∷ Ys) eq fr | refl =
+      idL-con d (gLS (X ∷ Xs) (rtag Y ∷ Ys)) s R (headL fr)
+        (closeR★ d (gLS (X ∷ Xs) (rtag Y ∷ Ys))
           (close-id d (gLS (X ∷ Xs) (rtag Y ∷ Ys))))
-    conPS {just (β′ , R′)} (X ∷ Xs) [] eq fr with entR fr
-    conPS {just (β′ , R′)} (X ∷ Xs) [] eq fr | rc-just f =
-      idL-con d (gLS (X ∷ Xs) []) R (headL fr)
-        (conRS orcR R′ (preF fr) f (entΣ fr) eq (X ∷ Xs))
-    conPS {nothing} [] Ys eq fr = conLS orc (entL fr) R Ys
-    conPS {just (β′ , R′)} [] (rseal Y ∷ Ys) eq fr with headR fr
-    conPS {just (β′ , R′)} [] (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
-      idR-con d (gLS [] (rseal Y ∷ Ys)) R′ ne
-        (conLS orc (entL fr) R (rseal Y ∷ Ys))
-    conPS {just (β′ , R′)} [] (rtag Y ∷ Ys) {T′} eq fr
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) [] eq fr with entR fr
+    conPS {just (β′ , R′)} s s′ (X ∷ Xs) [] eq fr | rc-just f =
+      idL-con d (gLS (X ∷ Xs) []) s R (headL fr)
+        (conRS orcR R′ (preF fr) f (entΣ fr) eq s′ (X ∷ Xs))
+    conPS {nothing} s s′ [] Ys eq fr = conLS orc (entL fr) R s Ys
+    conPS {just (β′ , R′)} s s′ [] (rseal Y ∷ Ys) eq fr with headR fr
+    conPS {just (β′ , R′)} s s′ [] (rseal Y ∷ Ys) eq fr | γ′ , refl , ne =
+      idR-con d (gLS [] (rseal Y ∷ Ys)) s′ R′ ne
+        (conLS orc (entL fr) R s (rseal Y ∷ Ys))
+    conPS {just (β′ , R′)} s s′ [] (rtag Y ∷ Ys) {T′} eq fr
         with star-pre (ιʷ w) T′ eq
-    conPS {just (β′ , R′)} [] (rtag Y ∷ Ys) eq fr | refl =
-      idR★-con d (gLS [] (rtag Y ∷ Ys)) {β′ = β′} R′
-        (conLS orc (entL fr) R (rtag Y ∷ Ys))
-    conPS {just (β′ , R′)} [] [] eq fr =
+    conPS {just (β′ , R′)} s s′ [] (rtag Y ∷ Ys) eq fr | refl =
+      closeR★ d (gLS [] (rtag Y ∷ Ys))
+        (conLS orc (entL fr) R s (rtag Y ∷ Ys))
+    conPS {just (β′ , R′)} s s′ [] [] eq fr =
       closeCon orc (entL fr) R (λ _ → preF fr) (entR fr)
         (entΣ fr)
-        (rpre≡ (preF fr) eq)
+        (rpre≡ (preF fr) eq) s s′
 
 ------------------------------------------------------------------------
 -- The left-only leaf in `≻`: the guarded relation
 ------------------------------------------------------------------------
 
 -- a descriptor's entry: the conversion is an identity step
-module _ {w : World} {β : TyVar (ΔL w)} (R : Ty (ΔL w)) where
+module _ {w : World} {β : TyVar (ΔL w)} (R : Ty (ΔL w)) (s : Spot β) where
 
   entryRevStep : ∀ (e : Entry (ΔL w) (ΔR w)) → SealNe β e → ∀ {V}
-    → Value V → (V ↑ 〖 β , R ↑ entryTy e 〗) —→ V
+    → Value V → (V ⟨ rev s R (entryTy e) ⟩) —→ V
   entryRevStep (seals X Xs Ys c) ne {V} v =
-    subst (λ M → M —→ V) (sym (↑-pk (〖〗-other R refl ne))) (id-reveal v)
+    subst (λ M → M —→ V) (sym (⟨⟩-pk (rev-other s R refl ne))) (β-id v)
 
   entryConStep : ∀ (e : Entry (ΔL w) (ΔR w)) → SealNe β e → ∀ {W}
-    → Value W → (W ↓ makeConceal β R (entryTy e)) —→ W
+    → Value W → (W ⟨ con s R (entryTy e) ⟩) —→ W
   entryConStep (seals X Xs Ys c) ne {W} v =
-    subst (λ M → M —→ W) (sym (↓-pk (makeConceal-other R refl ne)))
-      (id-conceal v)
+    subst (λ M → M —→ W) (sym (⟨⟩-pk (con-other s R refl ne))) (β-id v)
 
   entryRevO : ∀ {k} (e : Entry (ΔL w) (ΔR w)) → SealNe β e → ∀ {Vl Vr}
     → Value Vl → Value Vr → leafRel ≻ k w (syn e) Vl Vr
-    → ℰL ≻ k w (syn e) (Vl ↑ 〖 β , R ↑ entryTy e 〗) Vr
+    → ℰL ≻ k w (syn e) (Vl ⟨ rev s R (entryTy e) ⟩) Vr
   entryRevO {k} (seals X Xs Ys c) ne vl vr r =
-    idRevO ≻ k w (syn _) good-syn ne vl vr r
+    idRevO ≻ k w (syn _) good-syn ne s vl vr r
 
   entryConO : ∀ {k} (e : Entry (ΔL w) (ΔR w)) → SealNe β e → ∀ {Wl Vr}
     → Value Wl → Value Vr → leafRel ≻ k w (syn e) Wl Vr
-    → ℰL ≻ k w (syn e) (Wl ↓ makeConceal β R (entryTy e)) Vr
+    → ℰL ≻ k w (syn e) (Wl ⟨ con s R (entryTy e) ⟩) Vr
   entryConO {k} (seals X Xs Ys c) ne wl vr r =
-    idConO ≻ k w (syn _) good-syn ne wl vr r
+    idConO ≻ k w (syn _) good-syn ne s wl vr r
 
 -- At a derivation into `★`, `G` at stage k + 1 reads the clauses at
 -- stage k, so the lemma at bound k converts it.
@@ -1117,61 +1110,61 @@ module StarG {w : World} {Δ Δ′} {Φ : Corr Δ Δ′}
   module _ (h : ConvI ≻ N rk w (m-none {Φ = dead Φ} {X = zero} R nothing) β
       δ′ δ′ σ σ) where
 
-    revG★ : ∀ {A₁} (p₁ : dead Φ ⊢ A₁ ⊑ ★) {j} → j ≤ N → ∀ {Vl Vr}
-      → Value Vl → Value Vr → G (suc j) p₁ w δ′ Vl Vr
-      → ℰ ≻ (suc j) p₁ w δ′ (Vl ↑ 〖 β , R ↑ substᵗ (δl δ′) A₁ 〗) Vr
-    revG★ ★⊑★ {j} le vl vr q =
-      ℰ-steps? ≻ (suc j) ★⊑★ w (goodT h) (step (id-reveal vl)) stay vl vr q
-    revG★ ι⊑★ {j} le vl vr q =
-      ℰ-steps? ≻ (suc j) ι⊑★ w (goodT h) (step (id-reveal vl)) stay vl vr q
-    revG★ (X⊑★ (only-dead {X = Z} z)) {j} le vl vr q =
+    revG★ : (s : Spot β) → ∀ {A₁} (p₁ : dead Φ ⊢ A₁ ⊑ ★) {j} → j ≤ N
+      → ∀ {Vl Vr} → Value Vl → Value Vr → G (suc j) p₁ w δ′ Vl Vr
+      → ℰ ≻ (suc j) p₁ w δ′ (Vl ⟨ rev s R (substᵗ (δl δ′) A₁) ⟩) Vr
+    revG★ s ★⊑★ {j} le vl vr q =
+      ℰ-steps? ≻ (suc j) ★⊑★ w (goodT h) (step (β-id vl)) stay vl vr q
+    revG★ s ι⊑★ {j} le vl vr q =
+      ℰ-steps? ≻ (suc j) ι⊑★ w (goodT h) (step (β-id vl)) stay vl vr q
+    revG★ s (X⊑★ (only-dead {X = Z} z)) {j} le vl vr q =
       ℰL→X★ ≻ (suc j) (only-dead z) w
-        (entryRevO R (lookup env Z) (nβ Z) vl vr q)
-    revG★ (⇒⊑★ p q) {j} le vl vr r =
-      ℰ-value ≻ (suc j) (⇒⊑★ p q) w (vl CT.↑ CT.fun) vr
-        (funStar-map (λ v f → fun-rev h pre★⇒ le vl v f) vr r)
+        (entryRevO R s (lookup env Z) (nβ Z) vl vr q)
+    revG★ s (⇒⊑★ p q) {j} le vl vr r =
+      ℰ-value ≻ (suc j) (⇒⊑★ p q) w (vl CT.《 CT.fun 》) vr
+        (funStar-map (λ v f → fun-rev h s tt pre★⇒ le vl v f) vr r)
       where
       open FunConv {X = zero} ≻ N rk p q noRF (λ ρL ρR m σ → refl)
-        (λ h′ _ → rev★ ≻ p h′) (λ h′ _ → con★ ≻ p h′)
-        (λ h′ _ → rev★ ≻ q h′) (λ h′ _ → con★ ≻ q h′)
-        (λ h′ pm t → noTypedR _ pm t) (λ h′ pm t → noTypedC _ pm t)
-    revG★ (∀⊑ Anv z p) {j} le vl vr r =
-      rev★G (∀⊑ Anv z p) nonvar-all h (s≤s le) vl vr r
-    revG★ (∀⊑★ p) {j} le vl vr r =
-      ℰ-value ≻ (suc j) (∀⊑★ p) w (vl CT.↑ CT.all) vr
+        (λ h′ s′ _ _ → rev★ ≻ p h′ s′) (λ h′ s′ _ _ → con★ ≻ p h′ s′)
+        (λ h′ s′ _ _ → rev★ ≻ q h′ s′) (λ h′ s′ _ _ → con★ ≻ q h′ s′)
+        (λ h′ _ pm t → noTypedR _ pm t) (λ h′ _ pm t → noTypedC _ pm t)
+    revG★ s (∀⊑ Anv z p) {j} le vl vr r =
+      rev★G (∀⊑ Anv z p) nonvar-all h s (s≤s le) vl vr r
+    revG★ s (∀⊑★ p) {j} le vl vr r =
+      ℰ-value ≻ (suc j) (∀⊑★ p) w (vl CT.《 CT.all♯ 》) vr
         (allDeadStar-map
           (DeadV.revV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
-            w h le vl)
+            w h s le vl)
           vr r)
-    revG★ bot⊑★ le vl vr ()
+    revG★ s bot⊑★ le vl vr ()
 
-    conG★ : ∀ {A₁} (p₁ : dead Φ ⊢ A₁ ⊑ ★) {j} → j ≤ N → ∀ {Wl Vr}
-      → Value Wl → Value Vr → G (suc j) p₁ w δ′ Wl Vr
-      → ℰ ≻ (suc j) p₁ w δ′ (Wl ↓ makeConceal β R (substᵗ (δl δ′) A₁)) Vr
-    conG★ ★⊑★ {j} le wl vr q =
-      ℰ-steps? ≻ (suc j) ★⊑★ w (goodS h) (step (id-conceal wl)) stay wl vr q
-    conG★ ι⊑★ {j} le wl vr q =
-      ℰ-steps? ≻ (suc j) ι⊑★ w (goodS h) (step (id-conceal wl)) stay wl vr q
-    conG★ (X⊑★ (only-dead {X = Z} z)) {j} le wl vr q =
+    conG★ : (s : Spot β) → ∀ {A₁} (p₁ : dead Φ ⊢ A₁ ⊑ ★) {j} → j ≤ N
+      → ∀ {Wl Vr} → Value Wl → Value Vr → G (suc j) p₁ w δ′ Wl Vr
+      → ℰ ≻ (suc j) p₁ w δ′ (Wl ⟨ con s R (substᵗ (δl δ′) A₁) ⟩) Vr
+    conG★ s ★⊑★ {j} le wl vr q =
+      ℰ-steps? ≻ (suc j) ★⊑★ w (goodS h) (step (β-id wl)) stay wl vr q
+    conG★ s ι⊑★ {j} le wl vr q =
+      ℰ-steps? ≻ (suc j) ι⊑★ w (goodS h) (step (β-id wl)) stay wl vr q
+    conG★ s (X⊑★ (only-dead {X = Z} z)) {j} le wl vr q =
       ℰL→X★ ≻ (suc j) (only-dead z) w
-        (entryConO R (lookup env Z) (nβ Z) wl vr q)
-    conG★ (⇒⊑★ p q) {j} le wl vr r =
-      ℰ-value ≻ (suc j) (⇒⊑★ p q) w (wl CT.↓ CT.fun) vr
-        (funStar-map (λ v f → fun-con h pre★⇒ le wl v f) vr r)
+        (entryConO R s (lookup env Z) (nβ Z) wl vr q)
+    conG★ s (⇒⊑★ p q) {j} le wl vr r =
+      ℰ-value ≻ (suc j) (⇒⊑★ p q) w (wl CT.《 CT.fun 》) vr
+        (funStar-map (λ v f → fun-con h s tt pre★⇒ le wl v f) vr r)
       where
       open FunConv {X = zero} ≻ N rk p q noRF (λ ρL ρR m σ → refl)
-        (λ h′ _ → rev★ ≻ p h′) (λ h′ _ → con★ ≻ p h′)
-        (λ h′ _ → rev★ ≻ q h′) (λ h′ _ → con★ ≻ q h′)
-        (λ h′ pm t → noTypedR _ pm t) (λ h′ pm t → noTypedC _ pm t)
-    conG★ (∀⊑ Anv z p) {j} le wl vr r =
-      con★G (∀⊑ Anv z p) nonvar-all h (s≤s le) wl vr r
-    conG★ (∀⊑★ p) {j} le wl vr r =
-      ℰ-value ≻ (suc j) (∀⊑★ p) w (wl CT.↓ CT.all) vr
+        (λ h′ s′ _ _ → rev★ ≻ p h′ s′) (λ h′ s′ _ _ → con★ ≻ p h′ s′)
+        (λ h′ s′ _ _ → rev★ ≻ q h′ s′) (λ h′ s′ _ _ → con★ ≻ q h′ s′)
+        (λ h′ _ pm t → noTypedR _ pm t) (λ h′ _ pm t → noTypedC _ pm t)
+    conG★ s (∀⊑ Anv z p) {j} le wl vr r =
+      con★G (∀⊑ Anv z p) nonvar-all h s (s≤s le) wl vr r
+    conG★ s (∀⊑★ p) {j} le wl vr r =
+      ℰ-value ≻ (suc j) (∀⊑★ p) w (wl CT.《 CT.all♯ 》) vr
         (allDeadStar-map
           (DeadV.conV ≻ N p (λ h′ → rev★ ≻ p h′) (λ h′ → con★ ≻ p h′)
-            w h le wl)
+            w h s le wl)
           vr r)
-    conG★ bot⊑★ le wl vr ()
+    conG★ s bot⊑★ le wl vr ()
 
 -- the guarded relation as the left-only leaf
 module LeafG {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′} {Φ : Corr Δ Δ′}
@@ -1294,7 +1287,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
 
   module _ {Δ Δ′} {Φ : Corr Δ Δ′} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
       (envR : Vec (Ty (ΔR w)) Δ′) (nβ : ∀ Z → SealNe β (lookup env Z))
-      where
+      (s : Spot β) where
 
     δ : Interp Δ Δ′ (ΔL w) (ΔR w)
     δ = envI env envR
@@ -1305,14 +1298,14 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
            → 𝒱 ≻ n₁ p w′ δ₀ V V′ → G n₁ p w′ δ₀ V V′)
       → ∀ {Vl Vr} → Value Vl → Value Vr → G (suc j) p w δ Vl Vr
       → ℰL ≻ (suc j) w (LG p env envR)
-          (Vl ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗) Vr
+          (Vl ⟨ rev s R (leftTy (desc p env envR)) ⟩) Vr
     starRev {A} p j lt f {Vl} vl vr q =
       toLeafG lt
         (fromStar f
           (back
             (ℰ-≡ ≻ (suc j) (renᵖ wk-deadᴿ p) w _
-              (cong (λ T → Vl ↑ 〖 β , R ↑ T 〗) tyA) refl
-              (revG★ (hyp (orc lt) nβ R {σ = σ★} rc-none tt) (renᵖ wk-deadᴿ p)
+              (cong (λ T → Vl ⟨ rev s R T ⟩) tyA) refl
+              (revG★ (hyp (orc lt) nβ R {σ = σ★} rc-none tt) s (renᵖ wk-deadᴿ p)
                 ≤-refl
                 vl vr (to (G-ren (suc j) wk-deadᴿ p w renI) q)))))
       where
@@ -1325,14 +1318,14 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
            → 𝒱 ≻ n₁ p w′ δ₀ V V′ → G n₁ p w′ δ₀ V V′)
       → ∀ {Wl Vr} → Value Wl → Value Vr → G (suc j) p w δ Wl Vr
       → ℰL ≻ (suc j) w (LG p env envR)
-          (Wl ↓ makeConceal β R (leftTy (desc p env envR))) Vr
+          (Wl ⟨ con s R (leftTy (desc p env envR)) ⟩) Vr
     starCon {A} p j lt f {Wl} wl vr q =
       toLeafG lt
         (fromStar f
           (back
             (ℰ-≡ ≻ (suc j) (renᵖ wk-deadᴿ p) w _
-              (cong (λ T → Wl ↓ makeConceal β R T) tyA) refl
-              (conG★ (hyp (orc lt) nβ R {σ = σ★} rc-none tt) (renᵖ wk-deadᴿ p)
+              (cong (λ T → Wl ⟨ con s R T ⟩) tyA) refl
+              (conG★ (hyp (orc lt) nβ R {σ = σ★} rc-none tt) s (renᵖ wk-deadᴿ p)
                 ≤-refl
                 wl vr (to (G-ren (suc j) wk-deadᴿ p w renI) q)))))
       where
@@ -1346,11 +1339,12 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
            → 𝒱 ≻ n₁ p w′ δ₀ V V′ → G (suc n₁) p w′ δ₀ V V′)
       → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱 ≻ (suc j) p w δ Vl Vr
       → ℰL ≻ (suc (suc j)) w (LG p env envR)
-          (Vl ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗) Vr
+          (Vl ⟨ rev s R (leftTy (desc p env envR)) ⟩) Vr
     shiftRev p j lt f vl vr q =
       toLeafG lt
         (shiftG f (s≤s z≤n) vr
-          (coreRev (orc lt) nβ R {σ = σ★} rc-none tt (λ ()) ≤-refl vl vr q))
+          (coreRev (orc lt) nβ R {σ = σ★} rc-none tt s tt (λ ()) ≤-refl vl vr
+            q))
       where
       open LeafG le {w = w} p env envR using (toLeafG; shiftG)
       open Core ≻ {w = w} p env envR using (coreRev)
@@ -1360,11 +1354,12 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
            → 𝒱 ≻ n₁ p w′ δ₀ V V′ → G (suc n₁) p w′ δ₀ V V′)
       → ∀ {Wl Vr} → Value Wl → Value Vr → 𝒱 ≻ (suc j) p w δ Wl Vr
       → ℰL ≻ (suc (suc j)) w (LG p env envR)
-          (Wl ↓ makeConceal β R (leftTy (desc p env envR))) Vr
+          (Wl ⟨ con s R (leftTy (desc p env envR)) ⟩) Vr
     shiftCon p j lt f wl vr q =
       toLeafG lt
         (shiftG f (s≤s z≤n) vr
-          (coreCon (orc lt) nβ R {σ = σ★} rc-none tt (λ ()) ≤-refl wl vr q))
+          (coreCon (orc lt) nβ R {σ = σ★} rc-none tt s tt (λ ()) ≤-refl wl vr
+            q))
       where
       open LeafG le {w = w} p env envR using (toLeafG; shiftG)
       open Core ≻ {w = w} p env envR using (coreCon)
@@ -1373,7 +1368,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
     revS : ∀ {A B} (p : Φ ⊢ A ⊑ B) j → suc j ≤ n′ → ∀ {Vl Vr}
       → Value Vl → Value Vr → G (suc j) p w δ Vl Vr
       → ℰL ≻ (suc j) w (LG p env envR)
-          (Vl ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗) Vr
+          (Vl ⟨ rev s R (leftTy (desc p env envR)) ⟩) Vr
     revS ★⊑★ j lt = starRev ★⊑★ j lt (λ n₁ r → r)
     revS ι⊑★ j lt = starRev ι⊑★ j lt (λ n₁ r → r)
     revS (X⊑★ x) j lt = starRev (X⊑★ x) j lt fX
@@ -1387,36 +1382,36 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
     revS (∀⊑★ p) j lt = starRev (∀⊑★ p) j lt (λ n₁ r → r)
     revS bot⊑★ j lt vl vr ()
     revS ι⊑ι zero lt vl vr q =
-      LeafG.stepValL le {w = w} ι⊑ι env envR lt (id-reveal vl) vl vr q
+      LeafG.stepValL le {w = w} ι⊑ι env envR lt (β-id vl) vl vr q
     revS ι⊑ι (suc j) lt = shiftRev ι⊑ι j lt (λ n₁ r → r)
     revS (X⊑Y {X = Z} x) zero lt vl vr q =
       LeafG.stepValL le {w = w} (X⊑Y x) env envR lt
-        (entryRevStep {w = w} R (lookup env Z) (nβ Z) vl) vl vr q
+        (entryRevStep {w = w} R s (lookup env Z) (nβ Z) vl) vl vr q
     revS (X⊑Y x) (suc j) lt = shiftRev (X⊑Y x) j lt (λ n₁ r → r)
     revS (⇒⊑⇒ p q) zero lt vl vr g =
-      LeafG.valL le {w = w} (⇒⊑⇒ p q) env envR lt (vl CT.↑ CT.fun) vr
+      LeafG.valL le {w = w} (⇒⊑⇒ p q) env envR lt (vl CT.《 CT.fun 》) vr
         (fun0 ≻)
     revS (⇒⊑⇒ p q) (suc j) lt = shiftRev (⇒⊑⇒ p q) j lt (λ n₁ r → r)
     revS (∀⊑∀ p) zero lt vl vr g =
-      LeafG.valL le {w = w} (∀⊑∀ p) env envR lt (vl CT.↑ CT.all) vr (all0 ≻)
+      LeafG.valL le {w = w} (∀⊑∀ p) env envR lt (vl CT.《 CT.all♯ 》) vr (all0 ≻)
     revS (∀⊑∀ p) (suc j) lt = shiftRev (∀⊑∀ p) j lt (λ n₁ r → r)
     revS (∀⊑ {B = ＇ Y} a z p) zero lt vl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.↑ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     revS (∀⊑ {B = ＇ Y} a z p) (suc j) lt =
       shiftRev (∀⊑ a z p) j lt (λ n₁ r → r)
     revS (∀⊑ {B = ‵ ι} a z p) zero lt vl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.↑ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     revS (∀⊑ {B = ‵ ι} a z p) (suc j) lt =
       shiftRev (∀⊑ a z p) j lt (λ n₁ r → r)
     revS (∀⊑ {B = B₁ ⇒ B₂} a z p) zero lt vl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.↑ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     revS (∀⊑ {B = B₁ ⇒ B₂} a z p) (suc j) lt =
       shiftRev (∀⊑ a z p) j lt (λ n₁ r → r)
     revS (∀⊑ {B = `∀ B₁} a z p) zero lt vl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.↑ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (vl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     revS (∀⊑ {B = `∀ B₁} a z p) (suc j) lt =
       shiftRev (∀⊑ a z p) j lt (λ n₁ r → r)
@@ -1425,7 +1420,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
     conS : ∀ {A B} (p : Φ ⊢ A ⊑ B) j → suc j ≤ n′ → ∀ {Wl Vr}
       → Value Wl → Value Vr → G (suc j) p w δ Wl Vr
       → ℰL ≻ (suc j) w (LG p env envR)
-          (Wl ↓ makeConceal β R (leftTy (desc p env envR))) Vr
+          (Wl ⟨ con s R (leftTy (desc p env envR)) ⟩) Vr
     conS ★⊑★ j lt = starCon ★⊑★ j lt (λ n₁ r → r)
     conS ι⊑★ j lt = starCon ι⊑★ j lt (λ n₁ r → r)
     conS (X⊑★ x) j lt = starCon (X⊑★ x) j lt fX
@@ -1439,36 +1434,36 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
     conS (∀⊑★ p) j lt = starCon (∀⊑★ p) j lt (λ n₁ r → r)
     conS bot⊑★ j lt wl vr ()
     conS ι⊑ι zero lt wl vr q =
-      LeafG.stepValL le {w = w} ι⊑ι env envR lt (id-conceal wl) wl vr q
+      LeafG.stepValL le {w = w} ι⊑ι env envR lt (β-id wl) wl vr q
     conS ι⊑ι (suc j) lt = shiftCon ι⊑ι j lt (λ n₁ r → r)
     conS (X⊑Y {X = Z} x) zero lt wl vr q =
       LeafG.stepValL le {w = w} (X⊑Y x) env envR lt
-        (entryConStep {w = w} R (lookup env Z) (nβ Z) wl) wl vr q
+        (entryConStep {w = w} R s (lookup env Z) (nβ Z) wl) wl vr q
     conS (X⊑Y x) (suc j) lt = shiftCon (X⊑Y x) j lt (λ n₁ r → r)
     conS (⇒⊑⇒ p q) zero lt wl vr g =
-      LeafG.valL le {w = w} (⇒⊑⇒ p q) env envR lt (wl CT.↓ CT.fun) vr
+      LeafG.valL le {w = w} (⇒⊑⇒ p q) env envR lt (wl CT.《 CT.fun 》) vr
         (fun0 ≻)
     conS (⇒⊑⇒ p q) (suc j) lt = shiftCon (⇒⊑⇒ p q) j lt (λ n₁ r → r)
     conS (∀⊑∀ p) zero lt wl vr g =
-      LeafG.valL le {w = w} (∀⊑∀ p) env envR lt (wl CT.↓ CT.all) vr (all0 ≻)
+      LeafG.valL le {w = w} (∀⊑∀ p) env envR lt (wl CT.《 CT.all♯ 》) vr (all0 ≻)
     conS (∀⊑∀ p) (suc j) lt = shiftCon (∀⊑∀ p) j lt (λ n₁ r → r)
     conS (∀⊑ {B = ＇ Y} a z p) zero lt wl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.↓ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     conS (∀⊑ {B = ＇ Y} a z p) (suc j) lt =
       shiftCon (∀⊑ a z p) j lt (λ n₁ r → r)
     conS (∀⊑ {B = ‵ ι} a z p) zero lt wl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.↓ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     conS (∀⊑ {B = ‵ ι} a z p) (suc j) lt =
       shiftCon (∀⊑ a z p) j lt (λ n₁ r → r)
     conS (∀⊑ {B = B₁ ⇒ B₂} a z p) zero lt wl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.↓ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     conS (∀⊑ {B = B₁ ⇒ B₂} a z p) (suc j) lt =
       shiftCon (∀⊑ a z p) j lt (λ n₁ r → r)
     conS (∀⊑ {B = `∀ B₁} a z p) zero lt wl vr g =
-      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.↓ CT.all) vr
+      LeafG.valL le {w = w} (∀⊑ a z p) env envR lt (wl CT.《 CT.all♯ 》) vr
         (only0 ≻)
     conS (∀⊑ {B = `∀ B₁} a z p) (suc j) lt =
       shiftCon (∀⊑ a z p) j lt (λ n₁ r → r)
@@ -1477,7 +1472,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
     -- the left-only leaf in `≻`
     gRev : ∀ {A B} (p : Φ ⊢ A ⊑ B)
       → Close ≻ w (LG p env envR)
-          (λ V → V ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗) (λ V → V)
+          (λ V → V ⟨ rev s R (leftTy (desc p env envR)) ⟩) (λ V → V)
     gRev p {zero} vl vr r = ℰL-zero ≻ w (LG p env envR)
     gRev p {suc j} {Vl} {Vr} vl vr r =
       revS p j
@@ -1487,7 +1482,7 @@ module GClose {n′ n} (le : n′ ≤′ n) {w : World}
 
     gCon : ∀ {A B} (p : Φ ⊢ A ⊑ B)
       → Close ≻ w (LG p env envR)
-          (λ V → V ↓ makeConceal β R (leftTy (desc p env envR))) (λ V → V)
+          (λ V → V ⟨ con s R (leftTy (desc p env envR)) ⟩) (λ V → V)
     gCon p {zero} wl vr r = ℰL-zero ≻ w (LG p env envR)
     gCon p {suc j} {Wl} {Vr} wl vr r =
       conS p j
@@ -1508,7 +1503,7 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
     {Φ : Corr Δ Δ′} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
     (envR : Vec (Ty (ΔR w)) Δ′) (orc : ∀ {k} → suc k ≤ n′ → Oracle ≻ k)
     {β : TyVar (ΔL w)} (nβ : ∀ Z → SealNe β (lookup env Z))
-    (R : Ty (ΔL w)) where
+    (R : Ty (ΔL w)) (s : Spot β) where
 
   LL : ∀ {A B} (p : Φ ⊢ A ⊑ B) → Leaf (ΔL w) (ΔR w)
   LL p = sem (laterΩ (leafBelow ≻ le (desc p env envR)))
@@ -1561,73 +1556,73 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
 
   rev0 : ∀ {A B} (p : Φ ⊢ A ⊑ B) → 1 ≤ n′ → ∀ {Vl Vr} → Value Vl
     → Value Vr → 𝒱 ≻ 0 p w δ Vl Vr
-    → ℰL ≻ 1 w (LL p) (Vl ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗) Vr
-  rev0 ★⊑★ lt vl vr r = At.stepL1 ★⊑★ lt (id-reveal vl) vl vr r
-  rev0 ι⊑★ lt vl vr r = At.stepL1 ι⊑★ lt (id-reveal vl) vl vr r
+    → ℰL ≻ 1 w (LL p) (Vl ⟨ rev s R (leftTy (desc p env envR)) ⟩) Vr
+  rev0 ★⊑★ lt vl vr r = At.stepL1 ★⊑★ lt (β-id vl) vl vr r
+  rev0 ι⊑★ lt vl vr r = At.stepL1 ι⊑★ lt (β-id vl) vl vr r
   rev0 (⇒⊑★ p q) lt vl vr r =
-    At.valL1 (⇒⊑★ p q) lt (vl CT.↑ CT.fun) vr tt
+    At.valL1 (⇒⊑★ p q) lt (vl CT.《 CT.fun 》) vr tt
   rev0 (X⊑★ {X = Z} x) lt vl vr r =
     At.stepL1 (X⊑★ x) lt
-      (entryRevStep {w = w} R (lookup env Z) (nβ Z) vl) vl vr r
+      (entryRevStep {w = w} R s (lookup env Z) (nβ Z) vl) vl vr r
   rev0 (∀⊑ {B = ★} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr tt
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr tt
   rev0 (∀⊑ {B = ＇ Y} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   rev0 (∀⊑ {B = ‵ ι} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   rev0 (∀⊑ {B = B₁ ⇒ B₂} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   rev0 (∀⊑ {B = `∀ B₁} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↑ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   rev0 (∀⊑★ p) lt vl vr r =
-    At.valL1 (∀⊑★ p) lt (vl CT.↑ CT.all) vr tt
+    At.valL1 (∀⊑★ p) lt (vl CT.《 CT.all♯ 》) vr tt
   rev0 bot⊑★ lt vl vr ()
-  rev0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (id-reveal vl) vl vr r
+  rev0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (β-id vl) vl vr r
   rev0 (X⊑Y {X = Z} x) lt vl vr r =
     At.stepL1 (X⊑Y x) lt
-      (entryRevStep {w = w} R (lookup env Z) (nβ Z) vl) vl vr r
+      (entryRevStep {w = w} R s (lookup env Z) (nβ Z) vl) vl vr r
   rev0 (⇒⊑⇒ p q) lt vl vr r =
-    At.valL1 (⇒⊑⇒ p q) lt (vl CT.↑ CT.fun) vr (fun0 ≻)
+    At.valL1 (⇒⊑⇒ p q) lt (vl CT.《 CT.fun 》) vr (fun0 ≻)
   rev0 (∀⊑∀ p) lt vl vr r =
-    At.valL1 (∀⊑∀ p) lt (vl CT.↑ CT.all) vr (all0 ≻)
+    At.valL1 (∀⊑∀ p) lt (vl CT.《 CT.all♯ 》) vr (all0 ≻)
   rev0 bot-elim lt vl vr ()
 
   con0 : ∀ {A B} (p : Φ ⊢ A ⊑ B) → 1 ≤ n′ → ∀ {Vl Vr} → Value Vl
     → Value Vr → 𝒱 ≻ 0 p w δ Vl Vr
     → ℰL ≻ 1 w (LL p)
-        (Vl ↓ makeConceal β R (leftTy (desc p env envR))) Vr
-  con0 ★⊑★ lt vl vr r = At.stepL1 ★⊑★ lt (id-conceal vl) vl vr r
-  con0 ι⊑★ lt vl vr r = At.stepL1 ι⊑★ lt (id-conceal vl) vl vr r
+        (Vl ⟨ con s R (leftTy (desc p env envR)) ⟩) Vr
+  con0 ★⊑★ lt vl vr r = At.stepL1 ★⊑★ lt (β-id vl) vl vr r
+  con0 ι⊑★ lt vl vr r = At.stepL1 ι⊑★ lt (β-id vl) vl vr r
   con0 (⇒⊑★ p q) lt vl vr r =
-    At.valL1 (⇒⊑★ p q) lt (vl CT.↓ CT.fun) vr tt
+    At.valL1 (⇒⊑★ p q) lt (vl CT.《 CT.fun 》) vr tt
   con0 (X⊑★ {X = Z} x) lt vl vr r =
     At.stepL1 (X⊑★ x) lt
-      (entryConStep {w = w} R (lookup env Z) (nβ Z) vl) vl vr r
+      (entryConStep {w = w} R s (lookup env Z) (nβ Z) vl) vl vr r
   con0 (∀⊑ {B = ★} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr tt
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr tt
   con0 (∀⊑ {B = ＇ Y} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   con0 (∀⊑ {B = ‵ ι} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   con0 (∀⊑ {B = B₁ ⇒ B₂} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   con0 (∀⊑ {B = `∀ B₁} a z p) lt vl vr r =
-    At.valL1 (∀⊑ a z p) lt (vl CT.↓ CT.all) vr (only0 ≻)
+    At.valL1 (∀⊑ a z p) lt (vl CT.《 CT.all♯ 》) vr (only0 ≻)
   con0 (∀⊑★ p) lt vl vr r =
-    At.valL1 (∀⊑★ p) lt (vl CT.↓ CT.all) vr tt
+    At.valL1 (∀⊑★ p) lt (vl CT.《 CT.all♯ 》) vr tt
   con0 bot⊑★ lt vl vr ()
-  con0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (id-conceal vl) vl vr r
+  con0 ι⊑ι lt vl vr r = At.stepL1 ι⊑ι lt (β-id vl) vl vr r
   con0 (X⊑Y {X = Z} x) lt vl vr r =
     At.stepL1 (X⊑Y x) lt
-      (entryConStep {w = w} R (lookup env Z) (nβ Z) vl) vl vr r
+      (entryConStep {w = w} R s (lookup env Z) (nβ Z) vl) vl vr r
   con0 (⇒⊑⇒ p q) lt vl vr r =
-    At.valL1 (⇒⊑⇒ p q) lt (vl CT.↓ CT.fun) vr (fun0 ≻)
+    At.valL1 (⇒⊑⇒ p q) lt (vl CT.《 CT.fun 》) vr (fun0 ≻)
   con0 (∀⊑∀ p) lt vl vr r =
-    At.valL1 (∀⊑∀ p) lt (vl CT.↓ CT.all) vr (all0 ≻)
+    At.valL1 (∀⊑∀ p) lt (vl CT.《 CT.all♯ 》) vr (all0 ≻)
   con0 bot-elim lt vl vr ()
 
   lRev : ∀ {A B} (p : Φ ⊢ A ⊑ B)
-    → Close ≻ w (LL p) (λ V → V ↑ 〖 β , R ↑ leftTy (desc p env envR) 〗)
+    → Close ≻ w (LL p) (λ V → V ⟨ rev s R (leftTy (desc p env envR)) ⟩)
         (λ V → V)
   lRev p {zero} vl vr r = ℰL-zero ≻ w (LL p)
   lRev p {suc zero} {Vl} {Vr} vl vr r =
@@ -1635,7 +1630,7 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
     where open LeafCore ≻ le {w = w} p env envR using (below; leafIn)
   lRev p {suc (suc j)} {Vl} {Vr} vl vr r =
     At.shiftL p (s≤s z≤n) lt vr
-      (coreRev (orc lt) nβ R {σ = σ★} rc-none tt (λ ()) ≤-refl vl vr
+      (coreRev (orc lt) nβ R {σ = σ★} rc-none tt s tt (λ ()) ≤-refl vl vr
         (leafIn r))
     where
     open LeafCore ≻ le {w = w} p env envR using (below; leafIn)
@@ -1644,14 +1639,14 @@ module LaterClose {n′ n} (le : n′ ≤′ n) {w : World} {Δ Δ′}
 
   lCon : ∀ {A B} (p : Φ ⊢ A ⊑ B)
     → Close ≻ w (LL p)
-        (λ V → V ↓ makeConceal β R (leftTy (desc p env envR))) (λ V → V)
+        (λ V → V ⟨ con s R (leftTy (desc p env envR)) ⟩) (λ V → V)
   lCon p {zero} vl vr r = ℰL-zero ≻ w (LL p)
   lCon p {suc zero} {Vl} {Vr} vl vr r =
     con0 p (below {zero} {w} {id↪ᵗ} {id↪ᵗ} {Vl} {Vr} r) vl vr (leafIn r)
     where open LeafCore ≻ le {w = w} p env envR using (below; leafIn)
   lCon p {suc (suc j)} {Vl} {Vr} vl vr r =
     At.shiftL p (s≤s z≤n) lt vr
-      (coreCon (orc lt) nβ R {σ = σ★} rc-none tt (λ ()) ≤-refl vl vr
+      (coreCon (orc lt) nβ R {σ = σ★} rc-none tt s tt (λ ()) ≤-refl vl vr
         (leafIn r))
     where
     open LeafCore ≻ le {w = w} p env envR using (below; leafIn)
@@ -1929,20 +1924,20 @@ module Fresh (d : Dir) {n′ n} (le : n′ ≤′ n)
     → PreTy (ιʷ w) (rightTyS c) λ T₀
     → FreshP d both w (sem (leafBelowS d le c)) (leftTyS c) T₀
   freshP {w} (sdesc Xs Ys (desc p env envR)) wf T₀ eq {w′} e
-      {β} {R} rc ok nb nrc rs {k} =
+      {β} {R} rc ok nb nrc rs {k} s s′ =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
         (ℰL-≡ d k w′ (LS Xs′ Ys′)
-          (cong (λ T → Vl ↑ 〖 β , R ↑ T 〗) (repL-rename ρL₁ ρR₁ Xs c₀))
+          (cong (λ T → Vl ⟨ rev s R T ⟩) (repL-rename ρL₁ ρR₁ Xs c₀))
           refl
-          (revPS orc orcR R Xs′ Ys′ eq′ ff vl vr
+          (revPS orc orcR R s s′ Xs′ Ys′ eq′ ff vl vr
             (leafRel-resp d k w′ tr r)))) ,
     (λ {Wl} {Wr} wl wr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
         (ℰL-≡ d k w′ (LS Xs′ Ys′)
-          (cong (λ T → Wl ↓ makeConceal β R T) (repL-rename ρL₁ ρR₁ Xs c₀))
+          (cong (λ T → Wl ⟨ con s R T ⟩) (repL-rename ρL₁ ρR₁ Xs c₀))
           refl
-          (conPS orc orcR R Xs′ Ys′ eq′ ff wl wr
+          (conPS orc orcR R s s′ Xs′ Ys′ eq′ ff wl wr
             (leafRel-resp d k w′ tr r))))
     where
     ρL₁ = ρL e
@@ -1970,13 +1965,13 @@ module Fresh (d : Dir) {n′ n} (le : n′ ≤′ n)
     → PreTy (ιʷ w) (rightTyS c) λ T₀
     → FreshR d w (sem (leafBelowS d le c)) T₀
   freshR {w} (sdesc Xs Ys (desc p env envR)) wf T₀ eq {w′} e
-      {β′} {R′} nb bs {k} =
+      {β′} {R′} nb bs {k} s′ =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
-        (rev Ys T₀ eq vl vr (leafRel-resp d k w′ tr r))) ,
+        (revW Ys T₀ eq vl vr (leafRel-resp d k w′ tr r))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
-        (con Ys T₀ eq vl wr (leafRel-resp d k w′ tr r)))
+        (conW Ys T₀ eq vl wr (leafRel-resp d k w′ tr r)))
     where
     ρL₁ = ρL e
     ρR₁ = ρR e
@@ -1987,36 +1982,36 @@ module Fresh (d : Dir) {n′ n} (le : n′ ≤′ n)
       {σ = σ′ e p env envR}
     f = entR-new e p env envR nb wf
 
-    rev : ∀ Ys₁ T₁ → repR Ys₁ c₀ ≡ ιT w T₁
+    revW : ∀ Ys₁ T₁ → repR Ys₁ c₀ ≡ ιT w T₁
       → Close d w′ (LS Xs′ (map (renameWrap ρR₁) Ys₁)) (λ V → V)
-          (λ V → V ↑ 〖 β′ , R′ ↑ renameᵗ (toRenameᵗ (ρS e)) T₁ 〗)
-    rev [] T₁ eq₁ =
+          (λ V → V ⟨ rev s′ R′ (renameᵗ (toRenameᵗ (ρS e)) T₁) ⟩)
+    revW [] T₁ eq₁ =
       revRS orcR R′ (pre-new e p env envR eq₁) f bs
-        (rep-new e [] c₀ eq₁) Xs′
-    rev (rseal Y ∷ Ys₁) T₁ eq₁ with var-pre (ιʷ w) T₁ eq₁
-    rev (rseal Y ∷ Ys₁) _ eq₁ | γ , refl =
-      idR-rev d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))) R′ (nb γ)
+        (rep-new e [] c₀ eq₁) s′ Xs′
+    revW (rseal Y ∷ Ys₁) T₁ eq₁ with var-pre (ιʷ w) T₁ eq₁
+    revW (rseal Y ∷ Ys₁) _ eq₁ | γ , refl =
+      idR-rev d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))) s′ R′
+        (nb γ)
         (close-id d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))))
-    rev (rtag Y ∷ Ys₁) T₁ eq₁ with star-pre (ιʷ w) T₁ eq₁
-    rev (rtag Y ∷ Ys₁) _ eq₁ | refl =
-      idR★-rev d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁)))
-        {β′ = β′} R′
+    revW (rtag Y ∷ Ys₁) T₁ eq₁ with star-pre (ιʷ w) T₁ eq₁
+    revW (rtag Y ∷ Ys₁) _ eq₁ | refl =
+      closeR★ d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁)))
         (close-id d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁))))
 
-    con : ∀ Ys₁ T₁ → repR Ys₁ c₀ ≡ ιT w T₁
+    conW : ∀ Ys₁ T₁ → repR Ys₁ c₀ ≡ ιT w T₁
       → Close d w′ (LS Xs′ (map (renameWrap ρR₁) Ys₁)) (λ V → V)
-          (λ V → V ↓ makeConceal β′ R′ (renameᵗ (toRenameᵗ (ρS e)) T₁))
-    con [] T₁ eq₁ =
+          (λ V → V ⟨ con s′ R′ (renameᵗ (toRenameᵗ (ρS e)) T₁) ⟩)
+    conW [] T₁ eq₁ =
       conRS orcR R′ (pre-new e p env envR eq₁) f bs
-        (rep-new e [] c₀ eq₁) Xs′
-    con (rseal Y ∷ Ys₁) T₁ eq₁ with var-pre (ιʷ w) T₁ eq₁
-    con (rseal Y ∷ Ys₁) _ eq₁ | γ , refl =
-      idR-con d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))) R′ (nb γ)
+        (rep-new e [] c₀ eq₁) s′ Xs′
+    conW (rseal Y ∷ Ys₁) T₁ eq₁ with var-pre (ιʷ w) T₁ eq₁
+    conW (rseal Y ∷ Ys₁) _ eq₁ | γ , refl =
+      idR-con d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))) s′ R′
+        (nb γ)
         (close-id d (gLS Xs′ (map (renameWrap ρR₁) (rseal Y ∷ Ys₁))))
-    con (rtag Y ∷ Ys₁) T₁ eq₁ with star-pre (ιʷ w) T₁ eq₁
-    con (rtag Y ∷ Ys₁) _ eq₁ | refl =
-      idR★-con d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁)))
-        {β′ = β′} R′
+    conW (rtag Y ∷ Ys₁) T₁ eq₁ with star-pre (ιʷ w) T₁ eq₁
+    conW (rtag Y ∷ Ys₁) _ eq₁ | refl =
+      closeR★ d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁)))
         (close-id d (gLS Xs′ (map (renameWrap ρR₁) (rtag Y ∷ Ys₁))))
 
 -- closure of the left-only leaf; the right does not move, so its store
@@ -2026,19 +2021,20 @@ module FreshO′ {n′ n} (le : n′ ≤′ n) where
   freshO : ∀ d → (∀ {k} → suc k ≤ n′ → Oracle d k) → ∀ {w}
     (c : SDesc (ΔL w) (ΔR w))
     → FreshO d w (sem (onlyLeafS d le c)) (leftTyS c)
-  freshO d orc {w} (sdesc Xs Ys (desc p env envR)) {w′} e {β} {R} nb {k} =
+  freshO d orc {w} (sdesc Xs Ys (desc p env envR)) {w′} e {β} {R} nb {k}
+      s =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
         (ℰL-≡ d k w′ (OL d Xs)
-          (cong (λ T → Vl ↑ 〖 β , R ↑ T 〗) (repL-rename ρL₁ ρR₁ Xs c₀))
+          (cong (λ T → Vl ⟨ rev s R T ⟩) (repL-rename ρL₁ ρR₁ Xs c₀))
           refl
-          (rev d orc Xs vl vr (leafRel-resp d k w′ tr r)))) ,
+          (revF d orc Xs vl vr (leafRel-resp d k w′ tr r)))) ,
     (λ {Wl} {Vr} wl vr r →
       ℰL-resp d k w′ (≈ˡ-sym tr)
         (ℰL-≡ d k w′ (OL d Xs)
-          (cong (λ T → Wl ↓ makeConceal β R T) (repL-rename ρL₁ ρR₁ Xs c₀))
+          (cong (λ T → Wl ⟨ con s R T ⟩) (repL-rename ρL₁ ρR₁ Xs c₀))
           refl
-          (con d orc Xs wl vr (leafRel-resp d k w′ tr r))))
+          (conF d orc Xs wl vr (leafRel-resp d k w′ tr r))))
     where
     ρL₁ = ρL e
     ρR₁ = ρR e
@@ -2062,43 +2058,42 @@ module FreshO′ {n′ n} (le : n′ ≤′ n) where
     revO≻ : (∀ {k} → suc k ≤ n′ → Oracle ≻ k) → ∀ Ys₀
       → Close ≻ w′
           (sem (onlyLeafS ≻ le (sdesc [] (map (renameWrap ρR₁) Ys₀) c₁)))
-          (λ V → V ↑ 〖 β , R ↑ leftTy c₁ 〗) (λ V → V)
-    revO≻ orc₀ [] = GClose.gRev le {w = w′} orc₀ R env₁ envR₁ nβ p
+          (λ V → V ⟨ rev s R (leftTy c₁) ⟩) (λ V → V)
+    revO≻ orc₀ [] = GClose.gRev le {w = w′} orc₀ R env₁ envR₁ nβ s p
     revO≻ orc₀ (W ∷ Ys₀) =
       closeWr ≻ {w = w′} (map (renameWrap ρR₁) (W ∷ Ys₀)) c₁
         {P = laterΩ (leafBelow ≻ le c₁)}
-        (LaterClose.lRev le {w = w′} env₁ envR₁ orc₀ nβ R p)
+        (LaterClose.lRev le {w = w′} env₁ envR₁ orc₀ nβ R s p)
 
     conO≻ : (∀ {k} → suc k ≤ n′ → Oracle ≻ k) → ∀ Ys₀
       → Close ≻ w′
           (sem (onlyLeafS ≻ le (sdesc [] (map (renameWrap ρR₁) Ys₀) c₁)))
-          (λ V → V ↓ makeConceal β R (leftTy c₁)) (λ V → V)
-    conO≻ orc₀ [] = GClose.gCon le {w = w′} orc₀ R env₁ envR₁ nβ p
+          (λ V → V ⟨ con s R (leftTy c₁) ⟩) (λ V → V)
+    conO≻ orc₀ [] = GClose.gCon le {w = w′} orc₀ R env₁ envR₁ nβ s p
     conO≻ orc₀ (W ∷ Ys₀) =
       closeWr ≻ {w = w′} (map (renameWrap ρR₁) (W ∷ Ys₀)) c₁
         {P = laterΩ (leafBelow ≻ le c₁)}
-        (LaterClose.lCon le {w = w′} env₁ envR₁ orc₀ nβ R p)
+        (LaterClose.lCon le {w = w′} env₁ envR₁ orc₀ nβ R s p)
 
-    rev : ∀ d₀ → (∀ {k} → suc k ≤ n′ → Oracle d₀ k) → ∀ Xs₀
+    revF : ∀ d₀ → (∀ {k} → suc k ≤ n′ → Oracle d₀ k) → ∀ Xs₀
       → Close d₀ w′ (OL d₀ Xs₀)
-          (λ V → V ↑ 〖 β , R ↑ repL (map (renameVar ρL₁) Xs₀) c₁ 〗)
+          (λ V → V ⟨ rev s R (repL (map (renameVar ρL₁) Xs₀) c₁) ⟩)
           (λ V → V)
-    rev d₀ orc₀ (X ∷ Xs₀) =
-      idL-rev d₀ (gOL d₀ (X ∷ Xs₀)) R (nb X)
+    revF d₀ orc₀ (X ∷ Xs₀) =
+      idL-rev d₀ (gOL d₀ (X ∷ Xs₀)) s R (nb X)
         (close-id d₀ (gOL d₀ (X ∷ Xs₀)))
-    rev ≺ orc₀ [] = SN.revLS orc₀ nβ R Ys′
-    rev ≻ orc₀ [] = revO≻ orc₀ Ys
+    revF ≺ orc₀ [] = SN.revLS orc₀ nβ R s Ys′
+    revF ≻ orc₀ [] = revO≻ orc₀ Ys
 
-    con : ∀ d₀ → (∀ {k} → suc k ≤ n′ → Oracle d₀ k) → ∀ Xs₀
+    conF : ∀ d₀ → (∀ {k} → suc k ≤ n′ → Oracle d₀ k) → ∀ Xs₀
       → Close d₀ w′ (OL d₀ Xs₀)
-          (λ V → V ↓ makeConceal β R (repL (map (renameVar ρL₁) Xs₀) c₁))
+          (λ V → V ⟨ con s R (repL (map (renameVar ρL₁) Xs₀) c₁) ⟩)
           (λ V → V)
-    con d₀ orc₀ (X ∷ Xs₀) =
-      idL-con d₀ (gOL d₀ (X ∷ Xs₀)) R (nb X)
+    conF d₀ orc₀ (X ∷ Xs₀) =
+      idL-con d₀ (gOL d₀ (X ∷ Xs₀)) s R (nb X)
         (close-id d₀ (gOL d₀ (X ∷ Xs₀)))
-    con ≺ orc₀ [] = SN.conLS orc₀ nβ R Ys′
-    con ≻ orc₀ [] = conO≻ orc₀ Ys
-
+    conF ≺ orc₀ [] = SN.conLS orc₀ nβ R s Ys′
+    conF ≻ orc₀ [] = conO≻ orc₀ Ys
 
 ------------------------------------------------------------------------
 -- The oracle, by induction on the bound

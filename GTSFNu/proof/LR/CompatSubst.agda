@@ -50,8 +50,6 @@ rename-cong h ($ κ) = refl
 rename-cong h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (rename-cong h L) (rename-cong h M)
 rename-cong h (M ⟨ c ⟩) = cong (λ M′ → M′ ⟨ c ⟩) (rename-cong h M)
-rename-cong h (M ↑ c) = cong (λ M′ → M′ ↑ c) (rename-cong h M)
-rename-cong h (M ↓ c) = cong (λ M′ → M′ ↓ c) (rename-cong h M)
 rename-cong h blame = refl
 
 exts-cong : ∀ {σ σ′ : Subst Δ} → (∀ x → σ x ≡ σ′ x)
@@ -70,8 +68,6 @@ subst-cong h ($ κ) = refl
 subst-cong h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (subst-cong h L) (subst-cong h M)
 subst-cong h (M ⟨ c ⟩) = cong (λ M′ → M′ ⟨ c ⟩) (subst-cong h M)
-subst-cong h (M ↑ c) = cong (λ M′ → M′ ↑ c) (subst-cong h M)
-subst-cong h (M ↓ c) = cong (λ M′ → M′ ↓ c) (subst-cong h M)
 subst-cong h blame = refl
 
 ------------------------------------------------------------------------
@@ -90,8 +86,6 @@ renᵗ-rename ρ r ($ κ) = refl
 renᵗ-rename ρ r (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renᵗ-rename ρ r L) (renᵗ-rename ρ r M)
 renᵗ-rename ρ r (M ⟨ c ⟩) = cong (λ M′ → M′ ⟨ _ ⟩) (renᵗ-rename ρ r M)
-renᵗ-rename ρ r (M ↑ c) = cong (λ M′ → M′ ↑ _) (renᵗ-rename ρ r M)
-renᵗ-rename ρ r (M ↓ c) = cong (λ M′ → M′ ↓ _) (renᵗ-rename ρ r M)
 renᵗ-rename ρ r blame = refl
 
 -- the shift past a new type variable commutes with a renaming under it
@@ -128,8 +122,6 @@ renᵗ-subst ρ h ($ κ) = refl
 renᵗ-subst ρ h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renᵗ-subst ρ h L) (renᵗ-subst ρ h M)
 renᵗ-subst ρ h (M ⟨ c ⟩) = cong (λ M′ → M′ ⟨ _ ⟩) (renᵗ-subst ρ h M)
-renᵗ-subst ρ h (M ↑ c) = cong (λ M′ → M′ ↑ _) (renᵗ-subst ρ h M)
-renᵗ-subst ρ h (M ↓ c) = cong (λ M′ → M′ ↓ _) (renᵗ-subst ρ h M)
 renᵗ-subst ρ h blame = refl
 
 ------------------------------------------------------------------------
@@ -156,8 +148,6 @@ rename-rename r s t h (L ⊕[ op ] M) =
     (rename-rename r s t h M)
 rename-rename r s t h (M ⟨ c ⟩) =
   cong (λ M′ → M′ ⟨ c ⟩) (rename-rename r s t h M)
-rename-rename r s t h (M ↑ c) = cong (λ M′ → M′ ↑ c) (rename-rename r s t h M)
-rename-rename r s t h (M ↓ c) = cong (λ M′ → M′ ↓ c) (rename-rename r s t h M)
 rename-rename r s t h blame = refl
 
 subst-rename : (σ τ : Subst Δ) (r : Rename) → (∀ x → σ (r x) ≡ τ x)
@@ -181,10 +171,6 @@ subst-rename σ τ r h (L ⊕[ op ] M) =
     (subst-rename σ τ r h M)
 subst-rename σ τ r h (M ⟨ c ⟩) =
   cong (λ M′ → M′ ⟨ c ⟩) (subst-rename σ τ r h M)
-subst-rename σ τ r h (M ↑ c) =
-  cong (λ M′ → M′ ↑ c) (subst-rename σ τ r h M)
-subst-rename σ τ r h (M ↓ c) =
-  cong (λ M′ → M′ ↓ c) (subst-rename σ τ r h M)
 subst-rename σ τ r h blame = refl
 
 rename-subst : (r : Rename) (σ τ : Subst Δ) → (∀ x → rename r (σ x) ≡ τ x)
@@ -213,10 +199,6 @@ rename-subst r σ τ h (L ⊕[ op ] M) =
     (rename-subst r σ τ h M)
 rename-subst r σ τ h (M ⟨ c ⟩) =
   cong (λ M′ → M′ ⟨ c ⟩) (rename-subst r σ τ h M)
-rename-subst r σ τ h (M ↑ c) =
-  cong (λ M′ → M′ ↑ c) (rename-subst r σ τ h M)
-rename-subst r σ τ h (M ↓ c) =
-  cong (λ M′ → M′ ↓ c) (rename-subst r σ τ h M)
 rename-subst r σ τ h blame = refl
 
 subst-subst : (τ σ υ : Subst Δ) → (∀ x → subst τ (σ x) ≡ υ x)
@@ -248,8 +230,6 @@ subst-subst τ σ υ h (L ⊕[ op ] M) =
     (subst-subst τ σ υ h M)
 subst-subst τ σ υ h (M ⟨ c ⟩) =
   cong (λ M′ → M′ ⟨ c ⟩) (subst-subst τ σ υ h M)
-subst-subst τ σ υ h (M ↑ c) = cong (λ M′ → M′ ↑ c) (subst-subst τ σ υ h M)
-subst-subst τ σ υ h (M ↓ c) = cong (λ M′ → M′ ↓ c) (subst-subst τ σ υ h M)
 subst-subst τ σ υ h blame = refl
 
 -- substitution at the variables is the identity
@@ -269,8 +249,6 @@ subst-id σ h M = trans (subst-cong h M) (go M)
   go ($ κ) = refl
   go (L ⊕[ op ] N) = cong₂ (λ L′ N′ → L′ ⊕[ op ] N′) (go L) (go N)
   go (N ⟨ c ⟩) = cong (λ N′ → N′ ⟨ c ⟩) (go N)
-  go (N ↑ c) = cong (λ N′ → N′ ↑ c) (go N)
-  go (N ↓ c) = cong (λ N′ → N′ ↓ c) (go N)
   go blame = refl
 
 ------------------------------------------------------------------------

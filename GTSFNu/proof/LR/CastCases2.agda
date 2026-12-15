@@ -25,6 +25,8 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉; renameᵐ⇝; ♯-⌈⌉)
+open import proof.Coercion using (⌈⌉-renameᵐ)
 open import CastTerms using (Term; Value; _⟨_⟩; _·_; renameᵗᵐ; _《_》;
   fun; ⊢⟨⟩; ⊢·)
 open import Reduction using (_—→_; β-⇒)
@@ -67,10 +69,11 @@ open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR;
 castRen : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
     (ρ : Θ ↪ᵗ Θ′) (s : SubstEnv∼ μ ν σ) {A B} (c : μ ⊢ A ∼ B)
     (Q : Term Θ′)
-  → Q ⟨ renameᵐᶜ ρ (subst∼ s c) ⟩ ≡ Q ⟨ subst∼ (renSE ρ s) c ⟩
+  → Q ⟨ renameᵐ⇝ ρ ⌈ subst∼ s c ⌉ ⟩ ≡ Q ⟨ ⌈ subst∼ (renSE ρ s) c ⌉ ⟩
 castRen {ν = ν} ρ s c Q =
-  ≅ᶜ-⟨⟩ Q (rns (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
-    (ren-after (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s) c)
+  trans (cong (λ c′ → Q ⟨ c′ ⟩) (⌈⌉-renameᵐ ρ (subst∼ s c)))
+    (≅ᶜ-⟨⟩ Q (rns (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
+      (ren-after (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s) c))
 
 private
   ⇒-inj : ∀ {Δ} {A B A′ B′ : Ty Δ} → A ⇒ B ≡ A′ ⇒ B′
@@ -90,9 +93,10 @@ typedCast : ∀ {Δ′} {w : World} {ρ : Δ′ ⇒ˢ ΔR w} {σ A B} {V}
     {μ : Env∼ (storeR w)}
   → PreB w ρ σ A → PreB w ρ σ B → Typedᴿ w (substᵗ ρ A) V
   → (c : μ ⊢ substᵗ σ A ∼ substᵗ σ B)
-  → Typedᴿ w (substᵗ ρ B) (V ⟨ c ⟩)
+  → Typedᴿ w (substᵗ ρ B) (V ⟨ ⌈ c ⌉ ⟩)
 typedCast {σ = σ} {B = B} pa pb t c =
-  typedᴿ (substᵗ σ B) (pre≡ pb) (⊢⟨⟩ (pre-typed pa t) c)
+  typedᴿ (substᵗ σ B) (pre≡ pb)
+    (⊢⟨⟩ (pre-typed pa t) ⌈ c ⌉ (♯-⌈⌉ c refl))
 
 ------------------------------------------------------------------------
 -- A left `↦` against a right `↦`
@@ -122,15 +126,15 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ ihc ihd dr n (⇒⊑⇒ p₁ p₂) (
   where
   f′ = from⇒ dr f
 
-  g : funRel dr n r₁ r₂ w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩)
-        (Vr ⟨ subst∼ (sR h) (c′ ↦ d′) ⟩)
+  g : funRel dr n r₁ r₂ w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h) (c′ ↦ d′) ⌉ ⟩)
   g {w′} e {n′} le Wl Wr wl wr a tW =
     ℰᵍ-≡ (sym (cong (_· Wl) (castRen (ρL e) (sL h) (c ↦ d) Vl′)))
       (sym (cong (_· Wr) (castRen (ρS e) (sR h) (c′ ↦ d′) Vr′)))
       (fromℰ dr le r₂ w′
         (ℰ-both dr n′ r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
-          ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′} (just (cast dL))
-            (just (cast dR)) tApp
+          ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′}
+            (just (cast ⌈ dL ⌉)) (just (cast ⌈ dR ⌉)) tApp
             (app-core dr s p₁ p₂ w′ vl′ vr′ nothing nothing tU
               (inner s<) (funAt s<)
               (λ e″ k≤ ql qr r → ℰ-value dr _ p₂ _ ql qr r))
@@ -155,18 +159,20 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ ihc ihd dr n (⇒⊑⇒ p₁ p₂) (
     pAdom = PreB-dom pA′
     pAcod = PreB-cod pA′
 
-    tU : Typedᴿ w′ (substᵗ (δr δ′) C) (Wr ⟨ cR ⟩)
+    tU : Typedᴿ w′ (substᵗ (δr δ′) C) (Wr ⟨ ⌈ cR ⌉ ⟩)
     tU = typedCast pAdom pCdom tW cR
 
     tF : Typedᴿ w′ (substᵗ (δr δ′) (C ⇒ D)) Vr′
     tF = Typedᴿ-≡ (renameᵗ-subst (toRenameᵗ (ρR e)) (δr δ) (C ⇒ D))
       (Typedᴿ-mono e t)
 
-    tApp : Typedᴿ w′ (substᵗ (δr δ′) D) (Vr′ · (Wr ⟨ cR ⟩))
+    tApp : Typedᴿ w′ (substᵗ (δr δ′) D) (Vr′ · (Wr ⟨ ⌈ cR ⌉ ⟩))
     tApp = typedᴿ (substᵗ (σR h′) D) (pre≡ pCcod)
-      (⊢· (pre-typed pC′ tF) (⊢⟨⟩ (pre-typed pAdom tW) cR))
+      (⊢· (pre-typed pC′ tF)
+        (⊢⟨⟩ (pre-typed pAdom tW) ⌈ cR ⌉ (♯-⌈⌉ cR refl)))
 
-    inner : ∀ {s} → s < n′ → ℰ dr s p₁ w′ δ′s (Wl ⟨ cL ⟩) (Wr ⟨ cR ⟩)
+    inner : ∀ {s} → s < n′
+      → ℰ dr s p₁ w′ δ′s (Wl ⟨ ⌈ cL ⌉ ⟩) (Wr ⟨ ⌈ cR ⌉ ⟩)
     inner {s} s< =
       ihc dr s r₁ p₁ w′ (flipHyp h′) pAdom pCdom wl wr
         (tW , 𝒱-down dr (<⇒≤ s<) r₁ w′ (good h′)
@@ -179,8 +185,8 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ ihc ihd dr n (⇒⊑⇒ p₁ p₂) (
     Kd : ∀ s {w″} (e″ : w″ ⊒ w′) {k} → k ≤ s → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′s ↑ᴵ e″) Ql Qr
       → Typedᴿ w″ (substᵗ (δr (δ′ ↑ᴵ e″)) D) Qr
-      → ℰ dr k r₂ w″ (δ′ ↑ᴵ e″) (Ql ⟨ renameᵐᶜ (ρL e″) dL ⟩)
-          (Qr ⟨ renameᵐᶜ (ρS e″) dR ⟩)
+      → ℰ dr k r₂ w″ (δ′ ↑ᴵ e″) (Ql ⟨ renameᵐ⇝ (ρL e″) ⌈ dL ⌉ ⟩)
+          (Qr ⟨ renameᵐ⇝ (ρS e″) ⌈ dR ⌉ ⟩)
     Kd s e″ {k} k≤ {Ql} {Qr} ql qr r tq =
       ℰᵍ-≡ (sym (castRen (ρL e″) (sL h′) d Ql))
         (sym (castRen (ρS e″) (sR h′) d′ Qr))

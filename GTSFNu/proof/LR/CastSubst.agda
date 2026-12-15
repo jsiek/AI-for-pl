@@ -69,6 +69,10 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Data.Maybe using (Maybe; just; nothing; _>>=_)
+import Data.Maybe as Maybe
+open import Coercion using (_⊢_⇝_; ⌈_⌉; id; _↦_; ∀ᶜ_; _!; ？_; inst_;
+  gen_; bot-elim; bot-intro; _♯_; _♭_; ∀♯_)
 open import CastTerms using (Term; _⟨_⟩)
 open import proof.LR.EagerCast using (Eager; NotInst; e-id; e-↦; e-∀; e-!; e-？;
   e-inst; e-gen; e-bot-elim; e-bot-intro)
@@ -161,7 +165,7 @@ module _ {Δ} {μ μ′ : Env∼ Δ} {A B A′ B′ : Ty Δ} {c : μ ⊢ A ∼ B
   ≅-sym : c ≅ᶜ c′ → c′ ≅ᶜ c
   ≅-sym hrefl = hrefl
 
-  ≅ᶜ-⟨⟩ : (Q : Term Δ) → c ≅ᶜ c′ → Q ⟨ c ⟩ ≡ Q ⟨ c′ ⟩
+  ≅ᶜ-⟨⟩ : (Q : Term Δ) → c ≅ᶜ c′ → Q ⟨ ⌈ c ⌉ ⟩ ≡ Q ⟨ ⌈ c′ ⌉ ⟩
   ≅ᶜ-⟨⟩ Q hrefl = refl
 
 ≅-trans : ∀ {Δ} {μ₁ μ₂ μ₃ : Env∼ Δ} {A₁ B₁ A₂ B₂ A₃ B₃}
@@ -1800,11 +1804,56 @@ renameEnv-flip empty [] = refl
 renameEnv-flip (keep ρ) (v ∷ μ) = cong (flipVar∼ v ∷_) (renameEnv-flip ρ μ)
 renameEnv-flip (skip ρ) μ = cong (X∼X ∷_) (renameEnv-flip ρ μ)
 
+-- the evidence a coercion embeds, if any
+⌊_⌋ : ∀ {Δ} {μ : Env∼ Δ} {A B} → μ ⊢ A ⇝ B → Maybe (μ ⊢ A ∼ B)
+⌊ id a ⌋ = just (id a)
+⌊ c ↦ d ⌋ = ⌊ c ⌋ >>= λ c′ → ⌊ d ⌋ >>= λ d′ → just (c′ ↦ d′)
+⌊ ∀ᶜ c ⌋ = Maybe.map ∀ᶜ_ ⌊ c ⌋
+⌊ _! ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ = Maybe.map (λ c′ → _! ⦃ g ⦄ ⦃ e ⦄ c′ ⦃ a ⦄) ⌊ c ⌋
+⌊ ？_ ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ = Maybe.map (λ c′ → ？_ ⦃ g ⦄ ⦃ e ⦄ c′ ⦃ a ⦄) ⌊ c ⌋
+⌊ inst_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ = Maybe.map (λ c′ → inst_ ⦃ n ⦄ ⦃ z ⦄ c′ h) ⌊ c ⌋
+⌊ gen_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ = Maybe.map (λ c′ → gen_ ⦃ n ⦄ ⦃ z ⦄ c′ h) ⌊ c ⌋
+⌊ bot-elim ⌋ = just bot-elim
+⌊ bot-intro ⌋ = just bot-intro
+⌊ X ♯ R ⌋ = nothing
+⌊ X ♭ R ⌋ = nothing
+⌊ ∀♯ c ⌋ = nothing
+
+⌊⌈⌉⌋ : ∀ {Δ} {μ : Env∼ Δ} {A B} (c : μ ⊢ A ∼ B) → ⌊ ⌈ c ⌉ ⌋ ≡ just c
+⌊⌈⌉⌋ (id a) = refl
+⌊⌈⌉⌋ (c ↦ d) rewrite ⌊⌈⌉⌋ c | ⌊⌈⌉⌋ d = refl
+⌊⌈⌉⌋ (∀ᶜ c) rewrite ⌊⌈⌉⌋ c = refl
+⌊⌈⌉⌋ (c !) rewrite ⌊⌈⌉⌋ c = refl
+⌊⌈⌉⌋ (？ c) rewrite ⌊⌈⌉⌋ c = refl
+⌊⌈⌉⌋ (inst_ c h) rewrite ⌊⌈⌉⌋ c = refl
+⌊⌈⌉⌋ (gen_ c h) rewrite ⌊⌈⌉⌋ c = refl
+⌊⌈⌉⌋ bot-elim = refl
+⌊⌈⌉⌋ bot-intro = refl
+
+-- the evidence of a cast term, packed with its indices
+record PackedEv (Δ : TyCtx) : Set where
+  constructor pk
+  field
+    {pμ} : Env∼ Δ
+    {pA pB} : Ty Δ
+    pc : pμ ⊢ pA ∼ pB
+
+castOf : ∀ {Δ} → Term Δ → Maybe (PackedEv Δ)
+castOf (M ⟨ c ⟩) = Maybe.map pk ⌊ c ⌋
+castOf M = nothing
+
 -- equal cast terms have equal casts
 ⟨⟩-inj : ∀ {Δ} {Q : Term Δ} {μ μ′ : Env∼ Δ} {A B A′ B′}
     {c : μ ⊢ A ∼ B} {c′ : μ′ ⊢ A′ ∼ B′}
-  → Q ⟨ c ⟩ ≡ Q ⟨ c′ ⟩ → c ≅ᶜ c′
-⟨⟩-inj refl = hrefl
+  → Q ⟨ ⌈ c ⌉ ⟩ ≡ Q ⟨ ⌈ c′ ⌉ ⟩ → c ≅ᶜ c′
+⟨⟩-inj {c = c} {c′} eq =
+  unpk (trans (cong (Maybe.map pk) (sym (⌊⌈⌉⌋ c)))
+         (trans (cong castOf eq) (cong (Maybe.map pk) (⌊⌈⌉⌋ c′))))
+  where
+  unpk : ∀ {Δ} {μ μ′ : Env∼ Δ} {A B A′ B′}
+      {c : μ ⊢ A ∼ B} {c′ : μ′ ⊢ A′ ∼ B′}
+    → just (pk c) ≡ just (pk c′) → c ≅ᶜ c′
+  unpk refl = hrefl
 
 -- a cast whose index is an equation does not depend on its proof
 irr : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} {a b : Var∼}
@@ -2025,10 +2074,10 @@ module CastL {Δ Θ Θ′ Θ″} {ν : Env∼ Δ} {νL : Env∼ Θ} {σL : Δ �
   castL : ∀ {τ : ℕ.suc Δ ⇒ˢ Θ″} (h : ∀ X → σC X ≡ τ X) {A B}
       (c : extᵐ ν ⊢ A ∼ B)
       (Q : Term Θ″)
-    → Q ⟨ subst∼ (envL h) c ⟩
-      ≡ Q ⟨ renameᵐᶜ ρ″
-              (rename∼ (extᵗ (toRenameᵗ ρ)) eL
-                (subst∼ (ext-SubstEnv∼ sL) c) [ T ]ᶜ) ⟩
+    → Q ⟨ ⌈ subst∼ (envL h) c ⌉ ⟩
+      ≡ Q ⟨ ⌈ renameᵐᶜ ρ″
+                (rename∼ (extᵗ (toRenameᵗ ρ)) eL
+                  (subst∼ (ext-SubstEnv∼ sL) c) [ T ]ᶜ) ⌉ ⟩
   castL h c Q = ≅ᶜ-⟨⟩ Q
     (≅-sym (subst-subst (seq-fuse h (ext-SubstEnv∼ sL) M) c)
      ⟫ ≅-sym (srn (extᵗ (toRenameᵗ ρ)) eL
@@ -2141,9 +2190,9 @@ module CastR {Δ′ Θ Θ″} {ν′ : Env∼ Δ′} {νR : Env∼ Θ} {σR : Δ
 
   castR : ∀ {τ : Δ′ ⇒ˢ Θ″} (h : ∀ X → σC X ≡ τ X) {A B}
       (c : instᵐ ν′ ⊢ A ∼ ⇑ᵗ B) (Q : Term Θ″)
-    → Q ⟨ subst∼ (envR h) (c [ ★/0 ]ᶜ) ⟩
-      ≡ Q ⟨ renameᵐᶜ ρS (↑ᶜ ((subst-right-∼ (substᵗ-shift σR B)
-              (subst∼ (inst-SubstEnv∼ sR) c)) [ ★/0 ]ᶜ)) ⟩
+    → Q ⟨ ⌈ subst∼ (envR h) (c [ ★/0 ]ᶜ) ⌉ ⟩
+      ≡ Q ⟨ ⌈ renameᵐᶜ ρS (↑ᶜ ((subst-right-∼ (substᵗ-shift σR B)
+                (subst∼ (inst-SubstEnv∼ sR) c)) [ ★/0 ]ᶜ)) ⌉ ⟩
   castR h {B = B} c Q = ≅ᶜ-⟨⟩ Q
     (subst-sr (envR h) (shift-openᵗ B ★) _
      ⟫ subst-subst (fuseR h) c

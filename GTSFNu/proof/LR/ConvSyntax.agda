@@ -17,13 +17,15 @@ open import Axiom.UniquenessOfIdentityProofs.WithK using (uip)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Fin.Properties using (_≟_; suc-injective)
+open import Data.Nat using () renaming (suc to sucℕ)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency using
-  (Env∼; _‼_; X♯; flipᵐ; extᵐ; flip-rename-env; extᵐ-rename)
+  (Env∼; _‼_; X♯; flipᵐ; extᵐ; flip-rename-env; extᵐ-rename; _↪ᵗ_;
+   toRenameᵗ; renameEnv∼; renameEnv∼-preserves)
 open import Coercion
 open import CastTerms using (Term; _⟨_⟩)
 open import proof.TermRename using
@@ -204,6 +206,75 @@ makeConceal-other : ∀ {μ : Env∼ Δ} {X Y : TyVar Δ} R {T}
 makeConceal-other {X = X} {Y} R m refl ne with X ≟ Y
 makeConceal-other {X = X} {.X} R m refl ne | yes refl = ⊥-elim (ne refl)
 makeConceal-other {X = X} {Y} R m refl ne | no ne′ = refl
+
+------------------------------------------------------------------------
+-- Seal spots
+------------------------------------------------------------------------
+
+-- a mode at which the variable α may be sealed.  The relation and the
+-- reduction rules read seals at any mode; a generated coercion's mode
+-- only moves under `↦` (flipped) and `∀♯` (extended), so the lemmas
+-- about generated coercions hold at every spot.
+record Spot {Δ} (α : TyVar Δ) : Set where
+  constructor spot
+  field
+    {spotᵐ} : Env∼ Δ
+    spot‼ : spotᵐ ‼ α ≡ X♯
+
+open Spot public
+
+-- the generated reveal and conceal, the seal and the unseal at a spot
+rev : ∀ {α : TyVar Δ} (s : Spot α) (R B : Ty Δ)
+  → spotᵐ s ⊢ B ⇝ replaceTy α R B
+rev {α = α} s R B = 〖 α , R ↑ B 〗 ⦃ spot‼ s ⦄
+
+con : ∀ {α : TyVar Δ} (s : Spot α) (R B : Ty Δ)
+  → spotᵐ s ⊢ replaceTy α R B ⇝ B
+con {α = α} s R B = makeConceal α R B ⦃ spot‼ s ⦄
+
+sealᶜ : ∀ {α : TyVar Δ} (s : Spot α) (R : Ty Δ) → spotᵐ s ⊢ R ⇝ ＇ α
+sealᶜ {α = α} s R = _♯_ α R ⦃ spot‼ s ⦄
+
+unsealᶜ : ∀ {α : TyVar Δ} (s : Spot α) (R : Ty Δ) → spotᵐ s ⊢ ＇ α ⇝ R
+unsealᶜ {α = α} s R = _♭_ α R ⦃ spot‼ s ⦄
+
+-- the spot of a function's domain, and of a `∀♯`'s body
+flipₛ : ∀ {α : TyVar Δ} → Spot α → Spot α
+flipₛ {α = α} s = spot {spotᵐ = flipᵐ (spotᵐ s)} (flip-X♯ (spotᵐ s) α (spot‼ s))
+
+sucₛ : ∀ {α : TyVar Δ} → Spot α → Spot {sucℕ Δ} (suc α)
+sucₛ s = spot {spotᵐ = extᵐ (spotᵐ s)} (spot‼ s)
+
+-- a spot renamed
+renₛ : ∀ (ρ : Δ ↪ᵗ Δ′) {α : TyVar Δ} → Spot α → Spot (toRenameᵗ ρ α)
+renₛ ρ {α} s = spot {spotᵐ = renameEnv∼ ρ (spotᵐ s)}
+  (trans (renameEnv∼-preserves ρ (spotᵐ s) α) (spot‼ s))
+
+-- the spot of the reveal that reduction wraps
+sealₛ : (X : TyVar Δ) → Spot X
+sealₛ X = spot {spotᵐ = sealᵐ} (sealᵐ-‼ X)
+
+-- a spot along an equation of variables
+moveₛ : ∀ {α α′ : TyVar Δ} → α ≡ α′ → Spot α → Spot α′
+moveₛ refl s = s
+
+-- the generated coercions at their own variable
+rev-self : ∀ {α : TyVar Δ} (s : Spot α) R {T} → T ≡ ＇ α
+  → rev s R T ≈ᶜ unsealᶜ s R
+rev-self {α = α} s R = 〖〗-self α R (spot‼ s)
+
+con-self : ∀ {α : TyVar Δ} (s : Spot α) R {T} → T ≡ ＇ α
+  → con s R T ≈ᶜ sealᶜ s R
+con-self {α = α} s R = makeConceal-self α R (spot‼ s)
+
+-- the generated coercions at another variable
+rev-other : ∀ {α Y : TyVar Δ} (s : Spot α) R {T} → T ≡ ＇ Y → Y ≢ α
+  → rev s R T ≈ᶜ id {μ = spotᵐ s} (＇ Y)
+rev-other s R = 〖〗-other R (spot‼ s)
+
+con-other : ∀ {α Y : TyVar Δ} (s : Spot α) R {T} → T ≡ ＇ Y → Y ≢ α
+  → con s R T ≈ᶜ id {μ = spotᵐ s} (＇ Y)
+con-other s R = makeConceal-other R (spot‼ s)
 
 -- a variable outside the renaming's image is not replaced
 replaceTy-new : (ρ : Δ ⇒ʳ Δ′) {β : TyVar Δ′} (R : Ty Δ′)

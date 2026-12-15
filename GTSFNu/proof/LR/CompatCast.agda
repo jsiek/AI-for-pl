@@ -37,6 +37,8 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉; renameᵐ⇝; ♯-⌈⌉)
+open import proof.Coercion using (⌈⌉-renameᵐ)
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ; ⊢⟨⟩)
 open import Elaborate using (dynamic-function-cast)
 open import proof.TermRename using (renameEnv∼-∘; toRenameᵗ-∘′)
@@ -202,7 +204,7 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} (w : World)
     g = goodV vf
 
     sym⟨⟩ : ∀ {Θ} {μ μ′ : Env∼ Θ} {A B A′ B′} {c : μ ⊢ A ∼ B}
-        {c′ : μ′ ⊢ A′ ∼ B′} → c ≅ᶜ c′ → ∀ V → V ⟨ c′ ⟩ ≡ V ⟨ c ⟩
+        {c′ : μ′ ⊢ A′ ∼ B′} → c ≅ᶜ c′ → ∀ V → V ⟨ ⌈ c′ ⌉ ⟩ ≡ V ⟨ ⌈ c ⌉ ⟩
     sym⟨⟩ h V = sym (≅ᶜ-⟨⟩ V h)
 
   varFund : VarI Φ Φ d w δ δ sL sR
@@ -309,13 +311,23 @@ cast-comp {μ = μ} π η c =
     (renameEnv∼-preserves (π ∘↪ η) μ) (renameEnv∼-∘ π η μ)
     (toRenameᵗ-∘′ π η) c
 
+-- a cast of a program, renamed twice
+ren-twice : ∀ {Θ₁ Θ₂} {μ : Env∼ Δ} {A B} (π : Θ₁ ↪ᵗ Θ₂) (η : Δ ↪ᵗ Θ₁)
+    (c : μ ⊢ A ∼ B) (V : Term Θ₂)
+  → V ⟨ renameᵐ⇝ π (renameᵐ⇝ η ⌈ c ⌉) ⟩
+    ≡ V ⟨ ⌈ renameᵐᶜ π (renameᵐᶜ η c) ⌉ ⟩
+ren-twice π η c V =
+  cong (λ c′ → V ⟨ c′ ⟩)
+    (trans (cong (renameᵐ⇝ π) (⌈⌉-renameᵐ η c))
+      (⌈⌉-renameᵐ π (renameᵐᶜ η c)))
+
 castAt : ∀ d n {Φ : Corr Δ Δ′} {w : World} {ηL ηR}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     {C A : Ty Δ} {C′ A′ : Ty Δ′} (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′)
   → Eager c → Eager c′ → (p : Φ ⊢ C ⊑ C′) (r : Φ ⊢ A ⊑ A′)
   → FundI Φ w ηL ηR δ → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱 d n p w δ Vl Vr → Typedᴿ w (substᵗ (δr δ) C′) Vr
-  → ℰ d n r w δ (Vl ⟨ renameᵐᶜ ηL c ⟩) (Vr ⟨ renameᵐᶜ ηR c′ ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ renameᵐᶜ ηL c ⌉ ⟩) (Vr ⟨ ⌈ renameᵐᶜ ηR c′ ⌉ ⟩)
 castAt d n {w = w} {ηL} {ηR} {δ} {ν} {ν′} {C′ = C′} {A′ = A′} c c′ ec ec′
     p r f {Vl} {Vr} vl vr a t =
   ℰ-resp d n r w (≈ᴵ-sym (storeI≈ f))
@@ -337,21 +349,26 @@ compat-⟨⟩ : ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ C C′ A A′
   → Φ ∣ γ ⊨ M ⊑ M′ ⦂ C ⊑ C′ ∶ p
   → (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′) → Eager c → Eager c′
   → (r : Φ ⊢ A ⊑ A′)
-  → Φ ∣ γ ⊨ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′ ∶ r
-typedR (compat-⟨⟩ h c c′ ec ec′ r) = ⊢⟨⟩ (typedR h) c′
+  → Φ ∣ γ ⊨ M ⟨ ⌈ c ⌉ ⟩ ⊑ M′ ⟨ ⌈ c′ ⌉ ⟩ ⦂ A ⊑ A′ ∶ r
+typedR (compat-⟨⟩ h c c′ ec ec′ r) =
+  ⊢⟨⟩ (typedR h) ⌈ c′ ⌉ (♯-⌈⌉ c′ refl)
 run (compat-⟨⟩ {C′ = C′} {p = p} h c c′ ec ec′ r) d n w ηL ηR δ f σL σR G =
-  ℰ-bind₂ᵀ d n p r w (just (cast (renameᵐᶜ ηL c)))
-    (just (cast (renameᵐᶜ ηR c′))) (closeTyped d n (typedR h) f G)
+  ℰ-bind₂ᵀ d n p r w (just (cast (renameᵐ⇝ ηL ⌈ c ⌉)))
+    (just (cast (renameᵐ⇝ ηR ⌈ c′ ⌉))) (closeTyped d n (typedR h) f G)
     (run h d n w ηL ηR δ f σL σR G) K
   where
   K : ∀ {w′} (e : w′ ⊒ w) {n′} → n′ ≤ n → ∀ {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n′ p w′ (δ ↑ᴵ e) Vl Vr
     → Typedᴿ w′ (substᵗ (δr (δ ↑ᴵ e)) C′) Vr
-    → ℰ d n′ r w′ (δ ↑ᴵ e) (Vl ⟨ renameᵐᶜ (ρL e) (renameᵐᶜ ηL c) ⟩)
-        (Vr ⟨ renameᵐᶜ (ρS e) (renameᵐᶜ ηR c′) ⟩)
+    → ℰ d n′ r w′ (δ ↑ᴵ e)
+        (Vl ⟨ renameᵐ⇝ (ρL e) (renameᵐ⇝ ηL ⌈ c ⌉) ⟩)
+        (Vr ⟨ renameᵐ⇝ (ρS e) (renameᵐ⇝ ηR ⌈ c′ ⌉) ⟩)
   K e {n′} le {Vl} {Vr} vl vr a t =
-    ℰᵍ-≡ (sym (≅ᶜ-⟨⟩ Vl (cast-comp (ρL e) ηL c)))
-      (sym (≅ᶜ-⟨⟩ Vr (cast-comp (ρS e) ηR c′)))
+    ℰᵍ-≡
+      (trans (sym (≅ᶜ-⟨⟩ Vl (cast-comp (ρL e) ηL c)))
+        (sym (ren-twice (ρL e) ηL c Vl)))
+      (trans (sym (≅ᶜ-⟨⟩ Vr (cast-comp (ρS e) ηR c′)))
+        (sym (ren-twice (ρS e) ηR c′ Vr)))
       (castAt d n′ c c′ ec ec′ p r (FundI-↑ f e) vl vr a t)
 
 ------------------------------------------------------------------------
@@ -361,10 +378,11 @@ run (compat-⟨⟩ {C′ = C′} {p = p} h c c′ ec ec′ r) d n w ηL ηR δ f
 compat-⊑⟨⟩ : ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ A p}
   → Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ ★ ∶ p
   → (r : Φ ⊢ A ⊑ ★ ⇒ ★)
-  → Φ ∣ γ ⊨ M ⊑ M′ ⟨ dynamic-function-cast ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r
-typedR (compat-⊑⟨⟩ h r) = ⊢⟨⟩ (typedR h) dynamic-function-cast
+  → Φ ∣ γ ⊨ M ⊑ M′ ⟨ ⌈ dynamic-function-cast ⌉ ⟩ ⦂ A ⊑ ★ ⇒ ★ ∶ r
+typedR (compat-⊑⟨⟩ h r) =
+  ⊢⟨⟩ (typedR h) ⌈ dynamic-function-cast ⌉ (♯-⌈⌉ dynamic-function-cast refl)
 run (compat-⊑⟨⟩ {p = p} h r) d n w ηL ηR δ f σL σR G =
   ℰ-bind₂ d n p r w nothing
-    (just (cast (renameᵐᶜ ηR dynamic-function-cast)))
+    (just (cast (renameᵐ⇝ ηR ⌈ dynamic-function-cast ⌉)))
     (run h d n w ηL ηR δ f σL σR G)
     (λ {w′} e {n′} le vl vr a → castLemmaR d n′ p r w′ vl vr a)

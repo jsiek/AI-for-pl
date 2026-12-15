@@ -36,8 +36,9 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
-open import Conversion using (〖_,_↑_〗)
-open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; _↑_; ⇑ᵗᵐ; ⊢•)
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯; ↑⇝_; renameᵐ⇝)
+open import proof.Coercion using (⌈⌉-renameᵐ; ⌈⌉-↑; ⌈⌉-close-inst)
+open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; ⇑ᵗᵐ; ⊢•)
 open import Reduction using (bind; []; _∷_; β-inst; _—→[_]_; ↠-refl;
   applyBody;
   ↠-step)
@@ -46,7 +47,7 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (embedᶜˢ; more; none)
-open import proof.LR.Frame using (reveal; cast)
+open import proof.LR.Frame using (cast)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   typing-shiftᵗ-bind)
 open import proof.TypeSafety.Preservation using (reveal-zero-typing;
@@ -62,11 +63,11 @@ open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; leafBelow-⇔; ℰᵍ-map⁺; to; from; iff;
   _⇔_; substᵗ-∘)
 open import proof.LR.PrecisionSubst using (singleˢ; substᵖ)
-open import proof.LR.ConvSyntax using (↑-pk)
+open import proof.LR.ConvSyntax using (sealₛ; renₛ)
 open import proof.LR.ConvLemma using (ConvI; ConvI-newP; ConvI-↑; FreshI;
   fgood; fP; fO; forc; m-pair; PreM-just; PreS; PreS-↑; _,ᵖ_; PreB-ext;
-  revRen;
-  rcRen; pk-ren↑; pk-〖〗; shift-ty; shift-term; open0; annot; new-bind;
+  revRen; ⟨rev⟩-ren; revM-↑; rconv-↑; RS-↑;
+  shift-ty; shift-term; open0; annot; new-bind;
   bind-Σ; PreB; PreB-↑; _↑ˢ_; PreB-body; FreshP-↑; FreshO-↑; both;
   embed-bind; embed-var; pre-typed; pre≡; worldLR; extLR; stᴬ; tagsLR; ιT;
   okBindLR; module SealNewP; worldL; extL)
@@ -180,18 +181,26 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
   Ir = ⇑ᵗᵐ Vr ⦂∀ (bind ★ ▷ᵇ A₀′) [ ＇ zero ]
 
   Ml₁ : Term (suc (ΔL w))
-  Ml₁ = Il ↑ 〖 zero , ★ ↑ A₀ 〗 ⟨ clL ⟩
+  Ml₁ = Il ⟨ 〖 zero , ★ ↑ A₀ 〗♯ ⟩ ⟨ ⌈ clL ⌉ ⟩
 
   Mr₁ : Term (suc (storeR w))
-  Mr₁ = Ir ↑ 〖 zero , ★ ↑ A₀′ 〗 ⟨ clR ⟩
+  Mr₁ = Ir ⟨ 〖 zero , ★ ↑ A₀′ 〗♯ ⟩ ⟨ ⌈ clR ⌉ ⟩
 
-  stepL : Vl ⟨ cwL (sL h) c ne ⟩ —→[ bind ★ ] Ml₁
+  stepL : Vl ⟨ ⌈ cwL (sL h) c ne ⌉ ⟩ —→[ bind ★ ] Ml₁
   stepL = β-inst ⦃ Anv = substNonVar (extsᵗ (δl δ)) Anv ⦄
     ⦃ z∈A = subst-∈ᵗ zA var-∈ ⦄ vl ne
+    (sym (trans (cong ↑⇝_ (⌈⌉-close-inst cI)) (⌈⌉-↑ (cI [ ★/0 ]ᶜ))))
+    where
+    cI = subst-right-∼ (substᵗ-shift (δl δ) B)
+      (subst∼ (inst-SubstEnv∼ (sL h)) c)
 
-  stepR : Vr ⟨ cwL (sR h) c′ ne′ ⟩ —→[ bind ★ ] Mr₁
+  stepR : Vr ⟨ ⌈ cwL (sR h) c′ ne′ ⌉ ⟩ —→[ bind ★ ] Mr₁
   stepR = β-inst ⦃ Anv = substNonVar (extsᵗ (σR h)) Anv′ ⦄
     ⦃ z∈A = subst-∈ᵗ zA′ var-∈ ⦄ vr ne′
+    (sym (trans (cong ↑⇝_ (⌈⌉-close-inst cI)) (⌈⌉-↑ (cI [ ★/0 ]ᶜ))))
+    where
+    cI = subst-right-∼ (substᵗ-shift (σR h) B′)
+      (subst∼ (inst-SubstEnv∼ (sR h)) c′)
 
   w₁ : World
   w₁ = worldLR w ★
@@ -201,7 +210,7 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
 
   -- the right's instantiation is typed (as in preservation's `β-inst`)
   typedI : Typedᴿ w₁ (substᵗ (δr (srcI h ↑ᴵ e₁)) (A′ [ ★ ]ᵗ))
-    (Ir ↑ 〖 zero , ★ ↑ A₀′ 〗)
+    (Ir ⟨ 〖 zero , ★ ↑ A₀′ 〗♯ ⟩)
   typedI = typedᴿ (⇑ᵗ (A₀′ [ ★ ]ᵗ))
     (trans (pre≡ PB) (cong (renameᵗ (toRenameᵗ (ιʷ w₁))) eqT))
     (reveal-zero-typing A₀′ ★
@@ -365,12 +374,16 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
     preA₂ = PreB-↑ (PreB-↑ preA e₁) e″
 
     castL₂ : ∀ (Q : Term (ΔL w″))
-      → Q ⟨ subst∼ (sL hyp₂) (c [ ★/0 ]ᶜ) ⟩ ≡ Q ⟨ renameᵐᶜ (ρL e″) clL ⟩
-    castL₂ Q = CastR.castR (sL h) (ρL e″) hτL c Q
+      → Q ⟨ ⌈ subst∼ (sL hyp₂) (c [ ★/0 ]ᶜ) ⌉ ⟩
+        ≡ Q ⟨ renameᵐ⇝ (ρL e″) ⌈ clL ⌉ ⟩
+    castL₂ Q = trans (CastR.castR (sL h) (ρL e″) hτL c Q)
+      (cong (λ c₀ → Q ⟨ c₀ ⟩) (sym (⌈⌉-renameᵐ (ρL e″) clL)))
 
     castR₂ : ∀ (Q : Term (storeR w″))
-      → Q ⟨ subst∼ (sR hyp₂) (c′ [ ★/0 ]ᶜ) ⟩ ≡ Q ⟨ renameᵐᶜ (ρS e″) clR ⟩
-    castR₂ Q = CastR.castR (sR h) (ρS e″) hτR c′ Q
+      → Q ⟨ ⌈ subst∼ (sR hyp₂) (c′ [ ★/0 ]ᶜ) ⌉ ⟩
+        ≡ Q ⟨ renameᵐ⇝ (ρS e″) ⌈ clR ⌉ ⟩
+    castR₂ Q = trans (CastR.castR (sR h) (ρS e″) hτR c′ Q)
+      (cong (λ c₀ → Q ⟨ c₀ ⟩) (sym (⌈⌉-renameᵐ (ρS e″) clR)))
 
   -- the stages after the two allocations
   module AtS {s} (s< : suc s ≤ n) where
@@ -446,34 +459,37 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
       → Value Ql → Value Qr → 𝒱 d k p₁ w₃ (δsβ ↑ᴵ e₃) Ql Qr
       → ℰ d k p₁ w₃ (δtg ↑ᴵ e₃)
           (mplug (renameMFrame (ρL e₃)
-            (just (reveal 〖 zero , ★ ↑ A₀ 〗))) Ql)
+            (just (cast 〖 zero , ★ ↑ A₀ 〗♯))) Ql)
           (mplug (renameMFrame (ρS e₃)
-            (just (reveal 〖 zero , ★ ↑ A₀′ 〗))) Qr)
+            (just (cast 〖 zero , ★ ↑ A₀′ 〗♯))) Qr)
     K e₃ {k} k≤s {Ql} {Qr} ql qr q =
       ℰᵍ-≡
-        (trans (revRen e₃ (m-pair {Φ = pair Φs} ↔-here zero) zero δsβ δtg
-                 Ql A)
-          (↑-pk (pk-ren↑ (toRenameᵗ (ρL e₃))
-            (pk-〖〗 refl (shift-ty ★ ★) (open0 ★ (δl δ) A)))))
-        (trans (rcRen e₃ (m-pair {Φ = pair Φs} ↔-here zero) σβ σg Qr A′)
-          (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₃))
-            (pk-〖〗 refl (shift-ty ★ ★) (open0 ★ (σR h) A′)))))
-        (revC d p₁ (ConvI-↑ e₃ hβ) (PreM-just refl (PreS-↑ psβ e₃)) k≤s
-          ql qr q)
+        (trans (revRen e₃ mβ (sealₛ zero) δsβ δtg Ql A)
+          (⟨rev⟩-ren (ρL e₃) refl (sealₛ zero) (shift-ty ★ ★)
+            (open0 ★ (δl δ) A)))
+        (trans (revM-↑ e₃ (rconv-↑ (ρL e₃) (ρS e₃) mβ σg) (sealₛ zero) σβ
+                 Qr A′)
+          (⟨rev⟩-ren (ρS e₃) refl (sealₛ zero) (shift-ty ★ ★)
+            (open0 ★ (σR h) A′)))
+        (revC d p₁ (ConvI-↑ e₃ hβ) (renₛ (ρL e₃) (sealₛ zero))
+          (RS-↑ (ρS e₃) (rconv-↑ (ρL e₃) (ρS e₃) mβ σg) (sealₛ zero))
+          (PreM-just refl (PreS-↑ psβ e₃)) k≤s ql qr q)
+      where
+      mβ = m-pair {Φ = pair Φs} ↔-here zero
 
-    inner : ℰ d s p₁ w₁ δtg (Il ↑ 〖 zero , ★ ↑ A₀ 〗)
-      (Ir ↑ 〖 zero , ★ ↑ A₀′ 〗)
+    inner : ℰ d s p₁ w₁ δtg (Il ⟨ 〖 zero , ★ ↑ A₀ 〗♯ ⟩)
+      (Ir ⟨ 〖 zero , ★ ↑ A₀′ 〗♯ ⟩)
     inner = ℰ-bind₂ d s p₁ p₁ w₁ {δ₁ = δsβ} {δ₂ = δtg}
-      (just (reveal 〖 zero , ★ ↑ A₀ 〗))
-      (just (reveal 〖 zero , ★ ↑ A₀′ 〗)) clause K
+      (just (cast 〖 zero , ★ ↑ A₀ 〗♯))
+      (just (cast 〖 zero , ★ ↑ A₀′ 〗♯)) clause K
 
     subI : SubI (singleˢ (★⊑★ {Φ = Φs})) d (suc s) w
       (extPairI ★ ★ Lt (srcI h)) (srcI h)
     subI = SubI★★ d le_n w (srcI h)
 
     -- X := ★ on both sides
-    inner★ : ℰ d s (p★★ p₁) w₁ (srcI h ↑ᴵ e₁) (Il ↑ 〖 zero , ★ ↑ A₀ 〗)
-      (Ir ↑ 〖 zero , ★ ↑ A₀′ 〗)
+    inner★ : ℰ d s (p★★ p₁) w₁ (srcI h ↑ᴵ e₁)
+      (Il ⟨ 〖 zero , ★ ↑ A₀ 〗♯ ⟩) (Ir ⟨ 〖 zero , ★ ↑ A₀′ 〗♯ ⟩)
     inner★ =
       ℰᵍ-map⁺ d s w₁
         (λ le pos w₂ e₂ V V′ a →
@@ -488,13 +504,14 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
     coreI : ℰ d s r w₁ (δ ↑ᴵ e₁) Ml₁ Mr₁
     coreI =
       ℰ-bind₂ᵀ d s (p★★ p₁) r w₁ {δ₁ = srcI h ↑ᴵ e₁} {δ₂ = δ ↑ᴵ e₁}
-        (just (cast clL)) (just (cast clR)) typedI inner★
+        (just (cast ⌈ clL ⌉)) (just (cast ⌈ clR ⌉)) typedI inner★
         (λ e″ {k} k≤ {Ql} {Qr} ql qr q tq →
           ℰᵍ-≡ (IH.castL₂ e″ Ql) (IH.castR₂ e″ Qr)
             (ih d k (p★★ p₁) r _ (IH.hyp₂ e″) (IH.preC₂ e″) (IH.preA₂ e″)
               ql qr (tq , q)))
 
-  out : ℰ d n r w δ (Vl ⟨ cwL (sL h) c ne ⟩) (Vr ⟨ cwL (sR h) c′ ne′ ⟩)
+  out : ℰ d n r w δ (Vl ⟨ ⌈ cwL (sL h) c ne ⌉ ⟩)
+    (Vr ⟨ ⌈ cwL (sR h) c′ ne′ ⌉ ⟩)
   out = allocLR d r stepL stepR (λ s< → AtS.coreI s<)
 
 -- `inst` against `inst` at a source `∀⊑∀`
@@ -509,8 +526,8 @@ caseInstInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (s
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) (`∀ A′) → PreB w (δr δ) (σR h) B′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) ((inst c) B≢★) ⟩)
-      (Vr ⟨ subst∼ (sR h) ((inst c′) B′≢★) ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ subst∼ (sL h) ((inst c) B≢★) ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) ((inst c′) B′≢★) ⌉ ⟩)
 caseInstInst {B = B} {B′ = B′} c B≢★ c′ B′≢★ ih p₁ r d n w {δ} h pC pA vl
     vr hyp
     with substᵗ (δl δ) B ≟Ty ★ | substᵗ (σR h) B′ ≟Ty ★
@@ -542,11 +559,13 @@ ihB : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)} {
   → ∀ {w″} (e″ : w″ ⊒ worldL w) {k} {Ql Qr} → Value Ql → Value Qr
   → 𝒱ᵀ d k (p★ p₁) w″ ((srcI h ↑ᴵ extL w ★) ↑ᴵ e″) Ql Qr
   → ℰ d k r w″ ((δ ↑ᴵ extL w ★) ↑ᴵ e″)
-      (Ql ⟨ renameᵐᶜ (ρL e″) (cl★ (sL h) c) ⟩)
+      (Ql ⟨ ⌈ renameᵐᶜ (ρL e″) (cl★ (sL h) c) ⌉ ⟩)
       (mplug (renameMFrame (ρS e″)
-        (just (cast (renameᵐᶜ (ρS (extL w ★)) (subst∼ (sR h) c′))))) Qr)
+        (just (cast ⌈ renameᵐᶜ (ρS (extL w ★)) (subst∼ (sR h) c′) ⌉))) Qr)
 ihB c c′ ih d p₁ r w h pC pD e″ {k} {Ql} {Qr} ql qr hq =
-  ℰᵍ-≡ (HypL.castL₂ d w h e″ c Ql) (HypL.castR₂ d w h e″ c′ Qr)
+  ℰᵍ-≡ (HypL.castL₂ d w h e″ c Ql)
+    (trans (HypL.castR₂ d w h e″ c′ Qr)
+      (cong (λ c₀ → Qr ⟨ c₀ ⟩) (sym (⌈⌉-renameᵐ (ρS e″) _))))
     (ih d k (p★ p₁) r _ (HypL.hyp₂ d w h e″)
       (PreB-↑ (PreB-↑ pC (extL w ★)) e″) (PreB-↑ (PreB-↑ pD (extL w ★)) e″)
       ql qr hq)
@@ -563,7 +582,7 @@ caseInstNo : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ a z p₁) w (srcI h) Vl Vr
   → (ne : substᵗ (δl δ) B ≢ ★)
-  → ℰ d n r w δ (Vl ⟨ cwL (sL h) c ne ⟩) (Vr ⟨ subst∼ (sR h) c′ ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ cwL (sL h) c ne ⌉ ⟩) (Vr ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
 caseInstNo {C′ = ★} c c′ ih ≺ n a z p₁ r w h pC pD {Vr = Vr} vl vr
     (t , i , cl) ne =
   InstL.out c ≺ 0 n p₁ w h vl t cl ne (revL₀ ≺ both p₁) (subG₀ ≺ n p₁) r
@@ -603,8 +622,8 @@ caseInstOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (s
   → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) D′
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ a z p₁) w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) ((inst c) B≢★) ⟩)
-      (Vr ⟨ subst∼ (sR h) c′ ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ subst∼ (sL h) ((inst c) B≢★) ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
 caseInstOnly {B = B} c B≢★ c′ ih d n a z p₁ r w {δ} h pC pD vl vr hyp
     with substᵗ (δl δ) B ≟Ty ★
 caseInstOnly {B = B} c B≢★ c′ ih d n a z p₁ r w {δ} h pC pD vl vr hyp

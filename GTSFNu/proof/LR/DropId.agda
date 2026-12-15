@@ -44,6 +44,7 @@ open import Relation.Nullary using (¬_)
 open import Types
 open import TyStore using (store-empty)
 open import Consistency
+open import Coercion using (⌈_⌉; _⊢_⇝_; renameᵐ⇝; ♯-⌈⌉)
 open import CastTerms
 open import Primitives using (κℕ)
 open import Reduction
@@ -83,7 +84,7 @@ injℕ : ∀ {Δ} → idᶜ {Δ} ⊢ ‵ `ℕ ∼ ★
 injℕ = (id (‵ `ℕ)) !
 
 nℕ : ∀ {Δ} → ℕ → Term Δ
-nℕ k = $ (κℕ k) ⟨ injℕ ⟩
+nℕ k = $ (κℕ k) ⟨ ⌈ injℕ ⌉ ⟩
 
 -- a term that reaches a value does not reach blame
 val-vs-blame : ∀ {Δ Δ₁ Δ₂ j} {M : Term Δ} {χs₁ : StoreChanges Δ Δ₁}
@@ -105,7 +106,7 @@ no21 (s≤s ())
 
 -- the right takes its one counted step, so stage 1 holds
 idDrop-holds : ℰ ≻ 1 (★⊑★ {Φ = []}) w₀ closedI (nℕ 1)
-  ((nℕ 0) ⟨ id {μ = idᶜ} ★ ⟩)
+  ((nℕ 0) ⟨ ⌈ id {μ = idᶜ} ★ ⌉ ⟩)
 idDrop-holds =
   inj₁ (_ , _ , _ , more (pure-step (β-id ($ _ 《 inj 》))) none)
 
@@ -137,7 +138,7 @@ prox : idᶜ {0} ⊢ ★ ⇒ ★ ∼ ★ ⇒ ★
 prox = id ★ ↦ id ★
 
 P : Term 0
-P = Vid ⟨ prox ⟩
+P = Vid ⟨ ⌈ prox ⌉ ⟩
 
 -- an application of the proxy, in any future: four counted steps
 -- (`β-⇒`, `β-id` on the argument, `β`, `β-id` on the result)
@@ -167,7 +168,8 @@ runR = more (pure-step (β ($ _ 《 inj 》))) none
 proxy-fails : ¬ 𝒱 ≻ 2 (⇒⊑⇒ (★⊑★ {Φ = []}) ★⊑★) w₀ closedI Vone Vid
 proxy-fails f
     with f (⊒-refl w₀) ≤′-refl (nℕ 0) (nℕ 0) ($ _ 《 inj 》) ($ _ 《 inj 》)
-      (refl , refl) (typedᴿ ★ refl (⊢⟨⟩ (⊢$ (κℕ 0)) injℕ))
+      (refl , refl) (typedᴿ ★ refl
+        (⊢⟨⟩ (⊢$ (κℕ 0)) ⌈ injℕ ⌉ (♯-⌈⌉ injℕ refl)))
 proxy-fails f | inj₁ (_ , _ , _ , r2) =
   no21 (value-run-stops runR ($ _ 《 inj 》) r2)
 proxy-fails f | inj₂ (inj₁ (_ , _ , bl)) =
@@ -203,14 +205,14 @@ funL : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : T
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → Typedᴿ w (substᵗ (δr δ) (C ⇒ D)) Vr
   → funRel dr n p₁ p₂ w (srcI h) Vl Vr
-  → funRel dr n r₁ r₂ w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩) Vr
+  → funRel dr n r₁ r₂ w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩) Vr
 funL {C = C} {D} c d ihc ihd dr n p₁ p₂ r₁ r₂ w {δ} h pC {Vl} {Vr}
     vl vr t f′ {w′} e {n′} le Wl Wr wl wr a tW =
   ℰᵍ-≡ (sym (cong (_· Wl) (castRen (ρL e) (sL h) (c ↦ d) Vl′))) refl
     (fromℰ dr le r₂ w′
       (ℰ-stepL≤ dr n′ r₂ w′ (β-⇒ vl′ wl) (λ {s} s≤ →
-        ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′} (just (cast dL))
-          nothing tApp
+        ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′}
+          (just (cast ⌈ dL ⌉)) nothing tApp
           (app-core dr s p₁ p₂ w′ vl′ vr′ nothing nothing tW
             (inner s≤) (funAt s≤)
             (λ e″ k≤ ql qr r → ℰ-value dr _ p₂ _ ql qr r))
@@ -238,7 +240,7 @@ funL {C = C} {D} c d ihc ihd dr n p₁ p₂ r₁ r₂ w {δ} h pC {Vl} {Vr}
   tApp = typedᴿ (substᵗ (σR h′) D) (pre≡ pCcod)
     (⊢· (pre-typed pC′ tF) (pre-typed pCdom tW))
 
-  inner : ∀ {s} → s ≤ n′ → ℰ dr s p₁ w′ δ′s (Wl ⟨ cL ⟩) Wr
+  inner : ∀ {s} → s ≤ n′ → ℰ dr s p₁ w′ δ′s (Wl ⟨ ⌈ cL ⌉ ⟩) Wr
   inner {s} s≤ =
     ihc dr s r₁ p₁ w′ (flipHyp h′) pCdom wl wr
       (tW , 𝒱-down dr s≤ r₁ w′ (good h′)
@@ -251,7 +253,7 @@ funL {C = C} {D} c d ihc ihd dr n p₁ p₂ r₁ r₂ w {δ} h pC {Vl} {Vr}
   Kd : ∀ s {w″} (e″ : w″ ⊒ w′) {k} → k ≤ s → ∀ {Ql Qr}
     → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′s ↑ᴵ e″) Ql Qr
     → Typedᴿ w″ (substᵗ (δr (δ′ ↑ᴵ e″)) D) Qr
-    → ℰ dr k r₂ w″ (δ′ ↑ᴵ e″) (Ql ⟨ renameᵐᶜ (ρL e″) dL ⟩) Qr
+    → ℰ dr k r₂ w″ (δ′ ↑ᴵ e″) (Ql ⟨ renameᵐ⇝ (ρL e″) ⌈ dL ⌉ ⟩) Qr
   Kd s e″ {k} k≤ {Ql} {Qr} ql qr r tq =
     ℰᵍ-≡ (sym (castRen (ρL e″) (sL h′) d Ql)) refl
       (ihd dr k p₂ r₂ _ (CastHyp-↑ h′ e″) (PreB-↑ pCcod e″) ql qr
@@ -267,7 +269,7 @@ caseL↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′
   → PreB w (δr δ) (σR h) (C ⇒ D)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ dr n (⇒⊑⇒ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr n (⇒⊑⇒ r₁ r₂) w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩) Vr
+  → ℰ dr n (⇒⊑⇒ r₁ r₂) w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩) Vr
 caseL↦ c d ihc ihd dr n p₁ p₂ r₁ r₂ w h pC vl vr (t , f) =
   ℰ-value dr n (⇒⊑⇒ r₁ r₂) w (vl 《 fun 》) vr
     (to⇒ dr (funL c d ihc ihd dr n p₁ p₂ r₁ r₂ w h pC vl vr t
@@ -275,9 +277,9 @@ caseL↦ c d ihc ihd dr n p₁ p₂ r₁ r₂ w h pC vl vr (t , f) =
 
 -- a right value injected at `★ ⇒ ★` holds a function of type `★ ⇒ ★`
 typed⇒ : ∀ {w : World} {Wr : Term (storeR w)} {μ} {A B}
-    {cr : μ ⊢ A ∼ B} → Inert cr → IsInj⇒ cr
+    {cr : μ ⊢ A ⇝ B} → Inert cr → IsInj⇒ cr
   → Typedᴿ w ★ (Wr ⟨ cr ⟩) → Typedᴿ w (★ ⇒ ★) Wr
-typed⇒ (inj ⦃ Gᵍ = ★⇒★ ⦄) tt (typedᴿ ★ refl (⊢⟨⟩ tw _)) =
+typed⇒ (inj ⦃ Gᵍ = ★⇒★ ⦄) tt (typedᴿ ★ refl (⊢⟨⟩ tw _ _)) =
   typedᴿ (★ ⇒ ★) refl tw
 typed⇒ (inj ⦃ Gᵍ = ★⇒★ ⦄) tt (typedᴿ (＇ X) () tr)
 typed⇒ (inj ⦃ Gᵍ = ★⇒★ ⦄) tt (typedᴿ (‵ ι) () tr)
@@ -297,7 +299,7 @@ caseL↦★ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ dr n (⇒⊑★ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩) Vr
+  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩) Vr
 caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl vr@(wv 《 i 》)
     (t , ij , f) =
   ℰ-value ≺ n (⇒⊑★ r₁ r₂) w (vl 《 fun 》) vr
@@ -313,10 +315,6 @@ caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl vr@(wv 《 i 》)
 caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl (ƛ N) (t , ())
 caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl (Λ v) (t , ())
 caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl ($ κ) (t , ())
-caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl (v ↑ rv) (t , ())
-caseL↦★ c d ihc ihd ≺ n p₁ p₂ r₁ r₂ w h vl (v ↓ cv) (t , ())
 caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl (ƛ N) (t , ())
 caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl (Λ v) (t , ())
 caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl ($ κ) (t , ())
-caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl (v ↑ rv) (t , ())
-caseL↦★ c d ihc ihd ≻ (suc k) p₁ p₂ r₁ r₂ w h vl (v ↓ cv) (t , ())

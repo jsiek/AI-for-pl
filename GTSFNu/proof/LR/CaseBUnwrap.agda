@@ -2,9 +2,9 @@ module proof.LR.CaseBUnwrap where
 
 -- File Charter:
 --   * The expression relation with the right value read under one
---     reveal (`ℰᵘ`): the right reaches `P ↑ c`, and the value relation
+--     cast (`ℰᵘ`): the right reaches `P ⟨ c ⟩`, and the value relation
 --     holds of P.  The value-level case 6 replays the right from before
---     its allocation of α′ by a term whose run ends at `P ↑ c`
+--     its allocation of α′ by a term whose run ends at `P ⟨ c ⟩`
 --     (`proof.LR.CaseBV6`, the left-only case).
 --   * Its lemmas, as `proof.LR.Expression`'s and `proof.LR.CastLemma`'s
 --     for `ℰ`: backward reduction (`ℰᵘ-anti-≺`, `ℰᵘ-anti-≻`), values
@@ -25,9 +25,9 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
-open import Conversion using (Conv↑)
-open import CastTerms using (Term; Value; _↑_; renameᵗᵐ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_; Env∼)
+open import Coercion using (_⊢_⇝_)
+open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ)
 open import TyStore using (TyStore)
 open import Reduction using (StoreChange; StoreChanges; []; _∷_;
   _—↠[_]_; ↠-refl; ↠-step; _—→[_]_; applyStores)
@@ -54,25 +54,14 @@ open import proof.LR.Replay using (replayW; replayArr; releaseArr;
 -- The relation
 ------------------------------------------------------------------------
 
--- the right value is P ↑ c, with P related to the left value
+-- the right value is P ⟨ c ⟩, with P related to the left value
 UV : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
   → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
   → Term (ΔL w) → Term (storeR w) → Set
 UV d le p w δ Vl Vr =
-  Σ[ B ∈ Ty (storeR w) ] Σ[ B′ ∈ Ty (storeR w) ]
-  Σ[ c ∈ Conv↑ (storeR w) B B′ ] Σ[ P ∈ Term (storeR w) ]
-    ((Vr ≡ P ↑ c) × 𝒱≤ d le p w δ Vl P)
-
-UV-map : ∀ d {n₁ n₁′ n₂ n₂′} {le₁ : n₁′ ≤′ n₁} {le₂ : n₂′ ≤′ n₂}
-    {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} {p : Φ ⊢ A ⊑ A′} {w₁ w₂ : World}
-    {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)} {δ₂ : Interp Δ Δ′ (ΔL w₂) (ΔR w₂)}
-    {Vl : Term (ΔL w₁)} {Vl′ : Term (ΔL w₂)} {Vr : Term (storeR w₁)}
-    {Vr′ : Term (storeR w₂)}
-  → (∀ {B B′} {c : Conv↑ (storeR w₁) B B′} {P}
-       → Vr ≡ P ↑ c → 𝒱≤ d le₁ p w₁ δ₁ Vl P
-       → UV d le₂ p w₂ δ₂ Vl′ Vr′)
-  → UV d le₁ p w₁ δ₁ Vl Vr → UV d le₂ p w₂ δ₂ Vl′ Vr′
-UV-map d f (B , B′ , c , P , eq , r) = f eq r
+  Σ[ μ ∈ Env∼ (storeR w) ] Σ[ B ∈ Ty (storeR w) ] Σ[ B′ ∈ Ty (storeR w) ]
+  Σ[ c ∈ μ ⊢ B ⇝ B′ ] Σ[ P ∈ Term (storeR w) ]
+    ((Vr ≡ P ⟨ c ⟩) × 𝒱≤ d le p w δ Vl P)
 
 ℰᵘ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
   → Φ ⊢ A ⊑ A′ → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w)
@@ -105,9 +94,9 @@ private
         (≤′-trans le le₁) Vl Vr
   arrive-back d le₁ p {w} {δ} {ΔL₁} {ΘR₁} {Δ₁} {χsL = χsL} {χsR} {χsL′}
       {χsR′} {p₁} {ρ = ρ} st tags ok {le}
-      (Δ₂ , p₂ , ρ′ , st′ , tags′ , ok′ , (B , B′ , c , P , eq , r)) =
+      (Δ₂ , p₂ , ρ′ , st′ , tags′ , ok′ , (μ , B , B′ , c , P , eq , r)) =
     Δ₂ , p₂ , ρ′ ∘↪ ρ , st₂ , tags′ , ok₂ ,
-    (B , B′ , c , P , eq ,
+    (μ , B , B′ , c , P , eq ,
       𝒱≤-cast d le (≤′-trans le le₁) p _
         (𝒱≤-Σ′ (sym (applyStores-++ χsR χsR′ (ΣR w)))
           (𝒱≤-resp d le p _ h r)))
@@ -205,19 +194,21 @@ private
 
 ℰᵘ-value : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl : Term (ΔL w)}
-    {P : Term (storeR w)} {B B′} {c : Conv↑ (storeR w) B B′}
-  → Value Vl → Value (P ↑ c) → 𝒱 d n p w δ Vl P
-  → ℰᵘ d n p w δ Vl (P ↑ c)
+    {P : Term (storeR w)} {μ B B′} {c : μ ⊢ B ⇝ B′}
+  → Value Vl → Value (P ⟨ c ⟩) → 𝒱 d n p w δ Vl P
+  → ℰᵘ d n p w δ Vl (P ⟨ c ⟩)
 ℰᵘ-value ≺ n p w {δ} {Vl} {P} {c = c} vl vr r =
-  inj₂ (inj₂ (zero , n , ≤′-refl , ΔL w , [] , Vl , storeR w , [] , P ↑ c ,
+  inj₂ (inj₂ (zero , n , ≤′-refl , ΔL w , [] , Vl , storeR w , [] , P ⟨ c ⟩ ,
     refl , none , ↠-refl , vl , vr , ΔR w , pre w , id↪ᵗ , done refl ,
     tag w , tags≡ (⊒-refl w) ,
-    (_ , _ , c , P , refl , 𝒱-resp ≺ n p w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
+    (_ , _ , _ , c , P , refl ,
+      𝒱-resp ≺ n p w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
 ℰᵘ-value ≻ n p w {δ} {Vl} {P} {c = c} vl vr r =
-  inj₂ (inj₂ (zero , n , ≤′-refl , ΔL w , [] , Vl , storeR w , [] , P ↑ c ,
+  inj₂ (inj₂ (zero , n , ≤′-refl , ΔL w , [] , Vl , storeR w , [] , P ⟨ c ⟩ ,
     refl , ↠-refl , none , vl , vr , ΔR w , pre w , id↪ᵗ , done refl ,
     tag w , tags≡ (⊒-refl w) ,
-    (_ , _ , c , P , refl , 𝒱-resp ≻ n p w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
+    (_ , _ , _ , c , P , refl ,
+      𝒱-resp ≻ n p w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) r)))
 
 -- the right's allocation step, counted in `≻`
 antiR₁⁺ᵘ : ∀ d {n} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
@@ -240,12 +231,12 @@ antiR₁⁺ᵘ ≻ {zero} p sr st tags ok k = inj₁ (_ , [] , _ , none)
 antiR₁⁺ᵘ ≻ {suc s} p sr st tags ok k =
   ℰᵘ-anti-≻ p ↠-refl (more sr none) st tags ok (k (n≤1+n s) ≤-refl)
 
--- the left is a value and the right runs to `P ↑ c`
+-- the left is a value and the right runs to `P ⟨ c ⟩`
 ℰᵘ-runR : ∀ d {s} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
     (w : World) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml : Term (ΔL w)}
     {Mr : Term (storeR w)} {k Θ′} {χs : StoreChanges (storeR w) Θ′}
-    {P : Term Θ′} {B B′} {c : Conv↑ Θ′ B B′}
-  → Value Ml → Mr —→^ k [ χs ] P ↑ c → Value (P ↑ c)
+    {P : Term Θ′} {μ B B′} {c : μ ⊢ B ⇝ B′}
+  → Value Ml → Mr —→^ k [ χs ] P ⟨ c ⟩ → Value (P ⟨ c ⟩)
   → (∀ {Δ₁} {p₁ : Prefix Θ′ Δ₁} {ρ} (st : Steps (pre w) χs p₁ ρ) {m}
        → RunB d k m s → 𝒱 d m q (arrW w st) (δ ↑ᴵ arrE w st) Ml P)
   → ℰᵘ d s q w δ Ml Mr
@@ -270,11 +261,11 @@ antiR₁⁺ᵘ ≻ {suc s} p sr st tags ok k =
 ------------------------------------------------------------------------
 
 
--- the right value P ↑ c read back at P
+-- the right value P ⟨ c ⟩ read back at P
 ℰᵘ→ℰ : ∀ d m {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml : Term (ΔL w)}
-    {P : Term (storeR w)} {B B′} {c : Conv↑ (storeR w) B B′}
-  → Value P → Value (P ↑ c) → ℰᵘ d m q w δ Ml (P ↑ c) → ℰ d m q w δ Ml P
+    {P : Term (storeR w)} {μ B B′} {c : μ ⊢ B ⇝ B′}
+  → Value P → Value (P ⟨ c ⟩) → ℰᵘ d m q w δ Ml (P ⟨ c ⟩) → ℰ d m q w δ Ml P
 ℰᵘ→ℰ ≺ m q w vP vPc (inj₁ ru) = inj₁ ru
 ℰᵘ→ℰ ≺ m q w vP vPc (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
 ℰᵘ→ℰ ≺ m q w vP vPc
@@ -284,7 +275,7 @@ antiR₁⁺ᵘ ≻ {suc s} p sr st tags ok k =
 ℰᵘ→ℰ ≺ m q w vP vPc
     (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ′ , p′ , ρ , st , tags , ok ,
-      (B₁ , B₁′ , c₁ , P₁ , refl , x))))
+      (μ₁ , B₁ , B₁′ , c₁ , P₁ , refl , x))))
     | refl =
   inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , _ , [] , P₁ , eq , sl ,
     ↠-refl , vl , vP , Δ′ , p′ , ρ , st , tags , ok , x))
@@ -302,22 +293,22 @@ antiR₁⁺ᵘ ≻ {suc s} p sr st tags ok k =
 ℰᵘ→ℰ ≻ m q w vP vPc
     (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ′ , p′ , ρ , st , tags , ok ,
-      (B₁ , B₁′ , c₁ , P₁ , refl , x))))
+      (μ₁ , B₁ , B₁′ , c₁ , P₁ , refl , x))))
     | refl , refl =
   inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , _ , [] , P₁ , eq , sl ,
     none , vl , vP , Δ′ , p′ , ρ , st , tags , ok , x))
 
--- the replay against a term whose run ends at `P ↑ c`, read back at P
+-- the replay against a term whose run ends at `P ⟨ c ⟩`, read back at P
 module ReplayU {w′ : World} {Θ₁ Θ₂} (p₀ : Prefix Θ₁ (ΔR w′))
     (room : Prefix Θ₂ (ΔR w′)) {k₀} {χs₀ : StoreChanges Θ₁ Θ₂}
-    {Σ₁ : TyStore Θ₁} {Mr : Term Θ₁} {P : Term Θ₂} {B B′}
-    {c : Conv↑ Θ₂ B B′} (σ : Θ₂ ↪ᵗ storeR w′)
+    {Σ₁ : TyStore Θ₁} {Mr : Term Θ₁} {P : Term Θ₂} {μ B B′}
+    {c : μ ⊢ B ⇝ B′} (σ : Θ₂ ↪ᵗ storeR w′)
     {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
     {δ : Interp Δ Δ′ (ΔL w′) (ΔR w′)} {Ml : Term (ΔL w′)}
     (ch : Coh room (pre w′) σ id↪ᵗ)
     (hR : StoreRen σ (applyStores χs₀ Σ₁) (ΣR w′))
-    (g : GoodI δ) (r : Mr —→^ k₀ [ χs₀ ] P ↑ c) (vP : Value P)
-    (vPc : Value (P ↑ c))
+    (g : GoodI δ) (r : Mr —→^ k₀ [ χs₀ ] P ⟨ c ⟩) (vP : Value P)
+    (vPc : Value (P ⟨ c ⟩))
   where
 
   mv : ∀ d {n} {ΔL′} {χsL : StoreChanges (ΔL w′) ΔL′}
@@ -325,13 +316,13 @@ module ReplayU {w′ : World} {Θ₁ Θ₂} (p₀ : Prefix Θ₁ (ΔR w′))
        {n′} (le : n′ ≤′ n) Vl
     → UV d le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
-          {χs₀} {Σ₁} st {tags} ok) Vl (P ↑ c)
+          {χs₀} {Σ₁} st {tags} ok) Vl (P ⟨ c ⟩)
     → UV d le q (releaseArr w′ tags)
         (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok) Vl
-        (renameᵗᵐ σ (P ↑ c))
+        (renameᵗᵐ σ (P ⟨ c ⟩))
   mv d {χsL = χsL} st {tags} ok {n′} le Vl
-      (B₁ , B₁′ , c₁ , P₁ , refl , x) =
-    _ , _ , _ , renameᵗᵐ σ P₁ , refl ,
+      (μ₁ , B₁ , B₁′ , c₁ , P₁ , refl , x) =
+    _ , _ , _ , _ , renameᵗᵐ σ P₁ , refl ,
     𝒱≤-cast d ≤′-refl le q _ {δ = δ ↑ᴵ e′}
       (𝒱-release d n′ q (releaseArr w′ tags) room σ ch hR
         {δ = δ ↑ᴵ e′} (GoodI-↑ {δ = δ} g e′)
@@ -355,12 +346,12 @@ module ReplayU {w′ : World} {Θ₁ Θ₂} (p₀ : Prefix Θ₁ (ΔR w′))
          (le : n ≤′ k₀ + n) Vl
       → UV ≻ le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
           (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
-            {χs₀} {Σ₁} st {tags} ok) Vl (P ↑ c)
+            {χs₀} {Σ₁} st {tags} ok) Vl (P ⟨ c ⟩)
       → UV ≻ (≤′-refl {n}) q (releaseArr w′ tags)
           (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok) Vl
-          (renameᵗᵐ σ (P ↑ c))
-    mv≻ {χsL = χsL} st {tags} ok le Vl (B₁ , B₁′ , c₁ , P₁ , refl , x) =
-      _ , _ , _ , renameᵗᵐ σ P₁ , refl ,
+          (renameᵗᵐ σ (P ⟨ c ⟩))
+    mv≻ {χsL = χsL} st {tags} ok le Vl (μ₁ , B₁ , B₁′ , c₁ , P₁ , refl , x) =
+      _ , _ , _ , _ , renameᵗᵐ σ P₁ , refl ,
       𝒱-release ≻ n q (releaseArr w′ tags) room σ ch hR
         {δ = δ ↑ᴵ e′} (GoodI-↑ {δ = δ} g e′)
         (𝒱≤-cast ≻ le ≤′-refl q _ {δ = δ ↑ᴵ e′} x)

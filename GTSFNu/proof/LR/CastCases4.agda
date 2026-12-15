@@ -36,6 +36,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (_—→_; ground)
 open import proof.LR.Precision
@@ -84,10 +85,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   injPairι : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {ι} {W Wr}
     → 𝒱 d k (ι⊑ι {Φ = Φ} {ι = ι}) w δ W Wr
     → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
-        (W ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ} (‵ ι))
-               ⦃ Ans = nonstar-ι ⦄ ⟩)
-        (Wr ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
-               ⦃ Ans = nonstar-ι ⦄ ⟩)
+        (W ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ} (‵ ι))
+               ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
+        (Wr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
+               ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
   injPairι ≺ k w (κ , refl , refl) = refl , refl
   injPairι ≻ zero w a = tt
   injPairι ≻ (suc k) w (κ , refl , refl) = refl , refl
@@ -95,10 +96,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   injPair⇒ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {W Wr}
     → 𝒱 d k (⇒⊑⇒ (★⊑★ {Φ = Φ}) ★⊑★) w δ W Wr
     → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
-        (W ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ} ★⇒★)
-               ⦃ Ans = nonstar-⇒ ⦄ ⟩)
-        (Wr ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
-               ⦃ Ans = nonstar-⇒ ⦄ ⟩)
+        (W ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ} ★⇒★)
+               ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
+        (Wr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
+               ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
   injPair⇒ ≺ zero w f = tt
   injPair⇒ ≺ (suc k) w f =
     tt , fun★-at ≺ k w (funRel-down ≺ (n≤1+n k) ★⊑★ ★⊑★ w f)
@@ -119,10 +120,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   injPair∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {W Wr}
     → 𝒱 d k (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ W Wr
     → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
-        (W ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★)
-               ⦃ Ans = nonstar-∀ ⦄ ⟩)
-        (Wr ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-               ⦃ Ans = nonstar-∀ ⦄ ⟩)
+        (W ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★)
+               ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
+        (Wr ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
+               ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
   injPair∀ ≺ zero w f = tt
   injPair∀ ≺ (suc k) w f =
     tt , pair→dead★ ≺ k w (allPair-down ≺ (n≤1+n k) ★⊑★ w f)
@@ -135,8 +136,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {p : Φ ⊢ A ⊑ ★} {q : Φ ⊢ B ⊑ ★} {W Wr}
     → 𝒱 d k (⇒⊑⇒ p q) w δ W Wr
     → 𝒱 d k (⇒⊑★ p q) w δ W
-        (Wr ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
-               ⦃ Ans = nonstar-⇒ ⦄ ⟩)
+        (Wr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
+               ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
   injR⇒ ≺ k w f = tt , f
   injR⇒ ≻ zero w f = tt
   injR⇒ ≻ (suc k) w {p = p} {q} f =
@@ -212,8 +213,8 @@ varCase : ∀ d n {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : 
     (h : CastHyp Φs Φt d w δ ν ν′) {v v′} (eq : ν ‼ X ≡ v)
     (t : VarTo★ v) (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′) {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n (X⊑Y x) w (srcI h) Vl Vr
-  → ℰ d n (★⊑★ {Φ = Φt}) w δ (Vl ⟨ toW (sL h) X eq t ⟩)
-      (Vr ⟨ toW (sR h) Y eq′ t′ ⟩)
+  → ℰ d n (★⊑★ {Φ = Φt}) w δ (Vl ⟨ ⌈ toW (sL h) X eq t ⌉ ⟩)
+      (Vr ⟨ ⌈ toW (sR h) Y eq′ t′ ⌉ ⟩)
 varCase d n x w {δ} h eq to★-dynamic eq′ to★-dynamic vl vr a =
   ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-dynamic) _)
     (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-dynamic) _)
@@ -312,10 +313,10 @@ caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ �
     (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄
       vr ne′)
     (λ {s} s≤ → ℰ-bind₂ d s ι⊑ι ★⊑★ w
-      (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
-        ⦃ Ans = nonstar-ι ⦄)))
-      (just (cast (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
-        ⦃ Ans = nonstar-ι ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
+        ⦃ Ans = nonstar-ι ⦄ ⌉))
+      (just (cast ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
+        ⦃ Ans = nonstar-ι ⦄ ⌉))
       (ih d s p ι⊑ι w h pC (preB refl) vl vr
         (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →
@@ -342,10 +343,10 @@ row⇒ {A = A} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ A≢ L 
     (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
       vl ne)
     (λ {s} s≤ → ℰ-bind₂ d s (⇒⊑⇒ ★⊑★ ★⊑★) ★⊑★ w
-      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-        ⦃ Ans = nonstar-⇒ ⦄)))
-      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-        ⦃ Ans = nonstar-⇒ ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄ ⌉))
+      (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       (L d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC vl vr
         (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →
@@ -370,10 +371,10 @@ row∀ {A = A} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ A≢ L 
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
       vl ne)
     (λ {s} s≤ → ℰ-bind₂ d s (∀⊑∀ ★⊑★) ★⊑★ w
-      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-        ⦃ Ans = nonstar-∀ ⦄)))
-      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-        ⦃ Ans = nonstar-∀ ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄ ⌉))
+      (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄ ⌉))
       (L d s p (∀⊑∀ ★⊑★) w h pC vl vr
         (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →
@@ -427,10 +428,10 @@ case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄
     (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
       vr ne′)
     (λ {s} s≤ → ℰ-bind₂ d s (⇒⊑⇒ ★⊑★ ★⊑★) ★⊑★ w
-      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-        ⦃ Ans = nonstar-⇒ ⦄)))
-      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
-        ⦃ Ans = nonstar-⇒ ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄ ⌉))
+      (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
+        ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       (ih d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC (preB refl) vl vr
         (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →
@@ -484,10 +485,10 @@ case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
       vr ne′)
     (λ {s} s≤ → ℰ-bind₂ d s (∀⊑∀ ★⊑★) ★⊑★ w
-      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-        ⦃ Ans = nonstar-∀ ⦄)))
-      (just (cast (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
-        ⦃ Ans = nonstar-∀ ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄ ⌉))
+      (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
+        ⦃ Ans = nonstar-∀ ⦄ ⌉))
       (ih d s p (∀⊑∀ ★⊑★) w h pC (preB refl) vl vr
         (t , 𝒱-down d s≤ p w (goodS h) a))
       (λ e k≤ ql qr r →

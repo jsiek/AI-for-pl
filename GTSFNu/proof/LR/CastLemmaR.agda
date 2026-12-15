@@ -21,6 +21,7 @@ open import Relation.Binary.PropositionalEquality using (subst)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Value; _⟨_⟩)
 open import proof.LR.Precision
 open import proof.LR.World
@@ -37,8 +38,8 @@ castLemmaR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     {bns : NonStar {storeR w} (★ ⇒ ★)} {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
   → ℰ d n r w δ Vl
-      (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
-              ⦃ Bns = bns ⦄ ⟩)
+      (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
+              ⦃ Bns = bns ⦄ ⌉ ⟩)
 castLemmaR d n p r w {δ} {Vl = Vl} {Vr} vl vr a =
   subst (λ q → ℰ d n q w δ Vl _) (⊑-unique (proj₁ L) r)
     (projRF (proj₂ L) d n w vl vr a)

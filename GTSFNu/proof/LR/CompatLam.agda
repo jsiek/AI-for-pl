@@ -29,8 +29,8 @@ open import Types
 open import TyStore using (store-lift)
 open import TermCtx using (renameCtx)
 open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; _∘↪_; toRenameᵗ-∘)
-open import Conversion using (〖_,_↑_〗)
-open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _↑_; ⇑ᵗᵐ;
+open import Coercion using (〖_,_↑_〗♯)
+open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _⟨_⟩; ⇑ᵗᵐ;
   renameᵗᵐ; liftˢ; ⟨_,_,_⟩; ⊢Λ; _⊢_⦂_)
 import CastTerms as CT
 open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_)
@@ -147,11 +147,11 @@ run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
     BtR = substᵗ (extsᵗ (σI sv)) B
 
     stepL : renameᵗᵐ ρ (Λ bodyL) ⦂∀ BtL [ T ]
-      —→[ bind T ] bL ↑ 〖 zero , ⇑ᵗ T ↑ BtL 〗
+      —→[ bind T ] bL ⟨ 〖 zero , ⇑ᵗ T ↑ BtL 〗♯ ⟩
     stepL = β-Λ vbL
 
     stepR : renameᵗᵐ ρs (Λ bodyR) ⦂∀ BtR [ T₀ ]
-      —→[ bind T₀ ] bR ↑ 〖 zero , ⇑ᵗ T₀ ↑ BtR 〗
+      —→[ bind T₀ ] bR ⟨ 〖 zero , ⇑ᵗ T₀ ↑ BtR 〗♯ ⟩
     stepR = β-Λ vbR
 
     -- β's tag: its entry, tagged by β′

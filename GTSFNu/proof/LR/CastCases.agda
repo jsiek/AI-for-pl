@@ -32,6 +32,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; $; _《_》; inj; blame)
 open import Reduction using (_—→_; β-id; tag-untag; blame-bot-intro)
 open import proof.LR.Precision
@@ -232,8 +233,8 @@ caseIdιInj ≻ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , κ , refl , re
 untag : ∀ {Δ} {μ ν : Env∼ Δ} {ι} {V : Term Δ}
     ⦃ g : μ ⊢ ‵ ι ∼★ ⦄ ⦃ g′ : ν ⊢★∼ ‵ ι ⦄ (ns ns′ : NonStar (‵ ι))
   → Value V
-  → V ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (id (‵ ι)) ⦃ Ans = ns ⦄ ⟩
-      ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = g′ ⦄ (id (‵ ι)) ⦃ Bns = ns′ ⦄ ⟩
+  → V ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (id (‵ ι)) ⦃ Ans = ns ⦄ ⌉ ⟩
+      ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = g′ ⦄ (id (‵ ι)) ⦃ Bns = ns′ ⦄ ⌉ ⟩
     —→ V
 untag ⦃ g ⦄ ⦃ g′ ⦄ nonstar-ι nonstar-ι v =
   tag-untag ⦃ G∼★ = g ⦄ ⦃ ★∼G = g′ ⦄ ⦃ Gns = nonstar-ι ⦄ v

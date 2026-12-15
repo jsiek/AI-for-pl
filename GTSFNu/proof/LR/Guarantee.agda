@@ -41,8 +41,9 @@ open import Relation.Nullary using (¬_)
 
 open import Types
 open import TyStore using (TyStore; store-empty)
-open import Consistency using (empty; Env∼; _⊢_∼_; id; _↦_; ∀ᶜ_; _!;
-  ？_; inst_; gen_; bot-elim; bot-intro)
+open import Consistency using (empty; Env∼)
+open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; inst_; gen_;
+  bot-elim; bot-intro; _♯_; _♭_; ∀♯_)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
@@ -193,7 +194,7 @@ longer k n le | ()
 ∀≢base ()
 
 -- an injection at a base type, applied to a constant
-injBase : ∀ {Θ} {μ : Env∼ Θ} {A B : Ty Θ} {ι κ} (c : μ ⊢ A ∼ B)
+injBase : ∀ {Θ} {μ : Env∼ Θ} {A B : Ty Θ} {ι κ} (c : μ ⊢ A ⇝ B)
   → IsInjBase ι c → ConstOrInj ι κ (CT.$ κ CT.⟨ c ⟩)
 injBase (id a) ()
 injBase (c ↦ d) ()
@@ -207,6 +208,9 @@ injBase ((inst c) B≢★) ()
 injBase ((gen c) A≢★) ()
 injBase bot-elim ()
 injBase bot-intro ()
+injBase (_♯_ X R) ()
+injBase (_♭_ X R) ()
+injBase (∀♯ c) ()
 
 -- a constant against its injection, read off two values
 fromBaseInj : ∀ {ΘL ΘR ι} {V : Term ΘL} {V′ : Term ΘR}
@@ -215,15 +219,11 @@ fromBaseInj : ∀ {ΘL ΘR ι} {V : Term ΘL} {V′ : Term ΘR}
 fromBaseInj (CT.ƛ N) v′ ()
 fromBaseInj (CT.Λ v) v′ ()
 fromBaseInj (v CT.《 i 》) v′ ()
-fromBaseInj (v CT.↑ r) v′ ()
-fromBaseInj (v CT.↓ r) v′ ()
 fromBaseInj (CT.$ κ) (CT.ƛ N) ()
 fromBaseInj (CT.$ κ) (CT.Λ v) ()
 fromBaseInj (CT.$ κ) (CT.$ k) ()
 fromBaseInj (CT.$ κ) (CT._《_》 {c = c} v i) (inj , refl) =
   κ , refl , injBase c inj
-fromBaseInj (CT.$ κ) (v CT.↑ r) ()
-fromBaseInj (CT.$ κ) (v CT.↓ r) ()
 
 -- `≺` from a base type: a constant against itself or its injection
 obsBase≺ : ∀ {ι B} (q : [] ⊢ ‵ ι ⊑ B) {n w δ} {V : Term (ΔL w)}

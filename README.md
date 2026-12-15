@@ -27,6 +27,10 @@ System F - Polymorphic Lambda Calculus with proofs of type safety and parametric
 
 GTSF - Gradually Typed System F
 
+GTSFNu - An experiment that moves GTSFImp's proof of the dynamic
+gradual guarantee toward the calculus of cambridge26, one design
+difference per step (plan in `GTSFNu/notes/plan.md`).
+
 PolyCast - A polymorphic cast calculus that uses coercions to express
 casts between types. Coercions can cast to and from universal types,
 that is, generalization and instantiation.

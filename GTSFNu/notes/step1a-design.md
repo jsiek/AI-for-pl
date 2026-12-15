@@ -114,15 +114,29 @@ times in 12 files).
 
 ## Counterexample hunt (before the Agda)
 
-* Does `∀♯X.c` ever meet a cast-lemma row other than those of
-  `β-reveal-∀`/`β-conceal-∀`?
-* Do mixed coercions arise by reduction in Step 1a?  Expected: no;
-  `β-⇒`, `β-∀`, `β-inst`, `β-gen` split or substitute, and compiled
-  casts are seal-free.
-* The proxies `B[α♯]` leaves, such as `id_ℕ → α♭`: are they values
-  where the conversions were (`RevealValue`, `ConcealValue`)?
-* `α!` and `α♯` on one name (c26, 2520-2542): can a Step 1a run tag at
-  a name that is also sealed?
-* Every conversion-lemma case (`ConvLemma`, `ConvMain`, `ConvRight`,
-  `ConvClose`, `ConvLambda`): which cast-lemma row it becomes, and
-  whether the row's precision premise holds.
+Results, by hand against `Reduction.agda`; none blocks the step.
+
+* **Mixed coercions by reduction: none [hand].**  `β-inst` and
+  `β-gen` produce a reveal and an evidence cast as two separate casts
+  (`⇑V ⟨c⟩ ↑ 〖α, C ↑ B〗`); `β-⇒` splits a coercion into its parts;
+  `β-∀` substitutes into evidence only.  Compiled casts are seal-free.
+  So with no `;` every cast is either evidence or a seal coercion.
+* **`α!` and `α♯` on one name: already in GTSFImp, nothing new
+  [hand].**  `β-gen` casts by `c`, which tags at the new `α` (mode
+  `★∼X`), next to a reveal at `α`; O1's more precise program holds
+  `3⟨α₁♯⟩⟨α₁!⟩`.  Each cast has its own mode environment, so each is
+  consistent on its own.  c26's invariant (i) ("if `G = α` then
+  `α ∉ dom(Σ)`") is not one of GTSFImp's, and the relation already
+  copes; 1a keeps the two kinds in separate casts as now.
+* **Values [hand].**  `Inert` gains `α♯` (as `ConcealValue seal`) and
+  `∀♯X.c` (as `RevealValue all`, `ConcealValue all`); `c → d` is
+  already inert; `V⟨α♭⟩` alone is not a value, as now.
+* **Identities: to check in the Agda.**  `⇝`'s `id` is at atoms only
+  (`Atom A`), the conversions' `id↑ A` at any type.  Generation
+  (`〖_,_↑_〗`, `makeConceal`) produces identities only at atoms; no
+  literal `id↑` at a compound type occurs, but proofs may use `id↑ A`
+  for an abstract `A`.
+* **`∀♯X.c` outside its own rows, and the conversion lemmas' new
+  rows: to check in the Agda.**  Each conversion lemma (`ConvLemma`,
+  `ConvMain`, `ConvRight`, `ConvClose`, `ConvLambda`) should become the
+  cast-lemma rows for seal coercions, with the same proof.

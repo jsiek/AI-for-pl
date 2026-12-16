@@ -613,6 +613,30 @@ The port's choices (stage 4, after A+):
   `(ƛ x) · (ƛ x)` runs one step to `ƛ x`), then replays it at each
   clause (`ℰ-stepReplay`); into `★` the injection is read off by a case
   split on p (`injOf≺`, `injOf≻`).
+* Case 7 into `∀⊑∀` (`Case7Gen.MainG`) reads the source's left-only
+  clause in `midW w′ np` (w′ with only β added, the entry tagged at β)
+  and moves it to `pairW w′ np t` by `ℰ-swap` (`TagSwap`: worlds equal
+  but for pointwise-equal tags).  Example: right `gen` at
+  `∀X.X→★ ⊑ ∀Y.Y→Y`, new names α, β.
+* The guarded left-only clause reuses the plain one: at a body that is
+  not a variable and contains one, `Gᵇ ≻ n p` and `𝒱 ≻ n p` agree at
+  every stage (`Gᵇ→𝒱`, `𝒱→Gᵇ`).  Example: at `X → ★`, stage 0 is `⊤`
+  on both sides, stage k+1 is `funStar ≻ k` on both.  Step 1a's
+  `OnlyCl` (slack 1) goes.
+* The dead clause's hypotheses (`hypDead`) extend the left only; the
+  right is `CastHyp-↑` along `pairW⊒`.  Example: left `∀ᶜ (id ★)`,
+  right `(Λ ($1 ⟨ℕ!⟩)) ⟨∀★!⟩`, at `∀X.★ ⊑ ★`.
+* Every induction hypothesis at a `ν̅`/`ν` body is at the body itself
+  (no `c [ ★/0 ]ᶜ`): `⌈ inst c ⌉ˢ s = ν̅ᶜ (⌈ c ⌉ˢ (sealed⁺ ∷ s))`, so
+  the body's hypotheses take `eL = sealed⁺ ∷ˢ eL h` (`hypInst`).
+* A `gen` producer without a source clause sets the tag from its own
+  leaf: `(nothing , entryᴼ no)` (`CaseLGen.tG`) or
+  `(just β , entryᴺ np)` (`CaseGenGen.tP`).  Example: left
+  `(ƛ x)⟨ν(X! ↦ ？X)⟩`: `？α` applied to `W⟨α!⟩` reads
+  `tag α = (nothing, E)`, the entry `X⊑★` needs.
+* `GenSafe` of a `gen` body comes from `Eager` and `NotInst`, which the
+  callers pass (`CastHyp` carries neither).  Example: a `gen` body
+  `inst c₀` embeds as `ν̅`, and `V⟨ν(ν̅ …)⟩` is not a value.
 
 
 ## Findings

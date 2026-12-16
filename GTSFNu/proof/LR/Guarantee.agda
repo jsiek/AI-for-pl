@@ -3,6 +3,8 @@ module proof.LR.Guarantee where
 -- File Charter:
 --   * The dynamic gradual guarantee for closed programs, from the
 --     fundamental lemma (notes/logrel-dgg.md, Sections 1, 6.8; step 5).
+--   * Finding F3's two open rows of the cast lemma (`proof.LR.F3Rows`,
+--     notes/step2-design.md) are a premise of `closedℰ` and `dgg`.
 --   * The closed instance (`closedℰ`): at Φ = [], γ = [], the initial
 --     world w₀ and the empty interpretation, `FundI` and `𝒢` are vacuous
 --     and closing is the identity; so related closed programs are in
@@ -67,6 +69,7 @@ open import proof.LR.Meta using (elaboration-preserves-precision)
 open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast)
 open import proof.LR.WorldProps using (stepExt)
 open import proof.LR.CompatSubst using (subst-id)
+open import proof.LR.F3Rows using (F3Rows)
 open import proof.LR.Fundamental using (fundamental)
 
 ------------------------------------------------------------------------
@@ -137,11 +140,12 @@ close₀ : (M : Term zero) → close empty `_ M ≡ M
 close₀ M = trans (subst-id `_ (λ x → refl) (renameᵗᵐ empty M))
   (renameᵗᵐ-id M)
 
-closedℰ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
+closedℰ : F3Rows → ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
   → [] ∣ [] ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
-closedℰ {M} {M′} {q = q} M⊑ d n =
-  subst₂′ (_∣_⊨_⊑_⦂_⊑_∶_.run (fundamental M⊑) d n w₀ empty empty closedI
-    fund₀ `_ `_ (𝒢₀ d n))
+closedℰ f3 {M} {M′} {q = q} M⊑ d n =
+  subst₂′
+    (_∣_⊨_⊑_⦂_⊑_∶_.run (fundamental f3 M⊑) d n w₀ empty empty closedI
+      fund₀ `_ `_ (𝒢₀ d n))
   where
   subst₂′ : ℰ d n q w₀ closedI (close empty `_ M) (close empty `_ M′)
     → ℰ d n q w₀ closedI M M′
@@ -426,8 +430,9 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
 ------------------------------------------------------------------------
 
 -- the dynamic gradual guarantee: closed programs related by source
--- precision, compiled from any typing derivations
-dgg : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
+-- precision, compiled from any typing derivations; Finding F3's two
+-- open rows of the cast lemma are a premise
+dgg : F3Rows → ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     {p : μ I.⊢ A ⊑ B}
   → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p
   → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (M′⊢ : zero ∣ [] ⊢ M′ ⦂ B)
@@ -446,7 +451,7 @@ dgg : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
        ⊎ (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ]
             (compileᴱ M⊢ —↠[ χs ] blame)))
   × (Divergesᶜ (compileᴱ M′⊢) → DivergeOrBlameᶜ (compileᴱ M⊢))
-dgg M⊑ M⊢ M′⊢ with elaboration-preserves-precision M⊑ M⊢ M′⊢
-dgg M⊑ M⊢ M′⊢ | q , L⊑ = obs1 E , part2 E , obs3 E , part4 E
+dgg f3 M⊑ M⊢ M′⊢ with elaboration-preserves-precision M⊑ M⊢ M′⊢
+dgg f3 M⊑ M⊢ M′⊢ | q , L⊑ = obs1 E , part2 E , obs3 E , part4 E
   where
-  E = closedℰ L⊑
+  E = closedℰ f3 L⊑

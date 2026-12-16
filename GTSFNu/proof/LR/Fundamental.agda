@@ -6,11 +6,17 @@ module proof.LR.Fundamental where
 --     (`proof.LR.CastPrecision`) implies the semantic judgment
 --     (`proof.LR.Semantic`).  By induction on the derivation, one
 --     compatibility lemma per rule (`proof.LR.Compat*`).
+--   * The cast rule uses the cast lemma (`proof.LR.CastInduction`,
+--     `castLemma`), which takes Finding F3's two open rows
+--     (`proof.LR.F3Rows`, notes/step2-design.md) as a premise; so does
+--     `fundamental`.
 
 open import Types
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.Semantic
+open import proof.LR.F3Rows using (F3Rows)
+open import proof.LR.CastInduction using (castLemma)
 open import proof.LR.CompatTerm using (compat-x; compat-κ; compat-ƛ;
   compat-·; compat-⊕)
 open import proof.LR.CompatCast using (compat-⟨⟩; compat-⊑⟨⟩)
@@ -18,18 +24,22 @@ open import proof.LR.CompatLam using (compat-Λ⊑Λ)
 open import proof.LR.CompatLamOnly using (compat-Λ⊑)
 open import proof.LR.CompatTyApp using (compat-•⊑•; compat-•⊑)
 
-fundamental : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ A B p}
+fundamental : F3Rows → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ}
+    {M M′ A B p}
   → Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p → Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p
-fundamental (x⊑x x∈) = compat-x x∈
-fundamental (ƛ⊑ƛ N⊑) = compat-ƛ (fundamental N⊑)
-fundamental (·⊑· L⊑ M⊑) = compat-· (fundamental L⊑) (fundamental M⊑)
-fundamental (Λ⊑Λ lp v v′ V⊑) = compat-Λ⊑Λ lp v v′ (fundamental V⊑)
-fundamental (Λ⊑ Anv z lo v V⊑) = compat-Λ⊑ Anv z lo v (fundamental V⊑)
-fundamental (•⊑• M⊑ q r) = compat-•⊑• (fundamental M⊑) q r
-fundamental (•⊑ M⊑ q r) = compat-•⊑ (fundamental M⊑) q r
-fundamental (κ⊑κ κ) = compat-κ κ
-fundamental (⊕⊑⊕ op L⊑ M⊑) =
-  compat-⊕ op (fundamental L⊑) (fundamental M⊑)
-fundamental (⟨⟩⊑⟨⟩ M⊑ c c′ e e′ r) =
-  compat-⟨⟩ (fundamental M⊑) c c′ e e′ r
-fundamental (⊑⟨⟩ M⊑ r) = compat-⊑⟨⟩ (fundamental M⊑) r
+fundamental f3 (x⊑x x∈) = compat-x x∈
+fundamental f3 (ƛ⊑ƛ N⊑) = compat-ƛ (fundamental f3 N⊑)
+fundamental f3 (·⊑· L⊑ M⊑) =
+  compat-· (fundamental f3 L⊑) (fundamental f3 M⊑)
+fundamental f3 (Λ⊑Λ lp v v′ V⊑) =
+  compat-Λ⊑Λ lp v v′ (fundamental f3 V⊑)
+fundamental f3 (Λ⊑ Anv z lo v V⊑) =
+  compat-Λ⊑ Anv z lo v (fundamental f3 V⊑)
+fundamental f3 (•⊑• M⊑ q r) = compat-•⊑• (fundamental f3 M⊑) q r
+fundamental f3 (•⊑ M⊑ q r) = compat-•⊑ (fundamental f3 M⊑) q r
+fundamental f3 (κ⊑κ κ) = compat-κ κ
+fundamental f3 (⊕⊑⊕ op L⊑ M⊑) =
+  compat-⊕ op (fundamental f3 L⊑) (fundamental f3 M⊑)
+fundamental f3 (⟨⟩⊑⟨⟩ M⊑ c c′ e e′ r) =
+  compat-⟨⟩ (castLemma f3) (fundamental f3 M⊑) c c′ e e′ r
+fundamental f3 (⊑⟨⟩ M⊑ r) = compat-⊑⟨⟩ (fundamental f3 M⊑) r

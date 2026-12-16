@@ -1,4 +1,8 @@
-module GradualGuaranteeExamples where
+open import proof.LR.F3Rows using (F3Rows)
+
+-- the guarantee's premise F3Rows (Finding F3's two open rows of the
+-- cast lemma) is this module's parameter
+module GradualGuaranteeExamples (f3 : F3Rows) where
 
 -- File Charter:
 --   * The dynamic gradual guarantee (`GradualGuarantee`) at compiled
@@ -95,7 +99,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∀ {ι} → A ≡ ‵ ι
     → ∃[ κ ] (term l ≡ $ κ × ConstOrInj ι κ (term r))
   part1-at l r eq
-      with proj₁ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)
+      with proj₁ (dynamic-gradual-guarantee f3 M⊑ M⊢ M′⊢)
              (term l) (changes l) (trace l) (value l)
   part1-at l r eq | Δ , χs′ , V′ , sr , vr , obs
       with det-↠-value sr vr (trace r) (value r)
@@ -107,7 +111,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∀ {ι} → B ≡ ‵ ι
     → ∃[ κ ] (term l ≡ $ κ × term r ≡ $ κ)
   part3-at r l eq
-      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)))
+      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee f3 M⊑ M⊢ M′⊢)))
              (term r) (changes r) (trace r) (value r)
   part3-at r l eq | inj₂ (Δ , χs , b) =
     ⊥-elim (↠-value-blame (trace l) (value l) b)
@@ -123,7 +127,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ]
         (compileᴱ M⊢ —↠[ χs ] blameᵀ)
   blames-at r lb
-      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)))
+      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee f3 M⊑ M⊢ M′⊢)))
              (term r) (changes r) (trace r) (value r)
   blames-at r lb | inj₁ (Δ , χs , V , sl , vl , obs) =
     ⊥-elim (↠-value-blame sl vl (proj₂ (proj₂ lb)))

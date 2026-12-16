@@ -12,6 +12,16 @@ module proof.LR.CaseGen where
 --         does not move; the induction hypothesis relates the left's
 --         body cast, under `CaseLGen.hypGen`, against the whole right
 --         cast (`MainGV`).
+--       - a right `inst` (`ν̅`) into a target `∀⊑` (`caseGenInstO`), as
+--         `proof.LR.CaseBAllInst`'s `∀instOnlyO`: the right runs to a
+--         value (allocating on the way); at a clause the left takes
+--         `β-ν•` and the right's run is replayed from its cast-time term
+--         `Vr ⟨ ν̅ … ⟩` over w's store (`Case6.clauseFrom`), where
+--         `MainGV`'s core applies with g the whole `inst`.  The tag is
+--         the new name's own leaf (`tG`), as in `caseGenVal`.  Example:
+--         left `gen (∀ᶜ (id Z ↦ ？X))` on `∀Z.Z→★`, right
+--         `inst (？Y ↦ id ★)` on `∀Y.Y→★`, from `∀Z.Z→★ ⊑ ∀Y.Y→★` to
+--         `∀X.∀Z.Z→X ⊑ ★→★`.
 --       - impossible: a right `∀ᶜ` into `∀⊑∀` (`genAllPairR`, by
 --         positions), a right ground variable or `ι` (`genShape`).
 --   * `genShape`, `projShape`: a `gen` keeps the shape, so a right
@@ -19,36 +29,44 @@ module proof.LR.CaseGen where
 
 open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
-open import Data.Nat using (zero; suc; _≤_; _≤′_)
-open import Data.Nat.Properties using (≤-trans; ≤′⇒≤)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; ≤′⇒≤; ≤⇒≤′)
 open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Types
 open import Consistency
-open import Coercion using (SealEnv)
+open import Coercion using (SealEnv; ⌈_⌉ˢ; keepˢ; _⊢♯_)
 open import CastTerms using (Term; Value; _⟨_⟩; _•; renameᵗᵐ; ⇑ᵗᵐ)
+open import Reduction using (_—→_; StoreChanges)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   renameᵗ-id)
+open import proof.TypeSafety.InstValue using (inst-cast-value)
 open import proof.LR.EagerCast using (Eager; NotInst)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; wk-onlyᵖ)
 open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_)
 open import proof.LR.Relation
-open import proof.LR.WorldProps using (onlyW⊒)
-open import proof.LR.InterpProps using (ℰᵍ-≡; ℰ-resp; 𝒱-resp; Typedᴿ-≡)
-open import proof.LR.Monotone using (𝒱-mono; 𝒱-down)
+open import proof.LR.WorldProps using (onlyW⊒; ⊒-trans; ∘↪-idʳ)
+open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; ℰ-resp; 𝒱-resp;
+  Typedᴿ-≡; ≈ᴵ-trans; ≈ᴵ-sym; ↑ᴵ-trans; ↑ᴼ-resp; extOnlyI-resp)
+open import proof.LR.Monotone using (𝒱-mono; 𝒱-down; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-value; Typedᴿ-mono)
 open import proof.LR.IdentityCast using (fromℰ; ℰ-stepL≤)
 open import proof.LR.SubstLemma using (to; 𝒱-ren; 𝒱-substR; RenI; rl≡;
   rr≡; rleaf)
-open import proof.LR.ConvLemma using (PreB; PreB-↑)
+open import proof.LR.ConvLemma using (PreB; PreB-↑; pre-typed)
+open import proof.LR.Replay using (replayW; replayPre; replay-⊒)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
-  eR; srcI; castˢ; CastHyp-↑; only→𝒱)
+  eR; srcI; castˢ; CastHyp-↑; only→𝒱; renSE; renameˢ; ℰ-runR; RunB;
+  arrW; arrE)
+open import proof.LR.CastCases using (subst∼-inst)
 open import proof.LR.CastCases2 using (castRen)
+open import proof.LR.Case6 using (ℰ-world; clauseFrom; rstage≤)
 open import proof.LR.Case7Body using (δT; δS; δB; δB≈; srcOnly≈;
   PreB-only; Typedᴿ-only)
 open import proof.LR.CaseLGen using (genValueL; stepG; tG; hypGen)
@@ -203,3 +221,149 @@ caseGenVal c A≢★ ec ni g T≢★ ih gv d n p b z r₁ w h pC pA vl vr
     (gv (sR h) (eR h) vr)
     (only→𝒱 d n b z r₁ T≢★ w (λ e le nw →
       MainGV.Clause.out c A≢★ g ih d p r₁ w h pC pA vl vr ty a e le nw))
+
+------------------------------------------------------------------------
+-- Case 5 against a right `inst`: replayed
+------------------------------------------------------------------------
+
+module InstO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    {B : Ty (suc Δ)} ⦃ Bnv : NonVar B ⦄ ⦃ zB : zero ∈ᵗ B ⦄
+    (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★) (ec : Eager c) (ni : NotInst c)
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′}
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
+    (ih : CastCase c ((inst c₁′) B≢★))
+    (d : Dir) (n : ℕ) {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ `∀ C₁′)
+    (b : NonVar B) (z : zero ∈ᵗ B) (r₁ : only Φt ⊢ B ⊑ B′)
+    (w : World) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    (h : CastHyp Φs Φt d w δ ν ν′)
+    (preC : PreB w (δr δ) (σR h) (`∀ C₁′)) (preA : PreB w (δr δ) (σR h) B′)
+    {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
+    (vr : Value Vr) (hyp : 𝒱ᵀ d n p w (srcI h) Vl Vr)
+  where
+
+  g = (inst c₁′) B≢★
+
+  open MainGV c A≢★ g ih d p r₁ w h preC preA vl vr (proj₁ hyp)
+    using (cG; Ll; Rr; module Clause)
+
+  -- a clause of the target's left-only clause, at the arrival of the
+  -- right's run
+  module AtClause {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
+      (run : Rr —→^ K [ χs ] U) (vU : Value U)
+      {Δ₁} {p₁ : Prefix Θ′ Δ₁} {ρ₁} (st : Steps (pre w) χs p₁ ρ₁)
+      {w′₀} (e₀ : w′₀ ⊒ arrW w st) (nw : NewOnly w′₀)
+    where
+
+    E : w′₀ ⊒ w
+    E = ⊒-trans e₀ (arrE w st)
+
+    -- the replay world over w's store, a future of w
+    R₀ : World
+    R₀ = replayW w′₀ (replayPre E) (ΣR w)
+
+    E₀ : R₀ ⊒ w
+    E₀ = replay-⊒ E
+
+    -- the new left name at R₀ (R₀ and w′₀ have the same scopes)
+    nw₀ : NewOnly R₀
+    nw₀ = newOnly (entryᴼ nw) (only-ok nw)
+
+    ρE : ρL E₀ ≡ ρL e₀
+    ρE = ∘↪-idʳ (ρL e₀)
+
+    δg : Interp (suc Δ) Δ′ (suc (ΔL w′₀)) (ΔR w′₀)
+    δg = extOnlyI (＇ zero) (entryᴼ nw) (((δ ↑ᴵ arrE w st) ↑ᴵ e₀) ↑ᴼ nw)
+
+    Vl₀ : Term (ΔL w′₀)
+    Vl₀ = renameᵗᵐ (ρL E₀) Vl
+
+    -- the left after its step `β-ν•`: the body cast at R₀
+    Ml₁ : Term (suc (ΔL w′₀))
+    Ml₁ = ⇑ᵗᵐ Vl₀
+      ⟨ ⌈ subst∼ (gen-SubstEnv∼ (renSE (ρL E₀) (sL h))) c ⌉ˢ
+          (keepˢ (renameˢ (ρL E₀) (eL h))) ⟩
+
+    stepL : renameᵗᵐ (ρL e₀) Ll • —→ Ml₁
+    stepL =
+      subst (λ π → renameᵗᵐ π Ll • —→ Ml₁) ρE
+        (subst (λ M → M • —→ Ml₁)
+          (sym (castRen (ρL E₀) (sL h) (eL h) cG Vl₀))
+          (stepG c A≢★ (renSE (ρL E₀) (sL h)) (renameˢ (ρL E₀) (eL h))
+            (renameᵗᵐ-preserves-Value (ρL E₀) vl)))
+
+    -- at the replay world: `MainGV`'s core (the hypothesis at the body
+    -- c against the whole right `inst`), the right at its cast-time
+    -- term; the tag is the new name's own leaf (`tG`)
+    core : ∀ {s} → s ≤ n → Σ[ t ∈ Tag (suc (ΔL w′₀)) (ΔR w′₀) ]
+      ℰ d s r₁ (replayW (onlyW w′₀ nw t) (replayPre E) (ΣR w)) δg Ml₁ Rr
+    core {s} s≤n =
+      MC.t ,
+      ℰ-world d s r₁ (λ { zero → refl ; (suc X) → refl })
+        (ℰ-resp d s r₁ _
+          (≈ᴵ-trans (δB≈ MC.h′ nw₀ MC.t)
+            (extOnlyI-resp
+              (↑ᴼ-resp (≈ᴵ-sym (↑ᴵ-trans δ e₀ (arrE w st))) nw)))
+          (ℰᵍ-≡ refl
+            (trans (sym (castRen (ρS E₀) (sR h) (eR h) g
+                          (renameᵗᵐ (ρS E₀) Vr)))
+              (renameᵗᵐ-id Rr))
+            (MC.K ≤-refl)))
+      where
+      module MC = Clause (proj₂ hyp) E₀ (≤⇒≤′ s≤n) nw₀
+
+    -- the clause, from the replay
+    clause : ∀ {m} → RunB d K m n → ∀ {n′} (le : n′ ≤′ m)
+      → Σ[ t ∈ Tag (suc (ΔL w′₀)) (ΔR w′₀) ]
+          ℰᵍ d n′ (onlyW w′₀ nw t)
+            (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″ (δg ↑ᴵ e′))
+            (renameᵗᵐ (ρL e₀) Ll •) (renameᵗᵐ (ρS e₀) U)
+    clause bb le
+        with clauseFrom d r₁ (arrE w st) e₀ nw δg stepL run vU (ΣR⊒ e₀)
+               (λ rs → core (rstage≤ d rs (≤′⇒≤ le) bb ≤-refl))
+    clause bb le | t , r =
+      t , ℰᵍ-map d _ _
+            (λ le′ w″ e′ V V′ a → 𝒱≤-cast d le′ (≤′-trans le′ le) r₁ w″ a)
+            r
+
+  -- the right runs to a value; the left is one
+  fromRun : ∀ {K Θ′} {χs : StoreChanges (storeR w) Θ′} {U : Term Θ′}
+    → Rr —→^ K [ χs ] U → Value U
+    → ℰ d n (∀⊑ b z r₁) w δ Ll Rr
+  fromRun run vU =
+    ℰ-runR d (∀⊑ b z r₁) w (genValueL c A≢★ ec ni (sL h) (eL h) vl) run vU
+      (λ st {m} bb → only→𝒱 d m b z r₁ B≢★ (arrW w st)
+        (λ {w′₀} e₀ {n′} le nw → AtClause.clause run vU st e₀ nw bb le))
+
+  -- the row: the right's cast is an `inst` (`subst∼-inst`), and it
+  -- reaches a value (`inst-cast-value`)
+  row : ΣR w ⊢♯ ⌈ subst∼ (sR h) g ⌉ˢ (eR h)
+    → ℰ d n (∀⊑ b z r₁) w δ Ll Rr
+  row val with subst∼-inst (sR h) c₁′ B≢★
+  row val | ne , eq
+      with inst-cast-value ⦃ substNonVar (extsᵗ (σR h)) Anv′ ⦄
+             ⦃ subst-∈ᵗ z′ var-∈ ⦄ vr (pre-typed preC (proj₁ hyp))
+             (subst (λ cc → ΣR w ⊢♯ ⌈ cc ⌉ˢ (eR h)) eq val)
+  row val | ne , eq | K , Θ′ , χs , U , run , vU =
+    fromRun (subst (λ cc → Vr ⟨ ⌈ cc ⌉ˢ (eR h) ⟩ —→^ K [ χs ] U) (sym eq)
+      run) vU
+
+-- case 5 against a right `inst` (target `∀⊑`): the right runs to a value
+-- first; each clause replays its run from the cast-time term, the
+-- induction hypothesis at the body c against the whole `inst c₁′`
+caseGenInstO : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    {B : Ty (suc Δ)} ⦃ Bnv : NonVar B ⦄ ⦃ zB : zero ∈ᵗ B ⦄
+    (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★) → Eager c → NotInst c
+  → ∀ {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′} ⦃ Anv′ : NonVar C₁′ ⦄
+      ⦃ z′ : zero ∈ᵗ C₁′ ⦄ (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
+  → CastCase c ((inst c₁′) B≢★)
+  → ∀ d n {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ `∀ C₁′) (b : NonVar B)
+      (z : zero ∈ᵗ B) (r₁ : only Φt ⊢ B ⊑ B′) w
+      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
+  → PreB w (δr δ) (σR h) (`∀ C₁′) → PreB w (δr δ) (σR h) B′
+  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
+  → ΣR w ⊢♯ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ˢ (eR h)
+  → ℰ d n (∀⊑ b z r₁) w δ (castˢ (eL h) (subst∼ (sL h) ((gen c) A≢★)) Vl)
+      (castˢ (eR h) (subst∼ (sR h) ((inst c₁′) B≢★)) Vr)
+caseGenInstO c A≢★ ec ni c₁′ B≢★ ih d n p b z r₁ w h pC pA vl vr hyp val =
+  InstO.row c A≢★ ec ni c₁′ B≢★ ih d n p b z r₁ w h pC pA vl vr hyp val

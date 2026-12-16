@@ -8,7 +8,8 @@ module proof.LR.RevealSubst where
 --     for X the derivation that X's entry holds of its contents.  The
 --     conceal is the converse.  The type application's reveal is meant
 --     as the instance at `singleˢ q` (or `singleOˢ q`) under X's new
---     names; the hypotheses for that instance are not built here yet.
+--     names; the hypotheses for that instance are built in
+--     `proof.LR.TyAppReveal`.
 --   * It is `proof.LR.ConvLemma` with the target changed: the
 --     hypotheses (`RevI`) keep the conversion lemma's type-level
 --     interpretation δt (its leaves are not read), whose types are the

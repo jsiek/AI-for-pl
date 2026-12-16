@@ -47,9 +47,9 @@ Not ported (Step 1a text, do not check): `Case6`, `Case7`,
 `CaseGenGen`, `CastInductionL`, `CastInduction`, `CompatLam`,
 `CompatLamOnly`, `CompatCast`, `Fundamental`, `Guarantee`, and
 `ConvMain`, `ConvLambda` (to be deleted: their remaining users are
-these modules).  So `make check` fails.  `CompatTyApp` (with a new
-module for the type application's reveal instance) is being ported;
-see the last commit for its state.  To list what remains, compare each
+these modules).  So `make check` fails.  `CompatTyApp` and
+`TyAppReveal` (the reveal's instance at the binder's new names, and the
+`ν-step` lemmas `νPair`, `νOnly≺`, `νOnly≻`) check.  To list what remains, compare each
 module's `.agdai` with its sources (a module checks if its interface is
 newer than it and than its imports' interfaces).
 

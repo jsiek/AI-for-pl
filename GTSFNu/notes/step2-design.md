@@ -637,6 +637,23 @@ The port's choices (stage 4, after A+):
 * `GenSafe` of a `gen` body comes from `Eager` and `NotInst`, which the
   callers pass (`CastHyp` carries neither).  Example: a `gen` body
   `inst c₀` embeds as `ν̅`, and `V⟨ν(ν̅ …)⟩` is not a value.
+* `∀instOnlyO` (source and target `∀⊑`) and `caseGenInstO` replay
+  from the right's cast-time term `Vr ⟨ inst … ⟩` over w's store, so
+  the whole right run, the allocation included, is inside the replayed
+  run.  Example: left `∀ᶜ (∀ᶜ (id Z ↦ id X))` against right
+  `inst (？Y ↦ id ★)`.  `∀instOnlyO` copies the source clause's tag;
+  `caseGenInstO` has no source clause and sets `(nothing , entryᴼ no)`.
+* `caseInstInst` allocates a new pair `np₀ w` with β bound to `★` and
+  α's entry `seals α [] [rseal β] (★⊑★)` (`PairEntry` by `refl`), and
+  copies the source clause's tag at `np₀ w`.  Example: `Λ ƛ x` against
+  `Λ ƛ y`, both cast by `inst (？X ↦ X!)`, run to
+  `ν:=★. (Λ ƛ x) • ⟨α♯→α♭⟩` against `ν:=★. (Λ ƛ y) • ⟨β♯→β♭⟩`.
+* `CompatCast`'s base cases at a variable are generic in the ground
+  instance (`tagO*`, `tagP*`, `projO*`, `projP*`), since a cross-mode
+  variable's world cast embeds as a plain `_!`, not `tagVar`.  Example:
+  for `ν ‼ Z ≡ ★∼X∼★`, `toW sL Z eq to★-cross` is
+  `_! ⦃ X∼★ᶜ eq ⦄ (id α)`.  `compat-⟨⟩` takes the cast lemma as an
+  argument; `compat-⊑⟨⟩` uses `castLemmaR` (the right cast alone).
 
 
 ## Findings

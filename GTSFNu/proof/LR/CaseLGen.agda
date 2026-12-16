@@ -61,6 +61,7 @@ open import proof.LR.SubstLemma using (to; from; 𝒱-X★; 𝒱-ren; 𝒱-subst
 open import proof.LR.ConvLemma using (PreB; PreB-↑)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   acto; acfrom; agree-ren; agree-flip; ren-≅; irr; hrefl)
+open import proof.LR.CastLemma using (okR; igR)
 open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; sR; σR; eL;
   eR; starFree; starFreeR; var; varF; srcI; castˢ; CastRel; EnvAt; evE;
   evC; keepE; keepC; sealE; atE; envAt; VarI-ext; CastHyp-↑; ren≡★;
@@ -398,6 +399,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
         { zero ne ()
         ; (suc Z) ne eq → starFree h Z ne (ren≡★ suc eq) }
     ; starFreeR = starFreeR h
+    ; okR = okR h
+    ; igR = igR h
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

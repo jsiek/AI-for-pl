@@ -41,6 +41,13 @@ module proof.LR.CastLemma where
 --   * Seal environments: `⌈_⌉ˢ` reads only the modes, so it does not
 --     depend on the `SealEnv` (`⌈⌉ˢ-irr`); `≅ᶜ-⟨⟩ˢ` turns equal evidence
 --     into equal cast terms; `renameˢ` renames a `SealEnv`.
+--   * Right validity: `CastHyp` carries that the right `SealEnv` seals
+--     only names of the right store (`okR`, `SealOK`) and that the right
+--     substitution creates no `id ★` against a ground (`igR`,
+--     `NoIGEnv`); so every eager right cast embeds to a valid coercion
+--     in the right store (`validAt`, by `⌈⌉ˢ-valid`).  `sealok-ren`,
+--     `sealok-bind`, `sealok-none` move `SealOK` to a future, under a
+--     new store name, and give it at `none`.
 --   * The statement is `CastLemma`; `CastCase c c′` is its instance at
 --     two given casts, the shape of an induction hypothesis.
 --     `CastCaseL c`: the left cast alone, the right value unmoved
@@ -61,7 +68,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _≤?_; s≤s;
 open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans;
   <⇒≤; ≤′⇒≤; ≰⇒>; n≤1+n; +-monoʳ-≤; ≤⇒≤′; m+[n∸m]≡n; ∸-monoˡ-≤;
   m+n∸m≡n; m∸n≤m)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; Σ-syntax)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -70,9 +77,12 @@ open import Relation.Nullary using (yes; no; ¬_)
 open import Types
 open import Consistency
 open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; tagVar; projVar; Sealed; kept;
-  sealed⁺; sealed⁻; SealEnv; _‼ˢ_; flipˢ; keepˢ)
+  sealed⁺; sealed⁻; SealEnv; _‼ˢ_; flipˢ; keepˢ; _⊢♯_)
   renaming (none to noneˢ; _∷_ to _∷ˢ_)
 import Coercion as C
+open import TyStore using (TyStore; store-bind; S-bind∋)
+open import proof.Coercion using (SealOK; IsSealed; sealok-flip;
+  ⌈⌉ˢ-valid)
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ)
 open import Reduction using (StoreChanges; []; _∷_; applyStores; _—→_;
   _—→[_]_; β-id; ↠-refl; ↠-step; StoreChange)
@@ -91,7 +101,8 @@ open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; ≈ᴵ
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   acto; acfrom; _≅ᶜ_; hrefl; ≅-sym; _⟫_; flip-flip; agree-FLg; agree-FFg;
   agree-ren; agree-flip; irr; uip; ren-ext; subst-ren; subst-id; IdS;
-  iself; ito; ifrom; icto; icfrom; idE; !-≅; ？-≅)
+  iself; ito; ifrom; icto; icfrom; idE; !-≅; ？-≅; NoIGEnv; ig-flip; ig-ren;
+  subst-eager)
 open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
 open import proof.LR.Expression using (runs-prefix; ℰ-value;
   ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-down)
@@ -199,6 +210,41 @@ renameˢ : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {μ ν : Env∼ Θ}
 renameˢ ρ noneˢ = noneˢ
 renameˢ (keep ρ) (x ∷ˢ s) = x ∷ˢ renameˢ ρ s
 renameˢ (skip ρ) (x ∷ˢ s) = kept ∷ˢ renameˢ ρ (x ∷ˢ s)
+
+-- a renamed seal environment seals only the images of sealed variables
+renˢ-sealed : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {μ ν : Env∼ Θ} (s : SealEnv μ ν) Y
+  → IsSealed (renameˢ ρ s ‼ˢ Y)
+  → Σ[ X ∈ TyVar Θ ] (toRenameᵗ ρ X ≡ Y × IsSealed (s ‼ˢ X))
+renˢ-sealed ρ noneˢ Y ()
+renˢ-sealed (keep ρ) (x ∷ˢ s) zero p = zero , refl , p
+renˢ-sealed (keep ρ) (x ∷ˢ s) (suc Y) p with renˢ-sealed ρ s Y p
+renˢ-sealed (keep ρ) (x ∷ˢ s) (suc Y) p | X , refl , q = suc X , refl , q
+renˢ-sealed (skip ρ) (x ∷ˢ s) zero ()
+renˢ-sealed (skip ρ) (x ∷ˢ s) (suc Y) p with renˢ-sealed ρ (x ∷ˢ s) Y p
+renˢ-sealed (skip ρ) (x ∷ˢ s) (suc Y) p | X , refl , q = X , refl , q
+
+-- so a renaming into a future store keeps the sealed names at `★`
+sealok-ren : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {S : TyStore Θ} {S′ : TyStore Θ′}
+    {μ ν : Env∼ Θ} {s : SealEnv μ ν}
+  → StoreRen ρ S S′ → SealOK S s → SealOK S′ (renameˢ ρ s)
+SealOK.okAt (sealok-ren ρ {s = s} hR ok) Y p with renˢ-sealed ρ s Y p
+SealOK.okAt (sealok-ren ρ {s = s} hR ok) Y p | X , refl , q =
+  hR (SealOK.okAt ok X q)
+
+-- under a new right name that is kept (a `∀` or `ν` body read at a
+-- pair), the sealed names stay at `★`
+sealok-bind : ∀ {Θ} {S : TyStore Θ} {A : Ty Θ} {μ ν : Env∼ Θ} {v}
+    {s : SealEnv μ ν}
+  → SealOK S s → SealOK (store-bind S A) (keepˢ {v = v} s)
+SealOK.okAt (sealok-bind {s = noneˢ} ok) X ()
+SealOK.okAt (sealok-bind {s = x ∷ˢ s} ok) zero ()
+SealOK.okAt (sealok-bind {s = x ∷ˢ s} ok) (suc X) p =
+  S-bind∋ (SealOK.okAt ok X p) refl
+
+-- `none` seals nothing
+sealok-none : ∀ {Θ} {S : TyStore Θ} {μ : Env∼ Θ}
+  → SealOK S (noneˢ {μ = μ})
+SealOK.okAt sealok-none X ()
 
 -- environments in a future that keep the modes of the old variables:
 -- the evidence's (`evE`) and the coercion's (`evC`), and how the
@@ -348,6 +394,12 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       starFree : ∀ Z → ν ‼ Z ≢ X∼X → δl δ Z ≢ ★
       -- the same on the right (notes/logrel-dgg.md, "Right starFree")
       starFreeR : ∀ Y → ν′ ‼ Y ≢ X∼X → σR Y ≢ ★
+      -- the right seal environment seals only store names bound to `★`,
+      -- and the right environment's casts hold no `inst` or `gen`: so
+      -- every eager right cast, read here, is valid in the right store
+      -- (`validAt`)
+      okR : SealOK (ΣR w) eR
+      igR : NoIGEnv sR
       -- the lemma at the variables, in every future (the casts renamed
       -- into it, read at environments that keep the store's modes): an
       -- entry may relate values that exist only there
@@ -745,6 +797,8 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
       ne (trans (flipᵐ-‼ ν Z) (cong flipVar∼ eq)))
   ; starFreeR = λ Y ne → starFreeR h Y (λ eq →
       ne (trans (flipᵐ-‼ ν′ Y) (cong flipVar∼ eq)))
+  ; okR = sealok-flip (okR h)
+  ; igR = ig-flip (igR h)
   ; var = λ {w″} e″ kL kR → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
       (λ Z → refl) (λ Y → refl)
       (agree-FLg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ (evE kL)}
@@ -779,6 +833,9 @@ CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
   ; starFree = λ Z ne eq → starFree h Z ne (ren≡★ (toRenameᵗ (ρL e)) eq)
   ; starFreeR = λ Y ne eq →
       starFreeR h Y ne (ren≡★ (toRenameᵗ (ρS e)) eq)
+  ; okR = sealok-ren (ρS e) (ΣR⊒ e) (okR h)
+  ; igR = ig-ren (toRenameᵗ (ρS e)) (renameEnv∼-preserves (ρS e) (νR h))
+      (igR h)
   ; var = λ {w″} e″ kL kR → VarI-≅ d w″
       (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
       (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
@@ -822,6 +879,15 @@ CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
       (toRenameᵗ (π₂ ∘↪ π₁))
       (renameEnv∼-preserves π₁ ν₀) (keepE k) (eT π₂ π₁ ν₀ (evE k) (keepE k))
       refl (toRenameᵗ-∘′ π₂ π₁) (agree-refl (renSE π₁ s))
+
+-- every eager right cast, read at the hypotheses, is valid in the right
+-- store
+validAt : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν ν′}
+    (h : CastHyp Φs Φt d w δ ν ν′) {C′ A′ : Ty Δ′} (c′ : ν′ ⊢ C′ ∼ A′)
+  → Eager c′ → ΣR w ⊢♯ ⌈ subst∼ (sR h) c′ ⌉ˢ (eR h)
+validAt h c′ ec′ =
+  ⌈⌉ˢ-valid (eR h) (okR h) (subst∼ (sR h) c′) (subst-eager (igR h) c′ ec′)
 
 ------------------------------------------------------------------------
 -- The statement

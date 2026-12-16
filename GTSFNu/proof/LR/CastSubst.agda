@@ -56,7 +56,9 @@ module proof.LR.CastSubst where
 --         those environments have the casts of sL, sR renamed into the
 --         future (for `VarI` there);
 --       - `eager-close`: `c [ ★/0 ]ᶜ` is eager when c is (`subst-eager`,
---         at environments whose fields have no `inst`/`gen`, `NoIGEnv`);
+--         at environments whose fields have no `inst`/`gen`, `NoIGEnv`,
+--         closed under `ext`, `inst`, `gen`, `flip`, `renAfter`
+--         (`ig-ren`) and holding at `idE` (`ig-idE`));
 --       - `castSize-case6`: the induction measure decreases.
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -2618,6 +2620,29 @@ module _ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
     where P = flipVar∼-to-★∼X∼★ (flipᵐ-‼⁻ μ X e)
   gcfrom (ig-flip g) X e = noig-sym (cross-to-★ s X P) (gcto g X P)
     where P = flipVar∼-to-★∼X∼★ (flipᵐ-‼⁻ μ X e)
+
+-- a renaming after s keeps its fields free of `inst` and `gen`
+ig-ren : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {ν′ : Env∼ Θ′}
+    {σ : Δ ⇒ˢ Θ} (ρ : Θ ⇒ʳ Θ′) (eν : ∀ X → ν′ ‼ ρ X ≡ ν ‼ X)
+    {s : SubstEnv∼ μ ν σ}
+  → NoIGEnv s → NoIGEnv (renAfter {ν′ = ν′} ρ eν s)
+gself (ig-ren ρ eν {s} g) X = noig-rename ρ eν (self s X) (gself g X)
+gto (ig-ren ρ eν {s} g) X e = noig-rename ρ eν (to-★ s X e) (gto g X e)
+gfrom (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (from-★ s X e) (gfrom g X e)
+gcto (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (cross-to-★ s X e) (gcto g X e)
+gcfrom (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (cross-from-★ s X e) (gcfrom g X e)
+
+-- the identity environment's fields are identities, tags and
+-- projections
+ig-idE : ∀ {Δ} {μ : Env∼ Δ} → NoIGEnv (idE {μ = μ})
+gself ig-idE X = tt
+gto ig-idE X e = tt
+gfrom ig-idE X e = tt
+gcto ig-idE X e = tt
+gcfrom ig-idE X e = tt
 
 -- substitution keeps a head that is not `inst`
 subst-notinst : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}

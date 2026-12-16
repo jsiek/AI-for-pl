@@ -46,6 +46,8 @@ open import proof.LR.Expression using (Typedᴿ-mono)
 open import proof.LR.ConvLemma using (PreB; PreB-↑)
 open import proof.LR.SubstLemma using (RenI; rl≡; rr≡; rleaf)
 open import proof.LR.CastSubst using (agree-ren; agree-flip; sr-≅)
+open import proof.Coercion using (sealok-inst)
+open import proof.LR.CastSubst using (ig-inst)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; eL; sR; eR;
   σR; ls; var; varF; νL; νCL; νR; νCR; srcI; castˢ; EnvAt; envAt; evE;
   evC; keepE; keepC; sealE; renSE; renameˢ; ren≡★; ≅ᶜ-⟨⟩ˢ; CastHyp-↑;
@@ -261,6 +263,8 @@ module Obligations {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁
       ; starFreeR = λ
           { zero ne₀ ()
           ; (suc Y) ne₀ eq → CL.starFreeR h Y ne₀ (ren≡★ suc eq) }
+      ; okR = sealok-inst (CL.okR h)
+      ; igR = ig-inst (CL.igR h)
       ; var = λ e″ kL kR → V.var₂ e″ kL kR
       ; varF = λ e″ kL kR → V.varF₂ e″ kL kR
       }

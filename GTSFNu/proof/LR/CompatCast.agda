@@ -63,6 +63,8 @@ open import proof.LR.ConvLemma using (PreB; preB)
 open import proof.LR.SubstLemma using (from; 𝒱-X★; 𝒱-XY)
 open import proof.LR.CastSubst using (_≅ᶜ_; hrefl; ≅-sym; ≅ᶜ-⟨⟩; renAfter;
   idE; subst-ren; ren-ren′)
+open import proof.LR.CastSubst using (ig-ren; ig-idE)
+open import proof.LR.CastLemma using (sealok-none)
 open import proof.LR.CastLemma using (CastHyp; VarI; CastRel; CastLemma;
   toW; fromW; castˢ; ≅ᶜ-⟨⟩ˢ; EnvAt; evE; evC; keepE; keepC; sealE)
 open import proof.LR.CastLemmaR using (castLemmaR)
@@ -392,6 +394,9 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} {w : World} {ηL ηR} {ls}
     ; ls = ls
     ; starFree = λ Z ne ()
     ; starFreeR = λ Y ne ()
+    ; okR = sealok-none
+    ; igR = ig-ren (toRenameᵗ ηR)
+        (renameEnv∼-preserves ηR ν′) ig-idE
     ; var = λ e″ kL kR →
         varFund d _ (VarFacts-↑ (factsF f) e″)
           (shapeRen {ν₀ = renameEnv∼ ηL ν} {ν = evE kL} (toRenameᵗ ηL)

@@ -69,6 +69,8 @@ open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly;
 open import proof.LR.ConvLemma using (PreB; pre≡; PreB-↑)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   acto; acfrom; agree-ren; agree-flip; ren-≅; irr; hrefl; ≅-sym)
+open import proof.LR.CastSubst using (ig-gen)
+open import proof.LR.CastLemma using (okR; igR; sealok-bind)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; ls; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; envAt;
   evE; evC; keepE; keepC; sealE; atE; VarI; CastRel; CastRel-map;
@@ -521,6 +523,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     ; starFreeR = λ
         { zero ne ()
         ; (suc Y) ne eq → starFreeR h Y ne (ren≡★ suc eq) }
+    ; okR = sealok-bind (okR h)
+    ; igR = ig-gen (igR h)
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

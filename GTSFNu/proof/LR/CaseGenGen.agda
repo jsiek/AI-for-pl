@@ -56,6 +56,8 @@ open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★; 𝒱-ren; R
   rl≡; rr≡; rleaf)
 open import proof.LR.ConvLemma using (PreB; PreB-↑)
 open import proof.LR.CastSubst using (Agree; aself; agree-flip; ≅-sym)
+open import proof.LR.CastSubst using (ig-gen)
+open import proof.LR.CastLemma using (okR; igR; sealok-bind)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; evC; keepC;
   sealE; VarI; CastRel; CastRel-map; ★⊑★-at; toW; fromW; toW-≅; fromW-≅;
@@ -357,6 +359,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     ; starFreeR = λ
         { zero ne ()
         ; (suc Y) ne eq → starFreeR h Y ne (ren≡★ suc eq) }
+    ; okR = sealok-bind (okR h)
+    ; igR = ig-gen (igR h)
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

@@ -117,6 +117,50 @@ genValue {C′ = C′} c′ C≢★ Anv p₁ {σ = σ} s e (♯-ν gs ok) v | no
   v 《 νᵥ ne gs 》
 
 ------------------------------------------------------------------------
+-- Environments under a binder, read in a future
+------------------------------------------------------------------------
+
+-- an environment's extension has the environment's casts, shifted
+agree-ext : ∀ {Δ Θ} {μ : Env∼ Δ} {νE : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
+    (s : SubstEnv∼ μ νE σ)
+  → Agree suc (renAfter {ν′ = extᵐ νE} suc (λ Y → refl) s)
+      (ext-SubstEnv∼ s)
+aself (agree-ext s) X = hrefl
+ato (agree-ext s) X e e′ =
+  ren-≅ (λ Y → refl) (λ Y → refl) (irr (SubstEnv∼.to-★ s X) e e′)
+afrom (agree-ext s) X e e′ =
+  ren-≅ (λ Y → refl) (λ Y → refl) (irr (SubstEnv∼.from-★ s X) e e′)
+acto (agree-ext s) X e e′ =
+  ren-≅ (λ Y → refl) (λ Y → refl) (irr (SubstEnv∼.cross-to-★ s X) e e′)
+acfrom (agree-ext s) X e e′ =
+  ren-≅ (λ Y → refl) (λ Y → refl) (irr (SubstEnv∼.cross-from-★ s X) e e′)
+
+-- an embedding of an extended context, after the weakening
+wkAt : ∀ {Θ Θ′} (ρ : suc Θ ↪ᵗ Θ′) X
+  → toRenameᵗ ρ (suc X) ≡ toRenameᵗ (ρ ∘↪ wk↪ᵗ) X
+wkAt ρ X = trans (cong (toRenameᵗ ρ) (sym (toRename-wk-eq X)))
+  (toRenameᵗ-∘′ ρ wk↪ᵗ X)
+
+module _ {Θ Θ′} {νE νC : Env∼ Θ} {ρ : suc Θ ↪ᵗ Θ′} (π : Θ ↪ᵗ Θ′)
+    (hπ : ∀ X → toRenameᵗ ρ (suc X) ≡ toRenameᵗ π X)
+    (k : EnvAt ρ (extᵐ νE) (extᵐ νC)) where
+
+  -- environments that keep the modes under a binder keep them at the
+  -- old variables, along π
+  extEnvAt : EnvAt π νE νC
+  extEnvAt = envAt
+    (λ X → trans (cong (evE k ‼_) (sym (hπ X))) (keepE k (suc X)))
+    (λ X → trans (cong (evC k ‼_) (sym (hπ X))) (keepC k (suc X)))
+    (sealE k)
+
+  -- there the extension has the casts of the environment
+  extAgree : ∀ {Δ} {μ : Env∼ Δ} {σ} (s : SubstEnv∼ μ νE σ)
+    → Agree suc (atE extEnvAt s) (atE k (ext-SubstEnv∼ s))
+  extAgree s = agree-ren {ν₂ = evE k} {evE k} suc (toRenameᵗ ρ)
+    (toRenameᵗ π) (λ Y → refl) (keepE k) (keepE extEnvAt) refl hπ
+    (agree-ext s)
+
+------------------------------------------------------------------------
 -- The hypotheses under a left-only binder
 ------------------------------------------------------------------------
 
@@ -176,18 +220,11 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
       E : w‴ ⊒ w
       E = ⊒-trans e‴ eO
 
-      hL : ∀ X → toRenameᵗ (ρL e‴) (suc X) ≡ toRenameᵗ (ρL E) X
-      hL X = trans (cong (toRenameᵗ (ρL e‴)) (sym (toRename-wk-eq X)))
-        (toRenameᵗ-∘′ (ρL e‴) wk↪ᵗ X)
-
       hR : ∀ Y → toRenameᵗ (ρS e‴) (toRenameᵗ id↪ᵗ Y) ≡ toRenameᵗ (ρS E) Y
       hR = toRenameᵗ-∘′ (ρS e‴) id↪ᵗ
 
       kL₁ : EnvAt (ρL E) (CastHyp.νL h) (CastHyp.νCL h)
-      kL₁ = envAt
-        (λ X → trans (cong (evE kL ‼_) (sym (hL X))) (keepE kL (suc X)))
-        (λ X → trans (cong (evC kL ‼_) (sym (hL X))) (keepC kL (suc X)))
-        (sealE kL)
+      kL₁ = extEnvAt (ρL E) (wkAt (ρL e‴)) kL
 
       kR₁ : EnvAt (ρS E) (CastHyp.νR h) (CastHyp.νCR h)
       kR₁ = envAt
@@ -199,25 +236,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
           (keepC kR Y))
         (sealE kR)
 
-      base : Agree suc
-        (renAfter {ν′ = extᵐ (CastHyp.νL h)} suc (λ Y → refl) (sL h))
-        (ext-SubstEnv∼ (sL h))
-      aself base X = hrefl
-      ato base X e e′ =
-        ren-≅ (λ Y → refl) (λ Y → refl) (irr (SubstEnv∼.to-★ (sL h) X) e e′)
-      afrom base X e e′ =
-        ren-≅ (λ Y → refl) (λ Y → refl)
-          (irr (SubstEnv∼.from-★ (sL h) X) e e′)
-      acto base X e e′ =
-        ren-≅ (λ Y → refl) (λ Y → refl)
-          (irr (SubstEnv∼.cross-to-★ (sL h) X) e e′)
-      acfrom base X e e′ =
-        ren-≅ (λ Y → refl) (λ Y → refl)
-          (irr (SubstEnv∼.cross-from-★ (sL h) X) e e′)
-
       aL : Agree suc (atE kL₁ (sL h)) (atE kL (ext-SubstEnv∼ (sL h)))
-      aL = agree-ren {ν₂ = evE kL} {evE kL} suc (toRenameᵗ (ρL e‴))
-        (toRenameᵗ (ρL E)) (λ Y → refl) (keepE kL) (keepE kL₁) refl hL base
+      aL = extAgree (ρL E) (wkAt (ρL e‴)) kL (sL h)
 
       kid : ∀ Y → CastHyp.νR h ‼ toRenameᵗ id↪ᵗ Y ≡ CastHyp.νR h ‼ Y
       kid Y = cong (CastHyp.νR h ‼_) (toRename-id-eq Y)

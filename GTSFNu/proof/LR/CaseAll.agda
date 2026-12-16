@@ -11,8 +11,9 @@ module proof.LR.CaseAll where
 --     `∀X.X→★ ⊑ ∀Y.★→★` on both sides (X left-only).
 --   * `caseAllFun`: against `↦`.  Example: left `∀ᶜ (id X ↦ id ★)` from
 --     `∀X.X→★`, right `id ★ ↦ id ★`, at `∀X.X→★ ⊑ ★→★` on both sides.
---   * `∀⊑∀` to `∀⊑∀` (`caseAllPair`) is not here yet
---     (notes/step2-design.md, status).
+--   * `caseAllPair`: `∀⊑∀` to `∀⊑∀`, both sides instantiate at the
+--     clause's new names (`proof.LR.Case7Pair`, `MainP`).  Across
+--     `∀⊑∀`/`∀⊑` the rows are impossible (`proof.LR.Positions`).
 
 open import Data.Fin using (zero)
 open import Data.Nat using (suc)
@@ -27,6 +28,20 @@ open import proof.LR.ConvLemma using (PreB)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; srcI; castˢ)
 open import proof.LR.Case7Body using (module MainO)
+open import proof.LR.Case7Pair using (module MainP)
+
+caseAllPair : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
+      {C D : Ty (suc Δ′)} (c : extᵐ ν ⊢ A ∼ B) (c′ : extᵐ ν′ ⊢ C ∼ D)
+  → CastCase c c′
+  → ∀ {Φs Φt : Corr Δ Δ′} (p₁ : pair Φs ⊢ A ⊑ C) (r₁ : pair Φt ⊢ B ⊑ D)
+      d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
+  → PreB w (δr δ) (σR h) (`∀ C) → PreB w (δr δ) (σR h) (`∀ D)
+  → ∀ {Vl Vr} → Value Vl → Value Vr
+  → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
+  → ℰ d n (∀⊑∀ r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)
+      (castˢ (eR h) (subst∼ (sR h) (∀ᶜ c′)) Vr)
+caseAllPair c c′ ih p₁ r₁ d n w h pC pA vl vr hyp =
+  MainP.goal c c′ ih d n p₁ r₁ w h pC pA vl vr hyp
 
 caseAllOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
     {C D : Ty (suc Δ′)} (c : extᵐ ν ⊢ A ∼ B) (c′ : extᵐ ν′ ⊢ C ∼ D)

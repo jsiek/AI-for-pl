@@ -2,10 +2,11 @@ module proof.LR.ConvLemma where
 
 -- File Charter:
 --   * The conversion lemma (notes/logrel-dgg.md, Section 6.9, item 5,
---     and Section 7, "Conversions: design"): a reveal turns values
---     related with a variable X as a store variable α (sealed values)
---     into values related with X as its representation, and the conceal
---     turns them back.
+--     and Section 7, "Conversions: design"): a cast by the generated
+--     reveal coercion `〖 α , R ↑ B 〗` turns values related with a
+--     variable X as a store variable α (sealed values) into values
+--     related with X as its representation, and a cast by the
+--     generated conceal coercion `makeConceal α R B` turns them back.
 --   * Modes: X paired and the right converts too (`m-pair`), only the
 --     left converts (`m-left`), X dead (`m-dead`), or no variable is α,
 --     which is fresh (`m-none`, the closure of other leaves).

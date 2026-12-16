@@ -23,8 +23,6 @@ open import Types
 open import Consistency
 open SubstEnv∼
 open import Coercion
-import CastTerms as CT
-open import CastTerms using (GenSafe; safe-⇒; safe-∀; safe-inst; safe-gen)
 open import proof.Imprecision using (imprecise-star)
 open import proof.ImprecisionConsistency
   using (common-lower-consistent; refl⊑)
@@ -848,63 +846,6 @@ shift-star-injective {A = ★} refl = refl
 shift-star-injective {A = A ⇒ B} ()
 shift-star-injective {A = `∀ A} ()
 
--- the generalization of embedded evidence is safe
-gen-safe′ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
-    {C B : Ty (suc Δ)}
-  → (c : genᵐ μ ⊢ C ∼ B)
-  → C ≡ ⇑ᵗ A
-  → A ≢ ★
-  → NonVar B
-  → Fin.zero ∈ᵗ B
-  → GenSafe ⌈ c ⌉
-gen-safe′ (id a) refl A≢★ Bnv z∈B =
-  ⊥-elim (zero-not-shift z∈B)
-gen-safe′ (c ↦ d) eq A≢★ Bnv z∈B = safe-⇒
-gen-safe′ (∀ᶜ c) eq A≢★ Bnv z∈B = safe-∀
-gen-safe′ (_! ⦃ g ⦄ c ⦃ Ans ⦄) eq A≢★ Bnv ()
-gen-safe′ (？_ ⦃ g ⦄ c ⦃ Bns ⦄)
-    eq A≢★ Bnv z∈B =
-  ⊥-elim (A≢★ (shift-star-injective (sym eq)))
-gen-safe′ (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) eq A≢★ Bnv z∈B =
-  safe-inst B≢★
-gen-safe′ (gen_ {A = C} ⦃ Cnv ⦄ ⦃ z∈C ⦄ c C≢★)
-    eq A≢★ Bnv z∈B =
-  safe-gen C≢★ (gen-safe′ c refl C≢★ Cnv z∈C)
-gen-safe′ bot-elim eq A≢★ Bnv (∈-all ())
-gen-safe′ bot-intro eq A≢★ Bnv (∈-all ())
-
-gen-safe : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
-  → (c : genᵐ μ ⊢ ⇑ᵗ A ∼ B)
-  → A ≢ ★
-  → NonVar B
-  → Fin.zero ∈ᵗ B
-  → GenSafe ⌈ c ⌉
-gen-safe c A≢★ Bnv z∈B = gen-safe′ c refl A≢★ Bnv z∈B
-
-data GenSafeView {Δ : TyCtx} {μ : Env∼ Δ} :
-    ∀ {A B : Ty Δ} {c : μ ⊢ A ⇝ B} → GenSafe c → Set where
-  gen-safe-inert : ∀ {A B : Ty Δ} {c : μ ⊢ A ⇝ B}
-      {safe : GenSafe c}
-    → CT.Inert c
-    → GenSafeView safe
-
-  gen-safe-inst : ∀ {A₀ : Ty (suc Δ)} {B₀ : Ty Δ}
-      {d : instᵐ μ ⊢ A₀ ⇝ ⇑ᵗ B₀}
-      ⦃ A₀nv : NonVar A₀ ⦄ ⦃ z∈A₀ : Fin.zero ∈ᵗ A₀ ⦄
-    → (B₀≢★ : B₀ ≢ ★)
-    → GenSafeView {A = `∀ A₀} {B = B₀}
-        {c = (inst d) B₀≢★} (safe-inst B₀≢★)
-
-gen-safe-view : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
-    {c : μ ⊢ A ⇝ B}
-  → (safe : GenSafe c)
-  → GenSafeView safe
-gen-safe-view safe-⇒ = gen-safe-inert CT.fun
-gen-safe-view safe-∀ = gen-safe-inert CT.all
-gen-safe-view (safe-inst B≢★) = gen-safe-inst B≢★
-gen-safe-view (safe-gen A≢★ safe) =
-  gen-safe-inert (CT.genᵥ A≢★ safe)
-
 rename-occursᶜ : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
   → (rho : Δ ⇒ʳ Δ′)
   → X ∈ᵗ A
@@ -937,13 +878,10 @@ renameGenSafe : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ′ : Env∼ Δ′}
   → GenSafe (rename⇝ {μ = μ} {μ′ = μ′} rho eq c)
 renameGenSafe rho eq safe-⇒ = safe-⇒
 renameGenSafe rho eq safe-∀ = safe-∀
-renameGenSafe rho eq (safe-inst ⦃ Anv ⦄ ⦃ z∈A ⦄ B≢★) =
-  safe-inst ⦃ renameNonVar (extᵗ rho) Anv ⦄
-    ⦃ rename-∈ᵗ (extᵗ rho) z∈A ⦄ (rename-≢★ rho B≢★)
 renameGenSafe {μ′ = μ′} rho eq
-    (safe-gen {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ A≢★ safe) =
-  safe-gen ⦃ renameNonVar (extᵗ rho) Bnv ⦄
-    ⦃ rename-∈ᵗ (extᵗ rho) z∈B ⦄ (rename-≢★ rho A≢★)
+    (safe-ν {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ safe) =
+  safe-ν ⦃ renameNonVar (extᵗ rho) Bnv ⦄
+    ⦃ rename-∈ᵗ (extᵗ rho) z∈B ⦄
     (subst-left-gen-safe (renameᵗ-shift rho A)
       (renameGenSafe {μ′ = genᵐ μ′} (extᵗ rho)
         (genᵐ-rename rho eq) safe))

@@ -63,6 +63,8 @@ open import proof.LR.EagerCast using (Eager; e-id; e-↦; e-？)
   renaming (eager-eager to eager-normal)
 open import proof.LR.CastPrecision
 open import Elaborate
+open import proof.CompileTyping
+  using (dynamic-function-cast-eager; compileᴱ-value)
 open import proof.LR.Precision
 open import proof.LR.PrecisionImp
 
@@ -142,15 +144,6 @@ toElab (Eᴱ-⊕ op Lᴱ A∼ c Ec Mᴱ B∼ d Ed) =
 ------------------------------------------------------------------------
 -- The compiler's elaboration
 ------------------------------------------------------------------------
-
-dynamic-function-cast-eager : ∀ {Δ} → Eager (dynamic-function-cast {Δ})
-dynamic-function-cast-eager = e-？ (e-↦ e-id e-id)
-
-compileᴱ-value : ∀ {Δ} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
-  → G.Value M → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A) → C.Value (compileᴱ M⊢)
-compileᴱ-value (G.ƛ A ⇒ N) (G.⊢ƛ M⊢) = C.ƛ compileᴱ M⊢
-compileᴱ-value (G.$ κ) (G.⊢$ .κ) = C.$ κ
-compileᴱ-value (G.Λ N) (G.⊢Λ vN M⊢) = C.Λ (compileᴱ-value vN M⊢)
 
 compileᴱ-elab : ∀ {Δ} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
   → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A) → ElabE Γ M (compileᴱ M⊢) A

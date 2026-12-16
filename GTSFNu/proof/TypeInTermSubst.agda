@@ -1,7 +1,11 @@
 module proof.TypeInTermSubst where
 
 -- File Charter:
---   * Type-variable renaming and store transport for GTSFImp terms.
+--   * Type-variable renaming and store transport for GTSFNu terms.
+--     A run-time application `V •` is renamed and transported only
+--     where its store's newest entry stays the newest (the stores are
+--     inverted, `bindRen`, `bindTransport`); an embedding that skips
+--     the newest name gives `blame` (`CastTerms.renameᵗᵐ`).
 --   * Proves that renaming preserves values, coercion validity, and term
 --     typing, with both lifted and freshly bound store corollaries.
 --   * Supplies store replacement and lookup uniqueness used by preservation.
@@ -22,14 +26,18 @@ open import Consistency
 open import Coercion
 open import Primitives
 open import CastTerms
-open import proof.Coercion using (⌈⌉-rename; ⌈⌉-renameᵐ)
-open import proof.Consistency using
-  (renameGenSafe; subst-left-gen-safe; renameGroundᵐ; rename∼★ᵐ;
-   renameᵐᶜ-idᵍ!)
+open import proof.Coercion using (⌈idᵍ⌉-rename)
+open import proof.Consistency using (renameGenSafe; subst-left-gen-safe)
 
 ------------------------------------------------------------------------
 -- Store lookup transport
 ------------------------------------------------------------------------
+
+StoreTransport : ∀ {Δ}
+  → TyStore Δ
+  → TyStore Δ
+  → Set
+StoreTransport Σ Σ′ = ∀ {X A} → Σ ∋ X ⦂ A → Σ′ ∋ X ⦂ A
 
 StoreRename : ∀ {Δ Δ′}
   → (rho : Δ ⇒ʳ Δ′)
@@ -74,6 +82,74 @@ toRename-wk-eq X = cong Fin.suc (toRename-id-eq X)
 renameᵗ-wk-eq : ∀ {Δ} (A : Ty Δ)
   → renameᵗ (toRenameᵗ wk↪ᵗ) A ≡ ⇑ᵗ A
 renameᵗ-wk-eq A = renameᵗ-cong A toRename-wk-eq
+
+StoreRename-ext-bind : ∀ {Δ Δ′} {rho : Δ ⇒ʳ Δ′} {Σ Σ′} {C : Ty Δ}
+  → StoreRename rho Σ Σ′
+  → StoreRename (extᵗ rho) (store-bind Σ C) (store-bind Σ′ (renameᵗ rho C))
+StoreRename-ext-bind {rho = rho} hΣ (Z∋ eq) =
+  Z∋ (trans (cong (renameᵗ (extᵗ rho)) eq) (renameᵗ-shift rho _))
+StoreRename-ext-bind {rho = rho} hΣ (S-bind∋ X∈ eq) =
+  S-bind∋ (hΣ X∈)
+    (trans (cong (renameᵗ (extᵗ rho)) eq) (renameᵗ-shift rho _))
+
+keep-shift : ∀ {Δ Δ′} (rho : Δ ↪ᵗ Δ′) (A : Ty Δ)
+  → renameᵗ (toRenameᵗ (keep rho)) (⇑ᵗ A) ≡ ⇑ᵗ (renameᵗ (toRenameᵗ rho) A)
+keep-shift rho A =
+  trans (renameᵗ-cong (⇑ᵗ A) (toRename-keep-eq rho))
+    (renameᵗ-shift (toRenameᵗ rho) A)
+
+StoreRename-keep-bind : ∀ {Δ Δ′} {rho : Δ ↪ᵗ Δ′} {Σ Σ′} {C : Ty Δ}
+  → StoreRename (toRenameᵗ rho) Σ Σ′
+  → StoreRename (toRenameᵗ (keep rho))
+      (store-bind Σ C) (store-bind Σ′ (renameᵗ (toRenameᵗ rho) C))
+StoreRename-keep-bind {rho = rho} hΣ (Z∋ eq) =
+  Z∋ (trans (cong (renameᵗ (toRenameᵗ (keep rho))) eq) (keep-shift rho _))
+StoreRename-keep-bind {rho = rho} hΣ (S-bind∋ X∈ eq) =
+  S-bind∋ (hΣ X∈)
+    (trans (cong (renameᵗ (toRenameᵗ (keep rho))) eq) (keep-shift rho _))
+
+shift-injective : ∀ {Δ} {A B : Ty Δ} → ⇑ᵗ A ≡ ⇑ᵗ B → A ≡ B
+shift-injective {A = A} {B = B} eq =
+  trans (sym (shift-openᵗ A ★))
+    (trans (cong (λ T → T [ ★ ]ᵗ) eq) (shift-openᵗ B ★))
+
+-- a store renamed from a binding by an embedding that keeps the
+-- binding is a binding
+data BindRen {Δ Δ′} (rho : Δ ↪ᵗ Δ′) (Σ : TyStore Δ) :
+    TyStore (suc Δ′) → Set where
+  bind-ren : ∀ {Σ′ A′}
+    → StoreRename (toRenameᵗ rho) Σ Σ′
+    → BindRen rho Σ (store-bind Σ′ A′)
+
+bindRen : ∀ {Δ Δ′} {rho : Δ ↪ᵗ Δ′} {Σ A} {Σ′ : TyStore (suc Δ′)}
+  → StoreRename (toRenameᵗ (keep rho)) (store-bind Σ A) Σ′
+  → BindRen rho Σ Σ′
+bindRen {Σ′ = store-lift Σ′} hΣ with hΣ (Z∋ refl)
+... | ()
+bindRen {rho = rho} {Σ = Σ} {Σ′ = store-bind Σ′ A′} hΣ = bind-ren at
+  where
+  at : StoreRename (toRenameᵗ rho) Σ Σ′
+  at {X} {B} X∈ with hΣ (S-bind∋ {C = _} X∈ refl)
+  ... | S-bind∋ X∈′ eq =
+    subst≡ (λ T → Σ′ ∋ toRenameᵗ rho X ⦂ T)
+      (shift-injective (trans (sym eq) (keep-shift rho B))) X∈′
+
+data BindTransport {Δ} (Σ : TyStore Δ) : TyStore (suc Δ) → Set where
+  bind-tr : ∀ {Σ′ A′}
+    → StoreTransport Σ Σ′
+    → BindTransport Σ (store-bind Σ′ A′)
+
+bindTransport : ∀ {Δ} {Σ : TyStore Δ} {A} {Σ′ : TyStore (suc Δ)}
+  → StoreTransport (store-bind Σ A) Σ′
+  → BindTransport Σ Σ′
+bindTransport {Σ′ = store-lift Σ′} hΣ with hΣ (Z∋ refl)
+... | ()
+bindTransport {Σ = Σ} {Σ′ = store-bind Σ′ A′} hΣ = bind-tr at
+  where
+  at : StoreTransport Σ Σ′
+  at {X} {B} X∈ with hΣ (S-bind∋ {C = _} X∈ refl)
+  ... | S-bind∋ X∈′ eq =
+    subst≡ (λ T → Σ′ ∋ X ⦂ T) (shift-injective (sym eq)) X∈′
 
 StoreRename-suc-lift : ∀ {Δ} {Σ : TyStore Δ}
   → StoreRename Fin.suc Σ (store-lift Σ)
@@ -143,17 +219,17 @@ StoreRename-wk-bind : ∀ {Δ} {Σ : TyStore Δ} {C : Ty Δ}
       ⦂ renameᵗ (toRenameᵗ wk↪ᵗ) A
 StoreRename-wk-bind X∈ = storeRename-wk-bind-at _ _ _ X∈
 
-StoreTransport : ∀ {Δ}
-  → TyStore Δ
-  → TyStore Δ
-  → Set
-StoreTransport Σ Σ′ = ∀ {X A} → Σ ∋ X ⦂ A → Σ′ ∋ X ⦂ A
-
 StoreTransport-lift : ∀ {Δ} {Σ Σ′ : TyStore Δ}
   → StoreTransport Σ Σ′
   → StoreTransport (store-lift Σ) (store-lift Σ′)
 StoreTransport-lift hΣ (S-lift∋ X∈ eq) =
   S-lift∋ (hΣ X∈) eq
+
+StoreTransport-bind : ∀ {Δ} {Σ Σ′ : TyStore Δ} {C : Ty Δ}
+  → StoreTransport Σ Σ′
+  → StoreTransport (store-bind Σ C) (store-bind Σ′ C)
+StoreTransport-bind hΣ (Z∋ eq) = Z∋ eq
+StoreTransport-bind hΣ (S-bind∋ X∈ eq) = S-bind∋ (hΣ X∈) eq
 
 StoreTransport-lift-bind : ∀ {Δ} {Σ : TyStore Δ} {C : Ty Δ}
   → StoreTransport (store-lift Σ) (store-bind Σ C)
@@ -163,35 +239,77 @@ StoreTransport-lift-bind (S-lift∋ X∈ eq) = S-bind∋ X∈ eq
 -- Coercion validity under renaming and store transport
 ------------------------------------------------------------------------
 
+⊢♯-subst-left : ∀ {Δ} {Σ : TyStore Δ} {μ : Env∼ Δ} {A A′ B}
+    {c : μ ⊢ A ⇝ B}
+  → (e : A ≡ A′) → Σ ⊢♯ c → Σ ⊢♯ subst-left-⇝ e c
+⊢♯-subst-left refl c⊢ = c⊢
+
+⊢♯-subst-right : ∀ {Δ} {Σ : TyStore Δ} {μ : Env∼ Δ} {A B B′}
+    {c : μ ⊢ A ⇝ B}
+  → (e : B ≡ B′) → Σ ⊢♯ c → Σ ⊢♯ subst-right-⇝ e c
+⊢♯-subst-right refl c⊢ = c⊢
+
 ⊢♯-rename : ∀ {Δ Δ′} {rho : Δ ⇒ʳ Δ′}
     {Σ : TyStore Δ} {Σ′ : TyStore Δ′}
     {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {A B} {c : μ ⊢ A ⇝ B}
   → (eq : ∀ X → μ′ ‼ rho X ≡ μ ‼ X)
   → StoreRename rho Σ Σ′
   → Σ ⊢♯ c
-  → Σ′ ⊢♯ rename⇝ rho eq c
-⊢♯-rename {rho = rho} {μ′ = μ′} eq hΣ (♯-⌈⌉ e refl) =
-  ♯-⌈⌉ (rename∼ rho eq e) (⌈⌉-rename μ′ rho eq e)
+  → Σ′ ⊢♯ rename⇝ {μ′ = μ′} rho eq c
+⊢♯-rename eq hΣ (♯-id {a = ★}) = ♯-id
+⊢♯-rename eq hΣ (♯-id {a = ‵ ι}) = ♯-id
+⊢♯-rename eq hΣ (♯-id {a = ＇ X}) = ♯-id
 ⊢♯-rename {rho = rho} {μ = μ} {μ′ = μ′} eq hΣ (♯-↦ c⊢ d⊢) =
-  ♯-↦ (⊢♯-rename (flip-rename-env {μ = μ} {μ′ = μ′} rho eq) hΣ c⊢)
+  ♯-↦ (⊢♯-rename {μ′ = flipᵐ μ′}
+      (flip-rename-env {μ = μ} {μ′ = μ′} rho eq) hΣ c⊢)
     (⊢♯-rename eq hΣ d⊢)
+⊢♯-rename {rho = rho} {μ′ = μ′} eq hΣ (♯-∀ c⊢) =
+  ♯-∀ (⊢♯-rename {μ′ = extᵐ μ′} (extᵐ-rename rho eq)
+    (StoreRename-ext hΣ) c⊢)
+⊢♯-rename {rho = rho} eq hΣ (♯-! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ ⦃ Ans ⦄ c⊢) =
+  ♯-! ⦃ renameGround rho Gᵍ ⦄ ⦃ rename∼★ rho eq G∼★ ⦄
+    ⦃ renameNonStar rho Ans ⦄ (⊢♯-rename eq hΣ c⊢)
+⊢♯-rename {rho = rho} eq hΣ (♯-？ ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ ⦃ Bns ⦄ c⊢) =
+  ♯-？ ⦃ renameGround rho Gᵍ ⦄ ⦃ rename★∼ rho eq ★∼G ⦄
+    ⦃ renameNonStar rho Bns ⦄ (⊢♯-rename eq hΣ c⊢)
+⊢♯-rename {rho = rho} {μ′ = μ′} eq hΣ (♯-ν̅ {B = B} ⦃ Anv ⦄ ⦃ z∈A ⦄ c⊢) =
+  ♯-ν̅ ⦃ renameNonVar (extᵗ rho) Anv ⦄ ⦃ rename-∈ᵗ (extᵗ rho) z∈A ⦄
+    (⊢♯-subst-right (renameᵗ-shift rho B)
+      (⊢♯-rename {μ′ = ν̅ᵐ μ′} (ν̅ᵐ-rename rho eq)
+        (StoreRename-ext-bind hΣ) c⊢))
+⊢♯-rename {rho = rho} {μ′ = μ′} eq hΣ
+    (♯-ν {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ safe c⊢) =
+  ♯-ν ⦃ renameNonVar (extᵗ rho) Bnv ⦄ ⦃ rename-∈ᵗ (extᵗ rho) z∈B ⦄
+    (subst-left-gen-safe (renameᵗ-shift rho A)
+      (renameGenSafe {μ′ = genᵐ μ′} (extᵗ rho) (genᵐ-rename rho eq) safe))
+    (⊢♯-subst-left (renameᵗ-shift rho A)
+      (⊢♯-rename {μ′ = genᵐ μ′} (genᵐ-rename rho eq)
+        (StoreRename-ext hΣ) c⊢))
+⊢♯-rename eq hΣ ♯-bot-elim = ♯-bot-elim
+⊢♯-rename eq hΣ ♯-bot-intro = ♯-bot-intro
 ⊢♯-rename eq hΣ (♯-seal X∈) = ♯-seal (hΣ X∈)
 ⊢♯-rename eq hΣ (♯-unseal X∈) = ♯-unseal (hΣ X∈)
-⊢♯-rename {rho = rho} eq hΣ (♯-∀♯ c⊢) =
-  ♯-∀♯ (⊢♯-rename (extᵐ-rename rho eq) (StoreRename-ext hΣ) c⊢)
 
 ⊢♯-transport : ∀ {Δ} {Σ Σ′ : TyStore Δ} {μ : Env∼ Δ} {A B}
     {c : μ ⊢ A ⇝ B}
   → StoreTransport Σ Σ′
   → Σ ⊢♯ c
   → Σ′ ⊢♯ c
-⊢♯-transport hΣ (♯-⌈⌉ e eq) = ♯-⌈⌉ e eq
+⊢♯-transport hΣ ♯-id = ♯-id
 ⊢♯-transport hΣ (♯-↦ c⊢ d⊢) =
   ♯-↦ (⊢♯-transport hΣ c⊢) (⊢♯-transport hΣ d⊢)
+⊢♯-transport hΣ (♯-∀ c⊢) =
+  ♯-∀ (⊢♯-transport (StoreTransport-lift hΣ) c⊢)
+⊢♯-transport hΣ (♯-! c⊢) = ♯-! (⊢♯-transport hΣ c⊢)
+⊢♯-transport hΣ (♯-？ c⊢) = ♯-？ (⊢♯-transport hΣ c⊢)
+⊢♯-transport hΣ (♯-ν̅ c⊢) =
+  ♯-ν̅ (⊢♯-transport (StoreTransport-bind hΣ) c⊢)
+⊢♯-transport hΣ (♯-ν safe c⊢) =
+  ♯-ν safe (⊢♯-transport (StoreTransport-lift hΣ) c⊢)
+⊢♯-transport hΣ ♯-bot-elim = ♯-bot-elim
+⊢♯-transport hΣ ♯-bot-intro = ♯-bot-intro
 ⊢♯-transport hΣ (♯-seal X∈) = ♯-seal (hΣ X∈)
 ⊢♯-transport hΣ (♯-unseal X∈) = ♯-unseal (hΣ X∈)
-⊢♯-transport hΣ (♯-∀♯ c⊢) =
-  ♯-∀♯ (⊢♯-transport (StoreTransport-lift hΣ) c⊢)
 
 ------------------------------------------------------------------------
 -- Renaming values and type application
@@ -229,24 +347,27 @@ renameᵗᵐ-preserves-Value rho (Λ vV) =
   Λ (renameᵗᵐ-preserves-Value (keep rho) vV)
 renameᵗᵐ-preserves-Value rho ($ κ) = $ κ
 renameᵗᵐ-preserves-Value rho
-    (vV 《 inj {G = G} ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄
+    (vV 《 inj {μ = μ} {G = G} ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄
       ⦃ Gns = Gns ⦄ 》)
     =
   renameᵗᵐ-preserves-Value rho vV
     《 subst≡ Inert
-      (sym (trans (⌈⌉-renameᵐ rho (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ (idᵍ Gᵍ) ⦃ Gns ⦄))
-        (cong ⌈_⌉ (renameᵐᶜ-idᵍ! rho Gᵍ))))
-      (inj ⦃ Gᵍ = renameGroundᵐ rho Gᵍ ⦄
-        ⦃ G∼★ = rename∼★ᵐ rho G∼★ ⦄
-        ⦃ Gns = renameNonStar (toRenameᵗ rho) Gns ⦄) 》
+      (cong (λ x → _! ⦃ Gᵍ′ ⦄ ⦃ G∼★′ ⦄ x ⦃ Gns′ ⦄)
+        (sym (⌈idᵍ⌉-rename (toRenameᵗ rho) (renameEnv∼-preserves rho μ)
+          Gᵍ)))
+      (inj ⦃ Gᵍ = Gᵍ′ ⦄ ⦃ G∼★ = G∼★′ ⦄ ⦃ Gns = Gns′ ⦄) 》
+  where
+  Gᵍ′ = renameGround (toRenameᵗ rho) Gᵍ
+  G∼★′ = rename∼★ (toRenameᵗ rho) (renameEnv∼-preserves rho μ) G∼★
+  Gns′ = renameNonStar (toRenameᵗ rho) Gns
 renameᵗᵐ-preserves-Value rho (vV 《 fun 》) =
   renameᵗᵐ-preserves-Value rho vV 《 fun 》
 renameᵗᵐ-preserves-Value rho (vV 《 all 》) =
   renameᵗᵐ-preserves-Value rho vV 《 all 》
 renameᵗᵐ-preserves-Value rho
-    (vV 《 genᵥ {μ = μ} {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ A≠★ safe 》) =
+    (vV 《 νᵥ {μ = μ} {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ A≠★ safe 》) =
   renameᵗᵐ-preserves-Value rho vV
-    《 genᵥ ⦃ renameNonVar (extᵗ (toRenameᵗ rho)) Bnv ⦄
+    《 νᵥ ⦃ renameNonVar (extᵗ (toRenameᵗ rho)) Bnv ⦄
         ⦃ rename-∈ᵗ (extᵗ (toRenameᵗ rho)) z∈B ⦄
         (rename-≢★ (toRenameᵗ rho) A≠★)
       (subst-left-gen-safe (renameᵗ-shift (toRenameᵗ rho) A)
@@ -256,8 +377,6 @@ renameᵗᵐ-preserves-Value rho
 renameᵗᵐ-preserves-Value rho (vV 《 seal {μ = μ} {X = X} ⦃ m ⦄ 》) =
   renameᵗᵐ-preserves-Value rho vV
     《 seal ⦃ trans (renameEnv∼-preserves rho μ X) m ⦄ 》
-renameᵗᵐ-preserves-Value rho (vV 《 all♯ 》) =
-  renameᵗᵐ-preserves-Value rho vV 《 all♯ 》
 
 renameCtx-shift : ∀ {Δ Δ′} (rho : Δ ⇒ʳ Δ′) Γ
   → renameCtx (extᵗ rho) (⇑ᶜ Γ) ≡ ⇑ᶜ (renameCtx rho Γ)
@@ -326,25 +445,24 @@ typing-renameᵗ {rho = rho} {Σ′ = Σ′} {Γ = Γ} hΣ (⊢Λ vM M⊢) =
   body⊢ =
     subst≡ (λ T → _ ⊢ renameᵗᵐ (keep rho) _ ⦂ T)
       (renameᵗ-cong _ (toRename-keep-eq rho)) body-context⊢
-typing-renameᵗ {Δ′ = Δ′} {rho = rho} {Σ′ = Σ′} {Γ = Γ} hΣ
-    (⊢• {C = C} {A = A} {L = L} L⊢) =
-  subst≡
-    (λ T → ⟨ Δ′ , Σ′ , renameCtx (toRenameᵗ rho) Γ ⟩
-      ⊢ renameᵗᵐ rho L ⦂∀ renameᵗ (toRenameᵗ (keep rho)) C
-        [ renameᵗ (toRenameᵗ rho) A ] ⦂ T)
-    result-eq (⊢• body⊢)
+typing-renameᵗ {rho = rho} hΣ
+    (⊢ν {B = B} {C = C} {μ = μ} L⊢ c refl c⊢) =
+  ⊢ν L⊢′ (renameᵐ⇝ (keep rho) c) (keep-shift rho B)
+    (⊢♯-rename {μ′ = renameEnv∼ (keep rho) μ}
+      (renameEnv∼-preserves (keep rho) μ)
+      (StoreRename-keep-bind hΣ) c⊢)
   where
-  body-eq = renameᵗ-cong C (toRename-keep-eq rho)
-
-  body⊢ =
-    subst≡
-      (λ T → ⟨ Δ′ , Σ′ , renameCtx (toRenameᵗ rho) Γ ⟩
-        ⊢ renameᵗᵐ rho L ⦂ `∀ T)
-      (sym body-eq) (typing-renameᵗ hΣ L⊢)
-
-  result-eq =
-    trans (cong (λ T → T [ renameᵗ (toRenameᵗ rho) A ]ᵗ) body-eq)
-      (sym (rename-openᵗ (toRenameᵗ rho) C A))
+  L⊢′ =
+    subst≡ (λ T → _ ⊢ _ ⦂ `∀ T)
+      (sym (renameᵗ-cong C (toRename-keep-eq rho)))
+      (typing-renameᵗ hΣ L⊢)
+typing-renameᵗ {rho = skip rho} hΣ (⊢• V⊢ vV) = ⊢blame
+typing-renameᵗ {rho = keep rho} hΣ (⊢• {C = C} V⊢ vV)
+    with bindRen hΣ
+... | bind-ren hΣ₀ =
+  subst≡ (λ T → _ ⊢ _ ⦂ T)
+    (sym (renameᵗ-cong C (toRename-keep-eq rho)))
+    (⊢• (typing-renameᵗ hΣ₀ V⊢) (renameᵗᵐ-preserves-Value rho vV))
 typing-renameᵗ {rho = rho} hΣ (⊢$ κ) =
   subst≡ (λ T → _ ⊢ _ ⦂ T)
     (constTy-renameᵗ (toRenameᵗ rho) κ) (⊢$ κ)
@@ -391,8 +509,11 @@ typing-store-transport hΣ (⊢· L⊢ M⊢) =
     (typing-store-transport hΣ M⊢)
 typing-store-transport hΣ (⊢Λ vM M⊢) =
   ⊢Λ vM (typing-store-transport (StoreTransport-lift hΣ) M⊢)
-typing-store-transport hΣ (⊢• L⊢) =
-  ⊢• (typing-store-transport hΣ L⊢)
+typing-store-transport hΣ (⊢ν L⊢ c eq c⊢) =
+  ⊢ν (typing-store-transport hΣ L⊢) c eq
+    (⊢♯-transport (StoreTransport-bind hΣ) c⊢)
+typing-store-transport hΣ (⊢• V⊢ vV) with bindTransport hΣ
+... | bind-tr hΣ₀ = ⊢• (typing-store-transport hΣ₀ V⊢) vV
 typing-store-transport hΣ (⊢$ κ) = ⊢$ κ
 typing-store-transport hΣ (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-store-transport hΣ L⊢)

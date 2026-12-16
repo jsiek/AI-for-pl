@@ -1,24 +1,27 @@
 module proof.Coercion where
 
 -- File Charter:
---   * The embedding `⌈_⌉` of consistency evidence into coercions
---     commutes with renaming and with the substitutions the cast
---     calculus performs (`Coercion`).
---   * Inversion of store validity (`Σ ⊢♯ c`): the body of a valid
---     evidence constructor is embedded evidence.
+--   * The embedding `⌈_⌉` of eager consistency evidence is valid in
+--     every store (`⌈⌉-valid`): its seals (tags at a variable bound by
+--     an `inst`) have that variable's representation `★`, and its `ν`
+--     bodies are `GenSafe` (`⌈⌉-gen-safe`), because an eager `gen` body
+--     does not start with `inst` (`proof.LR.EagerCast`).
+--   * `⌈_⌉` commutes with renaming on the identity at a ground type.
 
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Unit using (⊤; tt)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc)
+open import Data.Vec using (_∷_)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
-open import Relation.Nullary using (yes; no)
+  using (_≡_; _≢_; refl; sym; trans; cong)
 
-open import Data.Product using (∃-syntax; _×_; _,_)
 open import Types
 open import TyStore
 open import Consistency
 open import Coercion
+open import proof.Consistency using (zero-not-shift; shift-star-injective)
+open import proof.LR.EagerCast
 
 private
   variable
@@ -36,345 +39,192 @@ private
   → ⌈ subst-left-∼ eq c ⌉ ≡ subst-left-⇝ eq ⌈ c ⌉
 ⌈⌉-subst-left refl c = refl
 
-!-≡ : ∀ {μ : Env∼ Δ} {A G} {g : Ground G} {G∼★ : μ ⊢ G ∼★}
-    {c c′ : μ ⊢ A ⇝ G} {p q : NonStar A}
-  → c ≡ c′
-  → _! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ p ⦄ ≡ _! ⦃ g ⦄ ⦃ G∼★ ⦄ c′ ⦃ q ⦄
-!-≡ {p = p} {q} refl rewrite nonStar-unique p q = refl
-
-？-≡ : ∀ {μ : Env∼ Δ} {G B} {g : Ground G} {★∼G : μ ⊢★∼ G}
-    {c c′ : μ ⊢ G ⇝ B} {p q : NonStar B}
-  → c ≡ c′
-  → ？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ p ⦄ ≡ ？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c′ ⦃ q ⦄
-？-≡ {p = p} {q} refl rewrite nonStar-unique p q = refl
-
 ------------------------------------------------------------------------
--- Renaming
+-- Renaming the identity at a ground type
 ------------------------------------------------------------------------
 
-⌈⌉-rename : ∀ {μ : Env∼ Δ} (μ′ : Env∼ Δ′) {A B : Ty Δ}
+⌈idᵍ⌉-rename : ∀ {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {G : Ty Δ}
   → (ρ : Δ ⇒ʳ Δ′)
-  → (eq : ∀ X → μ′ ‼ (ρ X) ≡ μ ‼ X)
-  → (c : μ ⊢ A ∼ B)
-  → rename⇝ {μ′ = μ′} ρ eq ⌈ c ⌉ ≡ ⌈ rename∼ {μ′ = μ′} ρ eq c ⌉
-⌈⌉-rename μ′ ρ eq (id ★) = refl
-⌈⌉-rename μ′ ρ eq (id (‵ ι)) = refl
-⌈⌉-rename μ′ ρ eq (id (＇ X)) = refl
-⌈⌉-rename {μ = μ} μ′ ρ eq (c ↦ d) =
-  cong₂ _↦_
-    (⌈⌉-rename (flipᵐ μ′) ρ (flip-rename-env {μ = μ} {μ′ = μ′} ρ eq) c)
-    (⌈⌉-rename μ′ ρ eq d)
-⌈⌉-rename μ′ ρ eq (∀ᶜ c) =
-  cong ∀ᶜ_ (⌈⌉-rename (extᵐ μ′) (extᵗ ρ) (extᵐ-rename ρ eq) c)
-⌈⌉-rename μ′ ρ eq (_! ⦃ Gᵍ ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄) =
-  !-≡ (⌈⌉-rename μ′ ρ eq c)
-⌈⌉-rename μ′ ρ eq (？_ ⦃ Gᵍ ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄) =
-  ？-≡ (⌈⌉-rename μ′ ρ eq c)
-⌈⌉-rename μ′ ρ eq (inst_ {B = B} ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) =
-  cong (λ x → inst_ ⦃ renameNonVar (extᵗ ρ) Anv ⦄
-         ⦃ rename-∈ᵗ (extᵗ ρ) z∈A ⦄ x (rename-≢★ ρ B≢★))
-    (trans (cong (subst-right-⇝ (renameᵗ-shift ρ B))
-             (⌈⌉-rename (instᵐ μ′) (extᵗ ρ) (instᵐ-rename ρ eq) c))
-      (sym (⌈⌉-subst-right (renameᵗ-shift ρ B)
-        (rename∼ {μ′ = instᵐ μ′} (extᵗ ρ) (instᵐ-rename ρ eq) c))))
-⌈⌉-rename μ′ ρ eq (gen_ {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) =
-  cong (λ x → gen_ ⦃ renameNonVar (extᵗ ρ) Bnv ⦄
-         ⦃ rename-∈ᵗ (extᵗ ρ) z∈B ⦄ x (rename-≢★ ρ A≢★))
-    (trans (cong (subst-left-⇝ (renameᵗ-shift ρ A))
-             (⌈⌉-rename (genᵐ μ′) (extᵗ ρ) (genᵐ-rename ρ eq) c))
-      (sym (⌈⌉-subst-left (renameᵗ-shift ρ A)
-        (rename∼ {μ′ = genᵐ μ′} (extᵗ ρ) (genᵐ-rename ρ eq) c))))
-⌈⌉-rename μ′ ρ eq bot-elim = refl
-⌈⌉-rename μ′ ρ eq bot-intro = refl
-
-⌈⌉-renameᵐ : ∀ {μ : Env∼ Δ} {A B : Ty Δ}
-  → (ρ : Δ ↪ᵗ Δ′)
-  → (c : μ ⊢ A ∼ B)
-  → renameᵐ⇝ ρ ⌈ c ⌉ ≡ ⌈ renameᵐᶜ ρ c ⌉
-⌈⌉-renameᵐ {μ = μ} ρ c =
-  ⌈⌉-rename (renameEnv∼ ρ μ) (toRenameᵗ ρ) (renameEnv∼-preserves ρ μ) c
-
-⌈⌉-↑ : ∀ {μ : Env∼ Δ} {A B : Ty Δ}
-  → (c : μ ⊢ A ∼ B)
-  → ↑⇝ ⌈ c ⌉ ≡ ⌈ ↑ᶜ c ⌉
-⌈⌉-↑ c = ⌈⌉-renameᵐ wk↪ᵗ c
+  → (eq : ∀ X → μ′ ‼ ρ X ≡ μ ‼ X)
+  → (Gᵍ : Ground G)
+  → rename⇝ {μ′ = μ′} ρ eq ⌈ idᵍ {μ = μ} Gᵍ ⌉
+    ≡ ⌈ idᵍ (renameGround ρ Gᵍ) ⌉
+⌈idᵍ⌉-rename ρ eq ★⇒★ = refl
+⌈idᵍ⌉-rename ρ eq (‵ ι) = refl
+⌈idᵍ⌉-rename ρ eq (＇ X) = refl
+⌈idᵍ⌉-rename ρ eq ∀★ = refl
 
 ------------------------------------------------------------------------
--- Substitution
+-- Seal environments whose sealed variables are bound to `★`
 ------------------------------------------------------------------------
 
-open SubstEnv⇝
+IsSealed : ∀ {u v} → Sealed u v → Set
+IsSealed kept = ⊥
+IsSealed sealed⁺ = ⊤
+IsSealed sealed⁻ = ⊤
 
-⌈⌉-to-star-var : ∀ {μ : Env∼ Δ} {ν : Env∼ Δ′}
-    {σ : Δ ⇒ˢ Δ′} {A : Ty Δ} {X}
-  → (s : SubstEnv⇝ μ ν σ)
-  → (c : μ ⊢ A ∼ ＇ X)
-  → (eq : μ ‼ X ≡ X∼★)
-  → (Ans : NonStar A)
-  → subst-to-star-var⇝ s ⌈ c ⌉ eq Ans
-    ≡ ⌈ subst-to-star-var (base s) c eq Ans ⌉
-⌈⌉-to-star-var s (id (＇ X)) eq Ans = refl
-⌈⌉-to-star-var s (？_ c) eq ()
-⌈⌉-to-star-var s c@(inst_ d B≢★) eq Ans =
-  ⊥-elim (nonstar-nonvar-to-var-impossible c nonvar-all Ans)
+record SealOK {μ ν : Env∼ Δ} (Σ : TyStore Δ) (s : SealEnv μ ν) : Set where
+  constructor sealok
+  field okAt : ∀ X → IsSealed (s ‼ˢ X) → Σ ∋ X ⦂ ★
+open SealOK
 
-⌈⌉-cross-to-star-var : ∀ {μ : Env∼ Δ} {ν : Env∼ Δ′}
-    {σ : Δ ⇒ˢ Δ′} {A : Ty Δ} {X}
-  → (s : SubstEnv⇝ μ ν σ)
-  → (c : μ ⊢ A ∼ ＇ X)
-  → (eq : μ ‼ X ≡ ★∼X∼★)
-  → (Ans : NonStar A)
-  → subst-cross-to-star-var⇝ s ⌈ c ⌉ eq Ans
-    ≡ ⌈ subst-cross-to-star-var (base s) c eq Ans ⌉
-⌈⌉-cross-to-star-var s (id (＇ X)) eq Ans = refl
-⌈⌉-cross-to-star-var s (？_ c) eq ()
-⌈⌉-cross-to-star-var s c@(inst_ d B≢★) eq Ans =
-  ⊥-elim (nonstar-nonvar-to-var-impossible c nonvar-all Ans)
+flip-sealed : ∀ {u v} (x : Sealed u v)
+  → IsSealed (flipSealed x) → IsSealed x
+flip-sealed kept ()
+flip-sealed sealed⁺ tt = tt
+flip-sealed sealed⁻ tt = tt
 
-⌈⌉-from-star-var : ∀ {μ : Env∼ Δ} {ν : Env∼ Δ′}
-    {σ : Δ ⇒ˢ Δ′} {B : Ty Δ} {X}
-  → (s : SubstEnv⇝ μ ν σ)
-  → (c : μ ⊢ ＇ X ∼ B)
-  → (eq : μ ‼ X ≡ ★∼X)
-  → (Bns : NonStar B)
-  → subst-from-star-var⇝ s ⌈ c ⌉ eq Bns
-    ≡ ⌈ subst-from-star-var (base s) c eq Bns ⌉
-⌈⌉-from-star-var s (id (＇ X)) eq Bns = refl
-⌈⌉-from-star-var s (_! c) eq ()
-⌈⌉-from-star-var s c@(gen_ d A≢★) eq Bns =
-  ⊥-elim (var-to-nonstar-nonvar-impossible c nonvar-all Bns)
+flipˢ-‼ : ∀ {μ ν : Env∼ Δ} (s : SealEnv μ ν) X
+  → IsSealed (flipˢ s ‼ˢ X) → IsSealed (s ‼ˢ X)
+flipˢ-‼ none X ()
+flipˢ-‼ (x ∷ s) zero p = flip-sealed x p
+flipˢ-‼ (x ∷ s) (suc X) p = flipˢ-‼ s X p
 
-⌈⌉-cross-from-star-var : ∀ {μ : Env∼ Δ} {ν : Env∼ Δ′}
-    {σ : Δ ⇒ˢ Δ′} {B : Ty Δ} {X}
-  → (s : SubstEnv⇝ μ ν σ)
-  → (c : μ ⊢ ＇ X ∼ B)
-  → (eq : μ ‼ X ≡ ★∼X∼★)
-  → (Bns : NonStar B)
-  → subst-cross-from-star-var⇝ s ⌈ c ⌉ eq Bns
-    ≡ ⌈ subst-cross-from-star-var (base s) c eq Bns ⌉
-⌈⌉-cross-from-star-var s (id (＇ X)) eq Bns = refl
-⌈⌉-cross-from-star-var s (_! c) eq ()
-⌈⌉-cross-from-star-var s c@(gen_ d A≢★) eq Bns =
-  ⊥-elim (var-to-nonstar-nonvar-impossible c nonvar-all Bns)
+sealok-flip : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {s : SealEnv μ ν}
+  → SealOK Σ s → SealOK Σ (flipˢ s)
+sealok-flip {s = s} ok = sealok (λ X p → okAt ok X (flipˢ-‼ s X p))
 
-⌈⌉-factor-inst : ∀ {μ : Env∼ Δ} {A : Ty (suc Δ)}
-  → (c : instᵐ μ ⊢ A ∼ ★)
-  → (Anv : NonVar A)
-  → (z∈A : zero ∈ᵗ A)
-  → factor-inst-star⇝ ⌈ c ⌉ Anv z∈A ≡ ⌈ factor-inst-star c Anv z∈A ⌉
-⌈⌉-factor-inst (id ★) Anv ()
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ★⇒★ ⦄ c ⦃ Ans ⦄) Anv z∈A = refl
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ‵ ι ⦄ c ⦃ Ans ⦄) Anv z∈A = refl
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ＇ zero ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ c ⦃ Ans ⦄)
-    Anv z∈A =
-  ⊥-elim (inst-to-var-occurs-impossible c eq Anv z∈A)
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ＇ zero ⦄ ⦃ G∼★ = X∼★ᶜ () ⦄ c ⦃ Ans ⦄)
-    Anv z∈A
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ＇ suc X ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ c ⦃ Ans ⦄)
-    Anv z∈A = refl
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ＇ suc X ⦄ ⦃ G∼★ = X∼★ᶜ eq ⦄ c ⦃ Ans ⦄)
-    Anv z∈A = refl
-⌈⌉-factor-inst (_! ⦃ Gᵍ = ∀★ ⦄ c ⦃ Ans ⦄) Anv z∈A = refl
-⌈⌉-factor-inst (？_ c) Anv ()
-⌈⌉-factor-inst (inst_ c ★≢★) Anv z∈A = ⊥-elim (★≢★ refl)
-
-⌈⌉-factor-gen : ∀ {μ : Env∼ Δ} {B : Ty (suc Δ)}
-  → (c : genᵐ μ ⊢ ★ ∼ B)
-  → (Bnv : NonVar B)
-  → (z∈B : zero ∈ᵗ B)
-  → factor-gen-star⇝ ⌈ c ⌉ Bnv z∈B ≡ ⌈ factor-gen-star c Bnv z∈B ⌉
-⌈⌉-factor-gen (id ★) Bnv ()
-⌈⌉-factor-gen (_! c ⦃ () ⦄) Bnv z∈B
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ★⇒★ ⦄ c ⦃ Bns ⦄) Bnv z∈B = refl
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ‵ ι ⦄ c ⦃ Bns ⦄) Bnv z∈B = refl
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ＇ zero ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ c ⦃ Bns ⦄)
-    Bnv z∈B =
-  ⊥-elim (gen-from-var-occurs-impossible c eq Bnv z∈B)
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ＇ zero ⦄ ⦃ ★∼G = ★∼Xᶜ () ⦄ c ⦃ Bns ⦄)
-    Bnv z∈B
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ＇ suc X ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ c ⦃ Bns ⦄)
-    Bnv z∈B = refl
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ＇ suc X ⦄ ⦃ ★∼G = ★∼Xᶜ eq ⦄ c ⦃ Bns ⦄)
-    Bnv z∈B = refl
-⌈⌉-factor-gen (？_ ⦃ Gᵍ = ∀★ ⦄ c ⦃ Bns ⦄) Bnv z∈B = refl
-⌈⌉-factor-gen (gen_ c ★≢★) Bnv z∈B = ⊥-elim (★≢★ refl)
-
-⌈⌉-subst : ∀ {μ : Env∼ Δ} {ν : Env∼ Δ′} {σ : Δ ⇒ˢ Δ′} {A B : Ty Δ}
-  → (s : SubstEnv⇝ μ ν σ)
-  → (c : μ ⊢ A ∼ B)
-  → subst⇝ s ⌈ c ⌉ ≡ ⌈ subst∼ (base s) c ⌉
-⌈⌉-subst s (id ★) = refl
-⌈⌉-subst s (id (‵ ι)) = refl
-⌈⌉-subst s (id (＇ X)) = refl
-⌈⌉-subst s (c ↦ d) = cong₂ _↦_ (⌈⌉-subst (flip⇝ s) c) (⌈⌉-subst s d)
-⌈⌉-subst s (∀ᶜ c) = cong ∀ᶜ_ (⌈⌉-subst (ext⇝ s) c)
-⌈⌉-subst s (_! ⦃ Gᵍ = ★⇒★ ⦄ c ⦃ Ans ⦄) = !-≡ (⌈⌉-subst s c)
-⌈⌉-subst s (_! ⦃ Gᵍ = ‵ ι ⦄ c ⦃ Ans ⦄) = !-≡ (⌈⌉-subst s c)
-⌈⌉-subst s (_! ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ c ⦃ Ans ⦄) =
-  ⌈⌉-to-star-var s c eq Ans
-⌈⌉-subst s (_! ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = X∼★ᶜ eq ⦄ c ⦃ Ans ⦄) =
-  ⌈⌉-cross-to-star-var s c eq Ans
-⌈⌉-subst s (_! ⦃ Gᵍ = ∀★ ⦄ c ⦃ Ans ⦄) = !-≡ (⌈⌉-subst s c)
-⌈⌉-subst s (？_ ⦃ Gᵍ = ★⇒★ ⦄ c ⦃ Bns ⦄) = ？-≡ (⌈⌉-subst s c)
-⌈⌉-subst s (？_ ⦃ Gᵍ = ‵ ι ⦄ c ⦃ Bns ⦄) = ？-≡ (⌈⌉-subst s c)
-⌈⌉-subst s (？_ ⦃ Gᵍ = ＇ X ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ c ⦃ Bns ⦄) =
-  ⌈⌉-from-star-var s c eq Bns
-⌈⌉-subst s (？_ ⦃ Gᵍ = ＇ X ⦄ ⦃ ★∼G = ★∼Xᶜ eq ⦄ c ⦃ Bns ⦄) =
-  ⌈⌉-cross-from-star-var s c eq Bns
-⌈⌉-subst s (？_ ⦃ Gᵍ = ∀★ ⦄ c ⦃ Bns ⦄) = ？-≡ (⌈⌉-subst s c)
-⌈⌉-subst {σ = σ} s (inst_ {B = B} ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
-    with substᵗ σ B ≟Ty ★
-⌈⌉-subst {σ = σ} s (inst_ {B = B} ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
-    | no Bσ≢★ =
-  cong (λ x → inst_ ⦃ substNonVar (extsᵗ σ) Anv ⦄ ⦃ subst-∈ᵗ z∈A var-∈ ⦄
-         x Bσ≢★)
-    (trans (cong (subst-right-⇝ (substᵗ-shift σ B)) (⌈⌉-subst (inst⇝ s) c))
-      (sym (⌈⌉-subst-right (substᵗ-shift σ B)
-        (subst∼ (inst-SubstEnv∼ (base s)) c))))
-⌈⌉-subst {σ = σ} s (inst_ {B = B} ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★)
-    | yes Bσ≡★ =
-  trans
-    (cong (λ x → subst-right-⇝ (sym Bσ≡★)
-            (factor-inst-star⇝ x (substNonVar (extsᵗ σ) Anv)
-              (subst-∈ᵗ z∈A var-∈)))
-      (trans (cong (subst-right-⇝ eq′) (⌈⌉-subst (inst⇝ s) c))
-        (sym (⌈⌉-subst-right eq′ d))))
-    (trans (cong (subst-right-⇝ (sym Bσ≡★))
-             (⌈⌉-factor-inst (subst-right-∼ eq′ d)
-               (substNonVar (extsᵗ σ) Anv) (subst-∈ᵗ z∈A var-∈)))
-      (sym (⌈⌉-subst-right (sym Bσ≡★) _)))
+sealok-keep : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {v} {s : SealEnv μ ν}
+  → SealOK Σ s → SealOK (store-lift Σ) (keepˢ {v = v} s)
+sealok-keep {s = none} ok = sealok (λ X ())
+sealok-keep {s = x ∷ s} ok = sealok at
   where
-  eq′ = trans (substᵗ-shift σ B) (cong (renameᵗ suc) Bσ≡★)
-  d = subst∼ (inst-SubstEnv∼ (base s)) c
-⌈⌉-subst {σ = σ} s (gen_ {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    with substᵗ σ A ≟Ty ★
-⌈⌉-subst {σ = σ} s (gen_ {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    | no Aσ≢★ =
-  cong (λ x → gen_ ⦃ substNonVar (extsᵗ σ) Bnv ⦄ ⦃ subst-∈ᵗ z∈B var-∈ ⦄
-         x Aσ≢★)
-    (trans (cong (subst-left-⇝ (substᵗ-shift σ A)) (⌈⌉-subst (gen⇝ s) c))
-      (sym (⌈⌉-subst-left (substᵗ-shift σ A)
-        (subst∼ (gen-SubstEnv∼ (base s)) c))))
-⌈⌉-subst {σ = σ} s (gen_ {A = A} ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★)
-    | yes Aσ≡★ =
-  trans
-    (cong (λ x → subst-left-⇝ (sym Aσ≡★)
-            (factor-gen-star⇝ x (substNonVar (extsᵗ σ) Bnv)
-              (subst-∈ᵗ z∈B var-∈)))
-      (trans (cong (subst-left-⇝ eq′) (⌈⌉-subst (gen⇝ s) c))
-        (sym (⌈⌉-subst-left eq′ d))))
-    (trans (cong (subst-left-⇝ (sym Aσ≡★))
-             (⌈⌉-factor-gen (subst-left-∼ eq′ d)
-               (substNonVar (extsᵗ σ) Bnv) (subst-∈ᵗ z∈B var-∈)))
-      (sym (⌈⌉-subst-left (sym Aσ≡★) _)))
+  at : ∀ X → IsSealed ((kept ∷ (x ∷ s)) ‼ˢ X) → _ ∋ X ⦂ ★
+  at zero ()
+  at (suc X) p = S-lift∋ (okAt ok X p) refl
+
+sealok-inst : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {s : SealEnv μ ν}
+  → SealOK Σ s → SealOK (store-bind Σ ★) (sealed⁺ ∷ s)
+sealok-inst ok = sealok at
   where
-  eq′ = trans (substᵗ-shift σ A) (cong (renameᵗ suc) Aσ≡★)
-  d = subst∼ (gen-SubstEnv∼ (base s)) c
-⌈⌉-subst s bot-elim = refl
-⌈⌉-subst s bot-intro = refl
-
-⌈⌉-[] : ∀ {μ : Env∼ Δ} {A B : Ty (suc Δ)}
-  → (c : extᵐ μ ⊢ A ∼ B)
-  → (C : Ty Δ)
-  → ⌈ c ⌉ [ C ]⇝ ≡ ⌈ c [ C ]ᶜ ⌉
-⌈⌉-[] c C = ⌈⌉-subst (open-env⇝ C) c
-
-⌈⌉-close-inst : ∀ {μ : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
-  → (c : instᵐ μ ⊢ A ∼ ⇑ᵗ B)
-  → ⌈ c ⌉ [ ★/0 ]⇝ ≡ ⌈ c [ ★/0 ]ᶜ ⌉
-⌈⌉-close-inst {B = B} c =
-  trans (cong (subst-right-⇝ (shift-openᵗ B ★))
-          (⌈⌉-subst close-inst-env⇝ c))
-    (sym (⌈⌉-subst-right (shift-openᵗ B ★) (subst∼ close-inst-env c)))
+  at : ∀ X → IsSealed ((sealed⁺ ∷ _) ‼ˢ X) → _ ∋ X ⦂ ★
+  at zero tt = Z∋ refl
+  at (suc X) p = S-bind∋ (okAt ok X p) refl
 
 ------------------------------------------------------------------------
--- Inverting store validity
+-- An eager `gen` body embeds as a `GenSafe` coercion
 ------------------------------------------------------------------------
 
--- the coercion is embedded evidence
-Embedded : ∀ {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set
-Embedded {μ = μ} {A} {B} c = ∃[ e ] (_≡_ {A = μ ⊢ A ⇝ B} c ⌈ e ⌉)
+⌈⌉-gen-safe′ : ∀ {μ ν : Env∼ (suc Δ)} {A : Ty Δ} {C B : Ty (suc Δ)}
+  → (s : SealEnv μ ν)
+  → (c : μ ⊢ C ∼ B)
+  → C ≡ ⇑ᵗ A
+  → A ≢ ★
+  → zero ∈ᵗ B
+  → Eager c
+  → NotInst c
+  → GenSafe (⌈ c ⌉ˢ s)
+⌈⌉-gen-safe′ s (id a) refl A≢★ z∈B ec ni = ⊥-elim (zero-not-shift z∈B)
+⌈⌉-gen-safe′ s (c ↦ d) eq A≢★ z∈B ec ni = safe-⇒
+⌈⌉-gen-safe′ s (∀ᶜ c) eq A≢★ z∈B ec ni = safe-∀
+⌈⌉-gen-safe′ s (c !) eq A≢★ () ec ni
+⌈⌉-gen-safe′ s (？ c) eq A≢★ z∈B ec ni =
+  ⊥-elim (A≢★ (shift-star-injective (sym eq)))
+⌈⌉-gen-safe′ s ((inst c) B≢★) eq A≢★ z∈B ec ()
+⌈⌉-gen-safe′ s ((gen_ ⦃ Bnv ⦄ ⦃ z∈C ⦄ c) C≢★) eq A≢★ z∈B
+    (e-gen ec ni) ni′ =
+  safe-ν (⌈⌉-gen-safe′ (keepˢ s) c refl C≢★ z∈C ec ni)
+⌈⌉-gen-safe′ s bot-elim eq A≢★ (∈-all ()) ec ni
+⌈⌉-gen-safe′ s bot-intro eq A≢★ (∈-all ()) ec ni
 
-⊢♯-seal-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
-  → Σ ⊢♯ _♯_ {μ = μ} X R ⦃ m ⦄
-  → Σ ∋ X ⦂ R
-⊢♯-seal-inv (♯-seal X∈) = X∈
-⊢♯-seal-inv (♯-⌈⌉ (id a) ())
-⊢♯-seal-inv (♯-⌈⌉ (？ e) ())
-⊢♯-seal-inv (♯-⌈⌉ (inst_ e B≢★) ())
+⌈⌉-gen-safe : ∀ {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
+  → (c : genᵐ μ ⊢ ⇑ᵗ A ∼ B)
+  → A ≢ ★
+  → zero ∈ᵗ B
+  → Eager c
+  → NotInst c
+  → GenSafe ⌈ c ⌉
+⌈⌉-gen-safe c A≢★ z∈B ec ni = ⌈⌉-gen-safe′ none c refl A≢★ z∈B ec ni
 
-⊢♯-unseal-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
-  → Σ ⊢♯ _♭_ {μ = μ} X R ⦃ m ⦄
-  → Σ ∋ X ⦂ R
-⊢♯-unseal-inv (♯-unseal X∈) = X∈
-⊢♯-unseal-inv (♯-⌈⌉ (id a) ())
-⊢♯-unseal-inv (♯-⌈⌉ (e !) ())
-⊢♯-unseal-inv (♯-⌈⌉ (gen_ e A≢★) ())
+------------------------------------------------------------------------
+-- Validity of embedded eager evidence
+------------------------------------------------------------------------
 
-⊢♯-↦-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A A′ B B′}
-    {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
-  → Σ ⊢♯ c ↦ d
-  → Σ ⊢♯ c × Σ ⊢♯ d
-⊢♯-↦-inv (♯-↦ c⊢ d⊢) = c⊢ , d⊢
-⊢♯-↦-inv (♯-⌈⌉ (e ↦ f) refl) = ♯-⌈⌉ e refl , ♯-⌈⌉ f refl
+mutual
+  ⌈⌉ˢ-valid : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {A B}
+    → (s : SealEnv μ ν)
+    → SealOK Σ s
+    → (c : μ ⊢ A ∼ B)
+    → Eager c
+    → Σ ⊢♯ ⌈ c ⌉ˢ s
+  ⌈⌉ˢ-valid s ok (id a) ec = ♯-id
+  ⌈⌉ˢ-valid s ok (c ↦ d) (e-↦ ec ed) =
+    ♯-↦ (⌈⌉ˢ-valid (flipˢ s) (sealok-flip ok) c ec)
+      (⌈⌉ˢ-valid s ok d ed)
+  ⌈⌉ˢ-valid s ok (∀ᶜ c) (e-∀ ec) =
+    ♯-∀ (⌈⌉ˢ-valid (keepˢ s) (sealok-keep ok) c ec)
+  ⌈⌉ˢ-valid s ok (_! ⦃ Gᵍ ⦄ ⦃ ⇒∼★ ⦄ c ⦃ Ans ⦄) (e-! ec) =
+    ♯-! ⦃ Gᵍ ⦄ ⦃ ⇒∼★ ⦄ ⦃ Ans ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (_! ⦃ Gᵍ ⦄ ⦃ ι∼★ ⦄ c ⦃ Ans ⦄) (e-! ec) =
+    ♯-! ⦃ Gᵍ ⦄ ⦃ ι∼★ ⦄ ⦃ Ans ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (_! ⦃ Gᵍ ⦄ ⦃ ∀∼★ ⦄ c ⦃ Ans ⦄) (e-! ec) =
+    ♯-! ⦃ Gᵍ ⦄ ⦃ ∀∼★ ⦄ ⦃ Ans ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (_! ⦃ Gᵍ ⦄ ⦃ X∼★ᶜ {X = X} eq ⦄ c ⦃ Ans ⦄) (e-! ec) =
+    ♯-! ⦃ Gᵍ ⦄ ⦃ X∼★ᶜ (sealed-cross (s ‼ˢ X) eq) ⦄ ⦃ Ans ⦄
+      (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (_! ⦃ Gᵍ ⦄ ⦃ X∼★ᵍ {X = X} eq ⦄ c ⦃ Ans ⦄) (e-! ec) =
+    tagVar-valid s ok (s ‼ˢ X) (okAt ok X) eq refl c Ans ec
+  ⌈⌉ˢ-valid s ok (？_ ⦃ Gᵍ ⦄ ⦃ ★∼⇒ ⦄ c ⦃ Bns ⦄) (e-？ ec) =
+    ♯-？ ⦃ Gᵍ ⦄ ⦃ ★∼⇒ ⦄ ⦃ Bns ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (？_ ⦃ Gᵍ ⦄ ⦃ ★∼ι ⦄ c ⦃ Bns ⦄) (e-？ ec) =
+    ♯-？ ⦃ Gᵍ ⦄ ⦃ ★∼ι ⦄ ⦃ Bns ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (？_ ⦃ Gᵍ ⦄ ⦃ ★∼∀ ⦄ c ⦃ Bns ⦄) (e-？ ec) =
+    ♯-？ ⦃ Gᵍ ⦄ ⦃ ★∼∀ ⦄ ⦃ Bns ⦄ (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (？_ ⦃ Gᵍ ⦄ ⦃ ★∼Xᶜ {X = X} eq ⦄ c ⦃ Bns ⦄) (e-？ ec) =
+    ♯-？ ⦃ Gᵍ ⦄ ⦃ ★∼Xᶜ (sealed-cross (s ‼ˢ X) eq) ⦄ ⦃ Bns ⦄
+      (⌈⌉ˢ-valid s ok c ec)
+  ⌈⌉ˢ-valid s ok (？_ ⦃ Gᵍ ⦄ ⦃ ★∼Xᵍ {X = X} eq ⦄ c ⦃ Bns ⦄) (e-？ ec) =
+    projVar-valid s ok (s ‼ˢ X) (okAt ok X) eq refl c Bns ec
+  ⌈⌉ˢ-valid s ok ((inst c) B≢★) (e-inst ec) =
+    ♯-ν̅ (⌈⌉ˢ-valid (sealed⁺ ∷ s) (sealok-inst ok) c ec)
+  ⌈⌉ˢ-valid s ok ((gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c) A≢★) (e-gen ec ni) =
+    ♯-ν (⌈⌉-gen-safe′ (keepˢ s) c refl A≢★ z∈B ec ni)
+      (⌈⌉ˢ-valid (keepˢ s) (sealok-keep ok) c ec)
+  ⌈⌉ˢ-valid s ok bot-elim ec = ♯-bot-elim
+  ⌈⌉ˢ-valid s ok bot-intro ec = ♯-bot-intro
 
-⊢♯-∀♯-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
-    {c : extᵐ μ ⊢ A ⇝ B}
-  → Σ ⊢♯ ∀♯ c
-  → store-lift Σ ⊢♯ c
-⊢♯-∀♯-inv (♯-∀♯ c⊢) = c⊢
-⊢♯-∀♯-inv (♯-⌈⌉ (∀ᶜ e) ())
-⊢♯-∀♯-inv (♯-⌈⌉ (inst_ e B≢★) ())
-⊢♯-∀♯-inv (♯-⌈⌉ (gen_ e A≢★) ())
-⊢♯-∀♯-inv (♯-⌈⌉ bot-elim ())
-⊢♯-∀♯-inv (♯-⌈⌉ bot-intro ())
+  tagVar-valid : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {A X u v}
+    → (s : SealEnv μ ν)
+    → SealOK Σ s
+    → (x : Sealed u v)
+    → (IsSealed x → Σ ∋ X ⦂ ★)
+    → (eq : u ≡ X∼★)
+    → (νX : ν ‼ X ≡ v)
+    → (c : μ ⊢ A ∼ ＇ X)
+    → (Ans : NonStar A)
+    → Eager c
+    → Σ ⊢♯ tagVar s x eq νX c Ans
+  tagVar-valid {X = X} s ok kept okX eq νX c Ans ec =
+    ♯-! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ (trans νX eq) ⦄ ⦃ Ans ⦄ (⌈⌉ˢ-valid s ok c ec)
+  tagVar-valid s ok sealed⁺ okX eq νX (id (＇ X)) Ans ec =
+    ♯-unseal (okX tt)
+  tagVar-valid s ok sealed⁺ okX eq νX (？ c) () ec
+  tagVar-valid s ok sealed⁺ okX eq νX ((inst d) B≢★) Ans ec =
+    ⊥-elim (ev-var-target ((inst d) B≢★) Ans nonvar-all)
+  tagVar-valid s ok sealed⁻ okX () νX c Ans ec
 
-⊢♯-∀-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
-    {c : extᵐ μ ⊢ A ⇝ B}
-  → Σ ⊢♯ ∀ᶜ c
-  → Embedded c
-⊢♯-∀-inv (♯-⌈⌉ (∀ᶜ e) refl) = e , refl
-⊢♯-∀-inv (♯-⌈⌉ (inst_ e B≢★) ())
-⊢♯-∀-inv (♯-⌈⌉ (gen_ e A≢★) ())
-⊢♯-∀-inv (♯-⌈⌉ bot-elim ())
-⊢♯-∀-inv (♯-⌈⌉ bot-intro ())
+  projVar-valid : ∀ {Σ : TyStore Δ} {μ ν : Env∼ Δ} {B X u v}
+    → (s : SealEnv μ ν)
+    → SealOK Σ s
+    → (x : Sealed u v)
+    → (IsSealed x → Σ ∋ X ⦂ ★)
+    → (eq : u ≡ ★∼X)
+    → (νX : ν ‼ X ≡ v)
+    → (c : μ ⊢ ＇ X ∼ B)
+    → (Bns : NonStar B)
+    → Eager c
+    → Σ ⊢♯ projVar s x eq νX c Bns
+  projVar-valid {X = X} s ok kept okX eq νX c Bns ec =
+    ♯-？ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ (trans νX eq) ⦄ ⦃ Bns ⦄ (⌈⌉ˢ-valid s ok c ec)
+  projVar-valid s ok sealed⁻ okX eq νX (id (＇ X)) Bns ec =
+    ♯-seal (okX tt)
+  projVar-valid s ok sealed⁻ okX eq νX (c !) () ec
+  projVar-valid s ok sealed⁻ okX eq νX ((gen d) A≢★) Bns ec =
+    ⊥-elim (ev-var-source ((gen d) A≢★) Bns nonvar-all)
+  projVar-valid s ok sealed⁺ okX () νX c Bns ec
 
-⊢♯-!-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A G}
-    {g : Ground G} {G∼★ : μ ⊢ G ∼★} {c : μ ⊢ A ⇝ G} {Ans : NonStar A}
-  → Σ ⊢♯ _! ⦃ g ⦄ ⦃ G∼★ ⦄ c ⦃ Ans ⦄
-  → Embedded c
-⊢♯-!-inv (♯-⌈⌉ (e !) refl) = e , refl
-⊢♯-!-inv (♯-⌈⌉ (id a) ())
-⊢♯-!-inv (♯-⌈⌉ (inst_ e B≢★) ())
-
-⊢♯-？-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {G B}
-    {g : Ground G} {★∼G : μ ⊢★∼ G} {c : μ ⊢ G ⇝ B} {Bns : NonStar B}
-  → Σ ⊢♯ ？_ ⦃ g ⦄ ⦃ ★∼G ⦄ c ⦃ Bns ⦄
-  → Embedded c
-⊢♯-？-inv (♯-⌈⌉ (？ e) refl) = e , refl
-⊢♯-？-inv (♯-⌈⌉ (id a) ())
-⊢♯-？-inv (♯-⌈⌉ (gen_ e A≢★) ())
-
-⊢♯-inst-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
-    {Anv : NonVar A} {z∈A : zero ∈ᵗ A}
-    {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B} {B≢★ : B ≢ ★}
-  → Σ ⊢♯ inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★
-  → Embedded c
-⊢♯-inst-inv (♯-⌈⌉ (inst_ e B≢★) refl) = e , refl
-⊢♯-inst-inv (♯-⌈⌉ (e !) ())
-⊢♯-inst-inv (♯-⌈⌉ (∀ᶜ e) ())
-⊢♯-inst-inv (♯-⌈⌉ (gen_ e A≢★) ())
-⊢♯-inst-inv (♯-⌈⌉ bot-elim ())
-⊢♯-inst-inv (♯-⌈⌉ bot-intro ())
-
-⊢♯-gen-inv : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
-    {Bnv : NonVar B} {z∈B : zero ∈ᵗ B}
-    {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B} {A≢★ : A ≢ ★}
-  → Σ ⊢♯ gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★
-  → Embedded c
-⊢♯-gen-inv (♯-⌈⌉ (gen_ e A≢★) refl) = e , refl
-⊢♯-gen-inv (♯-⌈⌉ (？ e) ())
-⊢♯-gen-inv (♯-⌈⌉ (∀ᶜ e) ())
-⊢♯-gen-inv (♯-⌈⌉ (inst_ e B≢★) ())
-⊢♯-gen-inv (♯-⌈⌉ bot-elim ())
-⊢♯-gen-inv (♯-⌈⌉ bot-intro ())
+⌈⌉-valid : ∀ {Σ : TyStore Δ} {μ : Env∼ Δ} {A B}
+  → (c : μ ⊢ A ∼ B)
+  → Eager c
+  → Σ ⊢♯ ⌈ c ⌉
+⌈⌉-valid c ec = ⌈⌉ˢ-valid none (sealok (λ X ())) c ec

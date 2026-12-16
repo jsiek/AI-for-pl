@@ -71,7 +71,9 @@ typing-rename hrho (⊢· L⊢ M⊢) =
 typing-rename hrho (⊢Λ vM M⊢) =
   ⊢Λ (rename-preserves-Value _ vM)
     (typing-rename (RenameWf-⇑ᶜ hrho) M⊢)
-typing-rename hrho (⊢• L⊢) = ⊢• (typing-rename hrho L⊢)
+typing-rename hrho (⊢ν L⊢ c eq c⊢) =
+  ⊢ν (typing-rename hrho L⊢) c eq c⊢
+typing-rename hrho (⊢• V⊢ vV) = ⊢• V⊢ vV
 typing-rename hrho (⊢$ κ) = ⊢$ κ
 typing-rename hrho (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-rename hrho L⊢) (typing-rename hrho M⊢)
@@ -132,7 +134,9 @@ typing-subst hsigma (⊢· L⊢ M⊢) =
 typing-subst hsigma (⊢Λ vM M⊢) =
   ⊢Λ (subst-preserves-Value _ vM)
     (typing-subst (SubstWf-liftˢ hsigma) M⊢)
-typing-subst hsigma (⊢• L⊢) = ⊢• (typing-subst hsigma L⊢)
+typing-subst hsigma (⊢ν L⊢ c eq c⊢) =
+  ⊢ν (typing-subst hsigma L⊢) c eq c⊢
+typing-subst hsigma (⊢• V⊢ vV) = ⊢• V⊢ vV
 typing-subst hsigma (⊢$ κ) = ⊢$ κ
 typing-subst hsigma (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-subst hsigma L⊢) (typing-subst hsigma M⊢)

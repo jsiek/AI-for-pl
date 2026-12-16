@@ -3,8 +3,10 @@ module Reduction where
 -- File Charter:
 --   * Pure and store-changing call-by-value reduction for CastTerms.
 --   * Implements the ground-type cast rules of Figure 4 of "Refined
---     Criteria for Gradual Typing" and the polymorphic store action of
---     GTPLC.
+--     Criteria for Gradual Typing" and c26's rules for `ν` (lines
+--     2737-2762): the binder `να:=A. L α ⟨ c ⟩` is the only rule that
+--     allocates; applying a value to the newest name (`V •`) does not
+--     allocate and substitutes nothing.
 --   * Eagerly blames casts that introduce the empty universal; eliminating
 --     that type has no rule because no closed value can inhabit it.
 --   * Provides intrinsically scoped traces and actions of store changes on
@@ -18,6 +20,7 @@ import Data.Nat as Nat
 import Data.Fin as Fin
 open import Data.Product using (Σ-syntax; ∃-syntax; _×_)
 open import Data.Sum using (_⊎_)
+open import Data.Vec using (_∷_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 open import Relation.Nullary using (¬_)
 
@@ -86,6 +89,28 @@ applyCoercion (bind A) c = rename⇝ Fin.suc (λ X → refl) c
 
 syntax applyCoercion χ c = χ ▷ᶜ c
 
+-- a mode environment and a coercion under one more binder
+applyEnvᵇ : ∀ {Δ Δ′}
+  → StoreChange Δ Δ′
+  → Env∼ (Nat.suc Δ)
+  → Env∼ (Nat.suc Δ′)
+applyEnvᵇ keep μ = μ
+applyEnvᵇ (bind A) (v ∷ μ) = v ∷ extᵐ μ
+
+applyEnvᵇ-eq : ∀ {Δ} (v : Var∼) (μ : Env∼ Δ) (X : TyVar (Nat.suc Δ))
+  → (v ∷ extᵐ μ) ‼ extᵗ Fin.suc X ≡ (v ∷ μ) ‼ X
+applyEnvᵇ-eq v μ Fin.zero = refl
+applyEnvᵇ-eq v μ (Fin.suc X) = refl
+
+applyCoercionᵇ : ∀ {Δ Δ′} {μ : Env∼ (Nat.suc Δ)}
+    {A B : Ty (Nat.suc Δ)}
+  → (χ : StoreChange Δ Δ′)
+  → μ ⊢ A ⇝ B
+  → applyEnvᵇ χ μ ⊢ χ ▷ᵇ A ⇝ χ ▷ᵇ B
+applyCoercionᵇ keep c = c
+applyCoercionᵇ {μ = v ∷ μ} (bind A) c =
+  rename⇝ (extᵗ Fin.suc) (applyEnvᵇ-eq v μ) c
+
 applyVar : ∀ {Δ Δ′}
   → StoreChange Δ Δ′
   → TyVar Δ
@@ -149,12 +174,16 @@ applyCoercions (χ ∷ χs) c = χs ▶ᶜ (χ ▷ᶜ c)
 
 infix 2 _—→_
 
-data _—→_ {Δ : TyCtx} : Term Δ → Term Δ → Set where
+private
+  variable
+    Δ : TyCtx
+
+data _—→_ : ∀ {Δ : TyCtx} → Term Δ → Term Δ → Set where
 
   δ-⊕ : ∀ {op κ κ′ κ″}
     → δ op κ κ′ κ″
       ---------------------------------
-    → $ κ ⊕[ op ] $ κ′ —→ $ κ″
+    → $ {Δ} κ ⊕[ op ] $ κ′ —→ $ κ″
 
   β : ∀ {N V : Term Δ}
     → Value V
@@ -173,14 +202,6 @@ data _—→_ {Δ : TyCtx} : Term Δ → Term Δ → Set where
     → Value W
       --------------------------------------------
     → (V ⟨ c ↦ d ⟩) · W —→ (V · (W ⟨ c ⟩)) ⟨ d ⟩
-
-  β-∀ : ∀ {V : Term Δ} {μ : Env∼ Δ}
-      {A B : Ty (Nat.suc Δ)} {C : Ty Δ}
-      {c : extᵐ μ ⊢ A ⇝ B} {d : μ ⊢ A [ C ]ᵗ ⇝ B [ C ]ᵗ}
-    → Value V
-    → d ≡ c [ C ]⇝
-      -----------------------------------------------
-    → (V ⟨ ∀ᶜ c ⟩) ⦂∀ B [ C ] —→ (V ⦂∀ A [ C ]) ⟨ d ⟩
 
   ground : ∀ {V : Term Δ} {μ : Env∼ Δ} {A G : Ty Δ}
       ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : μ ⊢ G ∼★ ⦄
@@ -239,10 +260,6 @@ data _—→_ {Δ : TyCtx} : Term Δ → Term Δ → Set where
       ------------------
     → V · blame —→ blame
 
-  blame-• : ∀ {A : Ty Δ} {B : Ty (Nat.suc Δ)}
-      --------------------------
-    → blame ⦂∀ B [ A ] —→ blame
-
   blame-⟨⟩ : ∀ {μ : Env∼ Δ} {A B : Ty Δ} {c : μ ⊢ A ⇝ B}
       ---------------------
     → blame ⟨ c ⟩ —→ blame
@@ -255,6 +272,43 @@ data _—→_ {Δ : TyCtx} : Term Δ → Term Δ → Set where
     → Value V
       -------------------------
     → V ⊕[ op ] blame —→ blame
+
+  -- c26's `V⟨ν̅α.c⟩ —→ να:=★. V α ⟨ c ⟩`
+  β-ν̅ : ∀ {V : Term Δ} {μ : Env∼ Δ}
+      {A : Ty (Nat.suc Δ)} {B : Ty Δ}
+      {c : ν̅ᵐ μ ⊢ A ⇝ ⇑ᵗ B}
+      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : 0 ∈ᵗ A ⦄
+    → Value V
+    → (B≢★ : B ≢ ★)
+      ---------------------------------------------
+    → V ⟨ (ν̅ᶜ c) B≢★ ⟩ —→ (ν:= ★ ∙ V ⟨ c ⟩)
+
+  blame-ν : ∀ {A : Ty Δ} {μ : Env∼ (Nat.suc Δ)}
+      {C B : Ty (Nat.suc Δ)} {c : μ ⊢ C ⇝ B}
+      ----------------------------
+    → (ν:= A ∙ blame ⟨ c ⟩) —→ blame
+
+  -- c26's `(ΛX.V) α —→ V[α]`: V's variable 0 is α
+  β-Λ• : ∀ {V : Term (Nat.suc Δ)}
+      -------------
+    → (Λ V) • —→ V
+
+  -- c26's `(V⟨∀X.c⟩) α —→ V α ⟨c[α]⟩`: c's variable 0 is α
+  β-∀• : ∀ {W : Term Δ} {μ : Env∼ Δ}
+      {A B : Ty (Nat.suc Δ)} {c : extᵐ μ ⊢ A ⇝ B}
+    → Value W
+      ---------------------------------
+    → (W ⟨ ∀ᶜ c ⟩) • —→ (W •) ⟨ c ⟩
+
+  -- c26's `(V⟨να.c⟩) α —→ V⟨c[α]⟩`
+  β-ν• : ∀ {W : Term Δ} {μ : Env∼ Δ}
+      {A : Ty Δ} {B : Ty (Nat.suc Δ)}
+      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
+      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : 0 ∈ᵗ B ⦄
+    → Value W
+    → (A≢★ : A ≢ ★)
+      ---------------------------------------
+    → (W ⟨ (νᶜ c) A≢★ ⟩) • —→ ⇑ᵗᵐ W ⟨ c ⟩
 
 ------------------------------------------------------------------------
 -- Pure multi-step reduction
@@ -285,46 +339,6 @@ data _—→[_]_ : ∀ {Δ Δ′}
       -----------------
     → M —→[ keep ] M′
 
-  β-Λ : ∀ {Δ} {A : Ty Δ} {B : Ty (Nat.suc Δ)}
-      {V : Term (Nat.suc Δ)}
-    → Value V
-      ---------------------------------------------
-    → (Λ V) ⦂∀ B [ A ] —→[ bind A ] V ⟨ 〖 0 , ⇑ᵗ A ↑ B 〗♯ ⟩
-
-  β-inst : ∀ {Δ} {V : Term Δ} {μ : Env∼ Δ}
-      {A : Ty (Nat.suc Δ)} {B : Ty Δ}
-      {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B}
-      {d : renameEnv∼ wk↪ᵗ μ
-        ⊢ renameᵗ (toRenameᵗ wk↪ᵗ) (A [ ★ ]ᵗ) ⇝ renameᵗ (toRenameᵗ wk↪ᵗ) B}
-      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : 0 ∈ᵗ A ⦄
-    → Value V
-    → (B≢★ : B ≢ ★)
-    → d ≡ ↑⇝ (c [ ★/0 ]⇝)
-      -----------------------------------------------------------------
-    → V ⟨ (inst c) B≢★ ⟩ —→[ bind ★ ]
-      ⇑ᵗᵐ V ⦂∀ (bind ★ ▷ᵇ A) [ ＇ 0 ] ⟨ 〖 0 , ★ ↑ A 〗♯ ⟩ ⟨ d ⟩
-
-  β-gen : ∀ {Δ} {V : Term Δ} {μ : Env∼ Δ}
-      {A C : Ty Δ} {B : Ty (Nat.suc Δ)}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
-      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : 0 ∈ᵗ B ⦄
-    → Value V
-    → (A≢★ : A ≢ ★)
-    → GenSafe c
-      ---------------------------------------------------------------
-    → (V ⟨ (gen c) A≢★ ⟩) ⦂∀ B [ C ] —→[ bind C ]
-      ⇑ᵗᵐ V ⟨ c ⟩ ⟨ 〖 0 , ⇑ᵗ C ↑ B 〗♯ ⟩
-
-  -- the generated `∀` keeps GTSFImp's allocating rule (temporary)
-  β-∀♯ : ∀ {Δ} {V : Term Δ} {μ : Env∼ Δ} {A : Ty Δ}
-      {B C : Ty (Nat.suc Δ)}
-      {c : extᵐ μ ⊢ C ⇝ B}
-    → Value V
-      -------------------------------------------------
-    → (V ⟨ ∀♯ c ⟩) ⦂∀ B [ A ] —→[ bind A ]
-        ((⇑ᵗᵐ V ⦂∀ bind A ▷ᵇ C [ ＇ 0 ]) ⟨ c ⟩
-          ⟨ 〖 0 , ⇑ᵗ A ↑ B 〗♯ ⟩)
-
   ξ-·₁ : ∀ {Δ Δ′} {χ : StoreChange Δ Δ′}
       {L M : Term Δ} {L′ M′ : Term Δ′}
     → L —→[ χ ] L′
@@ -339,16 +353,6 @@ data _—→[_]_ : ∀ {Δ Δ′}
     → V′ ≡ χ ▷ᵀ V
       ----------------------------------
     → V · M —→[ χ ] V′ · M′
-
-  ξ-• : ∀ {Δ Δ′} {χ : StoreChange Δ Δ′}
-      {M : Term Δ} {M′ : Term Δ′}
-      {A : Ty Δ} {A′ : Ty Δ′}
-      {B : Ty (Nat.suc Δ)} {B′ : Ty (Nat.suc Δ′)}
-    → M —→[ χ ] M′
-    → B′ ≡ χ ▷ᵇ B
-    → A′ ≡ χ ▷ᵗ A
-      ----------------------------------
-    → M ⦂∀ B [ A ] —→[ χ ] M′ ⦂∀ B′ [ A′ ]
 
   ξ-⟨⟩ : ∀ {Δ Δ′} {χ : StoreChange Δ Δ′}
       {M : Term Δ} {M′ : Term Δ′} {μ : Env∼ Δ}
@@ -373,6 +377,24 @@ data _—→[_]_ : ∀ {Δ Δ′}
     → V′ ≡ χ ▷ᵀ V
       ---------------------------------
     → V ⊕[ op ] M —→[ χ ] V′ ⊕[ op ] M′
+
+  -- c26's `E[να:=A. V α ⟨c⟩] —→ E[V α ⟨c⟩]`, allocating α := A
+  ν-step : ∀ {Δ} {A : Ty Δ} {V : Term Δ} {μ : Env∼ (Nat.suc Δ)}
+      {C B : Ty (Nat.suc Δ)} {c : μ ⊢ C ⇝ B}
+    → Value V
+      ---------------------------------------------
+    → (ν:= A ∙ V ⟨ c ⟩) —→[ bind A ] (V •) ⟨ c ⟩
+
+  ξ-ν : ∀ {Δ Δ′} {χ : StoreChange Δ Δ′}
+      {L : Term Δ} {L′ : Term Δ′} {A : Ty Δ} {A′ : Ty Δ′}
+      {μ : Env∼ (Nat.suc Δ)} {C B : Ty (Nat.suc Δ)}
+      {c : μ ⊢ C ⇝ B}
+      {c′ : applyEnvᵇ χ μ ⊢ χ ▷ᵇ C ⇝ χ ▷ᵇ B}
+    → L —→[ χ ] L′
+    → A′ ≡ χ ▷ᵗ A
+    → c′ ≡ applyCoercionᵇ χ c
+      ------------------------------------------------
+    → (ν:= A ∙ L ⟨ c ⟩) —→[ χ ] (ν:= A′ ∙ L′ ⟨ c′ ⟩)
 
 ------------------------------------------------------------------------
 -- Store-changing multi-step reduction

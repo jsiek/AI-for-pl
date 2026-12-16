@@ -7,9 +7,15 @@ the step is done, the lasting content moves into
 
 ## Status
 
-Stage 1 (this note, with the counterexample hunt) is written; no Agda
-has changed yet.  Next: stage 2, definitions and type safety.  Open
-problems: none found (see "Counterexample hunt").
+Stage 2 is done: the definitions (`Coercion`, `CastTerms`,
+`Reduction`), type safety (`TypeSafety`: progress and preservation),
+`Determinism`, the compiler (`Elaborate`, `CompileTyping`), `Eval`,
+`Example` and the source example suites check.  The logical relation
+and its proofs (`proof/LR`, `proof/DGG`, and the helpers only they
+use: `proof/TermRename`, `proof/Reduction`,
+`proof/TypeSafety/InstValue`) do not check yet, so `make check` fails
+until stage 4.  Next: stage 3, the relation's definitions.  Open
+problems: none found (see "Counterexample hunt" and "Findings").
 
 
 ## Example: before and after
@@ -64,6 +70,28 @@ binder, and the generated `∀Y. (α♯ → α♭)` is instantiated by
 `β-∀•`, which allocates nothing.
 
 
+## Step counts of `Example.agda`'s runs
+
+Rules fired, from `Example.agda`'s trace checks:
+
+    genExample    Step 1a  β-gen β-⇒ β-⇒ β tag-untag seal-unseal    (6)
+                  Step 2   ν-step β-ν• β-⇒ β-⇒ β tag-untag
+                           seal-unseal                             (7)
+    instExample   Step 1a  β-inst β-Λ β-⇒ β-id β-⇒ β-⇒ β
+                           seal-unseal seal-unseal β-id tag-untag  (11)
+                  Step 2   β-ν̅ ν-step β-Λ• β-⇒ β seal-unseal
+                           tag-untag                               (7)
+    blameExample  Step 1a  20 steps (β-gen β-∀♯ β-gen …)
+                  Step 2   ν-step β-ν• ν-step β-∀• β-ν• … tag-untag-bad
+                           blame-⟨⟩ blame-⟨⟩                        (18)
+
+`genExample` takes one step more: its allocation and its
+instantiation are now two steps.  `instExample` takes four fewer: the
+`ν̅` body seals and unseals at `★` directly (`α♯`, `α♭`), where Step 1a
+went through a reveal at the instantiation's type and its identity
+casts.
+
+
 ## Terms
 
     Term  L, M, N  ::=  … | να:=A. L α ⟨ c ⟩ | V α | M ⟨ c ⟩ | …
@@ -81,7 +109,8 @@ with the type application `M ⦂∀X.B [A]` deleted.
   instantiation rules below need no substitution at all (see "Why no
   substitution").  `V •` is created only by the allocation step.
 * Coercions: `νX. c` (GTSFImp's `gen`) and `ν̅X. c` (GTSFImp's `inst`)
-  are renamed `ν_` and `ν̅_` in the Agda; `∀♯` is deleted.
+  are `νᶜ_` and `ν̅ᶜ_` in the Agda; `∀♯` is deleted.  An inert `ν` is
+  `νᵥ`.
 
 ## Coercion typing and modes
 
@@ -145,7 +174,7 @@ value.
 
 ## Term typing
 
-    Γ ⊢ L ⦂ ∀X.C    c : μ ⊢ C ⇝ ⇑B    (Σ, α:=A) ⊢♯ c
+    Γ ⊢ L ⦂ ∀X.C    c : μ ⊢ C ⇝ D    D ≡ ⇑B    (Σ, α:=A) ⊢♯ c
     ---------------------------------------------- (⊢ν)
     Γ ⊢ να:=A. L α ⟨ c ⟩ ⦂ B
 
@@ -158,14 +187,16 @@ value.
   conclusion's context is not a variable, so the typing judgment's
   context becomes an index rather than a parameter.
 * `Λ`-bound variables have no store entry (`store-lift`), as now.
-* **RuntimeOK** (GTSF's `NuTerms`): `V α` may occur only at the
-  redex, the place the allocation step put it: `No•` terms, `(V α)`
-  itself, and the congruence positions in evaluation order, with every
-  other part `No•`.  Typing alone does not exclude
+* **No RuntimeOK.**  Typing alone does not exclude
   `(να:=B. L β ⟨ e ⟩) · (V α)`, which is typed (both under the store
-  whose newest name is `α`) but whose left allocation would shift the
-  right `V α` off the newest name.  Preservation takes `RuntimeOK` as a
-  hypothesis and preserves it; compiled terms are `No•`.
+  whose newest name is `α`) but whose left allocation shifts the right
+  `V α` off the newest name.  Renaming `V •` along an embedding that
+  skips the newest name gives `blame`, so that step is
+  `… · (V α)  —→[β:=B]  … · blame`: typed, and preservation holds
+  without GTSF's `RuntimeOK` invariant.  Compiled terms contain no `•`
+  and their runs never form such a term (a `•` is created only at the
+  redex), so the junk `blame` is never reached.  If a proof needs
+  `RuntimeOK`, it can be added then.
 
 ## Reduction
 
@@ -198,6 +229,8 @@ substitution environments `SubstEnv⇝` they need (Step 1a, overview
 ## Compilation
 
     ⟦ M [A] ⟧  =  να:=A. ⟦ M ⟧ α ⟨ B⟪α↑A⟫ ⟩         (M : ∀X.B)
+
+(`Elaborate.tyApp`; typed by `proof/CompileTyping.⊢tyApp`)
 
 where `B⟪α↑A⟫ : B[α] ⇝ B[A]` is the generated reveal (c26's `B[α♯]`,
 lines 2466-2471), now built with `∀X. c` where Step 1a used `∀♯`.  Its
@@ -371,8 +404,33 @@ what F2's bound `n′ − 1` on the semantic leaf did, with no bound.
   newest variable renames `V`; along one that skips it (never needed
   for a `RuntimeOK` term) it renames `V` into the scope below and
   applies it to the new newest variable.
-* The typing judgment's context is an index (for `⊢•`).
+* The typing judgment's context is an index (for `⊢•`), and so is the
+  scope of `_—→_` (for `β-∀•`, whose sides are at `suc Δ`).
 * `Σ ⊢♯ c` is structural and carries `GenSafe` at `ν`.
+* The coercion constructors are `νᶜ_` and `ν̅ᶜ_`, not `ν_` and `ν̅_`:
+  a constructor `ν_` makes `ν` an operator token, and then a type such
+  as `SealEnv μ ν` no longer parses.
+* Every binder is written in parentheses, `(ν:= A ∙ L ⟨ c ⟩)`: the
+  closed operator `ν:=_∙_⟨_⟩` and the postfix cast `_⟨_⟩` are
+  otherwise ambiguous, e.g. in `(ν:= A ∙ L ⟨ c ⟩) —→ blame`.
+* `⊢ν` takes the equation `D ≡ ⇑ᵗ B` as a premise rather than the
+  index `⇑ᵗ B`, so renaming and the `ξ-ν` case of preservation can
+  supply the equation (`renameᵗ-shift`) instead of matching on a
+  shifted type.
+* `⌈_⌉` is `⌈_⌉ˢ none`, over a `SealEnv` that records which variables
+  are `ν̅`-bound; `none` stands for "no variable is", so that
+  `⌈ c ↦ d ⌉ = ⌈ c ⌉ ↦ ⌈ d ⌉` holds by computation outside a `ν̅`.
+  Example: `⌈ (id ℕ) ! ⌉ = (id ℕ) !` with no environment to unfold.
+* `Compile.agda` is deleted: `Elaborate.compileᴱ` is the only compiler,
+  and its typing (`⊢cast`, `⊢tyApp`, `compileᴱ-value`, moved from
+  `proof/LR/Elaboration`) is in `proof/CompileTyping`.  An inserted
+  cast must be eager to be valid: the non-eager evidence
+  `gen X. inst Y. (？Y ↦ ？X)` embeds to `νX. ν̅Y. …`, whose `ν` body
+  is not `GenSafe`.  `Example.agda` and the source example suites use
+  `⌈ eager c ⌉` and `compileᴱ`.
+* Validity of `⌈ c ⌉` (`proof/Coercion.⌈⌉-valid`) is proved for every
+  store: the seals it introduces are at `ν̅`-bound variables, which the
+  body's store binds to `★` (`SealOK`).
 
 
 ## Findings

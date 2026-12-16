@@ -5,21 +5,30 @@ GTSFNu starts (Step 0 of [plan.md](plan.md)) as a copy of the part of
 parametricity.  This file began as GTSFImp's overview
 (`GTSFImp/notes/overview.md`) with the parametricity sections removed;
 each step rewrites the sections it changes.  Step 1a (seals as
-coercions) is in: Sections 5 and 6 describe coercions `μ ⊢ A ⇝ B`
-with the seals `α♯`, `α♭`.
+coercions) and Step 2 (c26's `ν` binder and instantiation) are in:
+Sections 5 and 6 describe coercions `μ ⊢ A ⇝ B` with the seals `α♯`,
+`α♭`, the binder `να:=A. L α ⟨ c ⟩` and the run-time application
+`V α`; Section 10 describes a relation whose `∀` clauses instantiate
+at new names, and Section 13 the risks of Step 2 that were checked by
+hand.
 
 A map into the Agda: every link points at the line that defines the
 named thing; paths are relative to `GTSFNu/notes/`.  Design notes that
 were not copied are linked in `GTSFImp/notes/`.
 
-Everything below is checked by `make check` in `GTSFNu/`, which runs
-`agda --safe All.agda` and a scan for postulates, holes and unsafe
-pragmas.  There are no postulates.
+`make check` in `GTSFNu/` runs `agda --safe All.agda` and a scan for
+postulates, holes and unsafe pragmas.  There are no postulates.  The
+cast lemma's case modules, the compatibility lemmas that use them, the
+fundamental lemma and the guarantee are being ported to Step 2, so
+`make check` fails until the port is done; Section 10 marks the parts
+that describe them.
+
+TODO(coordinator): confirm after the port.
 
 
 # 1. Overview
 
-GTSFImp is a gradually typed System F in which
+GTSFNu is a gradually typed System F in which
 
 * consistency `A ∼ B` is designed to agree with "having a common lower
   bound in imprecision", where imprecision includes the rule `∀⊑`
@@ -27,18 +36,19 @@ GTSFImp is a gradually typed System F in which
 
       ∀X. X ⇒ X  ⊑  ★ ⇒ ★
 
-* a type application allocates a fresh type variable in a runtime type
-  store (there is no `ν` binder in terms); the polymorphic body sees
-  the new variable abstractly, and values crossing the boundary are
-  sealed and unsealed by the coercions `α♯` / `α♭`.
+* a type application compiles to c26's binder `να:=A. L α ⟨ c ⟩`,
+  which allocates a fresh type name `α := A` in a runtime type store
+  once `L` is a value, and applies `L` to `α`; the polymorphic body
+  sees `α` abstractly, and values crossing the boundary are sealed and
+  unsealed by the coercions `α♯` / `α♭`.
 
 A concrete program that exercises all of this (from
-`genExample` [Example.agda:163](../Example.agda)):
+`genExample` [Example.agda:169](../Example.agda)):
 
-    ((λx:★. x) ⟨ gen X. (X! ↦ ？X) ⟩) [ℕ] 42   —↠   42
+    (να:=ℕ. ((λx. x) ⟨ νX. (X! → ？X) ⟩) α ⟨ α♯ → α♭ ⟩) · 42   —↠   42
 
-The dynamic identity is cast to `∀X. X ⇒ X`; instantiating it at `ℕ`
-allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
+The dynamic identity is cast to `∀X. X ⇒ X`; the type application at
+`ℕ` allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
 `α`, untagged, unsealed, and returned (trace in Section 6).
 
 **The headline result**, the dynamic gradual guarantee:
@@ -46,17 +56,22 @@ allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
 Example: `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`; the left returns `3`, so the right must
 return `3` or `3` injected into `★` (it returns `3 ⟨ ℕ! ⟩`).
 
-**What is new, in one paragraph.**  GTSFImp keeps the rule
-`∀X. X ⇒ X ⊑ ★ ⇒ ★` and proves the dynamic gradual guarantee by a
-step-indexed Kripke logical relation in the style of New, Jamner and
-Ahmed, with two step-counting directions.  Instantiation is side-effect
-free: it allocates a type variable and wraps, but never runs a check
-and never blames.  Casts between `∀` and non-`∀` types are `inst` and
-`gen` casts.  The development is `--safe`.
+**What is new, in one paragraph.**  GTSFNu keeps GTSFImp's rule
+`∀X. X ⇒ X ⊑ ★ ⇒ ★` and its proof of the dynamic gradual guarantee by
+a step-indexed Kripke logical relation in the style of New, Jamner and
+Ahmed, with two step-counting directions, and moves the cast calculus
+toward c26's: seals are coercions (Step 1a), and the binder is the only
+construct that allocates (Step 2).  Instantiating a value at a name,
+`V α`, allocates nothing, never runs a check and never blames.  Casts
+between `∀` and non-`∀` types are `inst` and `gen` evidence, embedded
+as the coercions `ν̅X. c` and `νX. c`.  Because every instantiation is
+at a name, the relation's `∀` clauses quantify over new names instead
+of over codes for relations.  The development is `--safe`.
 
 Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
-(the design decisions) and
-[logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md).
+(the design decisions),
+[logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md) and
+[plan.md](plan.md).
 
 
 # 2. Types and imprecision
@@ -179,7 +194,7 @@ it to a term as `M ⟨ c ⟩`.  Variables `c`, `d` range over casts.
                        | gen X. c
                        | bot-elim | bot-intro
 
-Rules (`_⊢_∼_` [Consistency.agda:250](../Consistency.agda)):
+Rules (`_⊢_∼_` [Consistency.agda:267](../Consistency.agda)):
 
     ------------- (id)   A atomic
     μ ⊢ id : A ∼ A
@@ -216,14 +231,14 @@ Rules (`_⊢_∼_` [Consistency.agda:250](../Consistency.agda)):
 
 The gates: `μ ⊢ G ∼★` holds for `★ ⇒ ★`, `ι`, `∀X.★`, and for a variable `X`
 whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
-(`_⊢_∼★` [Consistency.agda:153](../Consistency.agda)). Constructor locations:
-`inst` [Consistency.agda:285](../Consistency.agda),
-`gen` [Consistency.agda:293](../Consistency.agda),
-`∀ᶜ` [Consistency.agda:264](../Consistency.agda),
-`bot-intro` [Consistency.agda:305](../Consistency.agda).
+(`_⊢_∼★` [Consistency.agda:170](../Consistency.agda)). Constructor locations:
+`inst` [Consistency.agda:302](../Consistency.agda),
+`gen` [Consistency.agda:310](../Consistency.agda),
+`∀ᶜ` [Consistency.agda:281](../Consistency.agda),
+`bot-intro` [Consistency.agda:322](../Consistency.agda).
 
-Examples (`instId` [Example.agda:137](../Example.agda),
-`genId` [Example.agda:160](../Example.agda)):
+Examples (`instId` [Example.agda:143](../Example.agda),
+`genId` [Example.agda:166](../Example.agda)):
 
     inst X. (？X ↦ X!)  :  ∀X. X ⇒ X  ∼  ★ ⇒ ★
     gen X.  (X! ↦ ？X)  :  ★ ⇒ ★     ∼  ∀X. X ⇒ X
@@ -232,19 +247,22 @@ Examples (`instId` [Example.agda:137](../Example.agda),
 in positive positions and projected (`？X`) in negative ones, where
 the mode is flipped.  `gen` binds `X` in mode `★∼X`, the mirror.
 
-Operations on casts used by reduction:
+Operations on casts.  Reduction uses none of them: a cast's body is
+never substituted into (Section 5, "No substitution into
+coercions"), and the evidence is embedded by `⌈_⌉` instead.  The
+cast lemma's proofs still use them:
 
 * `refl∼ A`: the identity cast at `A`, built from `id`, `↦`, `∀ᶜ`.
-  `refl∼` [Consistency.agda:668](../Consistency.agda)
+  `refl∼` [Consistency.agda:711](../Consistency.agda)
 * `c[X:=C]`, for the body `c` of `∀ᶜX. c` (`X` at `X∼X`): substitute
   the type `C` for `X`; each leaf `id X` becomes `refl∼ C`.  Example:
   `(id X ↦ id X)[X:=ℕ ⇒ ℕ] = (id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id ℕ)`.
-  `_[_]ᶜ` [Consistency.agda:1449](../Consistency.agda)
+  `_[_]ᶜ` [Consistency.agda:1490](../Consistency.agda)
 * `c[X:=★]`, for the body `c` of `inst X. c` (`X` at `X∼★`): close
   `X` at `★`; `X!` becomes `id ★`.
   Example: `(？X ↦ X!)[X:=★] = id ★ ↦ id ★`.  In the Agda this is a
   separate operation, `c [ ★/0 ]ᶜ`:
-  `close-instᶜ` [Consistency.agda:1347](../Consistency.agda)
+  `close-instᶜ` [Consistency.agda:1388](../Consistency.agda)
 
 ## Consistency and imprecision
 
@@ -254,7 +272,7 @@ Operations on casts used by reduction:
 
 `consistency-iff-common-lower` [ImprecisionConsistency.agda:17](../ImprecisionConsistency.agda).
 Example: `∀X. X ⇒ X ∼ ★ ⇒ ★` and the common lower bound is `∀X. X ⇒ X` itself.
-Cross-free (`CrossFree` [Consistency.agda:1485](../Consistency.agda)) means no
+Cross-free (`CrossFree` [Consistency.agda:1522](../Consistency.agda)) means no
 gate uses the `★∼X∼★` mode. It is needed: with a free variable `X`, the
 declarative relation derives `X ∼ ★` by `(id X) !` through the cross gate, but
 `X` has no lower bound below `★` because `⊑` marks free variables `X⊑X`.
@@ -267,7 +285,7 @@ type checker uses.
     Theorem (consistency↔consistency2).
       If c : A ∼ B is cross-free then A ∼ᵘ B; if A ∼ᵘ B then A ∼ B.
 
-* `_∼ᵘ_` [Consistency2.agda:417](../Consistency2.agda)
+* `_∼ᵘ_` [Consistency2.agda:419](../Consistency2.agda)
 * `consistent-star` [ConsistencyProperties.agda:19](../ConsistencyProperties.agda)
 * `consistency↔consistency2` [ConsistencyProperties.agda:22](../ConsistencyProperties.agda)
 
@@ -365,100 +383,170 @@ and, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
 
 ## Syntax
 
-    Term      L, M, N  ::=  x | λx. N | L · M | ΛX. V | M ⦂∀X.B [A]
-                          | $κ | M ⊕[op] N | M ⟨ c ⟩ | blame
+    Term      L, M, N  ::=  x | λx. N | L · M | ΛX. V | να:=A. L α ⟨ c ⟩
+                          | V α | $κ | M ⊕[op] N | M ⟨ c ⟩ | blame
     Coercion  c, d     ::=  id_A | c → d | ∀X. c | c ; G! | G? ; c
                           | ν̅X. c | νX. c | bot-elim | bot-intro
-                          | α♯ | α♭ | ∀♯X. c
+                          | α♯ | α♭
     Store     Σ        ::=  ∅ | Σ, X | Σ, α := A
 
-* `λx. N` has no type annotation; a type application `M ⦂∀X.B [A]`
-  records the universal `∀X.B` that it instantiates.
-* `M ⟨ c ⟩` applies the coercion `c : μ ⊢ A ⇝ B` (Section 3's casts
-  are the seal-free coercions; see "Coercions" below).
+* `λx. N` has no type annotation, and there is no type application
+  term: the source's `M [A]` compiles to a binder (Section 7).
+* `να:=A. L α ⟨ c ⟩` is c26's binder.  `L : ∀X.C` is a term, and
+  `c : C[X:=α] ⇝ B` is a coercion in the scope extended by `α`, with
+  `α` not free in `B`.  Once `L` is a value `V`, the binder allocates
+  `α := A` and becomes `(V α) ⟨ c ⟩` (`ν-step`, Section 6).
+* `V α` is the run-time application of a value to the newest name.
+  Only `ν-step` creates it.
+* `M ⟨ c ⟩` applies the coercion `c : μ ⊢ A ⇝ B` (Section 3's casts,
+  embedded; see "Coercions" below).
 * The seals: `α♯ : R ⇝ α` seals a value of the representation `R` at
   the name `α`, and `α♭ : α ⇝ R` unseals it (c26's notation).  A seal
-  records its representation `R`; the typing checks it against the
+  records its representation `R`; validity checks it against the
   store.  In Agda `α ♯ R` and `α ♭ R`.
 * `c ; G!` and `G? ; c` are GTSFImp's fused tag and projection, written
-  `c !` and `？ c` in the Agda; `νX. c` and `ν̅X. c` are `gen` and
-  `inst` (Section 3).
-* `∀♯X. c` is the generated `∀` of a reveal or a conceal.  It is
-  typed as `∀X. c` but keeps GTSFImp's allocating instantiation
-  (`β-∀♯` below).  It is temporary: Step 2 of the plan removes it.
+  `c !` and `？ c` in the Agda; `νX. c` and `ν̅X. c` are c26's names for
+  the embedded `gen` and `inst` (Section 3), `νᶜ_` and `ν̅ᶜ_` in the
+  Agda.
 * A store entry is `X` (bound by an enclosing `ΛX`, `store-lift`) or
   `α := A` (allocated at run time, `store-bind`).  Reduction never
   reads the store; only its size matters.
 
-Links: `Term` [CastTerms.agda:39](../CastTerms.agda),
-`_⊢_⇝_` [Coercion.agda:51](../Coercion.agda),
+Example: the source type application `(ΛX. λx:X. x) [ℕ]` compiles to
+
+    να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩   :  ℕ ⇒ ℕ
+
+with `L = ΛX. λx. x : ∀X. X ⇒ X` and the reveal
+`α♯ → α♭ : α ⇒ α ⇝ ℕ ⇒ ℕ`, whose seals have representation `ℕ`.
+
+Links: `Term` [CastTerms.agda:43](../CastTerms.agda),
+`_⊢_⇝_` [Coercion.agda:56](../Coercion.agda),
 `TyStore` [TyStore.agda:15](../TyStore.agda).
+
+## The binder and `V α` in the Agda
+
+In the Agda the binder is `ν:= A ∙ L ⟨ c ⟩ : Term Δ`, with `c` at
+`suc Δ`, whose variable 0 is `α`; and `V α` is `V • : Term (suc Δ)`
+for `V : Term Δ` (GTSF's notation).  `V` was formed before `α` was
+allocated, and `•` applies it to variable 0, so the shift of `V` is
+part of the constructor.  This is what makes instantiation substitute
+nothing (see "No substitution into coercions" below).
+
+* Renaming `V •` along an embedding that keeps the newest variable
+  renames `V`.  Along one that skips it, which no run needs, the result
+  is `blame`: `renameᵗᵐ (skip ρ) (V •) = blame`.  Term renaming and
+  substitution leave `V •` alone (`V` is closed), so the `•` cases of
+  `proof/LR/CompatSubst` are `refl`.
+* `:=` is accepted inside a mixfix name (Agda 2.8.0).  Every binder is
+  written in parentheses, `(ν:= A ∙ L ⟨ c ⟩)`: the closed operator
+  `ν:=_∙_⟨_⟩` and the postfix cast `_⟨_⟩` are otherwise ambiguous, for
+  example in `(ν:= A ∙ L ⟨ c ⟩) —→ blame`.
+* The coercion constructors are `νᶜ_` and `ν̅ᶜ_`, not `ν_` and `ν̅_`:
+  a constructor `ν_` makes `ν` an operator token, and then a type such
+  as `SealEnv μ ν` no longer parses.
 
 ## Coercions
 
 A coercion `μ ⊢ A ⇝ B` has the constructors of consistency evidence
-`μ ⊢ A ∼ B` (Section 3) plus `α♯`, `α♭` and `∀♯`.  Example: the
-instantiation of `ΛX. λx:X. x` at `ℕ` allocates `α := ℕ` and wraps the
-body in `α♯ → α♭ : α ⇒ α ⇝ ℕ ⇒ ℕ`.
+`μ ⊢ A ∼ B` (Section 3), with `inst` and `gen` written `ν̅` and `ν`,
+plus the seals:
 
     μ ‼ α ≡ X♯                      μ ‼ α ≡ X♯
     ------------------ (α♯)         ------------------ (α♭)
     μ ⊢ α ♯ R : R ⇝ α               μ ⊢ α ♭ R : α ⇝ R
 
-    extᵐ μ ⊢ c : A ⇝ B
-    -------------------------- (∀♯)
-    μ ⊢ ∀♯X. c : ∀X.A ⇝ ∀X.B
+    μ, X♯ ⊢ c : A ⇝ B
+    ------------------------ (ν̅)   A not a variable, X occurs in A,
+    μ ⊢ ν̅X. c : ∀X.A ⇝ B            X not free in B, B ≠ ★
+
+    μ, ★∼X ⊢ c : A ⇝ B
+    ------------------------ (ν)    B not a variable, X occurs in B,
+    μ ⊢ νX. c : A ⇝ ∀X.B            X not free in A, A ≠ ★
 
 `X♯` is a fifth mode, GTSF's `seal-or-id`: at a variable of mode `X♯`
 the identity and the seals are allowed and tags are not; it is its
-own flip.  `sealᵐ` gives every variable mode `X♯`; reduction wraps the
-generated coercions at that mode.
+own flip.  The body of `ν̅X. c` binds `X` at `X♯` (`ν̅ᵐ μ`, GTSF's
+`instᵈ`), where evidence's `inst` binds it at `X∼★`: so the body seals
+at `X`, with representation `★`, as in c26
+(`c[α] : B[α] =⇒_{Σ,α:=★} A`, line 2495), and has no tags at `X`.  The
+body of `νX. c` keeps `★∼X` (GTSF's `genᵈ`, `tag-or-id`): it tags at
+`X`.  `sealᵐ` gives every variable mode `X♯`; the generated reveals
+are built at it.  Examples (the embeddings of `instId` and `genId`,
+[Example.agda:143](../Example.agda)):
 
-`⌈_⌉ : μ ⊢ A ∼ B → μ ⊢ A ⇝ B` embeds evidence, the identity on
-constructors; the compiler emits `⌈ eager e ⌉`, so compiled programs
-hold seal-free coercions only.  `∼` keeps its role in the source
-language and the compiler (`GradualTerms`, `Elaborate`, `EagerCast`)
-with all its properties.
+    ν̅X. (X♯ → X♭)    :  ∀X. X ⇒ X  ⇝  ★ ⇒ ★      (seals at ★)
+    νX. (X! → ？X)   :  ★ ⇒ ★      ⇝  ∀X. X ⇒ X
 
+Step 1a's generated `∀♯X. c`, which allocated at every instantiation,
+is deleted: generated coercions use `∀X. c`.
+
+* `_⊢_⇝_` [Coercion.agda:56](../Coercion.agda)
+* `ν̅ᶜ_` [Coercion.agda:91](../Coercion.agda),
+  `νᶜ_` [Coercion.agda:100](../Coercion.agda)
+* `ν̅ᵐ` [Coercion.agda:48](../Coercion.agda)
+
+## The embedding of evidence (⌈_⌉)
+
+`⌈_⌉ : μ ⊢ A ∼ B → μ ⊢ A ⇝ B` is the identity on constructors except
+inside an `inst` body: there a tag at the bound variable becomes an
+unseal at `★`, and a projection a seal at `★`.  It is `⌈_⌉ˢ none`,
+defined over a seal environment `SealEnv μ ν` between the evidence's
+modes `μ` and the coercion's modes `ν`, which says for each variable
+whether it is `kept` or bound by an `inst` (`sealed⁺`, `X∼★` against
+`X♯`; `sealed⁻`, the same in a flipped position, `★∼X` against `X♯`).
+Under `inst` the environment grows by `sealed⁺`, under `∀ᶜ` and `gen`
+by `kept`, and a function's domain flips it.  Example:
+
+    ⌈ inst X. (？X ↦ X!) ⌉  =  ν̅X. (X♯ → X♭)
+
+It is well defined because in evidence a tag at a variable is always
+`(id X) !` and a projection `？(id X)`: evidence into a variable from a
+type that is neither that variable nor `★` does not exist
+(`ev-var-target`, `ev-var-source`).
+
+*Why `none`:* `none` stands for "no variable is sealed", so outside an
+`inst` the embedding is the identity by computation, and
+`⌈ c ↦ d ⌉ = ⌈ c ⌉ ↦ ⌈ d ⌉` holds with no environment to unfold.
+Example: `⌈ (id ℕ) ! ⌉ = (id ℕ) !`.  The decoding `⌊_⌋ = ⌊_⌋ˢ none`
+goes back through the same environment:
+`⌊ α ♭ ★ ⌋ˢ (sealed⁺ ∷ none) = just ((id α) !)`.
+
+`∼` keeps its role in the source language and the compiler
+(`GradualTerms`, `Elaborate`, `EagerCast`) with all its properties.
 Properties of `∼` and whether they hold for `⇝`:
 
 | property of `∼` | for `⇝` |
 |---|---|
-| `consistency-iff-common-lower` | fails: `α♯ : ℕ ⇝ α`, and `ℕ`, `α` have no common lower bound; holds for seal-free coercions through `⌈_⌉` |
+| `consistency-iff-common-lower` | fails: `α♯ : ℕ ⇝ α`, and `ℕ`, `α` have no common lower bound; holds for embedded evidence through `⌈_⌉` |
 | `consistent-star` (every closed type is `∼ ★`) | inherited through `⌈_⌉` |
-| symmetry | holds: `sym⇝` flips `α♯` to `α♭` and `X♯` is its own flip |
-| the cast lemma never meets a seal | fails: seals reach it; GTSFImp's conversion lemmas are its seal rows |
+| the cast lemma never meets a seal | fails: seals reach it, both from the reveals and inside `ν̅` bodies; the conversion lemmas are its seal rows |
 
-* `_⊢_⇝_` [Coercion.agda:51](../Coercion.agda)
-* `⌈_⌉` [Coercion.agda:131](../Coercion.agda)
-* `sym⇝` [Coercion.agda:210](../Coercion.agda)
+* `SealEnv` [Coercion.agda:141](../Coercion.agda)
+* `⌈_⌉ˢ` [Coercion.agda:188](../Coercion.agda)
+* `⌈_⌉` [Coercion.agda:244](../Coercion.agda)
 
-## Substitution into coercions
+## No substitution into coercions
 
-The cast calculus substitutes into a coercion in two ways: opening a
-`∀` at `C` (`c [ C ]⇝`, for `β-∀`) and closing an instantiation at `★`
-(`c [ ★/0 ]⇝`, for `β-inst`).  Substitution is not closed over
-coercions in general.  Example: in `(Z ♭ X) ; X!` (unseal `Z` to `X`,
-then tag at `X`), opening the `∀` that binds `X` at `ℕ` would need
-`Z ♭ ℕ` followed by a tag at `ℕ`, a composite that has no constructor.
-In both substitutions the cast calculus performs, a variable that may
-be tagged goes to a variable or to `★`: the bound variable of an
-opened `∀` has mode `X∼X`, so it is never sealed or tagged; a closed
-instantiation sends its tagged variable to `★`, where the composite is
-the unseal `Z ♭ ★`.  So the substitution environment `SubstEnv⇝`
-extends consistency's `SubstEnv∼` with fields that give these
-composites concretely, `subst⇝` covers every coercion, and `⌈_⌉`
-commutes with it.
+Example: `(ΛX. V) α —→ V[X:=α]` substitutes nothing in the Agda.
+`Λ V : Term Δ` has the body `V : Term (suc Δ)`, whose variable 0 is
+the bound `X`, and `(Λ V) • : Term (suc Δ)` reads variable 0 as the
+newest name `α`.  So `V` already is `V[X:=α]`, and the rule is
+`(Λ V) • —→ V`.  Likewise `(W ⟨ ∀ᶜ c ⟩) • —→ (W •) ⟨ c ⟩` and
+`(W ⟨ νᶜ c ⟩) • —→ ⇑W ⟨ c ⟩`: the body `c`, at `suc Δ`, is `c[X:=α]`.
 
-* `SubstEnv⇝` [Coercion.agda:290](../Coercion.agda)
-* `subst⇝` [Coercion.agda:688](../Coercion.agda)
-* commuting lemmas: [proof/Coercion.agda](../proof/Coercion.agda)
+So no reduction rule substitutes a type into a coercion.  Step 1a's
+opening `c [ C ]⇝` (for `β-∀`) and closing `c [ ★/0 ]⇝` (for
+`β-inst`), and the substitution environments `SubstEnv⇝` that they
+needed because substitution is not closed over coercions, are deleted.
+The proofs still substitute into evidence (`subst∼`, Section 3): the
+cast lemma reads its casts through it and then embeds them
+(Section 10, "The cast lemma").
 
 ## Generated coercions
 
-A type application wraps the body in a coercion generated from the
-body's type.  Writing `B[α:=R]` for `B` with `α` replaced by `R`
-(`replaceTy`), the reveal and the conceal are
+The compiled type application wraps the body in a coercion generated
+from the body's type.  Writing `B[α:=R]` for `B` with `α` replaced by
+`R` (`replaceTy`), the reveal and the conceal are
 
     B⟪α↑R⟫  :  B ⇝ B[α:=R]          (〖 α , R ↑ B 〗 in the Agda)
     B⟪R↓α⟫  :  B[α:=R] ⇝ B          (makeConceal α R B)
@@ -470,70 +558,122 @@ defined by mutual recursion on `B`:
     ι⟪α↑R⟫          =  id_ι
     ★⟪α↑R⟫          =  id_★
     (A ⇒ B)⟪α↑R⟫    =  A⟪R↓α⟫ → B⟪α↑R⟫
-    (∀Y. A)⟪α↑R⟫    =  ∀♯Y. A⟪α↑R⟫
+    (∀Y. A)⟪α↑R⟫    =  ∀Y. A⟪α↑R⟫
 
     α⟪R↓α⟫          =  α♯
     Y⟪R↓α⟫          =  id_Y                  if Y ≠ α
     ι⟪R↓α⟫          =  id_ι
     ★⟪R↓α⟫          =  id_★
     (A ⇒ B)⟪R↓α⟫    =  A⟪α↑R⟫ → B⟪R↓α⟫
-    (∀Y. A)⟪R↓α⟫    =  ∀♯Y. A⟪R↓α⟫
+    (∀Y. A)⟪R↓α⟫    =  ∀Y. A⟪R↓α⟫
 
 In the `∀` cases the Agda shifts `α` and `R` under the binder
 (`Fin.suc α`, `⇑ᵗ R`).  The function case swaps to the other
 generator on the domain, which is where the polarity flips.  The
-generated coercions are built from `id`, `→`, `∀♯` and the seals at
+generated coercions are built from `id`, `→`, `∀` and the seals at
 `α` only, with no `;`.  The generator walks the whole type, so where
 `α` does not occur it leaves proxies such as `id_ℕ → id_ℕ` rather than
 one identity at `ℕ ⇒ ℕ`, which `⇝` does not have (`id` is at atoms
 only).
 
 Both are polymorphic in the mode `μ`, with an instance argument
-`μ ‼ α ≡ X♯`, because the domain of `→` is checked at `flipᵐ μ`.
-Reduction wraps them at `sealᵐ` (`〖 α , R ↑ B 〗♯`).
+`μ ‼ α ≡ X♯`, because the domain of `→` is checked at `flipᵐ μ`.  The
+compiler builds the reveal at `sealᵐ` (`〖 α , R ↑ B 〗♯`).
 
 Examples:
 
     (α ⇒ α)⟪α↑ℕ⟫  =  α♯ → α♭  :  α ⇒ α ⇝ ℕ ⇒ ℕ
 
-    ((ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ))⟪β↑𝔹⟫
-        =  (id_ℕ → id_ℕ) → (β♯ → (id_ℕ → id_ℕ))
+    (∀Y. α ⇒ Y ⇒ α)⟪α↑ℕ⟫  =  ∀Y. (α♯ → id_Y → α♭)
 
-* `〖_,_↑_〗` [Coercion.agda:895](../Coercion.agda)
-* `makeConceal` [Coercion.agda:907](../Coercion.agda)
-* `〖_,_↑_〗♯` [Coercion.agda:921](../Coercion.agda)
+* `〖_,_↑_〗` [Coercion.agda:435](../Coercion.agda)
+* `makeConceal` [Coercion.agda:447](../Coercion.agda)
+* `〖_,_↑_〗♯` [Coercion.agda:461](../Coercion.agda)
 
 ## Values
 
     Value V, W  ::=  λx. N | ΛX. V | $κ | V ⟨ c ⟩   if c is inert
     Inert c     ::=  id_G ; G! | c → d | ∀X. c | νX. c   (c GenSafe)
-                   | α♯ | ∀♯X. c
-    GenSafe c   ::=  c → d | ∀X. c | ν̅X. c | νX. c (c GenSafe)
+                   | α♯
 
 A sealed value `V ⟨ α♯ ⟩` is a value (c26's canonical form at a name);
-`V ⟨ α♭ ⟩` is not.  `GenSafe` keeps a check that could fail (a
-projection) out from under a suspended `νX`; a `ν̅X` may sit there
-because instantiation never fails (`GTSFImp/Rationale.md`,
-"Instantiation does not perform observable computation").
+`V ⟨ α♭ ⟩` is not, and neither is `V ⟨ ν̅X. c ⟩`, which steps to a
+binder (`β-ν̅`).  `να:=A. L α ⟨ c ⟩` and `V α` are never values.
 
-* `Value` [CastTerms.agda:114](../CastTerms.agda)
-* `Inert` [CastTerms.agda:82](../CastTerms.agda)
-* `GenSafe` [CastTerms.agda:59](../CastTerms.agda)
+* `Value` [CastTerms.agda:95](../CastTerms.agda)
+* `Inert` [CastTerms.agda:67](../CastTerms.agda)
+
+## GenSafe
+
+    GenSafe c   ::=  c → d | ∀X. c | νX. c (c GenSafe)
+
+`GenSafe` is the body of a suspended `νX`: it keeps a check that could
+fail (a projection) and an allocation (a `ν̅`) out from under it, so
+that the instantiation `(V ⟨ νX. c ⟩) α —→ V ⟨ c[X:=α] ⟩` neither
+fails nor allocates, and its result is a value.  Example of what it
+excludes: with a body `ν̅γ. d`,
+
+    (V ⟨ νX. ν̅γ. d ⟩) α  —→  V ⟨ ν̅γ. d[X:=α] ⟩  —→  να′:=★. …
+
+would allocate inside an instantiation (`notes/step2-paper-check.md`,
+Section 6, attempt 2).  Step 1a allowed `ν̅X. c` there, because its
+`β-inst` allocated anyway; Step 2 does not (the plan's departure;
+c26's narrowing grammar `i ::= g | να.i`, line 3195, excludes it too).
+
+The compiler never produces such a body: its casts are in GTSFImp's
+eager normal form (Section 7), in which a `gen` body is `c ↦ d`,
+`∀ᶜ c` or `gen g`; `eager` swaps `gen (inst d)` to `inst (gen d̃)`.
+Example: the evidence `gen X. inst Y. (？Y ↦ ？X)`, of type
+`∀Y. Y ⇒ ★ ∼ ∀X. ★ ⇒ X`, becomes `inst Y. gen X. (…)`, whose embedding
+`ν̅Y. νX. (…)` allocates at the cast, as c26's narrowing normal form
+`ν̅β.…;να.…` does.
+
+* `GenSafe` [Coercion.agda:343](../Coercion.agda)
+
+## Validity (Σ ⊢♯ c)
+
+`Σ ⊢♯ c` is structural, as c26's `Σ ⊆ Γ`:
+
+* every seal agrees with the store: `Σ ∋ α ⦂ R` for `α ♯ R` and
+  `α ♭ R`;
+* under `∀X` and `νX` the store is lifted (`X` has no entry); under
+  `ν̅X` it binds `X := ★`;
+* the body of every `νX. c` is `GenSafe`.
+
+Example: `Σ ⊢♯ ν̅X. (X♯ → X♭)` holds for every store `Σ`, since the
+body's store `Σ, X := ★` agrees with the seals `X ♯ ★` and `X ♭ ★`;
+`νX. ν̅Y. d` is valid in no store, since its `ν` body is not
+`GenSafe`.
+
+Step 1a's check admitted embedded evidence wholesale and said where
+seals may occur, because a `∀♯` under a tag was stuck; with `∀♯` gone
+the check is structural.  Since `GenSafe` is part of validity, the
+risk "is `GenSafe` preserved by `(V ⟨ νX. c ⟩) α —→ V ⟨ c[X:=α] ⟩`"
+reduces to carrying the body's validity along (Section 13, R1).
+
+The compiler's coercions are valid in every store
+(`⌈⌉-valid` [proof/Coercion.agda:226](../proof/Coercion.agda)): the
+seals that `⌈ eager e ⌉` introduces are at `ν̅`-bound variables, which
+the body's store binds to `★` (`SealOK`).  An inserted cast must be
+eager to be valid: the non-eager `gen X. inst Y. (？Y ↦ ？X)` embeds to
+`νX. ν̅Y. …`, whose `ν` body is not `GenSafe`.
+
+* `_⊢♯_` [Coercion.agda:365](../Coercion.agda)
 
 ## Typing (⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A)
 
 A cast-calculus context `⟨ Δ , Σ , Γ ⟩` has three parts: the type
 context `Δ`; a store `Σ` with one entry per type variable of `Δ`
-(`TyStore Δ`); and a term context `Γ`
-over `Δ`, as in the source.  Going under `ΛX` adds `X` to `Δ` and a
-lifted entry `X` to `Σ` (`⇑ᵉᵗ`), while an allocation adds `α` to `Δ`
-and `α := A` to `Σ` (`_,ˢ_`); in the Agda both also shift `Γ`.  In
-the rules below `Γ ⊢ M ⦂ A` abbreviates `⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
+(`TyStore Δ`); and a term context `Γ` over `Δ`, as in the source.
+Going under `ΛX` adds `X` to `Δ` and a lifted entry `X` to `Σ`
+(`⇑ᵉᵗ`), while an allocation adds `α` to `Δ` and `α := A` to `Σ`
+(`_,ˢ_`); in the Agda both also shift `Γ`.  In the rules below
+`Γ ⊢ M ⦂ A` abbreviates `⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
 
-* `Ctx` [CastTerms.agda:126](../CastTerms.agda)
+* `Ctx` [CastTerms.agda:107](../CastTerms.agda)
 
 The rules that differ from System F
-(`_⊢_⦂_` [CastTerms.agda:158](../CastTerms.agda)):
+(`_⊢_⦂_` [CastTerms.agda:139](../CastTerms.agda)):
 
     Γ ⊢ M ⦂ A    c : μ ⊢ A ⇝ B    Σ ⊢♯ c
     ------------------------------------ (⊢⟨⟩)
@@ -543,62 +683,101 @@ The rules that differ from System F
     ------------------------------------- (⊢Λ)
     Γ ⊢ ΛX. V ⦂ ∀X. A
 
-    Γ ⊢ L ⦂ ∀X. C
-    ------------------------ (⊢•)
-    Γ ⊢ L ⦂∀X.C [A] ⦂ C[X:=A]
+    Γ ⊢ L ⦂ ∀X.C    c : μ ⊢ C[X:=α] ⇝ B    (Σ, α := A) ⊢♯ c
+    ------------------------------------------------------- (⊢ν)
+    Γ ⊢ να:=A. L α ⟨ c ⟩ ⦂ B                   α not free in B
+
+    ⟨ Δ , Σ , ∅ ⟩ ⊢ V ⦂ ∀X.C    Value V
+    ---------------------------------------- (⊢•)
+    ⟨ Δ, α , Σ, α := A , Γ ⟩ ⊢ V α ⦂ C[X:=α]
 
     ------------------- (⊢blame)
     Γ ⊢ blame ⦂ A
 
 A cast carries its own mode environment `μ`, which the rule does not
-check against anything.
+check against anything.  Example: the binder of Section 5's "Syntax"
+is typed by `⊢ν` with `C = X ⇒ X`, `B = ℕ ⇒ ℕ`, and
+`(Σ, α := ℕ) ⊢♯ α♯ → α♭`, whose seals have representation `ℕ`.
 
-## Where seals occur (the store check Σ ⊢♯ c)
+* `⊢ν` [CastTerms.agda:164](../CastTerms.agda)
+* `⊢•` [CastTerms.agda:173](../CastTerms.agda)
 
-`Σ ⊢♯ c` asks that every seal in `c` agree with the store
-(`Σ ∋ α ⦂ R` for `α ♯ R` and `α ♭ R`), and also says where seals may
-occur.  Agreement alone is not enough for progress:
+Notes on the rules:
 
-    (Λ ($3⟨ℕ!⟩)) ⟨ (∀♯ (id ★)) ! ⟩ : ★
+* `⊢•` types `V α` only in a store whose newest entry is `α`, and only
+  for a closed `V`.  Its conclusion's context is not a variable, so the
+  typing judgment's context is an index rather than a parameter.
+* `Λ`-bound variables have no store entry (`store-lift`), as before.
+* `⊢ν` takes "α not free in `B`" as an equation premise `D ≡ ⇑ᵗ B`
+  (for `c : μ ⊢ C ⇝ D`) rather than the index `⇑ᵗ B`, so that renaming
+  and the `ξ-ν` case of preservation can supply the equation
+  (`renameᵗ-shift`) instead of matching on a shifted type.  Example: in
+  the binder above `D = ℕ ⇒ ℕ` at `suc Δ`, which is `⇑ᵗ (ℕ ⇒ ℕ)`.
 
-passes an agreement-only check but is stuck, because no rule reduces
-`!` over a `∀♯`.  In GTSFImp a conversion could not appear inside
-evidence, and the check restates that split: a valid coercion is
-embedded evidence `⌈ e ⌉` (`♯-⌈⌉`), `→` of valid coercions, a seal or
-an unseal that agrees with the store, or `∀♯` of a coercion valid
-under `store-lift Σ`.
+## No RuntimeOK
 
-* `_⊢♯_` [Coercion.agda:853](../Coercion.agda)
+GTSF's preservation needs an invariant `RuntimeOK` that excludes terms
+in which a `V α` is not at the newest name.  GTSFNu does without it.
+Example: typing alone does not exclude
+
+    (να′:=B. L α′ ⟨ e ⟩) · (V α)
+
+which is typed (both parts under the store whose newest name is `α`),
+but whose left allocation shifts the right `V α` off the newest name.
+Renaming `V •` along an embedding that skips the newest name gives
+`blame` ("The binder and `V α` in the Agda"), so that step is
+
+    … · (V α)  —→[α′:=B]  … · blame
+
+which is typed, and preservation holds without `RuntimeOK`.  Compiled
+terms contain no `•`, and their runs never form such a term (a `•` is
+created only at the redex of `ν-step`), so this `blame` is never
+reached.
 
 
 # 6. Reduction
 
 ## Pure reduction (M —→ N)
 
-`_—→_` [Reduction.agda:152](../Reduction.agda):
+`_—→_` [Reduction.agda:181](../Reduction.agda):
 
     $κ ⊕[op] $κ′              —→  $κ″                           (δ-⊕)
     (λx. N) · V               —→  N[x:=V]                       (β)
     V ⟨ id A ⟩                —→  V                             (β-id)
-    (V ⟨ c ↦ d ⟩) · W         —→  (V · (W ⟨ c ⟩)) ⟨ d ⟩         (β-⇒)
-    (V ⟨ ∀ᶜX. c ⟩) ⦂∀X.B [C]  —→  (V ⦂∀X.A [C]) ⟨ c[X:=C] ⟩      (β-∀)
-                                    if ∀ᶜX. c : ∀X.A ∼ ∀X.B
-    V ⟨ c ! ⟩                 —→  V ⟨ c ⟩ ⟨ (id G) ! ⟩          (ground)
-                                    if c : A ∼ G and A ≠ G
-    V ⟨ ？ c ⟩                —→  V ⟨ ？(id G) ⟩ ⟨ c ⟩          (expand)
-                                    if c : G ∼ B and G ≠ B
-    V ⟨ G! ⟩ ⟨ ？G ⟩          —→  V                             (tag-untag)
-    V ⟨ G! ⟩ ⟨ ？H ⟩          —→  blame         if G ≠ H        (tag-untag-bad)
+    (V ⟨ c → d ⟩) · W         —→  (V · (W ⟨ c ⟩)) ⟨ d ⟩         (β-⇒)
+    V ⟨ c ; G! ⟩              —→  V ⟨ c ⟩ ⟨ (id G) ; G! ⟩       (ground)
+                                    if c : A ⇝ G and A ≠ G
+    V ⟨ G? ; c ⟩              —→  V ⟨ G? ; (id G) ⟩ ⟨ c ⟩       (expand)
+                                    if c : G ⇝ B and G ≠ B
+    V ⟨ G! ⟩ ⟨ G? ⟩           —→  V                             (tag-untag)
+    V ⟨ G! ⟩ ⟨ H? ⟩           —→  blame         if G ≠ H        (tag-untag-bad)
     V ⟨ bot-intro ⟩           —→  blame                         (blame-bot-intro)
     V ⟨ α♯ ⟩ ⟨ α♭ ⟩           —→  V                             (seal-unseal)
+    (ΛX. V) α                 —→  V[X:=α]                       (β-Λ•)
+    (W ⟨ ∀X. c ⟩) α           —→  (W α) ⟨ c[X:=α] ⟩             (β-∀•)
+    (W ⟨ νX. c ⟩) α           —→  W ⟨ c[X:=α] ⟩                 (β-ν•)
+    W ⟨ ν̅X. c ⟩               —→  να:=★. W α ⟨ c[X:=α] ⟩        (β-ν̅)
 
-plus blame propagation: `blame-·₁`, `blame-·₂`, `blame-•`, `blame-⟨⟩`,
-`blame-⊕₁`, `blame-⊕₂`.  `β-⇒` and `β-id` also run the generated
-coercions, whose `→` and `id` are those of every coercion.
+plus blame propagation: `blame-·₁`, `blame-·₂`, `blame-⟨⟩`,
+`blame-⊕₁`, `blame-⊕₂`, and
+
+    να:=A. blame α ⟨ c ⟩      —→  blame                         (blame-ν)
+
+`β-⇒` and `β-id` also run the generated coercions, whose `→` and `id`
+are those of every coercion.  None of the instantiation rules
+(`β-Λ•`, `β-∀•`, `β-ν•`) substitutes: `c[X:=α]` is the body itself
+(Section 5, "No substitution into coercions").  There is no rule for
+`blame α`: `V α` always applies a value.
 
 Tags at variables are compared by name: `tag-untag-bad` covers
-`V ⟨ α! ⟩ ⟨ ？β ⟩` with `α ≠ β`.  `β-∀` is the only rule that
-substitutes a type into a cast; it allocates nothing.
+`V ⟨ α! ⟩ ⟨ β? ⟩` with `α ≠ β`.
+
+* `β-Λ•` [Reduction.agda:292](../Reduction.agda)
+* `β-∀•` [Reduction.agda:297](../Reduction.agda)
+* `β-ν•` [Reduction.agda:304](../Reduction.agda)
+* `β-ν̅` [Reduction.agda:277](../Reduction.agda)
+* `blame-ν` [Reduction.agda:286](../Reduction.agda)
+* `seal-unseal` [Reduction.agda:248](../Reduction.agda)
 
 ## Store-changing reduction (M —→[ χ ] N)
 
@@ -611,69 +790,83 @@ where `α := A` allocates the type variable `α`, which must be fresh
 variable, and the result of the step refers to it.  In the Agda the
 change is `bind A`, with no name: the new variable is always de Bruijn
 index 0 and the old parts are shifted.
-`_—→[_]_` [Reduction.agda:280](../Reduction.agda):
+`_—→[_]_` [Reduction.agda:334](../Reduction.agda):
 
     M —→ N
     -------------- (pure-step)
     M —→[keep] N
 
-    (ΛX. V) ⦂∀X.B [A]
-      —→[α:=A]  V[X:=α] ⟨ B[X:=α]⟪α↑A⟫ ⟩                   (β-Λ)
-    V ⟨ ν̅X. c ⟩
-      —→[α:=★]  (V ⦂∀X.A [α]) ⟨ A[X:=α]⟪α↑★⟫ ⟩
-                  ⟨ c[X:=★] ⟩                              (β-inst)
-    (V ⟨ νX. c ⟩) ⦂∀X.B [C]
-      —→[α:=C]  V ⟨ c[X:=α] ⟩ ⟨ B[X:=α]⟪α↑C⟫ ⟩             (β-gen)
-                  if GenSafe c
-    (V ⟨ ∀♯X. c ⟩) ⦂∀X.B [A]
-      —→[α:=A]  (V ⦂∀X.C [α]) ⟨ c[X:=α] ⟩
-                  ⟨ B[X:=α]⟪α↑A⟫ ⟩                         (β-∀♯)
+    να:=A. V α ⟨ c ⟩  —→[α:=A]  (V α) ⟨ c ⟩                  (ν-step)
 
-(here `ν̅X. c : ∀X.A ⇝ B`, `νX. c : A ⇝ ∀X.B`,
-`∀♯X. c : ∀X.C ⇝ ∀X.B`, and `α` is fresh), and congruence rules
-`ξ-·₁`, `ξ-·₂`, `ξ-•`, `ξ-⟨⟩`, `ξ-⊕₁`, `ξ-⊕₂`, which carry `χ` (in the
-Agda they also shift the parts that did not step).
+    L —→[χ] L′
+    ------------------------------------------- (ξ-ν)
+    να:=A. L α ⟨ c ⟩  —→[χ]  να:=A. L′ α ⟨ c ⟩
 
-* `β-Λ` [Reduction.agda:288](../Reduction.agda)
-* `β-inst` [Reduction.agda:294](../Reduction.agda)
-* `β-gen` [Reduction.agda:307](../Reduction.agda)
-* `β-∀♯` [Reduction.agda:319](../Reduction.agda)
-* `β-∀` [Reduction.agda:177](../Reduction.agda)
+and the congruence rules `ξ-·₁`, `ξ-·₂`, `ξ-⟨⟩`, `ξ-⊕₁`, `ξ-⊕₂`,
+which carry `χ` (in the Agda they, and `ξ-ν`, also shift the parts
+that did not step).  There is no congruence for `V α`.
 
-`β-inst` and `β-∀` take the substituted coercion as an argument with
-an equation premise (`d ≡ ↑⇝ (c [ ★/0 ]⇝)`, `d ≡ c [ C ]⇝`), so that
-proofs can supply it in another form through the commuting lemmas of
-`proof/Coercion.agda`.
+`ν-step` is the only rule that allocates.  Step 1a's allocating rules
+(`β-Λ`, `β-inst`, `β-gen`, `β-∀♯`), its `β-∀` with the substitution
+`c [ C ]⇝`, and `ξ-•`, `blame-•` are deleted.
 
-Design point: instantiation (`β-Λ`, `β-inst`, `β-gen`, `β-∀♯`)
-allocates and wraps, but never blames and never runs a check; every
-check sits outside a suspended `νX` (`GenSafe`).  `β-∀♯` exists so
-that Step 1a keeps GTSFImp's runs: a generated `∀` re-allocates at
-every instantiation, as GTSFImp's `β-reveal-∀` did, while evidence
-`∀X. c` keeps the non-allocating `β-∀`.  The two cannot share one
-constructor, because `∀X. id` arises both as evidence and as a
-generated reveal and the two must reduce differently (otherwise
-determinism fails).
+* `ν-step` [Reduction.agda:382](../Reduction.agda)
+* `ξ-ν` [Reduction.agda:388](../Reduction.agda)
 
-## Compound identities change some hand-written runs
+Design point: instantiation (`β-Λ•`, `β-∀•`, `β-ν•`) allocates
+nothing, never blames and never runs a check; every check sits outside
+a suspended `νX` (`GenSafe`), and so does every `ν̅`.  The binder
+allocates, once per type application of the source; a `ν̅` cast
+becomes a binder (`β-ν̅`) and allocates once per cast.
 
-`⇝` has `id` at atoms only, where GTSFImp's conversions had `id↑ A` at
-every type.  `proof/DGG/Example12Worlds.agda` wrote by hand
+## Allocation at the binder only
 
-    (polyId ↑ ∀↑ (id↑ (X ⇒ X))) ⦂∀ (X ⇒ X) [ℕ] · c
+Example (the less precise program of the plan's example, O1): `G`
+computes to `V = (λy. y) ⟨ να. α! → α? ⟩`, which is then cast to
+`★ → ★`.  Step 1a ran GTSFImp's rules, with the cast
+`ν̅X. (？X → X!)`:
 
-whose inner `V ↑ id↑ (X ⇒ X)` took one `id-reveal` step to `V`.  The
-nearest coercion is `∀♯X. (id_X → id_X)`; after `β-∀♯`,
-`V ⟨ id_X → id_X ⟩` is a value, and the application then takes `β-⇒`
-and two `β-id` steps instead.  Example 2 of `proof/DGG/Examples2.agda`
-(`P = λx. x`, applied to 7) takes 10 steps instead of 8:
+    V ⟨ ν̅X. (？X → X!) ⟩
+    —→[β₁:=★]  (V ⦂∀X.(X⇒X) [β₁]) ⟨ β₁♯ → β₁♭ ⟩ ⟨ id_★ → id_★ ⟩  β-inst
+    —→[β₂:=β₁] (λy. y) ⟨ β₂! → ？β₂ ⟩ ⟨ β₂♯ → β₂♭ ⟩
+                 ⟨ β₁♯ → β₁♭ ⟩ ⟨ id_★ → id_★ ⟩                     β-gen
 
-    β-∀♯, β-Λ, β-⇒, β-⇒ (on id→id), β-id, β-⇒, β,
-    seal-unseal, β-id, seal-unseal
+Two allocations, the second inside the instantiation.  Step 2 runs
+c26's rules, with the cast `ν̅α. α♯ → α♭`:
 
-Generation never produces a compound identity (it puts `id` at atoms
-only), so no compiled program's run changed in Step 1a; only these
-hand-written examples did.
+    V ⟨ ν̅α. α♯ → α♭ ⟩
+    —→          να:=★. V α ⟨ α♯ → α♭ ⟩                            β-ν̅
+    —→[β₁:=★]   (V β₁) ⟨ β₁♯ → β₁♭ ⟩                              ν-step
+    —→          (λy. y) ⟨ β₁! → β₁? ⟩ ⟨ β₁♯ → β₁♭ ⟩                β-ν•
+
+One allocation, made by the binder.  The instantiation
+`(V ⟨ να. c ⟩) β₁ —→ V ⟨ c[α:=β₁] ⟩` allocates nothing, so a re-run of
+it from any world arrives at the program's own value.  In Step 1a a
+`∀` clause that re-ran the instantiation allocated in a world it did
+not choose, which is why GTSFImp needs replay for this program (Section
+10, "Replay: the right may allocate first").
+
+A type application in the more precise program, before and after:
+
+    Step 1a   (ΛX. λx. x) ⦂∀(X⇒X) [ℕ] · 3
+              —→[α:=ℕ]  (λx. x) ⟨ α♯ → α♭ ⟩ · 3                    β-Λ
+              —→  ((λx. x) · 3 ⟨ α♯ ⟩) ⟨ α♭ ⟩                       β-⇒
+              —→  3 ⟨ α♯ ⟩ ⟨ α♭ ⟩                                   β
+              —→  3                                                 seal-unseal
+
+    Step 2    (να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 3
+              —→[α:=ℕ]  ((ΛX. λx. x) α) ⟨ α♯ → α♭ ⟩ · 3             ν-step
+              —→  (λx. x) ⟨ α♯ → α♭ ⟩ · 3                           β-Λ•
+              —→  ((λx. x) · 3 ⟨ α♯ ⟩) ⟨ α♭ ⟩                       β-⇒
+              —→  3 ⟨ α♯ ⟩ ⟨ α♭ ⟩                                   β
+              —→  3                                                 seal-unseal
+
+One step more: the allocation and the instantiation are now separate
+steps.  With two type applications, `(ΛX. ΛY. λx:X. x) [ℕ] [𝔹] 3`,
+Step 1a allocates three times (`α := ℕ`, then `β := 𝔹` by `β-∀♯` and
+`β′ := β` by the inner `β-Λ`); Step 2 allocates twice, once per
+binder, and the generated `∀Y. (α♯ → α♭)` is instantiated by `β-∀•`,
+which allocates nothing.
 
 ## Multi-step reduction (M —↠[ χs ] N)
 
@@ -690,18 +883,21 @@ A run records the list of its store changes, in order:
 
 Each step's change applies to the store left by the steps before it,
 so a variable allocated by an earlier step may appear in later
-changes (in the `inst` trace below, `α := ★` and then `β := α`).
-`M —↠ N` means `M —↠[ χs ] N` for some `χs`.
+changes: inside `ΛX`, a type application at `X` compiles to a binder
+`νβ:=X. …`, and if `X` is instantiated at `α` the binder allocates
+`β := α` (c26's Example 19).  `M —↠ N` means `M —↠[ χs ] N` for some
+`χs`.
 
-* `_—↠[_]_` [Reduction.agda:441](../Reduction.agda)
+* `_—↠[_]_` [Reduction.agda:405](../Reduction.agda)
 
 ## A worked trace: sealing and unsealing through `νX`
 
-The program from Section 1 (`genExample` [Example.agda:163](../Example.agda)),
-with `c = α! → ？α` after allocation:
+The program from Section 1 (`genExample` [Example.agda:169](../Example.agda)),
+with `c = α! → ？α` after the instantiation:
 
-       ((λx. x) ⟨ νX. (X! → ？X) ⟩) ⦂∀X.(X ⇒ X) [ℕ] · 42
-    —→[α:=ℕ]  ((λx. x) ⟨ c ⟩ ⟨ α♯ → α♭ ⟩) · 42                β-gen
+       (να:=ℕ. ((λx. x) ⟨ νX. (X! → ？X) ⟩) α ⟨ α♯ → α♭ ⟩) · 42
+    —→[α:=ℕ]  (((λx. x) ⟨ νX. … ⟩) α ⟨ α♯ → α♭ ⟩) · 42          ν-step
+    —→  ((λx. x) ⟨ c ⟩ ⟨ α♯ → α♭ ⟩) · 42                       β-ν•
     —→  (((λx. x) ⟨ c ⟩) · 42 ⟨ α♯ ⟩) ⟨ α♭ ⟩                    β-⇒
     —→  (((λx. x) · 42 ⟨ α♯ ⟩ ⟨ α! ⟩) ⟨ ？α ⟩) ⟨ α♭ ⟩            β-⇒
     —→  42 ⟨ α♯ ⟩ ⟨ α! ⟩ ⟨ ？α ⟩ ⟨ α♭ ⟩                         β
@@ -709,51 +905,81 @@ with `c = α! → ？α` after allocation:
     —→  42                                                     seal-unseal
 
 The `νX` variable stays in the cast as a runtime tag `α`; the
-allocation's reveal seals the argument at `α` (negative position) and
+binder's reveal seals the argument at `α` (negative position) and
 unseals the result (positive position).  Agda checks the rule at every
-step (`genExample-rules` in [Example.agda](../Example.agda), using
+step (`genExample-rules` [Example.agda:287](../Example.agda), using
 `evalRules` in [Eval.agda](../Eval.agda)).
 
-## A worked trace: `ν̅X` allocates twice
+## A worked trace: `ν̅X` seals at `★`
 
-From `instExample` [Example.agda:140](../Example.agda), with `f = ΛX. λx. x`,
-`v = 42⟨ℕ!⟩`, `r = β♯ → β♭` (representation `α`) and
-`s = α♯ → α♭` (representation `★`):
+From `instExample` [Example.agda:146](../Example.agda), with
+`f = ΛX. λx. x`, `v = 42 ⟨ ℕ! ⟩` and the seals `α ♯ ★`, `α ♭ ★`:
 
-       ((f ⟨ ν̅X. (？X → X!) ⟩) · v) ⟨ ？ℕ ⟩
-    —→[α:=★]  ((f ⦂∀X.(X⇒X) [α]) ⟨ s ⟩ ⟨ id_★ → id_★ ⟩ · v)
-                ⟨ ？ℕ ⟩                                      β-inst
-    —→[β:=α]  ((λx. x) ⟨ r ⟩ ⟨ s ⟩ ⟨ id_★ → id_★ ⟩ · v) ⟨ ？ℕ ⟩  β-Λ
-    —→  (((λx. x) ⟨ r ⟩ ⟨ s ⟩ · v ⟨ id_★ ⟩) ⟨ id_★ ⟩) ⟨ ？ℕ ⟩    β-⇒
-    —→  (((λx. x) ⟨ r ⟩ ⟨ s ⟩ · v) ⟨ id_★ ⟩) ⟨ ？ℕ ⟩             β-id
-    —→  ((((λx. x) ⟨ r ⟩ · v ⟨ α♯ ⟩) ⟨ α♭ ⟩)
-          ⟨ id_★ ⟩) ⟨ ？ℕ ⟩                                   β-⇒
-    —→  (((((λx. x) · v ⟨ α♯ ⟩ ⟨ β♯ ⟩) ⟨ β♭ ⟩) ⟨ α♭ ⟩)
-          ⟨ id_★ ⟩) ⟨ ？ℕ ⟩                                   β-⇒
-    —→  v ⟨ α♯ ⟩ ⟨ β♯ ⟩ ⟨ β♭ ⟩ ⟨ α♭ ⟩ ⟨ id_★ ⟩ ⟨ ？ℕ ⟩         β
-    —→  v ⟨ α♯ ⟩ ⟨ α♭ ⟩ ⟨ id_★ ⟩ ⟨ ？ℕ ⟩                       seal-unseal
-    —→  v ⟨ id_★ ⟩ ⟨ ？ℕ ⟩                                    seal-unseal
-    —→  v ⟨ ？ℕ ⟩                                             β-id
-    —→  42                                                     tag-untag
+       ((f ⟨ ν̅X. (X♯ → X♭) ⟩) · v) ⟨ ？ℕ ⟩
+    —→  ((να:=★. f α ⟨ α♯ → α♭ ⟩) · v) ⟨ ？ℕ ⟩                  β-ν̅
+    —→[α:=★]  (((f α) ⟨ α♯ → α♭ ⟩) · v) ⟨ ？ℕ ⟩                 ν-step
+    —→  (((λx. x) ⟨ α♯ → α♭ ⟩) · v) ⟨ ？ℕ ⟩                     β-Λ•
+    —→  (((λx. x) · v ⟨ α♯ ⟩) ⟨ α♭ ⟩) ⟨ ？ℕ ⟩                     β-⇒
+    —→  v ⟨ α♯ ⟩ ⟨ α♭ ⟩ ⟨ ？ℕ ⟩                                  β
+    —→  v ⟨ ？ℕ ⟩                                                seal-unseal
+    —→  42                                                      tag-untag
 
-(`β-id` fires on the argument first because `ξ-·₂` reduces the
-argument `v ⟨ id_★ ⟩` before the application.)
-
-The `ν̅X` variable is closed at `★` in the cast (`X!` became `id_★`)
-and is represented only by the seals of the allocation's reveal: the
-`ℕ` tag passes through the abstract boundary and the final projection
+The `ν̅X` variable is represented only by seals at `★`: the `ℕ` tag
+passes through the abstract boundary, and the final projection
 succeeds (`GTSFImp/Rationale.md`, "Instantiation closes consistency at
-star").  Agda checks the rule at every step (`instExample-rules` in
-[Example.agda](../Example.agda)).
+star").  Agda checks the rule at every step
+(`instExample-rules` [Example.agda:291](../Example.agda)).
 
-A blaming run (`blameExample` in [Example.agda](../Example.agda)): the
-non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★` cast by `νX. νY. …` to
-`∀X.∀Y. X ⇒ Y ⇒ X` and run at `[ℕ] [𝔹] 42 true` returns its second
-argument, which carries `Y`'s tag; the result projection checks `X`'s
-tag, and `tag-untag-bad` blames.  `β-gen`, `β-∀♯`, `β-gen` allocate
-`X` and `Y`; the seals and tags pass `42` and `true` in; `tag-untag-bad`
-fires on `true`'s `Y` tag against `？X`; `blame-⟨⟩` steps propagate
-blame out through the casts.
+## A worked trace: a non-parametric function blames
+
+From `blameExample` [Example.agda:221](../Example.agda): the
+non-parametric `λx. λy. y : ★ ⇒ ★ ⇒ ★`, cast to `∀X.∀Y. X ⇒ Y ⇒ X` and
+run at `[ℕ] [𝔹] 42 true`, returns its second argument, which carries
+`Y`'s tag; the result projection checks `X`'s tag, and `tag-untag-bad`
+blames.  With `F = (λx. λy. y) ⟨ νX. νY. (X! → Y! → ？X) ⟩`,
+`r₁ = ∀Y. (α♯ → id_Y → α♭)` and `r₂ = id_ℕ → β♯ → id_ℕ` (the two
+binders' reveals):
+
+       ((νβ:=𝔹. (να:=ℕ. F α ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · 42) · true
+    —→[α:=ℕ]  ((νβ:=𝔹. ((F α) ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · 42) · true    ν-step
+    —→  ((νβ:=𝔹. (F₁ ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · 42) · true             β-ν•
+          where F₁ = (λx. λy. y) ⟨ νY. (α! → Y! → ？α) ⟩
+    —→[β:=𝔹]  (((F₁ ⟨ r₁ ⟩) β) ⟨ r₂ ⟩ · 42) · true              ν-step
+    —→  (((F₁ β) ⟨ α♯ → id_β → α♭ ⟩) ⟨ r₂ ⟩ · 42) · true        β-∀•
+    —→  ((λx. λy. y) ⟨ α! → β! → ？α ⟩ ⟨ α♯ → id_β → α♭ ⟩
+          ⟨ r₂ ⟩ · 42) · true                                  β-ν•
+    —↠  ((λy. y) ⟨ β! → ？α ⟩ ⟨ id_β → α♭ ⟩ ⟨ β♯ → id_ℕ ⟩)
+          · true                                    β-⇒ β-id β-⇒ β-⇒ β
+    —↠  true ⟨ β♯ ⟩ ⟨ β! ⟩ ⟨ ？α ⟩ ⟨ α♭ ⟩ ⟨ id_ℕ ⟩     β-⇒ β-⇒ β-id β-⇒ β
+    —→  blame ⟨ α♭ ⟩ ⟨ id_ℕ ⟩                                  tag-untag-bad
+    —↠  blame                                         blame-⟨⟩ blame-⟨⟩
+
+The two binders allocate `α` and `β`, one each; the instantiations
+`β-ν•`, `β-∀•`, `β-ν•` allocate nothing.  The seals and tags pass `42`
+and `true` in, and `tag-untag-bad` fires on `true`'s `β` tag against
+`？α`.  Agda checks the rule at every step
+(`blameExample-rules` [Example.agda:295](../Example.agda)).
+
+## Step counts of `Example.agda`'s runs
+
+The rules fired, from `Example.agda`'s trace checks, in Step 1a and in
+Step 2:
+
+    genExample    Step 1a  β-gen β-⇒ β-⇒ β tag-untag seal-unseal    (6)
+                  Step 2   ν-step β-ν• β-⇒ β-⇒ β tag-untag
+                           seal-unseal                             (7)
+    instExample   Step 1a  β-inst β-Λ β-⇒ β-id β-⇒ β-⇒ β
+                           seal-unseal seal-unseal β-id tag-untag  (11)
+                  Step 2   β-ν̅ ν-step β-Λ• β-⇒ β seal-unseal
+                           tag-untag                               (7)
+    blameExample  Step 1a  20 steps (β-gen β-∀♯ β-gen …)
+                  Step 2   ν-step β-ν• ν-step β-∀• β-ν• … tag-untag-bad
+                           blame-⟨⟩ blame-⟨⟩                        (18)
+
+`genExample` takes one step more: its allocation and its instantiation
+are now two steps.  `instExample` takes four fewer: the `ν̅` body seals
+and unseals at `★` directly (`α♯`, `α♭`), where Step 1a went through a
+reveal at the instantiation's type and its identity casts.
 
 ## Observations of a run
 
@@ -762,39 +988,51 @@ blame out through the casts.
     DivergeOrBlameᶜ M =  every N with M —↠ N is blame or steps
     ConstOrInj ι κ V  =  V is $κ, or V is $κ ⟨ c ! ⟩ injected at ι
 
-* `Convergesᶜ` [Reduction.agda:476](../Reduction.agda)
-* `Divergesᶜ` [Reduction.agda:481](../Reduction.agda)
-* `DivergeOrBlameᶜ` [Reduction.agda:485](../Reduction.agda)
-* `ConstOrInj` [Reduction.agda:494](../Reduction.agda)
+* `Convergesᶜ` [Reduction.agda:440](../Reduction.agda)
+* `Divergesᶜ` [Reduction.agda:445](../Reduction.agda)
+* `DivergeOrBlameᶜ` [Reduction.agda:449](../Reduction.agda)
+* `ConstOrInj` [Reduction.agda:458](../Reduction.agda)
 
 
 # 7. Compilation
 
-`compileᴱ` (`compileᴱ` [Elaborate.agda:36](../Elaborate.agda)) translates a
+`compileᴱ` (`compileᴱ` [Elaborate.agda:44](../Elaborate.agda)) translates a
 typing derivation; a cast goes wherever the typing used consistency:
 
     ⟦ x ⟧                =  x
     ⟦ λx:A. M ⟧          =  λx. ⟦ M ⟧
-    ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ eager (sym e) ⟩)
+    ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ ⌈ eager (sym e) ⌉ ⟩)
                               (⊢·, e : A ∼ A′)
-    ⟦ L ·[ℓ] M ⟧         =  (⟦ L ⟧ ⟨ ？(id ★ ↦ id ★) ⟩) · (⟦ M ⟧ ⟨ eager e ⟩)
+    ⟦ L ·[ℓ] M ⟧         =  (⟦ L ⟧ ⟨ ⌈ ？(id ★ ↦ id ★) ⌉ ⟩)
+                              · (⟦ M ⟧ ⟨ ⌈ eager e ⌉ ⟩)
                               (⊢·★, e : A′ ∼ ★)
     ⟦ ΛX. V ⟧            =  ΛX. ⟦ V ⟧
-    ⟦ M [A] ⟧            =  ⟦ M ⟧ ⦂∀X.B [A]        (M : ∀X. B)
+    ⟦ M [A] ⟧            =  να:=A. ⟦ M ⟧ α ⟨ B⟪α↑A⟫ ⟩      (M : ∀X. B)
     ⟦ κ ⟧                =  $κ
-    ⟦ L ⊕[op at ℓ] M ⟧   =  (⟦ L ⟧ ⟨ eager e₁ ⟩) ⊕[op] (⟦ M ⟧ ⟨ eager e₂ ⟩)
+    ⟦ L ⊕[op at ℓ] M ⟧   =  (⟦ L ⟧ ⟨ ⌈ eager e₁ ⌉ ⟩) ⊕[op] (⟦ M ⟧ ⟨ ⌈ eager e₂ ⌉ ⟩)
+
+A type application compiles to c26's binder (`tyApp`
+[Elaborate.agda:41](../Elaborate.agda)), whose coercion
+`B⟪α↑A⟫ : B[X:=α] ⇝ B[X:=A]` is the generated reveal of Section 5
+(c26's `B[α♯]`, lines 2466-2471).  Its seals at `α` have
+representation `A`, which the binder's store entry `α := A` validates.
+Example: `(ΛX. λx:X. x) [ℕ]` compiles to
+`να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩`.
 
 Casts are inserted even when trivial (`3 ⟨ id ℕ ⟩`, removed by `β-id`). The cast
 on a dynamic operator is always
-`dynamic-function-cast` [Elaborate.agda:33](../Elaborate.agda).
-`Compile.compile` is `compileᴱ` with `eager` left out, together with its
-typing.
+`dynamic-function-cast` [Elaborate.agda:37](../Elaborate.agda).
+`compileᴱ` is the only compiler (Step 1a's `Compile.agda`, which left
+`eager` out, is deleted): an inserted cast must be eager to be valid
+(Section 5, "Validity").  Its typing lemmas, `⊢cast`, `⊢tyApp` and
+`compileᴱ-value`, are in `proof/CompileTyping.agda`
+(`⊢tyApp` [proof/CompileTyping.agda:40](../proof/CompileTyping.agda)).
 
-Example (README; checked in `GTSFImp/notes/ParamCounterexample.agda`):
+Example (as in GTSFImp, `GTSFImp/notes/ParamCounterexample.agda`):
 
     (λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)
-      ~>  (λh. h) · ((ΛX. λx. x) ⟨ ∀ᶜX. (id X ↦ id X) ⟩)
-      —↠  (ΛX. λx. x) ⟨ ∀ᶜX. (id X ↦ id X) ⟩
+      ~>  (λh. h) · ((ΛX. λx. x) ⟨ ∀X. (id_X → id_X) ⟩)
+      —↠  (ΛX. λx. x) ⟨ ∀X. (id_X → id_X) ⟩
 
 The application inserts the reflexive cast at `∀X. X ⇒ X`; the run returns it as
 a value
@@ -807,7 +1045,9 @@ exchange the two de Bruijn variables). Example: the compiled cast
 `inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!)) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
 (`notes/cast-reachability.md`, row 1). Without it the more precise program could
 instantiate a paired variable before the less precise one does
-([logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md), Section 2). `proof/LR/EagerCast.agda` defines
+([logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md), Section 2), and
+the embedding of a non-eager cast is not valid (`νX. ν̅Y. …`, Section
+5, "GenSafe"). `proof/LR/EagerCast.agda` defines
 the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
 
     Theorem (compileᴱ-⊢).  If Δ ∣ Γ ⊢ M ⦂ A then
@@ -894,8 +1134,9 @@ and run by `Eval`:
 
 Design note: [logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md).  Its Sections 6.1 to 6.10
 are the first paper design; Section 6.11 replaces semantic relations
-by descriptors, and that is what the Agda defines.  Below is what the
-Agda defines.
+by descriptors, and GTSFImp's Agda defines that.  GTSFNu's relation is
+GTSFImp's with the `∀` clauses changed to quantify over new names
+(Step 2 of [plan.md](plan.md)).  Below is what the Agda defines.
 
 ## Route
 
@@ -905,7 +1146,7 @@ Agda defines.
 
 * `elaboration-preserves-precision` [proof/LR/Meta.agda:56](../proof/LR/Meta.agda)
 * `fundamental` [proof/LR/Fundamental.agda:21](../proof/LR/Fundamental.agda)
-* `dgg` [proof/LR/Guarantee.agda:434](../proof/LR/Guarantee.agda)
+* `dgg` [proof/LR/Guarantee.agda:430](../proof/LR/Guarantee.agda)
 
 ## Two-context type precision (Φ ⊢ A ⊑ B)
 
@@ -990,7 +1231,16 @@ is at least as precise as `M′`, at the types `A ⊑ B` with derivation
 and `⊕⊑⊕` are congruences: the left and right terms have the same
 form, and the
 types are related by the matching precision rule (`Λ⊑Λ` extends `Φ`
-with `X⊑Y`).  The other four rules are not congruences.
+with `X⊑Y`).  `•⊑•` relates two type applications, each the binder
+that compiles it (`tyApp`, Section 7):
+
+    Φ ∣ γ ⊢ M ⊑ M′ ⦂ ∀X.A ⊑ ∀Y.B ∶ ∀⊑∀ p    Φ ⊢ T ⊑ T′
+    ------------------------------------------------------ (•⊑•)
+    Φ ∣ γ ⊢ tyApp M A T ⊑ tyApp M′ B T′ ⦂ A[X:=T] ⊑ B[Y:=T′] ∶ r
+
+(for any `r : Φ ⊢ A[X:=T] ⊑ B[Y:=T′]`).  Example: at `T = T′ = ℕ`
+both sides are `να:=ℕ. M α ⟨ A⟪α↑ℕ⟫ ⟩`.  The other four rules are not
+congruences.
 
 A `Λ` on the left alone, at `∀⊑` (the term-level counterpart of the
 type rule `∀⊑`):
@@ -1004,14 +1254,14 @@ A type application on the left alone, at a type `T ⊑ ★`:
 
     Φ ∣ γ ⊢ M ⊑ M′ ⦂ ∀X.A ⊑ B ∶ ∀⊑ p    Φ ⊢ T ⊑ ★
     ---------------------------------------------- (•⊑)
-    Φ ∣ γ ⊢ M ⦂∀X.A [T] ⊑ M′ ⦂ A[X:=T] ⊑ B ∶ r
+    Φ ∣ γ ⊢ tyApp M A T ⊑ M′ ⦂ A[X:=T] ⊑ B ∶ r
 
 (for any `r : Φ ⊢ A[X:=T] ⊑ B`).   (surprising? or doesn't matter because uniqueness?)
 Casts on both sides, at any eager casts whose types are related:
 
     Φ ∣ γ ⊢ M ⊑ M′ ⦂ C ⊑ C′ ∶ p    Φ ⊢ A ⊑ A′
     ------------------------------------------ (⟨⟩⊑⟨⟩)   c : C ∼ A,
-    Φ ∣ γ ⊢ M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ⦂ A ⊑ A′                c′ : C′ ∼ A′,
+    Φ ∣ γ ⊢ M ⟨ ⌈ c ⌉ ⟩ ⊑ M′ ⟨ ⌈ c′ ⌉ ⟩ ⦂ A ⊑ A′        c′ : C′ ∼ A′,
                                                         both eager
 
    (where's the : p in the conclusion? -Jeremy)
@@ -1022,17 +1272,19 @@ operator of type `★`:
 
     Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ ★ ∶ p    Φ ⊢ A ⊑ ★ ⇒ ★
     ------------------------------------------------- (⊑⟨⟩)
-    Φ ∣ γ ⊢ M ⊑ M′ ⟨ ？(id ★ ↦ id ★) ⟩ ⦂ A ⊑ ★ ⇒ ★
+    Φ ∣ γ ⊢ M ⊑ M′ ⟨ ⌈ ？(id ★ ↦ id ★) ⌉ ⟩ ⦂ A ⊑ ★ ⇒ ★
 
 The two-sided rule does not relate the casts to each other, only
 their types; the cast lemma has to cover every pair of eager casts at
-related types.
+related types.  The casts are evidence `c : C ∼ A` embedded by `⌈_⌉`
+(Section 5), so the cast lemma can work by induction on the evidence.
 
-* `_∣_⊢_⊑_⦂_⊑_∶_` [proof/LR/CastPrecision.agda:101](../proof/LR/CastPrecision.agda)
-* `Λ⊑` [proof/LR/CastPrecision.agda:128](../proof/LR/CastPrecision.agda)
-* `•⊑` [proof/LR/CastPrecision.agda:144](../proof/LR/CastPrecision.agda)
-* `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:164](../proof/LR/CastPrecision.agda)
-* `⊑⟨⟩` [proof/LR/CastPrecision.agda:176](../proof/LR/CastPrecision.agda)
+* `_∣_⊢_⊑_⦂_⊑_∶_` [proof/LR/CastPrecision.agda:105](../proof/LR/CastPrecision.agda)
+* `Λ⊑` [proof/LR/CastPrecision.agda:132](../proof/LR/CastPrecision.agda)
+* `•⊑•` [proof/LR/CastPrecision.agda:141]
+* `•⊑` [proof/LR/CastPrecision.agda:148](../proof/LR/CastPrecision.agda)
+* `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:168](../proof/LR/CastPrecision.agda)
+* `⊑⟨⟩` [proof/LR/CastPrecision.agda:180](../proof/LR/CastPrecision.agda)
 
 ## What the relation must handle
 
@@ -1049,20 +1301,24 @@ indices, and each auxiliary definition below, answers one difficulty:
 * **A stage `n`.**  `★` contains functions on `★`, so the relation at
   `★` refers to itself; the stage (a step index) drops there.
 * **Worlds `w`.**  Both programs allocate type names as they run
-  (`β-Λ`, `β-inst`, `β-gen`), at different times and in different
-  numbers.  A world records the names each side has allocated, and what
-  a left value injected at a name, `W ⟨ α! ⟩`, is related to.  Related
-  values must stay related as the programs run on, so the function and
-  `∀` clauses quantify over future worlds.
-* **Codes.**  A `∀` value is related if its instantiations are
-  related for every relation that the bound variable might stand for,
-  as in parametricity.  Quantifying over relations into `Set` inside a
-  definition into `Set` needs an impredicative universe, which Agda
-  with `--safe` lacks.  So the `∀` clauses quantify over codes
-  (descriptors in the Agda), syntax that names a relation, and read
-  the named relation only at lower stages.
+  (`ν-step`), at different times and in different numbers.  A world
+  records the names each side has allocated, and what a left value
+  injected at a name, `W ⟨ α! ⟩`, is related to.  Related values must
+  stay related as the programs run on, so the function and `∀` clauses
+  quantify over future worlds.
+* **New names.**  A `∀` value is related if its instantiations are
+  related, as in parametricity.  In GTSFImp (and Step 1a) an
+  instantiation could be at any type `T`, so a `∀` clause quantified
+  over the relations the bound variable might stand for; with `--safe`
+  and no impredicative universe it quantified over codes, syntax that
+  names a relation, read below the clause's stage.  In Step 2 every
+  instantiation is at a name, `V α`, and the only values of type `α`
+  are sealed, `W ⟨ α♯ ⟩` (c26's canonical forms, line 2690).  So a `∀`
+  clause quantifies over new names, and the bound variable's values are
+  described by the new left name's entry, syntax read as a store
+  name's entry is.
 * **Interpretations `δ`.**  `p` has free type variables; `δ` says
-  what each one is on each side and which relation its values are in.
+  what each one is on each side and which entry describes its values.
 * **The guard `G`.**  In `≻` the left's steps are not counted, so a
   left-only step (a projection `？α`, a reveal, an instantiation) must
   take values related at stage `n` to values related at stage `n`.
@@ -1116,132 +1372,106 @@ relation promises:
 
 For `Vl` and `Vr` related in `w`, the two `∀` clauses say:
 
-* `∀⊑∀`, at `∀X.A ⊑ ∀X.B`: for every future `w′` of `w`, every
-  relation for `X`, and type arguments `T`, `T′` for it, the two
-  instantiations, both started from `w′`, are related terms:
+* `∀⊑∀`, at `∀X.A ⊑ ∀X.B`: for every future `w′` of `w` and every
+  new pair of names, `α` on the left and `β` on the right, added to
+  `w′`, the two instantiations at the new names are related terms:
 
-      Vl ⦂∀X.A [T]     Vr ⦂∀X.B [T′]          w′
+      Vl α             Vr β                   w′ with α, β
        |                |
        | ↠              | ↠
        v                v
-      Ul        ⊑      Ur                     a future of w′
-                (at A ⊑ B, X read by the chosen relation)
+      Ul        ⊑      Ur                     a future of it
+                (at A ⊑ B, X read by α's entry)
 
 * `∀⊑`, at `∀X.A ⊑ B` with `X` compared with `★` (for example
   `∀X. X⇒X ⊑ ★⇒★`): the right does not instantiate, and each left
   instantiation is related to `Vr` itself:
 
-      Vl ⦂∀X.A [T]     Vr                     w′
+      Vl α             Vr                     w′ with α
        |                |
        | ↠              | 0
        v                v
-      Ul        ⊑      Vr                     a future of w′
+      Ul        ⊑      Vr                     a future of it
                 (at A ⊑ B, with X ⊑ ★)
 
 In the `∀⊑∀` clause the left and the right instantiate at the same
 time, both from `w′`.  The programs need not do that.  A right cast
-`inst X. c` allocates when the cast runs, while the left's matching
-cast `∀ᶜX. c′` is a value and allocates nothing; the left allocates
-only at each later type application.  So the right can allocate a name
-long before the left allocates its partner.  Example
-(`notes/logrel-dgg.md`, Section 7, Obstacle O1), with `left ⊑ right`:
+`ν̅X. c` allocates when the cast runs (`β-ν̅`, `ν-step`), while the
+left's matching cast `∀X. c′` is a value and allocates nothing; the
+left allocates only at each later type application.  So the right can
+allocate a name long before the left allocates its partner.  That
+alone needs no replay: a re-run of the right's instantiation that
+allocates nothing arrives at the program's own value from any world
+(Section 6, "Allocation at the binder only").  Replay is needed when
+the re-run allocates, which happens when the instantiation reaches a
+`ν̅` under a `∀X` cross.  Example
+(`notes/step2-paper-check.md`, "The counterexample"), with
+`left ⊑ right`:
 
-    G      =  (λg:∀X.X⇒X. g) (λy:★. y)
-    left   =  (λf:∀X.X⇒X. (λn:ℕ. f [𝔹] true) (f [ℕ] 3)) G
-    right  =  (λf:★⇒★.    (λn:★. f true)     (f 3))     G
+    U      =  ΛX. ΛY. λx. λy. x               : ∀X.∀Y. X→Y→X
+    left   =  (λf:∀X.∀Y.X→Y→X. (λn:ℕ. f[𝔹][ℕ] true 4) (f[ℕ][𝔹] 3 false))
+                ((λg:∀X.∀Y.X→Y→X. g) U)
+    right  =  (λf:★→★→★. (λn:★. f true 4) (f 3 false))
+                ((λg:∀X.X→★→X. g) U)
 
-Both sides compute `G` to `V = (λy. y) ⟨ gen X. (X! ↦ ？X) ⟩`, and
-then cast it to `f`'s parameter type:
+The two differ only in types: `∀X.∀Y.X→Y→X ⊑ ∀X.X→★→X` by `∀⊑∀` over
+`∀⊑`, and `∀X.∀Y.X→Y→X ⊑ ★→★→★` by `∀⊑` twice.
 
-* Left: `V ⟨ ∀ᶜX. (id X ↦ id X) ⟩` is a value.  Then `f [ℕ]`
-  allocates `α₁ := ℕ` and `f [𝔹]` allocates `α₂ := 𝔹` (`β-gen`).
-* Right: `V ⟨ inst X. c ⟩` allocates `β₁ := ★` (`β-inst`), and its
-  instantiation `V ⦂∀X.(X⇒X) [β₁]` allocates `β₂ := β₁` (`β-gen`),
-  all before `f` is called.  The result is one value `W′`, which both
-  calls of `f` use, and which tags its argument with `β₂!`.
+* Right: passing `U` to `g` casts it by the value cast
+  `d = ∀X. ν̅γ. (id_X → γ♯ → id_X)`, giving `W = U ⟨ d ⟩`.  Passing
+  `W` to `f` casts it by `ν̅β. (β♯ → id_★ → β♭)`, which runs at once:
 
-Inside `λy. y`, the left's `3`, sealed and tagged `α₁!`, meets the
-right's `3` tagged `β₂!`; later the left's `true` tagged `α₂!` meets
-the right's `true` tagged `β₂!`.  So the world must give both `α₁` and
-`α₂` the partner `β₂`.
+      W ⟨ ν̅β. … ⟩
+      —→          νβ:=★. W β ⟨ … ⟩                           β-ν̅
+      —→[β₁:=★]   (W β₁) ⟨ β₁♯ → id_★ → β₁♭ ⟩                ν-step
+      —→          (U β₁) ⟨ ν̅γ. … ⟩ ⟨ … ⟩                      β-∀•
+      —→          (ΛY. λx.λy.x) ⟨ ν̅γ. … ⟩ ⟨ … ⟩               β-Λ•
+      —→          (νγ:=★. (ΛY. λx.λy.x) γ ⟨ … ⟩) ⟨ … ⟩        β-ν̅
+      —→[β₂:=★]   ((ΛY. λx.λy.x) β₂) ⟨ … ⟩ ⟨ … ⟩              ν-step
+      —→          W′ = (λx.λy.x) ⟨ id → β₂♯ → id ⟩ ⟨ … ⟩      β-Λ•
 
-**An attempted proof, with the earlier design of worlds.**  We're trying
-prove the case of the cast lemma (see "The cast lemma" below) for a
-left `∀ᶜ` cast against a right `inst` cast, for the two casts of this
-example.  Let `w` be the world with both stores empty and
-`Vl = V ⟨ ∀ᶜX. (id X ↦ id X) ⟩`.  Then:
+  Two names, `β₁` and `β₂`, both allocated before `f` is called; both
+  calls of `f` use the one value `W′`.
+* Left: `f[ℕ][𝔹]` allocates `α₁ := ℕ` and `α₁′ := 𝔹`; `f[𝔹][ℕ]`
+  allocates `α₂ := 𝔹` and `α₂′ := ℕ`.
 
-    Hypothesis.  V and V are related values
-                 at ∀X.X⇒X ⊑ ∀X.X⇒X, in w.
-    Goal.        Vl and V ⟨ inst X. c ⟩ are related terms
-                 at ∀X.X⇒X ⊑ ★⇒★, in w.
+Inside `λx. λy. x`, the first call has `y = false ⟨ α₁′♯ ⟩` against
+the right's `false ⟨ 𝔹! ⟩ ⟨ β₂♯ ⟩`, and the second call has
+`y = 4 ⟨ α₂′♯ ⟩` against `4 ⟨ ℕ! ⟩ ⟨ β₂♯ ⟩`.  So the world must give
+both `α₁′` and `α₂′` the partner `β₂` (and `α₁`, `α₂` the partner
+`β₁`).
 
-The hypothesis holds by the fundamental lemma, since `V` is the value
-of `G` on both sides.  The goal is an instance of the expression
-relation's diagram above.  `Vl` is a value, so the left takes 0 steps;
-the right runs as follows, where `s = (β₁ ⇒ β₁)⟪β₁↑★⟫`:
+**An attempted proof, with the earlier design of worlds.**  The right's
+cast `ν̅β. …` against the left's value is a case of the cast lemma (see
+"The cast lemma" below).  Its hypothesis, from the fundamental lemma,
+is that `U` and `W` are related at `∀X.∀Y.X→Y→X ⊑ ∀X.X→★→X`, a `∀⊑∀`
+clause.  Its goal is that `U` and `W′` are related at
+`∀X.∀Y.X→Y→X ⊑ ★→★→★`, a `∀⊑` clause: for each left instantiation it
+must relate the left's result to `W′`.  To do so the proof uses the
+hypothesis at the left's new name and the right's `β₁`, the name `W′`
+was built with.  The clause then speaks about the run of `W β₁`
+**started from a world the proof picks**.  That is a second run of the
+right instantiation: the program never performs it; the clause
+quantifies over it.  It reproduces the program's run, and arrives at
+`W′`, only if it allocates the name that the program's run allocated,
+`β₂`; which name it allocates depends on the world.
 
-    Vl                V ⟨ inst X. c ⟩                     w : [] / []
-     |                 |
-     | 0               | β₁ := ★
-     |                 v
-     |                ((V ⦂∀X.(X⇒X) [β₁]) ⟨ s ⟩) ⟨ c[X:=★] ⟩
-     |                 |
-     |                 | β₂ := β₁
-     v                 v
-    Vl        ⊑       W′ = (U₂ ⟨ s ⟩) ⟨ c[X:=★] ⟩           [] / [β₁, β₂]
+The run of `W β₁` has appeared in three worlds:
 
-Here `U₂` is the result of the program's instantiation
-`V ⦂∀X.(X⇒X) [β₁]`, which allocated `β₂`.  What remains of the goal
-is the bottom row: the values `Vl` and `W′` related at
-`∀X. X⇒X ⊑ ★⇒★`, in the world `[] / [β₁, β₂]`, which is a `∀⊑`
-clause.  For each left instantiation `Vl ⦂∀X.(X⇒X) [T]` it must relate
-the left's result to `W′`, and so to `U₂` inside it.
+| run of `W β₁` | right store | allocates | result | `α′`'s partner |
+|---|---|---|---|---|
+| the program's, at the cast | `[β₁]` | `β₂` | `W′` | (none yet) |
+| for `f[ℕ][𝔹]`, from `[α₁] / [β₁]` | `[β₁]` | `β₂` | `W′` | `β₂` |
+| for `f[𝔹][ℕ]`, from `[α₁, α₁′] / [β₁, β₂]` | `[β₁, β₂]` | `β₃`, new | `W₃` | `β₃` |
 
-To do so the proof uses the hypothesis, which is a `∀⊑∀` clause.
-After `β-∀` the left's instantiation is `V ⦂∀X.(X⇒X) [T]`, and to use
-the clause the proof picks a future `w″` of `w` and the right type
-argument `β₁`, the one `W′` was built with.  The clause then speaks
-about the run of `V ⦂∀X.(X⇒X) [β₁]` **started from `w″`**.  That is a
-second run of the right instantiation: the program never performs it;
-the clause quantifies over it.  It reproduces the program's run, and
-arrives at `U₂`, only if it allocates the name that the program's run
-allocated, `β₂`; which name it allocates depends on `w″`.
-
-For the first instantiation, `f [ℕ]`, the proof can pick
-`w″ = [] / [β₁]`, the world just after `β-inst`.  From there the
-right's allocation takes the next name, `β₂`, so the clause's run is
-the program's run, and the clause's proof gives `α₁` the partner `β₂`.
-
-The second instantiation, `f [𝔹]`, starts at `w₂ = [α₁] / [β₁, β₂]`,
-with `α₁ ↦ β₂`.  Using the clause at `w₂` itself gives this
-(`Ul` and `U₃` are the two results):
-
-    V ⦂∀X.(X⇒X) [𝔹]   V ⦂∀X.(X⇒X) [β₁]          w₂ : [α₁] / [β₁, β₂]
-     |                 |
-     | α₂ := 𝔹         | β₃ := β₁
-     v                 v
-    Ul        ⊑       U₃                  [α₁, α₂] / [β₁, β₂, β₃], α₂ ↦ β₃
-              (the ∀⊑∀ clause for V against V, at w₂)
-
-Where the partner `α₂ ↦ β₃` comes from: the clause's result world
-gives the new left name `α₂` a partner, chosen by the clause's proof
-(see `Arrive` below).  `Ul` injects its argument at `α₂` and `U₃`
-injects its argument at `β₃`, so for `Ul` and `U₃` to be related the
-partner of `α₂` is `β₃`.  The right's new name is not chosen by the
-proof: the world fixes it, and from `w₂` an allocation takes a name
-after `β₂`.
-
-So the clause relates `Ul` to `U₃`, with `α₂ ↦ β₃`.  But the program
-holds `U₂`, which injects its argument at `β₂`; the program needs
-`α₂ ↦ β₂`, and nothing relates `Ul` to `U₂`.  Renaming `β₃` to `β₂`
-does not help: `β₂` is already in the store, so the renaming would
-merge two names.  Nor can the proof pick a `w″` whose right store is
-`[β₁]`, the right store before the program's instantiation ran, as it
-did for `f [ℕ]`: `w″` must have `w₂`'s left store and partners, so
-that its result combines with what the proof already knows about
-`α₁`, and `α₁`'s partner `β₂` is not a name of the right store `[β₁]`.
-In the earlier design of worlds no such world exists.
+For the first call the proof can pick the world just after the cast's
+first allocation, and the re-run is the program's run.  For the second
+call the world must contain `β₂`, the partner of `α₁′`, so the re-run
+takes the next name `β₃` and relates the left's result to
+`W₃ = (λx.λy.x) ⟨ id → β₃♯ → id ⟩ ⟨ … ⟩`, while the program holds
+`W′`, which seals at `β₂`.  Renaming `β₃` to `β₂` does not help: `β₂`
+is already in the store, so the renaming would merge two names.  In
+the earlier design of worlds no world makes the re-run arrive at `W′`.
 
 **The fix: replay.**  The world gets a fourth part: the right
 **reservations**, a list of right names that come after the names of
@@ -1250,48 +1480,43 @@ but that the right program has not yet allocated.  At an allocation
 the right takes the oldest reserved name, and a new name only if none
 is reserved.
 
-The proof now picks for `w″` a *replay world* `wᵣ`: the left store and
-partners of `w₂`, but the right store as it was when the cast ran,
-`[β₁]`, with the names the right allocated since, here `β₂`, reserved:
+For the second call the proof now picks a *replay world* `wᵣ`: the
+left store and partners of the second call's world, but the right
+store as it was when the cast ran, `[β₁]`, with the names the right
+allocated since, here `β₂`, reserved.  The table gets a fourth row:
 
-    V ⦂∀X.(X⇒X) [𝔹]   V ⦂∀X.(X⇒X) [β₁]     wᵣ : [α₁] / [β₁] (β₂ reserved)
-     |                 |
-     | α₂ := 𝔹         | β₂ := β₁  (the oldest reserved name)
-     v                 v
-    Ul        ⊑       U₂                       [α₁, α₂] / [β₁, β₂], α₂ ↦ β₂
-              (the ∀⊑∀ clause for V against V, at wᵣ)
+| run of `W β₁` | right store | allocates | result | `α′`'s partner |
+|---|---|---|---|---|
+| replay, for `f[𝔹][ℕ]`, from `wᵣ` | `[β₁]`, `β₂` reserved | `β₂`, reserved | `W′` | `β₂` |
 
-The right instantiation `V ⦂∀X.(X⇒X) [β₁]` has now appeared in three
-runs, from three worlds:
-
-| run              | right store       | allocates    | result | α₂'s partner |
-|------------------|-------------------|--------------|--------|--------------|
-| program, at cast | [β₁]              | β₂           | U₂     | (none yet)   |
-| attempt, at w₂   | [β₁, β₂]          | β₃, new      | U₃     | β₃           |
-| replay, at wᵣ    | [β₁], β₂ reserved | β₂, reserved | U₂     | β₂           |
-
-The crux is the third column, since the partner of `α₂` follows it.
-The replay and the program's run start from the same term,
-`V ⦂∀X.(X⇒X) [β₁]`, and the same right store, `[β₁]`, and both
-allocate `β₂`.  By determinism of reduction the replay is then the
-program's run step for step, so it arrives at the program's own `U₂`,
-and the clause's proof gives `α₂` the partner `β₂`, as the program
-needs.
-
-Finally, moving the reserved names into the store gives back a future
-of `w₂`, and monotonicity carries the result there.
+The replay and the program's run start from the same term, `W β₁`,
+and the same right store, `[β₁]`, and both allocate `β₂`.  By
+determinism of reduction the replay is then the program's run step for
+step, so it arrives at the program's own `W′`, and `α₂′`'s partner is
+`β₂`, as the program needs.  Finally, moving the reserved names into
+the store gives back a future of the second call's world, and the
+transfer lemmas (`ℰ-replay≻ᵛ`, `ℰ-replay≺ᵛ`
+[proof/LR/Replay.agda:341](../proof/LR/Replay.agda)) carry the result
+there.  The new left name's tag is copied from the hypothesis (Finding
+F2 below), so the transfer keeps it.
 
 For this to work, the right names of a world, its store followed by
 its reservations, may grow only at their end, so that the oldest
-reserved name is the one the original run allocated.  A cast
-`inst X. inst Y. c` allocates for both binders at once; there the
-inner binder's clause is also used at a replay world, one inside the
-outer binder's replay.
+reserved name is the one the original run allocated.
+
+In Step 1a (GTSFImp's rules) replay was needed for more programs: the
+plan's O1 programs, in which the right's instantiation of
+`(λy. y) ⟨ gen X. … ⟩` inside its cast `inst X. …` allocated
+`β₂ := β₁`.  In Step 2 that instantiation allocates nothing (Section
+6, "Allocation at the binder only").  The plan kept replay for the
+remaining case (option B of [plan.md](plan.md), Decisions); making a
+`ν̅` under a `∀X` cross allocate once, when its cast meets a value,
+would remove it, at the price of a departure from c26 (plan, "Later").
 
 ## Worlds
 
 In this section `α` ranges over left store names and `β` over right
-names.  A world (`World` [proof/LR/World.agda:117](../proof/LR/World.agda))
+names.  A world (`World` [proof/LR/World.agda:122](../proof/LR/World.agda))
 
     w  =  ⟨ ΔL , ΔR , ΘR , ΣR , partner ⟩
 
@@ -1309,11 +1534,11 @@ has five parts:
   Design (W)).  The Agda keeps instead one list of all the right
   names, `ΔR, ΘR` here (the field `ΔR`, the "scope"), with the right
   store (`storeR`) a prefix of it
-  (`Prefix` [proof/LR/World.agda:53](../proof/LR/World.agda)).
+  (`Prefix` [proof/LR/World.agda:58](../proof/LR/World.agda)).
 * `ΣR`, the right store's contents: a store over `ΔR` (Section 5), in
   which right terms are typed.  *Why:* the cast lemma needs right
   values to be typed.  An ill-typed right value such as `$0` passes
-  the `∀⊑∀` clause at low stages, but a right `inst` cast on it gets
+  the `∀⊑∀` clause at low stages, but a right `ν̅` cast on it gets
   stuck.  Typing needs the contents: `V ⟨ β ♭ R ⟩` is typed only
   where the store binds `β := R`.
 * `partner` (the field `tag` in the Agda), which gives every
@@ -1327,8 +1552,8 @@ A partner is
 
     Partner  π  ::=  (β, e) | (none, e)
 
-where `e` is an entry, a code that describes the values of `α` (see
-"Codes", next section).
+where `e` is an entry that describes the values of `α` (see "Entries
+and descriptors", below).
 
 * `(β, e)` is for a name allocated on both sides: the right value is
   injected at the ground `β` too, and the two payloads are related by
@@ -1341,15 +1566,14 @@ fundamental lemma a type variable closed by the store name `α` reads
 its values by that entry (`FundI`).  "Examples: partners", in the
 value relation, works two partners through.
 
-* `Tag` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
+* `Tag` [proof/LR/Desc.agda:79](../proof/LR/Desc.agda)
   (`Partner` here)
 
-Left terms are over `ΔL` and right terms over `ΔR`; partners,
-codes and interpretations may name any right name, of
-`ΔR, ΘR`.
+Left terms are over `ΔL` and right terms over `ΔR`; partners, entries
+and interpretations may name any right name, of `ΔR, ΘR`.
 
 An **extension** `e : w′ ⊒ w`
-(`_⊒_` [proof/LR/World.agda:139](../proof/LR/World.agda)), where
+(`_⊒_` [proof/LR/World.agda:144](../proof/LR/World.agda)), where
 `w′ = ⟨ ΔL′ , ΔR′ , ΘR′ , ΣR′ , partner′ ⟩`, is an injective,
 order-preserving renaming `ρL : ΔL → ΔL′` such that
 
@@ -1358,7 +1582,7 @@ order-preserving renaming `ρL : ΔL → ΔL′` such that
 2. `partner′(ρL(α)) = ρL(partner(α))` for every `α ∈ ΔL`;
 3. every entry of `ΣR` is an entry of `ΣR′`.
 
-`ρL(−)` renames the left names in a term, type, partner or code and
+`ρL(−)` renames the left names in a term, type, partner or entry and
 leaves the right names alone: the left store may be renamed, while the
 right store and the list of all right names only grow at their new
 ends.  (The Agda, being de Bruijn, also has renamings `ρR` of all the
@@ -1374,38 +1598,80 @@ allocates the oldest reserved name: if an extension could insert a name
 among older ones, the replayed run would allocate a different name than
 the one the related value mentions (`notes/logrel-dgg.md`, Gap G1).
 
-## Codes
+## New names
 
-A **code** is syntax that names a relation between left values and
-right values.  Codes describe the values of a store name (an entry,
-which the world's partners hold) and the relation at which a `∀` clause
-instantiates.  The **decoding relation** `Vl ⊑ᴾ⟦ S ⟧ Vr` says which
-values the code `S` relates.  It takes a relation `P` for the code's
-core; the value relation (below) says which `P` an entry and a `∀`
-clause use.  Codes and their decoding are a universe of codes in the
-usual Agda sense.  Codes are syntax so that the `∀` clauses can
-quantify over them (see "What the relation must handle").
+A `∀` clause adds new names at the newest end of a world `w`: a left
+name `α`, variable 0 of the left store, and, when the right
+instantiates too, a right name `β`.  The right name is allocated as a
+right step allocates (`Step1`
+[proof/LR/World.agda:75](../proof/LR/World.agda)): it is the oldest
+reserved name (`take`), or a fresh one if none is reserved (`fresh`).
+The new names come as records:
 
-Codes are over a left store `ΔL` and right names `ΔR, ΘR`, with
+* `NewPair w` ([proof/LR/World.agda:180](../proof/LR/World.agda)):
+  the right name's binding `Ar`, a type over the right store; the right
+  step `stepᴺ : Step1 (pre w) (bind Ar) preᴺ ρᴺ`; the left name's
+  entry `entryᴺ`; and `entry-ok : PairEntry β Ar entryᴺ` (Desc.agda),
+  which says that the entry is sealed outermost by `α` on the left and
+  by `β` on the right, that the type under `β`'s seal is `β`'s binding,
+  and that the entry's core is well formed.
+* `NewOnly w` ([proof/LR/World.agda:207](../proof/LR/World.agda)):
+  the left name's entry `entryᴼ`, and `only-ok : OnlyEntry entryᴼ`,
+  which says that the entry is sealed outermost by `α` and that its
+  right values have type `★` (its outermost right wrapper is a tag, or
+  it has none and its core relates into `★`).
+
+The worlds with the new names are `pairW w np t`
+([proof/LR/World.agda:200](../proof/LR/World.agda)), which adds `α`,
+tagged `t`, on the left and `β := Ar` on the right, and `onlyW w no t`
+([proof/LR/World.agda:216](../proof/LR/World.agda)), which adds `α`,
+tagged `t`, on the left only.  The tag `t` is chosen by the producer
+of the clause (Finding F2 below).  Their extensions of `w` are
+`pairW⊒ w np t` and `onlyW⊒ w no t`
+([proof/LR/WorldProps.agda:464](../proof/LR/WorldProps.agda)).
+
+Example: in `(ΛX. λx:X. x) [ℕ]` against itself (both sides
+instantiate, `•⊑•`), the binders allocate `α := ℕ` and `β := ℕ`, and
+the consumer of the `∀⊑∀` clause gives `np` with `Ar = ℕ` and
+`entryᴺ = seals α [] [rseal β] (desc ι⊑ι [] [])`; the producer
+(`Λ⊑Λ`) chooses the tag `(just β, entryᴺ)`.
+
+*Why the left name's representation is not recorded:* worlds track no
+left store contents, so `PairEntry` constrains only the right
+representation.  In the example the entry says nothing about the left
+binding `α := ℕ`; the left reveal's unseal `α ♭ ℕ` meets the entry's
+left representation `ℕ` because the consumer chose the entry to match.
+
+## Entries and descriptors
+
+An **entry** is syntax that names a relation between left values and
+right values: the values of one store name.  The world's partners hold
+entries, the interpretations' leaves are entries, and a `∀` clause's
+new left name has one.  The **decoding relation** `Vl ⊑ᴾ⟦ e ⟧ Vr`
+says which values the entry `e` relates.  It takes a relation `P` for
+the entry's core; the value relation (below) says which `P` an entry
+uses.
+
+Entries are over a left store `ΔL` and right names `ΔR, ΘR`, with
 `α ∈ ΔL` and `β ∈ ΔR, ΘR`:
 
-    Code     S  ::=  lseal α S | K                left layers
+    Entry    e  ::=  lseal α S                    an entry
+    S            ::=  lseal α S | K                left layers
     RCode    K  ::=  rseal β K | rtag β K | D     right layers
     Desc     D  ::=  desc(p, env, envR)           the core
-    Entry    e  ::=  lseal α S                    a code with a left layer
 
 In the core `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context
 precision derivation over contexts `Δ` and `Δ′` of its own; `env`
 gives each `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type
-over `ΔR, ΘR`.  An entry describes the values of one store name.
+over `ΔR, ΘR`.
 
 The left layers come first.  The two sides are checked independently,
 so the order between a left layer and a right layer carries no
 meaning; it matches the Agda, which keeps the two kinds of layer in
 two lists.
 
-**Types.**  A code describes left values of type `leftTy(S)` and right
-values of type `rightTy(S)`:
+**Types.**  An entry describes left values of type `leftTy(S)` and
+right values of type `rightTy(S)`:
 
     leftTy(lseal α S)  =  α              rightTy(lseal α S)  =  rightTy(S)
     leftTy(rseal β K)  =  leftTy(K)      rightTy(rseal β K)  =  β
@@ -1413,7 +1679,7 @@ values of type `rightTy(S)`:
     leftTy(desc(p, env, envR))   =  A[X := leftTy(env(X))]   (X ∈ Δ)
     rightTy(desc(p, env, envR))  =  A′[Y := envR(Y)]         (Y ∈ Δ′)
 
-**Decoding.**  There is one rule per form of code, named after it:
+**Decoding.**  There is one rule per form, named after it:
 
       Vl ⊑ᴾ⟦ S ⟧ Vr
     ───────────────────────────────────────────── (lseal α)
@@ -1423,7 +1689,7 @@ values of type `rightTy(S)`:
     ───────────────────────────────────────────── (rseal β)
       Vl  ⊑ᴾ⟦ rseal β K ⟧  Vr ⟨ β ♯ rightTy(K) ⟩
 
-      Vl ⊑ᴾ⟦ K ⟧ Vr    c : C ∼ β
+      Vl ⊑ᴾ⟦ K ⟧ Vr    c : C ⇝ β
     ───────────────────────────────────────────── (rtag β)
       Vl  ⊑ᴾ⟦ rtag β K ⟧  Vr ⟨ c ! ⟩
 
@@ -1431,30 +1697,31 @@ values of type `rightTy(S)`:
     ───────────────────────────────────────────── (core)
       Vl  ⊑ᴾ⟦ D ⟧  Vr
 
-So a proof that a code relates two values has the shape of the code:
-one rule per layer, and then `P` at the core.
+So a proof that an entry relates two values has the shape of the
+entry: one rule per layer, and then `P` at the core.
 
-The representation in each seal is the type of the code under it: the
-seal of `lseal α S` hides a value of type `leftTy(S)`, which is the
-next left seal's name or the core's left type.  *Why:* a seal records
-its representation (`α ♯ R`), and `seal-unseal` fires on
+The representation in each seal is the type of the layers under it:
+the seal of `lseal α S` hides a value of type `leftTy(S)`, which is
+the next left seal's name or the core's left type.  *Why:* a seal
+records its representation (`α ♯ R`), and `seal-unseal` fires on
 `V ⟨ α ♯ R ⟩ ⟨ α ♭ R′ ⟩` only if `R = R′`, so the rules check
 representations: related sealed values then unseal together.
 
 *Why each form.*
 
-* A code may have several left layers because instantiating at a name
-  seals twice.  If `f ⦂∀X.B [α]` runs, `β-Λ` allocates `β := α`, and an
-  argument of type `α`, already `W ⟨ α ♯ R ⟩`, is sealed again at
-  `β`: `(W ⟨ α ♯ R ⟩) ⟨ β ♯ α ⟩`, described by `lseal β (lseal α K)`.
+* An entry may have several left layers because instantiating at a
+  name can seal twice.  Inside `ΛX`, a type application at `X`
+  compiles to a binder `νβ:=X. …`; if `X` is instantiated at `α`, the
+  binder allocates `β := α`, and an argument of type `α`, already
+  `W ⟨ α ♯ R ⟩`, is sealed again at `β`: `(W ⟨ α ♯ R ⟩) ⟨ β ♯ α ⟩`,
+  described by `lseal β (lseal α K)`.
 * Every entry has at least one left layer, so reading an entry always
   removes a seal from the left value; this keeps the relation well
-  founded (see "Well-foundedness").  A `∀` clause instantiates at any
-  code, with or without a left layer: at `ℕ` it uses
-  `desc(ι⊑ι, ∅, ∅)`, whose left type is `ℕ`, and for `f ⦂∀X.B [α]` it
-  needs a code `lseal α K`, whose left type is `α`.
+  founded (see "Well-foundedness").  Step 1a's `∀` clauses also
+  quantified over codes without a left layer (`SDesc`), for
+  instantiations at types that are not names; Step 2 has none.
 * Right layers include injections (`rtag`) because a left-only
-  variable bound by a right `gen` reaches the right as
+  variable bound by a right `ν` reaches the right as
   `(Wr ⟨ β ♯ R′ ⟩) ⟨ β! ⟩` while the left value is only sealed
   (`notes/logrel-dgg.md`, Gap D2).
 
@@ -1467,26 +1734,20 @@ representations: related sealed values then unseal together.
 * for every right variable `Y` of `Φ` that nothing pairs (`gonly`),
   `envR(Y) = ★`.
 
-A code `S` is **well formed**, `WF(S)`, if its core is.  It is
-**right-star**, `OnlyS(S)`, if moreover its right values have type
-`★`: its first right layer is an `rtag`, or it has no right layer and
-`A′ = ★`.  Renaming a code renames every name in it.
+*Why:* the two conditions make every right type of the core a name or
+`★` (a paired variable's right type is the name that seals it), so a
+conversion at a fresh name passes over the entry's right values
+unchanged; the conversion lemmas need this.  A new pair's entry
+(`PairEntry`) and a new left name's entry (`OnlyEntry`, right values
+of type `★`, `notes/logrel-dgg.md`, Gaps D1 and D2) are well formed
+(see "New names").
 
-*Why:* the two conditions of `WF` make every right type of the core a
-name or `★` (a paired variable's right type is the name that seals
-it), so a conversion at a fresh name passes over the code's right
-values unchanged; the conversion lemmas need this.  `OnlyS` is for the
-`∀⊑` clause: at `X⊑★` the right side does not instantiate, so `X`'s
-right values are values of type `★` (`notes/logrel-dgg.md`, Gaps D1
-and D2).
-
-**Examples.**  The four shapes of entry from the charter of
-`Desc.agda`, with `D` a core:
+**Examples.**  The shapes of entry, with `D` a core:
 
     shared name            lseal α (rseal β D)
     left-only name         lseal α D
-    after a right inst     lseal α (rseal β₂ (rseal β₁ D))
-    after a right gen      lseal α (rtag β (rseal β D))
+    after a right ν̅        lseal α (rseal β₁ D)    (core into ★)
+    after a right ν        lseal α (rtag β (rseal β D))
 
 Below, each is decoded on the values that the programs of Section 6
 produce.  An entry's `P` reads the core by the value relation one
@@ -1495,10 +1756,10 @@ stage down (see "Entries" in the value relation), written `𝒱` here;
 
 *1. A shared name.*  Both programs are
 
-    (ΛX. λx. x) ⦂∀X.(X⇒X) [ℕ] · 42
+    (να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 42
 
-The left's `β-Λ` allocates `α := ℕ`, the right's allocates `β := ℕ`,
-and `β-reveal-⇒` seals each argument, so inside `λx. x` the left has
+The left's binder allocates `α := ℕ`, the right's allocates `β := ℕ`,
+and `β-⇒` seals each argument, so inside `λx. x` the left has
 `42 ⟨ α ♯ ℕ ⟩` and the right has `42 ⟨ β ♯ ℕ ⟩`.  With
 `D = desc(ι⊑ι, ∅, ∅)`:
 
@@ -1510,21 +1771,21 @@ and `β-reveal-⇒` seals each argument, so inside `λx. x` the left has
     ──────────────────────────────────────────────────── (lseal α)
       42 ⟨ α ♯ ℕ ⟩  ⊑⟦ lseal α (rseal β D) ⟧  42 ⟨ β ♯ ℕ ⟩
 
-The seals' representations are the types of the codes under them:
-`ℕ = rightTy(D)` and `ℕ = leftTy(rseal β D)`.  The code does not
+The seals' representations are the types of the layers under them:
+`ℕ = rightTy(D)` and `ℕ = leftTy(rseal β D)`.  The entry does not
 relate `42 ⟨ α ♯ ℕ ⟩` to `7 ⟨ β ♯ ℕ ⟩` (the core fails), nor to
 `42 ⟨ β′ ♯ ℕ ⟩` for another name `β′` (the rule `rseal β` needs a
 seal at `β`), nor to `42` (no rule removes a right seal that is not
 there).
 
-*2. A left-only name.*  The left is the `gen` program of Section 6,
+*2. A left-only name.*  The left is the `ν` program of Section 6,
 
-    ((λx. x) ⟨ gen X. (X! ↦ ？X) ⟩) ⦂∀X.(X ⇒ X) [ℕ] · 42
+    (να:=ℕ. ((λx. x) ⟨ νX. (X! → ？X) ⟩) α ⟨ α♯ → α♭ ⟩) · 42
 
 and the right does not instantiate: `(λx. x) · (42 ⟨ ℕ! ⟩)`.  The
 left allocates `α := ℕ`, and the right allocates nothing.  Inside
 `λx. x` the left has `(42 ⟨ α ♯ ℕ ⟩) ⟨ α! ⟩` and the right has
-`42 ⟨ ℕ! ⟩`.  The code relates the left's payload to the whole right
+`42 ⟨ ℕ! ⟩`.  The entry relates the left's payload to the whole right
 value (why the payload: see "Examples: partners" in the value
 relation).  With `D = desc(ι⊑★, ∅, ∅)`, and no right layer:
 
@@ -1534,37 +1795,33 @@ relation).  With `D = desc(ι⊑★, ∅, ∅)`, and no right layer:
     ──────────────────────────────────────────────────── (lseal α)
       42 ⟨ α ♯ ℕ ⟩  ⊑⟦ lseal α D ⟧  42 ⟨ ℕ! ⟩
 
-*3. A right `inst`.*  The left is the program of example 1, and the
-right is the `inst` program of Section 6 with `v = 42 ⟨ ℕ! ⟩`:
+*3. A right `ν̅`.*  The left is the program of example 1, and the
+right is the `ν̅` program of Section 6 with `v = 42 ⟨ ℕ! ⟩`:
 
-    left   (ΛX. λx. x) ⦂∀X.(X⇒X) [ℕ] · 42
-    right  ((ΛX. λx. x) ⟨ inst X. (？X ↦ X!) ⟩) · v
+    left   (να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 42
+    right  ((ΛX. λx. x) ⟨ ν̅X. (X♯ → X♭) ⟩) · v
 
-The left allocates `α := ℕ`.  The right allocates `β₁ := ★` (`β-inst`)
-and then `β₂ := β₁` (`β-Λ`), and inside `λx. x` it has
-`v ⟨ β₁ ♯ ★ ⟩ ⟨ β₂ ♯ β₁ ⟩`, sealed twice.  With
-`D = desc(ι⊑★, ∅, ∅)`, `K₁ = rseal β₁ D`, `K₂ = rseal β₂ K₁` and
-`e = lseal α K₂`:
+The left allocates `α := ℕ`.  The right allocates `β₁ := ★` (`β-ν̅`,
+`ν-step`), and inside `λx. x` it has `v ⟨ β₁ ♯ ★ ⟩`.  With
+`D = desc(ι⊑★, ∅, ∅)`, `K₁ = rseal β₁ D` and `e = lseal α K₁`:
 
       𝒱⟦ ι⊑★ ⟧ 42 v
     ──────────────────────────────────────────────────── (core)
       42  ⊑⟦ D ⟧  v
     ──────────────────────────────────────────────────── (rseal β₁)
       42  ⊑⟦ K₁ ⟧  v ⟨ β₁ ♯ ★ ⟩
-    ──────────────────────────────────────────────────── (rseal β₂)
-      42  ⊑⟦ K₂ ⟧  v ⟨ β₁ ♯ ★ ⟩ ⟨ β₂ ♯ β₁ ⟩
     ──────────────────────────────────────────────────── (lseal α)
-      42 ⟨ α ♯ ℕ ⟩  ⊑⟦ e ⟧  v ⟨ β₁ ♯ ★ ⟩ ⟨ β₂ ♯ β₁ ⟩
+      42 ⟨ α ♯ ℕ ⟩  ⊑⟦ e ⟧  v ⟨ β₁ ♯ ★ ⟩
 
-The representations are `★ = rightTy(D)`, `β₁ = rightTy(K₁)` and
-`ℕ = leftTy(K₂)`: each right seal hides a value of the type of the
-code under it, so the right value unseals exactly as the right
-program will unseal it.
+The representations are `★ = rightTy(D)` and `ℕ = leftTy(K₁)`.  In
+Step 1a the right sealed twice here (`β₁ := ★` by `β-inst`, then
+`β₂ := β₁` inside the instantiation), and the entry had two right
+seals.
 
-*4. A right `gen`.*  The left is again the program of example 1, and
-the right is the `gen` program of example 2.  The right allocates
+*4. A right `ν`.*  The left is again the program of example 1, and
+the right is the `ν` program of example 2.  The right allocates
 `β := ℕ`, and inside `λx. x` it has `(42 ⟨ β ♯ ℕ ⟩) ⟨ β! ⟩`, sealed
-and then injected (`β!` is `(id β)!`, so `c = id β : β ∼ β`).  With
+and then injected (`β!` is `(id β)!`, so `c = id β : β ⇝ β`).  With
 `D = desc(ι⊑ι, ∅, ∅)`, `K₁ = rseal β D`, `K₂ = rtag β K₁` and
 `e = lseal α K₂`:
 
@@ -1582,17 +1839,17 @@ and then injected (`β!` is `(id β)!`, so `c = id β : β ∼ β`).  With
 other store names, whose values are described by their own entries.
 Both programs are
 
-    (ΛY. λg. (ΛX. λx. x) ⦂∀X.(X⇒X) [Y ⇒ Y] · g)
-      ⦂∀Y.((Y⇒Y)⇒(Y⇒Y)) [ℕ] · (λz. z)
+    (ΛY. λg. (ΛX. λx. x) [Y ⇒ Y] · g) [ℕ] · (λz. z)
 
-The outer instantiations allocate `α₁ := ℕ` and `β₁ := ℕ`, described
-as in example 1 by `e₁ = lseal α₁ (rseal β₁ desc(ι⊑ι, ∅, ∅))`.  The
-outer reveal wraps the argument `λz. z`, giving the left
-`gl = (λz. z) ↓ (unseal α₁ ℕ ↦⟨ α₁ ♯ ℕ ⟩)` and the right
-`gr = (λz. z) ↓ (unseal β₁ ℕ ↦⟨ β₁ ♯ ℕ ⟩)`.  The inner
-instantiations allocate `α₂ := α₁ ⇒ α₁` and `β₂ := β₁ ⇒ β₁`, so the
-arguments of the inner `λx. x` are `gl ⟨ α₂ ♯ (α₁ ⟩ ⇒ α₁)` and
-`gr ⟨ β₂ ♯ (β₁ ⟩ ⇒ β₁)`, described by
+with each type application compiled to a binder.  The outer binders
+allocate `α₁ := ℕ` and `β₁ := ℕ`, described as in example 1 by
+`e₁ = lseal α₁ (rseal β₁ desc(ι⊑ι, ∅, ∅))`.  The outer reveal wraps
+the argument `λz. z` in the conceal, giving the left
+`gl = (λz. z) ⟨ α₁♭ → α₁♯ ⟩` and the right
+`gr = (λz. z) ⟨ β₁♭ → β₁♯ ⟩`.  The inner binders, at `Y := α₁` and
+`Y := β₁`, allocate `α₂ := α₁ ⇒ α₁` and `β₂ := β₁ ⇒ β₁`, so the
+arguments of the inner `λx. x` are `gl ⟨ α₂ ♯ (α₁ ⇒ α₁) ⟩` and
+`gr ⟨ β₂ ♯ (β₁ ⇒ β₁) ⟩`, described by
 
     e₂  =  lseal α₂ (rseal β₂ D₂)
     D₂  =  desc(⇒⊑⇒ X⊑Y X⊑Y, env = {X ↦ e₁}, envR = {Y ↦ β₁})
@@ -1600,14 +1857,14 @@ arguments of the inner `λx. x` are `gl ⟨ α₂ ♯ (α₁ ⟩ ⇒ α₁)` and
     leftTy(D₂)  = (X ⇒ X)[X := leftTy(e₁)] = α₁ ⇒ α₁
     rightTy(D₂) = (Y ⇒ Y)[Y := β₁]         = β₁ ⇒ β₁
 
-The code `e₂` is a tree: its layers, then the derivation
+The entry `e₂` is a tree: its layers, then the derivation
 `⇒⊑⇒ X⊑Y X⊑Y`, with the entry `e₁` at each variable.  The core is
 read by `𝒱`, whose clauses follow the derivation, and `𝒱` reads each
 variable by decoding its entry, so the proof that `e₂` relates the two
 arguments has the same tree shape.  Each node says what it checks:
 
-    lseal α₂             (lseal α₂)  left:  gl ⟨ α₂ ♯ (α₁ ⟩ ⇒ α₁)
-    └─ rseal β₂          (rseal β₂)  right: gr ⟨ β₂ ♯ (β₁ ⟩ ⇒ β₁)
+    lseal α₂             (lseal α₂)  left:  gl ⟨ α₂ ♯ (α₁ ⇒ α₁) ⟩
+    └─ rseal β₂          (rseal β₂)  right: gr ⟨ β₂ ♯ (β₁ ⇒ β₁) ⟩
        └─ ⇒⊑⇒            𝒱⟦ ⇒⊑⇒ ⟧ gl gr: for related arguments,
           │                 related results
           ├─ X⊑Y ↦ e₁    the arguments, by decoding e₁:
@@ -1626,88 +1883,77 @@ relates the two results.  If the right were instead
 `WF(D₂)` holds: the first right layer of `env(X)` is `rseal β₁`, and
 `β₁ = envR(Y)`.
 
-**In the Agda.**  The Agda stores a code's layers as two lists,
+**In the Agda.**  The Agda stores an entry's layers as two lists,
 outermost first, around the core:
 
     here                          Agda
-    lseal α₁ (… (rseal β₁ (… D))) sdesc αs ωs D (SDesc), with
-                                    αs = [α₁, …], ωs = [rseal β₁, …]
-    lseal α S                     seals α αs ωs D (Entry)
+    lseal α₁ (… (rseal β₁ (… D))) seals α₁ αs ωs D (Entry), with
+                                    αs the further left seals and
+                                    ωs = [rseal β₁, …]
     rseal β, rtag β               the wrappers rseal β, rtag β (Wrap)
-    leftTy(S), rightTy(S)         leftTyS, rightTyS (by repL, repR);
-                                    entryTy for an entry
-    ⊑ᴾ⟦ S ⟧                       peelL then peelR in an entry,
-                                    peelSL then peelSR in a leaf
+    leftTy(S), rightTy(S)         repL, repR; entryTy for an entry
+    ⊑ᴾ⟦ e ⟧                       peelL then peelR
 
-* `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
-* `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
-* `Entry` [proof/LR/Desc.agda:67](../proof/LR/Desc.agda)
-* `leftTy` [proof/LR/Desc.agda:84](../proof/LR/Desc.agda)
-* `repL` [proof/LR/Desc.agda:92](../proof/LR/Desc.agda)
-* `SDesc` [proof/LR/Desc.agda:145](../proof/LR/Desc.agda)
-* `WFDesc` [proof/LR/Desc.agda:181](../proof/LR/Desc.agda)
-* `OnlyS` [proof/LR/Desc.agda:202](../proof/LR/Desc.agda)
+* `Wrap` [proof/LR/Desc.agda:62](../proof/LR/Desc.agda)
+* `Desc` [proof/LR/Desc.agda:66](../proof/LR/Desc.agda)
+* `Entry` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
+* `leftTy` [proof/LR/Desc.agda:90](../proof/LR/Desc.agda)
+* `repL` [proof/LR/Desc.agda:98](../proof/LR/Desc.agda)
+* `WFDesc` [proof/LR/Desc.agda:157](../proof/LR/Desc.agda)
+* `PairEntry` [proof/LR/Desc.agda:176](../proof/LR/Desc.agda)
+* `OnlyEntry` [proof/LR/Desc.agda:185](../proof/LR/Desc.agda)
 
 ## Interpretations
 
-A **relation over names**, `R : RelΩ Δ₀ Δ₀′`, for a list `Δ₀` of
-left names and a list `Δ₀′` of right names
-(`RelΩ` [proof/LR/World.agda:163](../proof/LR/World.agda)), gives for
-every stage `k`, world `w`, and injective order-preserving renamings
-`τL : Δ₀ → ΔL(w)` and `τR : Δ₀′ → ΔR(w), ΘR(w)`, a relation `R k w τL τR`
-between left terms over `ΔL(w)` and right terms over `ΔR(w)`.  The
-renamings say where the names that `R` was built over sit in `w`, so
-a relation built in one world can be read in a later one.
-
-An **interpretation** `δ` of a correspondence `Φ` over `Δ`, `Δ′` at a
-world `w` (`Interp` [proof/LR/Relation.agda:108](../proof/LR/Relation.agda))
+An **interpretation** `δ` of a correspondence `Φ` over `Δ`, `Δ′`, into
+a left store `ΔL` and right names `ΔR`
+(`Interp` [proof/LR/Relation.agda:93](../proof/LR/Relation.agda)),
 has three parts:
 
-    δl(X)      a type over ΔL(w), for each X ∈ Δ
-    δr(Y)      a type over ΔR(w), ΘR(w), for each Y ∈ Δ′
-    leaf(X)    a leaf, for each X ∈ Δ
-
-    Leaf  l  ::=  syn e | sem R     (R : RelΩ ΔL(w) (ΔR(w), ΘR(w)))
+    δl(X)      a type over ΔL, for each X ∈ Δ
+    δr(Y)      a type over ΔR, for each Y ∈ Δ′
+    leaf(X)    an entry, for each X ∈ Δ
 
 `δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
-A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
-is built by a `∀` clause for its bound variable.
-
-*Why:* `δl` and `δr` give the type annotations of instantiations and
-the types at which right arguments are typed; the leaf says which
-values the variable relates.  There are two kinds of leaf because
-there are two kinds of variable.  The fundamental lemma closes a term's
-type variables with store names, whose values are sealed, so an entry
-describes them.  A `∀` clause's bound variable is instantiated at a
-type `T` that need not be a name, so its values need not be sealed,
-and reading them cannot remove a seal; instead the clause builds a
-relation that reads its code only below the clause's stage.
+*Why:* `δl` and `δr` give the types at which right arguments are
+typed; the leaf says which values the variable relates.  Every
+variable is read through an entry: the fundamental lemma closes a
+term's type variables with store names, and a `∀` clause's bound
+variable is a new name; the values of both are sealed.
 
 The interpretations used below:
 
-    ∅                     for Φ = ∅
-    envI(env, envR)       δl(X) = leftTy(env(X)), δr = envR and
-                          leaf(X) = syn(env(X)): a core's own
-    δ, X⊑Y ↦ (T, T′, l)   extends δl, δr and leaf
-    δ, X⊑★ ↦ (T, l)       extends δl and leaf
-    δ, X dead ↦ T         extends δl; the leaf is sem ⊤, never read
+    ∅                     for Φ = ∅ (closedI)
+    envI(env, envR)       δl(X) = entryTy(env(X)), δr = envR and
+                          leaf(X) = env(X): a core's own
+    δ, X⊑Y ↦ (α, β, e)    extends δl, δr and leaf (extPairI): a pair
+                          clause's new names and the left name's entry
+    δ, X⊑★ ↦ (α, e)       extends δl and leaf (extOnlyI)
+    δ, X dead ↦ (α, e)    extends δl and leaf (extOnlyI); the leaf is
+                          the new pair's entry, never read
     δ↑e                   for e : w′ ⊒ w: ρL applied to δl and to each
-                          syn leaf, and sem R to sem R′ where
-                          R′ k w″ τL τR = R k w″ (τL ∘ ρL) τR
+                          leaf, ρR to δr and to each leaf
+    δ↑ᴾnp, δ↑ᴼno          to the world with the new names: the left
+                          names shifted past α, the right names along
+                          the new pair's step
+
+The interpretations at the new names are typed at the new names'
+stores (`suc (ΔL w)` and `ΔRᴺ np`, or `ΔR w`), not at `pairW w np t`,
+so they do not depend on the tag.
 
 ## Shapes of values
 
 * A right value `Vr` is **typed at `T` in `w`**, `Typed_w(T, Vr)`, if
   every name in `T` is in `ΔR` and `⟨ ΔR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
-  (`Typedᴿ` [proof/LR/Relation.agda:205](../proof/LR/Relation.agda)).
+  (`Typedᴿ` [proof/LR/Relation.agda:183](../proof/LR/Relation.agda)).
   *Why:* the function clause asks for typed right arguments, since the
   fundamental lemma's `λ` case types the substituted body, and the
   cast lemma assumes a typed right value (see `ΣR` above).  Results of
   runs are typed by preservation, so no other clause asks.
 * `V` is an **injection at the ground `G`** if `V = W ⟨ c ! ⟩` with
-  `c : C ∼ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
+  `c : C ⇝ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
 * `injOf(p, Vr)`
-  (`injOf` [proof/LR/Relation.agda:240](../proof/LR/Relation.agda)),
+  (`injOf` [proof/LR/Relation.agda:218](../proof/LR/Relation.agda)),
   the ground at which a left-only `∀` into `★` says its right value is
   injected, holds if
   - `p = ⇒⊑★ q r` and `Vr` is an injection at `★⇒★`;
@@ -1727,54 +1973,55 @@ The interpretations used below:
 ## The value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
 Directions
-(`Dir` [proof/LR/Relation.agda:101](../proof/LR/Relation.agda)):
+(`Dir` [proof/LR/Relation.agda:90](../proof/LR/Relation.agda)):
 `d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
 program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
 a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΔR(w)`,
 `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below, mutually with the clauses at
-`★` (`𝒮`), the guarded relations `G` and `Gᵇ`, entries and the
-semantic leaves (`𝒱` [proof/LR/Relation.agda:353](../proof/LR/Relation.agda)).
+`★` (`𝒮`), the guarded relations `G` and `Gᵇ`, and entries
+(`𝒱` [proof/LR/Relation.agda:303](../proof/LR/Relation.agda)).
 A clause leaves `w` and `δ` implicit when it does not change them, and
 "everything" and "nothing" are the full and the empty relation.
 `ℰᵈₙ⟦ p ⟧` and `ℰᵈₙ[ 𝒲 ]` are the expression relation (next section).
 
 The clauses for `⇒` read their arguments, and the clauses for `∀`
 instantiate, in every future: they quantify over an extension
-`e : w′ ⊒ w` and a stage `n′ ≤ n`, and a `∀` clause also over a code
-`S` over `w′`, at whose types it instantiates.  In them,
+`e : w′ ⊒ w` and a stage `n′ ≤ n`, and a `∀` clause also over new
+names at `w′` (`np = (β, Ar, e_α)` for a pair, `no = (e_α)` for a
+left name only; the new left name is `α`).  The consumer of the clause
+supplies the new names and their entry `e_α`; the producer answers
+with a tag `t` for `α`, and the instantiations run from the world with
+the new names, tagged `t`.  In them,
 
-    δ′ = δ↑e      Vl′ = ρL(Vl)      T = leftTy(S)      T′ = rightTy(S)
-
-Where a clause asks that a right type name only names of `ΔR(w′)`, it
-holds vacuously for the `S` where that fails.  *Why:* such an
-instantiation names a reserved name, which the right program has not
-allocated yet, so it cannot be one the right program performs.
+    δ′ = δ↑e      Vl′ = ρL(Vl)      Vr′ = ρS(Vr)
 
 **In both directions:**
 
     𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr  iff  Vl = Vr = $κ for some κ
 
-    𝒱ᵈₙ⟦ X⊑Y ⟧ Vl Vr and 𝒱ᵈₙ⟦ X⊑★ ⟧ Vl Vr  iff
-        entryᵈₙ(e) Vl Vr           if leaf(X) = syn e
-        R n w id id Vl Vr          if leaf(X) = sem R
+    𝒱ᵈₙ⟦ X⊑Y ⟧ Vl Vr and 𝒱ᵈₙ⟦ X⊑★ ⟧ Vl Vr  iff  entryᵈₙ(leaf(X)) Vl Vr
 
     𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Vr, for p : Φ ⊢ A ⊑ A′ and q : Φ ⊢ B ⊑ B′,  iff
       for all e, n′, and values Wl, Wr with 𝒱ᵈₙ′⟦ p ⟧ w′ δ′ Wl Wr and
       Typed_w′(δr(A′), Wr),
-        ℰᵈₙ′⟦ q ⟧ w′ δ′ (Vl′ · Wl) (Vr · Wr)
+        ℰᵈₙ′⟦ q ⟧ w′ δ′ (Vl′ · Wl) (Vr′ · Wr)
 
     𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
-      and S with WF(S), if T′ and ∀Y. δr(B) name only names of ΔR(w′),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
-          (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
+      and new names np at w′, there is a tag t with
+        ℰᵈₙ′⟦ p ⟧ (pairW w′ np t) (δ′↑ᴾnp, X⊑Y ↦ (α, β, e_α))
+          (Vl′ α)  (Vr′ β)
 
     𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ B and d = ≺ or B ≠ ★,
-      iff  if B = ★ then injOf(p, Vr), and
-      for all e, n′, and S with OnlyS(S),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyLeafSᵈₙ′(S))))
-          (Vl′ ⦂∀X.δl′(A) [T])  Vr
+      iff  if B = ★ then injOf(p, Vr), and for all e, n′, and a new
+      left name no at w′, there is a tag t with
+        ℰᵈₙ′⟦ p ⟧ (onlyW w′ no t) (δ′↑ᴼno, X⊑★ ↦ (α, e_α))
+          (Vl′ α)  Vr′
 
     𝒱ᵈₙ⟦ bot-elim ⟧ = 𝒱ᵈₙ⟦ bot⊑★ ⟧ = nothing
+
+`Vl′ α` and `Vr′ β` are the run-time applications `V •` (Section 5):
+the clause's terms live in the stores with the new names, and the
+right of a left-only clause stays `Vr′`, unshifted.
 
 **At `★`.**  The other rules have right type `★`.  `≺` reads them by
 the clauses `𝒮`, and `≻` through the guard, as it does `∀⊑` into `★`:
@@ -1800,17 +2047,18 @@ The clauses at `★`:
                                and 𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Wr
 
     𝒮ᵈₙ⟦ ∀⊑★ p ⟧ Vl Vr, for p : Φ, X dead ⊢ A ⊑ ★,  iff
-      Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and for all e, n′, and S
-      with WF(S), if T′ names only names of ΔR(w′),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X dead ↦ T)
-          (Vl′ ⦂∀X.δl′(A) [T])  (Wr ⦂∀X.★ [T′])
+      Vr = Wr ⟨ c ! ⟩ is an injection at ∀★, and for all e, n′, and
+      new names np at w′, there is a tag t with
+        ℰᵈₙ′⟦ p ⟧ (pairW w′ np t) (δ′↑ᴾnp, X dead ↦ (α, e_α))
+          (Vl′ α)  (Wr′ β)
 
 In `𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧`, `⇒⊑⇒ p q` relates `A ⇒ B` to `★ ⇒ ★`.  The
-`∀⊑★` clause instantiates both sides at `S`'s two types, as `∀⊑∀`
-does.  The two payloads of `★` are these two clauses at `★⊑★`, one
-stage down and at the empty interpretation: an injected function is
-read as a function at `★ ⇒ ★ ⊑ ★`, and an injected `∀` as a `∀` at
-`∀X. ★ ⊑ ★`.
+`∀⊑★` clause instantiates both sides at new names, as `∀⊑∀` does:
+instantiations at unrelated types (`ℕ` against `𝔹`) are not given by
+the fundamental lemma's `Λ⊑Λ`.  The two payloads of `★` are these two
+clauses at `★⊑★`, one stage down and at the empty interpretation: an
+injected function is read as a function at `★ ⇒ ★ ⊑ ★`, and an
+injected `∀` as a `∀` at `∀X. ★ ⊑ ★`.
 *Why the left ground decides `★⊑★`:* where it is a name, its partner
 says what the right holds, which need not be injected at a name at all
 (a left-only name has a partner `(none, e)`); at the other grounds the
@@ -1819,7 +2067,7 @@ right must be injected at the left's ground.
 **The guard.**  In `≻` the left's steps are not counted, and left-only
 operations (a projection `？α`, a reveal, an instantiation) happen at
 precisions whose right type is `★`.  The guarded relation `G`
-(`G` [proof/LR/Relation.agda:389](../proof/LR/Relation.agda)) reads
+(`G` [proof/LR/Relation.agda:333](../proof/LR/Relation.agda)) reads
 stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
 
     G₀⟦ p ⟧            =  everything
@@ -1832,32 +2080,34 @@ stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
                                             ∀⊑ into ★:
 
     Gₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ ★,  iff  injOf(p, Vr),
-      and for all e, n′ ≤ k + 1, and S with OnlyS(S),
-        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyLeafS≻ₙ′₋₁(S)))) ]
-          (Vl′ ⦂∀X.δl′(A) [T])  Vr
+      and for all e, n′ ≤ k + 1, and a new left name no at w′, there
+      is a tag t with
+        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′↑ᴼno, X⊑★ ↦ (α, e_α)) ] (onlyW w′ no t)
+          (Vl′ α)  Vr′
 
 The last clause is the guarded `∀⊑` clause: its body is read by `Gᵇ`
-at stage `n′`, and the new variable's leaf one stage down
-(`n′ − 1`).  *Why not one stage down, as the other rules into `★`:*
+at stage `n′`.  *Why not one stage down, as the other rules into `★`:*
 the body, say `X ⇒ X ⊑ ★`, is itself read through the guard, so the
 stage would drop twice for one guard, and the fundamental lemma's `•⊑`
-case at `B = ★` fails (`notes/logrel-dgg.md`, Section 7, F2).
-`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:407](../proof/LR/Relation.agda))
+case at `B = ★` fails (`notes/logrel-dgg.md`, Section 7, F2).  The new
+name's entry is read as every entry is; Step 1a bounded the bound
+variable's semantic leaf one stage down instead, and Section 13, R4,
+checks that the entry gives the `•⊑` case the budget it needs.
+`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:351](../proof/LR/Relation.agda))
 is `G` at a body of a left-only `∀` into `★`.  A body is not a
 variable and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★`
 and `bot⊑★` are not bodies.  *Why a separate `Gᵇ`:* at one stage
 `Gᵇ` calls itself only on a smaller body, which the termination checker
-accepts; reading the body by `G` or `𝒱` allows a cycle at one stage
-through a leaf (F2).
+accepts; reading the body by `G` or `𝒱` allows a cycle at one stage.
 
     Gᵇ₀⟦ p ⟧           =  everything
     Gᵇₖ₊₁⟦ p ⟧         =  Gₖ₊₁⟦ p ⟧        for p = ⇒⊑★ q r, ∀⊑ q, ∀⊑★ q
     Gᵇₖ₊₁⟦ p ⟧         =  nothing          for p = ★⊑★, ι⊑★, X⊑★, bot⊑★
 
-**Entries.**  An entry is decoded by the rules for `⊑ᴾ⟦ S ⟧` (see
-"Codes"), with
-the core read one stage down (mode `later`), or, in `≻` with no right
-layer, by `G` at the entry's own stage `n` (mode `guarded`):
+**Entries.**  An entry is decoded by the rules for `⊑ᴾ⟦ e ⟧` (see
+"Entries and descriptors"), with the core read one stage down (mode
+`later`), or, in `≻` with no right layer, by `G` at the entry's own
+stage `n` (mode `guarded`):
 
     entryᵈₙ(e) Vl Vr  iff  Vl ⊑ᴾ⟦ e ⟧ Vr,  with P = contentsᵈₙ,ₘ,
         where m = guarded if d = ≻ and e has no right layer,
@@ -1870,14 +2120,15 @@ layer, by `G` at the entry's own stage `n` (mode `guarded`):
 
 *Why two modes:* the step that pays for dropping a stage must be
 counted.  In `≺` the left's unseal is counted; in `≻` a right layer
-is removed by a counted right step (`conceal-reveal` or `tag-untag`).
+is removed by a counted right step (`seal-unseal` or `tag-untag`).
 In `≻` with no right layer (a left-only variable) only the left
 moves, uncounted, so the contents are read at the entry's own stage,
 by `G`; this is well founded because the left value lost a seal.
 
 **Examples: partners.**  The `★⊑★` clause reads a left value injected
 at a name `α` by `partner(α)` (the case `G = α`).  The examples use
-the programs and entries of examples 1 and 2 in "Codes".
+the programs and entries of examples 1 and 2 in "Entries and
+descriptors".
 
 *A shared name.*  If the body of example 1 also injects `x` into `★`,
 the two results are `(42 ⟨ α ♯ ℕ ⟩) ⟨ α! ⟩` and
@@ -1892,8 +2143,8 @@ two payloads to be related by `e`, which holds by the derivation of
 example 1.  With `partner(α) = (β′, e)` instead, these two values are
 unrelated, since the right is not injected at `β′`.  This is what goes
 wrong in the attempted proof of "Replay" above: the clause's world
-gives `α₂` the partner `β₃`, while the program's value is injected at
-`β₂`.
+gives `α₂′` the partner `β₃`, while the program's value seals and
+injects at `β₂`.
 
 *A left-only name.*  In example 2 the left has
 `(42 ⟨ α ♯ ℕ ⟩) ⟨ α! ⟩` and the right has `42 ⟨ ℕ! ⟩`, in the world
@@ -1905,91 +2156,79 @@ The left ground is `α` and its partner is `(none, e)`, so `e` relates
 the left's payload `42 ⟨ α ♯ ℕ ⟩` to the whole right value
 `42 ⟨ ℕ! ⟩`, by the derivation of example 2.
 
-**Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
-leaf, built from the code `S` it instantiates at and defined only
-below the instantiation stage `n′`.  At stage `k`, world `w″` and
-renamings `τL`, `τR`, write `τ(S)` for `S` renamed, and for a core
-`D = desc(p, env, envR)` write `δ_D = envI(env, envR)`:
-
-    leafBelowᵈₙ′ k w″ D        =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
-                                  nothing otherwise
-    leafGₙ′ k w″ D             =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
-                                  nothing otherwise
-    laterΩ(R) 0 w″ τL τR       =  everything
-    laterΩ(R) (k+1) w″ τL τR   =  R k w″ τL τR
-
-*Why below `n′`:* in the counted direction the instantiation takes a
-counted step before the body's values are compared, so the leaf is
-read only below `n′`.  It is empty above `n′`, not full, so that the
-relation stays downward closed in the stage.
-
-The leaves decode the layers of `τ(S)` by the rules for `⊑ᴾ⟦ S ⟧`, and
-read the core as follows.  A paired variable's leaf reads the core
-below `n′`.  A left-only variable's leaf does too in `≺`; in `≻` it
-reads the core by `G` up to `n′` if `S` has no right layer, and one
-stage down if it has one, for the reasons of the two modes of an
-entry:
-
-    leafBelowSᵈₙ′(S) k w″ τL τR  iff  ⊑ᴾ⟦ τ(S) ⟧,
-        with P = leafBelowᵈₙ′ k w″
-    onlyLeafSᵈₙ′(S) k w″ τL τR   iff  ⊑ᴾ⟦ τ(S) ⟧,  with
-        P = leafBelow≺ₙ′ k w″           if d = ≺
-        P = leafGₙ′ k w″                if d = ≻, S has no right layer
-        P = laterΩ(leafBelow≻ₙ′) k w″   if d = ≻, S has a right layer
-
 **Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
 has a left seal, so it is read one stage down (`later`), or by `G` at
 the entry's own stage after peeling a seal (`guarded`).  `G` reads its
 own stage only through partners and entries, which peel the left term,
 or through the guarded `∀⊑` clause, whose body `Gᵇ` reads its own stage
-only at a smaller body and whose leaf is bounded one stage down; every
-other call drops the stage.  The semantic leaves recurse on the bound `n′`.
+only at a smaller body and whose new name's leaf is an entry; every
+other call drops the stage.  The tag `Σ[ t ∈ Tag … ]` of the `∀`
+clauses is data, so it does not affect termination.
 
 In the Agda the clauses above are split into the functions below:
 the `⇒⊑⇒` clause is `funRel`, the `∀⊑∀` clause `allPair`, the `∀⊑`
 clause `allOnly` (guarded, `allOnlyG`), the clauses at `★` are `star`
 (with `starGround` for the cases on `G`, `tagRel` for `G = α`, and
-`baseInj`), `funStar` and `allDeadStar` (with `allDead`), and a leaf is
-read by `leafRel`.  The signatures use `Rel w`, a relation between left
-terms over `ΔL(w)` and right terms over `ΘR(w)`, and `IRel Δ Δ′`, such
-a relation at every world `w` and interpretation at `w`.
-Decoding `⊑ᴾ⟦ S ⟧` is `peelL` then `peelR` in an entry, and `peelSL`
-then `peelSR` in a leaf.
+`baseInj`), `funStar` and `allDeadStar` (with `allDead`).  The
+signatures use `Rel w`, a relation between left terms over `ΔL(w)`
+and right terms over the right store of `w`, and `IRel Δ Δ′`, such a
+relation at every world `w` and interpretation at `w`.  Decoding
+`⊑ᴾ⟦ e ⟧` is `peelL` then `peelR`, and a right layer is `peelW`.  The
+`∀⊑∀` clause in the Agda:
 
-* `peelSL` [proof/LR/Relation.agda:250](../proof/LR/Relation.agda)
-* `peelSR` [proof/LR/Relation.agda:264](../proof/LR/Relation.agda)
-* `leafRel` [proof/LR/Relation.agda:429](../proof/LR/Relation.agda)
-* `entry` [proof/LR/Relation.agda:434](../proof/LR/Relation.agda)
-* `peelL` [proof/LR/Relation.agda:439](../proof/LR/Relation.agda)
-* `peelR` [proof/LR/Relation.agda:446](../proof/LR/Relation.agda)
-* `contents` [proof/LR/Relation.agda:452](../proof/LR/Relation.agda)
-* `star` [proof/LR/Relation.agda:460](../proof/LR/Relation.agda)
-* `starGround` [proof/LR/Relation.agda:464](../proof/LR/Relation.agda)
-* `tagRel` [proof/LR/Relation.agda:474](../proof/LR/Relation.agda)
-* `funRel` [proof/LR/Relation.agda:482](../proof/LR/Relation.agda)
-* `funStar` [proof/LR/Relation.agda:492](../proof/LR/Relation.agda)
-* `leafBelow` [proof/LR/Relation.agda:498](../proof/LR/Relation.agda)
-* `leafG` [proof/LR/Relation.agda:510](../proof/LR/Relation.agda)
-* `onlyLeaf` [proof/LR/Relation.agda:521](../proof/LR/Relation.agda)
-* `leafBelowS` [proof/LR/Relation.agda:529](../proof/LR/Relation.agda)
-* `allPair` [proof/LR/Relation.agda:537](../proof/LR/Relation.agda)
-* `onlyLeafS` [proof/LR/Relation.agda:554](../proof/LR/Relation.agda)
-* `allOnly` [proof/LR/Relation.agda:563](../proof/LR/Relation.agda)
-* `allOnlyG` [proof/LR/Relation.agda:578](../proof/LR/Relation.agda)
-* `allDead` [proof/LR/Relation.agda:597](../proof/LR/Relation.agda)
-* `allDeadStar` [proof/LR/Relation.agda:608](../proof/LR/Relation.agda)
+    allPair d n p w δ Vl Vr =
+      ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
+      → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
+          (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
+            (extPairI (＇ Fin.zero) (＇ βᴺ np) (entryᴺ np)
+              ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
+          (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
+
+* `peelW` [proof/LR/Relation.agda:225](../proof/LR/Relation.agda)
+* `entry` [proof/LR/Relation.agda:373](../proof/LR/Relation.agda)
+* `peelL` [proof/LR/Relation.agda:378](../proof/LR/Relation.agda)
+* `peelR` [proof/LR/Relation.agda:385](../proof/LR/Relation.agda)
+* `contents` [proof/LR/Relation.agda:391](../proof/LR/Relation.agda)
+* `star` [proof/LR/Relation.agda:399](../proof/LR/Relation.agda)
+* `starGround` [proof/LR/Relation.agda:403](../proof/LR/Relation.agda)
+* `tagRel` [proof/LR/Relation.agda:413](../proof/LR/Relation.agda)
+* `funRel` [proof/LR/Relation.agda:421](../proof/LR/Relation.agda)
+* `funStar` [proof/LR/Relation.agda:431](../proof/LR/Relation.agda)
+* `allPair` [proof/LR/Relation.agda:438](../proof/LR/Relation.agda)
+* `allOnly` [proof/LR/Relation.agda:450](../proof/LR/Relation.agda)
+* `allOnlyG` [proof/LR/Relation.agda:462](../proof/LR/Relation.agda)
+* `allDead` [proof/LR/Relation.agda:477](../proof/LR/Relation.agda)
+* `allDeadStar` [proof/LR/Relation.agda:485](../proof/LR/Relation.agda)
+
+## Monotonicity and downward closure
+
+Example: if `Vl` and `Vr` are related at `∀⊑∀ p` in `w` and
+`e₁ : w₁ ⊒ w`, they are related in `w₁`: the clause at `w₁` asks, for
+`e₂ : w₂ ⊒ w₁` and new names at `w₂`, what the clause at `w` gives for
+`e₂ ∘ e₁ : w₂ ⊒ w` and the same new names, with the same tag.  So the
+`∀` clauses are monotone by `⊒-trans` alone, and downward closed in
+the stage by `𝒱≤-cast`
+([proof/LR/Monotone.agda:264](../proof/LR/Monotone.agda)) alone,
+since a leaf no longer depends on the stage.  Equivalent
+interpretations have equal leaves (`leaf≡` in `_≈ᴵ_`).  Step 1a's
+closure conditions on semantic leaves (`GoodI` and its kin) are gone,
+and `Monotone` went from 1,539 to 1,028 lines.
+
+A lemma that maps a clause (monotonicity, downward closure, the
+interpretation lemmas, the conversion lemma's `∀` rows) keeps the tag:
+it is `map₂ (ℰᵍ-map …) (f e le np)`.
 
 ## The expression relation
 
 Counted reduction `M —→ᵏ[ χs ] N`
-(`_—→^_[_]_` [proof/LR/Steps.agda:42](../proof/LR/Steps.agda)) is
+(`_—→^_[_]_` [proof/LR/Steps.agda:41](../proof/LR/Steps.agda)) is
 exactly `k` steps of `—→[ χ ]`, each counted, pure or store-changing.
 
 The expression relation is generic in a value relation `𝒲` that gives,
 for every stage `n′ ≤ n` and extension `e : w′ ⊒ w`, a relation
 `𝒲ₙ′(e)` between left terms over `ΔL(w′)` and right terms over
 `ΔR(w′)` (`VRel`).  `ℰᵈₙ[ 𝒲 ] w Ml Mr`
-(`ℰᵍ` [proof/LR/Relation.agda:291](../proof/LR/Relation.agda)) holds
+(`ℰᵍ` [proof/LR/Relation.agda:254](../proof/LR/Relation.agda)) holds
 if one of these holds:
 
     in ≺:
@@ -2007,7 +2246,7 @@ if one of these holds:
 A right `blame` is never allowed unless the left also blames.
 
 `Arrive(𝒲ₙ′, χsL, χsR, Vl, Vr)`
-(`Arrive` [proof/LR/Relation.agda:280](../proof/LR/Relation.agda))
+(`Arrive` [proof/LR/Relation.agda:243](../proof/LR/Relation.agda))
 holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
 `w′` over the two final stores, namely:
 
@@ -2018,28 +2257,126 @@ holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
 * `χsR` allocates the reserved names of `w` first, oldest first, and
   then new names; `ΘR(w′)` is the rest of `ΘR(w)`, the names that
   `χsR` did not allocate
-  (`Steps` [proof/LR/World.agda:79](../proof/LR/World.agda));
+  (`Steps` [proof/LR/World.agda:84](../proof/LR/World.agda));
 * `partner(w′)` agrees with `partner(w)` on the names of `ΔL(w)`, and
   gives the new left names any partners (they are existentially
   chosen).
 
 *Why:* the right's allocations are fixed by the world, so the relation
-can never identify two right names.  The new left names' partners
-are chosen by whoever proves `ℰ`: a left `gen` instantiated at `C`
-allocates `α` and injects its argument values at `α`, and the proof
-sets `partner(α)` to say what those values are related to.
+can never identify two right names.  The partners of the left names
+that a run allocates are chosen by whoever proves `ℰ`.  Example: in
+`genExample` (Section 6) the left's binder allocates `α := ℕ` and the
+body injects its argument at `α`; the proof sets `partner(α)` to say
+what those values are related to.  A `∀` clause's new left name is not
+among them: the clause's consumer allocated it before the run, and the
+clause's producer tags it (Finding F2 below).
 
 The expression relation at a derivation reads `𝒱` in each future:
 
     ℰᵈₙ⟦ p ⟧ w δ  =  ℰᵈₙ[ 𝒲 ] w,   where 𝒲ₙ′(e) = 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e)
 
-(`ℰ` [proof/LR/Relation.agda:617](../proof/LR/Relation.agda)).  The
+(`ℰ` [proof/LR/Relation.agda:494](../proof/LR/Relation.agda)).  The
 cast lemma and the fundamental lemma's environments also ask for the
 right value to be typed (see `Typed` above for why):
 
     𝒱ᵀᵈₙ⟦ p ⟧ w δ Vl Vr  iff  Typed_w(δr(A′), Vr) and 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
-(`𝒱ᵀ` [proof/LR/Relation.agda:627](../proof/LR/Relation.agda)).
+(`𝒱ᵀ` [proof/LR/Relation.agda:504](../proof/LR/Relation.agda)).
+
+## Finding F2: the producer chooses the new left name's tag
+
+Example (P1; source programs, more precise first):
+
+    mp   (ΛX. λx:X. (x : ★)) [ℕ] 3
+    lp   ((ΛY. λy:Y. (y : ★)) : ★ → ★) 3
+
+Both reach a value: the mp `3 ⟨ α♯ ⟩ ⟨ α! ⟩` (allocating `α := ℕ`), the
+lp `3 ⟨ ℕ! ⟩ ⟨ β₁♯ ⟩ ⟨ β₁! ⟩` (allocating `β₁ := ★`).  So the
+guarantee holds for this pair.  In the first design of Step 2, in which
+the clause's consumer fixed the new left name's tag to the leaf
+(`(just β, E)` in `pairW`, `(nothing, E)` in `onlyW`), the relation did
+not relate them.
+
+In the cast calculus this is case 6 of the cast lemma (left `∀X. c`,
+right `ν̅`, from `∀⊑∀` to `∀⊑`) at the values
+
+    Vl = ΛX. λx. x ⟨ X! ⟩          Vr = ΛY. λy. y ⟨ Y! ⟩
+
+related at `∀⊑∀ (X⊑Y ⇒⊑⇒ ★⊑★)`, with the casts
+
+    left   ∀X. (id_X → id_★)
+    right  ⌈ inst Y. (？Y ↦ id ★) ⌉ = ν̅β. (β♯ → id_★)
+
+and target `∀⊑ (X⊑★ ⇒⊑⇒ ★⊑★)`.  The right runs to
+`U = (λy. y ⟨ β₁! ⟩) ⟨ β₁♯ → id_★ ⟩`, allocating `β₁ := ★`.  The goal
+is the left-only clause of `Vl ⟨ ∀X. … ⟩` against `U`, for every new
+left name `α` and every `OnlyEntry` `E`.  Take
+`E = seals α [] [] (desc ι⊑★ [] [])`: left `ℕ` values sealed by `α`
+against right `ℕ` injections; the arguments `3 ⟨ α♯ ⟩` and `3 ⟨ ℕ! ⟩`
+are related at `X⊑★` by `E`.  Then
+
+    left   (Vl ⟨ ∀X. … ⟩) α · 3 ⟨ α♯ ⟩  —↠  3 ⟨ α♯ ⟩ ⟨ α! ⟩
+    right  U · 3 ⟨ ℕ! ⟩                 —↠  3 ⟨ ℕ! ⟩ ⟨ β₁♯ ⟩ ⟨ β₁! ⟩
+
+At `★⊑★` the left is tagged by `α`, whose tag in `onlyW` was
+`(nothing, E)`, so `star` asked `entry E (3 ⟨ α♯ ⟩)
+(3 ⟨ ℕ! ⟩ ⟨ β₁♯ ⟩ ⟨ β₁! ⟩)`, that is `baseInj ℕ 3 (… ⟨ β₁! ⟩)`, which
+is empty (`β₁!` is not `ℕ!`), at every positive stage.  The failing
+statement: `𝒱 ≺ n (∀⊑ (X⊑★ ⇒⊑⇒ ★⊑★)) w′ δ (Vl ⟨ ∀X. … ⟩) U` for
+`n ≥ 3`, where `w′` is the arrival world of the right's run.  The tag
+that works is `(just β₁, seals α [] [rseal β₁] (ι⊑★))`, while the
+argument needs the leaf `seals α [] [] (ι⊑★)`: leaf and tag must
+differ.
+
+The pair clause has the same problem (C1): cast P1's programs once
+more through `∀X. X → ★`, so that the lp then allocates `β₂ := ℕ`:
+
+    mp   (((ΛX. λx:X. (x : ★)) : ∀X. X → ★) : ∀X. X → ★) [ℕ] 3
+    lp   (((ΛY. λy:Y. (y : ★)) : ★ → ★)    : ∀Y. Y → ★) [ℕ] 3
+
+The lp's result is `3 ⟨ β₂♯ ⟩ ⟨ β₂! ⟩ ⟨ β₁♯ ⟩ ⟨ β₁! ⟩`.  Case 7 (left
+`∀X. c`, right `ν`, from `∀⊑` to `∀⊑∀`) meets `pairW`, which fixed
+`α`'s tag to `(just β₂, …)` where the result needs `(just β₁, …)`.
+
+*Why Step 1a did not hit it:* there the left's `α` was allocated inside
+the clause's run, so the proof chose its tag (`Arrive`'s `tags`) after
+the right's `β₁` existed.  In Step 2 the consumer allocates `α` by its
+own `ν-step` before the clause runs.
+
+**Fix A+ (decided 2026-12-16).**  In every `∀` clause (`allPair`,
+`allOnly`, `allOnlyG`, `allDead`) the consumer still supplies the new
+names and the leaf entry, and the producer supplies the new left
+name's tag, `Σ[ t ∈ Tag … ]`; `pairW w np t` and `onlyW w no t` take
+it.  On P1, case 6 calls its hypothesis (the pair clause of `Vl` and
+`Vr`) at the replay world with `α` paired to `β₁`, gets the
+hypothesis's tag `(just β₁, seals α [] [rseal β₁] (ι⊑★))`, and returns
+it.  On C1, case 7 copies the tag of its left-only hypothesis, so the
+hypothesis's world and the goal's world are the same world, and no
+tag-irrelevance lemma (estimated at about 400 lines) is needed.  The
+options (A, A+, B, B+), their checks on P1 and C1, and the sizes are in
+[step2-f2-options.md](step2-f2-options.md); A and B (a change to the
+left-only clause only) fail C1, and B+ (the same choice made by
+`Arrive`, after the run) passes at the price of an `ℰ` variant and its
+lemma family.
+
+Every producer either copies a hypothesis clause's tag or, when no `∀`
+hypothesis binds `X`, sets the tag the leaf gives:
+
+| producer | tag |
+|---|---|
+| `Λ⊑Λ` (`CompatLam`), left `ν` against right `ν` (`CaseGenGen`) | `(just β, leaf)` |
+| `Λ⊑` (`CompatLamOnly`), left `ν` alone (`CaseLGen`, `CaseGen`) | `(nothing, leaf)` |
+| case 6 and its value-level family, case 7, `CaseAll`, `CaseLAll` | the hypothesis's tag |
+
+TODO(coordinator): confirm after the port (module names and the table
+come from the plan in step2-f2-options.md).
+
+A producer that needs its hypothesis clause at every lower stage reads
+it once, at `n′`, and gets the lower stages by downward closure
+(`ℰ-down` [proof/LR/Expression.agda:517](../proof/LR/Expression.agda)),
+so that one tag serves all of them.  Example: the conversion lemma's
+pair row returns `proj₁ (r e le′ np)` and feeds
+`ℰ-down d k≤ p _ (proj₂ (r e le′ np))` to the body.
 
 ## The fundamental lemma
 
@@ -2053,8 +2390,9 @@ interpretation `δ` satisfying `FundI`, and closing substitutions related by `�
 
 `FundI` (`FundI` [proof/LR/Semantic.agda:63](../proof/LR/Semantic.agda)) fixes
 the fundamental lemma's interpretations: every type variable is a store
-variable, every leaf a syntactic entry, a paired variable's store variable has
-its right variable as partner, a left-only one has none. `𝒢`
+variable, every leaf an entry, a paired variable's store variable has
+its right variable as partner with that entry (`tagP`), a left-only one
+has none (`tagO`, `(nothing, entry)`). `𝒢`
 (`𝒢` [proof/LR/Semantic.agda:89](../proof/LR/Semantic.agda)) relates the
 substitutions pointwise, right values typed.
 
@@ -2064,110 +2402,224 @@ substitutions pointwise, right values typed.
 `fundamental` [proof/LR/Fundamental.agda:21](../proof/LR/Fundamental.agda), one
 compatibility lemma per rule: `compat-x`, `compat-κ`, `compat-ƛ`, `compat-·`,
 `compat-⊕`, `compat-Λ⊑Λ`, `compat-Λ⊑`, `compat-•⊑•`, `compat-•⊑`, `compat-⟨⟩`,
-`compat-⊑⟨⟩`. The hardest are:
+`compat-⊑⟨⟩`.
 
-* `compat-Λ⊑` [proof/LR/CompatLamOnly.agda:541](../proof/LR/CompatLamOnly.agda):
-  a left-only `Λ`.
-* `compat-•⊑` [proof/LR/CompatTyApp.agda:423](../proof/LR/CompatTyApp.agda): a
-  left-only type application, via the substitution lemma
-  (`𝒱-tyapp` [proof/LR/SubstLemma.agda:1160](../proof/LR/SubstLemma.agda) for
-  `•⊑•`).
+TODO(coordinator): confirm after the port (`Fundamental`, `CompatLam`,
+`CompatLamOnly` and `CompatCast` are being ported to Step 2).
+
+* `compat-Λ⊑Λ` and `compat-Λ⊑` (`CompatLam`, `CompatLamOnly`) are the
+  producers of the pair and the left-only clause.  The consumer gives
+  the new names and the entry; the lemma runs the body under the
+  interpretation extended by the new names and answers with the tag
+  that `FundI` needs: `(just β, entry)` for `Λ⊑Λ` (`tagP`), and
+  `(nothing, entry)` for `Λ⊑` (`tagO`), since the body's `x ⟨ X! ⟩` is
+  read against the right's `y`.
+* `compat-•⊑•` and `compat-•⊑`
+  ([proof/LR/CompatTyApp.agda:50](../proof/LR/CompatTyApp.agda)) are the
+  consumers.  A type application is a binder (`tyApp`) over the
+  operator: the operators run to values related at `∀⊑∀ p` (at
+  `∀⊑ p`), a bind (`ℰ-bind₂`) whose plugs are the binders, and the
+  binders are related by `tyAppPair` (`tyAppOnly`) of
+  `proof/LR/TyAppReveal` in the values' world.  There the consumer
+  allocates by its `ν-step`s (`νPair` on both sides, `νOnly≺` and
+  `νOnly≻` on the left only), gives the clause the new names with the
+  entry of the type arguments' precision `q`, takes the clause's tag
+  `t` for the arrival world (`newTags w ρ t`), and reveals the body
+  ("The type application's reveal", below).
 * `compat-⟨⟩`, via the cast lemma.
 
 Supporting lemmas: Kripke monotonicity and downward closure
 (`proof/LR/Monotone.agda`), the bind lemma
-(`ℰ-bind` [proof/LR/Expression.agda:478](../proof/LR/Expression.agda)), backward
+(`ℰ-bind` [proof/LR/Expression.agda:482](../proof/LR/Expression.agda)), backward
 reduction
-(`ℰ-anti-≺` [proof/LR/Expression.agda:140](../proof/LR/Expression.agda) and
+(`ℰ-anti-≺` [proof/LR/Expression.agda:144](../proof/LR/Expression.agda) and
 `ℰ-anti-≻`), uniqueness of two-context derivations
 (`proof/LR/PrecisionUnique.agda`).
 
+## The binder's body is an evaluation context
+
+Example: `plug (bodyν ℕ c) L = (ν:= ℕ ∙ L ⟨ c ⟩)`.  The binder's body
+is the frame `bodyν A c` of `proof/LR/Frame`, so the bind lemma runs
+the operator of a type application to a value inside its binder.  Runs
+inside a binder (`ν-↠`, `ν-steps`) rename `A` and `c` along the run's
+embedding: after the body allocates `γ := 𝔹`, the binder is
+`ν:= ⇑A ∙ L′ ⟨ renameᵐ⇝ (keep wk) c ⟩`.  There is no frame for `V α`,
+which always applies a value.
+
 ## The cast lemma
 
-`CastLemma` [proof/LR/CastLemma.agda:727](../proof/LR/CastLemma.agda): for eager
+`CastLemma` [proof/LR/CastLemma.agda:842](../proof/LR/CastLemma.agda): for eager
 casts `c : ν ⊢ C ∼ A` and `c′ : ν′ ⊢ C′ ∼ A′`, derivations `p : C ⊑ C′` and
 `r : A ⊑ A′`, and hypotheses `h` about the interpretation
-(`CastHyp` [proof/LR/CastLemma.agda:248](../proof/LR/CastLemma.agda)),
+(`CastHyp` [proof/LR/CastLemma.agda:335](../proof/LR/CastLemma.agda)),
 
     if Vl, Vr are values and 𝒱ᵈₙ⟦ p ⟧ Vl Vr (Vr typed) then
-       ℰᵈₙ⟦ r ⟧ (Vl ⟨ c closed by δl ⟩) (Vr ⟨ c′ closed by the right ⟩).
+       ℰᵈₙ⟦ r ⟧ (Vl ⟨ c read at the left ⟩) (Vr ⟨ c′ read at the right ⟩).
 
-It is proved by well-founded recursion on `castSize c + castSize c′`
-(`castLemma` [proof/LR/CastInduction.agda:799](../proof/LR/CastInduction.agda)),
-dispatching on the left cast's head
-(`step` [proof/LR/CastInduction.agda:780](../proof/LR/CastInduction.agda)) and
-then on the right's:
+The casts are evidence over the type context, read at the world
+through the interpretation (`subst∼`) and then embedded by `⌈_⌉ˢ` at
+the seal environments `eL`, `eR` of `CastHyp`.  At the top the
+environments are `none`; the body of `inst c` embeds as
+`⌈ c ⌉ˢ (sealed⁺ ∷ s)`, so the induction hypothesis at the body takes
+`eL = sealed⁺ ∷ eL h`.  Example: the right cast `inst Y. (？Y ↦ id ★)`
+is read as `ν̅β. (β♯ → id_★)`, and after the right's `β-ν̅` and
+`ν-step` its body is read with `β` sealed, at `★`.  The cast lemma at
+the variables (`VarI`) stays a hypothesis, which the caller
+discharges.  `CastCase c c′` is the lemma at two given casts, the shape
+of an induction hypothesis; `CastCaseL c` is the left cast alone, the
+right value unmoved.
 
-* `id`: from the variables' hypotheses (`rowId`).
+TODO(coordinator): confirm after the port.  The induction
+(`CastInduction`, by well-founded recursion on the casts' sizes) and the
+case modules `Case6`, `Case7`, `CaseAll`, `CaseLAll`, `CaseLInst`,
+`CaseLGen`, `CaseInstInst`, `CaseGen`, `CaseGenGen`, `CaseBUnwrap`,
+`CaseBClose`, `CaseBV6`, `CaseBAllInst` and `CastInductionL` are being
+ported; the cases in `CastLemma` itself (`id` against `id`), `CastCases`
+to `CastCases4`, `DropId`, `CaseBInj`, `CaseBInst`, `CaseBFun`,
+`CaseBRows`, `CaseBProj` and `CastLemmaR` check.
+
+It dispatches on the left cast's head and then on the right's:
+
+* `id`: from the variables' hypotheses.  An identity cast at a `∀`
+  clause's new name is one `β-id` step, related at the same entry
+  (`selfP-id` [proof/LR/IdentityCast.agda:221](../proof/LR/IdentityCast.agda));
+  Step 1a's identity-cast lemma over semantic leaves is gone with them.
 * `↦` against `↦`, `c′ !`, `？ c′`: both `β-⇒`, or the right's
-  `ground` / `expand` step first (`case↦↦`, `case↦!`, `case↦？`).
-* `∀ᶜ` against `∀ᶜ` (`caseAllPair`, `caseAllOnly`), `inst` (case 6,
-  `case6R` [proof/LR/Case6.agda:933](../proof/LR/Case6.agda); and `∀instOnly` by
-  closing the right's `inst` at `★` first, below), `gen` (case 7,
-  `case7` [proof/LR/Case7.agda:1329](../proof/LR/Case7.agda)), `↦`, `c′ !`,
-  `？ c′`.
-* `!` against `!` (`case!!`); `？` against `？` (`case？？`).
-* `inst` against `inst`
-  (`caseInstInst` [proof/LR/CaseInstInst.agda:502](../proof/LR/CaseInstInst.agda):
-  both allocate `★`, the pair clause, the pair reveal, the hypothesis at the
-  bodies closed at `★`), or a left-only `inst` against a moving right cast (case
-  4, `caseInstOnly`).
-* `gen` against `gen`
-  (`caseGenGen` [proof/LR/CaseGenGen.agda:825](../proof/LR/CaseGenGen.agda),
-  case 1), `gen` against a right value cast or `inst` (case 5, `CaseGen`), and
-  `genInstPair`.
+  `ground` / `expand` step first.  The `↦` against `↦` case takes the
+  right cast's validity (`ValidR`) as a premise, since a right `ν̅` in
+  `≺` must reach a value (`inst-cast-value`) and `CastHyp` does not
+  record validity.
+* `∀ᶜ` against `∀ᶜ`; against `ν̅` (case 6); against `ν` (case 7).
+* `!` against `!`; `？` against `？`.
+* `inst` against `inst`: both run `β-ν̅` and `ν-step`, allocating `★`
+  on each side; the pair clause, then the hypothesis at the bodies,
+  read with the new names sealed.
+* `gen` against `gen` (case 1), `gen` against a right value cast or
+  `inst` (case 5).
 * `bot-elim` (empty: no closed value of `∀X.X`) and `bot-intro` (the
   left blames).
 * Many rows are impossible by the shapes of precision
   (`proof/LR/Positions.agda`).
 
-The two rows that blocked longest, left `∀ᶜ` or `gen` against a right
-`inst` into `∀⊑∀`, are closed by one lemma ([outer-replay.md](../../GTSFImp/notes/outer-replay.md)):
-close the right's `inst` at `★` first (`closeQ`, which turns the
-paired variable into a left-only one), then apply the induction
-hypothesis at the closed right cast; the replay of the right's run
-sits inside a value-level lemma `V6`.
+How the cases that produce a `∀` clause choose its tag (Finding F2):
 
-* `closeQ` [proof/LR/CaseBClose.agda:102](../proof/LR/CaseBClose.agda)
-* `V6` [proof/LR/CaseBClose.agda:142](../proof/LR/CaseBClose.agda)
+* **Case 6** (left `∀ᶜ`, right `ν̅`, from `∀⊑∀` to `∀⊑`).  The right
+  runs `β-ν̅` and `ν-step`, allocating `β₁ := ★`, before the left
+  instantiates.  For each new left name `α` of the goal's clause, the
+  case uses its hypothesis (the pair clause of the two values) at an
+  intermediate world: the hypothesis world with `α` added on the left,
+  `β₁` taken from the reservation on the right, and the right names
+  allocated since reserved (Section 13, R3).  The re-run of the right's
+  instantiation there is the program's run, by determinism.  The case
+  copies the hypothesis's tag for `α` through the replay world, and the
+  transfer lemmas `ℰ-replay≻ᵛ`, `ℰ-replay≺ᵛ`, which keep tags, carry
+  the result to the goal's world (`ℰ-stepReplay`
+  [proof/LR/CastLemma.agda:1033](../proof/LR/CastLemma.agda), with the
+  right's allocation `antiR₁⁺` and the stages `RStage`, `AllocB`).
+* **Case 7** (left `∀ᶜ`, right `ν`, from `∀⊑` to `∀⊑∀`).  The goal's
+  consumer gives a new pair; the case calls its left-only hypothesis at
+  the left name with the leaf `seals α Xs (rtag β ∷ rseal β ∷ Ys) c`
+  (its right values pass the right's `β!` first) and copies that
+  hypothesis's tag.  The hypothesis's world and the goal's world are
+  then the same world; only the interpretation of `X` differs, which
+  the body cast's `β!` rows convert.
+* **Producers without a `∀` hypothesis** set the tag the leaf gives:
+  `(just β, leaf)` where both sides allocate (`gen` against `gen`),
+  `(nothing, leaf)` where only the left does (a left `gen` alone).
 
 The rows were found to be reachable by compiled programs
 ([cast-reachability.md](../../GTSFImp/notes/cast-reachability.md)); for example the right cast
 `inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!))` arises from
 `(λf:∀Z. Z ⇒ ★ ⇒ ★. f[ℕ] 3 true) (h ∀Y. ★ ⇒ Y ⇒ Y)`. The right cast alone (rule
 `⊑⟨⟩`) needs only `？(id ★ ↦ id ★)`
-(`castLemmaR` [proof/LR/CastLemmaR.agda:34](../proof/LR/CastLemmaR.agda)); the
-left cast alone is
-`castLemmaL` [proof/LR/CastInductionL.agda:176](../proof/LR/CastInductionL.agda).
+(`castLemmaR` [proof/LR/CastLemmaR.agda:35](../proof/LR/CastLemmaR.agda)).
 
-## The conversion lemmas
+## The conversion lemma
 
-A generated reveal turns values related with `X` read as a store variable into
-values related with `X` read as its representation; a conceal goes
-back (`RevC` [proof/LR/ConvMain.agda:781](../proof/LR/ConvMain.agda)):
+A generated reveal turns values related with `X` read as a store name
+`α` into values related with `X` read as its representation; a conceal
+goes back (`proof/LR/ConvLemma.agda`, the hypotheses `ConvI`
+[proof/LR/ConvLemma.agda:672](../proof/LR/ConvLemma.agda)):
 
     if 𝒱ᵈₖ⟦ p ⟧ δs Vl Vr then
        ℰᵈₖ⟦ p ⟧ δt (Vl ⟨ A⟪α↑R⟫ ⟩) (the right's reveal of Vr)
 
-by induction on `p`
-(`revC` [proof/LR/ConvMain.agda:900](../proof/LR/ConvMain.agda),
-`conC` [proof/LR/ConvMain.agda:950](../proof/LR/ConvMain.agda)); at `★` the
-right is not converted (`rev★`, `con★`). The converted variable can be paired,
-left-only, dead, or none (a store variable no variable of `Φ` stands for).
-Because generated coercions leave identity proxies where the variable does not
-occur, every other leaf must be closed under such conversions; this closure (the
-"oracle", `Oracle` [proof/LR/ConvLemma.agda:369](../proof/LR/ConvLemma.agda),
-established at every bound by
-`oracle-all` [proof/LR/ConvClose.agda:2132](../proof/LR/ConvClose.agda)) and the
-lemma are proved together by induction on the stage bound. The identity-cast
-lemma
-(`identityCast` [proof/LR/IdentityCast.agda:860](../proof/LR/IdentityCast.agda))
-says `refl∼ T` is related to the identity.
+by induction on `p`; at `★` the right is not converted.  The converted
+variable can be paired, left-only, dead, or none (a store variable no
+variable of `Φ` stands for).  A `∀` clause's body runs after a pure
+`β-∀•` step on each side that converts, at the clause's new names.
+
+The hypotheses are syntactic.  Example: converting `X` in `X ⇒ Y`,
+where `Y`'s leaf is the entry of a store name `γ ≠ α`, the generated
+reveal leaves `id_γ` at `Y`'s position, which steps by `β-id`; so the
+lemma asks only that every other variable's leaf be the same entry
+under both interpretations and its left type be `★` or a store name
+other than `α`.  Step 1a needed an "oracle" there, a closure of every
+semantic leaf under such conversions, proved together with the lemma
+by induction on a stage bound (`ConvClose`); it is gone, and
+`ConvLemma` went from 5,102 to 2,372 lines.
+
+TODO(coordinator): confirm after the port (`ConvMain`, which assembled
+the induction, is to be deleted; which cases still use the conversion
+lemma at an interpretation target, rather than the type application's
+reveal below, is decided by the port).
+
+## The type application's reveal
+
+`tyAppPair` and `tyAppOnly`
+([proof/LR/TyAppReveal.agda:650](../proof/LR/TyAppReveal.agda)) relate
+the binders of a type application: values related at `∀⊑∀ p` (at
+`∀⊑ p`), instantiated at the type arguments, are related at `r`, the
+derivation at the substituted types.  The body's reveal
+`A⟪α↑T⟫` is proved by the reveal with a substitution target
+(`revS`, `conS` [proof/LR/RevealSubst.agda:2031](../proof/LR/RevealSubst.agda),
+hypotheses `RevI`): values related at `p` with `X ↦ E` (the binder's
+new names' entry, whose contents are `q`, the type arguments'
+precision, under the current interpretation) become, after the reveal,
+related at `p[X := q]` under the current interpretation.  The
+hypotheses hold at every stage, so there is no stage bound, and the
+guarded clause `allOnlyG` reads the same entry as `allOnly`.  The
+reveal reads only the leaf, never a tag.
+
+Example: `X ⇒ X ⊑ ★` with `E = seals α [] [] (ι⊑★)` gives
+`ℕ ⇒ ℕ ⊑ ★`.
+
+* `νPair` [proof/LR/TyAppReveal.agda:178](../proof/LR/TyAppReveal.agda),
+  `νOnly≺` [proof/LR/TyAppReveal.agda:200](../proof/LR/TyAppReveal.agda),
+  `νOnly≻` [proof/LR/TyAppReveal.agda:213](../proof/LR/TyAppReveal.agda)
+* `bodyP` [proof/LR/TyAppReveal.agda:495](../proof/LR/TyAppReveal.agda),
+  `bodyO` [proof/LR/TyAppReveal.agda:618](../proof/LR/TyAppReveal.agda)
+* `RevI` [proof/LR/RevealSubst.agda:120](../proof/LR/RevealSubst.agda)
+
+In the substitution lemmas of the `∀` clauses the new name's entry is
+the same on both sides, so the bound variable agrees by `refl`; Step
+1a's `SubI-single` and the type application's semantic leaf are gone.
+
+## Finding F1: the type application's reveal cannot land at an interpretation
+
+Example: `(ΛX. λx:X. x) [ℕ]` against `(ΛX. λx:X. x) ⟨ … ⟩` of type `★`
+(the `•⊑` case, in `≻`).  The left binder allocates `α := ℕ`, and
+`(ΛX. …) α` is related at the body `X ⇒ X ⊑ ★` with `X ↦ E`,
+`E = seals α [] [] (ι⊑★)`.  The reveal `α♯ → α♭` then takes the
+argument `3` to `3 ⟨ α♯ ⟩`, and the result back to `3`.  The
+conversion lemma concludes at the same derivation under a target
+interpretation, so here it would need
+`entry (leaf δt X) 3 (3 ⟨ ℕ! ⟩)`; but every entry starts with a left
+seal (`entry … (seals …) ($ 3) _` is empty), so no target
+interpretation works.  Step 1a avoided this with a semantic leaf that
+read `𝒱` at the type argument's precision (`SubI-single`); Step 2 has
+no semantic leaves.
+
+The statement that fails is the proof's own lemma, not the design: the
+values are related at the substituted derivation
+`(X ⇒ X ⊑ ★)[X := ι⊑★] = ℕ ⇒ ℕ ⊑ ★`.  So the type application's reveal
+is proved with a substitution target (above); the relation and the
+rules are unchanged.
 
 ## Seal spots
 
 A generated coercion's mode moves as it is built: the domain of `→` is
-at `flipᵐ μ`, the body of `∀♯` at `extᵐ μ`.  Example: in
+at `flipᵐ μ`, the body of `∀` at `extᵐ μ`.  Example: in
 `(α ⇒ α)⟪α↑ℕ⟫ = α♯ → α♭`, the seal `α♯` is at `flipᵐ μ` and the unseal
 `α♭` at `μ`.  The lemmas about generated coercions therefore take a
 mode with the proof that `α` is sealable at it, packaged as one value:
@@ -2177,37 +2629,27 @@ mode with the proof that `α` is sealable at it, packaged as one value:
              spot‼   : spotᵐ ‼ α ≡ X♯
 
 with `flipₛ`, `sucₛ`, `renₛ` for the moves and `sealₛ α` for the mode
-`sealᵐ` that reduction uses.  The record is needed because Agda cannot
-infer `μ` from a proof of `μ ‼ α ≡ X♯` (the mode is not determined by
-the equation), so passing the two separately leaves the mode as an
-unsolved metavariable at every use.
+`sealᵐ` that the compiler uses.  The record is needed because Agda
+cannot infer `μ` from a proof of `μ ‼ α ≡ X♯` (the mode is not
+determined by the equation), so passing the two separately leaves the
+mode as an unsolved metavariable at every use.  Example: `compat-•⊑•`
+reads the program's reveal, renamed twice, at the spot
+`renₛ (keep ρL) (renₛ (keep ηL) (sealₛ zero))`.
 
 * `Spot` [proof/LR/ConvSyntax.agda:218](../proof/LR/ConvSyntax.agda)
 
-## Left-only replay by `β-inst` (Step 1a)
-
-Case 6 of the cast lemma replays the right's instantiation from a
-world it chooses (see "Replay: the right may allocate first").  In
-the value-level left-only case (`proof/LR/CaseBV6.agda`) GTSFImp
-replayed it with a reveal term `V ↑ ∀↑ …`.  That term has no `∀♯`
-counterpart: for `A₀ = ＇0 ⇒ ＇0` it would need a seal at index 0
-under `∀♯`, where index 0 has mode `X∼X`, at which seals are not
-allowed.  Step 1a replays it instead by an evidence cast,
-`V ⟨ ν̅X. closeTo A₀ ⟩` (`closeTo` tags each closed variable at `★`),
-which `β-inst` runs: it allocates `α′ := ★` and continues as the
-right's own instantiation under one cast `d₀`.
-
-* `M₀`, `instEv` [proof/LR/CaseBV6.agda](../proof/LR/CaseBV6.agda)
-
 ## From the fundamental lemma to the guarantee
 
-* `closedℰ` [proof/LR/Guarantee.agda:139](../proof/LR/Guarantee.agda): at
+TODO(coordinator): confirm after the port (`Guarantee` is being
+ported; the names and lines below are Step 1a's).
+
+* `closedℰ` [proof/LR/Guarantee.agda:140](../proof/LR/Guarantee.agda): at
   `Φ = []`, the initial world and the empty interpretation, related closed
   programs are in `ℰᵈₙ` for both directions and every `n`.
 * Adequacy, by determinism. If the left reaches `V` in `k` steps,
   `ℰ≺ (k + n + 1)` can only be its third disjunct, so the right reaches a value
   related at stage `n`
-  (`rightOf` [proof/LR/Guarantee.agda:270](../proof/LR/Guarantee.agda));
+  (`rightOf` [proof/LR/Guarantee.agda:266](../proof/LR/Guarantee.agda));
   `leftOf` is the mirror in `≻`, where the left may blame. Divergence (parts 2
   and 4) is the contrapositive of convergence on the other side.
 * The observation at a base type is read off `𝒱` at stage 0: at
@@ -2222,15 +2664,16 @@ Each point with the place in the Agda or notes that supports it.
 * **`∀⊑`.**  `∀X. X ⇒ X ⊑ ★ ⇒ ★` is a rule of imprecision
   (Section 2), consistency is "common lower bound", and the guarantee
   holds for the cast calculus.
-  The calculus pays with `inst` / `gen` casts, and the guarantee
+  The calculus pays with `ν̅` / `ν` casts, and the guarantee
   with the eager normal form of compiled casts (Section 7).
 
-* **Runtime type allocation instead of `ν`.**  A type application
-  allocates `α := A` in a global store (`β-Λ`, `β-inst`, `β-gen`,
-  `β-∀♯`); terms have no `ν` binder (until Step 2).  Reduction
-  never reads the store, so in the logical relation a store is just
-  its size.  Instantiation is side-effect free: it allocates and wraps
-  but never blames (Section 6).
+* **Allocation at the binder only.**  A type application compiles to
+  c26's binder `να:=A. L α ⟨ c ⟩`, which is the only construct that
+  allocates (`ν-step`); a `ν̅` cast becomes a binder.  Instantiation
+  `V α` allocates nothing, never blames and substitutes nothing, since
+  in the Agda the shift of `V` is part of the constructor `V •`
+  (Sections 5 and 6).  Reduction never reads the store, so in the
+  logical relation a store is just its size.
 
 * **An observational guarantee.**  The public statement observes only
   constants (`ConstOrInj` in part 1, equal constants in part 3), not
@@ -2239,18 +2682,18 @@ Each point with the place in the Agda or notes that supports it.
   type.  Example: part 1 at `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3` says exactly
   "3 or 3 injected".
 
-* **Codes instead of semantic relations (DGG).**  The `∀`
-  clauses must quantify over relations, and the fundamental lemma
-  instantiates them with `𝒱⟦ q ⟧`.  A `Set`-valued relation quantified
-  inside `Set` lands in `Set₁`, so with `--safe` and no impredicative
-  universe `𝒱⟦ q ⟧` would not be among the relations quantified over.
-  The DGG relation therefore quantifies over **codes** (descriptors
-  in the Agda), first
-  order syntax (a precision derivation plus an environment of seal
-  lists), and builds the new variable's semantic leaf from the
-  code at stages below the clause's own.  Worlds then hold
-  partners' codes and need no staging ([logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md),
-  Section 6.11).
+* **New names instead of codes.**  The `∀` clauses must say what the
+  bound variable's values are.  GTSFImp instantiated at any type, so its
+  clauses quantified over codes (first-order syntax naming a relation,
+  since a `Set`-valued relation quantified inside `Set` lands in
+  `Set₁`) and built a semantic leaf from the code below the clause's
+  stage.  In GTSFNu every instantiation is at a name, so the clauses
+  quantify over new names and their entries, read as store names'
+  entries are.  The codes, the semantic leaves and the conversion
+  lemma's oracles are gone; the relation's definitions went from 601
+  code lines and 166 definitions to 543 and 149.
+  The price is that the clause's producer must choose the new left
+  name's tag (Section 10, Finding F2).
 
 * **Two step-counting directions.**  The DGG uses two expression
   relations (`≺` counts the left's steps, `≻` the right's), as in New,
@@ -2262,32 +2705,140 @@ Each point with the place in the Agda or notes that supports it.
   vectors; order-preserving embeddings are canonical (`ε↪ᵗ` for the
   empty context), so the renaming laws hold on the nose.
 
-* **Rows proved, not assumed.**  The cast lemma's induction has no
-  open hypotheses; the two longest-blocked rows were shown reachable by
-  compiled programs before being proved
+* **Rows proved, not assumed.**  In GTSFImp the cast lemma's induction
+  has no open hypotheses; the two longest-blocked rows were shown
+  reachable by compiled programs before being proved
   ([cast-reachability.md](../../GTSFImp/notes/cast-reachability.md),
-  [outer-replay.md](../../GTSFImp/notes/outer-replay.md)).  A proposed redefinition of the
-  `∀` clauses was checked on paper and rejected
+  [outer-replay.md](../../GTSFImp/notes/outer-replay.md)).  A proposed
+  redefinition of the `∀` clauses was checked on paper and rejected
   ([decoupled-forall.md](../../GTSFImp/notes/decoupled-forall.md)).
+  TODO(coordinator): confirm after the port that the same holds for
+  GTSFNu's cast lemma.
 
 
 # 12. Where to start reading the Agda
 
 1. `README.md`, then this file.
 2. The language: `Types.agda`, `Imprecision.agda`, `Consistency.agda`
-   (to `_⊢_∼_` and `refl∼`), `CastTerms.agda`, `Coercion.agda`,
+   (to `_⊢_∼_` and `refl∼`), `Coercion.agda`, `CastTerms.agda`,
    `Reduction.agda`.  Run the examples in `Example.agda`.
-3. The compiler: `Elaborate.agda`, `EagerCast.agda`.
+3. The compiler: `Elaborate.agda` (`tyApp`), `EagerCast.agda`.
 4. The statement, `GradualGuarantee.agda`, and its examples,
    `GradualGuaranteeExamples.agda`.
 5. DGG relation: `proof/LR/Precision.agda`, `proof/LR/Desc.agda`,
    `proof/LR/World.agda`, `proof/LR/Relation.agda`,
-   `proof/LR/Semantic.agda`, `proof/LR/Fundamental.agda`,
-   `proof/LR/Guarantee.agda`; the cast lemma's dispatch is
-   `proof/LR/CastInduction.agda`.
+   `proof/LR/Semantic.agda`; the type application,
+   `proof/LR/CompatTyApp.agda` and `proof/LR/TyAppReveal.agda`; the
+   cast lemma's interface, `proof/LR/CastLemma.agda`.
+6. The fundamental lemma and the guarantee,
+   `proof/LR/Fundamental.agda` and `proof/LR/Guarantee.agda`; the cast
+   lemma's dispatch, `proof/LR/CastInduction.agda`.
+   TODO(coordinator): confirm after the port.
 
 `proof/DGG/` holds an earlier simulation-based attempt at the
 guarantee (cast-term imprecision with world rebasing; much of
-`Rationale.md` is about it); the guarantee on main is proved through
-`proof/LR/`.
+`GTSFImp/Rationale.md` is about it); the guarantee is proved through
+`proof/LR/`.  In Step 2 its two type-application rules relate `tyApp`
+binders, its `Elab` is the eager, store-free relation, and its
+checkpoints of Step 1a runs (`Example12Worlds`, most of `Examples2`)
+are deleted: their stores, such as `[★, ＇0, ℕ]`, are ones Step 2 runs
+never produce, and their intermediate states contain `V •`, for which
+cast-term imprecision has no rule.
 
+
+# 13. Risks of Step 2 checked by hand
+
+Before the port, each risk of Step 2 was run by hand on concrete
+programs against the rules of Sections 5, 6 and 10.  None failed
+except R3's transfer, which Finding F2 refuted and fix A+ repaired.
+**[hand]** means checked by hand; **[sketch]** that the argument is
+the shape of a proof, not a proof.
+
+## R1. GenSafe and `(V ⟨ να. c ⟩) α —→ V ⟨ c[α] ⟩`
+
+The result is a value.  Example: O1's `G` computes to
+`V = (λy. y) ⟨ να. α! → α? ⟩`, and `V β₁ —→ (λy. y) ⟨ β₁! → β₁? ⟩`, a
+value (`c → d` is inert).  In `blameExample`, `νX. νY. (X! → Y! → ？X)`,
+the first instantiation gives `V ⟨ νY. (α! → Y! → ？α) ⟩`, a value
+because the inner body is `GenSafe`.  The one way to break it, a `ν`
+body that starts with `ν̅`, is excluded by `GenSafe` in validity;
+compiled casts are eager, and reduction never forms a new `ν` body.
+**[hand]**
+
+## R2. Type preservation with modes
+
+The plan's example is typed at every step:
+
+    V ⟨ ν̅α. α♯ → α♭ ⟩                    ν̅'s body: α at X♯, α := ★
+    —→ να:=★. V α ⟨ α♯ → α♭ ⟩             ⊢ν: (Σ, α:=★) ⊢♯ α♯ → α♭
+    —→[β₁:=★] (V β₁) ⟨ β₁♯ → β₁♭ ⟩        ⊢•: V : ∀X. X ⇒ X
+    —→ (λy. y) ⟨ β₁! → β₁? ⟩ ⟨ β₁♯ → β₁♭ ⟩
+       inner cast: β₁ at ★∼X (tags), store-lift weakened to α := ★;
+       outer cast: β₁ at X♯ (seals)
+
+The tag `β₁!` and the seal `β₁♯` sit in different casts, each with its
+own modes; c26's invariant (i) is not needed.  `β-Λ•` needs typing
+under `store-lift` to weaken to `store-bind` (a `Λ`-bound variable has
+no seals, since it has no store entry); `β-∀•`'s body is at mode
+`X∼X`, so it has only `id` at `α`.  **[hand]**
+
+## R3. The cast lemma's intermediate world, in the replay cases
+
+The paper check's counterexample (Section 10, "Replay"): case 6 uses
+its hypothesis, the pair clause of `U` and `W`, at an intermediate
+world: the hypothesis world with `α` added on the left and `β₁` on the
+right, and `β₂` reserved.  In it `β₁` is the newest store name (taken
+from the reservation, which the clause allows), and the re-run of
+`W β₁` takes the reserved `β₂` for its `γ`, arriving at the program's
+`W′` by determinism.  This works for the second call too (goal world
+`[α₁, α₁′, α₂] / [β₁, β₂]`): the intermediate world skips `α₁` and
+`α₁′` on the left and is `[β₁]` with `β₂` reserved on the right.  In
+the intermediate world `α` is paired with `β₁`, while in the goal's
+world it is left-only; the transfer lemmas carry the result over,
+since the goal copies the hypothesis's tag (fix A+).  **[hand,
+sketch]**  For the O1 programs and c26's Examples 20 and 21 (a `ν̅`
+meeting a `να` value) the re-run allocates nothing, so the
+intermediate world needs no reservation.  **[hand]**
+
+## R4. The guarded clause with an entry in place of a semantic leaf
+
+In `≻`, the mp `(ΛX. λx:X. x)` instantiated at `ℕ` (the `•⊑` case:
+only the left instantiates) against an lp of type `★`, then applied to
+`3` against `3 ⟨ ℕ! ⟩`.  The target is `ℕ ⇒ ℕ ⊑ ★`, read by `G n₁` as
+`funStar ≻ (n₁ − 1)`.
+
+* The left binder allocates `α := ℕ` (an uncounted left step in `≻`);
+  the proof picks α's entry `E = seals α [] [] (ι⊑★)`.
+* The guarded clause at the values' stage `n₁ = k + 1`, at `n′ = n₁`,
+  gives the body `X ⇒ X ⊑ ★` by `Gᵇ (k + 1)`, which is `funStar ≻ k`
+  with `X ↦ E`: the same budget the target needs.
+* An argument pair at stage `m ≤ k`, `3` against `3 ⟨ ℕ! ⟩` at `ι⊑★`:
+  the left's reveal seals it to `3 ⟨ α♯ ⟩`; at `X⊑★` the leaf `E`
+  peels `α♯` and reads its contents by `G m (ι⊑★)` (guarded, no right
+  wrapper).  The result comes back at `X⊑★`, is unsealed by the left's
+  `α♭`, and is read by the same `G m′ (ι⊑★)` the target asks for.
+
+So the entry, read at the same stage after peeling the left seal, does
+what Step 1a's bound `n′ − 1` on the semantic leaf did, with no bound.
+**[hand]**
+
+## R5. Instantiations that reach a `ν̅`
+
+* Under a `∀X` cross (R3): replay, kept.
+* At the head of a `να` body: excluded by `GenSafe` (R1).
+* Inside a function coercion: runs at application, not at
+  instantiation (`notes/step2-paper-check.md`, attempt 5).  **[hand]**
+
+## c26's Examples 8 and 19
+
+* Example 8 (instantiate `id` at `ι` and at `★`): both sides compile
+  to binders, `να:=ι. id α ⟨ α♯ → α♭ ⟩` (more precise) against
+  `να:=★. id α ⟨ α♯ → α♭ ⟩`; the
+  `•⊑•` case pairs the two new names with the entry `ι⊑★` (the type
+  arguments' precision).  Runs as in c26.  **[hand]**
+* Example 19 (rebinding, `β := α`): the inner binder
+  `νβ:=X. (ΛY. λy:Y. y) β ⟨ β♯ → β♭ ⟩` is typed with `X` a `Λ`-bound
+  variable (no store entry; the binding `β := X` is any type).  At run
+  time `X` is `α`, so `β := α`: β's entry's contents are described
+  through α's entry, as store names bound to names are.  **[hand,
+  sketch]**

@@ -183,7 +183,7 @@ record NewPair (w : World) : Set where
     {ΔRᴺ} : TyCtx
     preᴺ : Prefix (sucℕ (storeR w)) ΔRᴺ
     ρᴺ : ΔR w ↪ᵗ ΔRᴺ
-    step : Step1 (pre w) (bind Ar) preᴺ ρᴺ
+    stepᴺ : Step1 (pre w) (bind Ar) preᴺ ρᴺ
     entryᴺ : Entry (sucℕ (ΔL w)) ΔRᴺ
     entry-ok : PairEntry (toRenameᵗ (ιᴾ preᴺ) zero)
       (renameᵗ (toRenameᵗ (ιᴾ preᴺ)) (⇑ᵗ Ar)) entryᴺ

@@ -2,52 +2,47 @@ module proof.LR.SubstLemma where
 
 -- File Charter:
 --   * The substitution lemma for the value relation (notes/logrel-dgg.md,
---     Section 6.9, item 4): relating at `p : A ⊑ B` with the bound
---     variable read at `q` is relating at the derivation of the
---     substituted types that `•⊑•` or `•⊑` carries.
+--     Section 6.9, item 4): relating at `p : A ⊑ B` under an
+--     interpretation whose leaves read as the substitutes is relating at
+--     the substituted derivation.
 --   * First a renaming lemma: the value relation at a renamed derivation,
 --     under an interpretation that agrees along the renaming, is the
 --     value relation at the original.  The substitution lemma needs it
 --     for the weakenings under binders.
 --   * Then the substitution lemma for a substitution of derivations
 --     (`proof.LR.PrecisionSubst`): the interpretations agree on the
---     types and, below a stage bound, at every variable, where the leaf
---     of the first is the value relation of the second at the
---     substituted derivation.  The bound is there because the semantic
---     leaf of a type application's bound variable is empty from its
---     stage on.
+--     types and, below a stage bound, at every variable, where the
+--     entry of the first is the value relation of the second at the
+--     substituted derivation.
 --   * The lemma holds at positive stages.  At stage 0 a left-only
---     variable's guarded leaf holds in `≻` while the relation at its
+--     variable's guarded entry holds in `≻` while the relation at its
 --     substitute may not; but the expression relation never needs a
 --     value at stage 0 (`ℰᵍ-map⁺`): a value reached there took all the
 --     counted steps.
 --   * Both lemmas are one induction on the derivation and the stage,
---     mirroring `𝒱-resp`; each case gives both directions.
---   * The instances: a type application's bound variable is read by
---     the `∀⊑∀` (`•⊑•`) or `∀⊑` (`•⊑`) clause through a descriptor of
---     `q` and the interpretation's own entries.  Uniqueness of
---     precision (`proof.LR.PrecisionUnique`) replaces the substituted
---     derivation by the rule's premise.
+--     mirroring `𝒱-resp`; each case gives both directions.  In the `∀`
+--     clauses the new name's entry is the same on both sides
+--     (notes/step2-design.md, "The relation's `∀` clauses"), so the
+--     bound variable agrees by reflexivity.
+--   * `envI-↑`: a descriptor over the interpretation's own entries, read
+--     in a future world, is the transported interpretation.
 
 open import Data.Empty using (⊥-elim)
 import Data.Fin as Fin
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≤′_; ≤′-refl;
-  ≤′-step; _≤?_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤′⇒≤; ≤⇒≤′; ≤-<-trans; <-trans;
-  n<1+n; ≤-pred; +-identityʳ; ≤-trans; <⇒≤)
+  ≤′-step; s≤s; z≤n)
+open import Data.Nat.Properties using (≤′⇒≤; ≤-<-trans; <-trans;
+  n<1+n; +-identityʳ; ≤-trans; <⇒≤)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Unit using (⊤)
 open import Data.Vec using (Vec)
 import Data.Vec as Vec
-import Data.List as L
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
-open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
+open import Consistency using (_↪ᵗ_; toRenameᵗ)
+open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; _•;
   $; _⊕[_]_; _⟨_⟩; blame)
 open import proof.LR.Precision
 open import proof.LR.Desc
@@ -58,10 +53,8 @@ open import Reduction using ([])
 open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
-open import proof.LR.Monotone using (𝒱<→𝒱; 𝒱→𝒱<; G≤→G; G→G≤;
-  envI-transport)
+open import proof.LR.Monotone using (envI-transport)
 open import proof.LR.PrecisionSubst
-open import proof.LR.PrecisionUnique using (⊑-unique)
 
 private
   variable
@@ -94,10 +87,9 @@ open _⇔_ public
 ×-⇔ f g = iff (λ r → to f (proj₁ r) , to g (proj₂ r))
   (λ r → from f (proj₁ r) , from g (proj₂ r))
 
-leafRel-⇔ : ∀ d n w {l l′ : Leaf (ΔL w) (ΔR w)} → l ≈ˡ l′
-  → ∀ {Vl Vr} → leafRel d n w l Vl Vr ⇔ leafRel d n w l′ Vl Vr
-leafRel-⇔ d n w h =
-  iff (leafRel-resp d n w h) (leafRel-resp d n w (≈ˡ-sym h))
+entry-⇔ : ∀ d n w {l l′ : Entry (ΔL w) (ΔR w)} → l ≡ l′
+  → ∀ {Vl Vr} → entry d n w l Vl Vr ⇔ entry d n w l′ Vl Vr
+entry-⇔ d n w eq = iff (entry-≡ d n w eq) (entry-≡ d n w (sym eq))
 
 ------------------------------------------------------------------------
 -- Types
@@ -122,27 +114,6 @@ substᵗ-∘ τ σ (`∀ A) = cong `∀
   → substᵗ (T •ˢ σ) (⇑ᵗ A) ≡ substᵗ σ A
 •ˢ-shift T σ A =
   trans (substᵗ-rename (T •ˢ σ) Fin.suc A) (substᵗ-cong A (λ X → refl))
-
--- the type annotations of the `∀` clauses
-annot-ren : ∀ {Θ} {f : Δ₁ ⇒ˢ Θ} {g : Δ₂ ⇒ˢ Θ} {ρ : Δ₁ ⇒ʳ Δ₂}
-  → (∀ X → f X ≡ g (ρ X))
-  → ∀ A → substᵗ (extsᵗ f) A ≡ substᵗ (extsᵗ g) (renameᵗ (extᵗ ρ) A)
-annot-ren {f = f} {g} {ρ} h A =
-  trans (substᵗ-cong A pw) (sym (substᵗ-rename (extsᵗ g) (extᵗ ρ) A))
-  where
-  pw : ∀ X → extsᵗ f X ≡ extsᵗ g (extᵗ ρ X)
-  pw Fin.zero = refl
-  pw (Fin.suc X) = cong ⇑ᵗ (h X)
-
-annot-subst : ∀ {Θ} {f : Δ₁ ⇒ˢ Θ} {g : Δ₂ ⇒ˢ Θ} {σ : Δ₁ ⇒ˢ Δ₂}
-  → (∀ X → f X ≡ substᵗ g (σ X))
-  → ∀ A → substᵗ (extsᵗ f) A ≡ substᵗ (extsᵗ g) (substᵗ (extsᵗ σ) A)
-annot-subst {f = f} {g} {σ} h A =
-  trans (substᵗ-cong A pw) (sym (substᵗ-∘ (extsᵗ g) (extsᵗ σ) A))
-  where
-  pw : ∀ X → extsᵗ f X ≡ substᵗ (extsᵗ g) (extsᵗ σ X)
-  pw Fin.zero = refl
-  pw (Fin.suc X) = trans (cong ⇑ᵗ (h X)) (sym (substᵗ-shift g (σ X)))
 
 -- stage bounds
 below : ∀ {a b N} → a ≤′ b → b < N → a < N
@@ -207,14 +178,14 @@ pred< {k} lt = <-trans (n<1+n k) lt
 -- a paired variable
 𝒱-XY : ∀ d n {Ψ : Corr Δ Δ′} {X Y} (x : Ψ ∋ X ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → leafRel d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
+  → entry d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
 𝒱-XY ≺ n x w = ⇔-id
 𝒱-XY ≻ n x w = ⇔-id
 
 -- a left-only variable
 𝒱-X★ : ∀ d n {Ψ : Corr Δ Δ′} {X} (o : Ψ ∋ X only) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → leafRel d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
+  → entry d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
 𝒱-X★ ≺ n o w = ⇔-id
 𝒱-X★ ≻ n o w = ⇔-id
 
@@ -239,11 +210,11 @@ pred< {k} lt = <-trans (n<1+n k) lt
 ------------------------------------------------------------------------
 
 record RenI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
-    (δ₁ : Interp Δ₁ Δ₁′ ΘL ΘR) (δ₂ : Interp Δ₂ Δ₂′ ΘL ΘR) : Set₁ where
+    (δ₁ : Interp Δ₁ Δ₁′ ΘL ΘR) (δ₂ : Interp Δ₂ Δ₂′ ΘL ΘR) : Set where
   field
     rl≡ : ∀ X → δl δ₁ X ≡ δl δ₂ (ρl R X)
     rr≡ : ∀ Y → δr δ₁ Y ≡ δr δ₂ (ρr R Y)
-    rleaf : ∀ X → leaf δ₁ X ≈ˡ leaf δ₂ (ρl R X)
+    rleaf : ∀ X → leaf δ₁ X ≡ leaf δ₂ (ρl R X)
 
 open RenI public
 
@@ -265,31 +236,32 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ �
     cong (renameᵗ (toRenameᵗ σL)) (rl≡ h X)
   rr≡ (RenI-transport σL σR h) Y =
     cong (renameᵗ (toRenameᵗ σR)) (rr≡ h Y)
-  rleaf (RenI-transport σL σR h) X = transportLeaf-resp σL σR (rleaf h X)
+  rleaf (RenI-transport σL σR h) X = cong (renameEntry σL σR) (rleaf h X)
 
-  RenI-extPair : ∀ {T T′} {l : Leaf ΘL ΘR} → RenI R δ₁ δ₂
+  RenI-extPair : ∀ {T T′} {l : Entry ΘL ΘR} → RenI R δ₁ δ₂
     → RenI (ext-pairᴿ R) (extPairI T T′ l δ₁) (extPairI T T′ l δ₂)
   rl≡ (RenI-extPair h) Fin.zero = refl
   rl≡ (RenI-extPair h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extPair h) Fin.zero = refl
   rr≡ (RenI-extPair h) (Fin.suc Y) = rr≡ h Y
-  rleaf (RenI-extPair h) Fin.zero = ≈ˡ-refl
+  rleaf (RenI-extPair h) Fin.zero = refl
   rleaf (RenI-extPair h) (Fin.suc X) = rleaf h X
 
-  RenI-extOnly : ∀ {T} {l : Leaf ΘL ΘR} → RenI R δ₁ δ₂
+  RenI-extOnly : ∀ {T} {l : Entry ΘL ΘR} → RenI R δ₁ δ₂
     → RenI (ext-onlyᴿ R) (extOnlyI T l δ₁) (extOnlyI T l δ₂)
   rl≡ (RenI-extOnly h) Fin.zero = refl
   rl≡ (RenI-extOnly h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extOnly h) Y = rr≡ h Y
-  rleaf (RenI-extOnly h) Fin.zero = ≈ˡ-refl
+  rleaf (RenI-extOnly h) Fin.zero = refl
   rleaf (RenI-extOnly h) (Fin.suc X) = rleaf h X
 
-  RenI-extDead : ∀ {T} → RenI R δ₁ δ₂
-    → RenI (ext-deadᴿ R) (extDeadI T δ₁) (extDeadI T δ₂)
+  -- a dead variable's interpretation extends on the left only
+  RenI-extDead : ∀ {T} {l : Entry ΘL ΘR} → RenI R δ₁ δ₂
+    → RenI (ext-deadᴿ R) (extOnlyI T l δ₁) (extOnlyI T l δ₂)
   rl≡ (RenI-extDead h) Fin.zero = refl
   rl≡ (RenI-extDead h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extDead h) Y = rr≡ h Y
-  rleaf (RenI-extDead h) Fin.zero = ≈ˡ-refl
+  rleaf (RenI-extDead h) Fin.zero = refl
   rleaf (RenI-extDead h) (Fin.suc X) = rleaf h X
 
 RenI-↑ : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ Ψ′}
@@ -302,26 +274,26 @@ RenI-↑ h e = RenI-transport (ρL e) (ρR e) h
 module _ {Ψ : Corr Δ Δ′} {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
     {δ : Interp Δ Δ′ ΘL ΘR} where
 
-  RenI-wkPair : ∀ {T T′} {l : Leaf ΘL ΘR}
+  RenI-wkPair : ∀ {T T′} {l : Entry ΘL ΘR}
     → RenI (wk-pairᴿ {Ψ = Ψ}) (transportI σL σR δ)
         (transportI σL σR (extPairI T T′ l δ))
   rl≡ RenI-wkPair X = refl
   rr≡ RenI-wkPair Y = refl
-  rleaf RenI-wkPair X = ≈ˡ-refl
+  rleaf RenI-wkPair X = refl
 
-  RenI-wkOnly : ∀ {T} {l : Leaf ΘL ΘR}
+  RenI-wkOnly : ∀ {T} {l : Entry ΘL ΘR}
     → RenI (wk-onlyᴿ {Ψ = Ψ}) (transportI σL σR δ)
         (transportI σL σR (extOnlyI T l δ))
   rl≡ RenI-wkOnly X = refl
   rr≡ RenI-wkOnly Y = refl
-  rleaf RenI-wkOnly X = ≈ˡ-refl
+  rleaf RenI-wkOnly X = refl
 
-  RenI-wkDead : ∀ {T}
+  RenI-wkDead : ∀ {T} {l : Entry ΘL ΘR}
     → RenI (wk-deadᴿ {Ψ = Ψ}) (transportI σL σR δ)
-        (transportI σL σR (extDeadI T δ))
+        (transportI σL σR (extOnlyI T l δ))
   rl≡ RenI-wkDead X = refl
   rr≡ RenI-wkDead Y = refl
-  rleaf RenI-wkDead X = ≈ˡ-refl
+  rleaf RenI-wkDead X = refl
 
 -- the ground a left-only `∀`'s body predicts, under renaming
 injOf-ren : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′) {A B}
@@ -350,8 +322,8 @@ mutual
   𝒱-ren ≻ n R ★⊑★ w h = G-ren n R ★⊑★ w h
   𝒱-ren ≺ n R ι⊑ι w h = ⇔-id
   𝒱-ren ≻ n R ι⊑ι w h = ⇔-id
-  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h = leafRel-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h = leafRel-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h = entry-⇔ ≺ n w (rleaf h X)
+  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h = entry-⇔ ≻ n w (rleaf h X)
   𝒱-ren ≺ n R (⇒⊑⇒ p q) w h = funRel-ren ≺ n R p q w h
   𝒱-ren ≻ n R (⇒⊑⇒ p q) w h = funRel-ren ≻ n R p q w h
   𝒱-ren ≺ n R (∀⊑∀ p) w h = allPair-ren ≺ n R p w h
@@ -360,8 +332,8 @@ mutual
   𝒱-ren ≻ n R (⇒⊑★ p q) w h = G-ren n R (⇒⊑★ p q) w h
   𝒱-ren ≺ n R ι⊑★ w h = ⇔-id
   𝒱-ren ≻ n R ι⊑★ w h = G-ren n R ι⊑★ w h
-  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h = leafRel-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h = leafRel-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h = entry-⇔ ≺ n w (rleaf h X)
+  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h = entry-⇔ ≻ n w (rleaf h X)
   𝒱-ren ≺ n R (∀⊑ {B = ★} a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnly-ren ≺ n R p w h)
   𝒱-ren ≺ n R (∀⊑ {B = ＇ Y} a z p) w h = allOnly-ren ≺ n R p w h
@@ -398,7 +370,7 @@ mutual
   G-ren (suc k) R ★⊑★ w h = ⇔-id
   G-ren (suc k) R (⇒⊑★ p q) w h = funStar-ren ≻ k R p q w h
   G-ren (suc k) R ι⊑★ w h = ⇔-id
-  G-ren (suc k) R (X⊑★ {X = X} x) w h = leafRel-⇔ ≻ (suc k) w (rleaf h X)
+  G-ren (suc k) R (X⊑★ {X = X} x) w h = entry-⇔ ≻ (suc k) w (rleaf h X)
   G-ren (suc k) R (∀⊑ a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren ≻ (suc k) R p w h)
   G-ren (suc k) R (∀⊑★ p) w h = allDeadStar-ren ≻ k R p w h
@@ -436,29 +408,22 @@ mutual
     → ∀ {Vl Vr} → allOnlyG d n p w δ₁ Vl Vr
         ⇔ allOnlyG d n (renᵖ (ext-onlyᴿ R) p) w δ₂ Vl Vr
   allOnlyG-ren d zero R p w h = ⇔-id
-  allOnlyG-ren d (suc k) R {A = A} p w h {Vl = Vl} =
-    iff (λ r e le c oc →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 to (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
-                      (RenI-↑ (RenI-extOnly {T = leftTyS c}
-                        (RenI-↑ h e)) e′)))
-               (r e le c oc)))
-        (λ r e le c oc →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 from (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
-                        (RenI-↑ (RenI-extOnly {T = leftTyS c}
-                          (RenI-↑ h e)) e′)))
-               (r e le c oc)))
+  allOnlyG-ren d (suc k) R p w h =
+    iff (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
+                    (hO e no e′)))
+             (r e le no))
+        (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
+                      (hO e no e′)))
+             (r e le no))
+    where
+    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no))) e′
 
   funRel-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
       {A A′ B B′} (p : Ψ ⊢ A ⊑ A′) (q : Ψ ⊢ B ⊑ B′) w
@@ -494,7 +459,8 @@ mutual
   funStar-ren d n R p q w h {Vr = ƛ M} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = L · M} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = Λ M} = iff (λ ()) (λ ())
-  funStar-ren d n R p q w h {Vr = L ⦂∀ C [ T ]} = iff (λ ()) (λ ())
+  funStar-ren d n R p q w h {Vr = ν:= T ∙ L ⟨ c ⟩} = iff (λ ()) (λ ())
+  funStar-ren d n R p q w h {Vr = V •} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = $ κ} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = L ⊕[ op ] M} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = Wr ⟨ c ⟩} =
@@ -509,33 +475,22 @@ mutual
     → RenI R δ₁ δ₂
     → ∀ {Vl Vr} → allPair d n p w δ₁ Vl Vr
         ⇔ allPair d n (renᵖ (ext-pairᴿ R) p) w δ₂ Vl Vr
-  allPair-ren d n R {A = A} {B = B} p w h {Vl = Vl} {Vr = Vr} =
-    iff (λ r e le c wf T₀ eqT B₀ eqB →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 to (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
-                      (RenI-↑ (RenI-extPair {T = leftTyS c}
-                        {T′ = rightTyS c} (RenI-↑ h e)) e′)))
-               (r e le c wf T₀ eqT B₀
-                 (trans (annot-ren (rr≡ (RenI-↑ h e)) B)
-                   eqB))))
-        (λ r e le c wf T₀ eqT B₀ eqB →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 from (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
-                        (RenI-↑ (RenI-extPair {T = leftTyS c}
-                          {T′ = rightTyS c} (RenI-↑ h e)) e′)))
-               (r e le c wf T₀ eqT B₀
-                 (trans (sym (annot-ren (rr≡ (RenI-↑ h e)) B))
-                   eqB))))
+  allPair-ren d n R p w h =
+    iff (λ r e le np →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
+                    (hP e np e′)))
+             (r e le np))
+        (λ r e le np →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
+                      (hP e np e′)))
+             (r e le np))
+    where
+    hP = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+      RenI-↑ (RenI-extPair (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np))) e′
 
   allOnly-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A B} (p : only Ψ ⊢ A ⊑ B) w
@@ -544,29 +499,22 @@ mutual
     → RenI R δ₁ δ₂
     → ∀ {Vl Vr} → allOnly d n p w δ₁ Vl Vr
         ⇔ allOnly d n (renᵖ (ext-onlyᴿ R) p) w δ₂ Vl Vr
-  allOnly-ren d n R {A = A} p w h {Vl = Vl} =
-    iff (λ r e le c oc →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 to (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
-                      (RenI-↑ (RenI-extOnly {T = leftTyS c}
-                        (RenI-↑ h e)) e′)))
-               (r e le c oc)))
-        (λ r e le c oc →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 from (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
-                        (RenI-↑ (RenI-extOnly {T = leftTyS c}
-                          (RenI-↑ h e)) e′)))
-               (r e le c oc)))
+  allOnly-ren d n R p w h =
+    iff (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
+                    (hO e no e′)))
+             (r e le no))
+        (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
+                      (hO e no e′)))
+             (r e le no))
+    where
+    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no))) e′
 
   allDead-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) w
@@ -575,28 +523,22 @@ mutual
     → RenI R δ₁ δ₂
     → ∀ {Vl Vr} → allDead d n p w δ₁ Vl Vr
         ⇔ allDead d n (renᵖ (ext-deadᴿ R) p) w δ₂ Vl Vr
-  allDead-ren d n R {A = A} p w h {Vl = Vl} =
-    iff (λ r e le c wf T₀ eqT →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 to (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
-                      (RenI-↑ (RenI-extDead {T = leftTyS c} (RenI-↑ h e)) e′)))
-               (r e le c wf T₀ eqT)))
-        (λ r e le c wf T₀ eqT →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-ren (rl≡ (RenI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 from (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
-                        (RenI-↑ (RenI-extDead {T = leftTyS c}
-                          (RenI-↑ h e)) e′)))
-               (r e le c wf T₀ eqT)))
+  allDead-ren d n R p w h =
+    iff (λ r e le np →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
+                    (hD e np e′)))
+             (r e le np))
+        (λ r e le np →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
+                      (hD e np e′)))
+             (r e le np))
+    where
+    hD = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+      RenI-↑ (RenI-extDead (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np))) e′
 
   allDeadStar-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) w
@@ -609,7 +551,8 @@ mutual
   allDeadStar-ren d n R p w h {Vr = ƛ M} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = L · M} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = Λ M} = iff (λ ()) (λ ())
-  allDeadStar-ren d n R p w h {Vr = L ⦂∀ C [ T ]} = iff (λ ()) (λ ())
+  allDeadStar-ren d n R p w h {Vr = ν:= T ∙ L ⟨ c ⟩} = iff (λ ()) (λ ())
+  allDeadStar-ren d n R p w h {Vr = V •} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = $ κ} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = L ⊕[ op ] M} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = Wr ⟨ c ⟩} =
@@ -629,10 +572,10 @@ record SubI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub �
     sl≡ : ∀ X → δl δ₁ X ≡ substᵗ (δl δ₂) (σl S X)
     sr≡ : ∀ Y → δr δ₁ Y ≡ substᵗ (δr δ₂) (σr S Y)
     sonly : ∀ {X} (x : Ψ ∋ X only) {w′} (e : w′ ⊒ w) {k} → 0 < k → k < N
-      → ∀ {Vl Vr} → leafRel d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → entry d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σo S x) w′ (δ₂ ↑ᴵ e) Vl Vr
     spair : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {w′} (e : w′ ⊒ w) {k} → k < N
-      → ∀ {Vl Vr} → leafRel d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → entry d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σ↔ S x) w′ (δ₂ ↑ᴵ e) Vl Vr
 
 open SubI public
@@ -663,22 +606,22 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
     iff (λ r →
            𝒱-resp d k (σo S x) _ (≈ᴵ-sym (↑ᴵ-trans δ₂ e′ e))
              (to (sonly h x (⊒-trans e′ e) pos lt)
-               (leafRel-resp d k _ (leaf≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
+               (entry-≡ d k _ (leaf≡ (↑ᴵ-trans δ₁ e′ e) X) r)))
         (λ r →
-           leafRel-resp d k _ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δ₁ e′ e) X))
+           entry-≡ d k _ (sym (leaf≡ (↑ᴵ-trans δ₁ e′ e) X))
              (from (sonly h x (⊒-trans e′ e) pos lt)
                (𝒱-resp d k (σo S x) _ (↑ᴵ-trans δ₂ e′ e) r)))
   spair (SubI-↑ h e) {X = X} x e′ {k} lt =
     iff (λ r →
            𝒱-resp d k (σ↔ S x) _ (≈ᴵ-sym (↑ᴵ-trans δ₂ e′ e))
              (to (spair h x (⊒-trans e′ e) lt)
-               (leafRel-resp d k _ (leaf≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
+               (entry-≡ d k _ (leaf≡ (↑ᴵ-trans δ₁ e′ e) X) r)))
         (λ r →
-           leafRel-resp d k _ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δ₁ e′ e) X))
+           entry-≡ d k _ (sym (leaf≡ (↑ᴵ-trans δ₁ e′ e) X))
              (from (spair h x (⊒-trans e′ e) lt)
                (𝒱-resp d k (σ↔ S x) _ (↑ᴵ-trans δ₂ e′ e) r)))
 
-  SubI-extPair : ∀ {T T′} (l : Leaf (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
+  SubI-extPair : ∀ {T T′} (l : Entry (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
     → SubI (exts-pairˢ S) d N w (extPairI T T′ l δ₁) (extPairI T T′ l δ₂)
   sl≡ (SubI-extPair l h) Fin.zero = refl
   sl≡ (SubI-extPair {T = T} l h) (Fin.suc X) =
@@ -694,7 +637,7 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
     ⇔-trans (spair h x e lt)
       (𝒱-ren d k wk-pairᴿ (σ↔ S x) _ (RenI-wkPair (ρL e) (ρR e)))
 
-  SubI-extOnly : ∀ {T} (l : Leaf (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
+  SubI-extOnly : ∀ {T} (l : Entry (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
     → SubI (exts-onlyˢ S) d N w (extOnlyI T l δ₁) (extOnlyI T l δ₂)
   sl≡ (SubI-extOnly l h) Fin.zero = refl
   sl≡ (SubI-extOnly {T = T} l h) (Fin.suc X) =
@@ -711,46 +654,47 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
       (⇔-trans (𝒱-ren d k wk-onlyᴿ (σ↔ S x) _ (RenI-wkOnly (ρL e) (ρR e)))
         (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-onlyᴿ (σ↔ S x)) _))
 
-  SubI-extDead : ∀ {T} → SubI S d N w δ₁ δ₂
-    → SubI (exts-deadˢ S) d N w (extDeadI T δ₁) (extDeadI T δ₂)
-  sl≡ (SubI-extDead h) Fin.zero = refl
-  sl≡ (SubI-extDead {T = T} h) (Fin.suc X) =
+  -- a dead variable's interpretation extends on the left only
+  SubI-extDead : ∀ {T} (l : Entry (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
+    → SubI (exts-deadˢ S) d N w (extOnlyI T l δ₁) (extOnlyI T l δ₂)
+  sl≡ (SubI-extDead l h) Fin.zero = refl
+  sl≡ (SubI-extDead {T = T} l h) (Fin.suc X) =
     trans (sl≡ h X) (sym (•ˢ-shift T (δl δ₂) (σl S X)))
-  sr≡ (SubI-extDead h) Y = sr≡ h Y
-  sonly (SubI-extDead h) (only-dead x) e {k} pos lt =
+  sr≡ (SubI-extDead l h) Y = sr≡ h Y
+  sonly (SubI-extDead l h) (only-dead x) e {k} pos lt =
     ⇔-trans (sonly h x e pos lt)
       (⇔-trans (𝒱-ren d k wk-deadᴿ (σo S x) _ (RenI-wkDead (ρL e) (ρR e)))
         (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-deadᴿ (σo S x)) _))
-  spair (SubI-extDead h) (↔-dead x) e {k} lt =
+  spair (SubI-extDead l h) (↔-dead x) e {k} lt =
     ⇔-trans (spair h x e lt)
       (⇔-trans (𝒱-ren d k wk-deadᴿ (σ↔ S x) _ (RenI-wkDead (ρL e) (ρR e)))
         (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-deadᴿ (σ↔ S x)) _))
 
   -- a paired variable, read now
   var-⇔ : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {n} → SubI S d N w δ₁ δ₂ → n < N
-    → ∀ {Vl Vr} → leafRel d n w (leaf δ₁ X) Vl Vr
+    → ∀ {Vl Vr} → entry d n w (leaf δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σ↔ S x) w δ₂ Vl Vr
   var-⇔ {X = X} x {n} h lt =
     iff (λ r →
            𝒱-resp d n (σ↔ S x) w (↑ᴵ-refl {w = w} δ₂)
              (to (spair h x (⊒-refl w) lt)
-               (leafRel-resp d n w (≈ˡ-sym (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
+               (entry-≡ d n w (sym (leaf≡ (↑ᴵ-refl {w = w} δ₁) X)) r)))
         (λ r →
-           leafRel-resp d n w (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)
+           entry-≡ d n w (leaf≡ (↑ᴵ-refl {w = w} δ₁) X)
              (from (spair h x (⊒-refl w) lt)
                (𝒱-resp d n (σ↔ S x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ₂)) r)))
 
   -- a left-only variable, read now
   only-⇔ : ∀ {X} (x : Ψ ∋ X only) {n} → SubI S d N w δ₁ δ₂ → 0 < n
-    → n < N → ∀ {Vl Vr} → leafRel d n w (leaf δ₁ X) Vl Vr
+    → n < N → ∀ {Vl Vr} → entry d n w (leaf δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σo S x) w δ₂ Vl Vr
   only-⇔ {X = X} x {n} h pos lt =
     iff (λ r →
            𝒱-resp d n (σo S x) w (↑ᴵ-refl {w = w} δ₂)
              (to (sonly h x (⊒-refl w) pos lt)
-               (leafRel-resp d n w (≈ˡ-sym (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
+               (entry-≡ d n w (sym (leaf≡ (↑ᴵ-refl {w = w} δ₁) X)) r)))
         (λ r →
-           leafRel-resp d n w (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)
+           entry-≡ d n w (leaf≡ (↑ᴵ-refl {w = w} δ₁) X)
              (from (sonly h x (⊒-refl w) pos lt)
                (𝒱-resp d n (σo S x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ₂)) r)))
 
@@ -847,8 +791,8 @@ mutual
   G-subst (suc k) S bot⊑★ w h lt = iff (λ ()) (λ ())
 
   -- the body of a left-only `∀`, which is not a variable: at stage
-  -- k + 1 it reads the leaves at stage k only, so the substitution needs
-  -- to hold up to k + 1 only (notes/logrel-dgg.md, F2)
+  -- k + 1 it reads the entries at stage k only, so the substitution
+  -- needs to hold up to k + 1 only (notes/logrel-dgg.md, F2)
   Gᵇ-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′)
       {A} → NonVar A → (p : Ψ ⊢ A ⊑ ★) → ∀ {N} w
       {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
@@ -885,32 +829,23 @@ mutual
     → ∀ {Vl Vr} → allOnlyG d n p w δ₁ Vl Vr
         ⇔ allOnlyG d n (substᵖ (exts-onlyˢ S) p) w δ₂ Vl Vr
   allOnlyG-subst d zero S nv p w h lt = ⇔-id
-  allOnlyG-subst d (suc k) S {A = A} nv p w h lt {Vl = Vl} =
-    iff (λ r e le c oc →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 to (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
-                      (SubI-↑ (SubI-extOnly
-                        (sem (onlyLeafS d (∸1-≤′ le) c)) (SubI-↑ h e)) e′)
-                      (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
-               (r e le c oc)))
-        (λ r e le c oc →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map d _ _
-               (λ le′ w″ e′ V V′ →
-                 from (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
-                        (SubI-↑ (SubI-extOnly
-                          (sem (onlyLeafS d (∸1-≤′ le) c)) (SubI-↑ h e))
-                          e′)
-                        (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
-               (r e le c oc)))
+  allOnlyG-subst d (suc k) S nv p w h lt =
+    iff (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
+                    (hO e no e′) (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
+             (r e le no))
+        (λ r e le no →
+           ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
+                      (hO e no e′) (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
+             (r e le no))
+    where
+    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+      SubI-↑ (SubI-extOnly (entryᴼ no)
+        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no))) e′
 
   funRel-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A A′ B B′} (p : Ψ ⊢ A ⊑ A′) (q : Ψ ⊢ B ⊑ B′) {N} w
@@ -954,7 +889,9 @@ mutual
   funStar-subst d n S p q w h lt {Vr = ƛ M} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = L · M} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = Λ M} = iff (λ ()) (λ ())
-  funStar-subst d n S p q w h lt {Vr = L ⦂∀ C [ T ]} = iff (λ ()) (λ ())
+  funStar-subst d n S p q w h lt {Vr = ν:= T ∙ L ⟨ c ⟩} =
+    iff (λ ()) (λ ())
+  funStar-subst d n S p q w h lt {Vr = V •} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = $ κ} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = L ⊕[ op ] M} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = Wr ⟨ c ⟩} =
@@ -969,35 +906,23 @@ mutual
     → SubI S d N w δ₁ δ₂ → n < N
     → ∀ {Vl Vr} → allPair d n p w δ₁ Vl Vr
         ⇔ allPair d n (substᵖ (exts-pairˢ S) p) w δ₂ Vl Vr
-  allPair-subst d n S {A = A} {B = B} p w h lt {Vl = Vl} {Vr = Vr} =
-    iff (λ r e le c wf T₀ eqT B₀ eqB →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 to (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
-                      (SubI-↑ (SubI-extPair (sem (leafBelowS d le c))
-                        (SubI-↑ h e)) e′)
-                      pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c wf T₀ eqT B₀
-                 (trans (annot-subst (sr≡ (SubI-↑ h e)) B)
-                   eqB))))
-        (λ r e le c wf T₀ eqT B₀ eqB →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 from (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
-                        (SubI-↑ (SubI-extPair (sem (leafBelowS d le c))
-                          (SubI-↑ h e)) e′)
-                        pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c wf T₀ eqT B₀
-                 (trans (sym (annot-subst (sr≡ (SubI-↑ h e)) B))
-                   eqB))))
+  allPair-subst d n S p w h lt =
+    iff (λ r e le np →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               to (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
+                    (hP e np e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le np))
+        (λ r e le np →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               from (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
+                      (hP e np e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le np))
+    where
+    hP = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+      SubI-↑ (SubI-extPair (entryᴺ np)
+        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np))) e′
 
   allOnly-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A B} (p : only Ψ ⊢ A ⊑ B) {N} w
@@ -1006,31 +931,23 @@ mutual
     → SubI S d N w δ₁ δ₂ → n < N
     → ∀ {Vl Vr} → allOnly d n p w δ₁ Vl Vr
         ⇔ allOnly d n (substᵖ (exts-onlyˢ S) p) w δ₂ Vl Vr
-  allOnly-subst d n S {A = A} p w h lt {Vl = Vl} =
-    iff (λ r e le c oc →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 to (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
-                      (SubI-↑ (SubI-extOnly (sem (onlyLeafS d le c))
-                        (SubI-↑ h e)) e′)
-                      pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c oc)))
-        (λ r e le c oc →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 from (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
-                        (SubI-↑ (SubI-extOnly (sem (onlyLeafS d le c))
-                          (SubI-↑ h e)) e′)
-                        pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c oc)))
+  allOnly-subst d n S p w h lt =
+    iff (λ r e le no →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               to (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
+                    (hO e no e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le no))
+        (λ r e le no →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               from (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
+                      (hO e no e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le no))
+    where
+    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+      SubI-↑ (SubI-extOnly (entryᴼ no)
+        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no))) e′
 
   allDead-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w
@@ -1039,29 +956,23 @@ mutual
     → SubI S d N w δ₁ δ₂ → n < N
     → ∀ {Vl Vr} → allDead d n p w δ₁ Vl Vr
         ⇔ allDead d n (substᵖ (exts-deadˢ S) p) w δ₂ Vl Vr
-  allDead-subst d n S {A = A} p w h lt {Vl = Vl} =
-    iff (λ r e le c wf T₀ eqT →
-           ℰᵍ-≡
-             (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 to (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
-                      (SubI-↑ (SubI-extDead {T = leftTyS c} (SubI-↑ h e)) e′)
-                      pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c wf T₀ eqT)))
-        (λ r e le c wf T₀ eqT →
-           ℰᵍ-≡
-             (sym (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-               (annot-subst (sl≡ (SubI-↑ h e)) A)))
-             refl
-             (ℰᵍ-map⁺ d _ _
-               (λ le′ pos′ w″ e′ V V′ →
-                 from (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
-                        (SubI-↑ (SubI-extDead {T = leftTyS c} (SubI-↑ h e)) e′)
-                        pos′ (below (≤′-trans le′ le) lt)))
-               (r e le c wf T₀ eqT)))
+  allDead-subst d n S p w h lt =
+    iff (λ r e le np →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               to (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
+                    (hD e np e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le np))
+        (λ r e le np →
+           ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               from (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
+                      (hD e np e′) pos′ (below (≤′-trans le′ le) lt)))
+             (r e le np))
+    where
+    hD = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+      SubI-↑ (SubI-extDead (entryᴺ np)
+        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np))) e′
 
   allDeadStar-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w
@@ -1074,7 +985,9 @@ mutual
   allDeadStar-subst d n S p w h lt {Vr = ƛ M} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = L · M} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = Λ M} = iff (λ ()) (λ ())
-  allDeadStar-subst d n S p w h lt {Vr = L ⦂∀ C [ T ]} = iff (λ ()) (λ ())
+  allDeadStar-subst d n S p w h lt {Vr = ν:= T ∙ L ⟨ c ⟩} =
+    iff (λ ()) (λ ())
+  allDeadStar-subst d n S p w h lt {Vr = V •} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = $ κ} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = L ⊕[ op ] M} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = Wr ⟨ c ⟩} =
@@ -1083,179 +996,17 @@ mutual
   allDeadStar-subst d n S p w h lt {Vr = blame} = iff (λ ()) (λ ())
 
 ------------------------------------------------------------------------
--- The shared type application
+-- Descriptors over the interpretation's own entries
 ------------------------------------------------------------------------
 
--- the semantic leaf of the bound variable, below its stage, is the value
--- relation of its descriptor
-leafBelow-⇔ : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
-    {k} → k < n′ → ∀ w τL τR {V V′}
-  → leafBelow d le (desc q env envR) k w τL τR V V′
-    ⇔ 𝒱 d k q w (envI (renameEntries τL τR env)
-          (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR with suc k ≤? n′
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | yes lt′ =
-  iff (𝒱<→𝒱 d (≤′-trans (≤⇒≤′ lt′) le) q w)
-      (𝒱→𝒱< d (≤′-trans (≤⇒≤′ lt′) le) q w)
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | no ¬lt = ⊥-elim (¬lt lt)
-
-
--- the descriptor's own interpretation, read in a future world
+-- the descriptor's own interpretation, read in a future world, is the
+-- transported interpretation
 envI-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) {env : Vec (Entry (ΔL w) (ΔR w)) Δ}
     {envR : Vec (Ty (ΔR w)) Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → δ ≈ᴵ envI env envR
-  → envI (renameEntries (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) env)
-      (Vec.map (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ ρR e))) envR)
+  → envI (renameEntries (ρL e) (ρR e) env)
+      (Vec.map (renameᵗ (toRenameᵗ (ρR e))) envR)
     ≈ᴵ δ ↑ᴵ e
 envI-↑ e {env} {envR} hδ =
-  ≈ᴵ-trans (≈ᴵ-sym (envI-transport (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) env envR))
-    (≈ᴵ-trans
-      (transportI-≡ (∘↪-idˡ (ρL e)) (∘↪-idˡ (ρR e)) (envI env envR))
-      (transportI-resp (ρL e) (ρR e) (≈ᴵ-sym hδ)))
-
--- the interpretation of the `∀⊑∀` clause, with the descriptor of `q`
--- over the interpretation's own entries, substitutes `q` for the bound
--- variable below the clause's stage
-SubI-single : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
-    (envR : Vec (Ty (ΔR w)) Δ′) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → δ ≈ᴵ envI env envR
-  → SubI (singleˢ q) d n′ w
-      (extPairI (leftTy (desc q env envR)) (rightTy (desc q env envR))
-        (sem (leafBelow d le (desc q env envR))) δ)
-      δ
-sl≡ (SubI-single d le {T = T} q env envR hδ) Fin.zero =
-  substᵗ-cong T (λ X → sym (δl≡ hδ X))
-sl≡ (SubI-single d le q env envR hδ) (Fin.suc X) = refl
-sr≡ (SubI-single d le {T′ = T′} q env envR hδ) Fin.zero =
-  substᵗ-cong T′ (λ Y → sym (δr≡ hδ Y))
-sr≡ (SubI-single d le q env envR hδ) (Fin.suc Y) = refl
-sonly (SubI-single d le q env envR hδ) (only-pair x) e {k} pos lt =
-  𝒱-X★ d k x _
-spair (SubI-single d le q env envR hδ) ↔-here {w′} e {k} lt =
-  iff (λ r →
-         𝒱-resp d k q w′ (envI-↑ e {env} {envR} hδ)
-           (to (leafBelow-⇔ d le q env envR lt w′
-                 (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r))
-      (λ r →
-         from (leafBelow-⇔ d le q env envR lt w′
-                (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
-           (𝒱-resp d k q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ)) r))
-spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
-  𝒱-XY d k x _
-
--- The substitution lemma for `•⊑•`: at positive stages below the stage
--- of the `∀⊑∀` clause, the body at `p` with the bound variable read at
--- `q` is related exactly when it is related at the premise `r` of `•⊑•`.
-𝒱-tyapp : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′ A B}
-    (q : Φ ⊢ T ⊑ T′) (p : pair Φ ⊢ A ⊑ B)
-    (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ)
-    {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → δ ≈ᴵ envI env envR
-  → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < n′ → ∀ {Vl Vr}
-  → 𝒱 d k p w′
-      (extPairI (leftTy (desc q env envR)) (rightTy (desc q env envR))
-        (sem (leafBelow d le (desc q env envR))) δ ↑ᴵ e) Vl Vr
-    ⇔ 𝒱 d k r w′ (δ ↑ᴵ e) Vl Vr
-𝒱-tyapp d le q p r env envR {δ} hδ e {k} pos lt {Vl} {Vr} =
-  ⇔-trans
-    (𝒱-subst d k (singleˢ q) p _
-      (SubI-↑ (SubI-single d le q env envR hδ) e) pos lt)
-    (iff (subst (λ r′ → 𝒱 d k r′ _ (δ ↑ᴵ e) Vl Vr)
-           (⊑-unique (substᵖ (singleˢ q) p) r))
-         (subst (λ r′ → 𝒱 d k r′ _ (δ ↑ᴵ e) Vl Vr)
-           (sym (⊑-unique (substᵖ (singleˢ q) p) r))))
-
-------------------------------------------------------------------------
--- The left-only type application
-------------------------------------------------------------------------
-
--- the guarded leaf of a left-only bound variable, up to its stage, is
--- `G` at its descriptor
-leafG-⇔ : ∀ {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
-    (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
-    {k} → k ≤ n′ → ∀ w τL τR {V V′}
-  → leafG le (desc q env envR) k w τL τR V V′
-    ⇔ G k q w (envI (renameEntries τL τR env)
-          (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR with k ≤? n′
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | yes le₂ =
-  iff (G≤→G (≤′-trans (≤⇒≤′ le₂) le) q w)
-      (G→G≤ (≤′-trans (≤⇒≤′ le₂) le) q w)
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | no ¬le = ⊥-elim (¬le le₁)
-
--- the stages at which a left-only bound variable's leaf is defined:
--- below the clause's stage in `≺`, up to it in `≻`
-onlyBound : Dir → ℕ → ℕ
-onlyBound ≺ n′ = n′
-onlyBound ≻ n′ = suc n′
-
--- the interpretation of the `∀⊑` clause, with the descriptor of `q`
--- over the interpretation's own entries, substitutes `q` for the bound
--- variable, at positive stages up to the clause's
-SubI-singleO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T}
-    (q : Φ ⊢ T ⊑ ★) {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
-    (envR : Vec (Ty (ΔR w)) Δ′) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → δ ≈ᴵ envI env envR
-  → SubI (singleOˢ q) d (onlyBound d n′) w
-      (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le L.[] (desc q env envR))) δ)
-      δ
-sl≡ (SubI-singleO d le {T = T} q env envR hδ) Fin.zero =
-  substᵗ-cong T (λ X → sym (δl≡ hδ X))
-sl≡ (SubI-singleO d le q env envR hδ) (Fin.suc X) = refl
-sr≡ (SubI-singleO d le q env envR hδ) Y = refl
-sonly (SubI-singleO ≺ le q env envR hδ) only-here {w′} e {k} pos lt =
-  iff (λ r →
-         𝒱-resp ≺ k q w′ (envI-↑ e {env} {envR} hδ)
-           (to (leafBelow-⇔ ≺ le q env envR lt w′
-                 (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r))
-      (λ r →
-         from (leafBelow-⇔ ≺ le q env envR lt w′
-                (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
-           (𝒱-resp ≺ k q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ)) r))
-sonly (SubI-singleO ≻ le q env envR hδ) only-here {w′} e {suc j}
-    (s≤s z≤n) lt =
-  iff (λ r →
-         from (𝒱≻★-G j q w′)
-           (G-resp (suc j) q w′ (envI-↑ e {env} {envR} hδ)
-             (to (leafG-⇔ le q env envR (≤-pred lt) w′
-                   (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r)))
-      (λ r →
-         from (leafG-⇔ le q env envR (≤-pred lt) w′
-                (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
-           (G-resp (suc j) q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ))
-             (to (𝒱≻★-G j q w′) r)))
-sonly (SubI-singleO d le q env envR hδ) (only-only x) e {k} pos lt =
-  𝒱-X★ d k x _
-spair (SubI-singleO d le q env envR hδ) (↔-only x) e {k} lt =
-  𝒱-XY d k x _
-
--- The substitution lemma for `•⊑`: at positive stages up to the `∀⊑`
--- clause's, the body at `p` with the bound variable read at `q` is
--- related exactly when it is related at the premise `r` of `•⊑`.  At
--- stage 0 the two can differ in `≻` (the guarded leaf holds there, the
--- relation at a left-only store variable needs a seal), but no
--- expression relation needs a value at stage 0 (`ℰᵍ-map⁺`).
-𝒱-tyappO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T A B}
-    (q : Φ ⊢ T ⊑ ★) (p : only Φ ⊢ A ⊑ B) (r : Φ ⊢ A [ T ]ᵗ ⊑ B)
-    {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ) (envR : Vec (Ty (ΔR w)) Δ′)
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → δ ≈ᴵ envI env envR
-  → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < onlyBound d n′ → ∀ {Vl Vr}
-  → 𝒱 d k p w′
-      (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le L.[] (desc q env envR))) δ ↑ᴵ e) Vl Vr
-    ⇔ 𝒱 d k r w′ (δ ↑ᴵ e) Vl Vr
-𝒱-tyappO d le {B = B} q p r env envR {δ} hδ e {k} pos lt {Vl} {Vr} =
-  ⇔-trans
-    (𝒱-subst d k (singleOˢ q) p _
-      (SubI-↑ (SubI-singleO d le q env envR hδ) e) pos lt)
-    (⇔-trans (𝒱-substR d k (substᵗ-id B) (substᵖ (singleOˢ q) p) _)
-      (iff (subst (λ r′ → 𝒱 d k r′ _ (δ ↑ᴵ e) Vl Vr) eq)
-           (subst (λ r′ → 𝒱 d k r′ _ (δ ↑ᴵ e) Vl Vr) (sym eq))))
-  where
-  eq = ⊑-unique
-         (subst (λ C → _ ⊢ _ ⊑ C) (substᵗ-id B) (substᵖ (singleOˢ q) p)) r
+  ≈ᴵ-trans (≈ᴵ-sym (envI-transport (ρL e) (ρR e) env envR))
+    (transportI-resp (ρL e) (ρR e) (≈ᴵ-sym hδ))

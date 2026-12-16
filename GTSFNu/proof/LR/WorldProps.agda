@@ -462,7 +462,7 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
 -- `δ ↑ᴼ no`, by definition
 pairW⊒ : ∀ (w : World) (np : NewPair w) → pairW w np ⊒ w
 pairW⊒ w np =
-  ext wk↪ᵗ (ρᴺ np) wk↪ᵗ (coh-step (step np)) (Step1-grows (step np))
+  ext wk↪ᵗ (ρᴺ np) wk↪ᵗ (coh-step (stepᴺ np)) (Step1-grows (stepᴺ np))
     (λ X → cong (λ Y → renameTag wk↪ᵗ (ρᴺ np) (tag w Y))
       (toRename-id-eq X))
     StoreRename-wk-bind

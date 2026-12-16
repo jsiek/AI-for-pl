@@ -13,6 +13,8 @@ module proof.LR.CastPrecision where
 --     coercion.  Those occur only after reduction, and
 --     the logical relation relates them semantically, not by this
 --     relation.
+--   * A type application is the binder elaboration produces
+--     (`Elaborate.tyApp`): `να:=T. M α ⟨ reveal ⟩`.
 --   * Casts are related by a two-sided rule and a one-sided right rule.
 --     The two-sided rule does not relate the casts to each other: the
 --     premises are only that the casts are in eager normal form
@@ -34,7 +36,7 @@ open import Primitives
          primResultTy)
 open import proof.LR.Precision
 open import proof.LR.EagerCast using (Eager)
-open import Elaborate using (dynamic-function-cast)
+open import Elaborate using (dynamic-function-cast; tyApp)
 
 ------------------------------------------------------------------------
 -- Contexts
@@ -141,14 +143,14 @@ data _∣_⊢_⊑_⦂_⊑_∶_ {Δ Δ′} (Φ : Corr Δ Δ′) (γ : PrecCtx Φ)
     → Φ ⊢ T ⊑ T′
     → (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ)
       ------------------------------------------------------------
-    → Φ ∣ γ ⊢ M ⦂∀ A [ T ] ⊑ M′ ⦂∀ B [ T′ ] ⦂ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ ∶ r
+    → Φ ∣ γ ⊢ tyApp M A T ⊑ tyApp M′ B T′ ⦂ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ ∶ r
 
   •⊑ : ∀ {M M′ T A B p Anv z∈A}
     → Φ ∣ γ ⊢ M ⊑ M′ ⦂ `∀ A ⊑ B ∶ ∀⊑ Anv z∈A p
     → Φ ⊢ T ⊑ ★
     → (r : Φ ⊢ A [ T ]ᵗ ⊑ B)
       ----------------------------------------------
-    → Φ ∣ γ ⊢ M ⦂∀ A [ T ] ⊑ M′ ⦂ A [ T ]ᵗ ⊑ B ∶ r
+    → Φ ∣ γ ⊢ tyApp M A T ⊑ M′ ⦂ A [ T ]ᵗ ⊑ B ∶ r
 
   κ⊑κ : ∀ (κ : Const)
       ------------------------------------------------------

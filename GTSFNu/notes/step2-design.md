@@ -23,15 +23,16 @@ and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
 `renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
 `𝒱<`.
 
-Stage 4 (the proofs) has not started.  The modules above the relation
-(`proof/LR` from `CastPrecision` up, `proof/DGG`, `proof/TermRename`,
+Stage 4 (the proofs) has started: `proof/LR/CastPrecision` (the
+type-application rules relate `Elaborate.tyApp` binders),
+`proof/LR/Semantic` and `proof/TermRename` (renaming the binder and
+`V •`) check.  The next module to port is `proof/LR/CompatSubst`; the
+modules above it (`proof/LR`, `proof/DGG`,
 `proof/TypeSafety/InstValue`) do not check, so `make check` fails.
 About 2,500 uses of deleted constructs sit in about 55 modules of
 about 45,000 lines; the largest are `ConvLemma` (5,100 lines),
 `Monotone`, `ConvClose`, `ConvRight`, `IdentityCast`, `Case6`,
-`SubstLemma` and `CaseBV6`.  The first to port is
-`proof/LR/CastPrecision`: the cast calculus's term precision needs
-rules for the binder and for `V •` in place of those for `⦂∀`.  Open
+`SubstLemma` and `CaseBV6`.  Open
 problems: none found (see "Counterexample hunt" and "Findings").
 
 

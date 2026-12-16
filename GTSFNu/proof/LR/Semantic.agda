@@ -66,7 +66,7 @@ record FundI (Φ : Corr Δ Δ′) (w : World) (ηL : Δ ↪ᵗ ΔL w)
     ent : TyVar Δ → Entry (ΔL w) (ΔR w)
     δl≡ : ∀ X → δl δ X ≡ ＇ toRenameᵗ ηL X
     δr≡ : ∀ Y → δr δ Y ≡ ＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)
-    leaf≡ : ∀ X → leaf δ X ≡ syn (ent X)
+    leaf≡ : ∀ X → leaf δ X ≡ ent X
     tagP : ∀ {X Y} → Φ ∋ X ↔ Y
       → tag w (toRenameᵗ ηL X)
         ≡ (just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) , ent X)

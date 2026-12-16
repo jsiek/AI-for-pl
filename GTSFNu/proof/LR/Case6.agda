@@ -17,6 +17,15 @@ module proof.LR.Case6 where
 --     `pairW` world in this sense, when the goal's tag is the
 --     hypothesis's (`takeAny`: the hypothesis's new right name is the
 --     reserved α″).
+--   * The core (`Assemble`, `coreFrom`): the hypothesis's pair clause
+--     at the replay world before α (new names α and α″, the pair entry
+--     E sealed by α″ on the right, `pairEntryOf`) gives the tag t; the
+--     goal's tag is t, and the bodies' casts are bound around the
+--     clause (`ℰ-bind₂ᵀ`), with the induction hypothesis at `c₁`
+--     against `c₁′` from `pair Φs` to `gonly Φt` (`r₂`), read back at
+--     `only Φt` (`toGonly`, `𝒱-ren`).  What the bodies' hypotheses
+--     need is the record `Ob`; `case6R′` is case 6 from `Ob` at every
+--     clause.
 
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -28,8 +37,9 @@ open import Data.Nat.Properties using (≤-refl; ≤-trans; ≤′⇒≤; ≤⇒
 open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 
+import Data.List as L
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; subst)
+  using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (yes; no)
 
 open import Types
@@ -37,29 +47,38 @@ open import TyStore using (TyStore)
 open import Consistency
 import Coercion as C
 open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; rename⇝; SealEnv; sealed⁺;
-  keepˢ; ν̅ᵐ; ν̅ᶜ_; _⊢♯_) renaming (_∷_ to _∷ˢ_)
+  keepˢ; ν̅ᵐ; ν̅ᶜ_; _⊢♯_; renameᵐ⇝) renaming (_∷_ to _∷ˢ_)
 open import CastTerms using (Term; Value; _⟨_⟩; _•; ν:=_∙_⟨_⟩; _《_》;
   all; renameᵗᵐ)
 open import Reduction using (StoreChanges; StoreChange; bind; keep; []; _∷_;
   applyStores; _—→_; _—→[_]_; β-ν̅; β-∀•; ν-step; pure-step)
 open import proof.Reduction.Determinism using (det)
-open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
+open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
+  renameᵗ-id)
+open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Steps using (_—→^_[_]_; none; more)
 open import proof.LR.Relation
-open import proof.LR.WorldProps using (⊒-trans; onlyW⊒; steps; ∘↪-idˡ)
-open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡)
+open import proof.LR.Frame using (cast)
+open import proof.LR.WorldProps using (⊒-trans; onlyW⊒; steps; ∘↪-idˡ;
+  ∘↪-idʳ)
+open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡; _≈ᴵ_; ↑ᴵ-resp;
+  𝒱-resp; Typedᴿ-resp)
 open import proof.LR.Monotone using (𝒱≤-cast)
-open import proof.LR.Expression using (ℰ-stepR)
+open import proof.LR.Expression using (ℰ-stepR; ℰ-bind₂ᵀ)
 open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.ConvLemma using (PreB; pre-typed)
-open import proof.LR.Replay using (replayW; replayPre; Prefix-≤;
-  Prefix-unique)
-open import proof.LR.CastLemma using (CastHyp; sL; eL; sR; eR; σR; νCL; νR;
-  νCR; castˢ; srcI; only≢★; only→𝒱; ℰ-runR; RunB; RStage; r≺; r≻; arrW;
-  arrE; arrTags; arrOk; antiR₁⁺; AllocB; ℰ-stepReplay)
+open import proof.LR.ConvLemma using (PreB; pre-typed; PreB-↑)
+open import proof.LR.Replay using (replayW; replayPre; replay-⊒;
+  Prefix-≤; Prefix-unique)
+open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly;
+  renᵖ)
+open import proof.LR.SubstLemma using (from; 𝒱-ren; RenI; RenI-↑)
+open import proof.LR.CastLemma using (CastCase; CastHyp; CastHyp-↑; sL;
+  eL; sR; eR; σR; νCL; νR; νCR; castˢ; srcI; only≢★; only→𝒱; ℰ-runR;
+  RunB; RStage; r≺; r≻; arrW; arrE; arrTags; arrOk; antiR₁⁺; AllocB;
+  ℰ-stepReplay; ℰ-conv; 𝒱-at)
 open import proof.TypeSafety.InstValue using (inst-cast-value)
 
 ------------------------------------------------------------------------
@@ -349,3 +368,210 @@ module Skeleton {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : 
              (pre-typed preC typed) val
   case6 core preC val typed | no ne | K , Θ′ , χs , U , run , vU =
     AtNo.fromRun ne (core ne) run vU
+
+------------------------------------------------------------------------
+-- The hypothesis's new names
+------------------------------------------------------------------------
+
+-- the pair clause of `∀⊑∀`
+allPair-of : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → 𝒱 d n (∀⊑∀ p) w δ Vl Vr → allPair d n p w δ Vl Vr
+allPair-of ≺ n p w a = a
+allPair-of ≻ n p w a = a
+
+-- the right values of a left-only entry have type `★`
+rightStar : ∀ {ΘL ΘR} (Ys : L.List (Wrap ΘR)) (c : Desc ΘL ΘR)
+  → RightStar Ys c → repR Ys c ≡ ★
+rightStar L.[] (desc p env envR) refl = refl
+rightStar (rseal Y L.∷ Ys) c ()
+rightStar (rtag Y L.∷ Ys) c r = refl
+
+-- a left-only entry, sealed by β on the right: the entry of the new
+-- pair (α, β), β bound to `★`
+pairEntryOf : ∀ {ΘL ΘR} (β : TyVar ΘR) {E : Entry (suc ΘL) ΘR}
+  → OnlyEntry E → Entry (suc ΘL) ΘR
+pairEntryOf β (only-entry {Xs = Xs} {Ys} {c} wf rs) =
+  seals zero Xs (rseal β L.∷ Ys) c
+
+pairEntryOf-ok : ∀ {ΘL ΘR} (β : TyVar ΘR) {E : Entry (suc ΘL) ΘR}
+  (o : OnlyEntry E) → PairEntry β ★ (pairEntryOf β o)
+pairEntryOf-ok β (only-entry {Ys = Ys} {c} wf rs) =
+  pair-entry wf (rightStar Ys c rs)
+
+------------------------------------------------------------------------
+-- The core, from the hypothesis's pair clause and the induction
+-- hypothesis at the bodies
+------------------------------------------------------------------------
+
+module Assemble {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc Δ)}
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′}
+    (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
+    (d : Dir) (n : ℕ) {Φs Φt : Corr Δ Δ′}
+    (p₁ : pair Φs ⊢ C₁ ⊑ C₁′) (Anv : NonVar A₁) (z : zero ∈ᵗ A₁)
+    (r₁ : only Φt ⊢ A₁ ⊑ B′) (w : World)
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
+    {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
+    (vr : Value Vr)
+    (hyp : 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr)
+  where
+
+  open Skeleton c₁ c₁′ B≢★ d n Anv z r₁ w h vl vr
+
+  -- the target at the bodies: X left-only against the orphan Y, the
+  -- variable of the right's `inst`
+  toGonly : CRen (only Φt) (gonly Φt)
+  ρl toGonly X = X
+  ρr toGonly Y = suc Y
+  ren↔ toGonly (↔-only x) = ↔-gonly x
+  renOnly toGonly only-here = only-gonly-here
+  renOnly toGonly (only-only o) = only-gonly o
+
+  r₂ : gonly Φt ⊢ A₁ ⊑ ⇑ᵗ B′
+  r₂ = subst (λ A → gonly Φt ⊢ A ⊑ ⇑ᵗ B′) (renameᵗ-id A₁)
+    (renᵖ toGonly r₁)
+
+  -- a clause of the right's arrival, after the allocation st
+  module AtClause (ne : substᵗ (σR h) B′ ≢ ★)
+      {Δ₁} {pr₁ : Prefix (suc (storeR w)) Δ₁} {ρ₁ : ΔR w ↪ᵗ Δ₁}
+      (st : Steps (pre w) (bind ★ ∷ []) pr₁ ρ₁)
+      {Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂}
+      {Δ₂} {p₂ : Prefix Θ₂ Δ₂} {ρ₂}
+      (st₂ : Steps (pre (arrW w st)) χs₀ p₂ ρ₂)
+      {w′₀} (e₀ : w′₀ ⊒ arrW (arrW w st) st₂) (nw : NewOnly w′₀)
+      {s} (s≤n : s ≤ n)
+    where
+
+    open AtNo ne
+    open Alloc st
+
+    ρ : ΔL w ↪ᵗ ΔL w′₀
+    ρ = ρL e₀
+
+    -- the clause's world over the cast's store, a future of w
+    E : w′₀ ⊒ w
+    E = ⊒-trans e₀ (⊒-trans (arrE w₁ st₂) e₁)
+
+    R₀ : World
+    R₀ = replayW w′₀ (replayPre E) (ΣR w)
+
+    E₀ : R₀ ⊒ w
+    E₀ = replay-⊒ E
+
+    -- the store after the allocation, in the clause's scope, and the
+    -- allocated name
+    P₁ : Prefix (suc (storeR w)) (ΔR w′₀)
+    P₁ = replayPre (⊒-trans e₀ (arrE w₁ st₂))
+
+    α″ : TyVar (ΔR w′₀)
+    α″ = toRenameᵗ (ιᴾ P₁) zero
+
+    -- the hypothesis's new names: α, and α″ bound to `★`
+    np : NewPair R₀
+    np = newPair ★ P₁ id↪ᵗ (takeAny (replayPre E) P₁)
+      (pairEntryOf α″ (only-ok nw)) (pairEntryOf-ok α″ (only-ok nw))
+
+    δS : Interp (suc Δ) (suc Δ′) (suc (ΔL w′₀)) (ΔR w′₀)
+    δS = extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np) ((srcI h ↑ᴵ E₀) ↑ᴾ np)
+
+    -- the hypothesis's clause, and its tag
+    hypC : Σ[ t ∈ Tag (suc (ΔL w′₀)) (ΔR w′₀) ]
+      ℰᵍ d s (pairW R₀ np t)
+        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ (≤⇒≤′ s≤n)) p₁ w″ (δS ↑ᴵ e′))
+        (renameᵗᵐ (ρL E₀) Vl •) (renameᵗᵐ (ρS E₀) Vr •)
+    hypC = allPair-of d n p₁ w (proj₂ hyp) E₀ (≤⇒≤′ s≤n) np
+
+    t : Tag (suc (ΔL w′₀)) (ΔR w′₀)
+    t = proj₁ hypC
+
+    W₂ : World
+    W₂ = pairW R₀ np t
+
+    ρE : ρL E₀ ≡ ρ
+    ρE = trans (cong (ρ ∘↪_) (∘↪-idʳ id↪ᵗ)) (∘↪-idʳ ρ)
+
+    inner : ℰ d s p₁ W₂ δS (renameᵗᵐ ρ Vl •) (Vr •)
+    inner =
+      ℰᵍ-map d s W₂
+        (λ le′ w″ e′ V V′ a →
+          𝒱≤-cast d (≤′-trans le′ (≤⇒≤′ s≤n)) le′ p₁ w″ a)
+        (ℰᵍ-≡ {d = d} {n = s} {w = W₂}
+          (cong (λ π → renameᵗᵐ π Vl •) ρE) (cong _• (renameᵗᵐ-id Vr))
+          (proj₂ hypC))
+
+    -- what the core needs besides: the casts at the bodies read at W₂
+    -- through the extended interpretations
+    record Ob : Set₁ where
+      field
+        δT : Interp (suc Δ) (suc Δ′) (suc (ΔL w′₀)) (ΔR w′₀)
+        tgt : RenI toGonly (δg st₂ e₀ nw) δT
+        h₂ : CastHyp (pair Φs) (gonly Φt) d W₂ δT (extᵐ ν) (instᵐ ν′)
+        srcEq : δS ≈ᴵ srcI h₂
+        preC₂ : PreB W₂ (δr δT) (σR h₂) C₁′
+        preA₂ : PreB W₂ (δr δT) (σR h₂) (⇑ᵗ B′)
+        typed : Typedᴿ W₂ (substᵗ (δr δS) C₁′) (Vr •)
+        castL : ∀ {w″} (e″ : w″ ⊒ W₂) (Q : Term (ΔL w″))
+          → Q ⟨ renameᵐ⇝ (ρL e″) (clρ ρ) ⟩
+            ≡ castˢ (eL (CastHyp-↑ h₂ e″)) (subst∼ (sL (CastHyp-↑ h₂ e″)) c₁)
+                Q
+        castR : ∀ {w″} (e″ : w″ ⊒ W₂) (Q : Term (storeR w″))
+          → Q ⟨ renameᵐ⇝ (ρS e″) cR ⟩
+            ≡ castˢ (eR (CastHyp-↑ h₂ e″))
+                (subst∼ (sR (CastHyp-↑ h₂ e″)) c₁′) Q
+
+    -- the core from its obligations and the induction hypothesis
+    coreFrom : Ob → CastCase c₁ c₁′
+      → ℰ d s r₁ (replayW (onlyW w′₀ nw t) P₁ (ΣR w₁)) (δg st₂ e₀ nw)
+          (Ml₁ ρ) Mr₁
+    coreFrom ob ih =
+      ℰ-world d s r₁ tagsEq
+        (ℰ-bind₂ᵀ d s p₁ r₁ W₂ {δ₁ = δS} {δ₂ = δg st₂ e₀ nw}
+          (just (cast (clρ ρ))) (just (cast cR)) typed inner
+          (λ {w″} e″ {n″} n″≤s {Ql} {Qr} ql qr q tv →
+            ℰ-conv d n″ r₂ r₁ w″
+              (λ w‴ e‴ a → back e″ e‴ a)
+              (subst₂ (ℰ d n″ r₂ w″ (δT ↑ᴵ e″)) (sym (castL e″ Ql))
+                (sym (castR e″ Qr))
+                (ih d n″ p₁ r₂ w″ (CastHyp-↑ h₂ e″) (PreB-↑ preC₂ e″)
+                  (PreB-↑ preA₂ e″) ql qr
+                  (Typedᴿ-resp C₁′ (↑ᴵ-resp srcEq e″) tv ,
+                   𝒱-resp d n″ p₁ w″ (↑ᴵ-resp srcEq e″) q)))))
+      where
+      open Ob ob
+
+      tagsEq : ∀ X → newTags R₀ id↪ᵗ t X ≡ newTags w′₀ id↪ᵗ t X
+      tagsEq zero = refl
+      tagsEq (suc X) = refl
+
+      back : ∀ {w″} (e″ : w″ ⊒ W₂) {m w‴} (e‴ : w‴ ⊒ w″) {V V′}
+        → 𝒱 d m r₂ w‴ ((δT ↑ᴵ e″) ↑ᴵ e‴) V V′
+        → 𝒱 d m r₁ w‴ ((δg st₂ e₀ nw ↑ᴵ e″) ↑ᴵ e‴) V V′
+      back e″ {m} {w‴} e‴ a =
+        from (𝒱-ren d m toGonly r₁ w‴ (RenI-↑ (RenI-↑ tgt e″) e‴))
+          (𝒱-at d m (sym (renameᵗ-id A₁)) refl r₂ (renᵖ toGonly r₁) w‴ a)
+
+  -- the obligations, at every clause
+  Obs : Set₁
+  Obs = ∀ (ne : substᵗ (σR h) B′ ≢ ★) {Δ₁}
+    {pr₁ : Prefix (suc (storeR w)) Δ₁} {ρ₁}
+    (st : Steps (pre w) (bind ★ ∷ []) pr₁ ρ₁)
+    {Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {Δ₂}
+    {p₂ : Prefix Θ₂ Δ₂} {ρ₂} (st₂ : Steps (pre (arrW w st)) χs₀ p₂ ρ₂)
+    {w′₀} (e₀ : w′₀ ⊒ arrW (arrW w st) st₂) (nw : NewOnly w′₀)
+    {s} (s≤n : s ≤ n)
+    → AtClause.Ob ne st st₂ e₀ nw s≤n
+
+  -- case 6 from its obligations and the induction hypothesis at the
+  -- bodies
+  case6R′ : Obs → CastCase c₁ c₁′ → PreB w (δr δ) (σR h) (`∀ C₁′)
+    → ΣR w ⊢♯ ⌈ subst∼ (sR h) ((inst c₁′) B≢★) ⌉ˢ (eR h)
+    → ℰ d n (∀⊑ Anv z r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c₁)) Vl)
+        (castˢ (eR h) (subst∼ (sR h) ((inst c₁′) B≢★)) Vr)
+  case6R′ obs ih preC val =
+    case6
+      (λ ne st rest vU st₂ e₀ nw s≤n →
+        AtClause.t ne st st₂ e₀ nw s≤n ,
+        AtClause.coreFrom ne st st₂ e₀ nw s≤n (obs ne st st₂ e₀ nw s≤n) ih)
+      preC val (proj₁ hyp)

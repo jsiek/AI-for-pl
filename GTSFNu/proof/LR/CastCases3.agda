@@ -42,13 +42,13 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
-open import CastTerms using (Term; Value; _⟨_⟩; _⦂∀_[_]; renameᵗᵐ;
-  blame; _《_》; inj; fun; all; genᵥ; seal; all♯; ƛ_; Λ_; $)
-open import Coercion using (⌈_⌉)
+open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ; blame;
+  _《_》; inj; fun; all; νᵥ; seal; ƛ_; Λ_; $)
+open import Coercion using (⌈_⌉; ⌈_⌉ˢ)
+import Coercion as C
 open import Reduction using (_—→_; β-id; ground; expand; tag-untag;
   tag-untag-bad)
 open import proof.LR.Precision
-open import proof.LR.Desc using (leftTyS)
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (Frame; cast; plug; renameFrame)
@@ -64,10 +64,8 @@ open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; PreB-↑)
 open import proof.LR.IdentityCast using (ℰ-stepL≤)
 open import proof.LR.PrecisionUnique using (⊑-unique)
-open import proof.LR.WorldProps using (⊒-refl)
-open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; σR; νL;
-  varR; goodS; ren-refl; toW; fromW; VarI; CastHyp-↑; starFree; srcI;
-  ren≡★)
+open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; σR; eL;
+  castˢ; varW; VarI; CastHyp-↑; starFree; srcI; ren≡★)
 open import proof.LR.CastCases using (ℰ-blameStep; castVar)
 open import proof.LR.CastCases2 using (castRen)
 
@@ -109,9 +107,9 @@ module _ {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′} {Φ₂ : 
     → allDeadStar d n (★⊑★ {Φ = dead Φ₁}) w δ₁ V W
     → allDeadStar d n (★⊑★ {Φ = dead Φ₂}) w δ₂ V W
   all★-at d n w (wr 《 i 》) (ij , f) =
-    ij , λ e le c wf T₀ eqT →
+    ij , λ e le c →
       ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
-        (f e le c wf T₀ eqT)
+        (f e le c)
   all★-at d n w (ƛ N) ()
   all★-at d n w (Λ v) ()
   all★-at d n w ($ κ) ()
@@ -333,18 +331,10 @@ case!L : ∀ {Δ} {ν : Env∼ Δ} {A G : Ty Δ}
 -- a ground variable: the base case
 case!L ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ _)) ih d n (X⊑★ o)
     ★⊑★ w {δ} h pC vl vr (t , a) =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) X eq to★-dynamic) _) refl
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toO (varR h (⊒-refl w)) o eq to★-dynamic n vl vr
-        (𝒱-resp d n (X⊑★ o) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
+  VarI.toO (varW h) o eq to★-dynamic n vl vr a
 case!L ⦃ Gᵍ = ＇ X ⦄ ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ _)) ih d n (X⊑★ o)
     ★⊑★ w {δ} h pC vl vr (t , a) =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) X eq to★-cross) _) refl
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toO (varR h (⊒-refl w)) o eq to★-cross n vl vr
-        (𝒱-resp d n (X⊑★ o) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
+  VarI.toO (varW h) o eq to★-cross n vl vr a
 case!L ⦃ Gᵍ = ＇ X ⦄ (？ c) ⦃ Ans = () ⦄ ih
 case!L ⦃ Gᵍ = ＇ X ⦄ c@((inst c₀) B≢★) ⦃ Ans = Ans ⦄ ih =
   ⊥-elim (nonstar-nonvar-to-var-impossible c nonvar-all Ans)
@@ -367,7 +357,7 @@ case!L {A = A} ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ c ih d n p ★�
   groundStep d n ι⊑★ w
     (cast ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι)) ⦃ Ans = nonstar-ι ⦄ ⌉)
     (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vl neq)
-    (λ s≤ → ih d _ p ι⊑★ w h pC vl vr (t , 𝒱-down d s≤ p w (goodS h) a))
+    (λ s≤ → ih d _ p ι⊑★ w h pC vl vr (t , 𝒱-down d s≤ p w a))
     (λ e k≤ ql qr r → ℰ-value d _ ★⊑★ _ (ql 《 inj 》) qr (injι d _ _ r))
 -- `★ ⇒ ★`
 case!L ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c ih d n p ★⊑★ w {δ} h pC vl vr hyp
@@ -391,7 +381,7 @@ case!L {A = A} ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c ih d n p �
       ⦃ Ans = nonstar-⇒ ⦄ ⌉)
     (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vl neq)
     (λ s≤ → ih d _ p (⇒⊑★ ★⊑★ ★⊑★) w h pC vl vr
-      (t , 𝒱-down d s≤ p w (goodS h) a))
+      (t , 𝒱-down d s≤ p w a))
     (λ e k≤ ql qr r → ℰ-value d _ ★⊑★ _ (ql 《 inj 》) qr (inj⇒ d _ _ qr r))
 -- `∀★`
 case!L ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★⊑★ w {δ} h pC vl vr hyp
@@ -413,7 +403,7 @@ case!L {A = A} ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★�
     (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★)) ⦃ Ans = nonstar-∀ ⦄ ⌉)
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vl neq)
     (λ s≤ → ih d _ p (∀⊑★ ★⊑★) w h pC vl vr
-      (t , 𝒱-down d s≤ p w (goodS h) a))
+      (t , 𝒱-down d s≤ p w a))
     (λ e k≤ ql qr r → ℰ-value d _ ★⊑★ _ (ql 《 inj 》) qr (inj∀ d _ _ qr r))
 
 ------------------------------------------------------------------------
@@ -427,7 +417,7 @@ data StarView (d : Dir) (k : ℕ) (w : World)
       {Hns : NonStar H} {W Vr}
     → Value W → starGround d k w Hᵍ W Vr
     → StarView d k w
-        (W ⟨ ⌈ _! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ (idᵍ Hᵍ) ⦃ Ans = Hns ⦄ ⌉ ⟩)
+        (W ⟨ C._! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ ⌈ idᵍ Hᵍ ⌉ ⦃ Ans = Hns ⦄ ⟩)
         Vr
 
 starView : ∀ d k w {Vl Vr} → Value Vl → star d k w Vl Vr
@@ -438,9 +428,8 @@ starView d k w (Λ v) ()
 starView d k w ($ κ) ()
 starView d k w (v 《 fun 》) ()
 starView d k w (v 《 all 》) ()
-starView d k w (v 《 genᵥ A≢★ gs 》) ()
+starView d k w (v 《 νᵥ A≢★ gs 》) ()
 starView d k w (v 《 seal 》) ()
-starView d k w (v 《 all♯ 》) ()
 
 -- the `★ ⇒ ★` payload of `★`, at `★⇒★ ⊑ ★`
 funOfStar : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} w
@@ -458,8 +447,8 @@ untagBad : ∀ {Θ} {V : Term Θ} {μ ν : Env∼ Θ} {G H : Ty Θ}
     {Gᵍ : Ground G} {Hᵍ : Ground H} {G∼★ : μ ⊢ G ∼★} {★∼H : ν ⊢★∼ H}
     {Gns : NonStar G} {Hns : NonStar H}
   → Value V → G ≢ H
-  → V ⟨ ⌈ _! ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ (idᵍ Gᵍ) ⦃ Ans = Gns ⦄ ⌉ ⟩
-      ⟨ ⌈ ？_ ⦃ Gᵍ = Hᵍ ⦄ ⦃ ★∼G = ★∼H ⦄ (idᵍ Hᵍ) ⦃ Bns = Hns ⦄ ⌉ ⟩
+  → V ⟨ C._! ⦃ Gᵍ = Gᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ ⌈ idᵍ Gᵍ ⌉ ⦃ Ans = Gns ⦄ ⟩
+      ⟨ C.？_ ⦃ Gᵍ = Hᵍ ⦄ ⦃ ★∼G = ★∼H ⦄ ⌈ idᵍ Hᵍ ⌉ ⦃ Bns = Hns ⦄ ⟩
     —→ blame
 untagBad {Gᵍ = Gᵍ} {Hᵍ} {G∼★} {★∼H} {Gns} {Hns} v ne =
   tag-untag-bad ⦃ Gᵍ = Gᵍ ⦄ ⦃ Hᵍ = Hᵍ ⦄ ⦃ G∼★ = G∼★ ⦄ ⦃ ★∼H = ★∼H ⦄
@@ -599,15 +588,15 @@ expandStep : ∀ {Δ} {ν : Env∼ Δ} {G B : Ty Δ} (c : ν ⊢ G ∼ B) → Ca
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) ★
   → ∀ {Ml M Vr} → Typedᴿ w ★ Vr
-  → Ml —→ M ⟨ ⌈ subst∼ (sL h) c ⌉ ⟩
+  → Ml —→ castˢ (eL h) (subst∼ (sL h) c) M
   → (∀ {s} → s ≤ n → ℰ d s q w (srcI h) M Vr)
   → ℰ d n r w δ Ml Vr
 expandStep c ih d n q r w {δ} h pC t sl inner =
   ℰ-stepL≤ d n r w sl (λ {s} s≤ →
     ℰ-bind₂ᵀ d s q r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast ⌈ subst∼ (sL h) c ⌉)) nothing t (inner s≤)
+      (just (cast (⌈ subst∼ (sL h) c ⌉ˢ (eL h)))) nothing t (inner s≤)
       (λ e {k} k≤ {Ql} {Qr} ql qr r′ tq →
-        ℰᵍ-≡ (sym (castRen (ρL e) (sL h) c Ql)) refl
+        ℰᵍ-≡ (sym (castRen (ρL e) (sL h) (eL h) c Ql)) refl
           (ih d k q r _ (CastHyp-↑ h e) (PreB-↑ pC e) ql qr (tq , r′))))
 
 case？L : ∀ {Δ} {ν : Env∼ Δ} {G B : Ty Δ}
@@ -617,18 +606,10 @@ case？L : ∀ {Δ} {ν : Env∼ Δ} {G B : Ty Δ}
 -- a ground variable: the base case
 case？L ⦃ Gᵍ = ＇ X ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ _)) ih d n ★⊑★
     (X⊑★ o) w {δ} h pC vl vr (t , a) =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (fromW (sL h) X eq from★-dynamic) _) refl
-    (ℰ-resp d n (X⊑★ o) w (↑ᴵ-refl {w = w} δ)
-      (VarI.fromO (varR h (⊒-refl w)) o eq from★-dynamic n vl vr
-        (𝒱-resp d n ★⊑★ w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
+  VarI.fromO (varW h) o eq from★-dynamic n vl vr a
 case？L ⦃ Gᵍ = ＇ X ⦄ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ _)) ih d n ★⊑★
     (X⊑★ o) w {δ} h pC vl vr (t , a) =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (fromW (sL h) X eq from★-cross) _) refl
-    (ℰ-resp d n (X⊑★ o) w (↑ᴵ-refl {w = w} δ)
-      (VarI.fromO (varR h (⊒-refl w)) o eq from★-cross n vl vr
-        (𝒱-resp d n ★⊑★ w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
+  VarI.fromO (varW h) o eq from★-cross n vl vr a
 case？L ⦃ Gᵍ = ＇ X ⦄ (_! c) ⦃ Bns = () ⦄ ih
 case？L ⦃ Gᵍ = ＇ X ⦄ c@((gen c₀) A≢★) ⦃ Bns = Bns ⦄ ih =
   ⊥-elim (var-to-nonstar-nonvar-impossible c nonvar-all Bns)
@@ -650,7 +631,7 @@ case？L {B = B} ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ c ih d n ★�
   expandStep c ih d n ι⊑★ r w h pC t
     (expand ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vl
       (λ eq → neq (sym eq)))
-    (λ s≤ → projι d _ w vl vr (𝒱-down d s≤ ★⊑★ w (goodS h) a))
+    (λ s≤ → projι d _ w vl vr (𝒱-down d s≤ ★⊑★ w a))
 -- `★ ⇒ ★`
 case？L ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c ih d n ★⊑★ r w {δ} h pC vl vr hyp
     with from-ground ★⇒★ c
@@ -669,7 +650,7 @@ case？L {B = B} ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c ih d n �
   expandStep c ih d n (⇒⊑★ ★⊑★ ★⊑★) r w h pC t
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vl
       (λ eq → neq (sym eq)))
-    (λ s≤ → proj⇒ d _ w vl vr (𝒱-down d s≤ ★⊑★ w (goodS h) a))
+    (λ s≤ → proj⇒ d _ w vl vr (𝒱-down d s≤ ★⊑★ w a))
 -- `∀★`: the payload is the relation at `∀X.★ ⊑ ★` (the dead clause)
 case？L ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★⊑★ r w {δ} h pC vl vr hyp
     with from-ground ∀★ c
@@ -688,4 +669,4 @@ case？L {B = B} ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c ih d n ★�
   expandStep c ih d n (∀⊑★ ★⊑★) r w h pC t
     (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vl
       (λ eq → neq (sym eq)))
-    (λ s≤ → proj∀ d _ w vl vr (𝒱-down d s≤ ★⊑★ w (goodS h) a))
+    (λ s≤ → proj∀ d _ w vl vr (𝒱-down d s≤ ★⊑★ w a))

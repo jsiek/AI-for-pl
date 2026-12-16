@@ -1,6 +1,7 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
-Status: plan, not started (2026-12-14).
+Status: Steps 0 and 1a done; Step 1b put off; Step 2 in progress
+(2026-12-15).
 
 Sources:
 
@@ -246,6 +247,8 @@ Blast radius: fused tags and projections 1,531 lines in 58 files.
   * `(V⟨να.c⟩) α —→ V⟨c[α]⟩`: no allocation, no reveal
   * `V⟨ν̅α.c⟩ —→ να:=★. V α ⟨c[α]⟩`
   * `E[να:=A. V α ⟨c[α]⟩] —→_{α:=A} E[V α ⟨c[α]⟩]`: the only allocation
+* Deleted: Step 1a's temporary `∀♯X.c` and its allocating rule `β-∀♯`,
+  together with `β-Λ`'s, `β-inst`'s and `β-gen`'s allocation.
 * Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`) and
   its run-time invariant (`RuntimeOK`, `GTSF/NuTerms.agda`); GTSF's
   modes for coercions; `Λ`-bound variables get no store entry
@@ -312,8 +315,9 @@ their cost measured on the Step 2 development.
 
 1. **Directory name**: `GTSFNu` (decided 2026-12-14).
 2. **Step 1 split** into 1a (seals) and 1b (tags, projections, `;`)
-   (decided 2026-12-15).  Whether to do Step 1b, and if so with which
-   normal form for casts: open, decided after Step 1a.
+   (decided 2026-12-15).  Step 1a is done (PR #264).  Step 1b is put
+   off (decided 2026-12-15): 1a went through with the fused tags
+   unchanged; revisit only if Step 2 runs into them.
 3. **Instantiations that reach a `ν̅`** (Step 2): keep replay
    (decided 2026-12-15); fix A is recorded under "Later".
 

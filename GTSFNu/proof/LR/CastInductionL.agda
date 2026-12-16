@@ -14,7 +14,7 @@ module proof.LR.CastInductionL where
 --     (`bot-elim`: the hypothesis is empty), `bot-intro` (it blames),
 --     `∀ᶜ` (`caseL∀`, by the shapes of the derivations,
 --     `proof.LR.CaseLAll`), `inst` from a source `∀⊑` (case 4,
---     `proof.LR.CaseLInst`, from the hypothesis at `c [ ★/0 ]ᶜ`), and
+--     `proof.LR.CaseLInst`, from the hypothesis at the body c), and
 --     `gen` into a target `∀⊑` (case 5, `proof.LR.CaseLGen`, from the
 --     hypothesis at the body c).  The other shapes are impossible
 --     (`instPairL`, `genPairL`, `deadZ`) or have a source `∀X.X`.
@@ -23,34 +23,30 @@ open import Data.Empty using (⊥-elim)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Fin using (zero)
 open import Data.Nat using (ℕ; zero; suc; _<_; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; m≤m+n; m≤n+m;
-  n<1+n)
+open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; n<1+n)
 open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≢_; refl)
+open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Types
 open import Consistency
-open import CastTerms using (Term; Value; _⟨_⟩; _《_》)
 open import Reduction using (β-id; blame-bot-intro)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
-open import proof.LR.EagerCast using (Eager; e-id; e-↦; e-∀; e-!; e-？;
-  e-inst; e-gen; e-bot-elim; e-bot-intro)
+open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
+  e-inst; e-gen)
 open import proof.Consistency using (castSize)
 open import proof.LR.ConvBase using (ℰ-steps?; stay; step)
-open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; σR; srcI;
-  good; caseVarL; ι★-at)
-open import proof.LR.ConvLemma using (PreB)
+open import proof.LR.CastLemma using (CastCaseL; caseVarL; ι★-at)
 open import proof.LR.CastCases using (ℰ-blameStep; noBotR; castVar)
 open import proof.LR.CastCases3 using (★-at; case!L; case？L)
 open import proof.LR.DropId using (caseL↦; caseL↦★)
 open import proof.LR.CaseLAll using (caseLAllPair; caseLAllOnly;
-  caseLAllDead; crossPOL; crossOPL; onlyToDead;
+  caseLAllDead)
+open import proof.LR.CaseLAllShapes using (crossPOL; crossOPL; onlyToDead;
   onlyFromDead; deadZ; instPairL; genPairL)
 open import proof.LR.CaseLInst using (caseLInst)
 open import proof.LR.CaseLGen using (caseLGen)
-open import proof.LR.CastSubst using (eager-close; castSize-close-≤)
 
 ------------------------------------------------------------------------
 -- The shapes of the obligations
@@ -73,14 +69,13 @@ StepL c = Eager c → BelowL (castSize c) → CastCaseL c
 caseIdL : ∀ {Δ} {ν : Env∼ Δ} {T : Ty Δ} (a : Atom T)
   → CastCaseL (id {μ = ν} a)
 caseIdL ★ d n ★⊑★ ★⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ★⊑★ w (good h) (step (β-id vl)) stay vl vr (★-at d n w a)
+  ℰ-steps? d n ★⊑★ w (step (β-id vl)) stay vl vr (★-at d n w a)
 caseIdL (‵ ι) ≺ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≺ n ι⊑ι w (good h) (step (β-id vl)) stay vl vr a
+  ℰ-steps? ≺ n ι⊑ι w (step (β-id vl)) stay vl vr a
 caseIdL (‵ ι) ≻ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≻ n ι⊑ι w (good h) (step (β-id vl)) stay vl vr a
+  ℰ-steps? ≻ n ι⊑ι w (step (β-id vl)) stay vl vr a
 caseIdL (‵ ι) d n ι⊑★ ι⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ι⊑★ w (good h) (step (β-id vl)) stay vl vr
-    (ι★-at d n w a)
+  ℰ-steps? d n ι⊑★ w (step (β-id vl)) stay vl vr (ι★-at d n w a)
 caseIdL (＇ X) = caseVarL
 
 -- a source `∀X.X`: the hypothesis is empty
@@ -147,8 +142,7 @@ stepL (∀ᶜ c) (e-∀ e) ih = caseL∀ c (ih c e (n<1+n (castSize c)))
 stepL (c !) (e-! e) ih = case!L c (ih c e (n<1+n (castSize c)))
 stepL (？ c) (e-？ e) ih = case？L c (ih c e (n<1+n (castSize c)))
 stepL ((inst_ ⦃ Anv ⦄ ⦃ zA ⦄ c) B≢★) (e-inst e) ih d n (∀⊑ a z p₁) r =
-  caseLInst ⦃ Anv ⦄ ⦃ zA ⦄ c B≢★
-    (ih (c [ ★/0 ]ᶜ) (eager-close c e) (s≤s (castSize-close-≤ c)))
+  caseLInst ⦃ Anv ⦄ ⦃ zA ⦄ c B≢★ (ih c e (n<1+n (castSize c)))
     d n a z p₁ r
 stepL ((inst_ ⦃ z∈A = zA ⦄ c) B≢★) e ih d n (∀⊑∀ p₁) r w h pC vl vr
     hyp = ⊥-elim (instPairL zA c p₁ r)
@@ -157,7 +151,8 @@ stepL ((inst_ ⦃ z∈A = zA ⦄ c) B≢★) e ih d n (∀⊑★ p₁) r w h pC 
 stepL c@((inst c₀) B≢★) e ih d n p@bot-elim r = caseBotLL c d n p r
 stepL c@((inst c₀) B≢★) e ih d n p@bot⊑★ r = caseBotLL c d n p r
 stepL ((gen_ ⦃ Bnv ⦄ ⦃ zB ⦄ c) A≢★) (e-gen e ni) ih d n p (∀⊑ b z r₁) =
-  caseLGen ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ (ih c e (n<1+n (castSize c))) d n p b z r₁
+  caseLGen ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ e ni (ih c e (n<1+n (castSize c)))
+    d n p b z r₁
 stepL ((gen_ ⦃ z∈B = zB ⦄ c) A≢★) e ih d n p (∀⊑∀ r₁) w h pC vl vr
     hyp = ⊥-elim (genPairL zB c p r₁)
 stepL ((gen_ ⦃ z∈B = zB ⦄ c) A≢★) e ih d n p (∀⊑★ r₁) w h pC vl vr

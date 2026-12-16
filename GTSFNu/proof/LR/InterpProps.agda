@@ -14,7 +14,7 @@ module proof.LR.InterpProps where
 
 import Data.Fin as Fin
 open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Product using (_,_)
+open import Data.Product using (_,_; map₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst₂)
@@ -294,11 +294,11 @@ mutual
     → δ ≈ᴵ δ′ → allOnlyG d n p w δ Vl Vr → allOnlyG d n p w δ′ Vl Vr
   allOnlyG-resp d zero p w h r = r
   allOnlyG-resp d (suc k) p w h r e le no =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         Gᵇ≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp (↑ᴼ-resp (↑ᴵ-resp h e) no)) e′))
-      (r e le no)
+      ) (r e le no)
 
   funRel-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
       (p : Φ ⊢ A ⊑ A′) (q : Φ ⊢ B ⊑ B′) w
@@ -332,33 +332,33 @@ mutual
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → δ ≈ᴵ δ′ → allPair d n p w δ Vl Vr → allPair d n p w δ′ Vl Vr
   allPair-resp d n p w h r e le np =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extPairI-resp (↑ᴾ-resp (↑ᴵ-resp h e) np)) e′))
-      (r e le np)
+      ) (r e le np)
 
   allOnly-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       (p : only Φ ⊢ A ⊑ B) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → δ ≈ᴵ δ′ → allOnly d n p w δ Vl Vr → allOnly d n p w δ′ Vl Vr
   allOnly-resp d n p w h r e le no =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp (↑ᴼ-resp (↑ᴵ-resp h e) no)) e′))
-      (r e le no)
+      ) (r e le no)
 
   allDead-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → δ ≈ᴵ δ′ → allDead d n p w δ Vl Vr → allDead d n p w δ′ Vl Vr
   allDead-resp d n p w h r e le np =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp (↑ᴾ-resp (↑ᴵ-resp h e) np)) e′))
-      (r e le np)
+      ) (r e le np)
 
   allDeadStar-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w

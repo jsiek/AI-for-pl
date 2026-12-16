@@ -27,15 +27,16 @@ module proof.LR.World where
 --     a `∀` clause adds a new left name, variable 0 of the left store,
 --     and, when the right instantiates too, a new right name, which the
 --     right store binds to a type `Ar`, taking the oldest reserved
---     variable or extending the scope (`Step1`).  The left name is
---     tagged by an entry (`NewPair`, `NewOnly`); the worlds with the new
---     names are `pairW` and `onlyW`.
+--     variable or extending the scope (`Step1`).  The left name's leaf
+--     is an entry (`NewPair`, `NewOnly`); the worlds with the new names
+--     are `pairW` and `onlyW`, which also take the left name's tag (fix
+--     A+ of notes/step2-f2-options.md: the clause's producer chooses
+--     it).
 --   * The lemmas about these definitions are in `proof.LR.WorldProps`.
 
 open import Data.Fin using (zero; suc)
-open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ) renaming (suc to sucℕ)
-open import Data.Product using (Σ-syntax; _,_)
+open import Data.Product using (Σ-syntax)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
@@ -174,8 +175,8 @@ newTags w ρ t zero = t
 newTags w ρ t (suc X) = renameTag wk↪ᵗ ρ (tag w X)
 
 -- a new pair of names: the left name α (variable 0) and the right name
--- β, which the right store binds to Ar; α is tagged by β and an entry E
--- whose right representation is β's binding (`PairEntry`)
+-- β, which the right store binds to Ar; α's leaf is an entry E whose
+-- right representation is β's binding (`PairEntry`)
 record NewPair (w : World) : Set where
   constructor newPair
   field
@@ -194,13 +195,14 @@ open NewPair public
 βᴺ : ∀ {w} → (np : NewPair w) → TyVar (ΔRᴺ np)
 βᴺ np = toRenameᵗ (ιᴾ (preᴺ np)) zero
 
-pairW : (w : World) → NewPair w → World
-pairW w np =
-  mkWorld (sucℕ (ΔL w)) (ΔRᴺ np)
-    (newTags w (ρᴺ np) (just (βᴺ np) , entryᴺ np))
+-- the world with the new pair, α tagged t (the clause's producer
+-- chooses t: notes/step2-f2-options.md, A+)
+pairW : (w : World) (np : NewPair w) → Tag (sucℕ (ΔL w)) (ΔRᴺ np) → World
+pairW w np t =
+  mkWorld (sucℕ (ΔL w)) (ΔRᴺ np) (newTags w (ρᴺ np) t)
     (sucℕ (storeR w)) (preᴺ np) (applyStore (bind (Ar np)) (ΣR w))
 
--- a new left name only, tagged by an entry whose right values have
+-- a new left name only, whose leaf is an entry whose right values have
 -- type `★` (`OnlyEntry`)
 record NewOnly (w : World) : Set where
   constructor newOnly
@@ -210,7 +212,7 @@ record NewOnly (w : World) : Set where
 
 open NewOnly public
 
-onlyW : (w : World) → NewOnly w → World
-onlyW w no =
-  mkWorld (sucℕ (ΔL w)) (ΔR w) (newTags w id↪ᵗ (nothing , entryᴼ no))
-    (storeR w) (pre w) (ΣR w)
+-- the world with the new left name, tagged t
+onlyW : (w : World) → NewOnly w → Tag (sucℕ (ΔL w)) (ΔR w) → World
+onlyW w no t =
+  mkWorld (sucℕ (ΔL w)) (ΔR w) (newTags w id↪ᵗ t) (storeR w) (pre w) (ΣR w)

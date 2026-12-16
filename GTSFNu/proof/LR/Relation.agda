@@ -16,7 +16,10 @@ module proof.LR.Relation where
 --     each store: the pair clause over a new pair of names (`NewPair`),
 --     the left-only clause over a new left name (`NewOnly`).  The bound
 --     variable's leaf is the new left name's entry, and both sides
---     apply the value to their new name (`V •`).
+--     apply the value to their new name (`V •`).  The clause's producer
+--     chooses the new left name's tag (`Σ[ t ∈ Tag … ]`; fix A+ of
+--     notes/step2-f2-options.md): it copies a hypothesis clause's tag,
+--     or sets the tag the leaf gives.
 --   * Well-foundedness:
 --       - the value relation recurses on p at one stage;
 --       - every leaf entry has a left seal, so it is read one stage down
@@ -126,12 +129,12 @@ _↑ᴵ_ : ∀ {Δ Δ′} {w w′ : World}
 -- to the world with new names
 _↑ᴾ_ : ∀ {Δ Δ′} {w : World}
   → Interp Δ Δ′ (ΔL w) (ΔR w) → (np : NewPair w)
-  → Interp Δ Δ′ (ΔL (pairW w np)) (ΔR (pairW w np))
+  → Interp Δ Δ′ (suc (ΔL w)) (ΔRᴺ np)
 δ ↑ᴾ np = transportI wk↪ᵗ (ρᴺ np) δ
 
 _↑ᴼ_ : ∀ {Δ Δ′} {w : World}
-  → Interp Δ Δ′ (ΔL w) (ΔR w) → (no : NewOnly w)
-  → Interp Δ Δ′ (ΔL (onlyW w no)) (ΔR (onlyW w no))
+  → Interp Δ Δ′ (ΔL w) (ΔR w) → NewOnly w
+  → Interp Δ Δ′ (suc (ΔL w)) (ΔR w)
 δ ↑ᴼ no = transportI wk↪ᵗ id↪ᵗ δ
 
 extPairI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL → Ty ΔR → Entry ΔL ΔR
@@ -430,23 +433,25 @@ mutual
   funStar d n p q w δ Vl (Wr ⟨ c ⟩) = IsInj⇒ c × funRel d n p q w δ Vl Wr
   funStar d n p q w δ Vl Vr = ⊥
 
-  -- both instantiate, at a new pair of names
+  -- both instantiate, at a new pair of names; the producer chooses the
+  -- new left name's tag (notes/step2-f2-options.md, A+)
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → pair Φ ⊢ A ⊑ B → IRel Δ Δ′
   allPair d n p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → ℰᵍ d n′ (pairW w′ np)
+    → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extPairI (＇ Fin.zero) (＇ βᴺ np) (entryᴺ np)
             ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
 
-  -- only the left instantiates, at a new left name
+  -- only the left instantiates, at a new left name, tagged as the
+  -- producer chooses
   allOnly : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → only Φ ⊢ A ⊑ B → IRel Δ Δ′
   allOnly d n p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (no : NewOnly w′)
-    → ℰᵍ d n′ (onlyW w′ no)
+    → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (onlyW w′ no t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extOnlyI (＇ Fin.zero) (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
@@ -459,7 +464,7 @@ mutual
   allOnlyG d zero p w δ Vl Vr = ⊤
   allOnlyG d (suc k) p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ suc k) (no : NewOnly w′)
-    → ℰᵍ d n′ (onlyW w′ no)
+    → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (onlyW w′ no t)
         (λ le′ w″ e′ → Gᵇ≤ d (≤′-trans le′ le) p w″
           (extOnlyI (＇ Fin.zero) (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
@@ -472,7 +477,7 @@ mutual
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n p w δ Vl Wr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → ℰᵍ d n′ (pairW w′ np)
+    → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extOnlyI (＇ Fin.zero) (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Wr •)

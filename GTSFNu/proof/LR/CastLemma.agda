@@ -48,8 +48,7 @@ module proof.LR.CastLemma where
 --     against a right `id ★`.
 --   * Cases proved here: `id` against `id` at `★` and at base types, and
 --     at variables (from `VarI` at w, `varW`).
---   * Runs on the right (`ℰ-runR`), downward closure of `ℰ` (`ℰ-down`),
---     and the replay of the right's run after a left step
+--   * Runs on the right (`ℰ-runR`) and the replay of the right's run after a left step
 --     (`ℰ-stepReplay`, for case 6: left `∀ᶜ`, right `ν̅`; the right's
 --     allocation `antiR₁⁺`, the stages `RStage`, `AllocB`).
 
@@ -94,7 +93,7 @@ open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   iself; ito; ifrom; icto; icfrom; idE; !-≅; ？-≅)
 open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
 open import proof.LR.Expression using (runs-prefix; ℰ-value;
-  ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR)
+  ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-down)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB)
 open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★)
@@ -986,73 +985,6 @@ RunB ≻ k m s = k + m ≤ s
     (ℰ-anti-≻ q ↠-refl run st (arrTags w ρ) (arrOk w ρ)
       (ℰ-value ≻ (s ∸ k) q _ vl vW
         (H st (≤-reflexive (m+[n∸m]≡n k≤s)))))
-
-------------------------------------------------------------------------
--- The expression relation is downward closed in the stage
-------------------------------------------------------------------------
-
-private
-  ∸-arr : ∀ {k m n n′} → k + m ≡ n → n′ ≤ n → n′ ∸ k ≤ m
-  ∸-arr {k} {m} refl le =
-    ≤-trans (∸-monoˡ-≤ k le) (≤-reflexive (m+n∸m≡n k m))
-
-  ≰→≥ : ∀ {a b} → ¬ (suc a ≤ b) → b ≤ a
-  ≰→≥ {a} {b} ¬lt with ≰⇒> ¬lt
-  ≰→≥ {a} {b} ¬lt | s≤s le = le
-
-  -- the value at the arrival, at a lower stage
-  𝒱≤-down : ∀ d {m m′ n n′} (lm : m ≤′ n) (lm′ : m′ ≤′ n′) → m′ ≤ m
-    → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱≤ d lm p w δ V V′ → 𝒱≤ d lm′ p w δ V V′
-  𝒱≤-down d lm lm′ le p w r =
-    𝒱≤-cast d ≤′-refl lm′ p w
-      (𝒱-down d le p w (𝒱≤-cast d lm ≤′-refl p w r))
-
-ℰ-down : ∀ d {n′ n} → n′ ≤ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr}
-  → ℰ d n p w δ Ml Mr → ℰ d n′ p w δ Ml Mr
-ℰ-down ≺ le p w (inj₁ (Δ″ , χs , N , ss)) = inj₁ (runs-prefix ss le)
-ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
-    with suc k ≤? n′
-ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
-    | yes lt = inj₂ (inj₁ (k , Δ″ , χs , lt , ss))
-ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
-    | no ¬lt = inj₁ (runs-prefix ss (≰→≥ ¬lt))
-ℰ-down ≺ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    with k ≤? n′
-ℰ-down ≺ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    | yes k≤ =
-  inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
-    χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
-    tags , ok ,
-    𝒱≤-down ≺ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
-ℰ-down ≺ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    | no k≰ = inj₁ (runs-prefix sl (<⇒≤ (≰⇒> k≰)))
-ℰ-down ≻ le p w (inj₁ (Δ″ , χs , N , ss)) = inj₁ (runs-prefix ss le)
-ℰ-down ≻ le p w (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
-ℰ-down ≻ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    with k ≤? n′
-ℰ-down ≻ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    | yes k≤ =
-  inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
-    χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
-    tags , ok ,
-    𝒱≤-down ≻ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
-ℰ-down ≻ {n′} le p w
-    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
-    | no k≰ = inj₁ (runs-prefix sr (<⇒≤ (≰⇒> k≰)))
 
 ------------------------------------------------------------------------
 -- Replaying the right's run after a left step (case 6)

@@ -32,7 +32,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; pred; _≤_; _<_; s≤s; z≤n;
   _≤′_; ≤′-refl)
 open import Data.Nat.Properties using (n≤1+n; ≤-refl; ≤⇒≤′; ≤′⇒≤; ≤-trans)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂; map₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality
@@ -583,34 +583,34 @@ module _ {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂�
     {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
     (h : RevI S d w m α δs δt σs σt δ₂) where
 
-  RevI-pairW : (np : NewPair w)
-    → RevI (exts-pairˢ S) d (pairW w np) (CMode-pair (CMode-↑ wk↪ᵗ wk↪ᵗ m))
+  RevI-pairW : (np : NewPair w) (t : Tag (suc (ΔL w)) (ΔRᴺ np))
+    → RevI (exts-pairˢ S) d (pairW w np t) (CMode-pair (CMode-↑ wk↪ᵗ wk↪ᵗ m))
         (toRenameᵗ wk↪ᵗ α) (pairI np δs) (pairI np δt)
-        ((＇ zero) •ˢ (σs ↑ˢ pairW⊒ w np))
-        ((＇ zero) •ˢ (σt ↑ˢ pairW⊒ w np)) (pairI np δ₂)
-  RevI-pairW np =
+        ((＇ zero) •ˢ (σs ↑ˢ pairW⊒ w np t))
+        ((＇ zero) •ˢ (σt ↑ˢ pairW⊒ w np t)) (pairI np δ₂)
+  RevI-pairW np t =
     RevI-extPair {β = zero} {l = entryᴺ np} (λ ())
       (subst (λ rc → replaceRC rc (＇ zero) ≡ ＇ zero)
         (sym (rconv-↑ wk↪ᵗ wk↪ᵗ m σt)) (replaceRC-new (rconv m σt)))
       (subst (λ rc → RId rc (＇ zero)) (sym (rconv-↑ wk↪ᵗ wk↪ᵗ m σt))
         (RId-new (rconv m σt)))
-      (RevI-↑ (pairW⊒ w np) h)
+      (RevI-↑ (pairW⊒ w np t) h)
 
-  RevI-onlyW : (ow : NewOnly w)
-    → RevI (exts-onlyˢ S) d (onlyW w ow) (CMode-only (CMode-↑ wk↪ᵗ id↪ᵗ m))
+  RevI-onlyW : (ow : NewOnly w) (t : Tag (suc (ΔL w)) (ΔR w))
+    → RevI (exts-onlyˢ S) d (onlyW w ow t) (CMode-only (CMode-↑ wk↪ᵗ id↪ᵗ m))
         (toRenameᵗ wk↪ᵗ α) (onlyI ow δs) (onlyI ow δt)
-        (σs ↑ˢ onlyW⊒ w ow) (σt ↑ˢ onlyW⊒ w ow) (onlyI ow δ₂)
-  RevI-onlyW ow =
+        (σs ↑ˢ onlyW⊒ w ow t) (σt ↑ˢ onlyW⊒ w ow t) (onlyI ow δ₂)
+  RevI-onlyW ow t =
     RevI-extOnly {β = zero} {l = entryᴼ ow} (λ ())
-      (RevI-↑ (onlyW⊒ w ow) h)
+      (RevI-↑ (onlyW⊒ w ow t) h)
 
-  RevI-deadW : (np : NewPair w)
-    → RevI (exts-deadˢ S) d (pairW w np) (CMode-dead (CMode-↑ wk↪ᵗ wk↪ᵗ m))
+  RevI-deadW : (np : NewPair w) (t : Tag (suc (ΔL w)) (ΔRᴺ np))
+    → RevI (exts-deadˢ S) d (pairW w np t) (CMode-dead (CMode-↑ wk↪ᵗ wk↪ᵗ m))
         (toRenameᵗ wk↪ᵗ α) (deadI np δs) (deadI np δt)
-        (σs ↑ˢ pairW⊒ w np) (σt ↑ˢ pairW⊒ w np) (deadI np δ₂)
-  RevI-deadW np =
+        (σs ↑ˢ pairW⊒ w np t) (σt ↑ˢ pairW⊒ w np t) (deadI np δ₂)
+  RevI-deadW np t =
     RevI-extDead {β = zero} {l = entryᴺ np} (λ ())
-      (RevI-↑ (pairW⊒ w np) h)
+      (RevI-↑ (pairW⊒ w np t) h)
 
 ------------------------------------------------------------------------
 -- Variables
@@ -1196,17 +1196,17 @@ module PairS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
   module Body {w : World} {X} {m : CMode Φ X (ΔL w) (storeR w)}
       {α δs δt σs σt δ₂} (h : RevI S d w m α δs δt σs σt δ₂) (s : Spot α)
       (s′ : RSpot (rconv m σt)) (ps : PreM w (rconv m σt) δs δt σs σt (`∀ B))
-      (np : NewPair w) where
+      (np : NewPair w) (t : Tag (suc (ΔL w)) (ΔRᴺ np)) where
 
     private
-      w₁ = pairW w np
-      e₁ = pairW⊒ w np
+      w₁ = pairW w np t
+      e₁ = pairW⊒ w np t
       m₁ = CMode-pair (CMode-↑ wk↪ᵗ wk↪ᵗ m)
       σs₁ = (＇ zero) •ˢ (σs ↑ˢ e₁)
       σt₁ = (＇ zero) •ˢ (σt ↑ˢ e₁)
       rc = rconv m σt
       R = repM m (δl δt)
-      h₁ = RevI-pairW h np
+      h₁ = RevI-pairW h np t
 
       rc≡ : rconv m₁ σt₁ ≡ renRConv wk↪ᵗ rc
       rc≡ = trans (rconv-pair (CMode-↑ wk↪ᵗ wk↪ᵗ m) (σt ↑ˢ e₁) (＇ zero))
@@ -1294,19 +1294,20 @@ module PairS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (revM (rconv m σt) s′ (substᵗ σs (`∀ B)) Vr)
   revV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s s′ ps {Vl} {Vr} vl vr
       r {w′} e {n′} le′ np =
-    ℰᵍ-map d n′ (pairW w′ np)
+    proj₁ tr , ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p₂ w″)
       (ℰᵍ-≡ (cong _• (proj₁ eqs)) (cong _• (proj₂ eqs))
         (Body.revBody (RevI-↑ e h) (renₛ (ρL e) s)
           (RS-↑ (ρS e) (rconv-↑ (ρL e) (ρS e) m σt) s′)
-          (PreM-↑ ps e (rconv-↑ (ρL e) (ρS e) m σt)) np
+          (PreM-↑ ps e (rconv-↑ (ρL e) (ρS e) m σt)) np (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) vl)
           (renameᵗᵐ-preserves-Value (ρS e) vr)
-          (λ {k} k≤ → ℰᵍ-map d k (pairW w′ np)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p w″)
-            (r e (≤′-trans k≤ le′) np))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p _
+            (ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p w″)
+              (proj₂ tr)))))
     where
+    tr = r e le′ np
     eqs = revV≡ e m δs δt σs (rconv m σt) (rconv-↑ (ρL e) (ρS e) m σt) s s′
       Vl Vr (`∀ A) (`∀ B)
 
@@ -1320,19 +1321,20 @@ module PairS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (conM (rconv m σt) s′ (substᵗ σs (`∀ B)) Wr)
   conV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s s′ ps {Wl} {Wr} wl wr
       r {w′} e {n′} le′ np =
-    ℰᵍ-map d n′ (pairW w′ np)
+    proj₁ tr , ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p w″)
       (ℰᵍ-≡ (cong _• (proj₁ eqs)) (cong _• (proj₂ eqs))
         (Body.conBody (RevI-↑ e h) (renₛ (ρL e) s)
           (RS-↑ (ρS e) (rconv-↑ (ρL e) (ρS e) m σt) s′)
-          (PreM-↑ ps e (rconv-↑ (ρL e) (ρS e) m σt)) np
+          (PreM-↑ ps e (rconv-↑ (ρL e) (ρS e) m σt)) np (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) wl)
           (renameᵗᵐ-preserves-Value (ρS e) wr)
-          (λ {k} k≤ → ℰᵍ-map d k (pairW w′ np)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p₂ w″)
-            (r e (≤′-trans k≤ le′) np))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p₂ _
+            (ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p₂ w″)
+              (proj₂ tr)))))
     where
+    tr = r e le′ np
     eqs = conV≡ e m δs δt σs (rconv m σt) (rconv-↑ (ρL e) (ρS e) m σt) s s′
       Wl Wr (`∀ A) (`∀ B)
 
@@ -1375,17 +1377,17 @@ module OnlyS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
   module Body {w : World} {X} {m : CMode Φ X (ΔL w) (storeR w)}
       {α δs δt σs σt δ₂} (h : RevI S d w m α δs δt σs σt δ₂) (s : Spot α)
       (s′ : RSpot (RF m σt)) (ps : PreM w (RF m σt) δs δt σs σt B)
-      (ow : NewOnly w) where
+      (ow : NewOnly w) (t : Tag (suc (ΔL w)) (ΔR w)) where
 
     private
-      w₁ = onlyW w ow
-      e₁ = onlyW⊒ w ow
+      w₁ = onlyW w ow t
+      e₁ = onlyW⊒ w ow t
       m₁ = CMode-only (CMode-↑ wk↪ᵗ id↪ᵗ m)
       σs₁ = σs ↑ˢ e₁
       σt₁ = σt ↑ˢ e₁
       rc = RF m σt
       R = repM m (δl δt)
-      h₁ = RevI-onlyW h ow
+      h₁ = RevI-onlyW h ow t
 
       rc≡ : RF m₁ σt₁ ≡ renRConv id↪ᵗ rc
       rc≡ = trans (RF-only (CMode-↑ wk↪ᵗ id↪ᵗ m) σt₁)
@@ -1470,19 +1472,20 @@ module OnlyS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (revM (RF m σt) s′ (substᵗ σs B) Vr)
   revV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s s′ ps {Vl} {Vr} vl vr
       r {w′} e {n′} le′ ow =
-    ℰᵍ-map d n′ (onlyW w′ ow)
+    proj₁ tr , ℰᵍ-map d n′ (onlyW w′ ow (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p₂ w″)
       (ℰᵍ-≡ (cong _• (proj₁ eqs)) (proj₂ eqs)
         (Body.revBody (RevI-↑ e h) (renₛ (ρL e) s)
           (RS-↑ (ρS e) (RF-↑ (ρL e) (ρS e) m σt) s′)
-          (PreM-↑ ps e (RF-↑ (ρL e) (ρS e) m σt)) ow
+          (PreM-↑ ps e (RF-↑ (ρL e) (ρS e) m σt)) ow (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) vl)
           (renameᵗᵐ-preserves-Value (ρS e) vr)
-          (λ {k} k≤ → ℰᵍ-map d k (onlyW w′ ow)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p w″)
-            (r e (≤′-trans k≤ le′) ow))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p _
+            (ℰᵍ-map d n′ (onlyW w′ ow (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p w″)
+              (proj₂ tr)))))
     where
+    tr = r e le′ ow
     eqs = revV≡ e m δs δt σs (RF m σt) (RF-↑ (ρL e) (ρS e) m σt) s s′
       Vl Vr (`∀ A) B
 
@@ -1496,19 +1499,20 @@ module OnlyS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (conM (RF m σt) s′ (substᵗ σs B) Wr)
   conV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s s′ ps {Wl} {Wr} wl wr
       r {w′} e {n′} le′ ow =
-    ℰᵍ-map d n′ (onlyW w′ ow)
+    proj₁ tr , ℰᵍ-map d n′ (onlyW w′ ow (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p w″)
       (ℰᵍ-≡ (cong _• (proj₁ eqs)) (proj₂ eqs)
         (Body.conBody (RevI-↑ e h) (renₛ (ρL e) s)
           (RS-↑ (ρS e) (RF-↑ (ρL e) (ρS e) m σt) s′)
-          (PreM-↑ ps e (RF-↑ (ρL e) (ρS e) m σt)) ow
+          (PreM-↑ ps e (RF-↑ (ρL e) (ρS e) m σt)) ow (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) wl)
           (renameᵗᵐ-preserves-Value (ρS e) wr)
-          (λ {k} k≤ → ℰᵍ-map d k (onlyW w′ ow)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p₂ w″)
-            (r e (≤′-trans k≤ le′) ow))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p₂ _
+            (ℰᵍ-map d n′ (onlyW w′ ow (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p₂ w″)
+              (proj₂ tr)))))
     where
+    tr = r e le′ ow
     eqs = conV≡ e m δs δt σs (RF m σt) (RF-↑ (ρL e) (ρS e) m σt) s s′
       Wl Wr (`∀ A) B
 
@@ -1539,13 +1543,13 @@ module DeadS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
   -- the clause's body at the new names np, in the clause's world
   module Body {w : World} {X} {m : CMode Φ X (ΔL w) (storeR w)}
       {α δs δt σs σt δ₂} (h : RevI S d w m α δs δt σs σt δ₂) (s : Spot α)
-      (np : NewPair w) where
+      (np : NewPair w) (t : Tag (suc (ΔL w)) (ΔRᴺ np)) where
 
     private
-      w₁ = pairW w np
+      w₁ = pairW w np t
       m₁ = CMode-dead (CMode-↑ wk↪ᵗ wk↪ᵗ m)
       R = repM m (δl δt)
-      h₁ = RevI-deadW h np
+      h₁ = RevI-deadW h np t
 
       s₁ : Spot (toRenameᵗ wk↪ᵗ α)
       s₁ = moveₛ (sym (toRename-wk-eq α)) (sucₛ s)
@@ -1597,16 +1601,18 @@ module DeadS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (Vl ⟨ rev s (repM m (δl δt)) (substᵗ (δl δs) (`∀ A)) ⟩) Wr
   revV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s {Vl} {Wr} vl r
       {w′} e {n′} le′ np =
-    ℰᵍ-map d n′ (pairW w′ np)
+    proj₁ tr , ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p₂ w″)
       (ℰᵍ-≡ (cong _• (revRen e m s δs δt (renameᵗᵐ (ρL e) Vl) (`∀ A)))
         refl
-        (Body.revBody (RevI-↑ e h) (renₛ (ρL e) s) np
+        (Body.revBody (RevI-↑ e h) (renₛ (ρL e) s) np (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) vl)
-          (λ {k} k≤ → ℰᵍ-map d k (pairW w′ np)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p w″)
-            (r e (≤′-trans k≤ le′) np))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p _
+            (ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p w″)
+              (proj₂ tr)))))
+    where
+    tr = r e le′ np
 
   conV : ∀ {n} w {X} {m : CMode Φ X (ΔL w) (storeR w)} {α δs δt σs σt δ₂}
       (h : RevI S d w m α δs δt σs σt δ₂) (s : Spot α)
@@ -1615,16 +1621,18 @@ module DeadS {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ�
         (Wl ⟨ con s (repM m (δl δt)) (substᵗ (δl δs) (`∀ A)) ⟩) Wr
   conV {n} w {m = m} {α} {δs} {δt} {σs} {σt} h s {Wl} {Wr} wl r
       {w′} e {n′} le′ np =
-    ℰᵍ-map d n′ (pairW w′ np)
+    proj₁ tr , ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
       (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) p w″)
       (ℰᵍ-≡ (cong _• (conRen e m s δs δt (renameᵗᵐ (ρL e) Wl) (`∀ A)))
         refl
-        (Body.conBody (RevI-↑ e h) (renₛ (ρL e) s) np
+        (Body.conBody (RevI-↑ e h) (renₛ (ρL e) s) np (proj₁ tr)
           (renameᵗᵐ-preserves-Value (ρL e) wl)
-          (λ {k} k≤ → ℰᵍ-map d k (pairW w′ np)
-            (λ le″ w″ e″ V V′ →
-              𝒱≤-cast d (≤′-trans le″ (≤′-trans k≤ le′)) le″ p₂ w″)
-            (r e (≤′-trans k≤ le′) np))))
+          (λ {k} k≤ → ℰ-down d (≤′⇒≤ k≤) p₂ _
+            (ℰᵍ-map d n′ (pairW w′ np (proj₁ tr))
+              (λ le″ w″ e″ V V′ → 𝒱≤-cast d (≤′-trans le″ le′) le″ p₂ w″)
+              (proj₂ tr)))))
+    where
+    tr = r e le′ np
 
 ------------------------------------------------------------------------
 -- The clauses read at a generic direction
@@ -1778,22 +1786,22 @@ module _ {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
   G→allOnly : ∀ k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → allOnlyG ≻ (suc k) p w δ Vl Vr → allOnly ≻ (suc k) p w δ Vl Vr
   G→allOnly k w {δ} f e le ow =
-    ℰᵍ-map⁺ ≻ _ _
+    map₂ (ℰᵍ-map⁺ ≻ _ _
       (λ le′ pos w″ e′ V V′ r →
         toV (≤′-trans le′ le) pos w″
           {δ = extOnlyI (＇ zero) (entryᴼ ow) ((δ ↑ᴵ e) ↑ᴼ ow) ↑ᴵ e′}
           {V = V} {V′} r)
-      (f e le ow)
+      ) (f e le ow)
 
   allOnly→G : ∀ k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → allOnly ≻ (suc k) p w δ Vl Vr → allOnlyG ≻ (suc k) p w δ Vl Vr
   allOnly→G k w {δ} f e le ow =
-    ℰᵍ-map⁺ ≻ _ _
+    map₂ (ℰᵍ-map⁺ ≻ _ _
       (λ le′ pos w″ e′ V V′ r →
         fromV (≤′-trans le′ le) pos w″
           {δ = extOnlyI (＇ zero) (entryᴼ ow) ((δ ↑ᴵ e) ↑ᴼ ow) ↑ᴵ e′}
           {V = V} {V′} r)
-      (f e le ow)
+      ) (f e le ow)
 
 -- relations that do not read the interpretation, across contexts
 private

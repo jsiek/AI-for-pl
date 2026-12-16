@@ -460,15 +460,16 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
 
 -- `δ ↑ᴵ pairW⊒ w np` is `δ ↑ᴾ np`, and `δ ↑ᴵ onlyW⊒ w no` is
 -- `δ ↑ᴼ no`, by definition
-pairW⊒ : ∀ (w : World) (np : NewPair w) → pairW w np ⊒ w
-pairW⊒ w np =
+-- (the new left name's tag t is free: `tags≡` concerns the old names)
+pairW⊒ : ∀ (w : World) (np : NewPair w) t → pairW w np t ⊒ w
+pairW⊒ w np t =
   ext wk↪ᵗ (ρᴺ np) wk↪ᵗ (coh-step (stepᴺ np)) (Step1-grows (stepᴺ np))
     (λ X → cong (λ Y → renameTag wk↪ᵗ (ρᴺ np) (tag w Y))
       (toRename-id-eq X))
     StoreRename-wk-bind
 
-onlyW⊒ : ∀ (w : World) (no : NewOnly w) → onlyW w no ⊒ w
-onlyW⊒ w no =
+onlyW⊒ : ∀ (w : World) (no : NewOnly w) t → onlyW w no t ⊒ w
+onlyW⊒ w no t =
   ext wk↪ᵗ id↪ᵗ id↪ᵗ (coh-id (pre w)) Grows-id
     (λ X → cong (λ Y → renameTag wk↪ᵗ id↪ᵗ (tag w Y)) (toRename-id-eq X))
     StoreRen-id

@@ -33,7 +33,8 @@ open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl; ≤′-step)
 open import Data.Nat.Properties using (n≤1+n; ≤-trans)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂;
+  map₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality
@@ -108,7 +109,7 @@ module _ {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′} {Φ₂ : 
     → allDeadStar d n (★⊑★ {Φ = dead Φ₂}) w δ₂ V W
   all★-at d n w (wr 《 i 》) (ij , f) =
     ij , λ e le c →
-      ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
+      map₂ (ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″))
         (f e le c)
   all★-at d n w (ƛ N) ()
   all★-at d n w (Λ v) ()

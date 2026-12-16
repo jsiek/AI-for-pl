@@ -33,7 +33,7 @@ open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≤′_; ≤′-refl;
   ≤′-step; s≤s; z≤n)
 open import Data.Nat.Properties using (≤′⇒≤; ≤-<-trans; <-trans;
   n<1+n; +-identityʳ; ≤-trans; <⇒≤)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂; map₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Vec using (Vec)
 import Data.Vec as Vec
@@ -410,20 +410,20 @@ mutual
   allOnlyG-ren d zero R p w h = ⇔-id
   allOnlyG-ren d (suc k) R p w h =
     iff (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                to (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
                     (hO e no e′)))
-             (r e le no))
+             ) (r e le no))
         (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                from (Gᵇ≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
                       (hO e no e′)))
-             (r e le no))
+             ) (r e le no))
     where
-    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
-      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no))) e′
+    hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
+      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no t))) e′
 
   funRel-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
       {A A′ B B′} (p : Ψ ⊢ A ⊑ A′) (q : Ψ ⊢ B ⊑ B′) w
@@ -477,20 +477,20 @@ mutual
         ⇔ allPair d n (renᵖ (ext-pairᴿ R) p) w δ₂ Vl Vr
   allPair-ren d n R p w h =
     iff (λ r e le np →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                to (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
                     (hP e np e′)))
-             (r e le np))
+             ) (r e le np))
         (λ r e le np →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                from (𝒱≤-ren d (≤′-trans le′ le) (ext-pairᴿ R) p w″
                       (hP e np e′)))
-             (r e le np))
+             ) (r e le np))
     where
-    hP = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
-      RenI-↑ (RenI-extPair (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np))) e′
+    hP = λ {w′} (e : w′ ⊒ w) np {t} {w″} (e′ : w″ ⊒ pairW w′ np t) →
+      RenI-↑ (RenI-extPair (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np t))) e′
 
   allOnly-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A B} (p : only Ψ ⊢ A ⊑ B) w
@@ -501,20 +501,20 @@ mutual
         ⇔ allOnly d n (renᵖ (ext-onlyᴿ R) p) w δ₂ Vl Vr
   allOnly-ren d n R p w h =
     iff (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                to (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
                     (hO e no e′)))
-             (r e le no))
+             ) (r e le no))
         (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                from (𝒱≤-ren d (≤′-trans le′ le) (ext-onlyᴿ R) p w″
                       (hO e no e′)))
-             (r e le no))
+             ) (r e le no))
     where
-    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
-      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no))) e′
+    hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
+      RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no t))) e′
 
   allDead-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) w
@@ -525,20 +525,20 @@ mutual
         ⇔ allDead d n (renᵖ (ext-deadᴿ R) p) w δ₂ Vl Vr
   allDead-ren d n R p w h =
     iff (λ r e le np →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                to (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
                     (hD e np e′)))
-             (r e le np))
+             ) (r e le np))
         (λ r e le np →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                from (𝒱≤-ren d (≤′-trans le′ le) (ext-deadᴿ R) p w″
                       (hD e np e′)))
-             (r e le np))
+             ) (r e le np))
     where
-    hD = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
-      RenI-↑ (RenI-extDead (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np))) e′
+    hD = λ {w′} (e : w′ ⊒ w) np {t} {w″} (e′ : w″ ⊒ pairW w′ np t) →
+      RenI-↑ (RenI-extDead (RenI-↑ (RenI-↑ h e) (pairW⊒ w′ np t))) e′
 
   allDeadStar-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) w
@@ -831,21 +831,21 @@ mutual
   allOnlyG-subst d zero S nv p w h lt = ⇔-id
   allOnlyG-subst d (suc k) S nv p w h lt =
     iff (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                to (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
                     (hO e no e′) (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
-             (r e le no))
+             ) (r e le no))
         (λ r e le no →
-           ℰᵍ-map d _ _
+           map₂ (ℰᵍ-map d _ _
              (λ le′ w″ e′ V V′ →
                from (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
                       (hO e no e′) (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
-             (r e le no))
+             ) (r e le no))
     where
-    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+    hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
       SubI-↑ (SubI-extOnly (entryᴼ no)
-        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no))) e′
+        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no t))) e′
 
   funRel-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A A′ B B′} (p : Ψ ⊢ A ⊑ A′) (q : Ψ ⊢ B ⊑ B′) {N} w
@@ -908,21 +908,21 @@ mutual
         ⇔ allPair d n (substᵖ (exts-pairˢ S) p) w δ₂ Vl Vr
   allPair-subst d n S p w h lt =
     iff (λ r e le np →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                to (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
                     (hP e np e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le np))
+             ) (r e le np))
         (λ r e le np →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                from (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
                       (hP e np e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le np))
+             ) (r e le np))
     where
-    hP = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+    hP = λ {w′} (e : w′ ⊒ w) np {t} {w″} (e′ : w″ ⊒ pairW w′ np t) →
       SubI-↑ (SubI-extPair (entryᴺ np)
-        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np))) e′
+        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np t))) e′
 
   allOnly-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A B} (p : only Ψ ⊢ A ⊑ B) {N} w
@@ -933,21 +933,21 @@ mutual
         ⇔ allOnly d n (substᵖ (exts-onlyˢ S) p) w δ₂ Vl Vr
   allOnly-subst d n S p w h lt =
     iff (λ r e le no →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                to (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
                     (hO e no e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le no))
+             ) (r e le no))
         (λ r e le no →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                from (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
                       (hO e no e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le no))
+             ) (r e le no))
     where
-    hO = λ {w′} (e : w′ ⊒ w) no {w″} (e′ : w″ ⊒ onlyW w′ no) →
+    hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
       SubI-↑ (SubI-extOnly (entryᴼ no)
-        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no))) e′
+        (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no t))) e′
 
   allDead-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w
@@ -958,21 +958,21 @@ mutual
         ⇔ allDead d n (substᵖ (exts-deadˢ S) p) w δ₂ Vl Vr
   allDead-subst d n S p w h lt =
     iff (λ r e le np →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                to (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
                     (hD e np e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le np))
+             ) (r e le np))
         (λ r e le np →
-           ℰᵍ-map⁺ d _ _
+           map₂ (ℰᵍ-map⁺ d _ _
              (λ le′ pos′ w″ e′ V V′ →
                from (𝒱≤-subst d (≤′-trans le′ le) (exts-deadˢ S) p w″
                       (hD e np e′) pos′ (below (≤′-trans le′ le) lt)))
-             (r e le np))
+             ) (r e le np))
     where
-    hD = λ {w′} (e : w′ ⊒ w) np {w″} (e′ : w″ ⊒ pairW w′ np) →
+    hD = λ {w′} (e : w′ ⊒ w) np {t} {w″} (e′ : w″ ⊒ pairW w′ np t) →
       SubI-↑ (SubI-extDead (entryᴺ np)
-        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np))) e′
+        (SubI-↑ (SubI-↑ h e) (pairW⊒ w′ np t))) e′
 
   allDeadStar-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w

@@ -12,7 +12,7 @@ module proof.LR.StarAgree where
 
 import Data.Fin as Fin
 open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Product using (_,_)
+open import Data.Product using (_,_; map₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; cong)
 
@@ -145,12 +145,12 @@ mutual
     → Φ ⊢ δ ≈ᴸ δ′ → allOnlyG d n p w δ Vl Vr → allOnlyG d n p w δ′ Vl Vr
   allOnlyG★-agree d zero p w h r = r
   allOnlyG★-agree d (suc k) p w h r e le no =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         Gᵇ≤★-agree d (≤′-trans le′ le) p w″
           (↑ᴵ-respᴸ (extOnlyI-respᴸ
             (transportI-respᴸ wk↪ᵗ id↪ᵗ (↑ᴵ-respᴸ h e))) e′))
-      (r e le no)
+      ) (r e le no)
 
   funRel★-agree : ∀ d n {Φ : Corr Δ Δ′} {A B}
       (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) w
@@ -184,24 +184,24 @@ mutual
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → Φ ⊢ δ ≈ᴸ δ′ → allOnly d n p w δ Vl Vr → allOnly d n p w δ′ Vl Vr
   allOnly★-agree d n p w h r e le no =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤★-agree d (≤′-trans le′ le) p w″
           (↑ᴵ-respᴸ (extOnlyI-respᴸ
             (transportI-respᴸ wk↪ᵗ id↪ᵗ (↑ᴵ-respᴸ h e))) e′))
-      (r e le no)
+      ) (r e le no)
 
   allDead-agree : ∀ d n {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → Φ ⊢ δ ≈ᴸ δ′ → allDead d n p w δ Vl Vr → allDead d n p w δ′ Vl Vr
   allDead-agree d n p w h r e le np =
-    ℰᵍ-map d _ _
+    map₂ (ℰᵍ-map d _ _
       (λ le′ w″ e′ V V′ →
         𝒱≤★-agree d (≤′-trans le′ le) p w″
           (↑ᴵ-respᴸ (extDeadI-respᴸ
             (transportI-respᴸ wk↪ᵗ (ρᴺ np) (↑ᴵ-respᴸ h e))) e′))
-      (r e le np)
+      ) (r e le np)
 
   allDeadStar-agree : ∀ d n {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w

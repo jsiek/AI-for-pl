@@ -25,7 +25,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (zero; suc; pred; _<_; s≤s; z≤n; _≤′_;
   ≤′-refl; ≤′-step)
 open import Data.Nat.Properties using (n≤1+n)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₂)
 open import Data.Unit using (tt)
 open import Data.Vec using (Vec; lookup; tabulate)
@@ -176,56 +176,51 @@ okNew w ρ t π refl X =
 -- both sides allocate the type argument; the right's step is the new
 -- pair's
 νPair : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (np : NewPair w) {Tl Vl Vr}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (np : NewPair w)
+    (t : Tag (suc (ΔL w)) (ΔRᴺ np)) {Tl Vl Vr}
     {μL : Env∼ (suc (ΔL w))} {CL BL} {cL : μL ⊢ CL ⇝ BL}
     {μR : Env∼ (suc (storeR w))} {CR BR} {cR : μR ⊢ CR ⇝ BR}
   → Value Vl → Value Vr
-  → ℰ d n p (pairW w np) (δ ↑ᴾ np) ((Vl •) ⟨ cL ⟩) ((Vr •) ⟨ cR ⟩)
+  → ℰ d n p (pairW w np t) (δ ↑ᴾ np) ((Vl •) ⟨ cL ⟩) ((Vr •) ⟨ cR ⟩)
   → ℰ d (suc n) p w δ (ν:= Tl ∙ Vl ⟨ cL ⟩) (ν:= Ar np ∙ Vr ⟨ cR ⟩)
-νPair ≺ n p w {δ} np vl vr r =
+νPair ≺ n p w {δ} np t vl vr r =
   ℰ-anti-≺ p (more (ν-step vl) none) (↠-step (ν-step vr) ↠-refl)
     (more (stepᴺ np) (done refl) (sym (∘↪-idˡ (ρᴺ np))))
-    (newTags w (ρᴺ np) (just (βᴺ np) , entryᴺ np))
-    (okNew w (ρᴺ np) (just (βᴺ np) , entryᴺ np) (id↪ᵗ ∘↪ wk↪ᵗ)
-      (∘↪-idˡ wk↪ᵗ))
-    (ℰ-resp ≺ n p (pairW w np) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
+    (newTags w (ρᴺ np) t) (okNew w (ρᴺ np) t (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ))
+    (ℰ-resp ≺ n p (pairW w np t) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
       r)
-νPair ≻ n p w {δ} np vl vr r =
+νPair ≻ n p w {δ} np t vl vr r =
   ℰ-anti-≻ p (↠-step (ν-step vl) ↠-refl) (more (ν-step vr) none)
     (more (stepᴺ np) (done refl) (sym (∘↪-idˡ (ρᴺ np))))
-    (newTags w (ρᴺ np) (just (βᴺ np) , entryᴺ np))
-    (okNew w (ρᴺ np) (just (βᴺ np) , entryᴺ np) (id↪ᵗ ∘↪ wk↪ᵗ)
-      (∘↪-idˡ wk↪ᵗ))
-    (ℰ-resp ≻ n p (pairW w np) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
+    (newTags w (ρᴺ np) t) (okNew w (ρᴺ np) t (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ))
+    (ℰ-resp ≻ n p (pairW w np t) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
       r)
 
 -- only the left allocates: counted in `≺`, not in `≻`
 νOnly≺ : ∀ n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (no : NewOnly w) {Tl Vl Mr}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (no : NewOnly w)
+    (t : Tag (suc (ΔL w)) (ΔR w)) {Tl Vl Mr}
     {μL : Env∼ (suc (ΔL w))} {CL BL} {cL : μL ⊢ CL ⇝ BL}
   → Value Vl
-  → ℰ ≺ n p (onlyW w no) (δ ↑ᴼ no) ((Vl •) ⟨ cL ⟩) Mr
+  → ℰ ≺ n p (onlyW w no t) (δ ↑ᴼ no) ((Vl •) ⟨ cL ⟩) Mr
   → ℰ ≺ (suc n) p w δ (ν:= Tl ∙ Vl ⟨ cL ⟩) Mr
-νOnly≺ n p w {δ} no vl r =
+νOnly≺ n p w {δ} no t vl r =
   ℰ-anti-≺ p (more (ν-step vl) none) ↠-refl (done refl)
-    (newTags w id↪ᵗ (nothing , entryᴼ no))
-    (okNew w id↪ᵗ (nothing , entryᴼ no) (id↪ᵗ ∘↪ wk↪ᵗ)
-      (∘↪-idˡ wk↪ᵗ))
-    (ℰ-resp ≺ n p (onlyW w no) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
+    (newTags w id↪ᵗ t) (okNew w id↪ᵗ t (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ))
+    (ℰ-resp ≺ n p (onlyW w no t) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
       r)
 
 νOnly≻ : ∀ n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (no : NewOnly w) {Tl Vl Mr}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (no : NewOnly w)
+    (t : Tag (suc (ΔL w)) (ΔR w)) {Tl Vl Mr}
     {μL : Env∼ (suc (ΔL w))} {CL BL} {cL : μL ⊢ CL ⇝ BL}
   → Value Vl
-  → ℰ ≻ n p (onlyW w no) (δ ↑ᴼ no) ((Vl •) ⟨ cL ⟩) Mr
+  → ℰ ≻ n p (onlyW w no t) (δ ↑ᴼ no) ((Vl •) ⟨ cL ⟩) Mr
   → ℰ ≻ n p w δ (ν:= Tl ∙ Vl ⟨ cL ⟩) Mr
-νOnly≻ n p w {δ} no vl r =
+νOnly≻ n p w {δ} no t vl r =
   ℰ-anti-≻ p (↠-step (ν-step vl) ↠-refl) none (done refl)
-    (newTags w id↪ᵗ (nothing , entryᴼ no))
-    (okNew w id↪ᵗ (nothing , entryᴼ no) (id↪ᵗ ∘↪ wk↪ᵗ)
-      (∘↪-idˡ wk↪ᵗ))
-    (ℰ-resp ≻ n p (onlyW w no) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
+    (newTags w id↪ᵗ t) (okNew w id↪ᵗ t (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ))
+    (ℰ-resp ≻ n p (onlyW w no t) (transportI-≡ (sym (∘↪-idˡ wk↪ᵗ)) refl δ)
       r)
 
 ------------------------------------------------------------------------
@@ -404,7 +399,8 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
   np : NewPair w
   np = newPair Tr p₁ ρ₁ st E (pair-entry (wf₁ q) rightc)
 
-  w₁ : World
+  -- the world with the new pair, α tagged t (the clause's choice)
+  w₁ : Tag (suc (ΔL w)) Δ₁ → World
   w₁ = pairW w np
 
   δs δt : Interp (suc Δ) (suc Δ′) (suc (ΔL w)) Δ₁
@@ -416,7 +412,7 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
   σt = ⇑ᵗ Tr •ˢ (λ Y → ＇ suc (toRenameᵗ ηR Y))
 
   -- the descriptor in a future world
-  module _ {w′ : World} (e : w′ ⊒ w₁) where
+  module _ {t} {w′ : World} (e : w′ ⊒ w₁ t) where
 
     hδe : envI (renameEntries (ρL e) (ρR e) env₁)
         (Vec.map (renameᵗ (toRenameᵗ (ρR e))) envR₁)
@@ -434,7 +430,7 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
       (trans (cong (renameᵗ (toRenameᵗ (ρR e))) rightc) (coh-ty e (⇑ᵗ Tr))))
 
   -- the new left name's entry: both seals, then q one stage down
-  revP : ∀ d {w′} (e : w′ ⊒ w₁) {k} → 0 < k → ∀ {Vl Vr}
+  revP : ∀ d {t w′} (e : w′ ⊒ w₁ t) {k} → 0 < k → ∀ {Vl Vr}
     → entry d k w′ (leaf (δs ↑ᴵ e) zero) Vl Vr
     → sealedL (toRenameᵗ (ρL e) zero) (δl (δt ↑ᴵ e) zero)
         (sealedR (toRenameᵗ (ρS e) zero) ((σt ↑ˢ e) zero)
@@ -448,7 +444,7 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
       peelSealR (sym (coh e zero)) (eqRe e)
         (λ v → 𝒱-resp ≻ k q _ (hδe e) v) (proj₂ x)) r
 
-  conP : ∀ d {w′} (e : w′ ⊒ w₁) {k} (s : Spot (toRenameᵗ (ρL e) zero))
+  conP : ∀ d {t w′} (e : w′ ⊒ w₁ t) {k} (s : Spot (toRenameᵗ (ρL e) zero))
       (s′ : Spot (toRenameᵗ (ρS e) zero)) {Wl Wr}
     → 𝒱 d k q w′ (δ₁ ↑ᴵ e) Wl Wr
     → entry d k w′ (leaf (δs ↑ᴵ e) zero)
@@ -465,27 +461,27 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
     (refl , sym (eqLe e)) , (sym (coh e zero) , eqRe e) ,
     𝒱-resp ≻ k q _ (≈ᴵ-sym (hδe e)) (𝒱-down ≻ (n≤1+n k) q _ v)
 
-  hP : ∀ d
-    → RevI (singleˢ q) d w₁ (m-pair ↔-here zero) zero δs δt σs σt δ₁
-  selfI (hP d) = refl , refl
-  tyL (hP d) = tyL₀
-  tyR (hP d) zero = replaceTy-self zero (⇑ᵗ Tr)
-  tyR (hP d) (suc Y) = replaceTy-other {X = zero} (⇑ᵗ Tr) (λ ())
-  rcΣ (hP d) = Z∋ refl
-  varL (hP d) = varL₀
-  varR (hP d) ↔-here o = ⊥-elim (o refl)
-  varR (hP d) (↔-pair x) o = inj₂ (_ , refl , λ ())
-  sl≡ (hP d) zero = sym tlEq
-  sl≡ (hP d) (suc Z) = refl
-  sr≡ (hP d) zero = sym trRight
-  sr≡ (hP d) (suc Y) = refl
-  oPair (hP d) ↔-here o = ⊥-elim (o refl)
-  oPair (hP d) (↔-pair x) o e k = 𝒱-XY d k x _
-  oOnly (hP d) (only-pair x) o e k = 𝒱-X★ d k x _
-  sealS (hP d) = revP d , conP d
+  hP : ∀ d t
+    → RevI (singleˢ q) d (w₁ t) (m-pair ↔-here zero) zero δs δt σs σt δ₁
+  selfI (hP d t) = refl , refl
+  tyL (hP d t) = tyL₀
+  tyR (hP d t) zero = replaceTy-self zero (⇑ᵗ Tr)
+  tyR (hP d t) (suc Y) = replaceTy-other {X = zero} (⇑ᵗ Tr) (λ ())
+  rcΣ (hP d t) = Z∋ refl
+  varL (hP d t) = varL₀
+  varR (hP d t) ↔-here o = ⊥-elim (o refl)
+  varR (hP d t) (↔-pair x) o = inj₂ (_ , refl , λ ())
+  sl≡ (hP d t) zero = sym tlEq
+  sl≡ (hP d t) (suc Z) = refl
+  sr≡ (hP d t) zero = sym trRight
+  sr≡ (hP d t) (suc Y) = refl
+  oPair (hP d t) ↔-here o = ⊥-elim (o refl)
+  oPair (hP d t) (↔-pair x) o e k = 𝒱-XY d k x _
+  oOnly (hP d t) (only-pair x) o e k = 𝒱-X★ d k x _
+  sealS (hP d t) = revP d , conP d
 
-  pmP : ∀ B → PreM w₁ (just (zero , ⇑ᵗ Tr)) δs δt σs σt B
-  pmP B = PreM-just refl (preB-pw B pw ,ᵖ preB-pw B pw′)
+  pmP : ∀ t B → PreM (w₁ t) (just (zero , ⇑ᵗ Tr)) δs δt σs σt B
+  pmP t B = PreM-just refl (preB-pw B pw ,ᵖ preB-pw B pw′)
     where
     pw : ∀ Y → δr δs Y ≡ renameᵗ (toRenameᵗ ι₁) (σs Y)
     pw zero = refl
@@ -494,19 +490,21 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
     pw′ zero = refl
     pw′ (suc Y) = δrP Y
 
-  -- the bodies, after both allocations: the reveal of the new names
+  -- the bodies, after both allocations: the reveal of the new names, in
+  -- the world whose tag of α the clause chose
   bodyP : ∀ d m {A B} (p : pair Φ ⊢ A ⊑ B) (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ)
       (sL : Spot {suc (ΔL w)} zero) (sR : Spot {suc (storeR w)} zero)
       {Vl Vr}
     → allPair d (suc m) p w δ Vl Vr
-    → ℰ d m r w₁ δ₁
+    → Σ[ t ∈ Tag (suc (ΔL w)) Δ₁ ] ℰ d m r (w₁ t) δ₁
         ((Vl •) ⟨ rev sL (⇑ᵗ Tl) (renameᵗ (toRenameᵗ (keepᵗ ηL)) A) ⟩)
         ((Vr •) ⟨ rev sR (⇑ᵗ Tr) (renameᵗ (toRenameᵗ (keepᵗ ηR)) B) ⟩)
   bodyP d m {A} {B} p r sL sR {Vl} {Vr} a =
-    ℰᵍ-bind₂ d m w₁ r (just (cast (rev sL (⇑ᵗ Tl) Bl)))
+    t ,
+    ℰᵍ-bind₂ d m (w₁ t) r (just (cast (rev sL (⇑ᵗ Tl) Bl)))
       (just (cast (rev sR (⇑ᵗ Tr) Br)))
       (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (cong _• (renameᵗᵐ-id Vr))
-        (a (⊒-refl w) (≤′-step ≤′-refl) np))
+        (proj₂ tr))
       (λ e {n′} le {Wl} {Wr} wl wr v →
         ℰ-≡ d n′ r _ (δ₁ ↑ᴵ e)
           (sym (⟨⟩-pk (trans (ren-rev (ρL e) sL (⇑ᵗ Tl) Bl)
@@ -516,12 +514,14 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
              (rev-≡ (renₛ (ρS e) sR) refl
                (sym (var-ty∘ (ρS e) (keepᵗ ηR) (λ Y → refl) B))))))
           (ℰ-unique d n′ (substᵖ (singleˢ q) p) r _ refl refl
-            (revS d (singleˢ q) p (RevI-↑ e (hP d)) (renₛ (ρL e) sL)
-              (renₛ (ρS e) sR) (PreM-↑ (pmP B) e refl) wl wr
+            (revS d (singleˢ q) p (RevI-↑ e (hP d t)) (renₛ (ρL e) sL)
+              (renₛ (ρS e) sR) (PreM-↑ (pmP t B) e refl) wl wr
               (𝒱-resp d n′ p _ (↑ᴵ-resp hs e)
                 (𝒱≤-cast d (≤′-trans le (≤′-step ≤′-refl)) ≤′-refl p _
                   v)))))
     where
+    tr = a (⊒-refl w) (≤′-step ≤′-refl) np
+    t = proj₁ tr
     Bl = renameᵗ (toRenameᵗ (keepᵗ ηL)) A
     Br = renameᵗ (toRenameᵗ (keepᵗ ηR)) B
     hs : extPairI (＇ zero) (＇ toRenameᵗ ι₁ zero) E ((δ ↑ᴵ ⊒-refl w) ↑ᴾ np)
@@ -547,7 +547,8 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
   no : NewOnly w
   no = newOnly E (only-entry (wf₁ q) refl)
 
-  w₁ : World
+  -- the world with the new name, tagged t (the clause's choice)
+  w₁ : Tag (suc (ΔL w)) (ΔR w) → World
   w₁ = onlyW w no
 
   δs δt : Interp (suc Δ) Δ′ (suc (ΔL w)) (ΔR w)
@@ -557,19 +558,19 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
   σs : Δ′ ⇒ˢ storeR w
   σs Y = ＇ toRenameᵗ ηR Y
 
-  hδe : ∀ {w′} (e : w′ ⊒ w₁)
+  hδe : ∀ {t w′} (e : w′ ⊒ w₁ t)
     → envI (renameEntries (ρL e) (ρR e) env₁)
         (Vec.map (renameᵗ (toRenameᵗ (ρR e))) envR₁)
       ≈ᴵ δ₁ ↑ᴵ e
   hδe e = envI-↑ e {env₁} {envR₁} hδ
 
-  eqLe : ∀ {w′} (e : w′ ⊒ w₁) → leftTy (renameDesc (ρL e) (ρR e) c)
+  eqLe : ∀ {t w′} (e : w′ ⊒ w₁ t) → leftTy (renameDesc (ρL e) (ρR e) c)
     ≡ renameᵗ (toRenameᵗ (ρL e)) (⇑ᵗ Tl)
   eqLe e = trans (leftTy-rename (ρL e) (ρR e) c)
     (cong (renameᵗ (toRenameᵗ (ρL e))) (leftc q))
 
   -- the new left name's entry: its seal, then q, guarded in `≻`
-  revO : ∀ d {w′} (e : w′ ⊒ w₁) {k} → 0 < k → ∀ {Vl Vr}
+  revO : ∀ d {t w′} (e : w′ ⊒ w₁ t) {k} → 0 < k → ∀ {Vl Vr}
     → entry d k w′ (leaf (δs ↑ᴵ e) zero) Vl Vr
     → sealedL (toRenameᵗ (ρL e) zero) (δl (δt ↑ᴵ e) zero)
         (𝒱 d (onlyStage d k) q w′ (δ₁ ↑ᴵ e)) Vl Vr
@@ -580,7 +581,7 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
     entrySealL (λ x → IsSeal-≡ (eqLe e) (proj₁ x) ,
       𝒱-resp ≻ (suc k) q _ (hδe e) (from (𝒱≻★-G k q _) (proj₂ x))) r
 
-  conO : ∀ d {w′} (e : w′ ⊒ w₁) {k} (s : Spot (toRenameᵗ (ρL e) zero))
+  conO : ∀ d {t w′} (e : w′ ⊒ w₁ t) {k} (s : Spot (toRenameᵗ (ρL e) zero))
       {Wl Vr}
     → 𝒱 d k q w′ (δ₁ ↑ᴵ e) Wl Vr
     → entry d k w′ (leaf (δs ↑ᴵ e) zero)
@@ -594,34 +595,35 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
     (refl , sym (eqLe e)) ,
     to (𝒱≻★-G k q _) (𝒱-resp ≻ (suc k) q _ (≈ᴵ-sym (hδe e)) v)
 
-  hO : ∀ d → RevI (singleOˢ q) {X = zero} d w₁ m-left zero δs δt σs σs δ₁
-  selfI (hO d) = refl
-  tyL (hO d) = tyL₀
-  tyR (hO d) Y = refl
-  rcΣ (hO d) = tt
-  varL (hO d) = varL₀
-  varR (hO d) z o = tt
-  sl≡ (hO d) zero = sym tlEq
-  sl≡ (hO d) (suc Z) = refl
-  sr≡ (hO d) Y = refl
-  oPair (hO d) (↔-only x) o e k = 𝒱-XY d k x _
-  oOnly (hO d) only-here o = ⊥-elim (o refl)
-  oOnly (hO d) (only-only x) o e k = 𝒱-X★ d k x _
-  sealS (hO d) = (λ { only-here → revO d , conO d }) , (λ ())
+  hO : ∀ d t
+    → RevI (singleOˢ q) {X = zero} d (w₁ t) m-left zero δs δt σs σs δ₁
+  selfI (hO d t) = refl
+  tyL (hO d t) = tyL₀
+  tyR (hO d t) Y = refl
+  rcΣ (hO d t) = tt
+  varL (hO d t) = varL₀
+  varR (hO d t) z o = tt
+  sl≡ (hO d t) zero = sym tlEq
+  sl≡ (hO d t) (suc Z) = refl
+  sr≡ (hO d t) Y = refl
+  oPair (hO d t) (↔-only x) o e k = 𝒱-XY d k x _
+  oOnly (hO d t) only-here o = ⊥-elim (o refl)
+  oOnly (hO d t) (only-only x) o e k = 𝒱-X★ d k x _
+  sealS (hO d t) = (λ { only-here → revO d , conO d }) , (λ ())
 
-  pmO : ∀ B → PreM w₁ nothing δs δt σs σs B
-  pmO B = PreM-nothing refl refl
+  pmO : ∀ t B → PreM (w₁ t) nothing δs δt σs σs B
+  pmO t B = PreM-nothing refl refl
 
   -- the body, after the left's allocation: the reveal of the new name
   bodyO : ∀ d {N n} (le : n ≤′ N) {A B} (p : only Φ ⊢ A ⊑ B)
       (r : Φ ⊢ A [ T ]ᵗ ⊑ B) (sL : Spot {suc (ΔL w)} zero) {Vl Vr}
     → allOnly d N p w δ Vl Vr
-    → ℰ d n r w₁ δ₁
+    → Σ[ t ∈ Tag (suc (ΔL w)) (ΔR w) ] ℰ d n r (w₁ t) δ₁
         ((Vl •) ⟨ rev sL (⇑ᵗ Tl) (renameᵗ (toRenameᵗ (keepᵗ ηL)) A) ⟩) Vr
   bodyO d {n = n} le {A} {B} p r sL {Vl} {Vr} a =
-    ℰᵍ-bind₂ d n w₁ r (just (cast (rev sL (⇑ᵗ Tl) Bl))) nothing
-      (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr)
-        (a (⊒-refl w) le no))
+    t ,
+    ℰᵍ-bind₂ d n (w₁ t) r (just (cast (rev sL (⇑ᵗ Tl) Bl))) nothing
+      (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr))
       (λ e {n′} le′ {Wl} {Wr} wl wr v →
         ℰ-≡ d n′ r _ (δ₁ ↑ᴵ e)
           (sym (⟨⟩-pk (trans (ren-rev (ρL e) sL (⇑ᵗ Tl) Bl)
@@ -629,11 +631,13 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
                (sym (var-ty∘ (ρL e) (keepᵗ ηL) lvar A))))))
           refl
           (ℰ-unique d n′ (substᵖ (singleOˢ q) p) r _ refl (substᵗ-id B)
-            (revS d (singleOˢ q) p (RevI-↑ e (hO d)) (renₛ (ρL e) sL) tt
-              (PreM-↑ (pmO B) e refl) wl wr
+            (revS d (singleOˢ q) p (RevI-↑ e (hO d t)) (renₛ (ρL e) sL) tt
+              (PreM-↑ (pmO t B) e refl) wl wr
               (𝒱-resp d n′ p _ (↑ᴵ-resp hs e)
                 (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl p _ v)))))
     where
+    tr = a (⊒-refl w) le no
+    t = proj₁ tr
     Bl = renameᵗ (toRenameᵗ (keepᵗ ηL)) A
     hs : extOnlyI (＇ zero) E ((δ ↑ᴵ ⊒-refl w) ↑ᴼ no) ≈ᴵ δs
     hs = extOnlyI-resp (↑ᴼ-resp (↑ᴵ-refl {w = w} δ) no)
@@ -658,11 +662,11 @@ tyAppPair : ∀ d n {Φ : Corr Δ Δ′} {T T′ A B} (q : Φ ⊢ T ⊑ T′)
             (renameᵗ (toRenameᵗ (keepᵗ ηR)) B) ⟩)
 tyAppPair d zero q p r {w} f sL sR vl vr a = ℰ-zero d r w
 tyAppPair d (suc m) {T′ = T′} q p r {w} {ηR = ηR} f sL sR vl vr a =
-  νPair d m r w (PairInst.np q f st) vl vr
-    (PairInst.bodyP q f st d m p r sL sR a)
+  νPair d m r w (PairInst.np q f st) (proj₁ b) vl vr (proj₂ b)
   where
   st = proj₂ (proj₂ (proj₂
          (step1 (pre w) (bind (renameᵗ (toRenameᵗ ηR) T′)))))
+  b = PairInst.bodyP q f st d m p r sL sR a
 
 -- the left-only clause, its allocation counted in `≺`, not in `≻`
 private
@@ -676,16 +680,16 @@ private
           (ν:= renameᵗ (toRenameᵗ ηL) T ∙ Vl
             ⟨ rev sL (⇑ᵗ (renameᵗ (toRenameᵗ ηL) T))
                 (renameᵗ (toRenameᵗ (keepᵗ ηL)) A) ⟩) Vr
-    onlyL m a = νOnly≺ m r w (OnlyInst.no q f) vl
-      (OnlyInst.bodyO q f ≺ (≤′-step ≤′-refl) p r sL a)
+    onlyL m a = νOnly≺ m r w (OnlyInst.no q f) (proj₁ b) vl (proj₂ b)
+      where b = OnlyInst.bodyO q f ≺ (≤′-step ≤′-refl) p r sL a
 
     onlyR : ∀ n → allOnly ≻ n p w δ Vl Vr
       → ℰ ≻ n r w δ
           (ν:= renameᵗ (toRenameᵗ ηL) T ∙ Vl
             ⟨ rev sL (⇑ᵗ (renameᵗ (toRenameᵗ ηL) T))
                 (renameᵗ (toRenameᵗ (keepᵗ ηL)) A) ⟩) Vr
-    onlyR n a = νOnly≻ n r w (OnlyInst.no q f) vl
-      (OnlyInst.bodyO q f ≻ ≤′-refl p r sL a)
+    onlyR n a = νOnly≻ n r w (OnlyInst.no q f) (proj₁ b) vl (proj₂ b)
+      where b = OnlyInst.bodyO q f ≻ ≤′-refl p r sL a
 
 -- only the left instantiates; into `★` in `≻` the clause is the guarded
 -- one, read through `allOnly` at positive stages

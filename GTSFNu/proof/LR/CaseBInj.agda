@@ -29,7 +29,7 @@ open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≤′_; ≤′-refl; _
   s≤s; z≤n)
 open import Data.Nat.Properties using (≤′⇒≤; n≤1+n; ≤-refl; ≤-trans; <⇒≤;
   s≤′s)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂; map₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality
@@ -191,23 +191,23 @@ pairToDead : ∀ d n {Ψ : Corr Δ Δ′} {A} (q : dead Ψ ⊢ A ⊑ ★) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V W}
   → allPair d n (dp q) w δ V W → allDead d n q w δ V W
 pairToDead d n q w {δ} f e le np =
-  ℰᵍ-map⁺ d _ _
+  map₂ (ℰᵍ-map⁺ d _ _
     (λ le′ pos w″ e′ V V′ r →
       𝒱≤-cast d ≤′-refl (≤′-trans le′ le) q w″
         (from (dp⇔ d q (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np) e′ pos)
           (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl (dp q) w″ r)))
-    (f e le np)
+    ) (f e le np)
 
 deadToPair : ∀ d n {Ψ : Corr Δ Δ′} {A} (q : dead Ψ ⊢ A ⊑ ★) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V W}
   → allDead d n q w δ V W → allPair d n (dp q) w δ V W
 deadToPair d n q w {δ} f e le np =
-  ℰᵍ-map⁺ d _ _
+  map₂ (ℰᵍ-map⁺ d _ _
     (λ le′ pos w″ e′ V V′ r →
       𝒱≤-cast d ≤′-refl (≤′-trans le′ le) (dp q) w″
         (to (dp⇔ d q (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np) e′ pos)
           (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl q w″ r)))
-    (f e le np)
+    ) (f e le np)
 
 ------------------------------------------------------------------------
 -- Lifting a left type below `★` to the ground of its shape
@@ -293,7 +293,7 @@ injOfA (l-all {z = z′} L) z i = injOfA L z′ i
 -- the interpretation of a left-only clause's body
 δO : ∀ {Δ Δ′} {w w′} (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (e : w′ ⊒ w)
     (no : NewOnly w′)
-  → Interp (suc Δ) Δ′ (ΔL (onlyW w′ no)) (ΔR (onlyW w′ no))
+  → Interp (suc Δ) Δ′ (suc (ΔL w′)) (ΔR w′)
 δO δ e no = extOnlyI (＇ zero) (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no)
 
 ------------------------------------------------------------------------
@@ -322,7 +322,7 @@ mutual
     → Inert c → IsInjK k c
     → allOnly ≺ m q′ w δ V W → allOnly ≺ m q w δ V (W ⟨ c ⟩)
   allInj≺ {k = k} {q = q} {q′} L m w {δ} {c = c} ic jc f {w′} e le no =
-    ℰᵍ-frameR ≺ _ _
+    map₂ (ℰᵍ-frameR ≺ _ _
       {VR = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q′ w″ (δO δ e no ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q w″ (δO δ e no ↑ᴵ e′)}
       (just (cast (renameᵐ⇝ (ρS e) c)))
@@ -331,10 +331,10 @@ mutual
         𝒱≤-cast ≺ ≤′-refl (≤′-trans le′ le) q w″
           (inj≺ L _ w″ (icr e′)
             (isInjRen k (ρS e′) (isInjRen k (ρS e) jc))
-            (𝒱≤-cast ≺ (≤′-trans le′ le) ≤′-refl q′ w″ a)))
+            (𝒱≤-cast ≺ (≤′-trans le′ le) ≤′-refl q′ w″ a))))
       (f e le no)
     where
-    icr : ∀ {w″} (e′ : w″ ⊒ onlyW w′ no)
+    icr : ∀ {t w″} (e′ : w″ ⊒ onlyW w′ no t)
       → Inert (renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c))
     icr e′ = inertRen (ρS e′) (inertRen (ρS e) ic)
 
@@ -365,25 +365,25 @@ mutual
     → allOnlyG ≻ (suc i) q w δ V (W ⟨ c ⟩)
   allInjG {k = k} {q = q} {q′} L i w {δ} {c = c} ic jc f {w′} e {n′} lq
       no =
-    ℰᵍ-frameR ≻ n′ _ {VR = VR₁}
+    map₂ (ℰᵍ-frameR ≻ n′ _ {VR = VR₁ _}
       {VR′ = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ (δO δ e no ↑ᴵ e′)}
       (just (cast (renameᵐ⇝ (ρS e) c)))
-      (λ le′ w″ e′ Vl Vr vr a → (vr 《 icr e′ 》) , body le′ w″ e′ a)
+      (λ le′ w″ e′ Vl Vr vr a → (vr 《 icr e′ 》) , body le′ w″ e′ a))
       (f e lq no)
     where
-    icr : ∀ {w″} (e′ : w″ ⊒ onlyW w′ no)
+    icr : ∀ {t w″} (e′ : w″ ⊒ onlyW w′ no t)
       → Inert (renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c))
     icr e′ = inertRen (ρS e′) (inertRen (ρS e) ic)
 
-    VR₁ : VRel n′ (onlyW w′ no)
-    VR₁ le′ w″ e′ = 𝒱≤ ≻ (≤′-trans le′ lq) q′ w″ (δO δ e no ↑ᴵ e′)
+    VR₁ : ∀ t → VRel n′ (onlyW w′ no t)
+    VR₁ t le′ w″ e′ = 𝒱≤ ≻ (≤′-trans le′ lq) q′ w″ (δO δ e no ↑ᴵ e′)
 
-    body : ∀ {m} (le′ : m ≤′ n′) w″ (e′ : w″ ⊒ onlyW w′ no) {Vl Vr}
-      → VR₁ le′ w″ e′ Vl Vr
+    body : ∀ {t m} (le′ : m ≤′ n′) w″ (e′ : w″ ⊒ onlyW w′ no t) {Vl Vr}
+      → VR₁ t le′ w″ e′ Vl Vr
       → Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ (δO δ e no ↑ᴵ e′) Vl
           (Vr ⟨ renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c) ⟩)
-    body {zero} le′ w″ e′ a = Gᵇ→Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ tt
-    body {suc i′} le′ w″ e′ a =
+    body {m = zero} le′ w″ e′ a = Gᵇ→Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ tt
+    body {m = suc i′} le′ w″ e′ a =
       Gᵇ→Gᵇ≤ ≻ (≤′-trans le′ lq) q w″
         (injGb L i′ w″ (icr e′)
           (isInjRen k (ρS e′) (isInjRen k (ρS e) jc))
@@ -427,13 +427,13 @@ mutual
     → Value (W ⟨ c ⟩)
     → allOnly ≺ m q w δ V (W ⟨ c ⟩) → allOnly ≺ m q′ w δ V W
   allProj≺ {q = q} {q′} L m w {δ} vc f {w′} e le no =
-    ℰᵍ-unframe≺ _ _
+    map₂ (ℰᵍ-unframe≺ _ _
       {VR = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q w″ (δO δ e no ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q′ w″ (δO δ e no ↑ᴵ e′)}
       (renameᵗᵐ-preserves-Value (ρS e) vc)
       (λ le′ w″ e′ Vl V c′ vc′ a →
         𝒱≤-cast ≺ ≤′-refl (≤′-trans le′ le) q′ w″
-          (proj≺ L _ w″ vc′ (𝒱≤-cast ≺ (≤′-trans le′ le) ≤′-refl q w″ a)))
+          (proj≺ L _ w″ vc′ (𝒱≤-cast ≺ (≤′-trans le′ le) ≤′-refl q w″ a))))
       (f e le no)
 
 mutual
@@ -455,7 +455,7 @@ mutual
     → Value (W ⟨ c ⟩)
     → allOnlyG ≻ (suc s) q w δ V (W ⟨ c ⟩) → allOnly ≻ s q′ w δ V W
   allProjG {q = q} {q′} L s w {δ} vc f {w′} e {n′} le no =
-    ℰᵍ-unframe≻ n′ _
+    map₂ (ℰᵍ-unframe≻ n′ _
       {VR = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ (s≤′s le)) q w″
         (δO δ e no ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≻ (≤′-trans le′ le) q′ w″ (δO δ e no ↑ᴵ e′)}
@@ -463,7 +463,7 @@ mutual
       (λ le₁ w″ e′ Vl V c′ vc′ a →
         𝒱≤-cast ≻ ≤′-refl (≤′-trans ≤′-refl le) q′ w″
           (projGb L n′ w″ vc′
-            (Gᵇ≤→Gᵇ ≻ (≤′-trans le₁ (s≤′s le)) q w″ a)))
+            (Gᵇ≤→Gᵇ ≻ (≤′-trans le₁ (s≤′s le)) q w″ a))))
       (f e (s≤′s le) no)
 
 -- at the target: one stage down in `≻`

@@ -28,7 +28,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
 open import Data.Nat.Properties using (n≤1+n; ≤-refl)
-open import Data.Product using (_,_; proj₂)
+open import Data.Product using (_,_; proj₂; map₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; subst)
@@ -80,7 +80,7 @@ dead★→pair : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} w
   → allDead d k (★⊑★ {Φ = dead []}) w closedI W Wr
   → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
 dead★→pair d k w f e le np =
-  ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
+  map₂ (ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″))
     (f e le np)
 
 module _ {Δ Δ′} {Φ : Corr Δ Δ′} where

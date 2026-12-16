@@ -21,7 +21,7 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
   ≤′-step)
 open import Data.Nat.Properties using (≤⇒≤′)
-open import Data.Product using (_,_)
+open import Data.Product using (_,_; map₂)
 open import Data.Unit using (tt)
 open import Data.Vec using (Vec; lookup)
 import Data.Vec as Vec
@@ -399,28 +399,30 @@ allPair-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
   → allPair d n p w δ Vl Vr
   → allPair d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
 allPair-mono d n p e {δ} {Vl} {Vr} f e′ le np =
-  ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extPairI-resp
             (↑ᴾ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) np)) e″))
-      (f (⊒-trans e′ e) le np))
+      h))
+    (f (⊒-trans e′ e) le np)
 
 allOnly-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnly d n p w δ Vl Vr
   → allOnly d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
 allOnly-mono d n p e {δ} {Vl} {Vr} f e′ le no =
-  ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp
             (↑ᴼ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) no)) e″))
-      (f (⊒-trans e′ e) le no))
+      h))
+    (f (⊒-trans e′ e) le no)
 
 allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -428,28 +430,30 @@ allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
   → allOnlyG d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
 allOnlyG-mono d zero p e f = f
 allOnlyG-mono d (suc k) p e {δ} {Vl} {Vr} f e′ le no =
-  ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         Gᵇ≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp
             (↑ᴼ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) no)) e″))
-      (f (⊒-trans e′ e) le no))
+      h))
+    (f (⊒-trans e′ e) le no)
 
 allDead-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : dead Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr
   → allDead d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
 allDead-mono d n p e {δ} {Vl} {Vr} f e′ le np =
-  ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp
             (↑ᴾ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) np)) e″))
-      (f (⊒-trans e′ e) le np))
+      h))
+    (f (⊒-trans e′ e) le np)
 
 funStar-mono : ∀ d n {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) {w w′} (e : w′ ⊒ w)
@@ -775,20 +779,20 @@ allPair-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : pair Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allPair d n p w δ Vl Vr → allPair d n′ p w δ Vl Vr
 allPair-down d le p w f e le₁ np =
-  ℰᵍ-map d _ _
+  map₂ (ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ →
       𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    (f e le₂ np)
+    ) (f e le₂ np)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 allOnly-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : only Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnly d n p w δ Vl Vr → allOnly d n′ p w δ Vl Vr
 allOnly-down d le p w f e le₁ no =
-  ℰᵍ-map d _ _
+  map₂ (ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ →
       𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    (f e le₂ no)
+    ) (f e le₂ no)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 allOnlyG-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
@@ -796,20 +800,20 @@ allOnlyG-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
   → allOnlyG d n p w δ Vl Vr → allOnlyG d n′ p w δ Vl Vr
 allOnlyG-down d z≤n p w f = tt
 allOnlyG-down d (s≤s le) p w f e le₁ no =
-  ℰᵍ-map d _ _
+  map₂ (ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ →
       Gᵇ≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    (f e le₂ no)
+    ) (f e le₂ no)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ (s≤s le))
 
 allDead-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : dead Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr → allDead d n′ p w δ Vl Vr
 allDead-down d le p w f e le₁ np =
-  ℰᵍ-map d _ _
+  map₂ (ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ →
       𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    (f e le₂ np)
+    ) (f e le₂ np)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 funStar-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}

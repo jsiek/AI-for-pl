@@ -23,12 +23,13 @@ and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
 `renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
 `𝒱<`.
 
-**Stage 4 resumes with fix A+ for Finding F2** (decided 2026-12-16):
-case 6 of the cast lemma was false, because the `∀` clauses fix the new
-left name's tag when they hand out the names.  A+ lets each clause's
-producer choose that tag (`notes/step2-f2-options.md`).  Next: add the
-tag to the four `∀` clauses and to `pairW`/`onlyW`, repair the
-checking modules, then port the rest below.
+**Fix A+ for Finding F2 is in** (decided 2026-12-16): the four `∀`
+clauses (`allPair`, `allOnly`, `allOnlyG`, `allDead`) quantify, after
+the new names, over `Σ[ t ∈ Tag … ]`, the new left name's tag, chosen
+by the producer; `pairW w np t` and `onlyW w no t` take it.  Size (by
+`metrics_nu.py`): 543 code lines and 149 definitions (main: 601 and
+166).  The modules listed below were repaired for the tag and check
+again.  Next: port the modules under "Not ported".
 
 These check (stage 4): `proof/LR/CastPrecision`, `Semantic`,
 `proof/TermRename`, `proof/TypeSafety/InstValue`, and in `proof/LR`:
@@ -552,6 +553,28 @@ Stage 4's choices:
   related at the same entry (`selfP-id`); the identity-cast induction
   and `IdentityCastR` go.  `case↦↦` takes the right cast's validity
   (`ValidR`), which `CastHyp` does not record (F2, last remark).
+
+A+'s choices:
+
+* The tag is the clause's second component: `allPair d n p w δ Vl Vr`
+  is `∀ e le np → Σ[ t ∈ Tag … ] ℰᵍ d n′ (pairW w′ np t) …`.  The
+  interpretations at the new names (`δ ↑ᴾ np`, `δ ↑ᴼ no`) are typed at
+  `suc (ΔL w)` and `ΔRᴺ np` (or `ΔR w`), not at `pairW w np`, so they
+  need no tag.  Example: `onlyW w no (nothing , entryᴼ no)` is Step 2's
+  former `onlyW w no`; `CompatLamOnly` will choose exactly that.
+* A lemma that maps a clause (monotonicity, downward closure, the
+  interpretation lemmas, the conversion lemma's `∀` rows) keeps the tag:
+  `map₂ (ℰᵍ-map …) (f e le np)`.
+* A producer that needed its hypothesis clause at every lower stage
+  (the conversion lemma's `revBody`/`conBody`, which ran the hypothesis
+  at stage k for each k ≤ n′) now reads it once, at n′, and gets the
+  lower stages by downward closure, so that one tag serves all of them.
+  `ℰ-down` moved from `CastLemma` to `Expression` for this.  Example:
+  `PairConv.revV` returns `proj₁ (r e le′ np)` and feeds
+  `ℰ-down d k≤ p _ (proj₂ (r e le′ np))` to the body.
+* The type application's consumers (`TyAppReveal.bodyP`, `bodyO`)
+  return the clause's tag with the body, and `νPair`, `νOnly≺`,
+  `νOnly≻` take it for the arrival tags (`newTags w ρ t`).
 
 
 ## Findings

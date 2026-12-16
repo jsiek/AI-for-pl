@@ -48,8 +48,9 @@ module proof.LR.CastLemma where
 --     against a right `id ★`.
 --   * Cases proved here: `id` against `id` at `★` and at base types, and
 --     at variables (from `VarI` at w, `varW`).
---   * Runs on the right (`ℰ-runR`) and the replay of the right's run after a left step
---     (`ℰ-stepReplay`, for case 6: left `∀ᶜ`, right `ν̅`; the right's
+--   * Runs on the right (`ℰ-runR`) and the replay of the right's run
+--     after a left step (`ℰ-stepReplay`, for case 6: left `∀ᶜ`, right
+--     `ν̅`; the right's
 --     allocation `antiR₁⁺`, the stages `RStage`, `AllocB`).
 
 open import Data.Empty using (⊥; ⊥-elim)

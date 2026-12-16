@@ -42,8 +42,8 @@ open import Relation.Nullary using (¬_)
 open import Types
 open import TyStore using (TyStore; store-empty)
 open import Consistency using (empty; Env∼)
-open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; inst_; gen_;
-  bot-elim; bot-intro; _♯_; _♭_; ∀♯_)
+open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_;
+  bot-elim; bot-intro; _♯_; _♭_)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
@@ -64,7 +64,7 @@ open import proof.LR.Steps using (_—→^_[_]_; none; more; steps→↠)
 open import proof.LR.Semantic
 open import Elaborate using (compileᴱ)
 open import proof.LR.Meta using (elaboration-preserves-precision)
-open import proof.LR.Monotone using (GoodI; 𝒱-down; 𝒱≤-cast)
+open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast)
 open import proof.LR.WorldProps using (stepExt)
 open import proof.LR.CompatSubst using (subst-id)
 open import proof.LR.Fundamental using (fundamental)
@@ -152,9 +152,6 @@ closedℰ {M} {M′} {q = q} M⊑ d n =
 -- Related final values
 ------------------------------------------------------------------------
 
-good₀ : ∀ {ΘL ΘR} (δ : Interp zero zero ΘL ΘR) → GoodI δ
-good₀ δ ()
-
 -- a run to blame has no longer continuation
 noExtend : ∀ {Θ Θ₁ Θ₂ k} {M : Term Θ} {χs : StoreChanges Θ Θ₁}
     {χs′ : StoreChanges Θ Θ₂} {N : Term Θ₂}
@@ -204,13 +201,12 @@ injBase (_! ⦃ Gᵍ = ‵ ι′ ⦄ c) refl = injected-const
 injBase (_! ⦃ Gᵍ = ★⇒★ ⦄ c) ()
 injBase (_! ⦃ Gᵍ = ∀★ ⦄ c) ()
 injBase (？ c) ()
-injBase ((inst c) B≢★) ()
-injBase ((gen c) A≢★) ()
+injBase ((ν̅ᶜ c) B≢★) ()
+injBase ((νᶜ c) A≢★) ()
 injBase bot-elim ()
 injBase bot-intro ()
 injBase (_♯_ X R) ()
 injBase (_♭_ X R) ()
-injBase (∀♯ c) ()
 
 -- a constant against its injection, read off two values
 fromBaseInj : ∀ {ΘL ΘR ι} {V : Term ΘL} {V′ : Term ΘR}
@@ -283,7 +279,7 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
         sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , a)))
         | refl , refl =
       ΘR′ , χsR , Vr , sr , vr , Δ₁ , tags , p₁ , δa ,
-      𝒱-down ≺ (n≤1+n n) q _ (good₀ δa)
+      𝒱-down ≺ (n≤1+n n) q _
         (subst (λ i → 𝒱 ≺ i q _ _ Vl Vr) (+-cancelˡ-≡ k _ _ eq)
           (𝒱≤-cast ≺ le ≤′-refl q _ a))
       where
@@ -306,7 +302,7 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
         sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , a)))
         | refl , refl =
       inj₁ (ΔL′ , χsL , Vl , sl , vl , Δ₁ , tags , p₁ , δa ,
-        𝒱-down ≻ (n≤1+n n) q _ (good₀ δa)
+        𝒱-down ≻ (n≤1+n n) q _
           (subst (λ i → 𝒱 ≻ i q _ _ Vl Vr) (+-cancelˡ-≡ k _ _ eq)
             (𝒱≤-cast ≻ le ≤′-refl q _ a)))
       where

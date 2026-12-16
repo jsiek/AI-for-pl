@@ -55,6 +55,12 @@ these modules).  So `make check` fails.  `CompatTyApp` and
 module's `.agdai` with its sources (a module checks if its interface is
 newer than it and than its imports' interfaces).
 
+`proof/LR/Guarantee` is ported (it no longer uses `GoodI`, and its
+coercion cases are Step 2's); it checks against `fundamental`'s
+statement (checked with `fundamental` as a scratch postulate, together
+with `GradualGuarantee` and `GradualGuaranteeExamples`, which need no
+change), so it waits for `Fundamental` only.
+
 
 ## Example: before and after
 

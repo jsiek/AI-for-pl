@@ -23,22 +23,27 @@ module proof.LR.World where
 --     typed in it; an extension keeps every entry, renamed
 --     (`StoreRen`), and a run's arrival store is the run's store
 --     changes applied to it.
+--   * New names (notes/step2-design.md, "The relation's `∀` clauses"):
+--     a `∀` clause adds a new left name, variable 0 of the left store,
+--     and, when the right instantiates too, a new right name, which the
+--     right store binds to a type `Ar`, taking the oldest reserved
+--     variable or extending the scope (`Step1`).  The left name is
+--     tagged by an entry (`NewPair`, `NewOnly`); the worlds with the new
+--     names are `pairW` and `onlyW`.
 --   * The lemmas about these definitions are in `proof.LR.WorldProps`.
---   * Relations relative to a store: a relation at each stage, applied
---     at any world together with embeddings of the store into the
---     world's left store and right scope (`RelΩ`).  This is how a leaf
---     relation built in one world is read in a later one.
 
-open import Data.Nat using (ℕ; suc)
-open import Data.Product using (Σ-syntax)
-open import Data.Unit using (⊤)
+open import Data.Fin using (zero; suc)
+open import Data.Maybe using (just; nothing)
+open import Data.Nat using (ℕ) renaming (suc to sucℕ)
+open import Data.Product using (Σ-syntax; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
 open import TyStore using (TyStore)
-open import Consistency using (_↪ᵗ_; skip; toRenameᵗ; id↪ᵗ; _∘↪_)
+open import Consistency using (_↪ᵗ_; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_)
 open import CastTerms using (Term)
-open import Reduction using (StoreChange; StoreChanges; keep; bind; []; _∷_)
+open import Reduction using (StoreChange; StoreChanges; keep; bind; []; _∷_;
+  applyStore)
 open import proof.TypeInTermSubst using (StoreRename)
 open import proof.LR.Desc
 open import proof.LR.Steps using (embedᶜ)
@@ -51,7 +56,7 @@ open import proof.LR.Steps using (embedᶜ)
 -- `pres` reserves one more variable, newer than the others
 data Prefix : TyCtx → TyCtx → Set where
   pid : ∀ {Θ} → Prefix Θ Θ
-  pres : ∀ {Θ Δ} → Prefix Θ Δ → Prefix Θ (suc Δ)
+  pres : ∀ {Θ Δ} → Prefix Θ Δ → Prefix Θ (sucℕ Δ)
 
 -- the store's embedding in the scope
 ιᴾ : ∀ {Θ Δ} → Prefix Θ Δ → Θ ↪ᵗ Δ
@@ -59,7 +64,7 @@ data Prefix : TyCtx → TyCtx → Set where
 ιᴾ (pres p) = skip (ιᴾ p)
 
 -- the store after allocating the oldest reserved variable
-consumeᴾ : ∀ {Θ Δ} → Prefix Θ Δ → Prefix (suc Θ) (suc Δ)
+consumeᴾ : ∀ {Θ Δ} → Prefix Θ Δ → Prefix (sucℕ Θ) (sucℕ Δ)
 consumeᴾ pid = pid
 consumeᴾ (pres p) = pres (consumeᴾ p)
 
@@ -149,7 +154,7 @@ record _⊒_ (w′ w : World) : Set where
 open _⊒_ public
 
 ------------------------------------------------------------------------
--- Relations relative to a store
+-- Relations at a world
 ------------------------------------------------------------------------
 
 -- a relation at a world: left terms are in the left store, right terms
@@ -157,16 +162,55 @@ open _⊒_ public
 Rel : World → Set₁
 Rel w = Term (ΔL w) → Term (storeR w) → Set
 
--- a relation at each stage, read at any world through embeddings of the
--- left store ΔL and the right scope ΔR into the world's
-RelΩ : TyCtx → TyCtx → Set₁
-RelΩ ΔL₀ ΔR₀ = (k : ℕ) (w : World) → ΔL₀ ↪ᵗ ΔL w → ΔR₀ ↪ᵗ ΔR w → Rel w
+------------------------------------------------------------------------
+-- New names
+------------------------------------------------------------------------
 
--- moving a relation to a larger store
-transportΩ : ∀ {ΔL₀ ΔR₀ ΔL₁ ΔR₁}
-  → ΔL₀ ↪ᵗ ΔL₁ → ΔR₀ ↪ᵗ ΔR₁ → RelΩ ΔL₀ ΔR₀ → RelΩ ΔL₁ ΔR₁
-transportΩ σL σR R k w τL τR = R k w (τL ∘↪ σL) (τR ∘↪ σR)
+-- the tags of a world with a new left name, variable 0, tagged t; the
+-- right scope is embedded along ρ
+newTags : (w : World) {Δ′ : TyCtx} → ΔR w ↪ᵗ Δ′
+  → Tag (sucℕ (ΔL w)) Δ′ → TyVar (sucℕ (ΔL w)) → Tag (sucℕ (ΔL w)) Δ′
+newTags w ρ t zero = t
+newTags w ρ t (suc X) = renameTag wk↪ᵗ ρ (tag w X)
 
--- the trivial relation
-⊤Ω : ∀ {ΔL₀ ΔR₀} → RelΩ ΔL₀ ΔR₀
-⊤Ω k w τL τR V V′ = ⊤
+-- a new pair of names: the left name α (variable 0) and the right name
+-- β, which the right store binds to Ar; α is tagged by β and an entry E
+-- whose right representation is β's binding (`PairEntry`)
+record NewPair (w : World) : Set where
+  constructor newPair
+  field
+    Ar : Ty (storeR w)
+    {ΔRᴺ} : TyCtx
+    preᴺ : Prefix (sucℕ (storeR w)) ΔRᴺ
+    ρᴺ : ΔR w ↪ᵗ ΔRᴺ
+    step : Step1 (pre w) (bind Ar) preᴺ ρᴺ
+    entryᴺ : Entry (sucℕ (ΔL w)) ΔRᴺ
+    entry-ok : PairEntry (toRenameᵗ (ιᴾ preᴺ) zero)
+      (renameᵗ (toRenameᵗ (ιᴾ preᴺ)) (⇑ᵗ Ar)) entryᴺ
+
+open NewPair public
+
+-- the new right name
+βᴺ : ∀ {w} → (np : NewPair w) → TyVar (ΔRᴺ np)
+βᴺ np = toRenameᵗ (ιᴾ (preᴺ np)) zero
+
+pairW : (w : World) → NewPair w → World
+pairW w np =
+  mkWorld (sucℕ (ΔL w)) (ΔRᴺ np)
+    (newTags w (ρᴺ np) (just (βᴺ np) , entryᴺ np))
+    (sucℕ (storeR w)) (preᴺ np) (applyStore (bind (Ar np)) (ΣR w))
+
+-- a new left name only, tagged by an entry whose right values have
+-- type `★` (`OnlyEntry`)
+record NewOnly (w : World) : Set where
+  constructor newOnly
+  field
+    entryᴼ : Entry (sucℕ (ΔL w)) (ΔR w)
+    only-ok : OnlyEntry entryᴼ
+
+open NewOnly public
+
+onlyW : (w : World) → NewOnly w → World
+onlyW w no =
+  mkWorld (sucℕ (ΔL w)) (ΔR w) (newTags w id↪ᵗ (nothing , entryᴼ no))
+    (storeR w) (pre w) (ΣR w)

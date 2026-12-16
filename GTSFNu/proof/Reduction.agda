@@ -3,8 +3,8 @@ module proof.Reduction where
 -- File Charter:
 --   * Proof lemmas for the store-changing reduction relation.
 --   * Supplies arrow, universal-type, and dynamic-type preservation under
---     store-change transport, application, primitive-operation,
---     type-application and cast-frame congruence over multi-step
+--     store-change transport, application, primitive-operation
+--     and cast-frame congruence over multi-step
 --     reduction, and value preservation under transport.
 --   * Also supplies store-change append algebra and multi-step trace
 --     composition.
@@ -22,7 +22,7 @@ open import Coercion using (_⊢_⇝_)
 open import Primitives using
   (Prim; addℕ; and𝔹; primArgTy; primResultTy)
 open import CastTerms using
-  (Term; Value; _·_; _⦂∀_[_]; _⊕[_]_; _⟨_⟩)
+  (Term; Value; _·_; _⊕[_]_; _⟨_⟩)
 open import Reduction
 open import proof.TypeInTermSubst using
   (renameᵗᵐ-preserves-Value; rename-openᵗ)
@@ -174,23 +174,6 @@ primR-↠ {V = V} {M = M} {M′ = P} {op = op}
     —↠[ χs ]⟨
       primR-↠ (renameᵗᵐ-preserves-Value wk↪ᵗ vV) N↠P ⟩
   applyTerms χs (bind A ▷ᵀ V) ⊕[ op ] P ∎[]
-
-typeApp-↠ : ∀ {Δ Δ′} {L : Term Δ} {L′ : Term Δ′}
-    {C : Ty (Nat.suc Δ)} {A : Ty Δ}
-    {χs : StoreChanges Δ Δ′}
-  → L —↠[ χs ] L′
-  → L ⦂∀ C [ A ] —↠[ χs ]
-      L′ ⦂∀ applyBodies χs C [ applyTys χs A ]
-typeApp-↠ {L = L} {C = C} {A = A} (_ ∎[]) =
-  (L ⦂∀ C [ A ]) ∎[]
-typeApp-↠ {L = L} {L′ = P} {C = C} {A = A}
-    {χs = χ ∷ χs} (_ —→[ χ ]⟨ L→N ⟩ N↠P) =
-  L ⦂∀ C [ A ]
-    —→[ χ ]⟨ ξ-• L→N refl refl ⟩
-  _
-    —↠[ χs ]⟨ typeApp-↠ N↠P ⟩
-  P ⦂∀ applyBodies χs (applyBody χ C)
-    [ applyTys χs (applyTy χ A) ] ∎[]
 
 ------------------------------------------------------------------------
 -- Store-change append algebra

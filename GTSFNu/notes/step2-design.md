@@ -10,11 +10,28 @@ the step is done, the lasting content moves into
 Stage 2 is done: the definitions (`Coercion`, `CastTerms`,
 `Reduction`), type safety (`TypeSafety`: progress and preservation),
 `Determinism`, the compiler (`Elaborate`, `CompileTyping`), `Eval`,
-`Example` and the source example suites check.  The logical relation
-and its proofs (`proof/LR`, `proof/DGG`, and the helpers only they
-use: `proof/TermRename`, `proof/Reduction`,
-`proof/TypeSafety/InstValue`) do not check yet, so `make check` fails
-until stage 4.  Next: stage 3, the relation's definitions.  Open
+`Example` and the source example suites check.
+
+Stage 3 is done: the relation's definitions (`proof/LR/Steps`, `Desc`,
+`World`, `WorldProps`, `Precision`, `Relation`) check, termination
+included, with the `∀` clauses over new names.  Size (by
+`metrics_nu.py`): 545 code lines and 149 definitions, down from 601
+and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
+`transportΩ`, `⊤Ω`, `leafRel`, `leafBelow`, `descBelow`, `leafG`,
+`descG`, `onlyLeaf`, `laterΩ`, `leafBelowS`, `onlyLeafS`), the codes
+(`SDesc`, `plain`, `WFS`, `OnlyS`, `leftTyS`, `rightTyS`,
+`renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
+`𝒱<`.
+
+Stage 4 (the proofs) has not started.  The modules above the relation
+(`proof/LR` from `CastPrecision` up, `proof/DGG`, `proof/TermRename`,
+`proof/TypeSafety/InstValue`) do not check, so `make check` fails.
+About 2,500 uses of deleted constructs sit in about 55 modules of
+about 45,000 lines; the largest are `ConvLemma` (5,100 lines),
+`Monotone`, `ConvClose`, `ConvRight`, `IdentityCast`, `Case6`,
+`SubstLemma` and `CaseBV6`.  The first to port is
+`proof/LR/CastPrecision`: the cast calculus's term precision needs
+rules for the binder and for `V •` in place of those for `⦂∀`.  Open
 problems: none found (see "Counterexample hunt" and "Findings").
 
 
@@ -428,6 +445,22 @@ what F2's bound `n′ − 1` on the semantic leaf did, with no bound.
   `gen X. inst Y. (？Y ↦ ？X)` embeds to `νX. ν̅Y. …`, whose `ν` body
   is not `GenSafe`.  `Example.agda` and the source example suites use
   `⌈ eager c ⌉` and `compileᴱ`.
+* The new names of a `∀` clause are records: `NewPair w` holds the
+  right binding `Ar`, the right step (`Step1`: a fresh name, or the
+  oldest reserved one), the left name's entry `E` and `PairEntry`;
+  `NewOnly w` holds `E` and `OnlyEntry`.  The worlds are `pairW w np`
+  and `onlyW w no`, built directly; their extension proofs (`⊒`) are
+  left to stage 4, since the clauses only need the embeddings
+  (`_↑ᴾ_`, `_↑ᴼ_`).  Example: for `Λ⊑Λ` at `ℕ`, the proof picks
+  `E = seals α [] [ rseal β ] (desc ι⊑ι [] [])` with `Ar = ℕ`.
+* The left name's representation is not recorded: worlds track no left
+  store contents, so `PairEntry` constrains only the right
+  representation (`repR Ys c` is β's binding).  Example: `E` above says
+  nothing about the left binding `α := ℕ`; the reveal `α♭ ℕ` meets
+  `E`'s `repL` because the proof chose `E` to match.
+* The interpretation's leaf is an `Entry`, so `𝒱` at `X⊑Y` and `X⊑★`
+  is `entry` directly.  The dead clause extends the interpretation on
+  the left only, with the new pair's entry, which is never read.
 * Validity of `⌈ c ⌉` (`proof/Coercion.⌈⌉-valid`) is proved for every
   store: the seals it introduces are at `ν̅`-bound variables, which the
   body's store binds to `★` (`SealOK`).

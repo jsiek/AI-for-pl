@@ -320,6 +320,11 @@ their cost measured on the Step 2 development.
    unchanged; revisit only if Step 2 runs into them.
 3. **Instantiations that reach a `ν̅`** (Step 2): keep replay
    (decided 2026-12-15); fix A is recorded under "Later".
+4. **Who chooses a new left name's tag** (Step 2, finding F2 of
+   `notes/step2-design.md`): the producer of each `∀` clause, after it
+   has its hypothesis in hand (fix A+, decided 2026-12-16;
+   `notes/step2-f2-options.md`).  Restricting the fix to the left-only
+   clause fails on the pair clause (counterexample C1 there).
 
 
 ## Out of scope

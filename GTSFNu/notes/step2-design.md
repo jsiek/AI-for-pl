@@ -23,11 +23,12 @@ and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
 `renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
 `𝒱<`.
 
-**Stage 4 is stopped at Finding F2**, a design problem: case 6 of the
-cast lemma is false, because the left-only `∀` clause fixes its new
-name's tag before the right allocates.  It needs a decision on the
-left-only clause; the rest of the cast lemma, the fundamental lemma and
-the guarantee wait for it.
+**Stage 4 resumes with fix A+ for Finding F2** (decided 2026-12-16):
+case 6 of the cast lemma was false, because the `∀` clauses fix the new
+left name's tag when they hand out the names.  A+ lets each clause's
+producer choose that tag (`notes/step2-f2-options.md`).  Next: add the
+tag to the four `∀` clauses and to `pairW`/`onlyW`, repair the
+checking modules, then port the rest below.
 
 These check (stage 4): `proof/LR/CastPrecision`, `Semantic`,
 `proof/TermRename`, `proof/TypeSafety/InstValue`, and in `proof/LR`:
@@ -577,7 +578,15 @@ choices); the relation and the rules are unchanged.
 
 ### F2. Case 6 is false: the left-only clause fixes the new name's tag
 
-**Status: open, needs a design decision.  Stage 4 stopped here.**
+**Status: decided 2026-12-16, fix A+** (`notes/step2-f2-options.md`):
+in every `∀` clause (`allPair`, `allOnly`, `allOnlyG`, `allDead`) the
+producer chooses the new left name's tag; the consumer still supplies
+the new names and the leaf.  F2 is not only the left-only clause's
+problem: the options note's C1 (F2's pair cast once more through
+`∀X.X→★`, the lp then allocating `β₂ := ℕ`) breaks case 7 at the pair
+clause, whose `pairW` fixes `α`'s tag to `(just β₂, …)` where `★⊑★`
+needs `(just β₁, …)`.  With A+, case 7 needs no tag-irrelevance lemma
+(the last observation below is then moot).
 
 The programs (source):
 

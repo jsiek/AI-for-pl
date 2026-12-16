@@ -14,11 +14,11 @@ import Data.Fin as Fin
 open import Data.Nat using (ℕ; zero; suc; _≤′_; ≤′-refl; ≤′-step)
 open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong)
+  using (_≡_; refl; sym; cong)
 
 open import Types
-open import Consistency using (toRenameᵗ)
-open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ)
+open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; _•;
   $; _⊕[_]_; _⟨_⟩; blame)
 open import proof.LR.Precision
 open import proof.LR.Desc
@@ -36,37 +36,47 @@ private
 
 infix 4 _⊢_≈ᴸ_
 
-record _⊢_≈ᴸ_ (Φ : Corr Δ Δ′) (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set₁ where
+record _⊢_≈ᴸ_ (Φ : Corr Δ Δ′) (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set where
   field
     δl≡ᴸ : ∀ X → δl δ X ≡ δl δ′ X
-    leaf≈ᴸ : ∀ {X} → Φ ∋ X only → leaf δ X ≈ˡ leaf δ′ X
+    leaf≡ᴸ : ∀ {X} → Φ ∋ X only → leaf δ X ≡ leaf δ′ X
 
 open _⊢_≈ᴸ_ public
 
 ≈ᴸ-sym : ∀ {Φ : Corr Δ Δ′} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → Φ ⊢ δ ≈ᴸ δ′ → Φ ⊢ δ′ ≈ᴸ δ
 δl≡ᴸ (≈ᴸ-sym h) X = sym (δl≡ᴸ h X)
-leaf≈ᴸ (≈ᴸ-sym h) x = ≈ˡ-sym (leaf≈ᴸ h x)
+leaf≡ᴸ (≈ᴸ-sym h) x = sym (leaf≡ᴸ h x)
+
+-- along embeddings: an extension (`_↑ᴵ_`), or to the worlds with new
+-- names (`_↑ᴾ_`, `_↑ᴼ_`)
+transportI-respᴸ : ∀ {Φ : Corr Δ Δ′} {ΘL′ ΘR′}
+    (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) {δ δ′ : Interp Δ Δ′ ΘL ΘR}
+  → Φ ⊢ δ ≈ᴸ δ′ → Φ ⊢ transportI σL σR δ ≈ᴸ transportI σL σR δ′
+δl≡ᴸ (transportI-respᴸ σL σR h) X =
+  cong (renameᵗ (toRenameᵗ σL)) (δl≡ᴸ h X)
+leaf≡ᴸ (transportI-respᴸ σL σR h) x = cong (renameEntry σL σR) (leaf≡ᴸ h x)
 
 ↑ᴵ-respᴸ : ∀ {Φ : Corr Δ Δ′} {w w′ : World}
     {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → Φ ⊢ δ ≈ᴸ δ′ → (e : w′ ⊒ w) → Φ ⊢ δ ↑ᴵ e ≈ᴸ δ′ ↑ᴵ e
-δl≡ᴸ (↑ᴵ-respᴸ h e) X = cong (renameᵗ (toRenameᵗ (ρL e))) (δl≡ᴸ h X)
-leaf≈ᴸ (↑ᴵ-respᴸ h e) x = transportLeaf-resp (ρL e) (ρR e) (leaf≈ᴸ h x)
+↑ᴵ-respᴸ h e = transportI-respᴸ (ρL e) (ρR e) h
 
-extOnlyI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {l l′ : Leaf ΘL ΘR}
+extOnlyI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {l : Entry ΘL ΘR}
     {δ δ′ : Interp Δ Δ′ ΘL ΘR}
-  → l ≈ˡ l′ → Φ ⊢ δ ≈ᴸ δ′ → only Φ ⊢ extOnlyI T l δ ≈ᴸ extOnlyI T l′ δ′
-δl≡ᴸ (extOnlyI-respᴸ l≈ h) Fin.zero = refl
-δl≡ᴸ (extOnlyI-respᴸ l≈ h) (Fin.suc X) = δl≡ᴸ h X
-leaf≈ᴸ (extOnlyI-respᴸ l≈ h) only-here = l≈
-leaf≈ᴸ (extOnlyI-respᴸ l≈ h) (only-only x) = leaf≈ᴸ h x
+  → Φ ⊢ δ ≈ᴸ δ′ → only Φ ⊢ extOnlyI T l δ ≈ᴸ extOnlyI T l δ′
+δl≡ᴸ (extOnlyI-respᴸ h) Fin.zero = refl
+δl≡ᴸ (extOnlyI-respᴸ h) (Fin.suc X) = δl≡ᴸ h X
+leaf≡ᴸ (extOnlyI-respᴸ h) only-here = refl
+leaf≡ᴸ (extOnlyI-respᴸ h) (only-only x) = leaf≡ᴸ h x
 
-extDeadI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
-  → Φ ⊢ δ ≈ᴸ δ′ → dead Φ ⊢ extDeadI T δ ≈ᴸ extDeadI T δ′
+-- the dead variable's leaf is never read
+extDeadI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {l : Entry ΘL ΘR}
+    {δ δ′ : Interp Δ Δ′ ΘL ΘR}
+  → Φ ⊢ δ ≈ᴸ δ′ → dead Φ ⊢ extOnlyI T l δ ≈ᴸ extOnlyI T l δ′
 δl≡ᴸ (extDeadI-respᴸ h) Fin.zero = refl
 δl≡ᴸ (extDeadI-respᴸ h) (Fin.suc X) = δl≡ᴸ h X
-leaf≈ᴸ (extDeadI-respᴸ h) (only-dead x) = leaf≈ᴸ h x
+leaf≡ᴸ (extDeadI-respᴸ h) (only-dead x) = leaf≡ᴸ h x
 
 ------------------------------------------------------------------------
 -- The value relation into `★`
@@ -82,8 +92,8 @@ mutual
   𝒱★-agree ≻ n (⇒⊑★ p q) w h r = G★-agree n (⇒⊑★ p q) w h r
   𝒱★-agree ≺ n ι⊑★ w h r = r
   𝒱★-agree ≻ n ι⊑★ w h r = G★-agree n ι⊑★ w h r
-  𝒱★-agree ≺ n (X⊑★ x) w h r = leafRel-resp ≺ n w (leaf≈ᴸ h x) r
-  𝒱★-agree ≻ n (X⊑★ x) w h r = leafRel-resp ≻ n w (leaf≈ᴸ h x) r
+  𝒱★-agree ≺ n (X⊑★ x) w h r = entry-≡ ≺ n w (leaf≡ᴸ h x) r
+  𝒱★-agree ≻ n (X⊑★ x) w h r = entry-≡ ≻ n w (leaf≡ᴸ h x) r
   𝒱★-agree ≺ n (∀⊑ Anv z p) w h (i , r) = i , allOnly★-agree ≺ n p w h r
   𝒱★-agree ≻ n (∀⊑ Anv z p) w h r = G★-agree n (∀⊑ Anv z p) w h r
   𝒱★-agree ≺ n (∀⊑★ p) w h r = allDeadStar-agree ≺ n p w h r
@@ -104,7 +114,7 @@ mutual
   G★-agree (suc k) ★⊑★ w h r = r
   G★-agree (suc k) ι⊑★ w h r = r
   G★-agree (suc k) (⇒⊑★ p q) w h r = funStar-agree ≻ k p q w h r
-  G★-agree (suc k) (X⊑★ x) w h r = leafRel-resp ≻ (suc k) w (leaf≈ᴸ h x) r
+  G★-agree (suc k) (X⊑★ x) w h r = entry-≡ ≻ (suc k) w (leaf≡ᴸ h x) r
   G★-agree (suc k) (∀⊑ Anv z p) w h (i , r) =
     i , allOnlyG★-agree ≻ (suc k) p w h r
   G★-agree (suc k) (∀⊑★ p) w h r = allDeadStar-agree ≻ k p w h r
@@ -134,16 +144,13 @@ mutual
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → Φ ⊢ δ ≈ᴸ δ′ → allOnlyG d n p w δ Vl Vr → allOnlyG d n p w δ′ Vl Vr
   allOnlyG★-agree d zero p w h r = r
-  allOnlyG★-agree d (suc k) {A = A} p w {Vl = Vl} h r e le c oc =
-    ℰᵍ-≡
-      (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-        (substᵗ-cong A (exts-cong (δl≡ᴸ (↑ᴵ-respᴸ h e)))))
-      refl
-      (ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ →
-          Gᵇ≤★-agree d (≤′-trans le′ le) p w″
-            (↑ᴵ-respᴸ (extOnlyI-respᴸ ≈ˡ-refl (↑ᴵ-respᴸ h e)) e′))
-        (r e le c oc))
+  allOnlyG★-agree d (suc k) p w h r e le no =
+    ℰᵍ-map d _ _
+      (λ le′ w″ e′ V V′ →
+        Gᵇ≤★-agree d (≤′-trans le′ le) p w″
+          (↑ᴵ-respᴸ (extOnlyI-respᴸ
+            (transportI-respᴸ wk↪ᵗ id↪ᵗ (↑ᴵ-respᴸ h e))) e′))
+      (r e le no)
 
   funRel★-agree : ∀ d n {Φ : Corr Δ Δ′} {A B}
       (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) w
@@ -164,7 +171,8 @@ mutual
   funStar-agree d n p q w {Vr = ƛ M} h ()
   funStar-agree d n p q w {Vr = L · M} h ()
   funStar-agree d n p q w {Vr = Λ M} h ()
-  funStar-agree d n p q w {Vr = L ⦂∀ C [ T ]} h ()
+  funStar-agree d n p q w {Vr = ν:= T ∙ L ⟨ c ⟩} h ()
+  funStar-agree d n p q w {Vr = V •} h ()
   funStar-agree d n p q w {Vr = $ κ} h ()
   funStar-agree d n p q w {Vr = L ⊕[ op ] M} h ()
   funStar-agree d n p q w {Vr = Wr ⟨ c ⟩} h (i , r) =
@@ -175,31 +183,25 @@ mutual
       (p : only Φ ⊢ A ⊑ ★) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → Φ ⊢ δ ≈ᴸ δ′ → allOnly d n p w δ Vl Vr → allOnly d n p w δ′ Vl Vr
-  allOnly★-agree d n {A = A} p w {Vl = Vl} h r e le c oc =
-    ℰᵍ-≡
-      (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-        (substᵗ-cong A (exts-cong (δl≡ᴸ (↑ᴵ-respᴸ h e)))))
-      refl
-      (ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ →
-          𝒱≤★-agree d (≤′-trans le′ le) p w″
-            (↑ᴵ-respᴸ (extOnlyI-respᴸ ≈ˡ-refl (↑ᴵ-respᴸ h e)) e′))
-        (r e le c oc))
+  allOnly★-agree d n p w h r e le no =
+    ℰᵍ-map d _ _
+      (λ le′ w″ e′ V V′ →
+        𝒱≤★-agree d (≤′-trans le′ le) p w″
+          (↑ᴵ-respᴸ (extOnlyI-respᴸ
+            (transportI-respᴸ wk↪ᵗ id↪ᵗ (↑ᴵ-respᴸ h e))) e′))
+      (r e le no)
 
   allDead-agree : ∀ d n {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w
       {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → Φ ⊢ δ ≈ᴸ δ′ → allDead d n p w δ Vl Vr → allDead d n p w δ′ Vl Vr
-  allDead-agree d n {A = A} p w {Vl = Vl} h r e le c wf T₀ eqT =
-    ℰᵍ-≡
-      (cong (λ C → renameᵗᵐ (ρL e) Vl ⦂∀ C [ leftTyS c ])
-        (substᵗ-cong A (exts-cong (δl≡ᴸ (↑ᴵ-respᴸ h e)))))
-      refl
-      (ℰᵍ-map d _ _
-        (λ le′ w″ e′ V V′ →
-          𝒱≤★-agree d (≤′-trans le′ le) p w″
-            (↑ᴵ-respᴸ (extDeadI-respᴸ (↑ᴵ-respᴸ h e)) e′))
-        (r e le c wf T₀ eqT))
+  allDead-agree d n p w h r e le np =
+    ℰᵍ-map d _ _
+      (λ le′ w″ e′ V V′ →
+        𝒱≤★-agree d (≤′-trans le′ le) p w″
+          (↑ᴵ-respᴸ (extDeadI-respᴸ
+            (transportI-respᴸ wk↪ᵗ (ρᴺ np) (↑ᴵ-respᴸ h e))) e′))
+      (r e le np)
 
   allDeadStar-agree : ∀ d n {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w
@@ -210,7 +212,8 @@ mutual
   allDeadStar-agree d n p w {Vr = ƛ M} h ()
   allDeadStar-agree d n p w {Vr = L · M} h ()
   allDeadStar-agree d n p w {Vr = Λ M} h ()
-  allDeadStar-agree d n p w {Vr = L ⦂∀ C [ T ]} h ()
+  allDeadStar-agree d n p w {Vr = ν:= T ∙ L ⟨ c ⟩} h ()
+  allDeadStar-agree d n p w {Vr = V •} h ()
   allDeadStar-agree d n p w {Vr = $ κ} h ()
   allDeadStar-agree d n p w {Vr = L ⊕[ op ] M} h ()
   allDeadStar-agree d n p w {Vr = Wr ⟨ c ⟩} h (i , r) =

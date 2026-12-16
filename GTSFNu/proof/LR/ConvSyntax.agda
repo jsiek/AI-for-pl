@@ -29,7 +29,7 @@ open import Consistency using
 open import Coercion
 open import CastTerms using (Term; _⟨_⟩)
 open import proof.TermRename using
-  (⟪_⟫; _≈ᶜ_; castPacked; ↦-≈; ∀♯-≈)
+  (⟪_⟫; _≈ᶜ_; castPacked; ↦-≈; ∀-≈)
 
 private
   variable
@@ -89,7 +89,7 @@ mutual
           (uip _ _)))
       (〖〗-rename {μ = μ} {μ′ = μ′} ρ inj eq X R B m)
   〖〗-rename {μ = μ} {μ′} ρ inj eq X R (`∀ A) m =
-    ∀♯-≈ (trans
+    ∀-≈ (trans
       (〖〗-rename {μ = extᵐ μ} {μ′ = extᵐ μ′} (extᵗ ρ) (ext-injective inj)
         (extᵐ-rename ρ eq) (suc X) (⇑ᵗ R) A m)
       (cong (λ R′ → ⟪ 〖 suc (ρ X) , R′ ↑ renameᵗ (extᵗ ρ) A 〗
@@ -120,7 +120,7 @@ mutual
           (uip _ _)))
       (makeConceal-rename {μ = μ} {μ′ = μ′} ρ inj eq X R B m)
   makeConceal-rename {μ = μ} {μ′} ρ inj eq X R (`∀ A) m =
-    ∀♯-≈ (trans
+    ∀-≈ (trans
       (makeConceal-rename {μ = extᵐ μ} {μ′ = extᵐ μ′} (extᵗ ρ)
         (ext-injective inj) (extᵐ-rename ρ eq) (suc X) (⇑ᵗ R) A m)
       (cong (λ R′ → ⟪ makeConceal (suc (ρ X)) R′ (renameᵗ (extᵗ ρ) A)
@@ -131,7 +131,7 @@ mutual
 sealᵐ-rename : (ρ : Δ ⇒ʳ Δ′) → ∀ X → sealᵐ ‼ (ρ X) ≡ sealᵐ ‼ X
 sealᵐ-rename ρ X = trans (sealᵐ-‼ (ρ X)) (sym (sealᵐ-‼ X))
 
--- the reveal that reduction wraps, renamed
+-- the generated reveal at the mode `sealᵐ`, renamed
 〖〗♯-rename : (ρ : Δ ⇒ʳ Δ′) → Injective ρ → ∀ X R B
   → rename⇝ ρ (sealᵐ-rename ρ) 〖 X , R ↑ B 〗♯
     ≈ᶜ 〖 ρ X , renameᵗ ρ R ↑ renameᵗ ρ B 〗♯
@@ -213,7 +213,7 @@ makeConceal-other {X = X} {Y} R m refl ne | no ne′ = refl
 
 -- a mode at which the variable α may be sealed.  The relation and the
 -- reduction rules read seals at any mode; a generated coercion's mode
--- only moves under `↦` (flipped) and `∀♯` (extended), so the lemmas
+-- only moves under `↦` (flipped) and `∀` (extended), so the lemmas
 -- about generated coercions hold at every spot.
 record Spot {Δ} (α : TyVar Δ) : Set where
   constructor spot
@@ -238,9 +238,10 @@ sealᶜ {α = α} s R = _♯_ α R ⦃ spot‼ s ⦄
 unsealᶜ : ∀ {α : TyVar Δ} (s : Spot α) (R : Ty Δ) → spotᵐ s ⊢ ＇ α ⇝ R
 unsealᶜ {α = α} s R = _♭_ α R ⦃ spot‼ s ⦄
 
--- the spot of a function's domain, and of a `∀♯`'s body
+-- the spot of a function's domain, and of a `∀`'s body
 flipₛ : ∀ {α : TyVar Δ} → Spot α → Spot α
-flipₛ {α = α} s = spot {spotᵐ = flipᵐ (spotᵐ s)} (flip-X♯ (spotᵐ s) α (spot‼ s))
+flipₛ {α = α} s =
+  spot {spotᵐ = flipᵐ (spotᵐ s)} (flip-X♯ (spotᵐ s) α (spot‼ s))
 
 sucₛ : ∀ {α : TyVar Δ} → Spot α → Spot {sucℕ Δ} (suc α)
 sucₛ s = spot {spotᵐ = extᵐ (spotᵐ s)} (spot‼ s)
@@ -250,7 +251,7 @@ renₛ : ∀ (ρ : Δ ↪ᵗ Δ′) {α : TyVar Δ} → Spot α → Spot (toRena
 renₛ ρ {α} s = spot {spotᵐ = renameEnv∼ ρ (spotᵐ s)}
   (trans (renameEnv∼-preserves ρ (spotᵐ s) α) (spot‼ s))
 
--- the spot of the reveal that reduction wraps
+-- the spot of the generated reveal at the mode `sealᵐ`
 sealₛ : (X : TyVar Δ) → Spot X
 sealₛ X = spot {spotᵐ = sealᵐ} (sealᵐ-‼ X)
 

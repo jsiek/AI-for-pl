@@ -3,7 +3,8 @@ module proof.LR.FrameProps where
 -- File Charter:
 --   * Reduction under an evaluation frame (`proof.LR.Frame`): a step of the
 --     plugged term carries the frame along the step's store embedding,
---     and blame under a frame steps to blame.
+--     and blame under a frame steps to blame.  So does a run inside a
+--     binder (`ν-↠`, `ν-steps`).
 --   * The reduction rules carry a frame's parts with the store-change
 --     functions (`applyTerm`, `applyCoercion`, ...); these agree, as
 --     terms, with renaming along the change's embedding.
@@ -17,9 +18,9 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Types
-open import Consistency using (Env∼; X∼X; renameEnv∼;
+open import Consistency using (Env∼; X∼X; _‼_; renameEnv∼;
   renameEnv∼-preserves; _↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_)
-open import Coercion using (_⊢_⇝_; renameᵐ⇝)
+open import Coercion using (_⊢_⇝_; rename⇝; renameᵐ⇝)
 open import CastTerms hiding (subst)
 open import Reduction
 open import proof.Reduction using (_++χ_)
@@ -49,14 +50,38 @@ applyTy-rename : (χ : StoreChange Δ Δ′) (A : Ty Δ)
 applyTy-rename keep A = renameTy-id A
 applyTy-rename (bind C) A = renameᵗ-wk-eq A
 
-applyBody-rename : (χ : StoreChange Δ Δ′) (B : Ty (suc Δ))
-  → renameᵗ (toRenameᵗ (Consistency.keep (embedᶜ χ))) B ≡ applyBody χ B
-applyBody-rename keep B = renameTy-id B
-applyBody-rename (bind C) B = renameᵗ-cong B h
-  where
-  h : ∀ X → toRenameᵗ (Consistency.keep wk↪ᵗ) X ≡ extᵗ Fin.suc X
-  h Fin.zero = refl
-  h (Fin.suc X) = cong Fin.suc (toRename-wk-eq X)
+keep-wk-eq : ∀ (X : TyVar (suc Δ))
+  → toRenameᵗ (Consistency.keep wk↪ᵗ) X ≡ extᵗ Fin.suc X
+keep-wk-eq Fin.zero = refl
+keep-wk-eq (Fin.suc X) = cong Fin.suc (toRename-wk-eq X)
+
+-- binders whose coercions are renamed along pointwise-equal renamings
+ν-cong : ∀ {Δ₁ Δ₂} {μ : Env∼ (suc Δ₁)} {ν ν′ : Env∼ (suc Δ₂)} {A B}
+    {T T′ : Ty Δ₂} {M M′ : Term Δ₂}
+    (ρ ρ′ : suc Δ₁ ⇒ʳ suc Δ₂)
+    (eq : ∀ X → ν ‼ (ρ X) ≡ μ ‼ X) (eq′ : ∀ X → ν′ ‼ (ρ′ X) ≡ μ ‼ X)
+  → T ≡ T′ → M ≡ M′ → ν ≡ ν′
+  → (∀ X → ρ X ≡ ρ′ X)
+  → (c : μ ⊢ A ⇝ B)
+  → (ν:= T ∙ M ⟨ rename⇝ {μ′ = ν} ρ eq c ⟩)
+    ≡ (ν:= T′ ∙ M′ ⟨ rename⇝ {μ′ = ν′} ρ′ eq′ c ⟩)
+ν-cong {ν = ν} {T = T} {M = M} ρ ρ′ eq eq′ refl refl refl h c =
+  cong (νPacked {μ = ν} T M) (rename⇝-cong ρ ρ′ eq eq′ h c)
+
+applyCoercionᵇ-rename : ∀ {μ : Env∼ (suc Δ)} {C B : Ty (suc Δ)}
+    (χ : StoreChange Δ Δ′) (A : Ty Δ′) (N : Term Δ′) (c : μ ⊢ C ⇝ B)
+  → (ν:= A ∙ N ⟨ applyCoercionᵇ χ c ⟩)
+    ≡ (ν:= A ∙ N ⟨ renameᵐ⇝ (Consistency.keep (embedᶜ χ)) c ⟩)
+applyCoercionᵇ-rename {μ = μ} keep A N c =
+  sym (ν-id {ν = renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
+    (renameEnv∼-preserves id↪ᵗ μ) refl refl (renameEnv∼-id μ)
+    toRename-id-eq c)
+applyCoercionᵇ-rename {μ = v ∷ μ} (bind A₀) A N c =
+  ν-cong (extᵗ Fin.suc) (toRenameᵗ (Consistency.keep wk↪ᵗ))
+    (applyEnvᵇ-eq v μ)
+    (renameEnv∼-preserves (Consistency.keep wk↪ᵗ) (v ∷ μ)) refl refl
+    (cong (λ m → v ∷ X∼X ∷ m) (sym (renameEnv∼-id μ)))
+    (λ X → sym (keep-wk-eq X)) c
 
 applyCoercion-rename : ∀ {μ : Env∼ Δ} {A B : Ty Δ}
     (χ : StoreChange Δ Δ′) (N : Term Δ′) (c : μ ⊢ A ⇝ B)
@@ -79,8 +104,10 @@ plug-rename-id : (F : Frame Δ) (N : Term Δ)
   → plug (renameFrame id↪ᵗ F) N ≡ plug F N
 plug-rename-id (app₁ M) N = cong (N ·_) (renameᵗᵐ-id M)
 plug-rename-id (app₂ V v) N = cong (_· N) (renameᵗᵐ-id V)
-plug-rename-id (tyApp B A) N =
-  cong₂ (λ B′ A′ → N ⦂∀ B′ [ A′ ]) (renameTy-id B) (renameTy-id A)
+plug-rename-id (bodyν A {μ = μ} c) N =
+  ν-id {ν = renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
+    (renameEnv∼-preserves id↪ᵗ μ) (renameTy-id A) refl (renameEnv∼-id μ)
+    toRename-id-eq c
 plug-rename-id (cast {μ = μ} c) N =
   cast-id {ν = renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
     (renameEnv∼-preserves id↪ᵗ μ) refl (renameEnv∼-id μ)
@@ -93,10 +120,20 @@ plug-rename-∘ : (π : Δ′ ↪ᵗ Δ″) (η : Δ ↪ᵗ Δ′) (F : Frame Δ
     ≡ plug (renameFrame (π ∘↪ η) F) N
 plug-rename-∘ π η (app₁ M) N = cong (N ·_) (renameᵗᵐ-∘ π η M)
 plug-rename-∘ π η (app₂ V v) N = cong (_· N) (renameᵗᵐ-∘ π η V)
-plug-rename-∘ π η (tyApp B A) N =
-  cong₂ (λ B′ A′ → N ⦂∀ B′ [ A′ ])
-    (renameTy-∘ (Consistency.keep π) (Consistency.keep η) B)
-    (renameTy-∘ π η A)
+plug-rename-∘ π η (bodyν A {μ = μ} c) N =
+  ν-∘ {μ₂ = renameEnv∼ (Consistency.keep η) μ}
+    {ν = renameEnv∼ (Consistency.keep π)
+      (renameEnv∼ (Consistency.keep η) μ)}
+    {ν′ = renameEnv∼ (Consistency.keep (π ∘↪ η)) μ}
+    (toRenameᵗ (Consistency.keep η)) (toRenameᵗ (Consistency.keep π))
+    (toRenameᵗ (Consistency.keep (π ∘↪ η)))
+    (renameEnv∼-preserves (Consistency.keep η) μ)
+    (renameEnv∼-preserves (Consistency.keep π)
+      (renameEnv∼ (Consistency.keep η) μ))
+    (renameEnv∼-preserves (Consistency.keep (π ∘↪ η)) μ)
+    (renameTy-∘ π η A) refl
+    (renameEnv∼-∘ (Consistency.keep π) (Consistency.keep η) μ)
+    (toRenameᵗ-∘′ (Consistency.keep π) (Consistency.keep η)) c
 plug-rename-∘ π η (cast {μ = μ} c) N =
   cast-∘ {μ₂ = renameEnv∼ η μ} {ν = renameEnv∼ π (renameEnv∼ η μ)}
     {ν′ = renameEnv∼ (π ∘↪ η) μ}
@@ -119,8 +156,10 @@ frame-step : ∀ {M : Term Δ} {N : Term Δ′} {χ : StoreChange Δ Δ′}
   → plug F M —→[ χ ] plug (renameFrame (embedᶜ χ) F) N
 frame-step {χ = χ} (app₁ M) s = ξ-·₁ s (applyTerm-rename χ M)
 frame-step {χ = χ} (app₂ V v) s = ξ-·₂ v s (applyTerm-rename χ V)
-frame-step {χ = χ} (tyApp B A) s =
-  ξ-• s (applyBody-rename χ B) (applyTy-rename χ A)
+frame-step {M = M} {N = N} {χ = χ} (bodyν A c) s =
+  subst (λ T → (ν:= A ∙ M ⟨ c ⟩) —→[ χ ] T)
+    (applyCoercionᵇ-rename χ _ N c)
+    (ξ-ν s (applyTy-rename χ A) refl)
 frame-step {M = M} {N = N} {χ = χ} (cast c) s =
   subst (λ T → M ⟨ c ⟩ —→[ χ ] T) (applyCoercion-rename χ N c)
     (ξ-⟨⟩ s refl)
@@ -130,7 +169,7 @@ frame-step {χ = χ} (prim₂ V v op) s = ξ-⊕₂ v s (applyTerm-rename χ V)
 frame-blame : (F : Frame Δ) → plug F blame —→[ keep ] blame
 frame-blame (app₁ M) = pure-step blame-·₁
 frame-blame (app₂ V v) = pure-step (blame-·₂ v)
-frame-blame (tyApp B A) = pure-step blame-•
+frame-blame (bodyν A c) = pure-step blame-ν
 frame-blame (cast c) = pure-step blame-⟨⟩
 frame-blame (prim₁ op M) = pure-step blame-⊕₁
 frame-blame (prim₂ V v op) = pure-step (blame-⊕₂ v)
@@ -158,6 +197,24 @@ frame-↠ F (↠-step {N = N} {P = P} {χ = χ} {χs = χs} s ss) =
     (subst (λ T → plug (renameFrame (embedᶜ χ) F) N —↠[ χs ] T)
       (plug-rename-∘ (embedᶜˢ χs) (embedᶜ χ) F P)
       (frame-↠ (renameFrame (embedᶜ χ) F) ss))
+
+-- runs inside a binder: its type and coercion are renamed along the
+-- run's store embedding (`ξ-ν` applies each change)
+ν-steps : ∀ {k} {L : Term Δ} {L′ : Term Δ′} {χs : StoreChanges Δ Δ′}
+    (A : Ty Δ) {μ : Env∼ (suc Δ)} {C B : Ty (suc Δ)} (c : μ ⊢ C ⇝ B)
+  → L —→^ k [ χs ] L′
+  → (ν:= A ∙ L ⟨ c ⟩) —→^ k [ χs ]
+    (ν:= renameᵗ (toRenameᵗ (embedᶜˢ χs)) A ∙ L′
+      ⟨ renameᵐ⇝ (Consistency.keep (embedᶜˢ χs)) c ⟩)
+ν-steps A c = frame-steps (bodyν A c)
+
+ν-↠ : ∀ {L : Term Δ} {L′ : Term Δ′} {χs : StoreChanges Δ Δ′}
+    (A : Ty Δ) {μ : Env∼ (suc Δ)} {C B : Ty (suc Δ)} (c : μ ⊢ C ⇝ B)
+  → L —↠[ χs ] L′
+  → (ν:= A ∙ L ⟨ c ⟩) —↠[ χs ]
+    (ν:= renameᵗ (toRenameᵗ (embedᶜˢ χs)) A ∙ L′
+      ⟨ renameᵐ⇝ (Consistency.keep (embedᶜˢ χs)) c ⟩)
+ν-↠ A c = frame-↠ (bodyν A c)
 
 ------------------------------------------------------------------------
 -- Concatenating counted reductions

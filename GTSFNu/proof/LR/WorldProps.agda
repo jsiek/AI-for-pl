@@ -4,7 +4,8 @@ module proof.LR.WorldProps where
 --   * Properties of worlds (notes/logrel-dgg.md, Section 6.9, lemma 1):
 --     renaming descriptors, entries and tags along store embeddings is
 --     the identity at the identity embedding and respects composition,
---     so world extension is reflexive and transitive.
+--     so world extension is reflexive and transitive.  The worlds with
+--     new names extend the world (`pairW⊒`, `onlyW⊒`).
 --   * Composition of embeddings is associative with the identity as
 --     unit; this holds on the nose because embeddings are canonical
 --     (the left unit law, `∘↪-idˡ`, is in `proof.LR.World`).
@@ -26,7 +27,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
-  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; _∘↪_;
+  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_;
          toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id;
   StoreRename-wk-bind; renameᵗ-pointwise-id)
@@ -452,6 +453,25 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
       (trans (tags≡ e′ (toRenameᵗ (ρL e) X))
         (trans (cong (renameTag (ρL e′) (ρR e′)) (tags≡ e X))
           (renameTag-∘ (ρL e′) (ρL e) (ρR e′) (ρR e) (tag w X))))
+
+------------------------------------------------------------------------
+-- The worlds with new names extend the world
+------------------------------------------------------------------------
+
+-- `δ ↑ᴵ pairW⊒ w np` is `δ ↑ᴾ np`, and `δ ↑ᴵ onlyW⊒ w no` is
+-- `δ ↑ᴼ no`, by definition
+pairW⊒ : ∀ (w : World) (np : NewPair w) → pairW w np ⊒ w
+pairW⊒ w np =
+  ext wk↪ᵗ (ρᴺ np) wk↪ᵗ (coh-step (step np)) (Step1-grows (step np))
+    (λ X → cong (λ Y → renameTag wk↪ᵗ (ρᴺ np) (tag w Y))
+      (toRename-id-eq X))
+    StoreRename-wk-bind
+
+onlyW⊒ : ∀ (w : World) (no : NewOnly w) → onlyW w no ⊒ w
+onlyW⊒ w no =
+  ext wk↪ᵗ id↪ᵗ id↪ᵗ (coh-id (pre w)) Grows-id
+    (λ X → cong (λ Y → renameTag wk↪ᵗ id↪ᵗ (tag w Y)) (toRename-id-eq X))
+    StoreRen-id
 
 ------------------------------------------------------------------------
 -- The right run's steps

@@ -252,6 +252,50 @@ module _ {Θ Θ′} {νE νC : Env∼ Θ} {ρ : suc Θ ↪ᵗ Θ′} (π : Θ �
 -- The hypotheses under the `inst` binder
 ------------------------------------------------------------------------
 
+-- the parts of the hypotheses under a left-only binder that do not
+-- depend on the bound variable's mode, in a future of `onlyW w no t`
+module Fut {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
+    (h : CastHyp Φs Φt d w δ ν ν′) (no : NewOnly w)
+    (t : Tag (suc (ΔL w)) (ΔR w)) {w‴} (e‴ : w‴ ⊒ onlyW w no t)
+    (kR : EnvAt (ρS e‴) (CastHyp.νR h) (CastHyp.νCR h)) where
+
+  E : w‴ ⊒ w
+  E = ⊒-trans e‴ (onlyW⊒ w no t)
+
+  private
+    hR : ∀ Y → toRenameᵗ (ρS e‴) (toRenameᵗ id↪ᵗ Y) ≡ toRenameᵗ (ρS E) Y
+    hR = toRenameᵗ-∘′ (ρS e‴) id↪ᵗ
+
+    kid : ∀ Y → CastHyp.νR h ‼ toRenameᵗ id↪ᵗ Y ≡ CastHyp.νR h ‼ Y
+    kid Y = cong (CastHyp.νR h ‼_) (toRename-id-eq Y)
+
+  kR₁ : EnvAt (ρS E) (CastHyp.νR h) (CastHyp.νCR h)
+  kR₁ = envAt
+    (λ Y → trans (cong (evE kR ‼_)
+        (trans (sym (hR Y)) (cong (toRenameᵗ (ρS e‴)) (toRename-id-eq Y))))
+      (keepE kR Y))
+    (λ Y → trans (cong (evC kR ‼_)
+        (trans (sym (hR Y)) (cong (toRenameᵗ (ρS e‴)) (toRename-id-eq Y))))
+      (keepC kR Y))
+    (sealE kR)
+
+  aR : Agree (λ Y → Y) (atE kR₁ (sR h)) (atE kR (sR h))
+  aR = agree-ren {ν₂ = evE kR} {evE kR} (toRenameᵗ id↪ᵗ)
+    (toRenameᵗ (ρS e‴)) (toRenameᵗ (ρS E)) kid (keepE kR) (keepE kR₁)
+    refl hR (agree-id (sR h) kid)
+
+  lvs : ∀ Z → leaf (srcI h ↑ᴵ E) Z
+    ≡ leaf ((δB h no t ⟪ leaf (δS h no t) ⟫) ↑ᴵ e‴) (suc Z)
+  lvs Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (ls h Z))
+
+  lvt : ∀ Z → leaf (δ ↑ᴵ E) Z ≡ leaf (δB h no t ↑ᴵ e‴) (suc Z)
+  lvt Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (leaf δ Z))
+
+  -- the new name
+  α : TyVar (ΔL w‴)
+  α = toRenameᵗ (ρL e‴) zero
+
 module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     (h : CastHyp Φs Φt d w δ ν ν′) (t : Tag (suc (ΔL w)) (ΔR w)) where
@@ -259,13 +303,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
   private
     nw = no₀ w
 
-    W₀ : World
-    W₀ = onlyW w nw t
-
-    eO : W₀ ⊒ w
-    eO = onlyW⊒ w nw t
-
-  hypInst : CastHyp (only Φs) (only Φt) d W₀ (δB h nw t) (instᵐ ν) ν′
+  hypInst : CastHyp (only Φs) (only Φt) d (onlyW w nw t) (δB h nw t)
+    (instᵐ ν) ν′
   hypInst = record
     { sL = inst-SubstEnv∼ (sL h)
     ; eL = sealed⁺ ∷ˢ eL h
@@ -281,49 +320,17 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }
     where
-    module V {w‴} (e‴ : w‴ ⊒ W₀)
+    module V {w‴} (e‴ : w‴ ⊒ onlyW w nw t)
         (kL : EnvAt (ρL e‴) (instᵐ (CastHyp.νL h)) (ν̅ᵐ (CastHyp.νCL h)))
         (kR : EnvAt (ρS e‴) (CastHyp.νR h) (CastHyp.νCR h)) where
 
-      E : w‴ ⊒ w
-      E = ⊒-trans e‴ eO
-
-      hR : ∀ Y → toRenameᵗ (ρS e‴) (toRenameᵗ id↪ᵗ Y) ≡ toRenameᵗ (ρS E) Y
-      hR = toRenameᵗ-∘′ (ρS e‴) id↪ᵗ
+      open Fut h nw t e‴ kR
 
       kL₁ : EnvAt (ρL E) (CastHyp.νL h) (CastHyp.νCL h)
       kL₁ = instEnvAt (ρL E) (wkAt (ρL e‴)) kL
 
-      kR₁ : EnvAt (ρS E) (CastHyp.νR h) (CastHyp.νCR h)
-      kR₁ = envAt
-        (λ Y → trans (cong (evE kR ‼_)
-            (trans (sym (hR Y)) (cong (toRenameᵗ (ρS e‴)) (toRename-id-eq Y))))
-          (keepE kR Y))
-        (λ Y → trans (cong (evC kR ‼_)
-            (trans (sym (hR Y)) (cong (toRenameᵗ (ρS e‴)) (toRename-id-eq Y))))
-          (keepC kR Y))
-        (sealE kR)
-
       aL : Agree suc (atE kL₁ (sL h)) (atE kL (inst-SubstEnv∼ (sL h)))
       aL = instAgree (ρL E) (wkAt (ρL e‴)) kL (sL h)
-
-      kid : ∀ Y → CastHyp.νR h ‼ toRenameᵗ id↪ᵗ Y ≡ CastHyp.νR h ‼ Y
-      kid Y = cong (CastHyp.νR h ‼_) (toRename-id-eq Y)
-
-      aR : Agree (λ Y → Y) (atE kR₁ (sR h)) (atE kR (sR h))
-      aR = agree-ren {ν₂ = evE kR} {evE kR} (toRenameᵗ id↪ᵗ)
-        (toRenameᵗ (ρS e‴)) (toRenameᵗ (ρS E)) kid (keepE kR) (keepE kR₁)
-        refl hR (agree-id (sR h) kid)
-
-      lvs : ∀ Z → leaf (srcI h ↑ᴵ E) Z
-        ≡ leaf ((δB h nw t ⟪ leaf (δS h nw t) ⟫) ↑ᴵ e‴) (suc Z)
-      lvs Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (ls h Z))
-
-      lvt : ∀ Z → leaf (δ ↑ᴵ E) Z ≡ leaf (δB h nw t ↑ᴵ e‴) (suc Z)
-      lvt Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (leaf δ Z))
-
-      α : TyVar (ΔL w‴)
-      α = toRenameᵗ (ρL e‴) zero
 
       vF : flipᵐ (evC kL) ‼ α ≡ X♯
       vF = trans (flipᵐ-‼ (evC kL) α) (cong flipVar∼ (keepC kL zero))

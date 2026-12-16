@@ -25,8 +25,9 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst₂)
 
 open import Types
-open import Consistency using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
+open import Consistency
+  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; _∘↪_;
+         toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id;
   StoreRename-wk-bind; renameᵗ-pointwise-id)
 open import TyStore using (TyStore; _∋_⦂_)

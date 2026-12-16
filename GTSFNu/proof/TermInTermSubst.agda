@@ -15,7 +15,7 @@ open import Types
 open import TyStore
 open import TermCtx hiding (_∋_⦂_)
 open import Consistency
-open import Conversion
+open import Coercion
 open import Primitives
 open import CastTerms
 open import proof.TypeInTermSubst
@@ -30,20 +30,8 @@ rename-preserves-Value : ∀ {Δ} rho {V : Term Δ}
 rename-preserves-Value rho (ƛ N) = ƛ _
 rename-preserves-Value rho (Λ vV) = Λ (rename-preserves-Value rho vV)
 rename-preserves-Value rho ($ κ) = $ κ
-rename-preserves-Value rho (vV 《 inj 》) =
-  rename-preserves-Value rho vV 《 inj 》
-rename-preserves-Value rho (vV 《 fun 》) =
-  rename-preserves-Value rho vV 《 fun 》
-rename-preserves-Value rho (vV 《 all 》) =
-  rename-preserves-Value rho vV 《 all 》
-rename-preserves-Value rho (vV 《 genᵥ A≠★ safe 》) =
-  rename-preserves-Value rho vV 《 genᵥ A≠★ safe 》
-rename-preserves-Value rho (vV ↑ fun) = rename-preserves-Value rho vV ↑ fun
-rename-preserves-Value rho (vV ↑ all) = rename-preserves-Value rho vV ↑ all
-rename-preserves-Value rho (vV ↓ seal) =
-  rename-preserves-Value rho vV ↓ seal
-rename-preserves-Value rho (vV ↓ fun) = rename-preserves-Value rho vV ↓ fun
-rename-preserves-Value rho (vV ↓ all) = rename-preserves-Value rho vV ↓ all
+rename-preserves-Value rho (vV 《 i 》) =
+  rename-preserves-Value rho vV 《 i 》
 
 lookup-shift-inv : ∀ {Δ} {Γ : TermCtx Δ} {x B}
   → TermCtx._∋_⦂_ (⇑ᶜ Γ) x B
@@ -87,11 +75,8 @@ typing-rename hrho (⊢• L⊢) = ⊢• (typing-rename hrho L⊢)
 typing-rename hrho (⊢$ κ) = ⊢$ κ
 typing-rename hrho (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-rename hrho L⊢) (typing-rename hrho M⊢)
-typing-rename hrho (⊢⟨⟩ M⊢ c) = ⊢⟨⟩ (typing-rename hrho M⊢) c
-typing-rename hrho (⊢reveal c⊢ M⊢) =
-  ⊢reveal c⊢ (typing-rename hrho M⊢)
-typing-rename hrho (⊢conceal c⊢ M⊢) =
-  ⊢conceal c⊢ (typing-rename hrho M⊢)
+typing-rename hrho (⊢⟨⟩ M⊢ c c⊢) =
+  ⊢⟨⟩ (typing-rename hrho M⊢) c c⊢
 typing-rename hrho ⊢blame = ⊢blame
 
 typing-rename-shift : ∀ {Δ} {Σ : TyStore Δ} {Γ M A B}
@@ -110,24 +95,8 @@ subst-preserves-Value sigma (ƛ N) = ƛ _
 subst-preserves-Value sigma (Λ vV) =
   Λ (subst-preserves-Value (liftˢ sigma) vV)
 subst-preserves-Value sigma ($ κ) = $ κ
-subst-preserves-Value sigma (vV 《 inj 》) =
-  subst-preserves-Value sigma vV 《 inj 》
-subst-preserves-Value sigma (vV 《 fun 》) =
-  subst-preserves-Value sigma vV 《 fun 》
-subst-preserves-Value sigma (vV 《 all 》) =
-  subst-preserves-Value sigma vV 《 all 》
-subst-preserves-Value sigma (vV 《 genᵥ A≠★ safe 》) =
-  subst-preserves-Value sigma vV 《 genᵥ A≠★ safe 》
-subst-preserves-Value sigma (vV ↑ fun) =
-  subst-preserves-Value sigma vV ↑ fun
-subst-preserves-Value sigma (vV ↑ all) =
-  subst-preserves-Value sigma vV ↑ all
-subst-preserves-Value sigma (vV ↓ seal) =
-  subst-preserves-Value sigma vV ↓ seal
-subst-preserves-Value sigma (vV ↓ fun) =
-  subst-preserves-Value sigma vV ↓ fun
-subst-preserves-Value sigma (vV ↓ all) =
-  subst-preserves-Value sigma vV ↓ all
+subst-preserves-Value sigma (vV 《 i 》) =
+  subst-preserves-Value sigma vV 《 i 》
 
 SubstWf : ∀ (Δ : TyCtx) → TyStore Δ
   → TermCtx Δ → TermCtx Δ → Subst Δ → Set
@@ -167,11 +136,8 @@ typing-subst hsigma (⊢• L⊢) = ⊢• (typing-subst hsigma L⊢)
 typing-subst hsigma (⊢$ κ) = ⊢$ κ
 typing-subst hsigma (⊢⊕ op L⊢ M⊢) =
   ⊢⊕ op (typing-subst hsigma L⊢) (typing-subst hsigma M⊢)
-typing-subst hsigma (⊢⟨⟩ M⊢ c) = ⊢⟨⟩ (typing-subst hsigma M⊢) c
-typing-subst hsigma (⊢reveal c⊢ M⊢) =
-  ⊢reveal c⊢ (typing-subst hsigma M⊢)
-typing-subst hsigma (⊢conceal c⊢ M⊢) =
-  ⊢conceal c⊢ (typing-subst hsigma M⊢)
+typing-subst hsigma (⊢⟨⟩ M⊢ c c⊢) =
+  ⊢⟨⟩ (typing-subst hsigma M⊢) c c⊢
 typing-subst hsigma ⊢blame = ⊢blame
 
 singleSubstWf : ∀ {Δ} {Σ : TyStore Δ} {Γ A V}

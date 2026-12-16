@@ -46,16 +46,15 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
-  $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame)
+  $; _⊕[_]_; _⟨_⟩; blame)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (_—→^_[_]_; none)
 open import Reduction using ([])
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
@@ -501,8 +500,6 @@ mutual
   funStar-ren d n R p q w h {Vr = Wr ⟨ c ⟩} =
     iff (λ r → proj₁ r , to (funRel-ren d n R p q w h) (proj₂ r))
         (λ r → proj₁ r , from (funRel-ren d n R p q w h) (proj₂ r))
-  funStar-ren d n R p q w h {Vr = M ↑ c} = iff (λ ()) (λ ())
-  funStar-ren d n R p q w h {Vr = M ↓ c} = iff (λ ()) (λ ())
   funStar-ren d n R p q w h {Vr = blame} = iff (λ ()) (λ ())
 
   allPair-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
@@ -618,8 +615,6 @@ mutual
   allDeadStar-ren d n R p w h {Vr = Wr ⟨ c ⟩} =
     iff (λ r → proj₁ r , to (allDead-ren d n R p w h) (proj₂ r))
         (λ r → proj₁ r , from (allDead-ren d n R p w h) (proj₂ r))
-  allDeadStar-ren d n R p w h {Vr = M ↑ c} = iff (λ ()) (λ ())
-  allDeadStar-ren d n R p w h {Vr = M ↓ c} = iff (λ ()) (λ ())
   allDeadStar-ren d n R p w h {Vr = blame} = iff (λ ()) (λ ())
 
 ------------------------------------------------------------------------
@@ -965,8 +960,6 @@ mutual
   funStar-subst d n S p q w h lt {Vr = Wr ⟨ c ⟩} =
     iff (λ r → proj₁ r , to (funRel-subst d n S p q w h lt) (proj₂ r))
         (λ r → proj₁ r , from (funRel-subst d n S p q w h lt) (proj₂ r))
-  funStar-subst d n S p q w h lt {Vr = M ↑ c} = iff (λ ()) (λ ())
-  funStar-subst d n S p q w h lt {Vr = M ↓ c} = iff (λ ()) (λ ())
   funStar-subst d n S p q w h lt {Vr = blame} = iff (λ ()) (λ ())
 
   allPair-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
@@ -1087,8 +1080,6 @@ mutual
   allDeadStar-subst d n S p w h lt {Vr = Wr ⟨ c ⟩} =
     iff (λ r → proj₁ r , to (allDead-subst d n S p w h lt) (proj₂ r))
         (λ r → proj₁ r , from (allDead-subst d n S p w h lt) (proj₂ r))
-  allDeadStar-subst d n S p w h lt {Vr = M ↑ c} = iff (λ ()) (λ ())
-  allDeadStar-subst d n S p w h lt {Vr = M ↓ c} = iff (λ ()) (λ ())
   allDeadStar-subst d n S p w h lt {Vr = blame} = iff (λ ()) (λ ())
 
 ------------------------------------------------------------------------

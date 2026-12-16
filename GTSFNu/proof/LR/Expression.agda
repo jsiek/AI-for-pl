@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms using (Term; Value; blame; renameᵗᵐ; _⊢_⦂_;
   ⟨_,_,_⟩)
 open import TyStore using (TyStore)
@@ -41,7 +41,6 @@ open import Reduction using (StoreChange; StoreChanges; []; _∷_; keep;
 open import proof.TypeInTermSubst using (typing-renameᵗ; renameᵗ-wk-eq)
 open import proof.TypeSafety.Preservation using (multi-preservation)
 open import proof.Reduction using (_++χ_; composeReduction)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World

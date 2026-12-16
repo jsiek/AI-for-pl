@@ -19,6 +19,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Types
 open import TermCtx using (Z)
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import GradualTerms
 open import TyStore using (store-empty)
 open import CastTerms
@@ -50,8 +51,8 @@ strict-from-star-gate-impossible (★∼Xᶜ ())
 
 same-name-cross-redex : Term 1
 same-name-cross-redex =
-  ($ᶜ (κℕ 42) ⟨ (id {μ = idᶜ} (＇ Fin.zero)) ! ⟩)
-    ⟨ ？ (id {μ = idᶜ} (＇ Fin.zero)) ⟩
+  ($ᶜ (κℕ 42) ⟨ ⌈ (id {μ = idᶜ} (＇ Fin.zero)) ! ⌉ ⟩)
+    ⟨ ⌈ ？ (id {μ = idᶜ} (＇ Fin.zero)) ⌉ ⟩
 
 same-name-cross-step : same-name-cross-redex —→ $ᶜ (κℕ 42)
 same-name-cross-step =
@@ -61,8 +62,8 @@ same-name-cross-step =
 
 different-name-cross-redex : Term 2
 different-name-cross-redex =
-  ($ᶜ (κℕ 42) ⟨ (id {μ = idᶜ} (＇ Fin.zero)) ! ⟩)
-    ⟨ ？ (id {μ = idᶜ} (＇ (Fin.suc Fin.zero))) ⟩
+  ($ᶜ (κℕ 42) ⟨ ⌈ (id {μ = idᶜ} (＇ Fin.zero)) ! ⌉ ⟩)
+    ⟨ ⌈ ？ (id {μ = idᶜ} (＇ (Fin.suc Fin.zero))) ⌉ ⟩
 
 different-name-cross-step : different-name-cross-redex —→ blame
 different-name-cross-step =

@@ -56,9 +56,9 @@ open C using ()
 open import proof.DGG.Elab
   using (elab-gradual-typing; typing-uniqueᴳ; lookup-uniqueᴳ;
          rename-elab; Grenameᵐ; Elab; E-`; E-ƛ; E-·; E-·★; E-Λ; E-[];
-         E-$; E-⊕)
-open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-skip)
+         E-$; E-⊕; Grenameᵐ-skip)
 open import EagerCast using (eager)
+open import Coercion using (⌈_⌉)
 open import proof.LR.EagerCast using (Eager; e-id; e-↦; e-？)
   renaming (eager-eager to eager-normal)
 open import proof.LR.CastPrecision
@@ -86,7 +86,7 @@ data ElabE {Δ : TyCtx} (Γ : TermCtx Δ) :
     → A ∼ D
     → (c : ν ⊢ D ∼ A)
     → Eager c
-    → ElabE Γ (L G.·[ ℓ ] M) (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ c ⟩)) B
+    → ElabE Γ (L G.·[ ℓ ] M) (Lᶜ ·ᵀ (Mᶜ ⟨ᵀ ⌈ c ⌉ ⟩)) B
 
   Eᴱ-·★ : ∀ {L Lᶜ M Mᶜ A ℓ} {ν′ : Env∼ Δ}
     → ElabE Γ L Lᶜ ★
@@ -95,7 +95,7 @@ data ElabE {Δ : TyCtx} (Γ : TermCtx Δ) :
     → (d : ν′ ⊢ A ∼ ★)
     → Eager d
     → ElabE Γ (L G.·[ ℓ ] M)
-        ((Lᶜ ⟨ᵀ dynamic-function-cast ⟩) ·ᵀ (Mᶜ ⟨ᵀ d ⟩)) ★
+        ((Lᶜ ⟨ᵀ ⌈ dynamic-function-cast ⌉ ⟩) ·ᵀ (Mᶜ ⟨ᵀ ⌈ d ⌉ ⟩)) ★
 
   Eᴱ-Λ : ∀ {M N A}
     → (zero∈A : zero ∈ᵗ A)
@@ -123,7 +123,7 @@ data ElabE {Δ : TyCtx} (Γ : TermCtx Δ) :
     → (d : ν′ ⊢ B ∼ primArgTy op)
     → Eager d
     → ElabE Γ (L G.⊕[ op at ℓ ] M)
-        ((Lᶜ ⟨ᵀ c ⟩) ⊕ᵀ[ op ] (Mᶜ ⟨ᵀ d ⟩)) (primResultTy op)
+        ((Lᶜ ⟨ᵀ ⌈ c ⌉ ⟩) ⊕ᵀ[ op ] (Mᶜ ⟨ᵀ ⌈ d ⌉ ⟩)) (primResultTy op)
 
 toElab : ∀ {Δ} {Σ : TyStore Δ} {Γ : TermCtx Δ} {M N A}
   → ElabE Γ M N A → Elab Σ Γ M N A
@@ -346,7 +346,7 @@ data View-app {Δ Δ′} (η : Δ′ ↪ᵗ Δ) (Γ : TermCtx Δ′)
     → ElabE Γ L″ Lᶜ (A″ ⇒ B″)
     → ElabE Γ M₀″ Mᶜ D″
     → (c : ν ⊢ D″ ∼ A″) → Eager c
-    → View-app η Γ L′ M′ (Lᶜ C.· (Mᶜ C.⟨ c ⟩)) B″
+    → View-app η Γ L′ M′ (Lᶜ C.· (Mᶜ C.⟨ ⌈ c ⌉ ⟩)) B″
   v-·★ : ∀ {L″ M₀″ Lᶜ Mᶜ A″} {ν′ : Env∼ Δ′}
     → L′ ≡ Grenameᵐ η L″
     → M′ ≡ Grenameᵐ η M₀″
@@ -354,7 +354,7 @@ data View-app {Δ Δ′} (η : Δ′ ↪ᵗ Δ) (Γ : TermCtx Δ′)
     → ElabE Γ M₀″ Mᶜ A″
     → (d : ν′ ⊢ A″ ∼ ★) → Eager d
     → View-app η Γ L′ M′
-        ((Lᶜ C.⟨ dynamic-function-cast ⟩) C.· (Mᶜ C.⟨ d ⟩)) ★
+        ((Lᶜ C.⟨ ⌈ dynamic-function-cast ⌉ ⟩) C.· (Mᶜ C.⟨ ⌈ d ⌉ ⟩)) ★
 
 view-app : ∀ {Δ Δ′} {η : Δ′ ↪ᵗ Δ} {Γ : TermCtx Δ′} {L′ M′ ℓ M″ N″ B″}
   → ElabE Γ M″ N″ B″ → L′ G.·[ ℓ ] M′ ≡ Grenameᵐ η M″
@@ -431,7 +431,7 @@ data View-⊕ {Δ Δ′} (η : Δ′ ↪ᵗ Δ) (Γ : TermCtx Δ′) (op : Prim)
     → ElabE Γ M₀″ Mᶜ B″
     → (d : ν′ ⊢ B″ ∼ primArgTy op) → Eager d
     → View-⊕ η Γ op L′ M′
-        ((Lᶜ C.⟨ c ⟩) C.⊕[ op ] (Mᶜ C.⟨ d ⟩)) (primResultTy op)
+        ((Lᶜ C.⟨ ⌈ c ⌉ ⟩) C.⊕[ op ] (Mᶜ C.⟨ ⌈ d ⌉ ⟩)) (primResultTy op)
 
 view-⊕ : ∀ {Δ Δ′} {η : Δ′ ↪ᵗ Δ} {Γ : TermCtx Δ′} {op L′ M′ ℓ M″ N″ B″}
   → ElabE Γ M″ N″ B″ → L′ G.⊕[ op at ℓ ] M′ ≡ Grenameᵐ η M″
@@ -567,7 +567,7 @@ mutual
     → ElabE (srcCtxⁱ γᴳ) M Mᶜ D
     → (c : ν ⊢ D ∼ A₁) → Eager c
     → View-app (embedᶜ Φ) (rightCtx γ) L′ M′ N″ B″
-    → Φ ∣ γ ⊢ Lᶜ C.· (Mᶜ C.⟨ c ⟩) ⊑ N″ ⦂ B ⊑ B″ ∶ back eqμ pB B″ eB
+    → Φ ∣ γ ⊢ Lᶜ C.· (Mᶜ C.⟨ ⌈ c ⌉ ⟩) ⊑ N″ ⦂ B ⊑ B″ ∶ back eqμ pB B″ eB
   case-· eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec V
       with left-align Lᴱ L⊑ | left-align Mᴱ M⊑
   case-· eqμ r {pA = pA} {pB = pB} L⊑ M⊑ {B″ = B″} eB Lᴱ Mᴱ c Ec
@@ -594,7 +594,7 @@ mutual
     → ElabE (srcCtxⁱ γᴳ) M Mᶜ D
     → (c : ν ⊢ D ∼ A₁) → Eager c
     → View-app (embedᶜ Φ) (rightCtx γ) L′ M′ N″ B″
-    → Φ ∣ γ ⊢ Lᶜ C.· (Mᶜ C.⟨ c ⟩) ⊑ N″ ⦂ B ⊑ B″ ∶ back eqμ pB B″ eB
+    → Φ ∣ γ ⊢ Lᶜ C.· (Mᶜ C.⟨ ⌈ c ⌉ ⟩) ⊑ N″ ⦂ B ⊑ B″ ∶ back eqμ pB B″ eB
   case-·★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec V
       with left-align Lᴱ L⊑ | left-align Mᴱ M⊑
   case-·★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ c Ec
@@ -620,7 +620,7 @@ mutual
     → ElabE (srcCtxⁱ γᴳ) M Mᶜ A₀
     → (d : ν′ ⊢ A₀ ∼ ★) → Eager d
     → View-app (embedᶜ Φ) (rightCtx γ) L′ M′ N″ B″
-    → Φ ∣ γ ⊢ (Lᶜ C.⟨ dynamic-function-cast ⟩) C.· (Mᶜ C.⟨ d ⟩)
+    → Φ ∣ γ ⊢ (Lᶜ C.⟨ ⌈ dynamic-function-cast ⌉ ⟩) C.· (Mᶜ C.⟨ ⌈ d ⌉ ⟩)
         ⊑ N″ ⦂ ★ ⊑ B″
         ∶ back eqμ I.★⊑★ B″ eB
   case-★★ eqμ r L⊑ M⊑ eB Lᴱ Mᴱ d Ed V with left-align Mᴱ M⊑
@@ -741,7 +741,7 @@ mutual
     → ElabE (srcCtxⁱ γᴳ) M Mᶜ B₁
     → (d : ν′ ⊢ B₁ ∼ primArgTy op) → Eager d
     → View-⊕ (embedᶜ Φ) (rightCtx γ) op L′ M′ N″ B″
-    → Φ ∣ γ ⊢ (Lᶜ C.⟨ c ⟩) C.⊕[ op ] (Mᶜ C.⟨ d ⟩) ⊑ N″
+    → Φ ∣ γ ⊢ (Lᶜ C.⟨ ⌈ c ⌉ ⟩) C.⊕[ op ] (Mᶜ C.⟨ ⌈ d ⌉ ⟩) ⊑ N″
         ⦂ primResultTy op ⊑ B″ ∶ back eqμ (GTI.primResultTy-⊑ μ op) B″ eB
   case-⊕ eqμ r op L⊑ M⊑ eB Lᴱ c Ec Mᴱ d Ed V
       with left-align Lᴱ L⊑ | left-align Mᴱ M⊑

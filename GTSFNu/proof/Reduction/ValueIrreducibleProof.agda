@@ -31,11 +31,8 @@ value-no-pure-step (vV 《 fun 》) blame-⟨⟩ = blame-not-value vV
 value-no-pure-step (vV 《 all 》) blame-⟨⟩ = blame-not-value vV
 value-no-pure-step (vV 《 genᵥ A≠★ safe 》) blame-⟨⟩ =
   blame-not-value vV
-value-no-pure-step (vV ↑ fun) blame-reveal = blame-not-value vV
-value-no-pure-step (vV ↑ all) blame-reveal = blame-not-value vV
-value-no-pure-step (vV ↓ seal) blame-conceal = blame-not-value vV
-value-no-pure-step (vV ↓ fun) blame-conceal = blame-not-value vV
-value-no-pure-step (vV ↓ all) blame-conceal = blame-not-value vV
+value-no-pure-step (vV 《 seal 》) blame-⟨⟩ = blame-not-value vV
+value-no-pure-step (vV 《 all♯ 》) blame-⟨⟩ = blame-not-value vV
 
 
 value-no-step : ∀ {Δ Δ′} {V : Term Δ} {N : Term Δ′}
@@ -58,21 +55,12 @@ value-no-step (vV 《 genᵥ A≠★ safe 》) (pure-step step) =
   value-no-pure-step (vV 《 genᵥ A≠★ safe 》) step
 value-no-step (vV 《 genᵥ A≠★ safe 》) (ξ-⟨⟩ step refl) =
   value-no-step vV step
-value-no-step (vV ↑ fun) (pure-step step) =
-  value-no-pure-step (vV ↑ fun) step
-value-no-step (vV ↑ fun) (ξ-reveal step refl) = value-no-step vV step
-value-no-step (vV ↑ all) (pure-step step) =
-  value-no-pure-step (vV ↑ all) step
-value-no-step (vV ↑ all) (ξ-reveal step refl) = value-no-step vV step
-value-no-step (vV ↓ seal) (pure-step step) =
-  value-no-pure-step (vV ↓ seal) step
-value-no-step (vV ↓ seal) (ξ-conceal step refl) = value-no-step vV step
-value-no-step (vV ↓ fun) (pure-step step) =
-  value-no-pure-step (vV ↓ fun) step
-value-no-step (vV ↓ fun) (ξ-conceal step refl) = value-no-step vV step
-value-no-step (vV ↓ all) (pure-step step) =
-  value-no-pure-step (vV ↓ all) step
-value-no-step (vV ↓ all) (ξ-conceal step refl) = value-no-step vV step
+value-no-step (vV 《 seal 》) (pure-step step) =
+  value-no-pure-step (vV 《 seal 》) step
+value-no-step (vV 《 seal 》) (ξ-⟨⟩ step refl) = value-no-step vV step
+value-no-step (vV 《 all♯ 》) (pure-step step) =
+  value-no-pure-step (vV 《 all♯ 》) step
+value-no-step (vV 《 all♯ 》) (ξ-⟨⟩ step refl) = value-no-step vV step
 
 
 value-irreducible* : ValueIrreducible*ᵀ

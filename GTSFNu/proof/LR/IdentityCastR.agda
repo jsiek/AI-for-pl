@@ -46,6 +46,8 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉; _[_]⇝; ♯-⌈⌉)
+open import proof.Coercion using (⌈⌉-[])
 open import CastTerms using (Term; Value; _⟨_⟩; _·_; _⦂∀_[_]; renameᵗᵐ;
   Inert; ⊢⟨⟩)
 import CastTerms as CT
@@ -55,7 +57,6 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
@@ -106,7 +107,7 @@ preI↑ δ e A T₀ eq = trans (δr↑ δ e A) (pre↑ e T₀ eq)
 
 -- no inert identity cast at a preimage of `★`, a base type or a variable
 noInert★ : ∀ {Θ Θ′} {ρ : Θ ⇒ʳ Θ′} {μ : Env∼ Θ} (T : Ty Θ)
-  → ★ ≡ renameᵗ ρ T → Inert (refl∼ {μ = μ} T) → ⊥
+  → ★ ≡ renameᵗ ρ T → Inert ⌈ refl∼ {μ = μ} T ⌉ → ⊥
 noInert★ (＇ X) eq ()
 noInert★ (‵ ι) eq ()
 noInert★ ★ eq ()
@@ -114,7 +115,7 @@ noInert★ (A ⇒ B) () i
 noInert★ (`∀ A) () i
 
 noInertι : ∀ {Θ Θ′} {ρ : Θ ⇒ʳ Θ′} {μ : Env∼ Θ} {ι} (T : Ty Θ)
-  → ‵ ι ≡ renameᵗ ρ T → Inert (refl∼ {μ = μ} T) → ⊥
+  → ‵ ι ≡ renameᵗ ρ T → Inert ⌈ refl∼ {μ = μ} T ⌉ → ⊥
 noInertι (＇ X) eq ()
 noInertι (‵ ι) eq ()
 noInertι ★ eq ()
@@ -122,7 +123,7 @@ noInertι (A ⇒ B) () i
 noInertι (`∀ A) () i
 
 noInertVar : ∀ {Θ Θ′} {ρ : Θ ⇒ʳ Θ′} {μ : Env∼ Θ} {Y} (T : Ty Θ)
-  → ＇ Y ≡ renameᵗ ρ T → Inert (refl∼ {μ = μ} T) → ⊥
+  → ＇ Y ≡ renameᵗ ρ T → Inert ⌈ refl∼ {μ = μ} T ⌉ → ⊥
 noInertVar (＇ X) eq ()
 noInertVar (‵ ι) eq ()
 noInertVar ★ eq ()
@@ -142,13 +143,13 @@ noInertVar (`∀ A) () i
 typedCast : ∀ {w : World} {T : Ty (ΔR w)} {W} (μ : Env∼ (storeR w))
     (T₀ : Ty (storeR w))
   → Typedᴿ w T W → T ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
-  → Typedᴿ w T (W ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Typedᴿ w T (W ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 typedCast {w} {W = W} μ T₀ (typedᴿ P eqP t) eq =
   typedᴿ T₀ eq
     (⊢⟨⟩ (subst (λ A → CT.⟨ storeR w , ΣR w , [] ⟩ CT.⊢ W ⦂ A)
       (renameᵗ-injective (toRenameᵗ-injective (ιʷ w)) (trans (sym eqP) eq))
       t)
-      (refl∼ T₀))
+      ⌈ refl∼ T₀ ⌉ (♯-⌈⌉ (refl∼ T₀) refl))
 
 -- the body of a renamed `∀`, opened
 ren-open : ∀ {Θ Θ′} (ι : Θ ↪ᵗ Θ′) (B₀ : Ty (suc Θ)) (T : Ty Θ)
@@ -189,8 +190,8 @@ IdLeafR : Dir → (w : World) → Leaf (ΔL w) (ΔR w) → Ty (ΔR w) → Set
 IdLeafR d w l T = ∀ k {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → T ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
-  → Inert (refl∼ {μ = μ} T₀) → leafRel d k w l Vl Vr
-  → leafRel d k w l Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Inert ⌈ refl∼ {μ = μ} T₀ ⌉ → leafRel d k w l Vl Vr
+  → leafRel d k w l Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 
 -- every paired variable of the interpretation, in every future
 IdIR : ∀ {Δ Δ′} → Corr Δ Δ′ → Dir → (w : World)
@@ -203,8 +204,8 @@ IdΩR : Dir → RelΩ ΘL ΘR → Ty ΘR → Set
 IdΩR d R T = ∀ k w τL τR (T₀ : Ty (storeR w))
   → renameᵗ (toRenameᵗ τR) T ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {μ : Env∼ (storeR w)} {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T₀) → R k w τL τR V V′
-  → R k w τL τR V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Inert ⌈ refl∼ {μ = μ} T₀ ⌉ → R k w τL τR V V′
+  → R k w τL τR V (V′ ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 
 IdLeafR-resp : ∀ d {w} {l l′ : Leaf (ΔL w) (ΔR w)} {T T′}
   → T ≡ T′ → l ≈ˡ l′ → IdLeafR d w l T → IdLeafR d w l′ T′
@@ -273,9 +274,9 @@ IdVpR d n {Δ} {Δ′} {Φ} {A′ = A′} p =
   → ∀ {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → substᵗ (δr δ) A′ ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
-  → Inert (refl∼ {μ = μ} T₀)
+  → Inert ⌈ refl∼ {μ = μ} T₀ ⌉
   → 𝒱 d n p w δ Vl Vr
-  → 𝒱 d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → 𝒱 d n p w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 
 -- the lemma below a stage
 BelowR : Dir → ℕ → Set₁
@@ -292,7 +293,7 @@ idER : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) 
   → substᵗ (δr δ) A′ ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱 d n p w δ Vl Vr
-  → ℰ d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → ℰ d n p w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 idER d n p iv w δ g h {μ} T₀ eq {Vl} {Vr} vl vr r
     with reflShape {μ = μ} T₀
 idER d n p iv w δ g h {μ} T₀ eq {Vl} {Vr} vl vr r | inj₁ (a , eqa) =
@@ -314,7 +315,7 @@ funIdR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
   → substᵗ (δr δ) B′ ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₂
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → funRel d n p q w δ Vl Vr
-  → funRel d n p q w δ Vl (Vr ⟨ refl∼ {μ = μ} (T₁ ⇒ T₂) ⟩)
+  → funRel d n p q w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} (T₁ ⇒ T₂) ⌉ ⟩)
 funIdR d n {A′ = A′} {B′ = B′} p q rp rq w δ g h {μ} T₁ T₂ eq₁ eq₂
     {Vl} {Vr} vl vr f {w′} e {n′} le Wl Wr wl wr a t =
   ℰᵍ-≡ refl
@@ -328,7 +329,7 @@ funIdR d n {A′ = A′} {B′ = B′} p q rp rq w δ g h {μ} T₁ T₂ eq₁ e
             (renameᵗᵐ-preserves-Value (ρL e) vl)
             (renameᵗᵐ-preserves-Value (ρS e) vr)
             nothing
-            (just (cast (refl∼ {μ = μ′} T₂′)))
+            (just (cast ⌈ refl∼ {μ = μ′} T₂′ ⌉))
             (typedCast (flipᵐ μ′) T₁′ t eq₁′)
             (idER d s p (rp (≤-trans s≤ (≤′⇒≤ le))) w′ (δ ↑ᴵ e)
               (GoodI-↑ {δ = δ} g e) (IdIR-↑ d δ h e) T₁′ eq₁′ wl wr
@@ -359,9 +360,9 @@ funCase : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
   → ∀ w (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ → IdIR Φ d w δ
   → ∀ {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → substᵗ (δr δ) (A′ ⇒ B′) ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
-  → ∀ {Vl Vr} → Value Vl → Value Vr → Inert (refl∼ {μ = μ} T₀)
+  → ∀ {Vl Vr} → Value Vl → Value Vr → Inert ⌈ refl∼ {μ = μ} T₀ ⌉
   → funRel d n p q w δ Vl Vr
-  → funRel d n p q w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → funRel d n p q w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 funCase d n p q rp rq w δ g h (＇ X) eq vl vr () f
 funCase d n p q rp rq w δ g h (‵ ι) eq vl vr () f
 funCase d n p q rp rq w δ g h ★ eq vl vr () f
@@ -380,8 +381,8 @@ descIdR : ∀ d k {w} (c : Desc (ΔL w) (ΔR w)) → WFDesc c
   → ∀ {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → rightTy c ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T₀) → descV d k w c V V′
-  → descV d k w c V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Inert ⌈ refl∼ {μ = μ} T₀ ⌉ → descV d k w c V V′
+  → descV d k w c V (V′ ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 descIdR d k {w} (desc p env envR) wf iv {μ} T₀ eq vl vr i r =
   iv p w (envI env envR) (good-envI {env = env} {envR = envR})
     (IdIR-envI d env envR (proj₁ wf)) {μ = μ} T₀ eq vl vr i r
@@ -392,21 +393,19 @@ peelSL-right : ∀ {Θ} (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR)
   → (∀ {V} → Value V → P V V′ → P V V′₁)
   → ∀ {V} → Value V → peelSL Xs c P V V′ → peelSL Xs c P V V′₁
 peelSL-right [] c f v r = f v r
-peelSL-right (X ∷ Xs) c f (v CT.↓ cv) (is , r) =
+peelSL-right (X ∷ Xs) c f (v CT.《 i 》) (is , r) =
   is , peelSL-right Xs c f v r
 peelSL-right (X ∷ Xs) c f (CT.ƛ N) ()
 peelSL-right (X ∷ Xs) c f (CT.Λ v) ()
 peelSL-right (X ∷ Xs) c f (CT.$ k) ()
-peelSL-right (X ∷ Xs) c f (v CT.《 i 》) ()
-peelSL-right (X ∷ Xs) c f (v CT.↑ rv) ()
 
 leafBelow-idR : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → WFDesc c
   → BelowR d n′
   → ∀ k w τL τR (T₀ : Ty (storeR w))
   → renameᵗ (toRenameᵗ τR) (rightTy c) ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {μ : Env∼ (storeR w)} {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T₀) → leafBelow d le c k w τL τR V V′
-  → leafBelow d le c k w τL τR V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Inert ⌈ refl∼ {μ = μ} T₀ ⌉ → leafBelow d le c k w τL τR V V′
+  → leafBelow d le c k w τL τR V (V′ ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq vl vr i r
     with suc k ≤? n′
 leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq {μ} vl vr
@@ -445,9 +444,9 @@ allPairIdR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A �
   → ∀ w (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ → IdIR Φ d w δ
   → ∀ {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → substᵗ (δr δ) (`∀ B) ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
-  → ∀ {Vl Vr} → Value Vl → Value Vr → Inert (refl∼ {μ = μ} T₀)
+  → ∀ {Vl Vr} → Value Vl → Value Vr → Inert ⌈ refl∼ {μ = μ} T₀ ⌉
   → allPair d n p w δ Vl Vr
-  → allPair d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → allPair d n p w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 allPairIdR d n p rp bv w δ g h (＇ X) eq vl vr () f
 allPairIdR d n p rp bv w δ g h (‵ ι) eq vl vr () f
 allPairIdR d n p rp bv w δ g h ★ eq vl vr () f
@@ -458,10 +457,12 @@ allPairIdR d n {A = A} {B = B} p rp bv w δ g h {μ} (`∀ B₁) eq {Vl} {Vr}
     (sym (cong (λ M → M ⦂∀ B₀ [ T₀ ])
       (ren-refl (ρS e) (renameᵗᵐ (ρS e) Vr) (`∀ B₁) body≡)))
     (fromℰ d le p w′
-      (ℰ-stepR≤ d n′ p w′ (β-∀ vr′ (sym (refl-open B₀ T₀)))
+      (ℰ-stepR≤ d n′ p w′
+        (β-∀ vr′ (trans (cong ⌈_⌉ (sym (refl-open B₀ T₀)))
+          (sym (⌈⌉-[] (refl∼ B₀) T₀))))
         (λ {s} s≤ →
           ℰ-bind₂ d s p p w′ {δ₁ = δ₁} {δ₂ = δ₁} nothing
-            (just (cast (refl∼ {μ = μ′} (B₀ [ T₀ ]ᵗ))))
+            (just (cast ⌈ refl∼ {μ = μ′} (B₀ [ T₀ ]ᵗ) ⌉))
             (ℰ-down d s≤ p w′ g₁ (toℰ d le p w′ (f e le c wf T₀ eqT B₀ eqB)))
             (λ e″ {k} k≤s {Ql} {Qr} ql qr r →
               ℰᵍ-≡ refl
@@ -505,14 +506,14 @@ allOnlyIdR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A �
   → substᵗ (δr δ) B ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → allOnly d n p w δ Vl Vr
-  → allOnly d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → allOnly d n p w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 allOnlyIdR d n {B = B} p rp w δ g h {μ} T₀ eq {Vl} {Vr} vl vr f
     {w′} e {n′} le c oc =
   ℰᵍ-≡ refl
     (sym (ren-refl (ρS e) (renameᵗᵐ (ρS e) Vr) T₀ refl))
     (fromℰ d le p w′
       (ℰ-bind₂ d n′ p p w′ {δ₁ = δ₁} {δ₂ = δ₁} nothing
-        (just (cast (refl∼ {μ = μ′} T₀′)))
+        (just (cast ⌈ refl∼ {μ = μ′} T₀′ ⌉))
         (toℰ d le p w′ (f e le c oc))
         (λ e″ {k} k≤ {Ql} {Qr} ql qr r →
           ℰᵍ-≡ refl
@@ -620,7 +621,7 @@ identityCastR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A �
   → substᵗ (δr δ) A′ ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱 d n p w δ Vl Vr
-  → ℰ d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → ℰ d n p w δ Vl (Vr ⟨ ⌈ refl∼ {μ = μ} T₀ ⌉ ⟩)
 identityCastR d n p = idER d n p (idVR d n (oraR d n) p)
 
 -- the leaves of the pair clauses are closed, at every bound
@@ -651,7 +652,7 @@ leaf→XY ≻ k x w r = r
 -- n′ = 2: cd = sdesc [] [] (desc (X⊑Y ↔-here) [ seals β [] [] c′ ]
 -- [ ℕ ⇒ ℕ ]), c′ = desc ι⊑ι [] [], T₀ = ℕ ⇒ ℕ.  The paired variable's
 -- entry has no right seal, so cd is not well formed.  The leaf relates
--- Vl = $3 ↓ seal β ℕ to Vr = $3 (c′ at stage 0).  The left cast is
+-- Vl = $3 ⟨ β ♯ ℕ ⟩ to Vr = $3 (c′ at stage 0).  The left cast is
 -- `id (＇ β)`, an uncounted step to Vl; the right cast is the inert
 -- `id ℕ ↦ id ℕ`.  The goal then needs the leaf at stage 1 at
 -- (Vl , $3 ⟨ id ℕ ↦ id ℕ ⟩), that is c′ at stage 0, which asks the
@@ -668,9 +669,9 @@ SelfPairW = ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {n′ n} (le : n′ ≤
         ↑ᴵ e″)
       (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
         ↑ᴵ e″)
-      (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd))
-        ⟩)
-      (λ V → V ⟨ refl∼ {μ = μ′} (renameᵗ (toRenameᵗ (ρS e″)) T₀) ⟩)
+      (λ V → V ⟨ ⌈ refl∼ {μ = μ}
+        (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd)) ⌉ ⟩)
+      (λ V → V ⟨ ⌈ refl∼ {μ = μ′} (renameᵗ (toRenameᵗ (ρS e″)) T₀) ⌉ ⟩)
 
 -- the target interpretation is good
 goodT : ∀ d {Δ Δ′} {n′ n} (le : n′ ≤′ n) {w} (cd : SDesc (ΔL w) (ΔR w))

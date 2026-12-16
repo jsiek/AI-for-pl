@@ -30,18 +30,23 @@ data Var∼ : Set where
   X∼★ : Var∼
   ★∼X : Var∼
   ★∼X∼★ : Var∼
+  -- seal-or-id (GTSF): seals `α♯`, `α♭` and `id` are allowed at the
+  -- variable, tags are not; used only by coercions (`Coercion`)
+  X♯ : Var∼
 
 flipVar∼ : Var∼ → Var∼
 flipVar∼ X∼X = X∼X
 flipVar∼ X∼★ = ★∼X
 flipVar∼ ★∼X = X∼★
 flipVar∼ ★∼X∼★ = ★∼X∼★
+flipVar∼ X♯ = X♯
 
 flipVar∼-involutive : ∀ v → flipVar∼ (flipVar∼ v) ≡ v
 flipVar∼-involutive X∼X = refl
 flipVar∼-involutive X∼★ = refl
 flipVar∼-involutive ★∼X = refl
 flipVar∼-involutive ★∼X∼★ = refl
+flipVar∼-involutive X♯ = refl
 
 flipVar∼-to-X∼★ : ∀ {v}
   → flipVar∼ v ≡ X∼★
@@ -50,6 +55,7 @@ flipVar∼-to-X∼★ {X∼X} ()
 flipVar∼-to-X∼★ {X∼★} ()
 flipVar∼-to-X∼★ {★∼X} refl = refl
 flipVar∼-to-X∼★ {★∼X∼★} ()
+flipVar∼-to-X∼★ {X♯} ()
 
 flipVar∼-to-★∼X : ∀ {v}
   → flipVar∼ v ≡ ★∼X
@@ -58,6 +64,7 @@ flipVar∼-to-★∼X {X∼X} ()
 flipVar∼-to-★∼X {X∼★} refl = refl
 flipVar∼-to-★∼X {★∼X} ()
 flipVar∼-to-★∼X {★∼X∼★} ()
+flipVar∼-to-★∼X {X♯} ()
 
 flipVar∼-to-★∼X∼★ : ∀ {v}
   → flipVar∼ v ≡ ★∼X∼★
@@ -66,6 +73,16 @@ flipVar∼-to-★∼X∼★ {X∼X} ()
 flipVar∼-to-★∼X∼★ {X∼★} ()
 flipVar∼-to-★∼X∼★ {★∼X} ()
 flipVar∼-to-★∼X∼★ {★∼X∼★} refl = refl
+flipVar∼-to-★∼X∼★ {X♯} ()
+
+flipVar∼-to-X♯ : ∀ {v}
+  → flipVar∼ v ≡ X♯
+  → v ≡ X♯
+flipVar∼-to-X♯ {X∼X} ()
+flipVar∼-to-X♯ {X∼★} ()
+flipVar∼-to-X♯ {★∼X} ()
+flipVar∼-to-X♯ {★∼X∼★} ()
+flipVar∼-to-X♯ {X♯} refl = refl
 
 -- the mode of each type variable; a vector rather than a function, so
 -- that equal environments are equal as data (no function extensionality)
@@ -450,32 +467,31 @@ symᶜ : ∀ {Δ} {A B : Ty Δ} → A ∼ B → B ∼ A
 symᶜ c = transport-env∼ flip-idᵐ (sym∼ c)
 
 
-private
 
-  rename-∈ᵗ : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
-    → (ρ : Δ ⇒ʳ Δ′)
-    → X ∈ᵗ A
-    → ρ X ∈ᵗ renameᵗ ρ A
-  rename-∈ᵗ ρ var-∈ = var-∈
-  rename-∈ᵗ ρ (∈-fun-left X∈A) = ∈-fun-left (rename-∈ᵗ ρ X∈A)
-  rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
-      with occurs? (ρ X) (renameᵗ ρ A)
-  rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
-      | present ρX∈A = ∈-fun-left ρX∈A
-  rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
-      | absent ρX∉A =
-    ∈-fun-right ρX∉A (rename-∈ᵗ ρ X∈B)
-  rename-∈ᵗ ρ (∈-all X∈A) = ∈-all (rename-∈ᵗ (extᵗ ρ) X∈A)
+rename-∈ᵗ : ∀ {Δ Δ′} {X : TyVar Δ} {A : Ty Δ}
+  → (ρ : Δ ⇒ʳ Δ′)
+  → X ∈ᵗ A
+  → ρ X ∈ᵗ renameᵗ ρ A
+rename-∈ᵗ ρ var-∈ = var-∈
+rename-∈ᵗ ρ (∈-fun-left X∈A) = ∈-fun-left (rename-∈ᵗ ρ X∈A)
+rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
+    with occurs? (ρ X) (renameᵗ ρ A)
+rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
+    | present ρX∈A = ∈-fun-left ρX∈A
+rename-∈ᵗ {X = X} {A = A ⇒ B} ρ (∈-fun-right X∉A X∈B)
+    | absent ρX∉A =
+  ∈-fun-right ρX∉A (rename-∈ᵗ ρ X∈B)
+rename-∈ᵗ ρ (∈-all X∈A) = ∈-all (rename-∈ᵗ (extᵗ ρ) X∈A)
 
-  rename-≢★ : ∀ {Δ Δ′} {A : Ty Δ}
-    → (ρ : Δ ⇒ʳ Δ′)
-    → A ≢ ★
-    → renameᵗ ρ A ≢ ★
-  rename-≢★ {A = ＇ X} ρ A≢★ ()
-  rename-≢★ {A = ‵ ι} ρ A≢★ ()
-  rename-≢★ {A = ★} ρ A≢★ refl = A≢★ refl
-  rename-≢★ {A = A ⇒ B} ρ A≢★ ()
-  rename-≢★ {A = `∀ A} ρ A≢★ ()
+rename-≢★ : ∀ {Δ Δ′} {A : Ty Δ}
+  → (ρ : Δ ⇒ʳ Δ′)
+  → A ≢ ★
+  → renameᵗ ρ A ≢ ★
+rename-≢★ {A = ＇ X} ρ A≢★ ()
+rename-≢★ {A = ‵ ι} ρ A≢★ ()
+rename-≢★ {A = ★} ρ A≢★ refl = A≢★ refl
+rename-≢★ {A = A ⇒ B} ρ A≢★ ()
+rename-≢★ {A = `∀ A} ρ A≢★ ()
 
 extᵐ-rename : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ′ : Env∼ Δ′}
   → (ρ : Δ ⇒ʳ Δ′)
@@ -637,6 +653,33 @@ wk↪ᵗ = skip id↪ᵗ
 ε↪ᵗ : ∀ {Δ} → zero ↪ᵗ Δ
 ε↪ᵗ {zero} = empty
 ε↪ᵗ {suc Δ} = skip ε↪ᵗ
+
+infixr 9 _∘↪_
+
+_∘↪_ : ∀ {Δ₁ Δ₂ Δ₃}
+  → Δ₂ ↪ᵗ Δ₃
+  → Δ₁ ↪ᵗ Δ₂
+  → Δ₁ ↪ᵗ Δ₃
+π ∘↪ empty = π
+(skip π) ∘↪ η = skip (π ∘↪ η)
+(keep π) ∘↪ (keep η) = keep (π ∘↪ η)
+(keep π) ∘↪ (skip η) = skip (π ∘↪ η)
+
+toRenameᵗ-∘ : ∀ {Δ₁ Δ₂ Δ₃}
+  → (π : Δ₂ ↪ᵗ Δ₃)
+  → (η : Δ₁ ↪ᵗ Δ₂)
+  → ∀ X
+  → toRenameᵗ (π ∘↪ η) X ≡ toRenameᵗ π (toRenameᵗ η X)
+toRenameᵗ-∘ π empty ()
+toRenameᵗ-∘ (skip π) (keep η) X =
+  cong suc (toRenameᵗ-∘ π (keep η) X)
+toRenameᵗ-∘ (skip π) (skip η) X =
+  cong suc (toRenameᵗ-∘ π (skip η) X)
+toRenameᵗ-∘ (keep π) (keep η) zero = refl
+toRenameᵗ-∘ (keep π) (keep η) (suc X) =
+  cong suc (toRenameᵗ-∘ π η X)
+toRenameᵗ-∘ (keep π) (skip η) X =
+  cong suc (toRenameᵗ-∘ π η X)
 
 renameEnv∼ : ∀ {Δ Δ′} → Δ ↪ᵗ Δ′ → Env∼ Δ → Env∼ Δ′
 renameEnv∼ empty μ = []
@@ -935,82 +978,81 @@ subst-∈ᵗ {σ = σ} {Y = Y} {A = A ⇒ B}
 subst-∈ᵗ {σ = σ} (∈-all X∈A) Y∈σX =
   ∈-all (subst-∈ᵗ {σ = extsᵗ σ} X∈A (rename-∈ᵗ suc Y∈σX))
 
-private
 
-  tag-source-nonvar-⇒ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
-    → μ ⊢ A ∼ (★ ⇒ ★)
-    → NonStar A
-    → NonVar A
-  tag-source-nonvar-⇒ (c ↦ d) Ans = nonvar-fun
-  tag-source-nonvar-⇒
-      (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
-    ⊥-elim (nonStar≢★ Ans refl)
-  tag-source-nonvar-⇒ (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
-    nonvar-all
+tag-source-nonvar-⇒ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
+  → μ ⊢ A ∼ (★ ⇒ ★)
+  → NonStar A
+  → NonVar A
+tag-source-nonvar-⇒ (c ↦ d) Ans = nonvar-fun
+tag-source-nonvar-⇒
+    (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
+  ⊥-elim (nonStar≢★ Ans refl)
+tag-source-nonvar-⇒ (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
+  nonvar-all
 
-  tag-source-nonvar-ι : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {ι}
-    → μ ⊢ A ∼ (‵ ι)
-    → NonStar A
-    → NonVar A
-  tag-source-nonvar-ι (id (‵ ι)) Ans = nonvar-base
-  tag-source-nonvar-ι
-      (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
-    ⊥-elim (nonStar≢★ Ans refl)
-  tag-source-nonvar-ι (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
-    nonvar-all
+tag-source-nonvar-ι : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {ι}
+  → μ ⊢ A ∼ (‵ ι)
+  → NonStar A
+  → NonVar A
+tag-source-nonvar-ι (id (‵ ι)) Ans = nonvar-base
+tag-source-nonvar-ι
+    (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
+  ⊥-elim (nonStar≢★ Ans refl)
+tag-source-nonvar-ι (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
+  nonvar-all
 
-  tag-source-nonvar-∀ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
-    → μ ⊢ A ∼ (`∀ ★)
-    → NonStar A
-    → NonVar A
-  tag-source-nonvar-∀ (∀ᶜ c) Ans = nonvar-all
-  tag-source-nonvar-∀ (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
-    ⊥-elim (nonStar≢★ Ans refl)
-  tag-source-nonvar-∀ (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
-    nonvar-all
-  tag-source-nonvar-∀ bot-elim Ans = nonvar-all
+tag-source-nonvar-∀ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
+  → μ ⊢ A ∼ (`∀ ★)
+  → NonStar A
+  → NonVar A
+tag-source-nonvar-∀ (∀ᶜ c) Ans = nonvar-all
+tag-source-nonvar-∀ (？_ ⦃ g ⦄ c ⦃ Gns ⦄) Ans =
+  ⊥-elim (nonStar≢★ Ans refl)
+tag-source-nonvar-∀ (inst_ ⦃ Anv ⦄ ⦃ z∈A ⦄ c B≢★) Ans =
+  nonvar-all
+tag-source-nonvar-∀ bot-elim Ans = nonvar-all
 
-  untag-target-nonvar-⇒ : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ}
-    → μ ⊢ (★ ⇒ ★) ∼ B
-    → NonStar B
-    → NonVar B
-  untag-target-nonvar-⇒ (c ↦ d) Bns = nonvar-fun
-  untag-target-nonvar-⇒
-      (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
-    ⊥-elim (nonStar≢★ Bns refl)
-  untag-target-nonvar-⇒ (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
-    nonvar-all
+untag-target-nonvar-⇒ : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ}
+  → μ ⊢ (★ ⇒ ★) ∼ B
+  → NonStar B
+  → NonVar B
+untag-target-nonvar-⇒ (c ↦ d) Bns = nonvar-fun
+untag-target-nonvar-⇒
+    (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
+  ⊥-elim (nonStar≢★ Bns refl)
+untag-target-nonvar-⇒ (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
+  nonvar-all
 
-  untag-target-nonvar-ι : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ} {ι}
-    → μ ⊢ (‵ ι) ∼ B
-    → NonStar B
-    → NonVar B
-  untag-target-nonvar-ι (id (‵ ι)) Bns = nonvar-base
-  untag-target-nonvar-ι
-      (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
-    ⊥-elim (nonStar≢★ Bns refl)
-  untag-target-nonvar-ι (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
-    nonvar-all
+untag-target-nonvar-ι : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ} {ι}
+  → μ ⊢ (‵ ι) ∼ B
+  → NonStar B
+  → NonVar B
+untag-target-nonvar-ι (id (‵ ι)) Bns = nonvar-base
+untag-target-nonvar-ι
+    (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
+  ⊥-elim (nonStar≢★ Bns refl)
+untag-target-nonvar-ι (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
+  nonvar-all
 
-  untag-target-nonvar-∀ : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ}
-    → μ ⊢ (`∀ ★) ∼ B
-    → NonStar B
-    → NonVar B
-  untag-target-nonvar-∀ (∀ᶜ c) Bns = nonvar-all
-  untag-target-nonvar-∀ (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
-    ⊥-elim (nonStar≢★ Bns refl)
-  untag-target-nonvar-∀ (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
-    nonvar-all
-  untag-target-nonvar-∀ bot-intro Bns = nonvar-all
+untag-target-nonvar-∀ : ∀ {Δ} {μ : Env∼ Δ} {B : Ty Δ}
+  → μ ⊢ (`∀ ★) ∼ B
+  → NonStar B
+  → NonVar B
+untag-target-nonvar-∀ (∀ᶜ c) Bns = nonvar-all
+untag-target-nonvar-∀ (_! ⦃ g ⦄ c ⦃ Gns ⦄) Bns =
+  ⊥-elim (nonStar≢★ Bns refl)
+untag-target-nonvar-∀ (gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ c A≢★) Bns =
+  nonvar-all
+untag-target-nonvar-∀ bot-intro Bns = nonvar-all
 
-  nonvar-occurs-nonstar : ∀ {Δ} {X : TyVar Δ} {A : Ty Δ}
-    → NonVar A
-    → X ∈ᵗ A
-    → NonStar A
-  nonvar-occurs-nonstar nonvar-base ()
-  nonvar-occurs-nonstar nonvar-star ()
-  nonvar-occurs-nonstar nonvar-fun X∈A = nonstar-⇒
-  nonvar-occurs-nonstar nonvar-all X∈A = nonstar-∀
+nonvar-occurs-nonstar : ∀ {Δ} {X : TyVar Δ} {A : Ty Δ}
+  → NonVar A
+  → X ∈ᵗ A
+  → NonStar A
+nonvar-occurs-nonstar nonvar-base ()
+nonvar-occurs-nonstar nonvar-star ()
+nonvar-occurs-nonstar nonvar-fun X∈A = nonstar-⇒
+nonvar-occurs-nonstar nonvar-all X∈A = nonstar-∀
 
 nonstar-nonvar-to-var-impossible : ∀ {Δ} {μ : Env∼ Δ}
     {A : Ty Δ} {X}
@@ -1089,17 +1131,16 @@ subst-cross-from-star-var
     s c@(gen_ ⦃ Bnv ⦄ ⦃ z∈B ⦄ d A≢★) eq Bns =
   ⊥-elim (var-to-nonstar-nonvar-impossible c nonvar-all Bns)
 
-private
 
-  subst-nonvar-nonstar : ∀ {Δ Δ′} {A : Ty Δ}
-    → (σ : Δ ⇒ˢ Δ′)
-    → NonVar A
-    → NonStar A
-    → NonStar (substᵗ σ A)
-  subst-nonvar-nonstar σ nonvar-base Ans = nonstar-ι
-  subst-nonvar-nonstar σ nonvar-star ()
-  subst-nonvar-nonstar σ nonvar-fun Ans = nonstar-⇒
-  subst-nonvar-nonstar σ nonvar-all Ans = nonstar-∀
+subst-nonvar-nonstar : ∀ {Δ Δ′} {A : Ty Δ}
+  → (σ : Δ ⇒ˢ Δ′)
+  → NonVar A
+  → NonStar A
+  → NonStar (substᵗ σ A)
+subst-nonvar-nonstar σ nonvar-base Ans = nonstar-ι
+subst-nonvar-nonstar σ nonvar-star ()
+subst-nonvar-nonstar σ nonvar-fun Ans = nonstar-⇒
+subst-nonvar-nonstar σ nonvar-all Ans = nonstar-∀
 
 inst-to-var-occurs-impossible : ∀ {Δ} {μ : Env∼ Δ}
     {A : Ty (suc Δ)} {X}
@@ -1350,49 +1391,44 @@ close-instᶜ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
 syntax close-instᶜ c = c [ ★/0 ]ᶜ
 
 close-instᶜ {B = B} c =
-  subst-right-∼ (shift-openᵗ B ★)
-    (subst∼
-      (subst-env∼ close-inst-self close-inst-to-★ close-inst-from-★
-        close-inst-cross-to-★ close-inst-cross-from-★)
-      c)
+  subst-right-∼ (shift-openᵗ B ★) (subst∼ close-inst-env c)
 
-private
 
-  close-gen-self : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
-    → μ ⊢ singleSubᵗ ★ X ∼ singleSubᵗ ★ X
-  close-gen-self X = refl∼ (singleSubᵗ ★ X)
+close-gen-self : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
+  → μ ⊢ singleSubᵗ ★ X ∼ singleSubᵗ ★ X
+close-gen-self X = refl∼ (singleSubᵗ ★ X)
 
-  close-gen-to-★ : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
-    → genᵐ μ ‼ X ≡ X∼★
-    → μ ⊢ singleSubᵗ ★ X ∼ ★
-  close-gen-to-★ zero ()
-  close-gen-to-★ {μ = μ} (suc X) eq =
-    _! ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ X))
-      ⦃ nonstar-X ⦄
+close-gen-to-★ : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
+  → genᵐ μ ‼ X ≡ X∼★
+  → μ ⊢ singleSubᵗ ★ X ∼ ★
+close-gen-to-★ zero ()
+close-gen-to-★ {μ = μ} (suc X) eq =
+  _! ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ X))
+    ⦃ nonstar-X ⦄
 
-  close-gen-from-★ : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
-    → genᵐ μ ‼ X ≡ ★∼X
-    → μ ⊢ ★ ∼ singleSubᵗ ★ X
-  close-gen-from-★ zero eq = id ★
-  close-gen-from-★ {μ = μ} (suc X) eq =
-    ？_ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ X))
-      ⦃ nonstar-X ⦄
+close-gen-from-★ : ∀ {Δ} {μ : Env∼ Δ} (X : TyVar (suc Δ))
+  → genᵐ μ ‼ X ≡ ★∼X
+  → μ ⊢ ★ ∼ singleSubᵗ ★ X
+close-gen-from-★ zero eq = id ★
+close-gen-from-★ {μ = μ} (suc X) eq =
+  ？_ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ X))
+    ⦃ nonstar-X ⦄
 
-  close-gen-cross-to-★ : ∀ {Δ} {μ : Env∼ Δ}
-      (X : TyVar (suc Δ))
-    → genᵐ μ ‼ X ≡ ★∼X∼★
-    → μ ⊢ singleSubᵗ ★ X ∼ ★
-  close-gen-cross-to-★ zero ()
-  close-gen-cross-to-★ {μ = μ} (suc X) eq =
-    _! ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+close-gen-cross-to-★ : ∀ {Δ} {μ : Env∼ Δ}
+    (X : TyVar (suc Δ))
+  → genᵐ μ ‼ X ≡ ★∼X∼★
+  → μ ⊢ singleSubᵗ ★ X ∼ ★
+close-gen-cross-to-★ zero ()
+close-gen-cross-to-★ {μ = μ} (suc X) eq =
+  _! ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
 
-  close-gen-cross-from-★ : ∀ {Δ} {μ : Env∼ Δ}
-      (X : TyVar (suc Δ))
-    → genᵐ μ ‼ X ≡ ★∼X∼★
-    → μ ⊢ ★ ∼ singleSubᵗ ★ X
-  close-gen-cross-from-★ zero ()
-  close-gen-cross-from-★ {μ = μ} (suc X) eq =
-    ？_ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+close-gen-cross-from-★ : ∀ {Δ} {μ : Env∼ Δ}
+    (X : TyVar (suc Δ))
+  → genᵐ μ ‼ X ≡ ★∼X∼★
+  → μ ⊢ ★ ∼ singleSubᵗ ★ X
+close-gen-cross-from-★ zero ()
+close-gen-cross-from-★ {μ = μ} (suc X) eq =
+  ？_ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
 
 close-genᶜ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
   → genᵐ μ ⊢ ⇑ᵗ A ∼ B
@@ -1404,57 +1440,58 @@ close-genᶜ {A = A} c =
         close-gen-cross-to-★ close-gen-cross-from-★)
       c)
 
-private
 
-  open-self : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
-      (X : TyVar (suc Δ))
-    → μ ⊢ singleSubᵗ C X ∼ singleSubᵗ C X
-  open-self C X = refl∼ (singleSubᵗ C X)
+open-self : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+    (X : TyVar (suc Δ))
+  → μ ⊢ singleSubᵗ C X ∼ singleSubᵗ C X
+open-self C X = refl∼ (singleSubᵗ C X)
 
-  open-to-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
-      (X : TyVar (suc Δ))
-    → extᵐ μ ‼ X ≡ X∼★
-    → μ ⊢ singleSubᵗ C X ∼ ★
-  open-to-★ C zero ()
-  open-to-★ {μ = μ} C (suc X) eq =
-    _! ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ X))
-      ⦃ nonstar-X ⦄
+open-to-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+    (X : TyVar (suc Δ))
+  → extᵐ μ ‼ X ≡ X∼★
+  → μ ⊢ singleSubᵗ C X ∼ ★
+open-to-★ C zero ()
+open-to-★ {μ = μ} C (suc X) eq =
+  _! ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ X))
+    ⦃ nonstar-X ⦄
 
-  open-from-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
-      (X : TyVar (suc Δ))
-    → extᵐ μ ‼ X ≡ ★∼X
-    → μ ⊢ ★ ∼ singleSubᵗ C X
-  open-from-★ C zero ()
-  open-from-★ {μ = μ} C (suc X) eq =
-    ？_ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ X))
-      ⦃ nonstar-X ⦄
+open-from-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+    (X : TyVar (suc Δ))
+  → extᵐ μ ‼ X ≡ ★∼X
+  → μ ⊢ ★ ∼ singleSubᵗ C X
+open-from-★ C zero ()
+open-from-★ {μ = μ} C (suc X) eq =
+  ？_ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ X))
+    ⦃ nonstar-X ⦄
 
-  open-cross-to-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
-      (X : TyVar (suc Δ))
-    → extᵐ μ ‼ X ≡ ★∼X∼★
-    → μ ⊢ singleSubᵗ C X ∼ ★
-  open-cross-to-★ C zero ()
-  open-cross-to-★ {μ = μ} C (suc X) eq =
-    _! ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+open-cross-to-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+    (X : TyVar (suc Δ))
+  → extᵐ μ ‼ X ≡ ★∼X∼★
+  → μ ⊢ singleSubᵗ C X ∼ ★
+open-cross-to-★ C zero ()
+open-cross-to-★ {μ = μ} C (suc X) eq =
+  _! ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
 
-  open-cross-from-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
-      (X : TyVar (suc Δ))
-    → extᵐ μ ‼ X ≡ ★∼X∼★
-    → μ ⊢ ★ ∼ singleSubᵗ C X
-  open-cross-from-★ C zero ()
-  open-cross-from-★ {μ = μ} C (suc X) eq =
-    ？_ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+open-cross-from-★ : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+    (X : TyVar (suc Δ))
+  → extᵐ μ ‼ X ≡ ★∼X∼★
+  → μ ⊢ ★ ∼ singleSubᵗ C X
+open-cross-from-★ C zero ()
+open-cross-from-★ {μ = μ} C (suc X) eq =
+  ？_ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ X)) ⦃ nonstar-X ⦄
+
+open-env : ∀ {Δ} {μ : Env∼ Δ} (C : Ty Δ)
+  → SubstEnv∼ (extᵐ μ) μ (singleSubᵗ C)
+open-env {μ = μ} C =
+  subst-env∼ (open-self C) (open-to-★ {μ = μ} C)
+    (open-from-★ C) (open-cross-to-★ C) (open-cross-from-★ C)
 
 infixl 8 _[_]ᶜ
 _[_]ᶜ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)}
   → extᵐ μ ⊢ A ∼ B
   → (C : Ty Δ)
   → μ ⊢ A [ C ]ᵗ ∼ B [ C ]ᵗ
-_[_]ᶜ {μ = μ} c C =
-  subst∼
-    (subst-env∼ (open-self C) (open-to-★ {μ = μ} C)
-      (open-from-★ C) (open-cross-to-★ C) (open-cross-from-★ C))
-    c
+c [ C ]ᶜ = subst∼ (open-env C) c
 
 ------------------------------------------------------------------------
 -- Cross-free consistency evidence: no `★∼X∼★` variable gates a cast

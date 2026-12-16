@@ -41,6 +41,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
+open import Coercion using (_⊢_⇝_; renameᵐ⇝)
 open import CastTerms using (Term; Value; Inert; _《_》; _⟨_⟩; _⦂∀_[_];
   renameᵗᵐ; $; blame)
 open import Reduction using ([]; ↠-refl; ↠-step)
@@ -103,10 +104,10 @@ private
 
 -- `≺`: a right value under a cast that is a value takes no step
 ℰᵍ-unframe≺ : ∀ n w {VR VR′ : VRel n w} {Ml} {U : Term (storeR w)}
-    {μ : Env∼ (storeR w)} {A B} {c : μ ⊢ A ∼ B}
+    {μ : Env∼ (storeR w)} {A B} {c : μ ⊢ A ⇝ B}
   → Value (U ⟨ c ⟩)
   → (∀ {n′} (le : n′ ≤′ n) w′ (e : w′ ⊒ w) Vl V {μ′ : Env∼ (storeR w′)}
-       {A′ B′} (c′ : μ′ ⊢ A′ ∼ B′) → Value (V ⟨ c′ ⟩)
+       {A′ B′} (c′ : μ′ ⊢ A′ ⇝ B′) → Value (V ⟨ c′ ⟩)
        → VR le w′ e Vl (V ⟨ c′ ⟩) → VR′ le w′ e Vl V)
   → ℰᵍ ≺ n w VR Ml (U ⟨ c ⟩) → ℰᵍ ≺ n w VR′ Ml U
 ℰᵍ-unframe≺ n w vc f (inj₁ r) = inj₁ r
@@ -125,10 +126,10 @@ private
 -- `≻`: the same, and the right's untag (not taken here) is counted, so
 -- the relation is read one stage down
 ℰᵍ-unframe≻ : ∀ s w {VR : VRel (suc s) w} {VR′ : VRel s w} {Ml}
-    {U : Term (storeR w)} {μ : Env∼ (storeR w)} {A B} {c : μ ⊢ A ∼ B}
+    {U : Term (storeR w)} {μ : Env∼ (storeR w)} {A B} {c : μ ⊢ A ⇝ B}
   → Value (U ⟨ c ⟩)
   → (∀ (le : suc s ≤′ suc s) w′ (e : w′ ⊒ w) Vl V
-       {μ′ : Env∼ (storeR w′)} {A′ B′} (c′ : μ′ ⊢ A′ ∼ B′)
+       {μ′ : Env∼ (storeR w′)} {A′ B′} (c′ : μ′ ⊢ A′ ⇝ B′)
        → Value (V ⟨ c′ ⟩) → VR le w′ e Vl (V ⟨ c′ ⟩)
        → VR′ ≤′-refl w′ e Vl V)
   → ℰᵍ ≻ (suc s) w VR Ml (U ⟨ c ⟩) → ℰᵍ ≻ s w VR′ Ml U
@@ -146,12 +147,12 @@ private
   ⊥-elim (value-no-step vc st)
 
 -- an injection that is a value stays one under renaming
-inertOf : ∀ {Θ} {V : Term Θ} {μ : Env∼ Θ} {A B} {c : μ ⊢ A ∼ B}
+inertOf : ∀ {Θ} {V : Term Θ} {μ : Env∼ Θ} {A B} {c : μ ⊢ A ⇝ B}
   → Value (V ⟨ c ⟩) → Inert c
 inertOf (v 《 i 》) = i
 
-inertRen : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {μ : Env∼ Θ} {A B} {c : μ ⊢ A ∼ B}
-  → Inert c → Inert (renameᵐᶜ ρ c)
+inertRen : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {μ : Env∼ Θ} {A B} {c : μ ⊢ A ⇝ B}
+  → Inert c → Inert (renameᵐ⇝ ρ c)
 inertRen ρ i = inertOf (renameᵗᵐ-preserves-Value ρ (($ (κℕ 0)) 《 i 》))
 
 ------------------------------------------------------------------------
@@ -298,7 +299,7 @@ gTy : Kind → Ty Δ
 gTy kf = ★ ⇒ ★
 gTy ka = `∀ ★
 
-IsInjK : ∀ {Θ} {μ : Env∼ Θ} {A B : Ty Θ} → Kind → μ ⊢ A ∼ B → Set
+IsInjK : ∀ {Θ} {μ : Env∼ Θ} {A B : Ty Θ} → Kind → μ ⊢ A ⇝ B → Set
 IsInjK kf c = IsInj⇒ c
 IsInjK ka c = IsInj∀ c
 
@@ -307,7 +308,7 @@ injK kf V = injFun V
 injK ka V = injAll V
 
 isInjRen : ∀ {Θ Θ′} k (ρ : Θ ↪ᵗ Θ′) {μ : Env∼ Θ} {A B : Ty Θ}
-    {c : μ ⊢ A ∼ B} → IsInjK k c → IsInjK k (renameᵐᶜ ρ c)
+    {c : μ ⊢ A ⇝ B} → IsInjK k c → IsInjK k (renameᵐ⇝ ρ c)
 isInjRen kf ρ {c = c} i = injFun-rename ρ {V = blame ⟨ c ⟩} i
 isInjRen ka ρ {c = c} i = injAll-rename ρ {V = blame ⟨ c ⟩} i
 
@@ -352,7 +353,7 @@ lift∀ bot⊑★ eq = bot-elim , l-bot
 -- the prediction of the original derivation, for an injection at the
 -- ground
 injOfK : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift k q q′
-  → ∀ {Θ} {W : Term Θ} {μ : Env∼ Θ} {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀}
+  → ∀ {Θ} {W : Term Θ} {μ : Env∼ Θ} {A₀ B₀} {c : μ ⊢ A₀ ⇝ B₀}
   → IsInjK k c → injOf q (W ⟨ c ⟩)
 injOfK l-fun jc = jc
 injOfK (l-dead q) jc = jc
@@ -376,7 +377,7 @@ mutual
   -- `≺`: the same stage
   inj≺ : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift k q q′
     → ∀ m w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Inert c → IsInjK k c
     → 𝒱 ≺ m q′ w δ V W → 𝒱 ≺ m q w δ V (W ⟨ c ⟩)
   inj≺ l-fun m w ic jc r = jc , r
@@ -390,7 +391,7 @@ mutual
   allInj≺ : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : only Φ ⊢ B ⊑ ★} {q′}
     → Lift k q q′
     → ∀ m w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Inert c → IsInjK k c
     → allOnly ≺ m q′ w δ V W → allOnly ≺ m q w δ V (W ⟨ c ⟩)
   allInj≺ {k = k} {q = q} {q′} L m w {δ} {c = c} ic jc f {w′} e le c₀
@@ -398,7 +399,7 @@ mutual
     ℰᵍ-frameR ≺ _ _
       {VR = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q′ w″ (δO ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≺ (≤′-trans le′ le) q w″ (δO ↑ᴵ e′)}
-      (just (cast (renameᵐᶜ (ρS e) c)))
+      (just (cast (renameᵐ⇝ (ρS e) c)))
       (λ le′ w″ e′ Vl Vr vr a →
         (vr 《 icr e′ 》) ,
         𝒱≤-cast ≺ ≤′-refl (≤′-trans le′ le) q w″
@@ -411,7 +412,7 @@ mutual
     δO = extOnlyI (leftTyS c₀) (sem (onlyLeafS ≺ le c₀)) (δ ↑ᴵ e)
 
     icr : ∀ {w″} (e′ : w″ ⊒ w′)
-      → Inert (renameᵐᶜ (ρS e′) (renameᵐᶜ (ρS e) c))
+      → Inert (renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c))
     icr e′ = inertRen (ρS e′) (inertRen (ρS e) ic)
 
 mutual
@@ -420,7 +421,7 @@ mutual
   injGb : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift k q q′
     → ∀ i N w {δ₁ δ₂ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     → SubI (idˢ {Ψ = Φ}) ≻ N w δ₁ δ₂ → suc i ≤ N
-    → ∀ {μ : Env∼ (storeR w)} {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀} {V W}
+    → ∀ {μ : Env∼ (storeR w)} {A₀ B₀} {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Inert c → IsInjK k c
     → 𝒱 ≻ (suc i) q′ w δ₁ V W → Gᵇ ≻ (suc i) q w δ₂ V (W ⟨ c ⟩)
   injGb (l-fun {q₁ = q₁} {q₂}) zero N w h le ic jc r =
@@ -443,7 +444,7 @@ mutual
     → Lift k q q′
     → ∀ i N w {δ₁ δ₂ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     → SubI (idˢ {Ψ = Φ}) ≻ N w δ₁ δ₂ → suc i ≤ N
-    → ∀ {μ : Env∼ (storeR w)} {A₀ B₀} {c : μ ⊢ A₀ ∼ B₀} {V W}
+    → ∀ {μ : Env∼ (storeR w)} {A₀ B₀} {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Inert c → IsInjK k c
     → allOnly ≻ (suc i) q′ w δ₁ V W
     → allOnlyG ≻ (suc i) q w δ₂ V (W ⟨ c ⟩)
@@ -451,7 +452,7 @@ mutual
       {c = c} {V} {W} ic jc f {w′} e {n′} lq c₀ oc =
     ℰᵍ-frameR ≻ n′ w′ {VR = VR₁}
       {VR′ = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ (δ₂′ ↑ᴵ e′)}
-      (just (cast (renameᵐᶜ (ρS e) c)))
+      (just (cast (renameᵐ⇝ (ρS e) c)))
       (λ le′ w″ e′ Vl Vr vr a → (vr 《 icr e′ 》) , body le′ w″ e′ a)
       (ℰᵍ-≡ {d = ≻} {n = n′} {w = w′} {VR = VR₁}
         {Mr = renameᵗᵐ (ρS e) W}
@@ -460,7 +461,7 @@ mutual
         refl (f e lq c₀ oc))
     where
     icr : ∀ {w″} (e′ : w″ ⊒ w′)
-      → Inert (renameᵐᶜ (ρS e′) (renameᵐᶜ (ρS e) c))
+      → Inert (renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c))
     icr e′ = inertRen (ρS e′) (inertRen (ρS e) ic)
 
     δ₁′ δ₂′ : Interp _ _ (ΔL w′) (ΔR w′)
@@ -479,7 +480,7 @@ mutual
     body : ∀ {m} (le′ : m ≤′ n′) w″ (e′ : w″ ⊒ w′) {Vl Vr}
       → 𝒱≤ ≻ (≤′-trans le′ lq) q′ w″ (δ₁′ ↑ᴵ e′) Vl Vr
       → Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ (δ₂′ ↑ᴵ e′) Vl
-          (Vr ⟨ renameᵐᶜ (ρS e′) (renameᵐᶜ (ρS e) c) ⟩)
+          (Vr ⟨ renameᵐ⇝ (ρS e′) (renameᵐ⇝ (ρS e) c) ⟩)
     body {zero} le′ w″ e′ a = Gᵇ→Gᵇ≤ ≻ (≤′-trans le′ lq) q w″ tt
     body {suc i′} le′ w″ e′ a =
       Gᵇ→Gᵇ≤ ≻ (≤′-trans le′ lq) q w″
@@ -491,7 +492,7 @@ mutual
 -- right injected, at the same stage
 injTop : ∀ {Φ : Corr Δ Δ′} {B} {k} {r : Φ ⊢ B ⊑ ★} {r′} → Lift k r r′
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-    {c : μ ⊢ A₀ ∼ B₀} {V W}
+    {c : μ ⊢ A₀ ⇝ B₀} {V W}
   → Inert c → IsInjK k c
   → 𝒱 d n r′ w δ V W → 𝒱 d n r w δ V (W ⟨ c ⟩)
 injTop L ≺ n w ic jc a = inj≺ L n w ic jc a
@@ -513,7 +514,7 @@ injTop L@(l-all L′) ≻ (suc j) w ic jc a =
 mutual
   proj≺ : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift k q q′
     → ∀ m w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Value (W ⟨ c ⟩) → 𝒱 ≺ m q w δ V (W ⟨ c ⟩) → 𝒱 ≺ m q′ w δ V W
   proj≺ l-fun m w vc r = proj₂ r
   proj≺ (l-dead q) m w vc r = deadToPair ≺ m q w (proj₂ r)
@@ -524,7 +525,7 @@ mutual
   allProj≺ : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : only Φ ⊢ B ⊑ ★} {q′}
     → Lift k q q′
     → ∀ m w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Value (W ⟨ c ⟩)
     → allOnly ≺ m q w δ V (W ⟨ c ⟩) → allOnly ≺ m q′ w δ V W
   allProj≺ {q = q} {q′} L m w {δ} vc f {w′} e le c₀ oc =
@@ -544,7 +545,7 @@ mutual
   -- `≻`: the body at stage s + 1 read by `Gᵇ`, the lifted one at s
   projGb : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : Φ ⊢ B ⊑ ★} {q′} → Lift k q q′
     → ∀ s w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Value (W ⟨ c ⟩) → Gᵇ ≻ (suc s) q w δ V (W ⟨ c ⟩) → 𝒱 ≻ s q′ w δ V W
   projGb l-fun s w vc r = proj₂ r
   projGb (l-dead q) s w vc r = deadToPair ≻ s q w (proj₂ r)
@@ -555,7 +556,7 @@ mutual
   allProjG : ∀ {Φ : Corr Δ Δ′} {B} {k} {q : only Φ ⊢ B ⊑ ★} {q′}
     → Lift k q q′
     → ∀ s w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-      {c : μ ⊢ A₀ ∼ B₀} {V W}
+      {c : μ ⊢ A₀ ⇝ B₀} {V W}
     → Value (W ⟨ c ⟩)
     → allOnlyG ≻ (suc s) q w δ V (W ⟨ c ⟩) → allOnly ≻ s q′ w δ V W
   allProjG {q = q} {q′} L s w {δ} vc f {w′} e {n′} le c₀ oc =
@@ -578,7 +579,7 @@ mutual
 -- at the target: one stage down in `≻`
 projTop : ∀ {Φ : Corr Δ Δ′} {B} {k} {r : Φ ⊢ B ⊑ ★} {r′} → Lift k r r′
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ : Env∼ (storeR w)} {A₀ B₀}
-    {c : μ ⊢ A₀ ∼ B₀} {V W}
+    {c : μ ⊢ A₀ ⇝ B₀} {V W}
   → Value (W ⟨ c ⟩) → 𝒱 d (tickR d n) r w δ V (W ⟨ c ⟩)
   → 𝒱 d n r′ w δ V W
 projTop L ≺ n w vc a = proj≺ L n w vc a

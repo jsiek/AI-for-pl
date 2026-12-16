@@ -5,7 +5,9 @@ module All where
 --   * Import policy: TOP-LEVEL modules only — the theorem wrappers and
 --     the example suites.  Every `proof/` module is checked
 --     transitively through the wrappers, which import their proofs, so
---     no `proof/` module is listed here.
+--     no `proof/` module is listed here, except the `proof/DGG`
+--     modules no theorem uses (listed last, so `make check` covers
+--     them).
 --   * The top level is the audit surface: the definitions the theorem
 --     statements depend on, and the statements themselves.
 ------------------------------------------------------------------------
@@ -36,3 +38,12 @@ import GradualTypeCheckExamples
 import ConsistencyExamples
 import SourceConsistencyExamples
 import GradualGuaranteeExamples
+
+------------------------------------------------------------------------
+-- proof/DGG modules no theorem imports (they reach the rest of
+-- proof/DGG: CastTermImprecision, CtxImp, ExampleTerms, OneStep,
+-- Example12Worlds, Examples2)
+------------------------------------------------------------------------
+
+import proof.DGG.CompilePreservesImprecision2
+import proof.DGG.CenterRename

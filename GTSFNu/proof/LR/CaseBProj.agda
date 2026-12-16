@@ -36,6 +36,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; $)
 open import Reduction using (_—→_; expand; tag-untag)
 open import proof.LR.Precision
@@ -94,11 +95,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {W Vr}
     → Value Vr → Value W → baseInj ι W Vr
     → ℰ d (suc k) (ι⊑ι {Φ = Φ} {ι = ι}) w δ
-        (W ⟨ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (idᵍ (‵ ι)) ⦃ Ans = ns ⦄ ⟩
-          ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
-              ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
-                ⦃ Bns = br ⦄ ⟩)
+        (W ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (idᵍ (‵ ι)) ⦃ Ans = ns ⦄ ⌉ ⟩
+          ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
+              ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   untagBι′ ≺ k w {g = g} {ns} {bl} {br}
       (_《_》 v (inj ⦃ Gᵍ = ‵ ι″ ⦄ ⦃ G∼★ = g₀ ⦄ ⦃ Gns = ns₀ ⦄)) ($ κ)
       (refl , refl) =
@@ -118,10 +119,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (‵ ι)} {Vl Vr}
     → Value Vr → StarView d (suc k) w Vl Vr
     → ℰ d (suc k) (ι⊑ι {Φ = Φ} {ι = ι}) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ ι′} {H∼★ = ι∼★} wv a)
       with ι′ ≟Base ι
   untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ .ι} {H∼★ = ι∼★} wv a)
@@ -143,10 +144,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (‵ ι)} {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n (★⊑★ {Φ = Φ₁}) w δ₁ Vl Vr
     → ℰ d n (ι⊑ι {Φ = Φ} {ι = ι}) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = μ′} (‵ ι))
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = ★∼ι ⦄ (idᵍ {μ = ν′} (‵ ι))
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   projBι d zero w vl vr a = ℰ-zero d ι⊑ι w
   projBι ≺ (suc k) w vl vr a = untagBι ≺ k w vr (starView ≺ (suc k) w vl a)
   projBι ≻ (suc k) w vl vr a = untagBι ≻ k w vr (starView ≻ (suc k) w vl a)
@@ -158,10 +159,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (★ ⇒ ★)} {Vl Vr}
     → Value Vr → StarView d (suc k) w Vl Vr
     → ℰ d (suc k) (⇒⊑⇒ (★⊑★ {Φ = Φ}) ★⊑★) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = ν′} ★⇒★)
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = ν′} ★⇒★)
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   untagB⇒ ≺ k w {bl = nonstar-⇒} vr
       (tagged {Hᵍ = ★⇒★} {H∼★ = ⇒∼★} {Hns = nonstar-⇒} wv a) =
     ℰ-stepL ≺ k (⇒⊑⇒ ★⊑★ ★⊑★) w
@@ -188,10 +189,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (★ ⇒ ★)} {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n (★⊑★ {Φ = Φ₁}) w δ₁ Vl Vr
     → ℰ d n (⇒⊑⇒ (★⊑★ {Φ = Φ}) ★⊑★) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = ν′} ★⇒★)
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = ν′} ★⇒★)
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   projB⇒ d zero w vl vr a = ℰ-zero d (⇒⊑⇒ ★⊑★ ★⊑★) w
   projB⇒ ≺ (suc k) w vl vr a = untagB⇒ ≺ k w vr (starView ≺ (suc k) w vl a)
   projB⇒ ≻ (suc k) w vl vr a = untagB⇒ ≻ k w vr (starView ≻ (suc k) w vl a)
@@ -203,10 +204,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (`∀ ★)} {Vl Vr}
     → Value Vr → StarView d (suc k) w Vl Vr
     → ℰ d (suc k) (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = ν′} ∀★)
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = ν′} ∀★)
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   untagB∀ ≺ k w {δ} {bl = nonstar-∀} {br = nonstar-∀}
       (_《_》 {μ = μr} wr (inj ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄
         ⦃ Gns = nonstar-∀ ⦄))
@@ -245,10 +246,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {br : NonStar {storeR w} (`∀ ★)} {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n (★⊑★ {Φ = Φ₁}) w δ₁ Vl Vr
     → ℰ d n (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ
-        (Vl ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Bns = bl ⦄ ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = ν′} ∀★)
-                ⦃ Bns = br ⦄ ⟩)
+        (Vl ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
+                ⦃ Bns = bl ⦄ ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = ν′} ∀★)
+                ⦃ Bns = br ⦄ ⌉ ⟩)
   projB∀ d zero w vl vr a = ℰ-zero d (∀⊑∀ ★⊑★) w
   projB∀ ≺ (suc k) w vl vr a = untagB∀ ≺ k w vr (starView ≺ (suc k) w vl a)
   projB∀ ≻ (suc k) w vl vr a = untagB∀ ≻ k w vr (starView ≻ (suc k) w vl a)
@@ -285,7 +286,7 @@ case？？ι {ι = ι} {B = B} ⦃ ★∼G = ★∼ι ⦄ c ⦃ ★∼H = ★∼
     (expand ⦃ Gᵍ = (‵ ι) ⦄ ⦃ ★∼G = ★∼ι ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vl
       (λ eq → ne (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s ι⊑ι r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) nothing
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) nothing
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = (‵ ι)}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = (‵ ι) ⦄ ⦃ ★∼G = ★∼ι ⦄ (id _) ⦃ Bns = nonstar-ι ⦄))
@@ -311,7 +312,7 @@ case？？ι {ι = ι} {B = B} {D′} ⦃ ★∼G = ★∼ι ⦄ c ⦃ ★∼H =
     (expand ⦃ Gᵍ = (‵ ι) ⦄ ⦃ ★∼G = ★∼ι ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr
       (λ eq → ne′ (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s ι⊑ι r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) (just (cast (subst∼ (sR h) c′)))
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) (just (cast ⌈ subst∼ (sR h) c′ ⌉))
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = (‵ ι)}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = (‵ ι) ⦄ ⦃ ★∼G = ★∼ι ⦄ (id _) ⦃ Bns = nonstar-ι ⦄))
@@ -350,7 +351,7 @@ case？？⇒ {B = B} ⦃ ★∼G = ★∼⇒ ⦄ c ⦃ ★∼H = ★∼⇒ ⦄ 
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vl
       (λ eq → ne (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s (⇒⊑⇒ ★⊑★ ★⊑★) r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) nothing
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) nothing
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (id ★ ↦ id ★) ⦃ Bns = nonstar-⇒ ⦄))
@@ -376,7 +377,7 @@ case？？⇒ {B = B} {D′} ⦃ ★∼G = ★∼⇒ ⦄ c ⦃ ★∼H = ★∼�
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vr
       (λ eq → ne′ (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s (⇒⊑⇒ ★⊑★ ★⊑★) r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) (just (cast (subst∼ (sR h) c′)))
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) (just (cast ⌈ subst∼ (sR h) c′ ⌉))
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (id ★ ↦ id ★) ⦃ Bns = nonstar-⇒ ⦄))
@@ -415,7 +416,7 @@ case？？∀ {B = B} ⦃ ★∼G = ★∼∀ ⦄ c ⦃ ★∼H = ★∼∀ ⦄ 
     (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vl
       (λ eq → ne (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s (∀⊑∀ ★⊑★) r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) nothing
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) nothing
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = `∀ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (∀ᶜ (id ★)) ⦃ Bns = nonstar-∀ ⦄))
@@ -441,7 +442,7 @@ case？？∀ {B = B} {D′} ⦃ ★∼G = ★∼∀ ⦄ c ⦃ ★∼H = ★∼�
     (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr
       (λ eq → ne′ (sym eq)))
     (λ {s} s≤ → ℰ-bind₂ᵀ d s (∀⊑∀ ★⊑★) r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) c))) (just (cast (subst∼ (sR h) c′)))
+      (just (cast ⌈ subst∼ (sL h) c ⌉)) (just (cast ⌈ subst∼ (sR h) c′ ⌉))
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = `∀ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (∀ᶜ (id ★)) ⦃ Bns = nonstar-∀ ⦄))
@@ -474,8 +475,8 @@ varProj : ∀ d n {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : 
     (h : CastHyp Φs Φt d w δ ν ν′) {v v′} (eq : ν ‼ X ≡ v)
     (t : ★ToVar v) (eq′ : ν′ ‼ Y ≡ v′) (t′ : ★ToVar v′) {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n (★⊑★ {Φ = Φs}) w (srcI h) Vl Vr
-  → ℰ d n (X⊑Y x) w δ (Vl ⟨ fromW (sL h) X eq t ⟩)
-      (Vr ⟨ fromW (sR h) Y eq′ t′ ⟩)
+  → ℰ d n (X⊑Y x) w δ (Vl ⟨ ⌈ fromW (sL h) X eq t ⌉ ⟩)
+      (Vr ⟨ ⌈ fromW (sR h) Y eq′ t′ ⌉ ⟩)
 varProj d n {X = X} {Y} x w h eq from★-dynamic eq′ from★-dynamic vl vr a =
   varAt h ★⊑★ (X⊑Y x)
     (ren-refl {μ = νL h} (fromW (sL h) X eq from★-dynamic))

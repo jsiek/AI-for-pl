@@ -36,10 +36,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Types
 open import TyStore using (TyStore)
-open import Consistency using (_↪ᵗ_; skip; toRenameᵗ; id↪ᵗ)
+open import Consistency using (_↪ᵗ_; skip; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms using (Term)
 open import Reduction using (StoreChange; StoreChanges; keep; bind; []; _∷_)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (StoreRename)
 open import proof.LR.Desc
 open import proof.LR.Steps using (embedᶜ)

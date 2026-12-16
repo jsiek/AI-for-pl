@@ -5,7 +5,7 @@ module proof.LR.FrameProps where
 --     plugged term carries the frame along the step's store embedding,
 --     and blame under a frame steps to blame.
 --   * The reduction rules carry a frame's parts with the store-change
---     functions (`applyTerm`, `applyConsistency`, ...); these agree, as
+--     functions (`applyTerm`, `applyCoercion`, ...); these agree, as
 --     terms, with renaming along the change's embedding.
 --   * Counted reductions concatenate, and the embedding of concatenated
 --     store changes is the composite embedding.
@@ -17,13 +17,12 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Types
-open import Consistency using (Env∼; X∼X; _⊢_∼_; rename∼; renameEnv∼;
-  renameEnv∼-preserves; renameᵐᶜ; _↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ)
-open import Conversion using (Conv↑; Conv↓; rename↑; rename↓)
+open import Consistency using (Env∼; X∼X; renameEnv∼;
+  renameEnv∼-preserves; _↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_)
+open import Coercion using (_⊢_⇝_; renameᵐ⇝)
 open import CastTerms hiding (subst)
 open import Reduction
 open import proof.Reduction using (_++χ_)
-open import proof.DGG.CenterRename using (_∘↪_)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   renameᵗ-wk-eq)
 open import proof.TermRename
@@ -59,19 +58,14 @@ applyBody-rename (bind C) B = renameᵗ-cong B h
   h Fin.zero = refl
   h (Fin.suc X) = cong Fin.suc (toRename-wk-eq X)
 
-applyVar-rename : (χ : StoreChange Δ Δ′) (X : TyVar Δ)
-  → applyVar χ X ≡ toRenameᵗ (embedᶜ χ) X
-applyVar-rename keep X = sym (toRename-id-eq X)
-applyVar-rename (bind A) X = sym (toRename-wk-eq X)
-
-applyConsistency-rename : ∀ {μ : Env∼ Δ} {A B : Ty Δ}
-    (χ : StoreChange Δ Δ′) (N : Term Δ′) (c : μ ⊢ A ∼ B)
-  → N ⟨ applyConsistency χ c ⟩ ≡ N ⟨ renameᵐᶜ (embedᶜ χ) c ⟩
-applyConsistency-rename {μ = μ} keep N c =
+applyCoercion-rename : ∀ {μ : Env∼ Δ} {A B : Ty Δ}
+    (χ : StoreChange Δ Δ′) (N : Term Δ′) (c : μ ⊢ A ⇝ B)
+  → N ⟨ applyCoercion χ c ⟩ ≡ N ⟨ renameᵐ⇝ (embedᶜ χ) c ⟩
+applyCoercion-rename {μ = μ} keep N c =
   sym (cast-id {ν = renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
     (renameEnv∼-preserves id↪ᵗ μ) refl (renameEnv∼-id μ)
     toRename-id-eq c)
-applyConsistency-rename {μ = μ} (bind A) N c =
+applyCoercion-rename {μ = μ} (bind A) N c =
   cast-cong Fin.suc (toRenameᵗ wk↪ᵗ) (λ X → refl)
     (renameEnv∼-preserves wk↪ᵗ μ) refl
     (cong (X∼X ∷_) (sym (renameEnv∼-id μ)))
@@ -91,8 +85,6 @@ plug-rename-id (cast {μ = μ} c) N =
   cast-id {ν = renameEnv∼ id↪ᵗ μ} (toRenameᵗ id↪ᵗ)
     (renameEnv∼-preserves id↪ᵗ μ) refl (renameEnv∼-id μ)
     toRename-id-eq c
-plug-rename-id (reveal c) N = ↑-cong refl (rename↑-id toRename-id-eq c)
-plug-rename-id (conceal c) N = ↓-cong refl (rename↓-id toRename-id-eq c)
 plug-rename-id (prim₁ op M) N = cong (N ⊕[ op ]_) (renameᵗᵐ-id M)
 plug-rename-id (prim₂ V v op) N = cong (_⊕[ op ] N) (renameᵗᵐ-id V)
 
@@ -113,10 +105,6 @@ plug-rename-∘ π η (cast {μ = μ} c) N =
     (renameEnv∼-preserves π (renameEnv∼ η μ))
     (renameEnv∼-preserves (π ∘↪ η) μ)
     refl (renameEnv∼-∘ π η μ) (toRenameᵗ-∘′ π η) c
-plug-rename-∘ π η (reveal c) N =
-  ↑-cong refl (rename↑-∘ (toRenameᵗ-∘′ π η) c)
-plug-rename-∘ π η (conceal c) N =
-  ↓-cong refl (rename↓-∘ (toRenameᵗ-∘′ π η) c)
 plug-rename-∘ π η (prim₁ op M) N = cong (N ⊕[ op ]_) (renameᵗᵐ-∘ π η M)
 plug-rename-∘ π η (prim₂ V v op) N =
   cong (_⊕[ op ] N) (renameᵗᵐ-∘ π η V)
@@ -134,16 +122,8 @@ frame-step {χ = χ} (app₂ V v) s = ξ-·₂ v s (applyTerm-rename χ V)
 frame-step {χ = χ} (tyApp B A) s =
   ξ-• s (applyBody-rename χ B) (applyTy-rename χ A)
 frame-step {M = M} {N = N} {χ = χ} (cast c) s =
-  subst (λ T → M ⟨ c ⟩ —→[ χ ] T) (applyConsistency-rename χ N c)
+  subst (λ T → M ⟨ c ⟩ —→[ χ ] T) (applyCoercion-rename χ N c)
     (ξ-⟨⟩ s refl)
-frame-step {M = M} {N = N} {χ = χ} (reveal c) s =
-  subst (λ T → M ↑ c —→[ χ ] T)
-    (↑-cong refl (rename↑-cong (applyVar-rename χ) c))
-    (ξ-reveal s refl)
-frame-step {M = M} {N = N} {χ = χ} (conceal c) s =
-  subst (λ T → M ↓ c —→[ χ ] T)
-    (↓-cong refl (rename↓-cong (applyVar-rename χ) c))
-    (ξ-conceal s refl)
 frame-step {χ = χ} (prim₁ op M) s = ξ-⊕₁ s (applyTerm-rename χ M)
 frame-step {χ = χ} (prim₂ V v op) s = ξ-⊕₂ v s (applyTerm-rename χ V)
 
@@ -152,8 +132,6 @@ frame-blame (app₁ M) = pure-step blame-·₁
 frame-blame (app₂ V v) = pure-step (blame-·₂ v)
 frame-blame (tyApp B A) = pure-step blame-•
 frame-blame (cast c) = pure-step blame-⟨⟩
-frame-blame (reveal c) = pure-step blame-reveal
-frame-blame (conceal c) = pure-step blame-conceal
 frame-blame (prim₁ op M) = pure-step blame-⊕₁
 frame-blame (prim₂ V v op) = pure-step (blame-⊕₂ v)
 

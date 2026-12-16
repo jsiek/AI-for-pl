@@ -9,11 +9,10 @@ module proof.LR.Frame where
 open import Data.Nat using (suc)
 
 open import Types
-open import Consistency using (Env∼; _⊢_∼_; _↪ᵗ_; keep; toRenameᵗ;
-  renameᵐᶜ)
-open import Conversion using (Conv↑; Conv↓; rename↑; rename↓)
+open import Consistency using (Env∼; _↪ᵗ_; keep; toRenameᵗ)
+open import Coercion using (_⊢_⇝_; renameᵐ⇝)
 open import Primitives using (Prim)
-open import CastTerms using (Term; Value; _·_; _⦂∀_[_]; _⟨_⟩; _↑_; _↓_;
+open import CastTerms using (Term; Value; _·_; _⦂∀_[_]; _⟨_⟩;
   _⊕[_]_; renameᵗᵐ)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 
@@ -29,11 +28,7 @@ data Frame (Δ : TyCtx) : Set where
   -- □ ⦂∀ B [ A ]
   tyApp : Ty (suc Δ) → Ty Δ → Frame Δ
   -- □ ⟨ c ⟩
-  cast : ∀ {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Frame Δ
-  -- □ ↑ c
-  reveal : ∀ {A B : Ty Δ} → Conv↑ Δ A B → Frame Δ
-  -- □ ↓ c
-  conceal : ∀ {A B : Ty Δ} → Conv↓ Δ A B → Frame Δ
+  cast : ∀ {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Frame Δ
   -- □ ⊕[ op ] M
   prim₁ : Prim → Term Δ → Frame Δ
   -- V ⊕[ op ] □
@@ -44,8 +39,6 @@ plug (app₁ M) L = L · M
 plug (app₂ V v) M = V · M
 plug (tyApp B A) L = L ⦂∀ B [ A ]
 plug (cast c) M = M ⟨ c ⟩
-plug (reveal c) M = M ↑ c
-plug (conceal c) M = M ↓ c
 plug (prim₁ op M) L = L ⊕[ op ] M
 plug (prim₂ V v op) M = V ⊕[ op ] M
 
@@ -55,9 +48,7 @@ renameFrame ρ (app₂ V v) =
   app₂ (renameᵗᵐ ρ V) (renameᵗᵐ-preserves-Value ρ v)
 renameFrame ρ (tyApp B A) =
   tyApp (renameᵗ (toRenameᵗ (keep ρ)) B) (renameᵗ (toRenameᵗ ρ) A)
-renameFrame ρ (cast c) = cast (renameᵐᶜ ρ c)
-renameFrame ρ (reveal c) = reveal (rename↑ (toRenameᵗ ρ) c)
-renameFrame ρ (conceal c) = conceal (rename↓ (toRenameᵗ ρ) c)
+renameFrame ρ (cast c) = cast (renameᵐ⇝ ρ c)
 renameFrame ρ (prim₁ op M) = prim₁ op (renameᵗᵐ ρ M)
 renameFrame ρ (prim₂ V v op) =
   prim₂ (renameᵗᵐ ρ V) (renameᵗᵐ-preserves-Value ρ v) op

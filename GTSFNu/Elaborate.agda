@@ -16,6 +16,7 @@ open import Types
 open import TermCtx using (TermCtx)
 open import Consistency
   using (_∼_; id; _↦_; ？_; symᶜ)
+open import Coercion using (⌈_⌉)
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 import GradualTerms as G
 import CastTerms as C
@@ -38,12 +39,13 @@ compileᴱ : ∀ {Δ} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
 compileᴱ (G.⊢` {x = x} x∈) = `ᵀ x
 compileᴱ (G.⊢ƛ M⊢) = ƛᵀ compileᴱ M⊢
 compileᴱ (G.⊢· L⊢ M⊢ A∼D) =
-  compileᴱ L⊢ ·ᵀ (compileᴱ M⊢ ⟨ᵀ eager (symᶜ A∼D) ⟩)
+  compileᴱ L⊢ ·ᵀ (compileᴱ M⊢ ⟨ᵀ ⌈ eager (symᶜ A∼D) ⌉ ⟩)
 compileᴱ (G.⊢·★ L⊢ M⊢ A∼★) =
-  (compileᴱ L⊢ ⟨ᵀ dynamic-function-cast ⟩)
-    ·ᵀ (compileᴱ M⊢ ⟨ᵀ eager A∼★ ⟩)
+  (compileᴱ L⊢ ⟨ᵀ ⌈ dynamic-function-cast ⌉ ⟩)
+    ·ᵀ (compileᴱ M⊢ ⟨ᵀ ⌈ eager A∼★ ⌉ ⟩)
 compileᴱ (G.⊢Λ vM M⊢) = Λᵀ compileᴱ M⊢
 compileᴱ (G.⊢• {B = B} {A = A} M⊢) = compileᴱ M⊢ ⦂∀ᵀ B [ A ]
 compileᴱ (G.⊢$ κ) = $ᵀ κ
 compileᴱ (G.⊢⊕ op L⊢ A∼arg M⊢ B∼arg) =
-  (compileᴱ L⊢ ⟨ᵀ eager A∼arg ⟩) ⊕ᵀ[ op ] (compileᴱ M⊢ ⟨ᵀ eager B∼arg ⟩)
+  (compileᴱ L⊢ ⟨ᵀ ⌈ eager A∼arg ⌉ ⟩)
+    ⊕ᵀ[ op ] (compileᴱ M⊢ ⟨ᵀ ⌈ eager B∼arg ⌉ ⟩)

@@ -32,8 +32,9 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; fun; all;
-  genᵥ; ƛ_; Λ_; $; _↑_; _↓_)
+  genᵥ; seal; all♯; ƛ_; Λ_; $)
 open import Reduction using (ground; expand; tag-untag)
 open import proof.LR.Precision
 open import proof.LR.World
@@ -77,10 +78,11 @@ injAfterF : ∀ d n {Φ : Corr Δ Δ′} {B} (r′ : Φ ⊢ B ⊑ ★ ⇒ ★)
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 d k r′ w₁ δ₁ Ql Qr
-     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ injC⇒ μ₁ ⟩))
-  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr → ℰ d n r w δ Ml (Mr ⟨ injC⇒ μ′ ⟩)
+     → 𝒱 d k r w₁ δ₁ Ql (Qr ⟨ ⌈ injC⇒ μ₁ ⌉ ⟩))
+  → ∀ {Ml Mr} → ℰ d n r′ w δ Ml Mr
+  → ℰ d n r w δ Ml (Mr ⟨ ⌈ injC⇒ μ′ ⌉ ⟩)
 injAfterF d n r′ r w {μ′ = μ′} f R =
-  ℰ-bind₂ d n r′ r w nothing (just (cast (injC⇒ μ′))) R
+  ℰ-bind₂ d n r′ r w nothing (just (cast ⌈ injC⇒ μ′ ⌉)) R
     (λ e k≤ ql qr a → ℰ-value d _ r _ ql (qr 《 inj 》) (f a))
 
 bangF : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
@@ -92,13 +94,13 @@ bangF : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → (∀ {k} {w₁} {δ₁ : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)}
        {μ₁ : Env∼ (storeR w₁)}
        {Ql Qr} → 𝒱 dr k r′ w₁ δ₁ Ql Qr
-     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ injC⇒ μ₁ ⟩))
+     → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ ⌈ injC⇒ μ₁ ⌉ ⟩))
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bangF cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     with to-ground ★⇒★ c′
 bangF cl .(id ★ ↦ id ★) ih L dr n p r′ r f w h pC vl vr hyp | same =
@@ -134,9 +136,9 @@ bangO⇒ : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bangO⇒ cl c′ ih L dr n p r eq =
   bangF cl c′ ih L dr n p (proj₁ (lift⇒ r eq)) r
     (λ {k} {w₁} → injTop (proj₂ (lift⇒ r eq)) dr k w₁ inj tt)
@@ -151,9 +153,9 @@ bangO∀ : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bangO∀ cl c′ ih L dr n p r eq =
   bang∀ cl c′ ih L dr n p (proj₁ (lift∀ r eq)) r
     (λ {k} {w₁} → injTop (proj₂ (lift∀ r eq)) dr k w₁ inj tt)
@@ -165,13 +167,13 @@ bangO∀ cl c′ ih L dr n p r eq =
 -- a right value injected at `★ ⇒ ★`, or at `∀★`
 data InjF {Θ} : Term Θ → Set where
   injF : ∀ {μ : Env∼ Θ} {W} → Value W
-    → InjF (W ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ} ★⇒★)
-                 ⦃ Ans = nonstar-⇒ ⦄ ⟩)
+    → InjF (W ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ} ★⇒★)
+                 ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
 
 data InjA {Θ} : Term Θ → Set where
   injA : ∀ {μ : Env∼ Θ} {W} → Value W
-    → InjA (W ⟨ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★)
-                 ⦃ Ans = nonstar-∀ ⦄ ⟩)
+    → InjA (W ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★)
+                 ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
 
 viewF : ∀ {Θ} {V : Term Θ} → Value V → injK kf V → InjF V
 viewF (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Gns = nonstar-⇒ ⦄ 》) i =
@@ -182,11 +184,11 @@ viewF (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) ()
 viewF (wr 《 fun 》) ()
 viewF (wr 《 all 》) ()
 viewF (wr 《 genᵥ A≢★ gs 》) ()
+viewF (wr 《 seal 》) ()
+viewF (wr 《 all♯ 》) ()
 viewF (ƛ N) ()
 viewF (Λ v) ()
 viewF ($ κ) ()
-viewF (v ↑ x) ()
-viewF (v ↓ cv) ()
 
 viewA : ∀ {Θ} {V : Term Θ} → Value V → injK ka V → InjA V
 viewA (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Gns = nonstar-∀ ⦄ 》) i =
@@ -197,11 +199,11 @@ viewA (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ 》) ()
 viewA (wr 《 fun 》) ()
 viewA (wr 《 all 》) ()
 viewA (wr 《 genᵥ A≢★ gs 》) ()
+viewA (wr 《 seal 》) ()
+viewA (wr 《 all♯ 》) ()
 viewA (ƛ N) ()
 viewA (Λ v) ()
 viewA ($ κ) ()
-viewA (v ↑ x) ()
-viewA (v ↓ cv) ()
 
 -- the clauses that wrap the right in an injection say at which ground
 funStarInj : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★)
@@ -211,8 +213,6 @@ funStarInj d n p q w (v 《 i 》) a = proj₁ a
 funStarInj d n p q w (ƛ N) ()
 funStarInj d n p q w (Λ v) ()
 funStarInj d n p q w ($ κ) ()
-funStarInj d n p q w (v ↑ r) ()
-funStarInj d n p q w (v ↓ r) ()
 
 deadStarInj : ∀ d n {Φ : Corr Δ Δ′} {A} (q : dead Φ ⊢ A ⊑ ★) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -221,8 +221,6 @@ deadStarInj d n q w (v 《 i 》) a = proj₁ a
 deadStarInj d n q w (ƛ N) ()
 deadStarInj d n q w (Λ v) ()
 deadStarInj d n q w ($ κ) ()
-deadStarInj d n q w (v ↑ r) ()
-deadStarInj d n q w (v ↓ r) ()
 
 injTopOf : ∀ {Φ : Corr Δ Δ′} {B} {k} {p : Φ ⊢ B ⊑ ★} {p′} → Lift k p p′
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -242,8 +240,8 @@ projRF : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift kf 
       {bns : NonStar {storeR w} (★ ⇒ ★)} {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
   → ℰ d n p′ w δ Vl
-      (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
-              ⦃ Bns = bns ⦄ ⟩)
+      (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
+              ⦃ Bns = bns ⦄ ⌉ ⟩)
 projRF {p′ = p′} L ≺ n w {bns = nonstar-⇒} vl vr a
     with viewF vr (injTopOf L ≺ n w vr a)
 projRF {p′ = p′} L ≺ n w {bns = nonstar-⇒} vl vr a | injF wr =
@@ -266,8 +264,8 @@ projRA : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift ka 
       {bns : NonStar {storeR w} (`∀ ★)} {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n p w δ Vl Vr
   → ℰ d n p′ w δ Vl
-      (Vr ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
-              ⦃ Bns = bns ⦄ ⟩)
+      (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
+              ⦃ Bns = bns ⦄ ⌉ ⟩)
 projRA {p′ = p′} L ≺ n w {bns = nonstar-∀} vl vr a
     with viewA vr (injTopOf L ≺ n w vr a)
 projRA {p′ = p′} L ≺ n w {bns = nonstar-∀} vl vr a | injA wr =
@@ -299,14 +297,14 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
     → PreB w (δr δ) (σR h) D′
     → ∀ {Vl Vr} → Value Vl → Value Vr → Typedᴿ w ★ Vr
     → 𝒱 dr s p w (srcI h) Vl Vr
-    → ℰ dr s r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νR h} ★⇒★)
-                ⦃ Bns = nonstar-⇒ ⦄ ⟩
-            ⟨ subst∼ (sR h) c′ ⟩)
+    → ℰ dr s r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νR h} ★⇒★)
+                ⦃ Bns = nonstar-⇒ ⦄ ⌉ ⟩
+            ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
   thenF c′ ih dr s {p′ = p′} Lp r w {δ} h pA vl vr t a =
     ℰ-bind₂ᵀ dr s p′ r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) cl)))
-      (just (cast (subst∼ (sR h) c′)))
+      (just (cast ⌈ subst∼ (sL h) cl ⌉))
+      (just (cast ⌈ subst∼ (sR h) c′ ⌉))
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))
@@ -325,14 +323,14 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
       (h : CastHyp Φs Φt dr w δ ν ν′)
     → PreB w (δr δ) (σR h) D′
     → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-    → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-        (Vr ⟨ subst∼ (sR h)
-                (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄) ⟩)
+    → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h)
+                (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄) ⌉ ⟩)
   proj？F c′ ih L dr n Lp r w h pA vl vr hyp with from-ground ★⇒★ c′
   proj？F .(id ★ ↦ id ★) ih L dr n {p′ = p′} Lp r w {δ} h pA vl vr (t , a)
       | same =
     ℰ-bind₂ᵀ dr n p′ r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) cl))) nothing
+      (just (cast ⌈ subst∼ (sL h) cl ⌉)) nothing
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))
@@ -366,14 +364,14 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
     → PreB w (δr δ) (σR h) D′
     → ∀ {Vl Vr} → Value Vl → Value Vr → Typedᴿ w ★ Vr
     → 𝒱 dr s p w (srcI h) Vl Vr
-    → ℰ dr s r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-        (Vr ⟨ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = νR h} ∀★)
-                ⦃ Bns = nonstar-∀ ⦄ ⟩
-            ⟨ subst∼ (sR h) c′ ⟩)
+    → ℰ dr s r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = νR h} ∀★)
+                ⦃ Bns = nonstar-∀ ⦄ ⌉ ⟩
+            ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
   thenA c′ ih dr s {p′ = p′} Lp r w {δ} h pA vl vr t a =
     ℰ-bind₂ᵀ dr s p′ r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) cl)))
-      (just (cast (subst∼ (sR h) c′)))
+      (just (cast ⌈ subst∼ (sL h) cl ⌉))
+      (just (cast ⌈ subst∼ (sR h) c′ ⌉))
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = `∀ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (∀ᶜ (id ★)) ⦃ Bns = nonstar-∀ ⦄))
@@ -392,14 +390,14 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
       (h : CastHyp Φs Φt dr w δ ν ν′)
     → PreB w (δr δ) (σR h) D′
     → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-    → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-        (Vr ⟨ subst∼ (sR h)
-                (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c′ ⦃ Bns = Dns ⦄) ⟩)
+    → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+        (Vr ⟨ ⌈ subst∼ (sR h)
+                (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ c′ ⦃ Bns = Dns ⦄) ⌉ ⟩)
   proj？A c′ ih L dr n Lp r w h pA vl vr hyp with from-ground ∀★ c′
   proj？A .(∀ᶜ (id ★)) ih L dr n {p′ = p′} Lp r w {δ} h pA vl vr (t , a)
       | same =
     ℰ-bind₂ᵀ dr n p′ r w {δ₁ = srcI h} {δ₂ = δ}
-      (just (cast (subst∼ (sL h) cl))) nothing
+      (just (cast ⌈ subst∼ (sL h) cl ⌉)) nothing
       (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = `∀ ★}
         (preB refl) (preB refl) t
         (？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (∀ᶜ (id ★)) ⦃ Bns = nonstar-∀ ⦄))

@@ -33,8 +33,9 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; fun; all;
-  genᵥ; ƛ_; Λ_; $; _↑_; _↓_)
+  genᵥ; seal; all♯; ƛ_; Λ_; $)
 open import Reduction using (_—→_; ground; expand; tag-untag)
 open import proof.LR.Precision
 open import proof.LR.World
@@ -65,12 +66,12 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)} {Ml Mr}
     → ℰ d n (⇒⊑⇒ q₁ q₂) w δ Ml Mr
     → ℰ d n (⇒⊑★ q₁ q₂) w δ Ml
-        (Mr ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
-                ⦃ Ans = nonstar-⇒ ⦄ ⟩)
+        (Mr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
+                ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
   injAfter⇒ d n q₁ q₂ w {μ′ = μ′} r =
     ℰ-bind₂ d n (⇒⊑⇒ q₁ q₂) (⇒⊑★ q₁ q₂) w nothing
-      (just (cast (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
-        ⦃ Ans = nonstar-⇒ ⦄)))
+      (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
+        ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       r
       (λ e k≤ ql qr a →
         ℰ-value d _ (⇒⊑★ q₁ q₂) _ ql (qr 《 inj 》) (injR⇒ d _ _ a))
@@ -80,9 +81,9 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)} {C}
       {c′ : μ′ ⊢ C ∼ ★ ⇒ ★} {Cns : NonStar C} {Ml Vr}
     → Value Vr → C ≢ ★ ⇒ ★
-    → (∀ {s} → s ≤ n → ℰ d s (⇒⊑⇒ q₁ q₂) w δ Ml (Vr ⟨ c′ ⟩))
+    → (∀ {s} → s ≤ n → ℰ d s (⇒⊑⇒ q₁ q₂) w δ Ml (Vr ⟨ ⌈ c′ ⌉ ⟩))
     → ℰ d n (⇒⊑★ q₁ q₂) w δ Ml
-        (Vr ⟨ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄ ⟩)
+        (Vr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄ ⌉ ⟩)
   groundR⇒ ≺ n q₁ q₂ w vr ne k =
     ℰ-stepR ≺ n (⇒⊑★ q₁ q₂) w
       (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
@@ -101,8 +102,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {bns : NonStar (★ ⇒ ★)} {Vl Vr}
     → Value Vl → Value Vr → 𝒱 d n (⇒⊑★ q₁ q₂) w δ Vl Vr
     → ℰ d n (⇒⊑⇒ q₁ q₂) w δ Vl
-        (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
-                ⦃ Bns = bns ⦄ ⟩)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
+                ⦃ Bns = bns ⦄ ⌉ ⟩)
   projR⇒ ≺ n w {bns = nonstar-⇒} vl
       (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Gns = nonstar-⇒ ⦄ 》)
       (tt , f) =
@@ -116,11 +117,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   projR⇒ ≺ n w vl (wr 《 fun 》) (() , f)
   projR⇒ ≺ n w vl (wr 《 all 》) (() , f)
   projR⇒ ≺ n w vl (wr 《 genᵥ A≢★ gs 》) (() , f)
+  projR⇒ ≺ n w vl (wr 《 seal 》) ()
+  projR⇒ ≺ n w vl (wr 《 all♯ 》) ()
   projR⇒ ≺ n w vl (ƛ N) ()
   projR⇒ ≺ n w vl (Λ v) ()
   projR⇒ ≺ n w vl ($ κ) ()
-  projR⇒ ≺ n w vl (v ↑ rv) ()
-  projR⇒ ≺ n w vl (v ↓ cv) ()
   projR⇒ ≻ zero w vl vr a = ℰ-zero ≻ (⇒⊑⇒ _ _) w
   projR⇒ ≻ (suc k) w {bns = nonstar-⇒} vl
       (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Gns = nonstar-⇒ ⦄ 》)
@@ -135,11 +136,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   projR⇒ ≻ (suc k) w vl (wr 《 fun 》) (() , f)
   projR⇒ ≻ (suc k) w vl (wr 《 all 》) (() , f)
   projR⇒ ≻ (suc k) w vl (wr 《 genᵥ A≢★ gs 》) (() , f)
+  projR⇒ ≻ (suc k) w vl (wr 《 seal 》) ()
+  projR⇒ ≻ (suc k) w vl (wr 《 all♯ 》) ()
   projR⇒ ≻ (suc k) w vl (ƛ N) ()
   projR⇒ ≻ (suc k) w vl (Λ v) ()
   projR⇒ ≻ (suc k) w vl ($ κ) ()
-  projR⇒ ≻ (suc k) w vl (v ↑ rv) ()
-  projR⇒ ≻ (suc k) w vl (v ↓ cv) ()
 
 ------------------------------------------------------------------------
 -- Any left cast into a function type against a right `c′ !` at `★ ⇒ ★`
@@ -157,9 +158,9 @@ bang⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B₁ B₂ : 
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (Vl ⟨ subst∼ (sL h) cl ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⟩)
+  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
 bang⇒ cl c′ ih L dr n p r₁ r₂ w h pC vl vr hyp
     with to-ground ★⇒★ c′
 bang⇒ cl .(id ★ ↦ id ★) ih L dr n p r₁ r₂ w h pC vl vr hyp
@@ -211,14 +212,14 @@ projThen : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′
   → PreB w (δr δ) (σR h) D′
   → ∀ {Vl Vr} → Value Vl → Value Vr → Typedᴿ w ★ Vr
   → 𝒱 dr s (⇒⊑★ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr s r w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩)
-      (Vr ⟨ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νR h} ★⇒★)
-              ⦃ Bns = nonstar-⇒ ⦄ ⟩
-          ⟨ subst∼ (sR h) c′ ⟩)
+  → ℰ dr s r w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩)
+      (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νR h} ★⇒★)
+              ⦃ Bns = nonstar-⇒ ⦄ ⌉ ⟩
+          ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
 projThen c d c′ ih dr s p₁ p₂ r w {δ} h pA vl vr t a =
   ℰ-bind₂ᵀ dr s (⇒⊑⇒ p₁ p₂) r w {δ₁ = srcI h} {δ₂ = δ}
-    (just (cast (subst∼ (sL h) (c ↦ d))))
-    (just (cast (subst∼ (sR h) c′)))
+    (just (cast ⌈ subst∼ (sL h) (c ↦ d) ⌉))
+    (just (cast ⌈ subst∼ (sR h) c′ ⌉))
     (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
       (preB refl) (preB refl) t
       (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))
@@ -239,15 +240,15 @@ case↦？⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B
   → PreB w (δr δ) (σR h) D′
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ dr n (⇒⊑★ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ subst∼ (sL h) (c ↦ d) ⟩)
-      (Vr ⟨ subst∼ (sR h)
-              (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄) ⟩)
+  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h)
+              (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄) ⌉ ⟩)
 case↦？⇒ c d c′ ih L dr n p₁ p₂ r w h pA vl vr hyp
     with from-ground ★⇒★ c′
 case↦？⇒ c d .(id ★ ↦ id ★) ih L dr n p₁ p₂ r w {δ} h pA {Vl} {Vr}
     vl vr (t , a) | same =
   ℰ-bind₂ᵀ dr n (⇒⊑⇒ p₁ p₂) r w {δ₁ = srcI h} {δ₂ = δ}
-    (just (cast (subst∼ (sL h) (c ↦ d)))) nothing
+    (just (cast ⌈ subst∼ (sL h) (c ↦ d) ⌉)) nothing
     (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
       (preB refl) (preB refl) t
       (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))

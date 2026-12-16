@@ -383,8 +383,9 @@ and, using `∀⊑` on terms (rule `Λ⊑ᴳ`):
   reads the store; only its size matters.
 
 Links: `Term` [CastTerms.agda:40](../CastTerms.agda),
-`Conv↑` [Conversion.agda:44](../Conversion.agda),
-`Conv↓` [Conversion.agda:58](../Conversion.agda),
+`_⊢_⇝_` [Coercion.agda:51](../Coercion.agda) (since Step 1a the
+conversions are coercions: `M ⟨ X ♭ R ⟩`, `M ⟨ X ♯ R ⟩`; see
+[step1a-design.md](step1a-design.md)),
 `TyStore` [TyStore.agda:15](../TyStore.agda).
 
 ## Generated conversions
@@ -432,9 +433,9 @@ Examples:
     ((ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ))⟪β↑𝔹⟫
         =  (id↑ ℕ ↦↓ id↓ ℕ) ↦↑ (seal β 𝔹 ↦↑ (id↓ ℕ ↦↑ id↑ ℕ))
 
-* `〖_,_↑_〗` [Conversion.agda:77](../Conversion.agda)
+* `〖_,_↑_〗` [Coercion.agda:895](../Coercion.agda)
   (written `_⟪_↑_⟫` here)
-* `makeConceal` [Conversion.agda:88](../Conversion.agda)
+* `makeConceal` [Coercion.agda:907](../Coercion.agda)
   (written `_⟪_↓_⟫` here)
 
 ## Values
@@ -494,7 +495,7 @@ The rules that differ from System F
     Γ ⊢ blame ⦂ A
 
 `Σ ⊢↑ c↑` checks that every `unseal X R` in `c↑` has `Σ ∋ X ⦂ R`
-(`_⊢↑_` [Conversion.agda:128](../Conversion.agda)). The cast rule does not check
+(`_⊢♯_` [Coercion.agda:853](../Coercion.agda)). The cast rule does not check
 the cast's mode environment `μ` against anything: a cast carries its own modes.
 
 
@@ -2150,7 +2151,7 @@ Each point with the place in the Agda or notes that supports it.
 
 1. `README.md`, then this file.
 2. The language: `Types.agda`, `Imprecision.agda`, `Consistency.agda`
-   (to `_⊢_∼_` and `refl∼`), `CastTerms.agda`, `Conversion.agda`,
+   (to `_⊢_∼_` and `refl∼`), `CastTerms.agda`, `Coercion.agda`,
    `Reduction.agda`.  Run the examples in `Example.agda`.
 3. The compiler: `Elaborate.agda`, `EagerCast.agda`.
 4. The statement, `GradualGuarantee.agda`, and its examples,

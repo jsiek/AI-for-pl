@@ -111,6 +111,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
+open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; fun; all)
 open import proof.LR.Precision
 open import proof.LR.World
@@ -178,7 +179,8 @@ CaseAt {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ {Φs} {Φt} p r =
   ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) A′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n r w δ (Vl ⟨ subst∼ (sL h) c ⟩) (Vr ⟨ subst∼ (sR h) c′ ⟩)
+  → ℰ d n r w δ (Vl ⟨ ⌈ subst∼ (sL h) c ⌉ ⟩)
+      (Vr ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
 
 ------------------------------------------------------------------------
 -- The cases not yet proved

@@ -7,8 +7,10 @@ module proof.DGG.CtxImp where
 --     operations.
 --   * Defines canonical store representations, local rebasing, occupancy,
 --     and wrapper-partner predicates used at cast boundaries.
+--   * Types seal coercions with an optional pivot (`_⊢↑[_]_`,
+--     `_⊢↓[_]_`).
 --   * Exports no term-imprecision relation and depends only on the underlying
---     type, store, consistency, conversion, and cast-term syntax layers.
+--     type, store, consistency, coercion, and cast-term syntax layers.
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; map)
@@ -23,21 +25,104 @@ open import TyStore using
   (TyStore; store-empty; store-lift; store-bind; _∋_⦂_; Z∋; S-bind∋)
 open import TermCtx using (TermCtx)
 open import Consistency using
-  (Env∼; _⊢_∼_; _⊢_∼★; _∼_; _↪ᵗ_; empty; keep; skip;
-   toRenameᵗ; id; _!)
-open import Conversion using (Conv↑; Conv↓; _⊢↑_; _⊢↓_)
-open import Conversion using
-  (unseal; _↦↑_; `∀↑_; id↑; seal; _↦↓_; `∀↓_; id↓;
-   ⊢↑-∀; ⊢↑-id; PivotJoin; join-none; join-left; join-right; join-both;
-   _⊢↑[_]_; ⊢↑-unsealˣ; ⊢↑-⇒ˣ; ⊢↑-∀ˣ; ⊢↑-∀-idˣ; ⊢↑-idˣ;
-   _⊢↓[_]_; ⊢↓-sealˣ; ⊢↓-⇒ˣ; ⊢↓-∀ˣ; ⊢↓-∀-idˣ; ⊢↓-idˣ)
+  (Env∼; _‼_; X♯; flipᵐ; _⊢_∼★; _↪ᵗ_; empty; keep; skip;
+   toRenameᵗ)
+  renaming (extᵐ to extᵐ∼)
+open import Coercion using (_⊢_⇝_; id; _↦_; _!; _♯_; _♭_; ∀♯_)
 open import Imprecision
-open import Primitives using (Const; Prim; constTy; primArgTy; primResultTy)
 open import CastTerms
-  using
-    (Term; Var; Value; Ctx; ⟨_,_,_⟩; _⊢_⦂_; `_ ; ƛ_; _·_; Λ_;
-     _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame; ⇑ᵗᵐ;
-     ⊢·; ⊢⟨⟩; ⊢•; ⊢reveal)
+  using (Term; Var; `_ ; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; blame)
+
+------------------------------------------------------------------------
+-- Seal coercions typed with an optional pivot
+------------------------------------------------------------------------
+
+-- The reveal-shaped (`⊢↑[_]`) and conceal-shaped (`⊢↓[_]`) seal
+-- coercions: unseals at positive and seals at negative positions, or
+-- the reverse, under `↦`, `∀♯` and identities.  The pivot of a
+-- composite coercion is the join of the pivots of its halves: an
+-- identity half contributes nothing, and two variable halves must
+-- agree.  An all-identity coercion therefore has pivot nothing and
+-- cannot be retyped at an arbitrary variable.
+
+data PivotJoin {Δ : TyCtx} :
+    Maybe (TyVar Δ) → Maybe (TyVar Δ) → Maybe (TyVar Δ) → Set where
+  join-none :
+      ----------------------------------
+      PivotJoin nothing nothing nothing
+
+  join-left : ∀ {X}
+      ------------------------------------
+    → PivotJoin (just X) nothing (just X)
+
+  join-right : ∀ {X}
+      ------------------------------------
+    → PivotJoin nothing (just X) (just X)
+
+  join-both : ∀ {X}
+      -------------------------------------
+    → PivotJoin (just X) (just X) (just X)
+
+infix 4 _⊢↑[_]_ _⊢↓[_]_
+
+mutual
+  data _⊢↑[_]_ {Δ : TyCtx} (Σ : TyStore Δ) :
+      Maybe (TyVar Δ) → ∀ {μ : Env∼ Δ} {A B} → μ ⊢ A ⇝ B → Set where
+    ⊢↑-unsealˣ : ∀ {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
+      → Σ ∋ X ⦂ R
+        ---------------------------------
+      → Σ ⊢↑[ just X ] _♭_ {μ = μ} X R ⦃ m ⦄
+
+    ⊢↑-⇒ˣ : ∀ {μ : Env∼ Δ} {p q r A A′ B B′}
+        {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
+      → PivotJoin p q r
+      → Σ ⊢↓[ p ] c
+      → Σ ⊢↑[ q ] d
+        -----------------
+      → Σ ⊢↑[ r ] c ↦ d
+
+    ⊢↑-∀ˣ : ∀ {μ : Env∼ Δ} {X A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
+      → store-lift Σ ⊢↑[ just (Fin.suc X) ] c
+        -------------------------
+      → Σ ⊢↑[ just X ] ∀♯ c
+
+    ⊢↑-∀-idˣ : ∀ {μ : Env∼ Δ} {A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
+      → store-lift Σ ⊢↑[ nothing ] c
+        -------------------------
+      → Σ ⊢↑[ nothing ] ∀♯ c
+
+    ⊢↑-idˣ : ∀ {μ : Env∼ Δ} {A} {a : Atom A}
+        -----------------------
+      → Σ ⊢↑[ nothing ] id {μ = μ} a
+
+  data _⊢↓[_]_ {Δ : TyCtx} (Σ : TyStore Δ) :
+      Maybe (TyVar Δ) → ∀ {μ : Env∼ Δ} {A B} → μ ⊢ A ⇝ B → Set where
+    ⊢↓-sealˣ : ∀ {μ : Env∼ Δ} {X R} {m : μ ‼ X ≡ X♯}
+      → Σ ∋ X ⦂ R
+        -------------------------------
+      → Σ ⊢↓[ just X ] _♯_ {μ = μ} X R ⦃ m ⦄
+
+    ⊢↓-⇒ˣ : ∀ {μ : Env∼ Δ} {p q r A A′ B B′}
+        {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
+      → PivotJoin p q r
+      → Σ ⊢↑[ p ] c
+      → Σ ⊢↓[ q ] d
+        -----------------
+      → Σ ⊢↓[ r ] c ↦ d
+
+    ⊢↓-∀ˣ : ∀ {μ : Env∼ Δ} {X A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
+      → store-lift Σ ⊢↓[ just (Fin.suc X) ] c
+        -------------------------
+      → Σ ⊢↓[ just X ] ∀♯ c
+
+    ⊢↓-∀-idˣ : ∀ {μ : Env∼ Δ} {A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
+      → store-lift Σ ⊢↓[ nothing ] c
+        -------------------------
+      → Σ ⊢↓[ nothing ] ∀♯ c
+
+    ⊢↓-idˣ : ∀ {μ : Env∼ Δ} {A} {a : Atom A}
+        -----------------------
+      → Σ ⊢↓[ nothing ] id {μ = μ} a
 
 ------------------------------------------------------------------------
 -- Local worlds
@@ -460,8 +545,10 @@ data NotTopTag {Δ : TyCtx} : Term Δ → Set where
   not-⦂∀ : ∀ {M A B} → NotTopTag (M ⦂∀ A [ B ])
   not-$ : ∀ κ → NotTopTag ($ κ)
   not-⊕ : ∀ {L M} op → NotTopTag (L ⊕[ op ] M)
-  not-↑ : ∀ {M A B} {c : Conv↑ Δ A B} → NotTopTag (M ↑ c)
-  not-↓ : ∀ {M A B} {c : Conv↓ Δ A B} → NotTopTag (M ↓ c)
+  not-↑ : ∀ {Σ X? M μ A B} {c : μ ⊢ A ⇝ B}
+    → Σ ⊢↑[ X? ] c → NotTopTag (M ⟨ c ⟩)
+  not-↓ : ∀ {Σ X? M μ A B} {c : μ ⊢ A ⇝ B}
+    → Σ ⊢↓[ X? ] c → NotTopTag (M ⟨ c ⟩)
   not-blame : NotTopTag blame
 
 CenterAligned : ∀ {Δᴸ Δᴿ Δ}
@@ -502,7 +589,7 @@ data Rep★PartnerOK {Δᴸ Δᴿ Δ}
 
   rep★-nonvar-tag : ∀ {P Xᴿ? M A G μ}
       {Gᵍ : Ground G} {G∼★ : μ ⊢ G ∼★}
-      {c : μ ⊢ A ∼ G} {Ans : NonStar A}
+      {c : μ ⊢ A ⇝ G} {Ans : NonStar A}
     → NonVar G
       ------------------------------------------------------------
     → Rep★PartnerOK W X P Xᴿ?
@@ -511,7 +598,7 @@ data Rep★PartnerOK {Δᴸ Δᴿ Δ}
 
   rep★-var-tag : ∀ {P M A Y μ}
       {Y∼★ : μ ⊢ (＇ Y) ∼★}
-      {c : μ ⊢ A ∼ ＇ Y} {Ans : NonStar A}
+      {c : μ ⊢ A ⇝ ＇ Y} {Ans : NonStar A}
     → CenterAligned W X Y
       ------------------------------------------------------------
     → Rep★PartnerOK W X P (just Y)
@@ -521,7 +608,7 @@ data Rep★PartnerOK {Δᴸ Δᴿ Δ}
   rep★-matched-inner-tags : ∀ {Y X₂ Y₂ V₂ U₂ Aᴸ Aᴿ μᴸ μᴿ}
       {X₂∼★ : μᴸ ⊢ (＇ X₂) ∼★}
       {Y₂∼★ : μᴿ ⊢ (＇ Y₂) ∼★}
-      {cX : μᴸ ⊢ Aᴸ ∼ ＇ X₂} {cY : μᴿ ⊢ Aᴿ ∼ ＇ Y₂}
+      {cX : μᴸ ⊢ Aᴸ ⇝ ＇ X₂} {cY : μᴿ ⊢ Aᴿ ⇝ ＇ Y₂}
       {AnsX : NonStar Aᴸ} {AnsY : NonStar Aᴿ}
     → X₂ ≢ X
     → CenterAligned W X₂ Y₂
@@ -533,13 +620,13 @@ data Rep★PartnerOK {Δᴸ Δᴿ Δ}
         (U₂ ⟨ _! {G = ＇ Y₂} ⦃ Gᵍ = ＇ Y₂ ⦄
               ⦃ G∼★ = Y₂∼★ ⦄ cY ⦃ Ans = AnsY ⦄ ⟩)
 
-  rep★-round-trip : ∀ {P Xᴿ? M′ A μ}
+  rep★-round-trip : ∀ {P Xᴿ? M′ A μ ν} {m : ν ‼ X ≡ X♯}
       {X∼★ : μ ⊢ (＇ X) ∼★}
-      {cX : μ ⊢ A ∼ ＇ X} {AnsX : NonStar A}
+      {cX : μ ⊢ A ⇝ ＇ X} {AnsX : NonStar A}
     → Rep★PartnerOK W X P Xᴿ? M′
       ------------------------------------------------------------
     → Rep★PartnerOK W X
-        ((P ↓ seal X ★)
+        ((P ⟨ _♯_ {μ = ν} X ★ ⦃ m ⦄ ⟩)
           ⟨ _! {G = ＇ X} ⦃ Gᵍ = ＇ X ⦄
               ⦃ G∼★ = X∼★ ⦄ cX ⦃ Ans = AnsX ⦄ ⟩)
         Xᴿ? M′
@@ -550,63 +637,64 @@ data Rep★PartnerOK {Δᴸ Δᴿ Δ}
 
 data SourceConcealOK {Δᴸ Δᴿ Δ}
     (W : World Δᴸ Δᴿ Δ) :
-    Term Δᴸ → {A A′ : Ty Δᴸ} → Conv↓ Δᴸ A A′
+    Term Δᴸ → ∀ {μ : Env∼ Δᴸ} {A A′ : Ty Δᴸ} → μ ⊢ A ⇝ A′
     → Maybe (TyVar Δᴿ) → Term Δᴿ → Set where
-  seal-nonstar-unmatched-ok : ∀ {P X R Xᴿ? M′}
+  seal-nonstar-unmatched-ok : ∀ {P μ X R Xᴿ? M′} {m : μ ‼ X ≡ X♯}
     → NonStar R
     → NoTargetOccupantAtSource W X
       ----------------------------------------------------
-    → SourceConcealOK W P (seal X R) Xᴿ? M′
+    → SourceConcealOK W P (_♯_ {μ = μ} X R ⦃ m ⦄) Xᴿ? M′
 
-  seal-nonstar-name-protected-ok : ∀ {P X R Y S M μ}
-      {c : μ ⊢ (＇ Y) ∼ ★}
+  seal-nonstar-name-protected-ok : ∀ {P μ X R Y S M ν ν′}
+      {m : μ ‼ X ≡ X♯} {m′ : ν ‼ Y ≡ X♯}
+      {c : ν′ ⊢ (＇ Y) ⇝ ★}
     → NonStar R
     → CenterAligned W X Y
       ----------------------------------------------------
-    → SourceConcealOK W P (seal X R) (just Y)
-        ((M ↓ seal Y S) ⟨ c ⟩)
+    → SourceConcealOK W P (_♯_ {μ = μ} X R ⦃ m ⦄) (just Y)
+        ((M ⟨ _♯_ {μ = ν} Y S ⦃ m′ ⦄ ⟩) ⟨ c ⟩)
 
-  fun-conceal-ok : ∀ {P A A′ B B′ Xᴿ? M′}
-      {c : Conv↑ Δᴸ A′ A} {d : Conv↓ Δᴸ B B′}
+  fun-conceal-ok : ∀ {P μ A A′ B B′ Xᴿ? M′}
+      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
       ----------------------------------------------------
-    → SourceConcealOK W P (c ↦↓ d) Xᴿ? M′
+    → SourceConcealOK W P (c ↦ d) Xᴿ? M′
 
-  all-conceal-ok : ∀ {P A B Xᴿ? M′}
-      {c : Conv↓ (Nat.suc Δᴸ) A B}
+  all-conceal-ok : ∀ {P μ A B Xᴿ? M′}
+      {c : extᵐ∼ μ ⊢ A ⇝ B}
       ----------------------------------------------------
-    → SourceConcealOK W P (`∀↓ c) Xᴿ? M′
+    → SourceConcealOK W P (∀♯ c) Xᴿ? M′
 
-  id-conceal-ok : ∀ {P A Xᴿ? M′}
+  id-conceal-ok : ∀ {P μ A Xᴿ? M′} {a : Atom A}
       ----------------------------------------------------
-    → SourceConcealOK W P (id↓ A) Xᴿ? M′
+    → SourceConcealOK W P (id {μ = μ} a) Xᴿ? M′
 
 data MatchedConcealPartnerOK {Δᴸ Δᴿ Δ}
     (W : World Δᴸ Δᴿ Δ) :
-    Term Δᴸ → {A A′ : Ty Δᴸ} → Conv↓ Δᴸ A A′
+    Term Δᴸ → ∀ {μ : Env∼ Δᴸ} {A A′ : Ty Δᴸ} → μ ⊢ A ⇝ A′
     → Maybe (TyVar Δᴿ) → Term Δᴿ → Set where
-  matched-seal-star-partner : ∀ {P X Xᴿ? M′}
+  matched-seal-star-partner : ∀ {P μ X Xᴿ? M′} {m : μ ‼ X ≡ X♯}
     → Rep★PartnerOK W X P Xᴿ? M′
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (seal X ★) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (_♯_ {μ = μ} X ★ ⦃ m ⦄) Xᴿ? M′
 
-  matched-seal-nonstar : ∀ {P X R Xᴿ? M′}
+  matched-seal-nonstar : ∀ {P μ X R Xᴿ? M′} {m : μ ‼ X ≡ X♯}
     → NonStar R
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (seal X R) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (_♯_ {μ = μ} X R ⦃ m ⦄) Xᴿ? M′
 
-  matched-fun-conceal-target : ∀ {P A A′ B B′ Xᴿ? M′}
-      {c : Conv↑ Δᴸ A′ A} {d : Conv↓ Δᴸ B B′}
+  matched-fun-conceal-target : ∀ {P μ A A′ B B′ Xᴿ? M′}
+      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (c ↦↓ d) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (c ↦ d) Xᴿ? M′
 
-  matched-all-conceal-target : ∀ {P A B Xᴿ? M′}
-      {c : Conv↓ (Nat.suc Δᴸ) A B}
+  matched-all-conceal-target : ∀ {P μ A B Xᴿ? M′}
+      {c : extᵐ∼ μ ⊢ A ⇝ B}
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (`∀↓ c) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (∀♯ c) Xᴿ? M′
 
-  matched-id-conceal-target : ∀ {P A Xᴿ? M′}
+  matched-id-conceal-target : ∀ {P μ A Xᴿ? M′} {a : Atom A}
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (id↓ A) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (id {μ = μ} a) Xᴿ? M′
 
 data TagRebaseAtᴸ {Δᴸ Δᴿ Δ}
     : World Δᴸ Δᴿ Δ → World Δᴸ Δᴿ Δ

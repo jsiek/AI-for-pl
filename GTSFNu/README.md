@@ -37,10 +37,11 @@ checker for it.  Source precision `M ⊑ M′`
 (`GradualTermImprecision.agda`) relates two programs that differ only
 in the precision of their type annotations.
 
-**Cast calculus** (`CastTerms.agda`, `Conversion.agda`): the target
-language adds casts `M ⟨ c ⟩` carrying consistency evidence, the
-conversions `M ↑ c` / `M ↓ c` that unseal and seal values at runtime
-type variables, and `blame`.
+**Cast calculus** (`CastTerms.agda`, `Coercion.agda`): the target
+language adds casts `M ⟨ c ⟩` carrying coercions `c : μ ⊢ A ⇝ B`
+(embedded consistency evidence, plus the seal `X ♯ R`, the unseal
+`X ♭ R` and the generated `∀♯` that seal and unseal values at runtime
+type variables), and `blame`.
 
 **Compilation** (`Compile.agda`, `Elaborate.agda`): `compileᴱ`
 translates a typed source program into the cast calculus, inserting a
@@ -110,7 +111,7 @@ Language definitions:
 | `GradualTermImprecision.agda` | Source precision `M ⊑ M′` |
 | `GradualTypeCheck.agda` | Type checker for the source language |
 | `TyStore.agda` | Type stores: runtime type variables and their bindings |
-| `Conversion.agda` | Seal/unseal conversions `↑` and `↓` |
+| `Coercion.agda` | Coercions `μ ⊢ A ⇝ B`: embedded evidence, seals, unseals |
 | `CastTerms.agda` | Cast-calculus syntax, values and typing |
 | `Reduction.agda` | Store-changing reduction and run observations |
 | `Compile.agda` | Compilation of source programs to the cast calculus |

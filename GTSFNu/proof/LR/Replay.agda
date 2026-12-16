@@ -42,7 +42,9 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
 
 open import Types
-open import Consistency using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ)
+open import Consistency
+  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; _∘↪_;
+         toRenameᵗ-∘)
 open import CastTerms using (Term; Value; renameᵗᵐ)
 open import TyStore using (TyStore)
 open import Reduction using (StoreChange; StoreChanges; keep; bind; [];
@@ -52,7 +54,6 @@ open import proof.LR.Steps using (_—→^_[_]_; none; embedᶜˢ)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.Reduction.Determinism using (value-run-stops;
   det-value-run; det-value-↠)
-open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.Precision
 open import proof.LR.World

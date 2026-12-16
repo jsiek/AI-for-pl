@@ -34,9 +34,10 @@ open import Relation.Nullary using (yes; no)
 open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; _⦂∀_[_];
-  _↑_; ⇑ᵗᵐ; renameᵗᵐ; GenSafe)
+  ⇑ᵗᵐ; renameᵗᵐ; GenSafe)
 import CastTerms as CT
-open import Conversion using (〖_,_↑_〗)
+open import Coercion using (⌈_⌉; 〖_,_↑_〗♯; subst-left-⇝; rename⇝)
+open import proof.Coercion using (⌈⌉-rename; ⌈⌉-subst-left)
 open import Reduction using (_—→_; _—→[_]_; β-id; bind; tag-untag; [];
   _∷_)
 open import proof.LR.Precision
@@ -44,8 +45,6 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (embedᶜˢ)
-open import proof.ImprecisionConsistency using (nonvar-occurs-nonstar)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   renameᵗ-id)
@@ -173,14 +172,14 @@ module NewVar (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
   -- `id β`: the left's identity step
   newSelf : ∀ k {μ : Env∼ (ΔL w)}
     → CastRel d k (X⊑★ os) (X⊑★ ot) w δs δt
-        (λ V → V ⟨ id {μ = μ} (＇ β) ⟩) (λ V → V)
+        (λ V → V ⟨ ⌈ id {μ = μ} (＇ β) ⌉ ⟩) (λ V → V)
   newSelf k vl vr a =
     ℰ-steps? d k (X⊑★ ot) w gt (step (β-id vl)) stay vl vr (toT (fromS a))
 
   -- `β!`: a value, related at `★` through β's tag
   newTo : ∀ k {μ : Env∼ (ΔL w)} (s : μ ⊢ ＇ β ∼★)
     → CastRel d k (X⊑★ os) (★⊑★ {Φ = Ψt}) w δs δt
-        (λ V → V ⟨ _! ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⟩)
+        (λ V → V ⟨ ⌈ _! ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⌉ ⟩)
         (λ V → V)
   newTo k s {Vl} {Vr} vl vr a =
     ℰ-value d k ★⊑★ w (vl 《 inj ⦃ ＇ β ⦄ ⦃ s ⦄ ⦃ nonstar-X ⦄ 》) vr
@@ -188,7 +187,7 @@ module NewVar (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
     where
     star′ : ∀ d k → tagRel d k w (tag w β) Vl Vr
       → 𝒱 d k (★⊑★ {Φ = Ψt}) w δt
-          (Vl ⟨ _! ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⟩) Vr
+          (Vl ⟨ ⌈ _! ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⌉ ⟩) Vr
     star′ ≺ k r = r
     star′ ≻ zero r = tt
     star′ ≻ (suc j) r = r
@@ -197,7 +196,7 @@ module NewVar (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
   untag : ∀ j {μ : Env∼ (ΔL w)} (s : μ ⊢★∼ ＇ β) {Vl Vr}
     → Value Vr → StarView d (suc j) w Vl Vr
     → ℰ d (suc j) (X⊑★ ot) w δt
-        (Vl ⟨ ？_ ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⟩) Vr
+        (Vl ⟨ ⌈ ？_ ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⌉ ⟩) Vr
   untag j s vr (tagged {Hᵍ = ＇ γ} {H∼★ = g} {Hns = nonstar-X} wv a)
       with γ ≟ β
   untag j s vr (tagged {Hᵍ = ＇ γ} {H∼★ = g} {Hns = nonstar-X} wv a)
@@ -218,7 +217,7 @@ module NewVar (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
 
   newFrom : ∀ k {μ : Env∼ (ΔL w)} (s : μ ⊢★∼ ＇ β)
     → CastRel d k (★⊑★ {Φ = Ψs}) (X⊑★ ot) w δs δt
-        (λ V → V ⟨ ？_ ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⟩)
+        (λ V → V ⟨ ⌈ ？_ ⦃ ＇ β ⦄ ⦃ s ⦄ (id (＇ β)) ⦃ nonstar-X ⦄ ⌉ ⟩)
         (λ V → V)
   newFrom zero s vl vr a = ℰ-zero d (X⊑★ ot) w
   newFrom (suc j) s vl vr a =
@@ -250,7 +249,7 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
   cg : genᵐ (νL h) ⊢ ⇑ᵗ (substᵗ (δl δ) A) ∼ substᵗ (extsᵗ (δl δ)) B
   cg = subst-left-∼ (substᵗ-shift (δl δ) A) (subst∼ (gen-SubstEnv∼ (sL h)) c)
 
-  safe₀ : GenSafe cg
+  safe₀ : GenSafe ⌈ cg ⌉
   safe₀ = gen-safe cg ne (substNonVar (extsᵗ (δl δ)) Bnv) (subst-∈ᵗ zB var-∈)
 
   cw : νL h ⊢ substᵗ (δl δ) A ∼ `∀ (substᵗ (extsᵗ (δl δ)) B)
@@ -294,23 +293,30 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     eBg : substᵗ (extsᵗ (δl δe)) B ≡ Bt
     eBg = sym (∀-inj (renameᵗ-subst ρv (δl δ) (`∀ B)))
 
+    eSh : renameᵗ (extᵗ ρv) (⇑ᵗ (substᵗ (δl δ) A))
+      ≡ ⇑ᵗ (renameᵗ ρv (substᵗ (δl δ) A))
+    eSh = renameᵗ-shift ρv (substᵗ (δl δ) A)
+
     cgρ : genᵐ (renameEnv∼ ρ (νL h))
       ⊢ ⇑ᵗ (renameᵗ ρv (substᵗ (δl δ) A)) ∼ Bt
-    cgρ = subst-left-∼ (renameᵗ-shift ρv (substᵗ (δl δ) A))
-      (rename∼ (extᵗ ρv) eg cg)
+    cgρ = subst-left-∼ eSh (rename∼ (extᵗ ρv) eg cg)
 
-    safeE : GenSafe cgρ
-    safeE = subst-left-gen-safe (renameᵗ-shift ρv (substᵗ (δl δ) A))
-      (renameGenSafe (extᵗ ρv) eg safe₀)
+    -- the renamed `gen`'s body is `⌈ cgρ ⌉`
+    cgρ≡ : subst-left-⇝ eSh (rename⇝ (extᵗ ρv) eg ⌈ cg ⌉) ≡ ⌈ cgρ ⌉
+    cgρ≡ = trans (cong (subst-left-⇝ eSh) (⌈⌉-rename _ _ eg cg))
+      (sym (⌈⌉-subst-left eSh (rename∼ (extᵗ ρv) eg cg)))
 
     Ml₁ : Term (suc (ΔL w′))
-    Ml₁ = ⇑ᵗᵐ Vl′ ⟨ cgρ ⟩ ↑ 〖 zero , ⇑ᵗ T ↑ Bt 〗
+    Ml₁ = ⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ Bt 〗♯ ⟩
 
-    stepL : renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
+    stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
       —→[ bind T ] Ml₁
     stepL =
-      subst (λ X → renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ X [ T ] —→[ bind T ] Ml₁)
-        (sym eBg) (β-gen′ (renameᵗᵐ-preserves-Value ρ vl) safeE)
+      subst₂ (λ X c₀ → renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ X [ T ] —→[ bind T ]
+                         ⇑ᵗᵐ Vl′ ⟨ c₀ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ Bt 〗♯ ⟩)
+        (sym eBg) cgρ≡
+        (β-gen′ (renameᵗᵐ-preserves-Value ρ vl)
+          (subst-left-gen-safe eSh (renameGenSafe (extᵗ ρv) eg safe₀)))
 
     -- α's tag is its entry: the clause's descriptor sealed by α
     ρ₁ : ΔL w′ ↪ᵗ suc (ΔL w′)
@@ -550,7 +556,8 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     preC₂ = PreB-↑ (PreB-↑ preC e) e₁
 
     -- the body cast, read through the hypotheses
-    castL₂ : ∀ (Q : Term (ΔL w₁)) → Q ⟨ subst∼ (sL hyp₂) c ⟩ ≡ Q ⟨ cgρ ⟩
+    castL₂ : ∀ (Q : Term (ΔL w₁))
+      → Q ⟨ ⌈ subst∼ (sL hyp₂) c ⌉ ⟩ ≡ Q ⟨ ⌈ cgρ ⌉ ⟩
     castL₂ Q =
       ≅ᶜ-⟨⟩ Q
         (≅-sym (rns (extᵗ ρv) eg (rq-gen (ren-after ρv prsL (sL h))) c)
@@ -593,21 +600,22 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     vr₁ = renameᵗᵐ-preserves-Value ρs vr
 
     -- the body, by the induction hypothesis
-    inner : ∀ {s} → s ≤ n → ℰ d s r₁ w₁ L.δβ (⇑ᵗᵐ Vl′ ⟨ cgρ ⟩) Vr′
+    inner : ∀ {s} → s ≤ n → ℰ d s r₁ w₁ L.δβ (⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩) Vr′
     inner {s} s≤ =
       ℰ-resp d s r₁ w₁ δ′≈
         (ℰᵍ-≡ (castL₂ (⇑ᵗᵐ Vl′)) refl
           (ih d s p₁ r₁ w₁ hyp₂ preC₂ vl₁ vr₁ (typed₁ , srcH s≤)))
 
     out : ℰ d n′ r₁ w′ (extOnlyI T L.Lt δe)
-      (renameᵗᵐ ρ (Vl ⟨ cw ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Vr′
+      (renameᵗᵐ ρ (Vl ⟨ ⌈ cw ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Vr′
     out = allocL d r₁ stepL (tagsLE w′ tg) (okBindLE w′ T tg)
       (λ {s} ls₀ →
-        ℰᵍ-≡ (cong (λ X → ⇑ᵗᵐ Vl′ ⟨ cgρ ⟩ ↑ 〖 zero , ⇑ᵗ T ↑ X 〗) eBg) refl
+        ℰᵍ-≡ (cong (λ X → ⇑ᵗᵐ Vl′ ⟨ ⌈ cgρ ⌉ ⟩ ⟨ 〖 zero , ⇑ᵗ T ↑ X 〗♯ ⟩) eBg)
+          refl
           (L.lamOnly (≤-trans (LStage-≤ d ls₀) (m≤n+m∸n n′ g))
             (inner (≤-trans (LStage-≤ d ls₀) (≤′⇒≤ le)))))
 
-  goal : OnlyCl d g n r₁ w δ (Vl ⟨ cw ⟩) Vr
+  goal : OnlyCl d g n r₁ w δ (Vl ⟨ ⌈ cw ⌉ ⟩) Vr
   goal e le (sdesc Xs Ys c₀) oc =
     ℰᵍ-map d _ _
       (λ l w″ e′ V V′ a′ → 𝒱≤-cast d l (≤′-trans l le) r₁ w″ a′)
@@ -617,7 +625,7 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
 genValueL : ∀ {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     ⦃ Bnv : NonVar B ⦄ ⦃ zB : zero ∈ᵗ B ⦄ {Θ} {μ : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
     (s : SubstEnv∼ ν μ σ) (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (ne : substᵗ σ A ≢ ★)
-    {V : Term Θ} → Value V → Value (V ⟨ cwG s c ne ⟩)
+    {V : Term Θ} → Value V → Value (V ⟨ ⌈ cwG s c ne ⌉ ⟩)
 genValueL ⦃ Bnv ⦄ ⦃ zB ⦄ {σ = σ} s c ne v =
   v 《 CT.genᵥ ⦃ Bnv = substNonVar (extsᵗ σ) Bnv ⦄
          ⦃ z∈B = subst-∈ᵗ zB var-∈ ⦄ ne
@@ -642,7 +650,7 @@ caseLGenNo : ∀ {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → (ne : substᵗ (δl δ) A ≢ ★)
-  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ cwG (sL h) c ne ⟩) Vr
+  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ cwG (sL h) c ne ⌉ ⟩) Vr
 caseLGenNo ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ ih {C′ = ★} ≺ n p b z r₁ w h pC vl vr
     (t , a) ne =
   ℰ-value ≺ n (∀⊑ b z r₁) w (genValueL ⦃ Bnv ⦄ ⦃ zB ⦄ (sL h) c ne vl) vr
@@ -658,7 +666,8 @@ caseLGenNo ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ ih {C′ = ★} ≻ (suc k) p b z r�
   ℰ-value ≻ (suc k) (∀⊑ b z r₁) w
     (genValueL ⦃ Bnv ⦄ ⦃ zB ⦄ (sL h) c ne vl) vr
     (injSame ≻ k p (∀⊑ b z r₁) (shapeG ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★) w vr a ,
-     Cl→allOnlyG b z r₁ k w {Vl = Vl ⟨ cwG ⦃ Bnv ⦄ ⦃ zB ⦄ (sL h) c ne ⟩}
+     Cl→allOnlyG b z r₁ k w
+       {Vl = Vl ⟨ ⌈ cwG ⦃ Bnv ⦄ ⦃ zB ⦄ (sL h) c ne ⌉ ⟩}
        {Vr = Vr}
        (MainGL.goal ⦃ Bnv ⦄ ⦃ zB ⦄ c ih ≻ 1 (suc k) p r₁ (revL₁ both b r₁)
          w h pC vl vr t a ne))
@@ -689,7 +698,7 @@ caseLGen : ∀ {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
       (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
-  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ subst∼ (sL h) ((gen c) A≢★) ⟩) Vr
+  → ℰ d n (∀⊑ b z r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) ((gen c) A≢★) ⌉ ⟩) Vr
 caseLGen {A = A} c A≢★ ih d n p b z r₁ w {δ} h pC vl vr hyp
     with substᵗ (δl δ) A ≟Ty ★
 caseLGen {A = A} ⦃ Bnv ⦄ ⦃ zB ⦄ c A≢★ ih d n p b z r₁ w {δ} h pC vl vr

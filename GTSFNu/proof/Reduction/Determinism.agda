@@ -65,21 +65,11 @@ det-pure (tag-untag-bad v₁ ne₁) (tag-untag v₂) = ⊥-elim (ne₁ refl)
 det-pure (tag-untag-bad v₁ ne₁) (tag-untag-bad v₂ ne₂) = refl
 det-pure (blame-bot-intro v₁) (blame-bot-intro v₂) = refl
 det-pure (blame-bot-intro v₁) blame-⟨⟩ = refl
-det-pure (β-reveal-⇒ v₁ w₁) (β-reveal-⇒ v₂ w₂) = refl
-det-pure (β-reveal-⇒ v₁ w₁) (blame-·₂ v₂) = ⊥-elim (notValue-blame w₁)
-det-pure (β-conceal-⇒ v₁ w₁) (β-conceal-⇒ v₂ w₂) = refl
-det-pure (β-conceal-⇒ v₁ w₁) (blame-·₂ v₂) = ⊥-elim (notValue-blame w₁)
-det-pure (id-reveal v₁) (id-reveal v₂) = refl
-det-pure (id-reveal v₁) blame-reveal = refl
-det-pure (id-conceal v₁) (id-conceal v₂) = refl
-det-pure (id-conceal v₁) blame-conceal = refl
-det-pure (conceal-reveal v₁) (conceal-reveal v₂) = refl
+det-pure (seal-unseal v₁) (seal-unseal v₂) = refl
 det-pure blame-·₁ blame-·₁ = refl
 det-pure blame-·₁ (blame-·₂ v₂) = refl
 det-pure (blame-·₂ v₁) (β v₂) = ⊥-elim (notValue-blame v₂)
 det-pure (blame-·₂ v₁) (β-⇒ v₂ w₂) = ⊥-elim (notValue-blame w₂)
-det-pure (blame-·₂ v₁) (β-reveal-⇒ v₂ w₂) = ⊥-elim (notValue-blame w₂)
-det-pure (blame-·₂ v₁) (β-conceal-⇒ v₂ w₂) = ⊥-elim (notValue-blame w₂)
 det-pure (blame-·₂ v₁) blame-·₁ = refl
 det-pure (blame-·₂ v₁) (blame-·₂ v₂) = refl
 det-pure blame-• blame-• = refl
@@ -88,10 +78,6 @@ det-pure blame-⟨⟩ (ground v₂ ne₂) = ⊥-elim (notValue-blame v₂)
 det-pure blame-⟨⟩ (expand v₂ ne₂) = ⊥-elim (notValue-blame v₂)
 det-pure blame-⟨⟩ (blame-bot-intro v₂) = refl
 det-pure blame-⟨⟩ blame-⟨⟩ = refl
-det-pure blame-reveal (id-reveal v₂) = refl
-det-pure blame-reveal blame-reveal = refl
-det-pure blame-conceal (id-conceal v₂) = refl
-det-pure blame-conceal blame-conceal = refl
 det-pure blame-⊕₁ blame-⊕₁ = refl
 det-pure blame-⊕₁ (blame-⊕₂ v₂) = refl
 det-pure (blame-⊕₂ v₁) blame-⊕₁ = refl
@@ -116,17 +102,11 @@ pure-det : ∀ {Δ Δ′} {M N₁ : Term Δ} {χ : StoreChange Δ Δ′}
   → _≡_ {A = Out Δ} (Δ , keep , N₁) (Δ′ , χ , N₂)
 pure-det p (pure-step q) with det-pure p q
 pure-det p (pure-step q) | refl = refl
-pure-det blame-⟨⟩ (β-inst v B≢★) = ⊥-elim (notValue-blame v)
+pure-det blame-⟨⟩ (β-inst v B≢★ eq) = ⊥-elim (notValue-blame v)
 pure-det (β v) (ξ-·₁ s eq) = ⊥-elim (value-no-step (ƛ _) s)
 pure-det (β v) (ξ-·₂ v′ s eq) = ⊥-elim (value-no-step v s)
 pure-det (β-⇒ v w) (ξ-·₁ s eq) = ⊥-elim (value-no-step (v 《 fun 》) s)
 pure-det (β-⇒ v w) (ξ-·₂ v′ s eq) = ⊥-elim (value-no-step w s)
-pure-det (β-reveal-⇒ v w) (ξ-·₁ s eq) =
-  ⊥-elim (value-no-step (v ↑ fun) s)
-pure-det (β-reveal-⇒ v w) (ξ-·₂ v′ s eq) = ⊥-elim (value-no-step w s)
-pure-det (β-conceal-⇒ v w) (ξ-·₁ s eq) =
-  ⊥-elim (value-no-step (v ↓ fun) s)
-pure-det (β-conceal-⇒ v w) (ξ-·₂ v′ s eq) = ⊥-elim (value-no-step w s)
 pure-det blame-·₁ (ξ-·₁ s eq) = ⊥-elim (blame-no-step s)
 pure-det blame-·₁ (ξ-·₂ v′ s eq) = ⊥-elim (notValue-blame v′)
 pure-det (blame-·₂ v) (ξ-·₁ s eq) = ⊥-elim (value-no-step v s)
@@ -143,12 +123,8 @@ pure-det (tag-untag-bad v ne) (ξ-⟨⟩ s eq) =
   ⊥-elim (value-no-step (v 《 inj 》) s)
 pure-det (blame-bot-intro v) (ξ-⟨⟩ s eq) = ⊥-elim (value-no-step v s)
 pure-det blame-⟨⟩ (ξ-⟨⟩ s eq) = ⊥-elim (blame-no-step s)
-pure-det (id-reveal v) (ξ-reveal s eq) = ⊥-elim (value-no-step v s)
-pure-det (conceal-reveal v) (ξ-reveal s eq) =
-  ⊥-elim (value-no-step (v ↓ seal) s)
-pure-det blame-reveal (ξ-reveal s eq) = ⊥-elim (blame-no-step s)
-pure-det (id-conceal v) (ξ-conceal s eq) = ⊥-elim (value-no-step v s)
-pure-det blame-conceal (ξ-conceal s eq) = ⊥-elim (blame-no-step s)
+pure-det (seal-unseal v) (ξ-⟨⟩ s eq) =
+  ⊥-elim (value-no-step (v 《 seal 》) s)
 pure-det (δ-⊕ d) (ξ-⊕₁ s eq) = ⊥-elim (value-no-step ($ _) s)
 pure-det (δ-⊕ d) (ξ-⊕₂ v′ s eq) = ⊥-elim (value-no-step ($ _) s)
 pure-det blame-⊕₁ (ξ-⊕₁ s eq) = ⊥-elim (blame-no-step s)
@@ -169,20 +145,17 @@ det (pure-step p) s = pure-det p s
 det (β-Λ v) (pure-step p) = sym-out (pure-det p (β-Λ v))
 det (β-Λ v) (β-Λ v′) = refl
 det (β-Λ v) (ξ-• s eqB eqA) = ⊥-elim (value-no-step (Λ v) s)
-det (β-inst v B≢★) (pure-step p) = sym-out (pure-det p (β-inst v B≢★))
-det (β-inst v B≢★) (β-inst v′ B≢★′) = refl
-det (β-inst v B≢★) (ξ-⟨⟩ s eq) = ⊥-elim (value-no-step v s)
+det (β-inst v B≢★ eq) (pure-step p) =
+  sym-out (pure-det p (β-inst v B≢★ eq))
+det (β-inst v B≢★ refl) (β-inst v′ B≢★′ refl) = refl
+det (β-inst v B≢★ eq) (ξ-⟨⟩ s eq′) = ⊥-elim (value-no-step v s)
 det (β-gen v A≢★ g) (pure-step p) = sym-out (pure-det p (β-gen v A≢★ g))
 det (β-gen v A≢★ g) (β-gen v′ A≢★′ g′) = refl
 det (β-gen v A≢★ g) (ξ-• s eqB eqA) =
   ⊥-elim (value-no-step (v 《 genᵥ A≢★ g 》) s)
-det (β-reveal-∀ v) (pure-step p) = sym-out (pure-det p (β-reveal-∀ v))
-det (β-reveal-∀ v) (β-reveal-∀ v′) = refl
-det (β-reveal-∀ v) (ξ-• s eqB eqA) = ⊥-elim (value-no-step (v ↑ all) s)
-det (β-conceal-∀ v) (pure-step p) = sym-out (pure-det p (β-conceal-∀ v))
-det (β-conceal-∀ v) (β-conceal-∀ v′) = refl
-det (β-conceal-∀ v) (ξ-• s eqB eqA) =
-  ⊥-elim (value-no-step (v ↓ all) s)
+det (β-∀♯ v) (pure-step p) = sym-out (pure-det p (β-∀♯ v))
+det (β-∀♯ v) (β-∀♯ v′) = refl
+det (β-∀♯ v) (ξ-• s eqB eqA) = ⊥-elim (value-no-step (v 《 all♯ 》) s)
 det (ξ-·₁ s eq) (pure-step p) = sym-out (pure-det p (ξ-·₁ s eq))
 det (ξ-·₁ s refl) (ξ-·₁ s′ refl) with det s s′
 det (ξ-·₁ s refl) (ξ-·₁ s′ refl) | refl = refl
@@ -195,22 +168,13 @@ det (ξ-• s eqB eqA) (pure-step p) = sym-out (pure-det p (ξ-• s eqB eqA))
 det (ξ-• s eqB eqA) (β-Λ v) = ⊥-elim (value-no-step (Λ v) s)
 det (ξ-• s eqB eqA) (β-gen v A≢★ g) =
   ⊥-elim (value-no-step (v 《 genᵥ A≢★ g 》) s)
-det (ξ-• s eqB eqA) (β-reveal-∀ v) = ⊥-elim (value-no-step (v ↑ all) s)
-det (ξ-• s eqB eqA) (β-conceal-∀ v) =
-  ⊥-elim (value-no-step (v ↓ all) s)
+det (ξ-• s eqB eqA) (β-∀♯ v) = ⊥-elim (value-no-step (v 《 all♯ 》) s)
 det (ξ-• s refl refl) (ξ-• s′ refl refl) with det s s′
 det (ξ-• s refl refl) (ξ-• s′ refl refl) | refl = refl
 det (ξ-⟨⟩ s eq) (pure-step p) = sym-out (pure-det p (ξ-⟨⟩ s eq))
-det (ξ-⟨⟩ s eq) (β-inst v B≢★) = ⊥-elim (value-no-step v s)
+det (ξ-⟨⟩ s eq) (β-inst v B≢★ eq′) = ⊥-elim (value-no-step v s)
 det (ξ-⟨⟩ s refl) (ξ-⟨⟩ s′ refl) with det s s′
 det (ξ-⟨⟩ s refl) (ξ-⟨⟩ s′ refl) | refl = refl
-det (ξ-reveal s eq) (pure-step p) = sym-out (pure-det p (ξ-reveal s eq))
-det (ξ-reveal s refl) (ξ-reveal s′ refl) with det s s′
-det (ξ-reveal s refl) (ξ-reveal s′ refl) | refl = refl
-det (ξ-conceal s eq) (pure-step p) =
-  sym-out (pure-det p (ξ-conceal s eq))
-det (ξ-conceal s refl) (ξ-conceal s′ refl) with det s s′
-det (ξ-conceal s refl) (ξ-conceal s′ refl) | refl = refl
 det (ξ-⊕₁ s eq) (pure-step p) = sym-out (pure-det p (ξ-⊕₁ s eq))
 det (ξ-⊕₁ s refl) (ξ-⊕₁ s′ refl) with det s s′
 det (ξ-⊕₁ s refl) (ξ-⊕₁ s′ refl) | refl = refl

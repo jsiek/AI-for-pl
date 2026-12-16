@@ -15,9 +15,13 @@ open import Types
 open import TyStore using (TyStore; store-empty)
 open import TermCtx using (Z)
 open import Consistency
-open import Conversion
+  using (_⊢_∼_; _∼_; idᶜ; flipᵐ; instᵐ; genᵐ; extᵐ; renameEnv∼; wk↪ᵗ;
+         X♯)
+import Consistency as ∼
+open import Coercion
 open import Primitives
 open import CastTerms
+open import Compile using (cast)
 open import Reduction
 open import Eval using (step?; value?)
 import proof.DGG.OneStep as Step
@@ -42,6 +46,10 @@ instance
   X∈X⇒X-instance : ∀ {Δ} → 0 ∈ᵗ (＇_ {suc Δ} 0 ⇒ ＇ 0)
   X∈X⇒X-instance = ∈-fun-left var-∈
 
+  -- the seals below are at closed modes, where the mode proof is `refl`
+  X♯-refl : X♯ ≡ X♯
+  X♯-refl = refl
+
 polyId : Term 0
 polyId = Λ (ƛ (` 0))
 
@@ -55,22 +63,22 @@ c-⊢ : ∅ ⊢ c ⦂ ℕᵗ
 c-⊢ = ⊢$ (κℕ 7)
 
 X! : instᵐ (idᶜ {Δ = 0}) ⊢ ＇ 0 ∼ ★
-X! = id (＇ 0) !
+X! = ∼.id (＇ 0) ∼.!
 
 X? : genᵐ (idᶜ {Δ = 0}) ⊢ ★ ∼ ＇ 0
-X? = ？ (id (＇ 0))
+X? = ∼.？ (∼.id (＇ 0))
 
 X?-inst-domain : flipᵐ (instᵐ (idᶜ {Δ = 0})) ⊢ ★ ∼ ＇ 0
-X?-inst-domain = ？ (id (＇ 0))
+X?-inst-domain = ∼.？ (∼.id (＇ 0))
 
 X!-gen-domain : flipᵐ (genᵐ (idᶜ {Δ = 0})) ⊢ ＇ 0 ∼ ★
-X!-gen-domain = id (＇ 0) !
+X!-gen-domain = ∼.id (＇ 0) ∼.!
 
 ν̅α-α♯→α♭ : (`∀ X⇒X) ∼ (★ ⇒ ★)
-ν̅α-α♯→α♭ = (inst (X?-inst-domain ↦ X!)) (λ ())
+ν̅α-α♯→α♭ = (∼.inst (X?-inst-domain ∼.↦ X!)) (λ ())
 
 να-α!→α? : (★ ⇒ ★) ∼ (`∀ X⇒X)
-να-α!→α? = (gen (X!-gen-domain ↦ X?)) (λ ())
+να-α!→α? = (∼.gen (X!-gen-domain ∼.↦ X?)) (λ ())
 
 ------------------------------------------------------------------------
 -- Cambridge26 Example 12: up and then down
@@ -81,14 +89,13 @@ X!-gen-domain = id (＇ 0) !
 
 example12-right : Term 0
 example12-right =
-  (((polyId ⟨ ν̅α-α♯→α♭ ⟩) ⟨ να-α!→α? ⟩)
+  (((polyId ⟨ ⌈ ν̅α-α♯→α♭ ⌉ ⟩) ⟨ ⌈ να-α!→α? ⌉ ⟩)
     ⦂∀ X⇒X [ ℕᵗ ]) · c
 
 example12-right-⊢ : ∅ ⊢ example12-right ⦂ ℕᵗ
 example12-right-⊢ =
   ⊢·
-    (⊢• (⊢⟨⟩
-      (⊢⟨⟩ polyId-⊢ ν̅α-α♯→α♭) να-α!→α?))
+    (⊢• (cast (cast polyId-⊢ ν̅α-α♯→α♭) να-α!→α?))
     c-⊢
 
 example12-left : Term 0
@@ -112,10 +119,10 @@ right₀ : Term 0
 right₀ =
   ((((Λ (ƛ (` 0)))
     ⟨ (inst_ {μ = idᶜ {Δ = 0}} ⦃ z∈A = ∈-fun-left var-∈ ⦄
-        (X?-inst-domain ↦ X!)
+        (⌈ X?-inst-domain ⌉ ↦ ⌈ X! ⌉)
         (λ ())) ⟩)
     ⟨ (gen_ {μ = idᶜ {Δ = 0}} ⦃ z∈B = ∈-fun-left var-∈ ⦄
-        (X!-gen-domain ↦ X?) (λ ())) ⟩)
+        (⌈ X!-gen-domain ⌉ ↦ ⌈ X? ⌉) (λ ())) ⟩)
     ⦂∀ (＇ 0 ⇒ ＇ 0) [ ‵ `ℕ ]) · $ (κℕ 7)
 
 right-store₀ : TyStore 0
@@ -128,7 +135,7 @@ right-step₀ = from-just-step (step? right-store₀ right₀) refl
 right₁ : Term (Δ′ right-step₀)
 right₁ =
   ((((Λ (ƛ (` 0))) ⦂∀ (＇ 0 ⇒ ＇ 0) [ ＇ 0 ])
-      ↑ (seal 0 ★ ↦↑ unseal 0 ★)
+      ⟨ (0 ♯ ★ ↦ _♭_ {μ = sealᵐ {1}} 0 ★) ⟩
       ⟨ id {μ = flipᵐ (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))} ★ ↦
         id {μ = renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})} ★ ⟩
       ⟨ (gen_ {μ = extᵐ (idᶜ {Δ = 0})}
@@ -142,15 +149,15 @@ right₁ =
 right-store₁ : TyStore (Δ′ right-step₀)
 right-store₁ = store-after right-step₀
 
--- 2. β-Λ under the first reveal/cast wrappers.
+-- 2. β-Λ under the first reveal and cast wrappers.
 right-step₁ : OneStep right-store₁ right₁
 right-step₁ = from-just-step (step? right-store₁ right₁) refl
 
 right₂ : Term (Δ′ right-step₁)
 right₂ =
   (((((ƛ (` 0))
-    ↑ (seal 0 (＇ 1) ↦↑ unseal 0 (＇ 1)))
-    ↑ (seal 1 ★ ↦↑ unseal 1 ★))
+    ⟨ (0 ♯ (＇ 1) ↦ _♭_ {μ = sealᵐ {2}} 0 (＇ 1)) ⟩)
+    ⟨ (1 ♯ ★ ↦ _♭_ {μ = extᵐ (sealᵐ {1})} 1 ★) ⟩)
     ⟨ id {μ = flipᵐ (applyEnv (bind (＇ 0))
         (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ↦
       id {μ = applyEnv (bind (＇ 0))
@@ -174,8 +181,8 @@ right-step₂ = from-just-step (step? right-store₂ right₂) refl
 right₃ : Term (Δ′ right-step₂)
 right₃ =
   ((((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    ↑ (seal 2 ★ ↦↑ unseal 2 ★))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    ⟨ (2 ♯ ★ ↦ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★) ⟩)
     ⟨ id {μ = flipᵐ (renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))))} ★ ↦
@@ -190,21 +197,21 @@ right₃ =
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0})))}
         (id (＇ 0))) ⟩)
-    ↑ (seal 0 (‵ `ℕ) ↦↑ unseal 0 (‵ `ℕ)))
+    ⟨ (0 ♯ (‵ `ℕ) ↦ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ)) ⟩)
     · $ (κℕ 7)
 
 right-store₃ : TyStore (Δ′ right-step₂)
 right-store₃ = store-after right-step₂
 
--- 4. β-reveal-⇒ distributes the outer function reveal.
+-- 4. β-⇒ distributes the outer function reveal.
 right-step₃ : OneStep right-store₃ right₃
 right-step₃ = from-just-step (step? right-store₃ right₃) refl
 
 right₄ : Term (Δ′ right-step₃)
 right₄ =
   (((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    ↑ (seal 2 ★ ↦↑ unseal 2 ★))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    ⟨ (2 ♯ ★ ↦ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★) ⟩)
     ⟨ id {μ = flipᵐ (renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))))} ★ ↦
@@ -219,8 +226,8 @@ right₄ =
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0})))}
         (id (＇ 0))) ⟩)
-    · ($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
-  ↑ unseal 0 (‵ `ℕ)
+    · ($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₄ : TyStore (Δ′ right-step₃)
 right-store₄ = store-after right-step₃
@@ -232,15 +239,15 @@ right-step₄ = from-just-step (step? right-store₄ right₄) refl
 right₅ : Term (Δ′ right-step₄)
 right₅ =
   (((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    ↑ (seal 2 ★ ↦↑ unseal 2 ★))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    ⟨ (2 ♯ ★ ↦ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★) ⟩)
     ⟨ id {μ = flipᵐ (renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0}))))} ★ ↦
       id {μ = renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ⟩)
-    · (($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+    · (($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
       ⟨ id {μ = flipᵐ (genᵐ
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
@@ -249,7 +256,7 @@ right₅ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₅ : TyStore (Δ′ right-step₄)
 right-store₅ = store-after right-step₄
@@ -261,9 +268,9 @@ right-step₅ = from-just-step (step? right-store₅ right₅) refl
 right₆ : Term (Δ′ right-step₅)
 right₆ =
   (((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    ↑ (seal 2 ★ ↦↑ unseal 2 ★))
-    · ((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    ⟨ (2 ♯ ★ ↦ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★) ⟩)
+    · ((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
       ⟨ id {μ = flipᵐ (genᵐ
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
@@ -278,7 +285,7 @@ right₆ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₆ : TyStore (Δ′ right-step₅)
 right-store₆ = store-after right-step₅
@@ -290,9 +297,9 @@ right-step₆ = from-just-step (step? right-store₆ right₆) refl
 right₇ : Term (Δ′ right-step₆)
 right₇ =
   (((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    ↑ (seal 2 ★ ↦↑ unseal 2 ★))
-    · (($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    ⟨ (2 ♯ ★ ↦ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★) ⟩)
+    · (($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
       ⟨ id {μ = flipᵐ (genᵐ
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
@@ -304,26 +311,26 @@ right₇ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₇ : TyStore (Δ′ right-step₆)
 right-store₇ = store-after right-step₆
 
--- 8. β-reveal-⇒ distributes the next function reveal.
+-- 8. β-⇒ distributes the next function reveal.
 right-step₇ : OneStep right-store₇ right₇
 right-step₇ = from-just-step (step? right-store₇ right₇) refl
 
 right₈ : Term (Δ′ right-step₇)
 right₈ =
   (((((ƛ (` 0))
-    ↑ (seal 1 (＇ 2) ↦↑ unseal 1 (＇ 2)))
-    · ((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+    ⟨ (1 ♯ (＇ 2) ↦ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2)) ⟩)
+    · ((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
       ⟨ id {μ = flipᵐ (genᵐ
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
         (＇ 0) ! ⟩)
-      ↓ seal 2 ★))
-    ↑ unseal 2 ★)
+      ⟨ _♯_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩))
+    ⟨ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
     ⟨ id {μ = renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ⟩)
@@ -331,27 +338,27 @@ right₈ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₈ : TyStore (Δ′ right-step₇)
 right-store₈ = store-after right-step₇
 
--- 9. β-reveal-⇒ distributes the innermost function reveal.
+-- 9. β-⇒ distributes the innermost function reveal.
 right-step₈ : OneStep right-store₈ right₈
 right-step₈ = from-just-step (step? right-store₈ right₈) refl
 
 right₉ : Term (Δ′ right-step₈)
 right₉ =
   (((((ƛ (` 0))
-    · (((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+    · (((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
       ⟨ id {μ = flipᵐ (genᵐ
           (applyEnv (bind (＇ 0))
             (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
         (＇ 0) ! ⟩)
-      ↓ seal 2 ★)
-      ↓ seal 1 (＇ 2)))
-    ↑ unseal 1 (＇ 2))
-    ↑ unseal 2 ★)
+      ⟨ _♯_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
+      ⟨ _♯_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2) ⟩))
+    ⟨ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2) ⟩)
+    ⟨ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
     ⟨ id {μ = renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ⟩)
@@ -359,7 +366,7 @@ right₉ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₉ : TyStore (Δ′ right-step₈)
 right-store₉ = store-after right-step₈
@@ -370,15 +377,15 @@ right-step₉ = from-just-step (step? right-store₉ right₉) refl
 
 right₁₀ : Term (Δ′ right-step₉)
 right₁₀ =
-  ((((((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+  ((((((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
     ⟨ id {μ = flipᵐ (genᵐ
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
       (＇ 0) ! ⟩)
-    ↓ seal 2 ★)
-    ↓ seal 1 (＇ 2))
-    ↑ unseal 1 (＇ 2))
-    ↑ unseal 2 ★)
+    ⟨ _♯_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
+    ⟨ _♯_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2) ⟩)
+    ⟨ _♭_ {μ = extᵐ (sealᵐ {2})} 1 (＇ 2) ⟩)
+    ⟨ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
     ⟨ id {μ = renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ⟩)
@@ -386,24 +393,24 @@ right₁₀ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₁₀ : TyStore (Δ′ right-step₉)
 right-store₁₀ = store-after right-step₉
 
--- 11. conceal-reveal cancels one abstract-boundary round trip.
+-- 11. seal-unseal cancels one abstract-boundary round trip.
 right-step₁₀ : OneStep right-store₁₀ right₁₀
 right-step₁₀ = from-just-step (step? right-store₁₀ right₁₀) refl
 
 right₁₁ : Term (Δ′ right-step₁₀)
 right₁₁ =
-  ((((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+  ((((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
     ⟨ id {μ = flipᵐ (genᵐ
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
       (＇ 0) ! ⟩)
-    ↓ seal 2 ★)
-    ↑ unseal 2 ★)
+    ⟨ _♯_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
+    ⟨ _♭_ {μ = extᵐ (extᵐ (sealᵐ {1}))} 2 ★ ⟩)
     ⟨ id {μ = renameEnv∼ wk↪ᵗ
         (applyEnv (bind (＇ 0))
           (renameEnv∼ wk↪ᵗ (idᶜ {Δ = 0})))} ★ ⟩)
@@ -411,18 +418,18 @@ right₁₁ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₁₁ : TyStore (Δ′ right-step₁₀)
 right-store₁₁ = store-after right-step₁₀
 
--- 12. conceal-reveal cancels the next abstract-boundary round trip.
+-- 12. seal-unseal cancels the next abstract-boundary round trip.
 right-step₁₁ : OneStep right-store₁₁ right₁₁
 right-step₁₁ = from-just-step (step? right-store₁₁ right₁₁) refl
 
 right₁₂ : Term (Δ′ right-step₁₁)
 right₁₂ =
-  (((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+  (((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
     ⟨ id {μ = flipᵐ (genᵐ
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
@@ -434,7 +441,7 @@ right₁₂ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩)
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₁₂ : TyStore (Δ′ right-step₁₁)
 right-store₁₂ = store-after right-step₁₁
@@ -445,7 +452,7 @@ right-step₁₂ = from-just-step (step? right-store₁₂ right₁₂) refl
 
 right₁₃ : Term (Δ′ right-step₁₂)
 right₁₃ =
-  ((($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
+  ((($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
     ⟨ id {μ = flipᵐ (genᵐ
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0}))))}
@@ -454,7 +461,7 @@ right₁₃ =
         (applyEnv (bind (＇ 0))
           (applyEnv (bind ★) (idᶜ {Δ = 0})))}
       (id (＇ 0)) ⟩)
-  ↑ unseal 0 (‵ `ℕ)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₁₃ : TyStore (Δ′ right-step₁₂)
 right-store₁₃ = store-after right-step₁₂
@@ -465,13 +472,13 @@ right-step₁₃ = from-just-step (step? right-store₁₃ right₁₃) refl
 
 right₁₄ : Term (Δ′ right-step₁₃)
 right₁₄ =
-  ($ (κℕ 7) ↓ seal 0 (‵ `ℕ))
-  ↑ unseal 0 (‵ `ℕ)
+  ($ (κℕ 7) ⟨ _♯_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩)
+  ⟨ _♭_ {μ = sealᵐ {3}} 0 (‵ `ℕ) ⟩
 
 right-store₁₄ : TyStore (Δ′ right-step₁₃)
 right-store₁₄ = store-after right-step₁₃
 
--- 15. conceal-reveal exposes the original natural-number value.
+-- 15. seal-unseal exposes the original natural-number value.
 right-step₁₄ : OneStep right-store₁₄ right₁₄
 right-step₁₄ = from-just-step (step? right-store₁₄ right₁₄) refl
 
@@ -540,21 +547,21 @@ left-step₀ = from-just-step (step? left-store₀ left₀) refl
 
 left₁ : Term (Δ′ left-step₀)
 left₁ =
-  ((ƛ (` 0)) ↑ (seal 0 (‵ `ℕ) ↦↑ unseal 0 (‵ `ℕ)))
+  ((ƛ (` 0)) ⟨ 0 ♯ (‵ `ℕ) ↦ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩)
     · $ (κℕ 7)
 
 left-store₁ : TyStore (Δ′ left-step₀)
 left-store₁ = store-after left-step₀
 
--- 2. β-reveal-⇒ distributes the generated conversion across application.
+-- 2. β-⇒ distributes the generated reveal across application.
 left-step₁ : OneStep left-store₁ left₁
 left-step₁ = from-just-step (step? left-store₁ left₁) refl
 
 left₂ : Term (Δ′ left-step₁)
 left₂ =
   ((ƛ (` 0)) ·
-    (($ (κℕ 7)) ↓ seal 0 (‵ `ℕ)))
-  ↑ unseal 0 (‵ `ℕ)
+    (($ (κℕ 7)) ⟨ _♯_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩))
+  ⟨ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩
 
 left-store₂ : TyStore (Δ′ left-step₁)
 left-store₂ = store-after left-step₁
@@ -565,13 +572,13 @@ left-step₂ = from-just-step (step? left-store₂ left₂) refl
 
 left₃ : Term (Δ′ left-step₂)
 left₃ =
-  (($ (κℕ 7)) ↓ seal 0 (‵ `ℕ))
-  ↑ unseal 0 (‵ `ℕ)
+  (($ (κℕ 7)) ⟨ _♯_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩)
+  ⟨ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩
 
 left-store₃ : TyStore (Δ′ left-step₂)
 left-store₃ = store-after left-step₂
 
--- 4. conceal-reveal exposes the natural-number value.
+-- 4. seal-unseal exposes the natural-number value.
 left-step₃ : OneStep left-store₃ left₃
 left-step₃ = from-just-step (step? left-store₃ left₃) refl
 
@@ -592,13 +599,13 @@ example12-left-reduction : example12-left —↠[ left-changes ] left-final
 example12-left-reduction =
   ((Λ (ƛ (` 0))) ⦂∀ (＇ 0 ⇒ ＇ 0) [ ‵ `ℕ ]) · $ (κℕ 7)
   —→[ bind (‵ `ℕ) ]⟨ reduction left-step₀ ⟩
-  ((ƛ (` 0)) ↑ (seal 0 (‵ `ℕ) ↦↑ unseal 0 (‵ `ℕ)))
+  ((ƛ (` 0)) ⟨ 0 ♯ (‵ `ℕ) ↦ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩)
     · $ (κℕ 7)
   —→[ keep ]⟨ reduction left-step₁ ⟩
-  ((ƛ (` 0)) · (($ (κℕ 7)) ↓ seal 0 (‵ `ℕ)))
-  ↑ unseal 0 (‵ `ℕ)
+  ((ƛ (` 0)) · (($ (κℕ 7)) ⟨ _♯_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩))
+  ⟨ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩
   —→[ keep ]⟨ reduction left-step₂ ⟩
-  (($ (κℕ 7)) ↓ seal 0 (‵ `ℕ))
-  ↑ unseal 0 (‵ `ℕ)
+  (($ (κℕ 7)) ⟨ _♯_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩)
+  ⟨ _♭_ {μ = sealᵐ {1}} 0 (‵ `ℕ) ⟩
   —→[ keep ]⟨ reduction left-step₃ ⟩
   $ (κℕ 7) ∎[]

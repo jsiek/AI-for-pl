@@ -16,6 +16,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Types
 open import TyStore using (store-empty)
 open import Consistency
+open import Coercion using (⌈_⌉; ♯-⌈⌉)
 open import Primitives
 open import CastTerms
 open import Reduction
@@ -72,11 +73,18 @@ bool-⊢ b = ⊢$ (κ𝔹 b)
 ℕ? : ★ ∼ ℕᵗ
 ℕ? = ？ (id (‵ `ℕ))
 
+-- a cast by embedded evidence, valid in every store
+⊢cast : ∀ {Γ : Ctx} {M A B} {μ : Env∼ (Δᵉ Γ)}
+  → Γ ⊢ M ⦂ A
+  → (c : μ ⊢ A ∼ B)
+  → Γ ⊢ M ⟨ ⌈ c ⌉ ⟩ ⦂ B
+⊢cast M⊢ c = ⊢⟨⟩ M⊢ ⌈ c ⌉ (♯-⌈⌉ c refl)
+
 nat★ : ℕ → Term 0
-nat★ n = nat n ⟨ ℕ! ⟩
+nat★ n = nat n ⟨ ⌈ ℕ! ⌉ ⟩
 
 nat★-⊢ : ∀ n → ∅ ⊢ nat★ n ⦂ ★
-nat★-⊢ n = ⊢⟨⟩ (nat-⊢ n) ℕ!
+nat★-⊢ n = ⊢cast (nat-⊢ n) ℕ!
 
 ------------------------------------------------------------------------
 -- The empty universal fallback eagerly blames
@@ -92,18 +100,18 @@ Bottom = `∀ (＇ 0)
 ℕ!¹ = id (‵ `ℕ) !
 
 universalDynamic : Term 0
-universalDynamic = Λ (($ (κℕ 0)) ⟨ ℕ!¹ ⟩)
+universalDynamic = Λ (($ (κℕ 0)) ⟨ ⌈ ℕ!¹ ⌉ ⟩)
 
 universalDynamic-⊢ : ∅ ⊢ universalDynamic ⦂ UniversalGround
 universalDynamic-⊢ =
-  ⊢Λ (($ (κℕ 0)) 《 inj 》) (⊢⟨⟩ (⊢$ (κℕ 0)) ℕ!¹)
+  ⊢Λ (($ (κℕ 0)) 《 inj 》) (⊢cast (⊢$ (κℕ 0)) ℕ!¹)
 
 botIntroExample : Term 0
 botIntroExample =
-  universalDynamic ⟨ bot-intro {μ = idᶜ {Δ = 0}} ⟩
+  universalDynamic ⟨ ⌈ bot-intro {μ = idᶜ {Δ = 0}} ⌉ ⟩
 
 botIntroExample-⊢ : ∅ ⊢ botIntroExample ⦂ Bottom
-botIntroExample-⊢ = ⊢⟨⟩ universalDynamic-⊢ bot-intro
+botIntroExample-⊢ = ⊢cast universalDynamic-⊢ bot-intro
 
 botIntroExample-→ : botIntroExample —→ blame
 botIntroExample-→ =
@@ -118,11 +126,11 @@ star∼Bottom = ？ bot-intro
 
 botFromStarExample : Term 0
 botFromStarExample =
-  (universalDynamic ⟨ UniversalGround! ⟩) ⟨ star∼Bottom ⟩
+  (universalDynamic ⟨ ⌈ UniversalGround! ⌉ ⟩) ⟨ ⌈ star∼Bottom ⌉ ⟩
 
 botFromStarExample-⊢ : ∅ ⊢ botFromStarExample ⦂ Bottom
 botFromStarExample-⊢ =
-  ⊢⟨⟩ (⊢⟨⟩ universalDynamic-⊢ UniversalGround!) star∼Bottom
+  ⊢cast (⊢cast universalDynamic-⊢ UniversalGround!) star∼Bottom
 
 ------------------------------------------------------------------------
 -- Instantiate polymorphic identity at ★ ⇒ ★
@@ -139,12 +147,12 @@ instId = (inst (?X-inst-domain ↦ X!)) (λ ())
 
 instExample : Term 0
 instExample =
-  ((polyId ⟨ instId ⟩) · nat★ 42) ⟨ ℕ? ⟩
+  ((polyId ⟨ ⌈ instId ⌉ ⟩) · nat★ 42) ⟨ ⌈ ℕ? ⌉ ⟩
 
 instExample-⊢ : ∅ ⊢ instExample ⦂ ℕᵗ
 instExample-⊢ =
-  ⊢⟨⟩
-    (⊢· (⊢⟨⟩ polyId-⊢ instId) (nat★-⊢ 42))
+  ⊢cast
+    (⊢· (⊢cast polyId-⊢ instId) (nat★-⊢ 42))
     ℕ?
 
 ------------------------------------------------------------------------
@@ -162,11 +170,11 @@ genId = (gen (X!-gen-domain ↦ ?X)) (λ ())
 
 genExample : Term 0
 genExample =
-  ((id★ ⟨ genId ⟩) ⦂∀ X⇒X [ ℕᵗ ]) · nat 42
+  ((id★ ⟨ ⌈ genId ⌉ ⟩) ⦂∀ X⇒X [ ℕᵗ ]) · nat 42
 
 genExample-⊢ : ∅ ⊢ genExample ⦂ ℕᵗ
 genExample-⊢ =
-  ⊢· (⊢• (⊢⟨⟩ id★-⊢ genId)) (nat-⊢ 42)
+  ⊢· (⊢• (⊢cast id★-⊢ genId)) (nat-⊢ 42)
 
 ------------------------------------------------------------------------
 -- A non-parametric function cast to a polymorphic first projection
@@ -214,7 +222,7 @@ second★-⊢ = ⊢ƛ (⊢ƛ (⊢` TermCtx.Z))
 
 blameExample : Term 0
 blameExample =
-  ((((second★ ⟨ genFirst ⟩) ⦂∀ polyFirstBody [ ℕᵗ ])
+  ((((second★ ⟨ ⌈ genFirst ⌉ ⟩) ⦂∀ polyFirstBody [ ℕᵗ ])
       ⦂∀ natFirstBody [ 𝔹ᵗ ])
     · nat 42)
     · bool true
@@ -223,7 +231,7 @@ blameExample-⊢ : ∅ ⊢ blameExample ⦂ ℕᵗ
 blameExample-⊢ =
   ⊢·
     (⊢·
-      (⊢• (⊢• (⊢⟨⟩ second★-⊢ genFirst)))
+      (⊢• (⊢• (⊢cast second★-⊢ genFirst)))
       (nat-⊢ 42))
     (bool-⊢ true)
 
@@ -279,17 +287,17 @@ botFromStarExample-test = refl
 ------------------------------------------------------------------------
 
 genExample-rules : evalRules gas genExample ≡ just
-  (β-gen ∷ β-reveal-⇒ ∷ β-⇒ ∷ β ∷ tag-untag ∷ conceal-reveal ∷ [])
+  (β-gen ∷ β-⇒ ∷ β-⇒ ∷ β ∷ tag-untag ∷ seal-unseal ∷ [])
 genExample-rules = refl
 
 instExample-rules : evalRules gas instExample ≡ just
-  (β-inst ∷ β-Λ ∷ β-⇒ ∷ β-id ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ β
-    ∷ conceal-reveal ∷ conceal-reveal ∷ β-id ∷ tag-untag ∷ [])
+  (β-inst ∷ β-Λ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β-⇒ ∷ β
+    ∷ seal-unseal ∷ seal-unseal ∷ β-id ∷ tag-untag ∷ [])
 instExample-rules = refl
 
 blameExample-rules : evalRules gas blameExample ≡ just
-  (β-gen ∷ β-reveal-∀ ∷ β-gen ∷ β-reveal-⇒ ∷ id-conceal
-    ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ id-conceal ∷ β-⇒ ∷ β
-    ∷ β-reveal-⇒ ∷ β-reveal-⇒ ∷ id-conceal ∷ β-reveal-⇒ ∷ β-⇒ ∷ β
-    ∷ tag-untag-bad ∷ blame-reveal ∷ blame-reveal ∷ blame-reveal ∷ [])
+  (β-gen ∷ β-∀♯ ∷ β-gen ∷ β-⇒ ∷ β-id
+    ∷ β-⇒ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β
+    ∷ β-⇒ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β-⇒ ∷ β
+    ∷ tag-untag-bad ∷ blame-⟨⟩ ∷ blame-⟨⟩ ∷ blame-⟨⟩ ∷ [])
 blameExample-rules = refl

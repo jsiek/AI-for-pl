@@ -50,24 +50,21 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Nullary using (yes; no)
 
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘; _∘↪_)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; toRenameᵗ-∘; _∘↪_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
-open import Conversion
+open import Coercion
 open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_;
-  _⟨_⟩; _↑_; _↓_; blame; Value; RevealValue; ConcealValue; renameᵗᵐ; ⇑ᵗᵐ)
+  _⟨_⟩; blame; Value; renameᵗᵐ; ⇑ᵗᵐ)
 import CastTerms as CT
-open import Reduction using (_—→_; id-reveal; id-conceal; conceal-reveal;
-  β-reveal-⇒; β-conceal-⇒; β-reveal-∀; β-conceal-∀; _—→[_]_; bind; keep;
+open import Reduction using (_—→_; β-id; seal-unseal; _—→[_]_; bind; keep;
   StoreChange; StoreChanges; applyBody; []; _∷_; ↠-refl; ↠-step;
   applyStores)
 open import proof.LR.Steps using (embedᶜˢ; more; none)
 open import Data.List using (List; []; _∷_; map)
-open import proof.LR.Frame using (Frame; reveal; conceal; app₂; plug;
-  renameFrame)
+open import proof.LR.Frame using (Frame; cast; app₂; plug; renameFrame)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
@@ -205,15 +202,15 @@ NewR e β′ = ∀ Y → toRenameᵗ (ρS e) Y ≢ β′
 FreshR : Dir → (w : World) → Leaf (ΔL w) (ΔR w) → Ty (storeR w) → Set
 FreshR d w L T′ =
   ∀ {w′} (e : w′ ⊒ w) {β′ R′} → NewR e β′ → RCΣ w′ (just (β′ , R′))
-  → ∀ {k}
+  → ∀ {k} (s′ : Spot β′)
   → (∀ {Vl Vr} → Value Vl → Value Vr
        → leafRel d k w′ (transportLeaf (ρL e) (ρR e) L) Vl Vr
        → ℰL d k w′ (transportLeaf (ρL e) (ρR e) L) Vl
-           (Vr ↑ 〖 β′ , R′ ↑ renameᵗ (toRenameᵗ (ρS e)) T′ 〗))
+           (Vr ⟨ rev s′ R′ (renameᵗ (toRenameᵗ (ρS e)) T′) ⟩))
     × (∀ {Vl Wr} → Value Vl → Value Wr
        → leafRel d k w′ (transportLeaf (ρL e) (ρR e) L) Vl Wr
        → ℰL d k w′ (transportLeaf (ρL e) (ρR e) L) Vl
-           (Wr ↓ makeConceal β′ R′ (renameᵗ (toRenameᵗ (ρS e)) T′)))
+           (Wr ⟨ con s′ R′ (renameᵗ (toRenameᵗ (ρS e)) T′) ⟩))
 
 -- the clauses' leaves, for bounds up to N, at each store preimage of
 -- the descriptor's right type
@@ -231,18 +228,17 @@ OracleR-down le o l b c wf = o l (≤-trans b le) c wf
 ConvLeafR : Dir → ℕ → (w : World) → TyVar (storeR w) → Ty (storeR w)
   → (Ls Lt : Leaf (ΔL w) (ΔR w)) → Ty (storeR w) → Set
 ConvLeafR d N w α′ R′ Ls Lt T′ =
-  ∀ {w′} (e : w′ ⊒ w) {k} → k ≤ N
+  ∀ {w′} (e : w′ ⊒ w) {k} → k ≤ N → (s′ : Spot (toRenameᵗ (ρS e) α′))
   → (∀ {Vl Vr} → Value Vl → Value Vr
        → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl Vr
        → ℰL d k w′ (transportLeaf (ρL e) (ρR e) Lt) Vl
-           (Vr ↑ 〖 toRenameᵗ (ρS e) α′ , renameᵗ (toRenameᵗ (ρS e)) R′
-                 ↑ renameᵗ (toRenameᵗ (ρS e)) T′ 〗))
+           (Vr ⟨ rev s′ (renameᵗ (toRenameᵗ (ρS e)) R′)
+                   (renameᵗ (toRenameᵗ (ρS e)) T′) ⟩))
     × (∀ {Vl Wr} → Value Vl → Value Wr
        → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Lt) Vl Wr
        → ℰL d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl
-           (Wr ↓ makeConceal (toRenameᵗ (ρS e) α′)
-                   (renameᵗ (toRenameᵗ (ρS e)) R′)
-                   (renameᵗ (toRenameᵗ (ρS e)) T′)))
+           (Wr ⟨ con s′ (renameᵗ (toRenameᵗ (ρS e)) R′)
+                   (renameᵗ (toRenameᵗ (ρS e)) T′) ⟩))
 
 ------------------------------------------------------------------------
 -- The hypotheses
@@ -341,10 +337,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
        → leafRel d k w′ (leaf (δs ↑ᴵ e) X) Vl Vr
        → sealedR (toRenameᵗ (ρS e) α′) ((σt ↑ˢ e) Y)
            (leafRel d (rStage d k) w′ (leaf (δt ↑ᴵ e) X)) Vl Vr)
-    × (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k ≤ N → ∀ {Vl Wr}
+    × (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k ≤ N
+       → (s′ : Spot (toRenameᵗ (ρS e) α′)) → ∀ {Vl Wr}
        → leafRel d k w′ (leaf (δt ↑ᴵ e) X) Vl Wr
        → leafRel d (rStage d k) w′ (leaf (δs ↑ᴵ e) X) Vl
-           (Wr ↓ seal (toRenameᵗ (ρS e) α′) ((σt ↑ˢ e) Y)))
+           (Wr ⟨ sealᶜ s′ ((σt ↑ˢ e) Y) ⟩))
   SealR d N w (r-none α′ R′) δs δt σt = ⊤
 
   -- σs, σt: the store preimages of δs's and δt's right types
@@ -415,23 +412,23 @@ module _ {d} {w w′ : World} (e : w′ ⊒ w) {L : Leaf (ΔL w) (ΔR w)} where
 
   FreshR-↑ : ∀ {T′} → FreshR d w L T′
     → FreshR d w′ L′ (renameᵗ (toRenameᵗ (ρS e)) T′)
-  FreshR-↑ {T′} f {w″} e′ {β′} {R′} nb bs {k} =
+  FreshR-↑ {T′} f {w″} e′ {β′} {R′} nb bs {k} s′ =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w″ (≈ˡ-sym L∘)
         (ℰL-≡ d k w″ L₂ refl
-          (cong (λ C → Vr ↑ 〖 β′ , R′ ↑ C 〗)
+          (cong (λ C → Vr ⟨ rev s′ R′ C ⟩)
             (sym (renameTy-∘ (ρS e′) (ρS e) T′)))
           (proj₁ g vl vr (leafRel-resp d k w″ L∘ r)))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w″ (≈ˡ-sym L∘)
         (ℰL-≡ d k w″ L₂ refl
-          (cong (λ C → Wr ↓ makeConceal β′ R′ C)
+          (cong (λ C → Wr ⟨ con s′ R′ C ⟩)
             (sym (renameTy-∘ (ρS e′) (ρS e) T′)))
           (proj₂ g vl wr (leafRel-resp d k w″ L∘ r))))
     where
     L∘ = transportLeaf-∘ (ρL e′) (ρL e) (ρR e′) (ρR e) L
     L₂ = transportLeaf (ρL e′ ∘↪ ρL e) (ρR e′ ∘↪ ρR e) L
-    g = f (⊒-trans e′ e) (NewR-∘ e′ e nb) bs {k}
+    g = f (⊒-trans e′ e) (NewR-∘ e′ e nb) bs {k} s′
 
 ------------------------------------------------------------------------
 -- The hypotheses move to future worlds
@@ -467,23 +464,23 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
     → ConvLeafR d N w′ (rα (RMode-↑ (ρS e) m))
         (rR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
         (leaf (δs ↑ᴵ e) Z) (leaf (δt ↑ᴵ e) Z) ((σs ↑ˢ e) Y′)
-  ConvLeafR-↑ m {Z} {Y′} h {w″} e′ {k} k≤N =
+  ConvLeafR-↑ m {Z} {Y′} h {w″} e′ {k} k≤N s′ =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w″ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δt e′ e) Z))
         (ℰL-≡ d k w″ (leaf (δt ↑ᴵ ⊒-trans e′ e) Z) refl
-          (↑〖〗-≡ (CompR.α∘ m e′) (CompR.R∘ m e′)
+          (⟨rev⟩-≡ (CompR.α∘ m e′) s′ (CompR.R∘ m e′)
             (sym (↑ˢ-trans σs e′ e Y′)))
           (proj₁ g vl vr
             (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δs e′ e) Z) r)))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w″ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δs e′ e) Z))
         (ℰL-≡ d k w″ (leaf (δs ↑ᴵ ⊒-trans e′ e) Z) refl
-          (↓mc-≡ (CompR.α∘ m e′) (CompR.R∘ m e′)
+          (⟨con⟩-≡ (CompR.α∘ m e′) s′ (CompR.R∘ m e′)
             (sym (↑ˢ-trans σs e′ e Y′)))
           (proj₂ g vl wr
             (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δt e′ e) Z) r))))
     where
-    g = h (⊒-trans e′ e) k≤N
+    g = h (⊒-trans e′ e) k≤N (moveₛ (sym (CompR.α∘ m e′)) s′)
 
   SealR-↑ : ∀ (m : RMode Φ X (storeR w)) → SealR d N w m δs δt σt
     → SealR d N w′ (RMode-↑ (ρS e) m) (δs ↑ᴵ e) (δt ↑ᴵ e) (σt ↑ˢ e)
@@ -501,17 +498,19 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
         (hrev (⊒-trans e′ e) pos le
           (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δs e′ e) X) r))
     con′ : ∀ {w″} (e′ : w″ ⊒ w′) {k} → 0 < k → k ≤ N
+      → (s′ : Spot (toRenameᵗ (ρS e′) (ρs α′)))
       → ∀ {Vl Wr} → leafRel d k w″ (leaf ((δt ↑ᴵ e) ↑ᴵ e′) X) Vl Wr
       → leafRel d (rStage d k) w″ (leaf ((δs ↑ᴵ e) ↑ᴵ e′) X) Vl
-          (Wr ↓ seal (toRenameᵗ (ρS e′) (ρs α′)) (((σt ↑ˢ e) ↑ˢ e′) Y))
-    con′ {w″} e′ {k} pos lt {Vl} {Wr} r =
+          (Wr ⟨ sealᶜ s′ (((σt ↑ˢ e) ↑ˢ e′) Y) ⟩)
+    con′ {w″} e′ {k} pos lt s′ {Vl} {Wr} r =
       leafRel-resp d (rStage d k) w″
         (≈ˡ-sym (leaf≈ (↑ᴵ-trans δs e′ e) X))
         (subst (leafRel d (rStage d k) w″
                   (leaf (δs ↑ᴵ ⊒-trans e′ e) X) Vl)
-          (cong₂ (λ a R → Wr ↓ seal a R) (toRenameᵗ-∘ (ρS e′) (ρS e) α′)
+          (⟨seal⟩-≡ (toRenameᵗ-∘ (ρS e′) (ρS e) α′) s′
             (sym (↑ˢ-trans σt e′ e Y)))
           (hcon (⊒-trans e′ e) pos lt
+            (moveₛ (sym (toRenameᵗ-∘ (ρS e′) (ρS e) α′)) s′)
             (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δt e′ e) X) r)))
   SealR-↑ (r-none α′ R′) h = tt
 
@@ -660,56 +659,56 @@ module _ (d : Dir) (k : ℕ) (w : World) (L : Leaf (ΔL w) (ΔR w))
     (gl : GoodLeaf L) where
 
   -- the leaf is read as the only variable of an interpretation
-  idRevR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → ∀ {Vl Vr}
-    → Value Vl → Value Vr → leafRel d k w L Vl Vr
-    → ℰL d k w L Vl (Vr ↑ 〖 α′ , R′ ↑ ＇ γ′ 〗)
-  idRevR {α′} {γ′} {R′} ne {Vl} {Vr} vl vr r =
+  idRevR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → (s′ : Spot α′)
+    → ∀ {Vl Vr} → Value Vl → Value Vr → leafRel d k w L Vl Vr
+    → ℰL d k w L Vl (Vr ⟨ rev s′ R′ (＇ γ′) ⟩)
+  idRevR {α′} {γ′} {R′} ne s′ {Vl} {Vr} vl vr r =
     XY→ℰL d k (↔-here {Φ = []}) w
       {δ = extPairI ★ (ιT w (＇ γ′)) L closedI}
       (ℰ-≡ d k (X⊑Y ↔-here) w (extPairI ★ (ιT w (＇ γ′)) L closedI)
-        refl (sym (↑-pk (〖〗-other R′ refl ne)))
+        refl (sym (⟨⟩-pk (rev-other s′ R′ refl ne)))
         (ℰ-steps? d k (X⊑Y ↔-here) w
           (GoodI-extPairI {T = ★} {T′ = ιT w (＇ γ′)} {δ = closedI} gl
             good-closedI)
-          stay (step (id-reveal vr)) vl vr (to (𝒱-XY d k ↔-here w) r)))
+          stay (step (β-id vr)) vl vr (to (𝒱-XY d k ↔-here w) r)))
 
-  idConR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → ∀ {Vl Wr}
-    → Value Vl → Value Wr → leafRel d k w L Vl Wr
-    → ℰL d k w L Vl (Wr ↓ makeConceal α′ R′ (＇ γ′))
-  idConR {α′} {γ′} {R′} ne {Vl} {Wr} vl wr r =
+  idConR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → (s′ : Spot α′)
+    → ∀ {Vl Wr} → Value Vl → Value Wr → leafRel d k w L Vl Wr
+    → ℰL d k w L Vl (Wr ⟨ con s′ R′ (＇ γ′) ⟩)
+  idConR {α′} {γ′} {R′} ne s′ {Vl} {Wr} vl wr r =
     XY→ℰL d k (↔-here {Φ = []}) w
       {δ = extPairI ★ (ιT w (＇ γ′)) L closedI}
       (ℰ-≡ d k (X⊑Y ↔-here) w (extPairI ★ (ιT w (＇ γ′)) L closedI)
-        refl (sym (↓-pk (makeConceal-other R′ refl ne)))
+        refl (sym (⟨⟩-pk (con-other s′ R′ refl ne)))
         (ℰ-steps? d k (X⊑Y ↔-here) w
           (GoodI-extPairI {T = ★} {T′ = ιT w (＇ γ′)} {δ = closedI} gl
             good-closedI)
-          stay (step (id-conceal wr)) vl wr (to (𝒱-XY d k ↔-here w) r)))
+          stay (step (β-id wr)) vl wr (to (𝒱-XY d k ↔-here w) r)))
 
 module _ {d : Dir} {N : ℕ} {w : World} {L : Leaf (ΔL w) (ΔR w)}
     (gl : GoodLeaf L) {γ′ : TyVar (storeR w)} where
 
   -- under the conversion at hand, at another store variable
   storeConvR : ∀ R′ {α′} → γ′ ≢ α′ → ConvLeafR d N w α′ R′ L L (＇ γ′)
-  storeConvR R′ ne {w′} e {k} k≤N =
+  storeConvR R′ ne {w′} e {k} k≤N s′ =
     (λ vl vr r →
       idRevR d k w′ (transportLeaf (ρL e) (ρR e) L)
         (GoodLeaf-transport (ρL e) (ρR e) gl)
-        (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) vl vr r) ,
+        (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) s′ vl vr r) ,
     (λ vl wr r →
       idConR d k w′ (transportLeaf (ρL e) (ρR e) L)
         (GoodLeaf-transport (ρL e) (ρR e) gl)
-        (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) vl wr r)
+        (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) s′ vl wr r)
 
   -- under later conversions
   storeFreshR : FreshR d w L (＇ γ′)
-  storeFreshR {w′} e {β′} {R′} nb bs {k} =
+  storeFreshR {w′} e {β′} {R′} nb bs {k} s′ =
     (λ vl vr r →
       idRevR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) vl vr r) ,
+        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) s′ vl vr r) ,
     (λ vl wr r →
       idConR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) vl wr r)
+        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) s′ vl wr r)
 
 ------------------------------------------------------------------------
 -- Closure under the conversion at a new right store variable
@@ -724,26 +723,24 @@ module _ {d} {w w₁ : World} (e₁ : w₁ ⊒ w) {L : Leaf (ΔL w) (ΔR w)}
   fresh→convR : ∀ {T′ N} (R′ : Ty (storeR w₁)) → RCΣ w₁ (just (β′ , R′))
     → FreshR d w L T′
     → ConvLeafR d N w₁ β′ R′ L₁ L₁ (renameᵗ (toRenameᵗ (ρS e₁)) T′)
-  fresh→convR {T′} R′ bs f {w′} e′ {k} k≤N =
+  fresh→convR {T′} R′ bs f {w′} e′ {k} k≤N s′ =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w′ (≈ˡ-sym L∘)
         (ℰL-≡ d k w′ L₂ refl
-          (cong (λ C → Vr ↑ 〖 toRenameᵗ (ρS e′) β′
-                            , renameᵗ (toRenameᵗ (ρS e′)) R′ ↑ C 〗)
+          (cong (λ C → Vr ⟨ rev s′ (renameᵗ (toRenameᵗ (ρS e′)) R′) C ⟩)
             (sym (renameTy-∘ (ρS e′) (ρS e₁) T′)))
           (proj₁ g vl vr (leafRel-resp d k w′ L∘ r)))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w′ (≈ˡ-sym L∘)
         (ℰL-≡ d k w′ L₂ refl
-          (cong (λ C → Wr ↓ makeConceal (toRenameᵗ (ρS e′) β′)
-                            (renameᵗ (toRenameᵗ (ρS e′)) R′) C)
+          (cong (λ C → Wr ⟨ con s′ (renameᵗ (toRenameᵗ (ρS e′)) R′) C ⟩)
             (sym (renameTy-∘ (ρS e′) (ρS e₁) T′)))
           (proj₂ g vl wr (leafRel-resp d k w′ L∘ r))))
     where
     L∘ = transportLeaf-∘ (ρL e′) (ρL e₁) (ρR e′) (ρR e₁) L
     L₂ = transportLeaf (ρL e′ ∘↪ ρL e₁) (ρR e′ ∘↪ ρR e₁) L
     g = f (⊒-trans e′ e₁) (NewR-after e₁ e′ nb)
-          (RCΣ-ren e′ (just (β′ , R′)) bs) {k}
+          (RCΣ-ren e′ (just (β′ , R′)) bs) {k} s′
 
 ------------------------------------------------------------------------
 -- The hypotheses, in the current world
@@ -758,29 +755,33 @@ module NowR {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
     ≈s = ↑ᴵ-refl {w = w} δs
     ≈t = ↑ᴵ-refl {w = w} δt
 
+    s₀ : Spot (rα m) → Spot (toRenameᵗ (ρS (⊒-refl w)) (rα m))
+    s₀ s′ = moveₛ (sym (toRename-id-eq (rα m))) s′
+
   revP : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → OtherR m Z → ∀ {k} → k ≤ N
+    → (s′ : Spot (rα m))
     → ∀ {Vl Vr} → Value Vl → Value Vr → leafRel d k w (leaf δs Z) Vl Vr
-    → ℰ d k (X⊑Y z) w δt Vl (Vr ↑ 〖 rα m , rR m σt ↑ σs Y′ 〗)
-  revP {Z} {Y′} z o {k} le {Vl} {Vr} vl vr r =
+    → ℰ d k (X⊑Y z) w δt Vl (Vr ⟨ rev s′ (rR m σt) (σs Y′) ⟩)
+  revP {Z} {Y′} z o {k} le s′ {Vl} {Vr} vl vr r =
     ℰL→XY d k z w
       (ℰL-resp d k w (leaf≈ ≈t Z)
         (ℰL-≡ d k w (leaf (δt ↑ᴵ ⊒-refl w) Z) refl
-          (↑〖〗-≡ (toRename-id-eq (rα m)) (renameTy-id (rR m σt))
+          (⟨rev⟩-≡ (toRename-id-eq (rα m)) s′ (renameTy-id (rR m σt))
             (renameTy-id (σs Y′)))
-          (proj₁ (convP h z o (⊒-refl w) le) vl vr
+          (proj₁ (convP h z o (⊒-refl w) le (s₀ s′)) vl vr
             (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈s Z)) r))))
 
   conP : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → OtherR m Z → ∀ {k} → k ≤ N
+    → (s′ : Spot (rα m))
     → ∀ {Vl Wr} → Value Vl → Value Wr → leafRel d k w (leaf δt Z) Vl Wr
-    → ℰ d k (X⊑Y z) w δs Vl
-        (Wr ↓ makeConceal (rα m) (rR m σt) (σs Y′))
-  conP {Z} {Y′} z o {k} le {Vl} {Wr} vl wr r =
+    → ℰ d k (X⊑Y z) w δs Vl (Wr ⟨ con s′ (rR m σt) (σs Y′) ⟩)
+  conP {Z} {Y′} z o {k} le s′ {Vl} {Wr} vl wr r =
     ℰL→XY d k z w
       (ℰL-resp d k w (leaf≈ ≈s Z)
         (ℰL-≡ d k w (leaf (δs ↑ᴵ ⊒-refl w) Z) refl
-          (↓mc-≡ (toRename-id-eq (rα m)) (renameTy-id (rR m σt))
+          (⟨con⟩-≡ (toRename-id-eq (rα m)) s′ (renameTy-id (rR m σt))
             (renameTy-id (σs Y′)))
-          (proj₂ (convP h z o (⊒-refl w) le) vl wr
+          (proj₂ (convP h z o (⊒-refl w) le (s₀ s′)) vl wr
             (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈t Z)) r))))
 
 -- X's own leaves, now
@@ -802,15 +803,14 @@ module NowXR {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} {x : Φ ∋ X ↔ Y} {d : Dir
       (proj₁ si (⊒-refl w) pos le
         (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈s X)) r))
 
-  sealCon : ∀ {k} → 0 < k → k ≤ N
+  sealCon : ∀ {k} → 0 < k → k ≤ N → (s′ : Spot α′)
     → ∀ {Vl Wr} → leafRel d k w (leaf δt X) Vl Wr
-    → leafRel d (rStage d k) w (leaf δs X) Vl (Wr ↓ seal α′ (σt Y))
-  sealCon {k} pos lt {Vl} {Wr} r =
+    → leafRel d (rStage d k) w (leaf δs X) Vl (Wr ⟨ sealᶜ s′ (σt Y) ⟩)
+  sealCon {k} pos lt s′ {Vl} {Wr} r =
     leafRel-resp d (rStage d k) w (leaf≈ ≈s X)
       (subst (leafRel d (rStage d k) w (leaf (δs ↑ᴵ ⊒-refl w) X) Vl)
-        (cong₂ (λ a R → Wr ↓ seal a R) (toRename-id-eq α′)
-          (renameTy-id (σt Y)))
-        (proj₂ si (⊒-refl w) pos lt
+        (⟨seal⟩-≡ (toRename-id-eq α′) s′ (renameTy-id (σt Y)))
+        (proj₂ si (⊒-refl w) pos lt (moveₛ (sym (toRename-id-eq α′)) s′)
           (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈t X)) r)))
 
 ------------------------------------------------------------------------
@@ -820,9 +820,10 @@ module NowXR {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} {x : Φ ∋ X ↔ Y} {d : Dir
 RevR : Dir → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} → Φ ⊢ A ⊑ B → Set₁
 RevR d {Φ = Φ} {A} {B} p =
   ∀ {N w X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-  → RConvI d N w m δs δt σs σt → PreS w δs δt σs σt B → ∀ {k} → k ≤ N
+  → RConvI d N w m δs δt σs σt → (s′ : Spot (rα m))
+  → PreS w δs δt σs σt B → ∀ {k} → k ≤ N
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱 d k p w δs Vl Vr
-  → ℰ d k p w δt Vl (revM (rcR m σt) (substᵗ σs B) Vr)
+  → ℰ d k p w δt Vl (revM (rcR m σt) s′ (substᵗ σs B) Vr)
 
 -- The stage at which a conceal reads its target: one up in `≻` at the
 -- converted variable itself (`slackOf`), whose right seal is a right
@@ -856,20 +857,22 @@ slackOf b p = isVarP p ∧ not b
 ConR : Dir → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} → Φ ⊢ A ⊑ B → Set₁
 ConR d {Φ = Φ} {A} {B} p =
   ∀ {N w X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-  → RConvI d N w m δs δt σs σt → PreS w δs δt σs σt B
+  → RConvI d N w m δs δt σs σt → (s′ : Spot (rα m))
+  → PreS w δs δt σs σt B
   → ∀ {k} → ConRm d m k N
   → ∀ {Wl Wr} → Value Wl → Value Wr
   → 𝒱 d (upS (slackOf (isNoneR m) p) d k) p w δt Wl Wr
-  → ℰ d k p w δs Wl (conM (rcR m σt) (substᵗ σs B) Wr)
+  → ℰ d k p w δs Wl (conM (rcR m σt) s′ (substᵗ σs B) Wr)
 
 -- the statement without slack, the same away from variables
 ConR₀ : Dir → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} → Φ ⊢ A ⊑ B → Set₁
 ConR₀ d {Φ = Φ} {A} {B} p =
   ∀ {N w X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-  → RConvI d N w m δs δt σs σt → PreS w δs δt σs σt B
+  → RConvI d N w m δs δt σs σt → (s′ : Spot (rα m))
+  → PreS w δs δt σs σt B
   → ∀ {k} → ConRm d m k N
   → ∀ {Wl Wr} → Value Wl → Value Wr → 𝒱 d k p w δt Wl Wr
-  → ℰ d k p w δs Wl (conM (rcR m σt) (substᵗ σs B) Wr)
+  → ℰ d k p w δs Wl (conM (rcR m σt) s′ (substᵗ σs B) Wr)
 
 slack0 : ∀ b {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ B) → isVarP p ≡ false
   → slackOf b p ≡ false
@@ -877,15 +880,15 @@ slack0 b p eq = cong (λ x → x ∧ not b) eq
 
 toConR₀ : ∀ d {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ B) → isVarP p ≡ false
   → ConR d p → ConR₀ d p
-toConR₀ d p eq c {m = m} h ps {k} cb {Wl} {Wr} wl wr r =
-  c h ps cb wl wr
+toConR₀ d p eq c {m = m} h s′ ps {k} cb {Wl} {Wr} wl wr r =
+  c h s′ ps cb wl wr
     (subst (λ sl → 𝒱 d (upS sl d k) p _ _ Wl Wr)
       (sym (slack0 (isNoneR m) p eq)) r)
 
 fromConR₀ : ∀ d {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ B) → isVarP p ≡ false
   → ConR₀ d p → ConR d p
-fromConR₀ d p eq c {m = m} h ps {k} cb {Wl} {Wr} wl wr r =
-  c h ps cb wl wr
+fromConR₀ d p eq c {m = m} h s′ ps {k} cb {Wl} {Wr} wl wr r =
+  c h s′ ps cb wl wr
     (subst (λ sl → 𝒱 d (upS sl d k) p _ _ Wl Wr) (slack0 (isNoneR m) p eq)
       r)
 
@@ -938,107 +941,112 @@ downS true ≻ {k} p w g r = 𝒱-down ≻ (n≤1+n k) p w g r
 
 -- X itself
 rev-pairXR : ∀ d n {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w {N α′ δs δt σs σt}
-  → RConvI d N w (r-pair x α′) δs δt σs σt → n ≤ N
+  → RConvI d N w (r-pair x α′) δs δt σs σt → (s′ : Spot α′) → n ≤ N
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱 d n (X⊑Y x) w δs Vl Vr
-  → ℰ d n (X⊑Y x) w δt Vl (Vr ↑ 〖 α′ , σt Y ↑ σs Y 〗)
-rev-pairXR d zero x w h le vl vr r = ℰ-zero d (X⊑Y x) w
-rev-pairXR d (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h le vl vr r
+  → ℰ d n (X⊑Y x) w δt Vl (Vr ⟨ rev s′ (σt Y) (σs Y) ⟩)
+rev-pairXR d zero x w h s′ le vl vr r = ℰ-zero d (X⊑Y x) w
+rev-pairXR d (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h s′ le
+    vl vr r
     with sealedR-inv
       (NowXR.sealRev {x = x} {d = d} {N = N} {w = w} {δs = δs} {δt = δt}
         {σt = σt} {α′ = α′} (sealR h) (s≤s z≤n) le
         (from (𝒱-XY d (suc k) x w {δ = δs}) r))
-rev-pairXR ≺ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h le vl vr r
-    | W′ , refl , r′ =
+rev-pairXR ≺ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h s′ le
+    vl vr r | W′ , (μ′ , m♯′ , refl) , r′ =
   ℰ-≡ ≺ (suc k) (X⊑Y x) w δt refl
-    (sym (↑-pk (〖〗-self α′ (σt Y) (selfR h))))
-    (ℰ-stepR ≺ (suc k) (X⊑Y x) w (conceal-reveal (value-sealed vr))
+    (sym (⟨⟩-pk (rev-self s′ (σt Y) (selfR h))))
+    (ℰ-stepR ≺ (suc k) (X⊑Y x) w
+      (seal-unseal ⦃ m♯′ ⦄ ⦃ spot‼ s′ ⦄ (value-sealed vr))
       (ℰ-value ≺ (suc k) (X⊑Y x) w vl (value-sealed vr)
         (to (𝒱-XY ≺ (suc k) x w {δ = δt}) r′)))
-rev-pairXR ≻ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h le vl vr r
-    | W′ , refl , r′ =
+rev-pairXR ≻ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt} h s′ le
+    vl vr r | W′ , (μ′ , m♯′ , refl) , r′ =
   ℰ-≡ ≻ (suc k) (X⊑Y x) w δt refl
-    (sym (↑-pk (〖〗-self α′ (σt Y) (selfR h))))
-    (ℰ-stepR ≻ k (X⊑Y x) w (conceal-reveal (value-sealed vr))
+    (sym (⟨⟩-pk (rev-self s′ (σt Y) (selfR h))))
+    (ℰ-stepR ≻ k (X⊑Y x) w
+      (seal-unseal ⦃ m♯′ ⦄ ⦃ spot‼ s′ ⦄ (value-sealed vr))
       (ℰ-value ≻ k (X⊑Y x) w vl (value-sealed vr)
         (to (𝒱-XY ≻ k x w {δ = δt}) r′)))
 
 con-pairXR : ∀ d n {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w {N α′ δs δt σs σt}
-  → RConvI d N w (r-pair x α′) δs δt σs σt → ConBR d n N
+  → RConvI d N w (r-pair x α′) δs δt σs σt → (s′ : Spot α′) → ConBR d n N
   → ∀ {Wl Wr} → Value Wl → Value Wr → 𝒱 d (upS true d n) (X⊑Y x) w δt Wl Wr
-  → ℰ d n (X⊑Y x) w δs Wl (Wr ↓ makeConceal α′ (σt Y) (σs Y))
-con-pairXR d zero x w h cb wl wr r = ℰ-zero d (X⊑Y x) w
+  → ℰ d n (X⊑Y x) w δs Wl (Wr ⟨ con s′ (σt Y) (σs Y) ⟩)
+con-pairXR d zero x w h s′ cb wl wr r = ℰ-zero d (X⊑Y x) w
 con-pairXR ≺ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt}
-    h cb wl wr r =
+    h s′ cb wl wr r =
   ℰ-≡ ≺ (suc k) (X⊑Y x) w δs refl
-    (sym (↓-pk (makeConceal-self α′ (σt Y) (selfR h))))
-    (ℰ-value ≺ (suc k) (X⊑Y x) w wl (wr CT.↓ CT.seal)
+    (sym (⟨⟩-pk (con-self s′ (σt Y) (selfR h))))
+    (ℰ-value ≺ (suc k) (X⊑Y x) w wl (wr CT.《 CT.seal ⦃ spot‼ s′ ⦄ 》)
       (to (𝒱-XY ≺ (suc k) x w {δ = δs})
         (NowXR.sealCon {x = x} {d = ≺} {N = N} {w = w} {δs = δs} {δt = δt}
-          {σt = σt} {α′ = α′} (sealR h) (s≤s z≤n) cb
+          {σt = σt} {α′ = α′} (sealR h) (s≤s z≤n) cb s′
           (from (𝒱-XY ≺ (suc k) x w {δ = δt}) r))))
 con-pairXR ≻ (suc k) {Φ} {X} {Y} x w {N} {α′} {δs} {δt} {σt = σt}
-    h cb wl wr r =
+    h s′ cb wl wr r =
   ℰ-≡ ≻ (suc k) (X⊑Y x) w δs refl
-    (sym (↓-pk (makeConceal-self α′ (σt Y) (selfR h))))
-    (ℰ-value ≻ (suc k) (X⊑Y x) w wl (wr CT.↓ CT.seal)
+    (sym (⟨⟩-pk (con-self s′ (σt Y) (selfR h))))
+    (ℰ-value ≻ (suc k) (X⊑Y x) w wl (wr CT.《 CT.seal ⦃ spot‼ s′ ⦄ 》)
       (to (𝒱-XY ≻ (suc k) x w {δ = δs})
         (NowXR.sealCon {x = x} {d = ≻} {N = N} {w = w} {δs = δs} {δt = δt}
-          {σt = σt} {α′ = α′} (sealR h) (s≤s z≤n) cb
+          {σt = σt} {α′ = α′} (sealR h) (s≤s z≤n) cb s′
           (from (𝒱-XY ≻ (suc (suc k)) x w {δ = δt}) r))))
 
 -- a paired variable
 rev-varR : ∀ d {Φ : Corr Δ Δ′} {Z Y′} (z : Φ ∋ Z ↔ Y′) → RevR d (X⊑Y z)
-rev-varR d z {m = r-none α′ R′} h ps {k} le vl vr r =
-  NowR.revP h z tt le vl vr (from (𝒱-XY d k z _) r)
-rev-varR d {Z = Z} z {X = X} {m = r-pair x α′} h ps le vl vr r with Z ≟ X
-rev-varR d {Z = Z} z {X = X} {m = r-pair x α′} h ps {k} le vl vr r
+rev-varR d z {m = r-none α′ R′} h s′ ps {k} le vl vr r =
+  NowR.revP h z tt le s′ vl vr (from (𝒱-XY d k z _) r)
+rev-varR d {Z = Z} z {X = X} {m = r-pair x α′} h s′ ps le vl vr r
+    with Z ≟ X
+rev-varR d {Z = Z} z {X = X} {m = r-pair x α′} h s′ ps {k} le vl vr r
     | no ne =
-  NowR.revP h z ne le vl vr (from (𝒱-XY d k z _) r)
-rev-varR d {Z = .X} z {X = X} {m = r-pair x α′} h ps le vl vr r
+  NowR.revP h z ne le s′ vl vr (from (𝒱-XY d k z _) r)
+rev-varR d {Z = .X} z {X = X} {m = r-pair x α′} h s′ ps le vl vr r
     | yes refl with ↔-functional x z
-rev-varR d {Z = .X} z {X = X} {m = r-pair x α′} h ps le vl vr r
+rev-varR d {Z = .X} z {X = X} {m = r-pair x α′} h s′ ps le vl vr r
     | yes refl | refl with ↔-unique x z
-rev-varR d {Z = .X} .x {X = X} {m = r-pair x α′} h ps {k} le vl vr r
+rev-varR d {Z = .X} .x {X = X} {m = r-pair x α′} h s′ ps {k} le vl vr r
     | yes refl | refl | refl =
-  rev-pairXR d k x _ h le vl vr r
+  rev-pairXR d k x _ h s′ le vl vr r
 
 con-varR : ∀ d {Φ : Corr Δ Δ′} {Z Y′} (z : Φ ∋ Z ↔ Y′) → ConR d (X⊑Y z)
-con-varR d z {m = r-none α′ R′} h ps {k} cb wl wr r =
-  NowR.conP h z tt cb wl wr (from (𝒱-XY d k z _) r)
-con-varR d {Z = Z} z {X = X} {m = r-pair x α′} h ps cb wl wr r with Z ≟ X
-con-varR d {Z = Z} z {X = X} {m = r-pair x α′} h ps {k} cb wl wr r
+con-varR d z {m = r-none α′ R′} h s′ ps {k} cb wl wr r =
+  NowR.conP h z tt cb s′ wl wr (from (𝒱-XY d k z _) r)
+con-varR d {Z = Z} z {X = X} {m = r-pair x α′} h s′ ps cb wl wr r
+    with Z ≟ X
+con-varR d {Z = Z} z {X = X} {m = r-pair x α′} h s′ ps {k} cb wl wr r
     | no ne =
-  NowR.conP h z ne (ConBR-≤ d cb) wl wr
+  NowR.conP h z ne (ConBR-≤ d cb) s′ wl wr
     (from (𝒱-XY d k z _) (downS true d (X⊑Y z) _ (goodT h) r))
-con-varR d {Z = .X} z {X = X} {m = r-pair x α′} h ps cb wl wr r
+con-varR d {Z = .X} z {X = X} {m = r-pair x α′} h s′ ps cb wl wr r
     | yes refl with ↔-functional x z
-con-varR d {Z = .X} z {X = X} {m = r-pair x α′} h ps cb wl wr r
+con-varR d {Z = .X} z {X = X} {m = r-pair x α′} h s′ ps cb wl wr r
     | yes refl | refl with ↔-unique x z
-con-varR d {Z = .X} .x {X = X} {m = r-pair x α′} h ps {k} cb wl wr r
+con-varR d {Z = .X} .x {X = X} {m = r-pair x α′} h s′ ps {k} cb wl wr r
     | yes refl | refl | refl =
-  con-pairXR d k x _ h cb wl wr r
+  con-pairXR d k x _ h s′ cb wl wr r
 
 ------------------------------------------------------------------------
 -- Into `★` and at base types: the right's identity step
 ------------------------------------------------------------------------
 
 revR★ : ∀ d {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) → RevR d p
-revR★ ≺ p h ps {k} le vl vr r =
-  ℰ-stepR ≺ k p _ (id-reveal vr)
+revR★ ≺ p h s′ ps {k} le vl vr r =
+  ℰ-stepR ≺ k p _ (β-id vr)
     (ℰ-value ≺ k p _ vl vr (𝒱★-agree ≺ k p _ (agreeR h) r))
-revR★ ≻ p h ps {zero} le vl vr r = ℰ-zero ≻ p _
-revR★ ≻ p h ps {suc k} le vl vr r =
-  ℰ-stepR ≻ k p _ (id-reveal vr)
+revR★ ≻ p h s′ ps {zero} le vl vr r = ℰ-zero ≻ p _
+revR★ ≻ p h s′ ps {suc k} le vl vr r =
+  ℰ-stepR ≻ k p _ (β-id vr)
     (ℰ-value ≻ k p _ vl vr
       (𝒱★-agree ≻ k p _ (agreeR h) (𝒱-down ≻ (n≤1+n k) p _ (goodS h) r)))
 
 conR★₀ : ∀ d {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) → ConR₀ d p
-conR★₀ ≺ p h ps {k} cb wl wr r =
-  ℰ-stepR ≺ k p _ (id-conceal wr)
+conR★₀ ≺ p h s′ ps {k} cb wl wr r =
+  ℰ-stepR ≺ k p _ (β-id wr)
     (ℰ-value ≺ k p _ wl wr (𝒱★-agree ≺ k p _ (≈ᴸ-sym (agreeR h)) r))
-conR★₀ ≻ p h ps {zero} cb wl wr r = ℰ-zero ≻ p _
-conR★₀ ≻ p h ps {suc k} cb wl wr r =
-  ℰ-stepR ≻ k p _ (id-conceal wr)
+conR★₀ ≻ p h s′ ps {zero} cb wl wr r = ℰ-zero ≻ p _
+conR★₀ ≻ p h s′ ps {suc k} cb wl wr r =
+  ℰ-stepR ≻ k p _ (β-id wr)
     (ℰ-value ≻ k p _ wl wr
       (𝒱★-agree ≻ k p _ (≈ᴸ-sym (agreeR h))
         (𝒱-down ≻ (n≤1+n k) p _ (goodT h) r)))
@@ -1047,12 +1055,12 @@ conR★ : ∀ d {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) → ConR d p
 conR★ d p = fromConR₀ d p (noVar★ p) (conR★₀ d p)
 
 revRι : ∀ d {Φ : Corr Δ Δ′} {ι} → RevR d (ι⊑ι {Φ = Φ} {ι = ι})
-revRι d h ps {k} le vl vr r =
-  ℰ-steps? d k ι⊑ι _ (goodT h) stay (step (id-reveal vr)) vl vr (ιι-δ d k r)
+revRι d h s′ ps {k} le vl vr r =
+  ℰ-steps? d k ι⊑ι _ (goodT h) stay (step (β-id vr)) vl vr (ιι-δ d k r)
 
 conRι : ∀ d {Φ : Corr Δ Δ′} {ι} → ConR d (ι⊑ι {Φ = Φ} {ι = ι})
-conRι d h ps {k} cb wl wr r =
-  ℰ-steps? d k ι⊑ι _ (goodS h) stay (step (id-conceal wr)) wl wr (ιι-δ d k r)
+conRι d h s′ ps {k} cb wl wr r =
+  ℰ-steps? d k ι⊑ι _ (goodS h) stay (step (β-id wr)) wl wr (ιι-δ d k r)
 
 ------------------------------------------------------------------------
 -- Functions
@@ -1087,48 +1095,28 @@ conBind ≻ true {s} p q w Fl Fr r K =
   ℰᵍ-bind₂ ≻ s w q Fl Fr (ℰ-shift≻ s p w r)
     (λ e {n′} le vl vr a → K e (≤′⇒≤ le) vl vr a)
 
--- the right side's conversion, renamed into a future
+-- the right side's spot and conversion, renamed into a future
 module _ {Φ : Corr Δ Δ′} {X : TyVar Δ} {w w′ : World} (e : w′ ⊒ w)
     (m : RMode Φ X (storeR w)) (σs σt : Δ′ ⇒ˢ storeR w) where
 
-  rcRenR : ∀ (Q : Term (storeR w′)) C
-    → revM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
-        (substᵗ (σs ↑ˢ e) C) Q
-      ≡ mplug (renameMFrame (ρS e)
-          (revFrame (rcR m σt) (substᵗ σs C))) Q
-  rcRenR Q C =
-    trans (cong (λ c → revM c (substᵗ (σs ↑ˢ e) C) Q)
-            (rcR-↑ (ρS e) m σt))
-      (sym (revFrame-ren (ρS e) (rcR m σt) σs C Q))
+  sR : Spot (rα m) → Spot (rα (RMode-↑ (ρS e) m))
+  sR s′ = RS-↑ (ρS e) (rcR-↑ (ρS e) m σt) s′
 
-  ccRenR : ∀ (Q : Term (storeR w′)) C
-    → conM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
-        (substᵗ (σs ↑ˢ e) C) Q
-      ≡ mplug (renameMFrame (ρS e)
-          (conFrame (rcR m σt) (substᵗ σs C))) Q
-  ccRenR Q C =
-    trans (cong (λ c → conM c (substᵗ (σs ↑ˢ e) C) Q)
-            (rcR-↑ (ρS e) m σt))
-      (sym (conFrame-ren (ρS e) (rcR m σt) σs C Q))
-
-  -- the converted right value, renamed
-  revVR : ∀ (V : Term (storeR w)) C
-    → renameᵗᵐ (ρS e) (revM (rcR m σt) (substᵗ σs C) V)
-      ≡ revM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+  revVR : ∀ (s′ : Spot (rα m)) (V : Term (storeR w)) C
+    → renameᵗᵐ (ρS e) (revM (rcR m σt) s′ (substᵗ σs C) V)
+      ≡ revM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e)) (sR s′)
           (substᵗ (σs ↑ˢ e) C) (renameᵗᵐ (ρS e) V)
-  revVR V C =
-    trans (revM-ren (ρS e) (rcR m σt) σs C V)
-      (cong (λ c → revM c (substᵗ (σs ↑ˢ e) C) (renameᵗᵐ (ρS e) V))
-        (sym (rcR-↑ (ρS e) m σt)))
+  revVR s′ V C =
+    trans (revM-ren (ρS e) (rcR m σt) s′ σs C V)
+      (sym (revM-≡ (rcR-↑ (ρS e) m σt) (renRS (ρS e) (rcR m σt) s′) refl))
 
-  conVR : ∀ (V : Term (storeR w)) C
-    → renameᵗᵐ (ρS e) (conM (rcR m σt) (substᵗ σs C) V)
-      ≡ conM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+  conVR : ∀ (s′ : Spot (rα m)) (V : Term (storeR w)) C
+    → renameᵗᵐ (ρS e) (conM (rcR m σt) s′ (substᵗ σs C) V)
+      ≡ conM (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e)) (sR s′)
           (substᵗ (σs ↑ˢ e) C) (renameᵗᵐ (ρS e) V)
-  conVR V C =
-    trans (conM-ren (ρS e) (rcR m σt) σs C V)
-      (cong (λ c → conM c (substᵗ (σs ↑ˢ e) C) (renameᵗᵐ (ρS e) V))
-        (sym (rcR-↑ (ρS e) m σt)))
+  conVR s′ V C =
+    trans (conM-ren (ρS e) (rcR m σt) s′ σs C V)
+      (sym (conM-≡ (rcR-↑ (ρS e) m σt) (renRS (ρS e) (rcR m σt) s′) refl))
 
 module FunConvR {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (N : ℕ)
     {A A′ B B′} (p : Φ ⊢ A ⊑ A′) (q : Φ ⊢ B ⊑ B′)
@@ -1137,61 +1125,65 @@ module FunConvR {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (N : ℕ)
 
   -- a converted function applied, in the world of the function
   rev-at : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (A′ ⇒ B′)
-    → n ≤ N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (A′ ⇒ B′) → n ≤ N
     → ∀ {Vl Vr} → Value Vl → Value Vr → funRel d n p q w δs Vl Vr
     → ∀ {Ul Ur} → Value Ul → Value Ur → 𝒱 d n p w δt Ul Ur
     → Typedᴿ w (substᵗ (δr δt) A′) Ur
     → ℰ d n q w δt (Vl · Ul)
-        (revM (rcR m σt) (substᵗ σs (A′ ⇒ B′)) Vr · Ur)
-  rev-at w {m = m} {δs} {δt} {σs} {σt} h ps le {Vl} {Vr} vl vr f
+        (revM (rcR m σt) s′ (substᵗ σs (A′ ⇒ B′)) Vr · Ur)
+  rev-at w {m = m} {δs} {δt} {σs} {σt} h s′ ps le {Vl} {Vr} vl vr f
       {Ul} {Ur} ul ur a tU =
-    ℰ-app-stepsR d q w le (rightApp (rcR m σt) vr ur)
+    ℰ-app-stepsR d q w le (rightApp (rcR m σt) s′ vr ur)
       (λ {s} t≤n cb →
         let s≤n = ≤-trans (≤tickR d s) t≤n in
         app-core d s p q w vl vr nothing
-          (revFrame (rcR m σt) (substᵗ σs B′))
-          (conTyped (rcR m σt) A′ (rcΣ h) (tyR h)
+          (revFrame (rcR m σt) s′ (substᵗ σs B′))
+          (conTyped (rcR m σt) (flipₛ s′) A′ (rcΣ h) (tyR h)
             (PreM-just refl (PreS-⇒₁ ps)) tU)
-          (conp h (PreS-⇒₁ ps) (ConBR→ConRb d (isNoneR m) cb) ul ur
+          (conp h (flipₛ s′) (PreS-⇒₁ ps) (ConBR→ConRb d (isNoneR m) cb)
+            ul ur
             (𝒱-down d
               (≤-trans (upS≤tick (slackOf (isNoneR m) p) d s) t≤n)
               p w (goodT h) a))
           (funRel-down d s≤n p q w f)
           (λ e₂ {k} k≤s {Ql} {Qr} ql qr r →
-            ℰᵍ-≡ refl (rcRenR e₂ m σs σt Qr B′)
-              (revq (RConvI-↑ e₂ h) (PreS-↑ (PreS-⇒₂ ps) e₂)
+            ℰᵍ-≡ refl (revM-↑ e₂ (rcR-↑ (ρS e₂) m σt) s′ σs Qr B′)
+              (revq (RConvI-↑ e₂ h) (sR e₂ m σs σt s′)
+                (PreS-↑ (PreS-⇒₂ ps) e₂)
                 (≤-trans k≤s (≤-trans s≤n le))
                 ql qr r)))
 
   con-at : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (A′ ⇒ B′)
-    → ConRm d m n N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (A′ ⇒ B′) → ConRm d m n N
     → ∀ {Wl Wr} → Value Wl → Value Wr → funRel d n p q w δt Wl Wr
     → ∀ {Ul Ur} → Value Ul → Value Ur → 𝒱 d n p w δs Ul Ur
     → Typedᴿ w (substᵗ (δr δs) A′) Ur
     → ℰ d n q w δs (Wl · Ul)
-        (conM (rcR m σt) (substᵗ σs (A′ ⇒ B′)) Wr · Ur)
-  con-at w {m = m} {δs} {δt} {σs} {σt} h ps cb {Wl} {Wr} wl wr f
+        (conM (rcR m σt) s′ (substᵗ σs (A′ ⇒ B′)) Wr · Ur)
+  con-at w {m = m} {δs} {δt} {σs} {σt} h s′ ps cb {Wl} {Wr} wl wr f
       {Ul} {Ur} ul ur a tU =
     ℰ-app-stepsR d q w (ConRb-≤ d (isNoneR m) cb)
-      (rightAppC (rcR m σt) wr ur)
+      (rightAppC (rcR m σt) s′ wr ur)
       (λ {s} t≤n cb′ →
         let sl = slackOf (isNoneR m) q
             u≤n = ≤-trans (upS≤tick sl d s) t≤n in
         conBind d sl q q w {δ₁ = δt} {δ₂ = δs} nothing
-          (conFrame (rcR m σt) (substᵗ σs B′))
+          (conFrame (rcR m σt) s′ (substᵗ σs B′))
           (app-core d (upS sl d s) p q w wl wr nothing nothing
-            (revTyped (rcR m σt) A′ (rcΣ h) (tyR h)
+            (revTyped (rcR m σt) (flipₛ s′) A′ (rcΣ h) (tyR h)
               (PreM-just refl (PreS-⇒₁ ps)) tU)
-            (revp h (PreS-⇒₁ ps) (≤-trans u≤n (ConRb-≤ d (isNoneR m) cb))
+            (revp h (flipₛ s′) (PreS-⇒₁ ps)
+              (≤-trans u≤n (ConRb-≤ d (isNoneR m) cb))
               ul ur
               (𝒱-down d u≤n p w (goodS h) a))
             (funRel-down d u≤n p q w f)
             (λ e₂ k≤ ql qr r → ℰ-value d _ q _ ql qr r))
           (λ {w₂} e₂ {k} k≤s {Ql} {Qr} ql qr r →
-            ℰᵍ-≡ refl (ccRenR e₂ m σs σt Qr B′)
-              (conq (RConvI-↑ e₂ h) (PreS-↑ (PreS-⇒₂ ps) e₂)
+            ℰᵍ-≡ refl (conM-↑ e₂ (rcR-↑ (ρS e₂) m σt) s′ σs Qr B′)
+              (conq (RConvI-↑ e₂ h) (sR e₂ m σs σt s′)
+                (PreS-↑ (PreS-⇒₂ ps) e₂)
                 (subst (λ b → ConRb d b k N) (sym (isNoneR-↑ (ρS e₂) m))
                   (ConBR→ConRb d (isNoneR m) (ConBR-down d k≤s cb′)))
                 ql qr
@@ -1200,32 +1192,33 @@ module FunConvR {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (N : ℕ)
                   (sym (isNoneR-↑ (ρS e₂) m)) r))))
 
   fun-rev : ∀ {n w X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (A′ ⇒ B′)
-    → n ≤ N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (A′ ⇒ B′) → n ≤ N
     → ∀ {Vl Vr} → Value Vl → Value Vr → funRel d n p q w δs Vl Vr
     → funRel d n p q w δt Vl
-        (revM (rcR m σt) (substᵗ σs (A′ ⇒ B′)) Vr)
-  fun-rev {n} {w} {m = m} {δs} {δt} {σs} {σt} h ps le {Vl} {Vr} vl vr f
+        (revM (rcR m σt) s′ (substᵗ σs (A′ ⇒ B′)) Vr)
+  fun-rev {n} {w} {m = m} {δs} {δt} {σs} {σt} h s′ ps le {Vl} {Vr} vl vr f
       {w′} e {n′} le′ Ul Ur ul ur a tU =
     ℰᵍ-map d n′ w′ (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) q w″)
-      (ℰᵍ-≡ refl (cong (_· Ur) (sym (revVR e m σs σt Vr (A′ ⇒ B′))))
-        (rev-at w′ (RConvI-↑ e h) (PreS-↑ ps e) (≤-trans (≤′⇒≤ le′) le)
+      (ℰᵍ-≡ refl (cong (_· Ur) (sym (revVR e m σs σt s′ Vr (A′ ⇒ B′))))
+        (rev-at w′ (RConvI-↑ e h) (sR e m σs σt s′) (PreS-↑ ps e)
+          (≤-trans (≤′⇒≤ le′) le)
           (renameᵗᵐ-preserves-Value (ρL e) vl)
           (renameᵗᵐ-preserves-Value (ρS e) vr)
           (funRel-down d (≤′⇒≤ le′) p q w′ (funRel-mono d n p q e f))
           ul ur (𝒱≤-cast d le′ ≤′-refl p w′ a) tU))
 
   fun-con : ∀ {n w X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (A′ ⇒ B′)
-    → ConRm d m n N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (A′ ⇒ B′) → ConRm d m n N
     → ∀ {Wl Wr} → Value Wl → Value Wr → funRel d n p q w δt Wl Wr
     → funRel d n p q w δs Wl
-        (conM (rcR m σt) (substᵗ σs (A′ ⇒ B′)) Wr)
-  fun-con {n} {w} {m = m} {δs} {δt} {σs} {σt} h ps cb {Wl} {Wr} wl wr f
+        (conM (rcR m σt) s′ (substᵗ σs (A′ ⇒ B′)) Wr)
+  fun-con {n} {w} {m = m} {δs} {δt} {σs} {σt} h s′ ps cb {Wl} {Wr} wl wr f
       {w′} e {n′} le′ Ul Ur ul ur a tU =
     ℰᵍ-map d n′ w′ (λ le″ w″ e″ V V′ → 𝒱≤-cast d le″ (≤′-trans le″ le′) q w″)
-      (ℰᵍ-≡ refl (cong (_· Ur) (sym (conVR e m σs σt Wr (A′ ⇒ B′))))
-        (con-at w′ (RConvI-↑ e h) (PreS-↑ ps e)
+      (ℰᵍ-≡ refl (cong (_· Ur) (sym (conVR e m σs σt s′ Wr (A′ ⇒ B′))))
+        (con-at w′ (RConvI-↑ e h) (sR e m σs σt s′) (PreS-↑ ps e)
           (ConRm-↑ d (ρS e) m (≤′⇒≤ le′) cb)
           (renameᵗᵐ-preserves-Value (ρL e) wl)
           (renameᵗᵐ-preserves-Value (ρS e) wr)
@@ -1238,7 +1231,7 @@ module FunConvR {Δ Δ′} {Φ : Corr Δ Δ′} (d : Dir) (N : ℕ)
 ------------------------------------------------------------------------
 
 module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
-    (p : only Φ ⊢ A ⊑ B) (rev : RevR d p) (con : ConR₀ d p) where
+    (p : only Φ ⊢ A ⊑ B) (revIH : RevR d p) (conIH : ConR₀ d p) where
 
   private
     -- the clause at the descriptor's own bound, with the left types of
@@ -1268,65 +1261,76 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
               (𝒱≤-cast d (≤′-trans le′ (≤⇒≤′ le)) le′ p w″ r′))
           (r e (≤⇒≤′ le) c oc))
 
+    -- the mode of the body, and the right side's spot there
+    eqO : ∀ {Θ X} (m : RMode Φ X Θ) σ → rcR (RMode-only m) σ ≡ rcR m σ
+    eqO m σ = cong₂ (λ a b → just (a , b)) (rα-only m) (rR-only m σ)
+
+    sO : ∀ {Θ X} (m : RMode Φ X Θ) σ → Spot (rα m)
+      → Spot (rα (RMode-only m))
+    sO m σ s′ = subst RSpot (sym (eqO m σ)) s′
+
   revV : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt B → n ≤ N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt B → n ≤ N
     → ∀ {Vl Vr} → Value Vl → Value Vr → allOnly d n p w δs Vl Vr
-    → allOnly d n p w δt Vl (revM (rcR m σt) (substᵗ σs B) Vr)
-  revV {n} w {m = m} {δs} {δt} {σs} {σt} h ps le {Vl} {Vr} vl vr r =
+    → allOnly d n p w δt Vl (revM (rcR m σt) s′ (substᵗ σs B) Vr)
+  revV {n} w {m = m} {δs} {δt} {σs} {σt} h s′ ps le {Vl} {Vr} vl vr r =
     allOnly-from d n p w {δ = δt} λ {w′} e {n′} le′ c oc →
-      ℰᵍ-≡ refl (sym (revVR e m σs σt Vr B))
+      ℰᵍ-≡ refl (sym (revVR e m σs σt s′ Vr B))
         (ℰ-bind₂ d n′ p p _
           {δ₁ = extOnlyI (leftTyS c) (L w′ n′ c) (δs ↑ᴵ e)}
           {δ₂ = extOnlyI (leftTyS c) (L w′ n′ c) (δt ↑ᴵ e)}
           nothing
-          (revFrame (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+          (revFrame (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e)) (sR e m σs σt s′)
             (substᵗ (σs ↑ˢ e) B))
           (clauseAt w {δ = δs} {δ′ = δt} (tyL h) r e le′ c oc)
           (λ e₂ {k} k≤ {Ql} {Qr} ql qr q →
             ℰᵍ-≡ refl
-              (trans (rcRenR e₂ (RMode-only (RMode-↑ (ρS e) m))
-                        (σs ↑ˢ e) (σt ↑ˢ e) Qr B)
-                (cong (λ rc → mplug (renameMFrame (ρS e₂)
-                                (revFrame rc (substᵗ (σs ↑ˢ e) B))) Qr)
-                  (cong₂ (λ a b → just (a , b))
-                    (rα-only (RMode-↑ (ρS e) m))
-                    (rR-only (RMode-↑ (ρS e) m) (σt ↑ˢ e)))))
-              (rev (RConvI-↑ e₂
-                     (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
-                       (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+              (trans (revM-↑ e₂ (rcR-↑ (ρS e₂) (mO e) (σt ↑ˢ e)) (s₁ e)
+                       (σs ↑ˢ e) Qr B)
+                (cong (λ F → mplug (renameMFrame (ρS e₂) F) Qr)
+                  (revF-≡ (eqO (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+                    (sR e m σs σt s′))))
+              (revIH (RConvI-↑ e₂
+                       (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
+                         (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+                (sR e₂ (mO e) (σs ↑ˢ e) (σt ↑ˢ e) (s₁ e))
                 (pS (PreS-↑ (PreS-↑ ps e) e₂) ,ᵖ pT (PreS-↑ (PreS-↑ ps e) e₂))
                 (≤-trans k≤ (≤-trans le′ le)) ql qr q)))
     where
     L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → Leaf (ΔL w′) (ΔR w′)
     L w′ n′ c = sem (onlyLeafS d (≤′-refl {n′}) c)
+    mO : ∀ {w′} (e : w′ ⊒ w) → RMode (only Φ) (suc _) (storeR w′)
+    mO e = RMode-only (RMode-↑ (ρS e) m)
+    s₁ : ∀ {w′} (e : w′ ⊒ w) → Spot (rα (mO e))
+    s₁ e = sO (RMode-↑ (ρS e) m) (σt ↑ˢ e) (sR e m σs σt s′)
 
   conV : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt B
-    → ConRm d m n N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt B → ConRm d m n N
     → ∀ {Wl Wr} → Value Wl → Value Wr → allOnly d n p w δt Wl Wr
-    → allOnly d n p w δs Wl (conM (rcR m σt) (substᵗ σs B) Wr)
-  conV {n} w {m = m} {δs} {δt} {σs} {σt} h ps cb {Wl} {Wr} wl wr r =
+    → allOnly d n p w δs Wl (conM (rcR m σt) s′ (substᵗ σs B) Wr)
+  conV {n} w {m = m} {δs} {δt} {σs} {σt} h s′ ps cb {Wl} {Wr} wl wr r =
     allOnly-from d n p w {δ = δs} λ {w′} e {n′} le′ c oc →
-      ℰᵍ-≡ refl (sym (conVR e m σs σt Wr B))
+      ℰᵍ-≡ refl (sym (conVR e m σs σt s′ Wr B))
         (ℰ-bind₂ d n′ p p _
           {δ₁ = extOnlyI (leftTyS c) (L w′ n′ c) (δt ↑ᴵ e)}
           {δ₂ = extOnlyI (leftTyS c) (L w′ n′ c) (δs ↑ᴵ e)}
           nothing
-          (conFrame (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+          (conFrame (rcR (RMode-↑ (ρS e) m) (σt ↑ˢ e)) (sR e m σs σt s′)
             (substᵗ (σs ↑ˢ e) B))
           (clauseAt w {δ = δt} {δ′ = δs} (λ Z → sym (tyL h Z)) r e le′ c oc)
           (λ e₂ {k} k≤ {Ql} {Qr} ql qr q →
             ℰᵍ-≡ refl
-              (trans (ccRenR e₂ (RMode-only (RMode-↑ (ρS e) m))
-                        (σs ↑ˢ e) (σt ↑ˢ e) Qr B)
-                (cong (λ rc → mplug (renameMFrame (ρS e₂)
-                                (conFrame rc (substᵗ (σs ↑ˢ e) B))) Qr)
-                  (cong₂ (λ a b → just (a , b))
-                    (rα-only (RMode-↑ (ρS e) m))
-                    (rR-only (RMode-↑ (ρS e) m) (σt ↑ˢ e)))))
-              (con (RConvI-↑ e₂
-                     (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
-                       (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+              (trans (conM-↑ e₂ (rcR-↑ (ρS e₂) (mO e) (σt ↑ˢ e)) (s₁ e)
+                       (σs ↑ˢ e) Qr B)
+                (cong (λ F → mplug (renameMFrame (ρS e₂) F) Qr)
+                  (conF-≡ (eqO (RMode-↑ (ρS e) m) (σt ↑ˢ e))
+                    (sR e m σs σt s′))))
+              (conIH (RConvI-↑ e₂
+                       (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
+                         (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+                (sR e₂ (mO e) (σs ↑ˢ e) (σt ↑ˢ e) (s₁ e))
                 (pS (PreS-↑ (PreS-↑ ps e) e₂) ,ᵖ pT (PreS-↑ (PreS-↑ ps e) e₂))
                 (subst (λ b → ConRb d b k _)
                   (sym (trans
@@ -1338,6 +1342,10 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     where
     L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → Leaf (ΔL w′) (ΔR w′)
     L w′ n′ c = sem (onlyLeafS d (≤′-refl {n′}) c)
+    mO : ∀ {w′} (e : w′ ⊒ w) → RMode (only Φ) (suc _) (storeR w′)
+    mO e = RMode-only (RMode-↑ (ρS e) m)
+    s₁ : ∀ {w′} (e : w′ ⊒ w) → Spot (rα (mO e))
+    s₁ e = sO (RMode-↑ (ρS e) m) (σt ↑ˢ e) (sR e m σs σt s′)
 
 ------------------------------------------------------------------------
 -- Allocating a right store variable
@@ -1523,16 +1531,16 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
   -- the conceal at the same stage, strictly below the bound: the
   -- target leaf, sealed, is the prefixed descriptor's leaf
   conS : ∀ (β′ : TyVar (storeR w₁)) {Tr} → repR Ys c ≡ ιT w Tr
-    → UpBR d s n → ∀ {w′} (e : w′ ⊒ w₁) {k} → rBelow d k s → ∀ {Vl Wr}
+    → UpBR d s n → ∀ {w′} (e : w′ ⊒ w₁) {k} → rBelow d k s
+    → (sp′ : Spot (toRenameᵗ (ρS e) β′)) → ∀ {Vl Wr}
     → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
         (transportLeaf (ρL e₁) (ρR e₁) Lt)) Vl Wr
     → leafBelowS d le_s
         (sdesc Xs₁ (rseal (toRenameᵗ (ιʷ w₁) β′) ∷ Ys₁) c₁) k w′
-        (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl
-        (Wr ↓ seal (toRenameᵗ (ρS e) β′) (TrS Tr e))
-  conS β′ hTr up {w′} e {k} lt r =
+        (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl (Wr ⟨ sealᶜ sp′ (TrS Tr e) ⟩)
+  conS β′ {Tr} hTr up {w′} e {k} lt sp′ {Vl} {Wr} r =
     sealSR← d le_s Xs₁ Ys₁ c₁ (toRenameᵗ (ιʷ w₁) β′) k w′
-      (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)
+      (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) {V′ = Wr ⟨ sealᶜ sp′ (TrS Tr e) ⟩}
       ((sym (eY β′ e) , sym (eR hTr e)) ,
         writeUpR d le_s le_n e₁ c₀ e k up lt r)
 
@@ -1549,17 +1557,17 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
             (sdesc Xs₁ (rseal (toRenameᵗ (ιʷ w₁) β′) ∷ Ys₁) c₁)))
           (δt ↑ᴵ e₁))
         (extPairI (repL Xs c) (ιT w Tr) Lt δt ↑ᴵ e₁) ((Tr •ˢ σt) ↑ˢ e₁)
-  sealNewR β′ {Tr} hTr up = rev , con
+  sealNewR β′ {Tr} hTr up = sRev , sCon
     where
     β″ = toRenameᵗ (ιʷ w₁) β′
 
-    rev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
+    sRev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
       → leafBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) k w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl Vr
       → sealedR (toRenameᵗ (ρS e) β′) (TrS Tr e)
           (leafRel d (rStage d k) w′ (transportLeaf (ρL e) (ρR e)
             (transportLeaf (ρL e₁) (ρR e₁) Lt))) Vl Vr
-    rev {w′} e {k} pos le r =
+    sRev {w′} e {k} pos le r =
       sealedRᴿ→ (ιʷ w′)
         (sealedRᴿ-map (eY β′ e) (eR hTr e)
           (λ q → leafBelowS-down d le_n c₀ (rStage-≤ d k) w′ _ _
@@ -1568,14 +1576,15 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
             (id↪ᵗ ∘↪ ρR e) r))
 
     -- one stage down in `≻`: the target is read there first
-    con : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Wr}
+    sCon : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s
+      → (sp′ : Spot (toRenameᵗ (ρS e) β′)) → ∀ {Vl Wr}
       → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
           (transportLeaf (ρL e₁) (ρR e₁) Lt)) Vl Wr
       → leafBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) (rStage d k) w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl
-          (Wr ↓ seal (toRenameᵗ (ρS e) β′) (TrS Tr e))
-    con {w′} e {k} pos le r =
-      conS β′ hTr up e (rBelowS d pos le)
+          (Wr ⟨ sealᶜ sp′ (TrS Tr e) ⟩)
+    sCon {w′} e {k} pos le sp′ r =
+      conS β′ hTr up e (rBelowS d pos le) sp′
         (leafRel-down d (rStage-≤ d k) w′
           (GoodLeaf-transport (ρL e) (ρR e)
             (GoodLeaf-transport (ρL e₁) (ρR e₁)
@@ -1648,7 +1657,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {d : Dir} {N : ℕ}
 ------------------------------------------------------------------------
 
 module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
-    (p : pair Φ ⊢ A ⊑ B) (rev : RevR d p) (con : ConR d p) where
+    (p : pair Φ ⊢ A ⊑ B) (revIH : RevR d p) (conIH : ConR d p) where
 
   private
     cong₃′ : ∀ {Θ} {M M′ : Term Θ} {C C′ T T″}
@@ -1658,26 +1667,26 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
   -- the descriptor's right type has the store preimage Tr, at which the
   -- right instantiates
   pairRevR : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (`∀ B) → n ≤ N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (`∀ B) → n ≤ N
     → ∀ {Vl Vr} → Value Vl → Value Vr → allPair d n p w δs Vl Vr
     → ∀ Xs Ys c → WFDesc c → ∀ {Tr} → repR Ys c ≡ ιT w Tr
     → ℰ d n p w (extPairI (repL Xs c) (ιT w Tr)
           (sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δt)
         (Vl ⦂∀ substᵗ (extsᵗ (δl δt)) A [ repL Xs c ])
-        ((Vr ↑ `∀↑ 〖 suc (rα m) , ⇑ᵗ (rR m σt)
-                    ↑ substᵗ (extsᵗ σs) B 〗)
+        ((Vr ⟨ ∀♯ (rev (sucₛ s′) (⇑ᵗ (rR m σt)) (substᵗ (extsᵗ σs) B)) ⟩)
            ⦂∀ substᵗ (extsᵗ σt) B [ Tr ])
-  pairRevR {n} w {X} {m} {δs} {δt} {σs} {σt} h ps le {Vl} {Vr} vl vr r
+  pairRevR {n} w {X} {m} {δs} {δt} {σs} {σt} h s′ ps le {Vl} {Vr} vl vr r
       Xs Ys c wf {Tr} hTr =
     antiR₁ d p le stepR (stᴬ w Tr) (tagsR w Tr) (okBindR w Tr) inner
     where
     Tl = repL Xs c
     α′ = rα m
     R′ = rR m σt
-    cR = 〖 suc α′ , ⇑ᵗ R′ ↑ substᵗ (extsᵗ σs) B 〗
+    cR = rev (sucₛ s′) (⇑ᵗ R′) (substᵗ (extsᵗ σs) B)
     BtL = substᵗ (extsᵗ (δl δt)) A
     BtR = substᵗ (extsᵗ σt) B
-    stepR = revInst cR vr (tgt-body α′ R′ σs σt (tyR h) B)
+    stepR = instStep cR vr (tgt-body α′ R′ σs σt (tyR h) B)
 
     e₁ = extR w Tr
     w₁ = worldR w Tr
@@ -1692,13 +1701,17 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₀ = RMode-↑ ρS₁ m
     m₁ = RMode-pair m₀
+    mβ = r-pair {Φ = pair Φ} {X = zero} ↔-here zero
 
-    α₁≡ : rα m₁ ≡ suc α′
-    α₁≡ = trans (rα-pair m₀) (trans (rα-↑ ρS₁ m) (embed-var Tr α′))
+    rc₁≡ : rcR m₁ (＇ zero •ˢ (σt ↑ˢ e₁)) ≡ just (suc α′ , ⇑ᵗ R′)
+    rc₁≡ = cong₂ (λ a b → just (a , b))
+      (trans (rα-pair m₀) (trans (rα-↑ ρS₁ m) (embed-var Tr α′)))
+      (trans (rR-pair m₀ (σt ↑ˢ e₁) (＇ zero))
+        (trans (rR-↑ ρS₁ m σt) (shift-ty Tr R′)))
 
-    R₁≡ : rR m₁ (＇ zero •ˢ (σt ↑ˢ e₁)) ≡ ⇑ᵗ R′
-    R₁≡ = trans (rR-pair m₀ (σt ↑ˢ e₁) (＇ zero))
-      (trans (rR-↑ ρS₁ m σt) (shift-ty Tr R′))
+    -- the body's spot
+    sα′ : Spot (rα m₁)
+    sα′ = subst RSpot (sym rc₁≡) (sucₛ s′)
 
     ne₀ : zero ≢ rα m₀
     ne₀ eq = new-bind Tr α′ (sym (trans eq (rα-↑ ρS₁ m)))
@@ -1707,12 +1720,12 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       → ℰ d s p w₁ (extPairI Tl (ιT w Tr) Lt δt ↑ᴵ e₁)
           (Vl ⦂∀ BtL [ Tl ])
           ((⇑ᵗᵐ Vr ⦂∀ (bind Tr ▷ᵇ substᵗ (extsᵗ σs) B) [ ＇ zero ])
-             ↑ cR ↑ 〖 zero , ⇑ᵗ Tr ↑ BtR 〗)
+             ⟨ cR ⟩ ⟨ rev (sealₛ zero) (⇑ᵗ Tr) BtR ⟩)
     inner {s} le_s s≤N up t =
       ℰ-bind₂ d s p p w₁ {δ₁ = δtβ} {δ₂ = δtg}
-        nothing (just (reveal 〖 zero , ⇑ᵗ Tr ↑ BtR 〗))
+        nothing (just (cast (rev (sealₛ zero) (⇑ᵗ Tr) BtR)))
         (ℰ-bind₂ d s p p w₁ {δ₁ = δsβ} {δ₂ = δtβ}
-          nothing (just (reveal cR)) clause K₁)
+          nothing (just (cast cR)) clause K₁)
         K₂
       where
       c″ = sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁
@@ -1736,8 +1749,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
         (storeFreshR {d = d} {N = N} {w = w₁} gLs {γ′ = zero})
         (RConvI-↑ e₁ h)
 
-      hβ : RConvI d s w₁ (r-pair {Φ = pair Φ} {X = zero} ↔-here zero)
-        δtβ δtg σtβ σtg
+      hβ : RConvI d s w₁ mβ δtβ δtg σtβ σtg
       psβ : PreS w₁ δtβ δtg σtβ σtg B
       psβ = pT psα ,ᵖ PreB-↑ (PreB-ext B (pT ps) Tr) e₁
       hβ = RConvI-newR e₁ (new-bind Tr) {Ls = Ls} {Lt = Lt} {Tr = Tr}
@@ -1767,40 +1779,40 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       K₁ : ∀ {w₂} (e₂ : w₂ ⊒ w₁) {k} → k ≤ s → ∀ {Ql Qr}
         → Value Ql → Value Qr → 𝒱 d k p w₂ (δsβ ↑ᴵ e₂) Ql Qr
         → ℰ d k p w₂ (δtβ ↑ᴵ e₂) Ql
-            (mplug (renameMFrame (ρS e₂) (just (reveal cR))) Qr)
+            (mplug (renameMFrame (ρS e₂) (just (cast cR))) Qr)
       K₁ e₂ {k} k≤s {Ql} {Qr} ql qr q =
         ℰᵍ-≡ refl
-          (trans (rcRenR e₂ m₁ σsβ σtβ Qr B)
-            (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₂))
-              (pk-〖〗 α₁≡ R₁≡ (open0 Tr σs B)))))
-          (rev (RConvI-↑ e₂ hα) (PreS-↑ psα e₂) (≤-trans k≤s s≤N)
-            ql qr q)
+          (trans (revM-↑ e₂ (rcR-↑ (ρS e₂) m₁ σtβ) sα′ σsβ Qr B)
+            (trans (cong (λ F → mplug (renameMFrame (ρS e₂) F) Qr)
+                     (revF-≡ rc₁≡ (sucₛ s′)))
+              (⟨rev⟩-ren (ρS e₂) refl (sucₛ s′) refl (open0 Tr σs B))))
+          (revIH (RConvI-↑ e₂ hα) (sR e₂ m₁ σsβ σtβ sα′)
+            (PreS-↑ psα e₂) (≤-trans k≤s s≤N) ql qr q)
 
       K₂ : ∀ {w₃} (e₃ : w₃ ⊒ w₁) {k} → k ≤ s → ∀ {Ql Qr}
         → Value Ql → Value Qr → 𝒱 d k p w₃ (δtβ ↑ᴵ e₃) Ql Qr
         → ℰ d k p w₃ (δtg ↑ᴵ e₃) Ql
             (mplug (renameMFrame (ρS e₃)
-              (just (reveal 〖 zero , ⇑ᵗ Tr ↑ BtR 〗))) Qr)
+              (just (cast (rev (sealₛ zero) (⇑ᵗ Tr) BtR)))) Qr)
       K₂ e₃ {k} k≤s {Ql} {Qr} ql qr q =
         ℰᵍ-≡ refl
-          (trans (rcRenR e₃ (r-pair {Φ = pair Φ} {X = zero} ↔-here zero)
-                    σtβ σtg Qr B)
-            (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₃))
-              (pk-〖〗 refl (shift-ty Tr Tr) (open0 Tr σt B)))))
-          (rev (RConvI-↑ e₃ hβ) (PreS-↑ psβ e₃) k≤s ql qr q)
+          (trans (revM-↑ e₃ (rcR-↑ (ρS e₃) mβ σtg) (sealₛ zero) σtβ Qr B)
+            (⟨rev⟩-ren (ρS e₃) refl (sealₛ zero) (shift-ty Tr Tr)
+              (open0 Tr σt B)))
+          (revIH (RConvI-↑ e₃ hβ) (sR e₃ mβ σtβ σtg (sealₛ zero))
+            (PreS-↑ psβ e₃) k≤s ql qr q)
 
   pairConR : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (`∀ B)
-    → ConRm d m n N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (`∀ B) → ConRm d m n N
     → ∀ {Wl Wr} → Value Wl → Value Wr → allPair d n p w δt Wl Wr
     → ∀ Xs Ys c → WFDesc c → ∀ {Tr} → repR Ys c ≡ ιT w Tr
     → ℰ d n p w (extPairI (repL Xs c) (ιT w Tr)
           (sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δs)
         (Wl ⦂∀ substᵗ (extsᵗ (δl δs)) A [ repL Xs c ])
-        ((Wr ↓ `∀↓ makeConceal (suc (rα m)) (⇑ᵗ (rR m σt))
-                    (substᵗ (extsᵗ σs) B))
+        ((Wr ⟨ ∀♯ (con (sucₛ s′) (⇑ᵗ (rR m σt)) (substᵗ (extsᵗ σs) B)) ⟩)
            ⦂∀ substᵗ (extsᵗ σs) B [ Tr ])
-  pairConR {n} w {X} {m} {δs} {δt} {σs} {σt} h ps cb {Wl} {Wr} wl wr r
+  pairConR {n} w {X} {m} {δs} {δt} {σs} {σt} h s′ ps cb {Wl} {Wr} wl wr r
       Xs Ys c wf {Tr} hTr =
     antiR₁ d p (ConRb-≤ d (isNoneR m) cb) stepR (stᴬ w Tr) (tagsR w Tr)
       (okBindR w Tr) inner
@@ -1810,12 +1822,12 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     R′ = rR m σt
     BsL = substᵗ (extsᵗ (δl δs)) A
     BsR = substᵗ (extsᵗ σs) B
-    cR = makeConceal (suc α′) (⇑ᵗ R′) BsR
+    cR = con (sucₛ s′) (⇑ᵗ R′) BsR
 
     tgtR : replaceTy (suc α′) (⇑ᵗ R′) BsR ≡ substᵗ (extsᵗ σt) B
     tgtR = tgt-body α′ R′ σs σt (tyR h) B
 
-    stepR = conInst {T = Tr} cR wr refl
+    stepR = instStep {T = Tr} cR wr refl
 
     e₁ = extR w Tr
     w₁ = worldR w Tr
@@ -1830,13 +1842,17 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₀ = RMode-↑ ρS₁ m
     m₁ = RMode-pair m₀
+    mβ = r-pair {Φ = pair Φ} {X = zero} ↔-here zero
 
-    α₁≡ : rα m₁ ≡ suc α′
-    α₁≡ = trans (rα-pair m₀) (trans (rα-↑ ρS₁ m) (embed-var Tr α′))
+    rc₁≡ : rcR m₁ (＇ zero •ˢ (σt ↑ˢ e₁)) ≡ just (suc α′ , ⇑ᵗ R′)
+    rc₁≡ = cong₂ (λ a b → just (a , b))
+      (trans (rα-pair m₀) (trans (rα-↑ ρS₁ m) (embed-var Tr α′)))
+      (trans (rR-pair m₀ (σt ↑ˢ e₁) (＇ zero))
+        (trans (rR-↑ ρS₁ m σt) (shift-ty Tr R′)))
 
-    R₁≡ : rR m₁ (＇ zero •ˢ (σt ↑ˢ e₁)) ≡ ⇑ᵗ R′
-    R₁≡ = trans (rR-pair m₀ (σt ↑ˢ e₁) (＇ zero))
-      (trans (rR-↑ ρS₁ m σt) (shift-ty Tr R′))
+    -- the body's spot
+    sα′ : Spot (rα m₁)
+    sα′ = subst RSpot (sym rc₁≡) (sucₛ s′)
 
     ne₀ : zero ≢ rα m₀
     ne₀ eq = new-bind Tr α′ (sym (trans eq (rα-↑ ρS₁ m)))
@@ -1846,12 +1862,12 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
           (Wl ⦂∀ BsL [ Tl ])
           ((⇑ᵗᵐ Wr ⦂∀ (bind Tr ▷ᵇ replaceTy (suc α′) (⇑ᵗ R′) BsR)
               [ ＇ zero ])
-             ↓ cR ↑ 〖 zero , ⇑ᵗ Tr ↑ BsR 〗)
+             ⟨ cR ⟩ ⟨ rev (sealₛ zero) (⇑ᵗ Tr) BsR ⟩)
     inner {s} le_s s≤N up t =
       ℰ-bind₂ d s p p w₁ {δ₁ = δsβ} {δ₂ = δsg}
-        nothing (just (reveal 〖 zero , ⇑ᵗ Tr ↑ BsR 〗))
+        nothing (just (cast (rev (sealₛ zero) (⇑ᵗ Tr) BsR)))
         (conBind d sl p p w₁ {δ₁ = δtβ} {δ₂ = δsβ}
-          nothing (just (conceal cR)) clause K₁)
+          nothing (just (cast cR)) clause K₁)
         K₂
       where
       -- the clause is read at the conceal's stage, one up when it has
@@ -1884,8 +1900,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
         (storeFreshR {d = d} {N = N} {w = w₁} gLs {γ′ = zero})
         (RConvI-↑ e₁ h)
 
-      hβ : RConvI d (upS sl d s) w₁
-        (r-pair {Φ = pair Φ} {X = zero} ↔-here zero) δsβ δsg σsβ σsg
+      hβ : RConvI d (upS sl d s) w₁ mβ δsβ δsg σsβ σsg
       psβ : PreS w₁ δsβ δsg σsβ σsg B
       psβ = pS psα ,ᵖ PreB-↑ (PreB-ext B (pS ps) Tr) e₁
       hβ = RConvI-newR e₁ (new-bind Tr) {Ls = Ls} {Lt = Lt} {Tr = Tr}
@@ -1923,13 +1938,14 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       K₁ : ∀ {w₂} (e₂ : w₂ ⊒ w₁) {k} → k ≤ s → ∀ {Ql Qr}
         → Value Ql → Value Qr → 𝒱 d (upS sl d k) p w₂ (δtβ ↑ᴵ e₂) Ql Qr
         → ℰ d k p w₂ (δsβ ↑ᴵ e₂) Ql
-            (mplug (renameMFrame (ρS e₂) (just (conceal cR))) Qr)
+            (mplug (renameMFrame (ρS e₂) (just (cast cR))) Qr)
       K₁ {w₂} e₂ {k} k≤s {Ql} {Qr} ql qr q =
         ℰᵍ-≡ refl
-          (trans (ccRenR e₂ m₁ σsβ σtβ Qr B)
-            (↓-pk (pk-ren↓ (toRenameᵗ (ρS e₂))
-              (pk-mc α₁≡ R₁≡ (open0 Tr σs B)))))
-          (con (RConvI-↑ e₂ hα) (PreS-↑ psα e₂)
+          (trans (conM-↑ e₂ (rcR-↑ (ρS e₂) m₁ σtβ) sα′ σsβ Qr B)
+            (trans (cong (λ F → mplug (renameMFrame (ρS e₂) F) Qr)
+                     (conF-≡ rc₁≡ (sucₛ s′)))
+              (⟨con⟩-ren (ρS e₂) refl (sucₛ s′) refl (open0 Tr σs B))))
+          (conIH (RConvI-↑ e₂ hα) (sR e₂ m₁ σsβ σtβ sα′) (PreS-↑ psα e₂)
             (subst (λ b → ConRb d b k _) (sym (eqB e₂))
               (ConRb-down d (isNoneR m) (≤-trans k≤s (≤′⇒≤ le_s)) cb))
             ql qr
@@ -1941,50 +1957,50 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
         → Value Ql → Value Qr → 𝒱 d k p w₃ (δsβ ↑ᴵ e₃) Ql Qr
         → ℰ d k p w₃ (δsg ↑ᴵ e₃) Ql
             (mplug (renameMFrame (ρS e₃)
-              (just (reveal 〖 zero , ⇑ᵗ Tr ↑ BsR 〗))) Qr)
+              (just (cast (rev (sealₛ zero) (⇑ᵗ Tr) BsR)))) Qr)
       K₂ e₃ {k} k≤s {Ql} {Qr} ql qr q =
         ℰᵍ-≡ refl
-          (trans (rcRenR e₃ (r-pair {Φ = pair Φ} {X = zero} ↔-here zero)
-                    σsβ σsg Qr B)
-            (↑-pk (pk-ren↑ (toRenameᵗ (ρS e₃))
-              (pk-〖〗 refl (shift-ty Tr Tr) (open0 Tr σs B)))))
-          (rev (RConvI-↑ e₃ hβ) (PreS-↑ psβ e₃)
-            (≤-trans k≤s (≤upS sl d s)) ql qr q)
+          (trans (revM-↑ e₃ (rcR-↑ (ρS e₃) mβ σsg) (sealₛ zero) σsβ Qr B)
+            (⟨rev⟩-ren (ρS e₃) refl (sealₛ zero) (shift-ty Tr Tr)
+              (open0 Tr σs B)))
+          (revIH (RConvI-↑ e₃ hβ) (sR e₃ mβ σsβ σsg (sealₛ zero))
+            (PreS-↑ psβ e₃) (≤-trans k≤s (≤upS sl d s)) ql qr q)
 
   -- the clauses of converted values
   revV : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (`∀ B)
-    → n ≤ N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (`∀ B) → n ≤ N
     → ∀ {Vl Vr} → Value Vl → Value Vr → allPair d n p w δs Vl Vr
-    → allPair d n p w δt Vl (revM (rcR m σt) (substᵗ σs (`∀ B)) Vr)
-  revV {n} w {m = m} {δs} {δt} {σs} {σt} h ps le {Vl} {Vr} vl vr r =
+    → allPair d n p w δt Vl (revM (rcR m σt) s′ (substᵗ σs (`∀ B)) Vr)
+  revV {n} w {m = m} {δs} {δt} {σs} {σt} h s′ ps le {Vl} {Vr} vl vr r =
     allPair-from d n p w {δ = δt}
       λ {w′} e {n′} le′ (sdesc Xs Ys c) wf T₀ eqT B₀ eqB →
       ℰ-pairI (sym eqT)
         (ℰᵍ-≡ refl
           (cong₂ (λ M C → M ⦂∀ C [ T₀ ])
-            (sym (revVR e m σs σt Vr (`∀ B)))
+            (sym (revVR e m σs σt s′ Vr (`∀ B)))
             (pre∀ B (PreB-↑ (pT ps) e) eqB))
-          (pairRevR {n′} _ (RConvI-↑ e h) (PreS-↑ ps e) (≤-trans le′ le)
+          (pairRevR {n′} _ (RConvI-↑ e h) (sR e m σs σt s′) (PreS-↑ ps e)
+            (≤-trans le′ le)
             (renameᵗᵐ-preserves-Value (ρL e) vl)
             (renameᵗᵐ-preserves-Value (ρS e) vr)
             (allPair-down d le′ p _ (allPair-mono d n p e r)) Xs Ys c wf
             eqT))
 
   conV : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
-      (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt (`∀ B)
-    → ConRm d m n N
+      (h : RConvI d N w m δs δt σs σt) (s′ : Spot (rα m))
+    → PreS w δs δt σs σt (`∀ B) → ConRm d m n N
     → ∀ {Wl Wr} → Value Wl → Value Wr → allPair d n p w δt Wl Wr
-    → allPair d n p w δs Wl (conM (rcR m σt) (substᵗ σs (`∀ B)) Wr)
-  conV {n} w {m = m} {δs} {δt} {σs} {σt} h ps cb {Wl} {Wr} wl wr r =
+    → allPair d n p w δs Wl (conM (rcR m σt) s′ (substᵗ σs (`∀ B)) Wr)
+  conV {n} w {m = m} {δs} {δt} {σs} {σt} h s′ ps cb {Wl} {Wr} wl wr r =
     allPair-from d n p w {δ = δs}
       λ {w′} e {n′} le′ (sdesc Xs Ys c) wf T₀ eqT B₀ eqB →
       ℰ-pairI (sym eqT)
         (ℰᵍ-≡ refl
           (cong₂ (λ M C → M ⦂∀ C [ T₀ ])
-            (sym (conVR e m σs σt Wr (`∀ B)))
+            (sym (conVR e m σs σt s′ Wr (`∀ B)))
             (pre∀ B (PreB-↑ (pS ps) e) eqB))
-          (pairConR {n′} _ (RConvI-↑ e h) (PreS-↑ ps e)
+          (pairConR {n′} _ (RConvI-↑ e h) (sR e m σs σt s′) (PreS-↑ ps e)
             (ConRm-↑ d (ρS e) m le′ cb)
             (renameᵗᵐ-preserves-Value (ρL e) wl)
             (renameᵗᵐ-preserves-Value (ρS e) wr)
@@ -2000,80 +2016,81 @@ mutual
   revR d ★⊑★ = revR★ d ★⊑★
   revR d ι⊑ι = revRι d
   revR d (X⊑Y z) = rev-varR d z
-  revR d (⇒⊑⇒ p q) {N} {w} {m = m} {σt = σt} h ps {k} le vl vr r =
-    ℰ-value d k (⇒⊑⇒ p q) w vl (revM-fun (rcR m σt) vr)
+  revR d (⇒⊑⇒ p q) {N} {w} {m = m} {σt = σt} h s′ ps {k} le vl vr r =
+    ℰ-value d k (⇒⊑⇒ p q) w vl (revM-fun (rcR m σt) s′ vr)
       (to (𝒱-⇒ d k p q w)
-        (fun-rev h ps le vl vr (from (𝒱-⇒ d k p q w) r)))
+        (fun-rev h s′ ps le vl vr (from (𝒱-⇒ d k p q w) r)))
     where
     open FunConvR d N p q (λ h′ → revR d p h′) (λ h′ → conR d p h′)
       (λ h′ → revR d q h′) (λ h′ → conR d q h′)
-  revR d (∀⊑∀ p) {N} {w} {m = m} {σt = σt} h ps {k} le vl vr r =
-    ℰ-value d k (∀⊑∀ p) w vl (revM-all (rcR m σt) vr)
+  revR d (∀⊑∀ p) {N} {w} {m = m} {σt = σt} h s′ ps {k} le vl vr r =
+    ℰ-value d k (∀⊑∀ p) w vl (revM-all (rcR m σt) s′ vr)
       (to (𝒱-∀ d k p w)
         (PairR.revV d N p (λ h′ → revR d p h′) (λ h′ → conR d p h′)
-          w h ps le vl vr (from (𝒱-∀ d k p w) r)))
+          w h s′ ps le vl vr (from (𝒱-∀ d k p w) r)))
   revR d (⇒⊑★ p q) = revR★ d (⇒⊑★ p q)
   revR d ι⊑★ = revR★ d ι⊑★
   revR d (X⊑★ z) = revR★ d (X⊑★ z)
   revR d (∀⊑ {B = ★} Anv z p) = revR★ d (∀⊑ Anv z p)
-  revR d (∀⊑ {B = ＇ Y} Anv z p) h ps le vl vr r = ⊥-elim (nv⊑var p Anv)
-  revR d (∀⊑ {B = ‵ ι} Anv z p) h ps le vl vr r = ⊥-elim (⊑ι-closed p z)
-  revR d (∀⊑ {B = B₁ ⇒ B₂} Anv z p) {N} {w} {m = m} {σt = σt} h ps {k}
+  revR d (∀⊑ {B = ＇ Y} Anv z p) h s′ ps le vl vr r = ⊥-elim (nv⊑var p Anv)
+  revR d (∀⊑ {B = ‵ ι} Anv z p) h s′ ps le vl vr r = ⊥-elim (⊑ι-closed p z)
+  revR d (∀⊑ {B = B₁ ⇒ B₂} Anv z p) {N} {w} {m = m} {σt = σt} h s′ ps {k}
       le vl vr r =
-    ℰ-value d k (∀⊑ Anv z p) w vl (revM-fun (rcR m σt) vr)
+    ℰ-value d k (∀⊑ Anv z p) w vl (revM-fun (rcR m σt) s′ vr)
       (to (𝒱-∀⊑⇒ d k Anv z p w)
         (OnlyVR.revV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar⇒ p) (λ h′ → conR d p h′))
-          w h ps le vl vr (from (𝒱-∀⊑⇒ d k Anv z p w) r)))
-  revR d (∀⊑ {B = `∀ B₁} Anv z p) {N} {w} {m = m} {σt = σt} h ps {k}
+          w h s′ ps le vl vr (from (𝒱-∀⊑⇒ d k Anv z p w) r)))
+  revR d (∀⊑ {B = `∀ B₁} Anv z p) {N} {w} {m = m} {σt = σt} h s′ ps {k}
       le vl vr r =
-    ℰ-value d k (∀⊑ Anv z p) w vl (revM-all (rcR m σt) vr)
+    ℰ-value d k (∀⊑ Anv z p) w vl (revM-all (rcR m σt) s′ vr)
       (to (𝒱-∀⊑∀ d k Anv z p w)
         (OnlyVR.revV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar∀ p) (λ h′ → conR d p h′))
-          w h ps le vl vr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
+          w h s′ ps le vl vr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
   revR d (∀⊑★ p) = revR★ d (∀⊑★ p)
-  revR d bot-elim h ps {k} le vl vr r = ⊥-elim (𝒱-bot d k _ r)
+  revR d bot-elim h s′ ps {k} le vl vr r = ⊥-elim (𝒱-bot d k _ r)
   revR d bot⊑★ = revR★ d bot⊑★
 
   conR : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ B) → ConR d p
   conR d ★⊑★ = conR★ d ★⊑★
   conR d ι⊑ι = conRι d
   conR d (X⊑Y z) = con-varR d z
-  conR d (⇒⊑⇒ p q) {N} {w} {m = m} {σt = σt} h ps {k} cb wl wr r =
-    ℰ-value d k (⇒⊑⇒ p q) w wl (conM-fun (rcR m σt) wr)
+  conR d (⇒⊑⇒ p q) {N} {w} {m = m} {σt = σt} h s′ ps {k} cb wl wr r =
+    ℰ-value d k (⇒⊑⇒ p q) w wl (conM-fun (rcR m σt) s′ wr)
       (to (𝒱-⇒ d k p q w)
-        (fun-con h ps cb wl wr (from (𝒱-⇒ d k p q w) r)))
+        (fun-con h s′ ps cb wl wr (from (𝒱-⇒ d k p q w) r)))
     where
     open FunConvR d N p q (λ h′ → revR d p h′) (λ h′ → conR d p h′)
       (λ h′ → revR d q h′) (λ h′ → conR d q h′)
-  conR d (∀⊑∀ p) {N} {w} {m = m} {σt = σt} h ps {k} cb wl wr r =
-    ℰ-value d k (∀⊑∀ p) w wl (conM-all (rcR m σt) wr)
+  conR d (∀⊑∀ p) {N} {w} {m = m} {σt = σt} h s′ ps {k} cb wl wr r =
+    ℰ-value d k (∀⊑∀ p) w wl (conM-all (rcR m σt) s′ wr)
       (to (𝒱-∀ d k p w)
         (PairR.conV d N p (λ h′ → revR d p h′) (λ h′ → conR d p h′)
-          w h ps cb wl wr (from (𝒱-∀ d k p w) r)))
+          w h s′ ps cb wl wr (from (𝒱-∀ d k p w) r)))
   conR d (⇒⊑★ p q) = conR★ d (⇒⊑★ p q)
   conR d ι⊑★ = conR★ d ι⊑★
   conR d (X⊑★ z) = conR★ d (X⊑★ z)
   conR d (∀⊑ {B = ★} Anv z p) = conR★ d (∀⊑ Anv z p)
-  conR d (∀⊑ {B = ＇ Y} Anv z p) h ps cb wl wr r = ⊥-elim (nv⊑var p Anv)
-  conR d (∀⊑ {B = ‵ ι} Anv z p) h ps cb wl wr r = ⊥-elim (⊑ι-closed p z)
-  conR d (∀⊑ {B = B₁ ⇒ B₂} Anv z p) {N} {w} {m = m} {σt = σt} h ps {k}
+  conR d (∀⊑ {B = ＇ Y} Anv z p) h s′ ps cb wl wr r = ⊥-elim (nv⊑var p Anv)
+  conR d (∀⊑ {B = ‵ ι} Anv z p) h s′ ps cb wl wr r =
+    ⊥-elim (⊑ι-closed p z)
+  conR d (∀⊑ {B = B₁ ⇒ B₂} Anv z p) {N} {w} {m = m} {σt = σt} h s′ ps {k}
       cb wl wr r =
-    ℰ-value d k (∀⊑ Anv z p) w wl (conM-fun (rcR m σt) wr)
+    ℰ-value d k (∀⊑ Anv z p) w wl (conM-fun (rcR m σt) s′ wr)
       (to (𝒱-∀⊑⇒ d k Anv z p w)
         (OnlyVR.conV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar⇒ p) (λ h′ → conR d p h′))
-          w h ps cb wl wr (from (𝒱-∀⊑⇒ d k Anv z p w) r)))
-  conR d (∀⊑ {B = `∀ B₁} Anv z p) {N} {w} {m = m} {σt = σt} h ps {k}
+          w h s′ ps cb wl wr (from (𝒱-∀⊑⇒ d k Anv z p w) r)))
+  conR d (∀⊑ {B = `∀ B₁} Anv z p) {N} {w} {m = m} {σt = σt} h s′ ps {k}
       cb wl wr r =
-    ℰ-value d k (∀⊑ Anv z p) w wl (conM-all (rcR m σt) wr)
+    ℰ-value d k (∀⊑ Anv z p) w wl (conM-all (rcR m σt) s′ wr)
       (to (𝒱-∀⊑∀ d k Anv z p w)
         (OnlyVR.conV d N p (λ h′ → revR d p h′)
           (toConR₀ d p (noVar∀ p) (λ h′ → conR d p h′))
-          w h ps cb wl wr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
+          w h s′ ps cb wl wr (from (𝒱-∀⊑∀ d k Anv z p w) r)))
   conR d (∀⊑★ p) = conR★ d (∀⊑★ p)
-  conR d bot-elim h ps {k} cb wl wr r = ⊥-elim (𝒱-bot d k _ r)
+  conR d bot-elim h s′ ps {k} cb wl wr r = ⊥-elim (𝒱-bot d k _ r)
   conR d bot⊑★ = conR★ d bot⊑★
 
 -- with no converted variable there is no slack (`proof.LR.ConvClose`)
@@ -2084,10 +2101,10 @@ mutual
 conR-none : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : Φ ⊢ A ⊑ B)
     {N w X α′ R′} {δs δt σs σt}
   → RConvI d N w (r-none {Φ = Φ} {X = X} α′ R′) δs δt σs σt
-  → PreS w δs δt σs σt B → ∀ {k} → k ≤ N
+  → (s′ : Spot α′) → PreS w δs δt σs σt B → ∀ {k} → k ≤ N
   → ∀ {Wl Wr} → Value Wl → Value Wr → 𝒱 d k p w δt Wl Wr
-  → ℰ d k p w δs Wl (conM (just (α′ , R′)) (substᵗ σs B) Wr)
-conR-none d p h ps {k} le {Wl} {Wr} wl wr r =
-  conR d p h ps le wl wr
+  → ℰ d k p w δs Wl (conM (just (α′ , R′)) s′ (substᵗ σs B) Wr)
+conR-none d p h s′ ps {k} le {Wl} {Wr} wl wr r =
+  conR d p h s′ ps le wl wr
     (subst (λ sl → 𝒱 d (upS sl d k) p _ _ Wl Wr) (sym (∧false (isVarP p)))
       r)

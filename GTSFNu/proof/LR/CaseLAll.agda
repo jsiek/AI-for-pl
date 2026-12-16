@@ -46,7 +46,9 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; all; _⦂∀_[_];
-  renameᵗᵐ; ⊢•; ⊢⟨⟩; Inert; inj; ƛ_; Λ_; $; _↑_; _↓_)
+  renameᵗᵐ; ⊢•; ⊢⟨⟩; Inert; inj; ƛ_; Λ_; $)
+open import Coercion using (_⊢_⇝_; ⌈_⌉; _[_]⇝; renameᵐ⇝)
+open import proof.Coercion using (⌈⌉-rename; ⌈⌉-renameᵐ; ⌈⌉-[])
 open import Reduction using (_—→_; β-∀)
 open import proof.LR.Precision
 open import proof.LR.Desc
@@ -79,7 +81,6 @@ open import proof.LR.ConvMain using (pre∀; allOnlyG→Cl; Cl→allOnlyG;
 open import proof.LR.Case6 using (to-∘∘; retype; here→)
 open import proof.LR.Case7 using (𝒱→only; pair→𝒱; oneStepL)
 open import proof.LR.CaseAll using (VarI-extP; 𝒱→pair)
-open import proof.DGG.CenterRename using (toRenameᵗ-∘)
 open import proof.LR.WorldProps using (⊒-trans)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.IdentityCast using (refl-rename; open-•; selfP-pair;
@@ -233,14 +234,19 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
     AL = renameᵗ (extᵗ (toRenameᵗ ρ)) (substᵗ (extsᵗ (δl δ)) A)
 
     Ml₁ : Term (ΔL w′)
-    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ clρ ρ [ T ]ᶜ ⟩
+    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
 
-    stepL : renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
+    stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
       —→ Ml₁
     stepL =
-      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ X [ T ] —→ Ml₁)
+      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ X [ T ] —→ Ml₁)
         (∀-inj (renameᵗ-subst (toRenameᵗ ρ) (δl δ) (`∀ B)))
-        (β-∀ (renameᵗᵐ-preserves-Value ρ vl) refl)
+        (β-∀ (renameᵗᵐ-preserves-Value ρ vl)
+          (trans (sym (⌈⌉-[] (clρ ρ) T))
+            (cong (_[ T ]⇝)
+              (sym (⌈⌉-rename _ (extᵗ (toRenameᵗ ρ))
+                (extᵐ-rename (toRenameᵗ ρ) (renameEnv∼-preserves ρ (νL h)))
+                cl₁)))))
 
     gS₁ : GoodI δS₁
     gS₁ = GoodI-extOnlyI {T = T} {δ = srcI h ↑ᴵ e} (onlyLeafS-good d lb cd)
@@ -408,15 +414,15 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
 
 
           selfZ : ∀ (Wl : Term (ΔL w‴))
-            → Wl ⟨ SubstEnv∼.self sL‴ zero ⟩
-              ≡ Wl ⟨ refl∼ {μ = νL′} (renameᵗ (toRenameᵗ (ρL e₃)) T) ⟩
+            → Wl ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩
+              ≡ Wl ⟨ ⌈ refl∼ {μ = νL′} (renameᵗ (toRenameᵗ (ρL e₃)) T) ⌉ ⟩
           selfZ Wl =
-            trans (cong (λ cc → Wl ⟨ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⟩)
+            trans (cong (λ cc → Wl ⟨ ⌈ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⌉ ⟩)
                     (refl-rename (toRenameᵗ (ρL e″)) h″ T))
-              (trans (cong (λ cc → Wl ⟨ cc ⟩)
+              (trans (cong (λ cc → Wl ⟨ ⌈ cc ⌉ ⟩)
                        (refl-rename (toRenameᵗ (ρL e‴)) h‴
                          (renameᵗ (toRenameᵗ (ρL e″)) T)))
-                (cong (λ A₀ → Wl ⟨ refl∼ {μ = νL′} A₀ ⟩)
+                (cong (λ A₀ → Wl ⟨ ⌈ refl∼ {μ = νL′} A₀ ⌉ ⟩)
                   (trans (renameᵗ-comp (toRenameᵗ (ρL e″))
                             (toRenameᵗ (ρL e‴)) T)
                     (renameᵗ-cong T
@@ -426,10 +432,10 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
             h‴ = eνL
 
           selfZF : ∀ (Wl : Term (ΔL w‴))
-            → Wl ⟨ SubstEnv∼.self
-                     (flip-SubstEnv∼ sL‴) zero ⟩
-              ≡ Wl ⟨ refl∼ {μ = flipᵐ νL′}
-                       (renameᵗ (toRenameᵗ (ρL e₃)) T) ⟩
+            → Wl ⟨ ⌈ SubstEnv∼.self
+                     (flip-SubstEnv∼ sL‴) zero ⌉ ⟩
+              ≡ Wl ⟨ ⌈ refl∼ {μ = flipᵐ νL′}
+                       (renameᵗ (toRenameᵗ (ρL e₃)) T) ⌉ ⟩
           selfZF Wl = ≅ᶜ-⟨⟩ Wl (sym-≅ (⟨⟩-inj (selfZ Wl)) ⟫ sym-refl _)
 
           g₀ : GoodI δe
@@ -437,7 +443,7 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
 
           new : ∀ k → CastRel d k (X⊑★ (only-here {Φ = Φs}))
             (X⊑★ (only-here {Φ = Φt})) w‴ δ₂s δ₂t
-            (λ V → V ⟨ SubstEnv∼.self sL‴ zero ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩)
             (λ V → V)
           new k {Wl} {Wr} wl wr r =
             subst (λ M → ℰ d k (X⊑★ (only-here {Φ = Φt})) w‴ δ₂t
@@ -450,8 +456,8 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
 
           newF : ∀ k → CastRel d k (X⊑★ (only-here {Φ = Φt}))
             (X⊑★ (only-here {Φ = Φs})) w‴ δ₂t δ₂s
-            (λ V → V ⟨ SubstEnv∼.self
-                         (flip-SubstEnv∼ sL‴) zero ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self
+                         (flip-SubstEnv∼ sL‴) zero ⌉ ⟩)
             (λ V → V)
           newF k {Wl} {Wr} wl wr r =
             subst (λ M → ℰ d k (X⊑★ (only-here {Φ = Φs})) w‴ δ₂s
@@ -481,14 +487,18 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
       preC₂ = PreB-↑ (PreB-↑ preC e) e″
 
       castL₂ : ∀ (Q : Term (ΔL w″))
-        → Q ⟨ subst∼ (sL hyp₂) c ⟩ ≡ Q ⟨ renameᵐᶜ (ρL e″) (clρ ρ [ T ]ᶜ) ⟩
-      castL₂ Q = CastL.castL (sL h) ρ T (ρL e″) hL c Q
+        → Q ⟨ ⌈ subst∼ (sL hyp₂) c ⌉ ⟩
+          ≡ Q ⟨ renameᵐ⇝ (ρL e″) ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
+      castL₂ Q =
+        trans (CastL.castL (sL h) ρ T (ρL e″) hL c Q)
+          (cong (λ c′ → Q ⟨ c′ ⟩)
+            (sym (⌈⌉-renameᵐ (ρL e″) (clρ ρ [ T ]ᶜ))))
 
     K : ∀ {w″} (e″ : w″ ⊒ w′) {k} → k ≤ n′ → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (δS₁ ↑ᴵ e″) Ql Qr
       → Typedᴿ w″ (substᵗ (δr (δS₁ ↑ᴵ e″)) C′) Qr
       → ℰ d k r₁ w″ (δt₁ ↑ᴵ e″)
-          (mplug (renameMFrame (ρL e″) (just (cast (clρ ρ [ T ]ᶜ)))) Ql)
+          (mplug (renameMFrame (ρL e″) (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉))) Ql)
           (mplug (renameMFrame (ρS e″) nothing) Qr)
     K e″ {zero} k≤ ql qr q t = ℰ-zero d r₁ _
     K e″ {suc j} k≤ {Ql} {Qr} ql qr q t =
@@ -498,15 +508,15 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
     coreO : ∀ {s} → s ≤ n′ → ℰ d s r₁ w′ δt₁ Ml₁ Vr′
     coreO {s} s≤ =
       ℰ-bind₂ᵀ d s p₁ r₁ w′ {δ₁ = δS₁} {δ₂ = δt₁}
-        (just (cast (clρ ρ [ T ]ᶜ))) nothing typedH
+        (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉)) nothing typedH
         (clauseH s≤)
         (λ e″ k≤ ql qr q t → K e″ (≤-trans k≤ s≤) ql qr q t)
 
     out : ℰ d n′ r₁ w′ δt₁
-      (renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Vr′
+      (renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Vr′
     out = oneStepL d r₁ stepL coreO
 
-  goal : OnlyCl d g n r₁ w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) Vr
+  goal : OnlyCl d g n r₁ w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) Vr
   goal e le cd oc =
     ℰᵍ-map d _ _
       (λ l w″ e′ V V′ a → 𝒱≤-cast d l (≤′-trans l le) r₁ w″ a)
@@ -603,7 +613,7 @@ caseLAllOnly : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
-  → ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
+  → ℰ d n (∀⊑ Bnv zB r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c) ⌉ ⟩) Vr
 caseLAllOnly c ih {C′ = ★} ≺ n Anv z p₁ Bnv zB r₁ w h pC {Vr = Vr} vl vr
     (t , i , a) =
   ℰ-value ≺ n (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
@@ -734,14 +744,19 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
     -- the left's type application takes `β-∀`
     Ml₁ : Term (ΔL w′)
-    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ clρ ρ [ T ]ᶜ ⟩
+    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
 
-    stepL : renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
+    stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
       —→ Ml₁
     stepL =
-      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ X [ T ] —→ Ml₁)
+      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ X [ T ] —→ Ml₁)
         (∀-inj (renameᵗ-subst (toRenameᵗ ρ) (δl δ) (`∀ B)))
-        (β-∀ (renameᵗᵐ-preserves-Value ρ vl) refl)
+        (β-∀ (renameᵗᵐ-preserves-Value ρ vl)
+          (trans (sym (⌈⌉-[] (clρ ρ) T))
+            (cong (_[ T ]⇝)
+              (sym (⌈⌉-rename _ (extᵗ (toRenameᵗ ρ))
+                (extᵐ-rename (toRenameᵗ ρ) (renameEnv∼-preserves ρ (νL h)))
+                cl₁)))))
 
     -- the hypothesis's pair clause at the same descriptor
     clauseH : ∀ {s} → s ≤ n′
@@ -920,15 +935,15 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
           -- the new variable's world casts are `refl∼` on both sides
           selfZ : ∀ (Wl : Term (ΔL w‴))
-            → Wl ⟨ SubstEnv∼.self sL‴ zero ⟩
-              ≡ Wl ⟨ refl∼ {μ = νL′} (renameᵗ (toRenameᵗ (ρL e₃)) T) ⟩
+            → Wl ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩
+              ≡ Wl ⟨ ⌈ refl∼ {μ = νL′} (renameᵗ (toRenameᵗ (ρL e₃)) T) ⌉ ⟩
           selfZ Wl =
-            trans (cong (λ cc → Wl ⟨ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⟩)
+            trans (cong (λ cc → Wl ⟨ ⌈ rename∼ (toRenameᵗ (ρL e‴)) h‴ cc ⌉ ⟩)
                     (refl-rename (toRenameᵗ (ρL e″)) h″ T))
-              (trans (cong (λ cc → Wl ⟨ cc ⟩)
+              (trans (cong (λ cc → Wl ⟨ ⌈ cc ⌉ ⟩)
                        (refl-rename (toRenameᵗ (ρL e‴)) h‴
                          (renameᵗ (toRenameᵗ (ρL e″)) T)))
-                (cong (λ A₀ → Wl ⟨ refl∼ {μ = νL′} A₀ ⟩)
+                (cong (λ A₀ → Wl ⟨ ⌈ refl∼ {μ = νL′} A₀ ⌉ ⟩)
                   (trans (renameᵗ-comp (toRenameᵗ (ρL e″))
                             (toRenameᵗ (ρL e‴)) T)
                     (renameᵗ-cong T
@@ -938,16 +953,16 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
             h‴ = eνL
 
           selfZR : ∀ (Wr : Term (storeR w‴))
-            → Wr ⟨ SubstEnv∼.self
-                     (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂) zero ⟩
-              ≡ Wr ⟨ refl∼ {μ = νR′} (renameᵗ (toRenameᵗ (ρS e₃)) T₀) ⟩
+            → Wr ⟨ ⌈ SubstEnv∼.self
+                     (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂) zero ⌉ ⟩
+              ≡ Wr ⟨ ⌈ refl∼ {μ = νR′} (renameᵗ (toRenameᵗ (ρS e₃)) T₀) ⌉ ⟩
           selfZR Wr =
-            trans (cong (λ cc → Wr ⟨ rename∼ (toRenameᵗ (ρS e‴)) eν cc ⟩)
+            trans (cong (λ cc → Wr ⟨ ⌈ rename∼ (toRenameᵗ (ρS e‴)) eν cc ⌉ ⟩)
                     (refl-rename (toRenameᵗ (ρS e″)) h″ T₀))
-              (trans (cong (λ cc → Wr ⟨ cc ⟩)
+              (trans (cong (λ cc → Wr ⟨ ⌈ cc ⌉ ⟩)
                        (refl-rename (toRenameᵗ (ρS e‴)) eν
                          (renameᵗ (toRenameᵗ (ρS e″)) T₀)))
-                (cong (λ A₀ → Wr ⟨ refl∼ {μ = νR′} A₀ ⟩)
+                (cong (λ A₀ → Wr ⟨ ⌈ refl∼ {μ = νR′} A₀ ⌉ ⟩)
                   (trans (renameᵗ-comp (toRenameᵗ (ρS e″))
                             (toRenameᵗ (ρS e‴)) T₀)
                     (renameᵗ-cong T₀
@@ -956,25 +971,25 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
             h″ = renameEnv∼-preserves (ρS e″) (renameEnv∼ ρs (νR h))
 
           selfZF : ∀ (Wl : Term (ΔL w‴))
-            → Wl ⟨ SubstEnv∼.self
-                     (flip-SubstEnv∼ sL‴) zero ⟩
-              ≡ Wl ⟨ refl∼ {μ = flipᵐ νL′}
-                       (renameᵗ (toRenameᵗ (ρL e₃)) T) ⟩
+            → Wl ⟨ ⌈ SubstEnv∼.self
+                     (flip-SubstEnv∼ sL‴) zero ⌉ ⟩
+              ≡ Wl ⟨ ⌈ refl∼ {μ = flipᵐ νL′}
+                       (renameᵗ (toRenameᵗ (ρL e₃)) T) ⌉ ⟩
           selfZF Wl = ≅ᶜ-⟨⟩ Wl (sym-≅ (⟨⟩-inj (selfZ Wl)) ⟫ sym-refl _)
 
           selfZRF : ∀ (Wr : Term (storeR w‴))
-            → Wr ⟨ SubstEnv∼.self (flip-SubstEnv∼
-                     (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂)) zero ⟩
-              ≡ Wr ⟨ refl∼ {μ = flipᵐ νR′}
-                       (renameᵗ (toRenameᵗ (ρS e₃)) T₀) ⟩
+            → Wr ⟨ ⌈ SubstEnv∼.self (flip-SubstEnv∼
+                     (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂)) zero ⌉ ⟩
+              ≡ Wr ⟨ ⌈ refl∼ {μ = flipᵐ νR′}
+                       (renameᵗ (toRenameᵗ (ρS e₃)) T₀) ⌉ ⟩
           selfZRF Wr = ≅ᶜ-⟨⟩ Wr (sym-≅ (⟨⟩-inj (selfZR Wr)) ⟫ sym-refl _)
 
           new : ∀ k → CastRel d k (X⊑Y (↔-here {Φ = Φs}))
             (X⊑Y (↔-here {Φ = Φt})) w‴ δ₂s δ₂t
-            (λ V → V ⟨ SubstEnv∼.self sL‴ zero ⟩)
-            (λ V → V ⟨ SubstEnv∼.self
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self
                          (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂)
-                         zero ⟩)
+                         zero ⌉ ⟩)
           new k =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
               (λ V → sym (selfZ V)) (λ V → sym (selfZR V))
@@ -984,11 +999,11 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
           newF : ∀ k → CastRel d k (X⊑Y (↔-here {Φ = Φt}))
             (X⊑Y (↔-here {Φ = Φs})) w‴ δ₂t δ₂s
-            (λ V → V ⟨ SubstEnv∼.self
-                         (flip-SubstEnv∼ sL‴) zero ⟩)
-            (λ V → V ⟨ SubstEnv∼.self (flip-SubstEnv∼
+            (λ V → V ⟨ ⌈ SubstEnv∼.self
+                         (flip-SubstEnv∼ sL‴) zero ⌉ ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self (flip-SubstEnv∼
                          (renAfter {ν′ = νR′} (toRenameᵗ (ρS e‴)) eν sR₂))
-                         zero ⟩)
+                         zero ⌉ ⟩)
           newF k =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
               (λ V → sym (selfZF V)) (λ V → sym (selfZRF V))
@@ -999,7 +1014,7 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
           -- the left alone at the new variable: the identity-cast lemma
           newL : ∀ k → CastRel d k (X⊑Y (↔-here {Φ = Φs}))
             (X⊑Y (↔-here {Φ = Φt})) w‴ δ₂s δ₂t
-            (λ V → V ⟨ SubstEnv∼.self sL‴ zero ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self sL‴ zero ⌉ ⟩)
             (λ V → V)
           newL k =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
@@ -1010,8 +1025,8 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
           newLF : ∀ k → CastRel d k (X⊑Y (↔-here {Φ = Φt}))
             (X⊑Y (↔-here {Φ = Φs})) w‴ δ₂t δ₂s
-            (λ V → V ⟨ SubstEnv∼.self
-                         (flip-SubstEnv∼ sL‴) zero ⟩)
+            (λ V → V ⟨ ⌈ SubstEnv∼.self
+                         (flip-SubstEnv∼ sL‴) zero ⌉ ⟩)
             (λ V → V)
           newLF k =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
@@ -1038,15 +1053,19 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
         (sym eqT) (PreB-ext C (PreB-↑ preC e) T₀)) e″
 
       castL₂ : ∀ (Q : Term (ΔL w″))
-        → Q ⟨ subst∼ (sL hyp₂) c ⟩ ≡ Q ⟨ renameᵐᶜ (ρL e″) (clρ ρ [ T ]ᶜ) ⟩
-      castL₂ Q = CastL.castL (sL h) ρ T (ρL e″) hL c Q
+        → Q ⟨ ⌈ subst∼ (sL hyp₂) c ⌉ ⟩
+          ≡ Q ⟨ renameᵐ⇝ (ρL e″) ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
+      castL₂ Q =
+        trans (CastL.castL (sL h) ρ T (ρL e″) hL c Q)
+          (cong (λ c′ → Q ⟨ c′ ⟩)
+            (sym (⌈⌉-renameᵐ (ρL e″) (clρ ρ [ T ]ᶜ))))
 
     -- the casts, by the induction hypothesis
     K : ∀ {w″} (e″ : w″ ⊒ w′) {k} → k ≤ n′ → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (δS₁ ↑ᴵ e″) Ql Qr
       → Typedᴿ w″ (substᵗ (δr (δS₁ ↑ᴵ e″)) C) Qr
       → ℰ d k r₁ w″ (δt₁ ↑ᴵ e″)
-          (mplug (renameMFrame (ρL e″) (just (cast (clρ ρ [ T ]ᶜ)))) Ql)
+          (mplug (renameMFrame (ρL e″) (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉))) Ql)
           (mplug (renameMFrame (ρS e″) nothing) Qr)
     K e″ {zero} k≤ ql qr q t = ℰ-zero d r₁ _
     K e″ {suc j} k≤ {Ql} {Qr} ql qr q t =
@@ -1056,21 +1075,21 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     coreP : ∀ {s} → s ≤ n′ → ℰ d s r₁ w′ δt₁ Ml₁ (Vr′ ⦂∀ Ct [ T₀ ])
     coreP {s} s≤ =
       ℰ-bind₂ᵀ d s p₁ r₁ w′ {δ₁ = δS₁} {δ₂ = δt₁}
-        (just (cast (clρ ρ [ T ]ᶜ))) nothing typedH
+        (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉)) nothing typedH
         (clauseH s≤)
         (λ e″ k≤ ql qr q t → K e″ (≤-trans k≤ s≤) ql qr q t)
 
     out : ℰ d n′ r₁ w′ δt₁
-      (renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
+      (renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
       (Vr′ ⦂∀ B₀ [ T₀ ])
     out =
       subst (λ X → ℰ d n′ r₁ w′ δt₁
-                     (renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩)
+                     (renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩)
                        ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
                      (Vr′ ⦂∀ X [ T₀ ]))
         eBt (oneStepL d r₁ stepL coreP)
 
-  goal : ℰ d n (∀⊑∀ r₁) w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) Vr
+  goal : ℰ d n (∀⊑∀ r₁) w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) Vr
   goal =
     ℰ-value d n (∀⊑∀ r₁) w (vl 《 all 》) vr
       (pair→𝒱 d n r₁ w
@@ -1090,7 +1109,7 @@ caseLAllPair : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
   → PreB w (δr δ) (σR h) (`∀ C)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
-  → ℰ d n (∀⊑∀ r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
+  → ℰ d n (∀⊑∀ r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c) ⌉ ⟩) Vr
 caseLAllPair c ih d n p₁ r₁ w h pC vl vr hyp =
   MainPL.goal c ih d n p₁ r₁ w h pC vl vr hyp
 
@@ -1152,12 +1171,12 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
         (leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lvt _))
           (from (𝒱-X★ d _ o w′) a))
 
-    selfL : ∀ Z V → V ⟨ SubstEnv∼.self sL₁ Z ⟩
-      ≡ V ⟨ SubstEnv∼.self sL₂ (suc Z) ⟩
+    selfL : ∀ Z V → V ⟨ ⌈ SubstEnv∼.self sL₁ Z ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sL₂ (suc Z) ⌉ ⟩
     selfL Z V = ≅ᶜ-⟨⟩ V (≅-sym (aself aL Z))
 
-    selfR : ∀ Y′ V → V ⟨ SubstEnv∼.self sR₁ Y′ ⟩
-      ≡ V ⟨ SubstEnv∼.self sR₂ Y′ ⟩
+    selfR : ∀ Y′ V → V ⟨ ⌈ SubstEnv∼.self sR₁ Y′ ⌉ ⟩
+      ≡ V ⟨ ⌈ SubstEnv∼.self sR₂ Y′ ⌉ ⟩
     selfR Y′ V = ≅ᶜ-⟨⟩ V (≅-sym (aself aR Y′))
 
   VarI-extD : VarI Φs Φt d w δ₁s δ₁t sL₁ sR₁
@@ -1202,9 +1221,9 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
 
 -- a right value injected at `∀★` holds a value of type `∀★`
 typed∀ : ∀ {w : World} {Wr : Term (storeR w)} {μ} {A B}
-    {cr : μ ⊢ A ∼ B} → Inert cr → IsInj∀ cr
+    {cr : μ ⊢ A ⇝ B} → Inert cr → IsInj∀ cr
   → Typedᴿ w ★ (Wr ⟨ cr ⟩) → Typedᴿ w (`∀ ★) Wr
-typed∀ (inj ⦃ Gᵍ = ∀★ ⦄) tt (typedᴿ ★ refl (⊢⟨⟩ tw _)) =
+typed∀ (inj ⦃ Gᵍ = ∀★ ⦄) tt (typedᴿ ★ refl (⊢⟨⟩ tw _ _)) =
   typedᴿ (`∀ ★) refl tw
 typed∀ (inj ⦃ Gᵍ = ∀★ ⦄) tt (typedᴿ (＇ X) () tr)
 typed∀ (inj ⦃ Gᵍ = ∀★ ⦄) tt (typedᴿ (‵ ι) () tr)
@@ -1281,14 +1300,19 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
     AL = renameᵗ (extᵗ (toRenameᵗ ρ)) (substᵗ (extsᵗ (δl δ)) A)
 
     Ml₁ : Term (ΔL w′)
-    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ clρ ρ [ T ]ᶜ ⟩
+    Ml₁ = (Vl′ ⦂∀ AL [ T ]) ⟨ ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
 
-    stepL : renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
+    stepL : renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]
       —→ Ml₁
     stepL =
-      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ X [ T ] —→ Ml₁)
+      subst (λ X → renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ X [ T ] —→ Ml₁)
         (∀-inj (renameᵗ-subst (toRenameᵗ ρ) (δl δ) (`∀ B)))
-        (β-∀ (renameᵗᵐ-preserves-Value ρ vl) refl)
+        (β-∀ (renameᵗᵐ-preserves-Value ρ vl)
+          (trans (sym (⌈⌉-[] (clρ ρ) T))
+            (cong (_[ T ]⇝)
+              (sym (⌈⌉-rename _ (extᵗ (toRenameᵗ ρ))
+                (extᵐ-rename (toRenameᵗ ρ) (renameEnv∼-preserves ρ (νL h)))
+                cl₁)))))
 
     gS₁ : GoodI δS₁
     gS₁ = GoodI-extDeadI {T = T} {δ = srcI h ↑ᴵ e}
@@ -1461,14 +1485,18 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
             (CastHyp.varF h E′ eνL′ eν′)
 
       castL₂ : ∀ (Q : Term (ΔL w″))
-        → Q ⟨ subst∼ (sL hyp₂) c ⟩ ≡ Q ⟨ renameᵐᶜ (ρL e″) (clρ ρ [ T ]ᶜ) ⟩
-      castL₂ Q = CastL.castL (sL h) ρ T (ρL e″) hL c Q
+        → Q ⟨ ⌈ subst∼ (sL hyp₂) c ⌉ ⟩
+          ≡ Q ⟨ renameᵐ⇝ (ρL e″) ⌈ clρ ρ [ T ]ᶜ ⌉ ⟩
+      castL₂ Q =
+        trans (CastL.castL (sL h) ρ T (ρL e″) hL c Q)
+          (cong (λ c′ → Q ⟨ c′ ⟩)
+            (sym (⌈⌉-renameᵐ (ρL e″) (clρ ρ [ T ]ᶜ))))
 
     K : ∀ {w″} (e″ : w″ ⊒ w′) {k} → k ≤ n′ → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (δS₁ ↑ᴵ e″) Ql Qr
       → Typedᴿ w″ ★ Qr
       → ℰ d k r₁ w″ (δt₁ ↑ᴵ e″)
-          (mplug (renameMFrame (ρL e″) (just (cast (clρ ρ [ T ]ᶜ)))) Ql)
+          (mplug (renameMFrame (ρL e″) (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉))) Ql)
           (mplug (renameMFrame (ρS e″) nothing) Qr)
     K e″ {zero} k≤ ql qr q t = ℰ-zero d r₁ _
     K e″ {suc j} k≤ {Ql} {Qr} ql qr q t =
@@ -1478,15 +1506,15 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
     coreD : ∀ {s} → s ≤ n′ → ℰ d s r₁ w′ δt₁ Ml₁ Ir
     coreD {s} s≤ =
       ℰ-bind₂ᵀ d s p₁ r₁ w′ {δ₁ = δS₁} {δ₂ = δt₁}
-        (just (cast (clρ ρ [ T ]ᶜ))) nothing typedH
+        (just (cast ⌈ clρ ρ [ T ]ᶜ ⌉)) nothing typedH
         (clauseH s≤)
         (λ e″ k≤ ql qr q t → K e″ (≤-trans k≤ s≤) ql qr q t)
 
     out : ℰ d n′ r₁ w′ δt₁
-      (renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Ir
+      (renameᵗᵐ ρ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ]) Ir
     out = oneStepL d r₁ stepL coreD
 
-  goal : allDead d n r₁ w δ (Vl ⟨ ∀ᶜ cl₁ ⟩) Wr
+  goal : allDead d n r₁ w δ (Vl ⟨ ⌈ ∀ᶜ cl₁ ⌉ ⟩) Wr
   goal e le cd wf T₀ eqT =
     ℰᵍ-map d _ _
       (λ l w″ e′ V V′ a → 𝒱≤-cast d l (≤′-trans l le) r₁ w″ a)
@@ -1500,14 +1528,12 @@ deadStep : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → ∀ {Vl Vr} → Value Vl → Value Vr → Typedᴿ w ★ Vr
   → allDeadStar d k p₁ w (srcI h) Vl Vr
-  → allDeadStar d k r₁ w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
+  → allDeadStar d k r₁ w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c) ⌉ ⟩) Vr
 deadStep c ih d k p₁ r₁ w h vl (wv 《 i 》) t (ij , a) =
   ij , MainDL.goal c ih d k p₁ r₁ w h vl (typed∀ i ij t) a
 deadStep c ih d k p₁ r₁ w h vl (ƛ N) t ()
 deadStep c ih d k p₁ r₁ w h vl (Λ v) t ()
 deadStep c ih d k p₁ r₁ w h vl ($ κ) t ()
-deadStep c ih d k p₁ r₁ w h vl (v ↑ rv) t ()
-deadStep c ih d k p₁ r₁ w h vl (v ↓ cv) t ()
 
 -- left `∀ᶜ` alone, from `∀` over a dead variable into `★` to the same
 caseLAllDead : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
@@ -1517,7 +1543,7 @@ caseLAllDead : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑★ p₁) w (srcI h) Vl Vr
-  → ℰ d n (∀⊑★ r₁) w δ (Vl ⟨ subst∼ (sL h) (∀ᶜ c) ⟩) Vr
+  → ℰ d n (∀⊑★ r₁) w δ (Vl ⟨ ⌈ subst∼ (sL h) (∀ᶜ c) ⌉ ⟩) Vr
 caseLAllDead c ih ≺ n p₁ r₁ w h vl vr (t , a) =
   ℰ-value ≺ n (∀⊑★ r₁) w (vl 《 all 》) vr
     (deadStep c ih ≺ n p₁ r₁ w h vl vr t a)

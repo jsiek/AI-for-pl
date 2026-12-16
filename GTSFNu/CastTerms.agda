@@ -14,7 +14,7 @@ open import TyStore
 open import TermCtx
 open import Primitives
 open import Consistency
-open import Conversion
+open import Coercion
 
 ------------------------------------------------------------------------
 -- Terms
@@ -25,7 +25,6 @@ infixl 7 _·_
 infix  5 Λ_
 infixl 7 _⦂∀_[_]
 infixl 7 _⟨_⟩
-infixl 7 _↑_ _↓_
 infixl 6 _⊕[_]_
 infix  9 `_
 
@@ -46,9 +45,7 @@ data Term : (Δ : TyCtx) → Set where
   $       : Const → Term Δ
   _⊕[_]_  : Term Δ → Prim → Term Δ → Term Δ
   _⟨_⟩    : Term Δ → {μ : Env∼ Δ} {A B : Ty Δ}
-    → (c : μ ⊢ A ∼ B) → Term Δ
-  _↑_     : Term Δ → {A B : Ty Δ} → Conv↑ Δ A B → Term Δ
-  _↓_     : Term Δ → {A B : Ty Δ} → Conv↓ Δ A B → Term Δ
+    → (c : μ ⊢ A ⇝ B) → Term Δ
   blame   : Term Δ
 
 private
@@ -60,80 +57,67 @@ private
 ------------------------------------------------------------------------
 
 data GenSafe : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
-    → μ ⊢ A ∼ B → Set where
+    → μ ⊢ A ⇝ B → Set where
   safe-⇒ : ∀ {Δ μ} {A A′ B B′ : Ty Δ}
-      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
     → GenSafe (c ↦ d)
 
   safe-∀ : ∀ {Δ μ} {A B : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ∼ B}
+      {c : extᵐ μ ⊢ A ⇝ B}
     → GenSafe (∀ᶜ c)
 
   safe-inst : ∀ {Δ μ} {A : Ty (suc Δ)} {B : Ty Δ}
-      {c : instᵐ μ ⊢ A ∼ ⇑ᵗ B}
+      {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B}
       ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
     → (B≢★ : B ≢ ★)
     → GenSafe ((inst c) B≢★)
 
   safe-gen : ∀ {Δ μ} {A : Ty Δ} {B : Ty (suc Δ)}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B}
+      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
       ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
     → (A≢★ : A ≢ ★)
     → GenSafe c
     → GenSafe ((gen c) A≢★)
 
 data Inert : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
-    → μ ⊢ A ∼ B → Set where
+    → μ ⊢ A ⇝ B → Set where
   inj : ∀ {Δ} {μ : Env∼ Δ} {G : Ty Δ}
       ⦃ Gᵍ : Ground G ⦄ ⦃ G∼★ : μ ⊢ G ∼★ ⦄
       ⦃ Gns : NonStar G ⦄
-    → Inert {μ = μ} ((idᵍ {μ = μ} Gᵍ) !)
+    → Inert {μ = μ} (⌈ idᵍ {μ = μ} Gᵍ ⌉ !)
 
   fun : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′ : Ty Δ}
-      {c : flipᵐ μ ⊢ A′ ∼ A} {d : μ ⊢ B ∼ B′}
+      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
     → Inert (c ↦ d)
 
   all : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ∼ B}
+      {c : extᵐ μ ⊢ A ⇝ B}
     → Inert (∀ᶜ c)
 
   genᵥ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
-      {B : Ty (suc Δ)} {c : genᵐ μ ⊢ ⇑ᵗ A ∼ B}
+      {B : Ty (suc Δ)} {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
       ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
     → (A≢★ : A ≢ ★)
     → GenSafe c
     → Inert ((gen c) A≢★)
 
-data RevealValue : ∀ {Δ A B} → Conv↑ Δ A B → Set where
-  fun : ∀ {Δ A A′ B B′}
-      {c : Conv↓ Δ A′ A} {d : Conv↑ Δ B B′}
-    → RevealValue (c ↦↑ d)
+  -- a sealed value (c26's `V⟨α♯⟩`)
+  seal : ∀ {Δ} {μ : Env∼ Δ} {X : TyVar Δ} {R : Ty Δ}
+      ⦃ m : μ ‼ X ≡ X♯ ⦄
+    → Inert (_♯_ {μ = μ} X R ⦃ m ⦄)
 
-  all : ∀ {Δ A B} {c : Conv↑ (suc Δ) A B}
-    → RevealValue (`∀↑ c)
-
-data ConcealValue : ∀ {Δ A B} → Conv↓ Δ A B → Set where
-  seal : ∀ {Δ} {X : TyVar Δ} {R : Ty Δ}
-    → ConcealValue (Conversion.seal X R)
-
-  fun : ∀ {Δ A A′ B B′}
-      {c : Conv↑ Δ A′ A} {d : Conv↓ Δ B B′}
-    → ConcealValue (c ↦↓ d)
-
-  all : ∀ {Δ A B} {c : Conv↓ (suc Δ) A B}
-    → ConcealValue (`∀↓ c)
+  -- the generated `∀` of a reveal or conceal
+  all♯ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)}
+      {c : extᵐ μ ⊢ A ⇝ B}
+    → Inert (∀♯ c)
 
 data Value {Δ : TyCtx} : Term Δ → Set where
   ƛ_ : (N : Term Δ) → Value (ƛ N)
   Λ_ : {V : Term (suc Δ)} → Value V → Value (Λ V)
   $ : (k : Const) → Value ($ k)
   _《_》 : {V : Term Δ}{μ : Env∼ Δ}{A B : Ty Δ}
-      {c : μ ⊢ A ∼ B}
+      {c : μ ⊢ A ⇝ B}
     → Value V → Inert c → Value (V ⟨ c ⟩)
-  _↑_ : {V : Term Δ} {A B : Ty Δ} {c : Conv↑ Δ A B}
-    → Value V → RevealValue c → Value (V ↑ c)
-  _↓_ : {V : Term Δ} {A B : Ty Δ} {c : Conv↓ Δ A B}
-    → Value V → ConcealValue c → Value (V ↓ c)
 
 --------------------------------------------------------------------------------
 -- Typing
@@ -213,21 +197,10 @@ data _⊢_⦂_ (Γ : Ctx) : Term (Δᵉ Γ) → Ty (Δᵉ Γ) → Set where
 
   ⊢⟨⟩ : ∀ {M A B μ}
       → Γ ⊢ M ⦂ A
-      → (c : μ ⊢ A ∼ B)
+      → (c : μ ⊢ A ⇝ B)
+      → Σᵉ Γ ⊢♯ c
       ---------------------
       → Γ ⊢ M ⟨ c ⟩ ⦂ B
-
-  ⊢reveal : ∀ {M A B} {c : Conv↑ (Δᵉ Γ) A B}
-      → Σᵉ Γ ⊢↑ c
-      → Γ ⊢ M ⦂ A
-      ---------------------
-      → Γ ⊢ M ↑ c ⦂ B
-
-  ⊢conceal : ∀ {M A B} {c : Conv↓ (Δᵉ Γ) A B}
-      → Σᵉ Γ ⊢↓ c
-      → Γ ⊢ M ⦂ A
-      ---------------------
-      → Γ ⊢ M ↓ c ⦂ B
 
   ⊢blame : ∀ {A}
       ---------------
@@ -248,11 +221,7 @@ renameᵗᵐ ρ (L ⦂∀ C [ A ]) =
 renameᵗᵐ ρ ($ κ) = $ κ
 renameᵗᵐ ρ (L ⊕[ op ] M) =
   renameᵗᵐ ρ L ⊕[ op ] renameᵗᵐ ρ M
-renameᵗᵐ ρ (M ⟨ c ⟩) = renameᵗᵐ ρ M ⟨ renameᵐᶜ ρ c ⟩
-renameᵗᵐ ρ (M ↑ c) =
-  renameᵗᵐ ρ M ↑ rename↑ (toRenameᵗ ρ) c
-renameᵗᵐ ρ (M ↓ c) =
-  renameᵗᵐ ρ M ↓ rename↓ (toRenameᵗ ρ) c
+renameᵗᵐ ρ (M ⟨ c ⟩) = renameᵗᵐ ρ M ⟨ renameᵐ⇝ ρ c ⟩
 renameᵗᵐ ρ blame = blame
 
 ⇑ᵗᵐ : Term Δ → Term (suc Δ)
@@ -278,8 +247,6 @@ rename ρ (L ⦂∀ C [ A ]) = rename ρ L ⦂∀ C [ A ]
 rename ρ ($ κ) = $ κ
 rename ρ (L ⊕[ op ] M) = rename ρ L ⊕[ op ] rename ρ M
 rename ρ (M ⟨ c ⟩) = rename ρ M ⟨ c ⟩
-rename ρ (M ↑ c) = rename ρ M ↑ c
-rename ρ (M ↓ c) = rename ρ M ↓ c
 rename ρ blame = blame
 
 ------------------------------------------------------------------------
@@ -305,8 +272,6 @@ subst σ (L ⦂∀ C [ A ]) = subst σ L ⦂∀ C [ A ]
 subst σ ($ κ) = $ κ
 subst σ (L ⊕[ op ] M) = subst σ L ⊕[ op ] subst σ M
 subst σ (M ⟨ c ⟩) = subst σ M ⟨ c ⟩
-subst σ (M ↑ c) = subst σ M ↑ c
-subst σ (M ↓ c) = subst σ M ↓ c
 subst σ blame = blame
 
 singleSub : Term Δ → Subst Δ

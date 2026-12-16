@@ -17,10 +17,10 @@ module proof.DGG.CastTermImprecision where
 --   * Store representations are canonical: a pivot variable is compared
 --     through resolveVar, which follows the store's representation chain
 --     to its end instead of stopping at an arbitrary intermediate type.
---   * Conversion typing is indexed by an optional pivot.  A conversion
---     built only from identity leaves has no pivot and its wrapper rule
---     keeps the world fixed; only a conversion that seals or unseals an
---     actual variable can rebase, and only at that variable.
+--   * Seal-coercion typing is indexed by an optional pivot.  A seal
+--     coercion built only from identity leaves has no pivot and its
+--     wrapper rule keeps the world fixed; only a coercion that seals or
+--     unseals an actual variable can rebase, and only at that variable.
 --   * Source-only structure needs no target counterpart: Λ⊑² lifts the
 --     world on the left only and compares the target term unweakened,
 --     and a rebase-onlyᴸ pivot handles a source variable with no
@@ -43,22 +43,14 @@ open import Types
 open import TyStore using
   (TyStore; store-empty; store-lift; store-bind; _∋_⦂_; Z∋; S-bind∋)
 open import TermCtx using (TermCtx)
-open import Consistency using
-  (Env∼; _⊢_∼_; _⊢_∼★; _∼_; _↪ᵗ_; empty; keep; skip;
-   toRenameᵗ; id; _!)
-open import Conversion using (Conv↑; Conv↓; _⊢↑_; _⊢↓_)
-open import Conversion using
-  (unseal; _↦↑_; `∀↑_; id↑; seal; _↦↓_; `∀↓_; id↓;
-   ⊢↑-∀; ⊢↑-id; PivotJoin; join-none; join-left; join-right; join-both;
-   _⊢↑[_]_; ⊢↑-unsealˣ; ⊢↑-⇒ˣ; ⊢↑-∀ˣ; ⊢↑-∀-idˣ; ⊢↑-idˣ;
-   _⊢↓[_]_; ⊢↓-sealˣ; ⊢↓-⇒ˣ; ⊢↓-∀ˣ; ⊢↓-∀-idˣ; ⊢↓-idˣ)
+open import Consistency using (Env∼; _‼_; X♯; _⊢_∼_)
+open import Coercion using (_⊢_⇝_; ⌈_⌉; _♯_)
 open import Imprecision
 open import Primitives using (Const; Prim; constTy; primArgTy; primResultTy)
 open import CastTerms
   using
-    (Term; Var; Value; Ctx; ⟨_,_,_⟩; _⊢_⦂_; `_ ; ƛ_; _·_; Λ_;
-     _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; _↑_; _↓_; blame; ⇑ᵗᵐ;
-     ⊢·; ⊢⟨⟩; ⊢•; ⊢reveal)
+    (Term; Value; ⟨_,_,_⟩; _⊢_⦂_; `_ ; ƛ_; _·_; Λ_;
+     _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; blame)
 
 open import proof.DGG.CtxImp
 
@@ -164,7 +156,7 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W ∣ γ ⊢² M ⊑ M′ ∶ p
     → (q : A ⊑ᵂ⟨ W ⟩ A′)
       -------------------------------------
-    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ∶ q
+    → W ∣ γ ⊢² M ⟨ ⌈ c ⌉ ⟩ ⊑ M′ ⟨ ⌈ c′ ⌉ ⟩ ∶ q
 
   ⊑cast² : ∀ {M M′ A B B′}
       {p : A ⊑ᵂ⟨ W ⟩ B} {ν : Env∼ Δᴿ}
@@ -172,11 +164,11 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W ∣ γ ⊢² M ⊑ M′ ∶ p
     → (q : A ⊑ᵂ⟨ W ⟩ B′)
       -----------------------------
-    → W ∣ γ ⊢² M ⊑ M′ ⟨ c′ ⟩ ∶ q
+    → W ∣ γ ⊢² M ⊑ M′ ⟨ ⌈ c′ ⌉ ⟩ ∶ q
 
   ⊑reveal² : ∀ {W′ : World Δᴸ Δᴿ Δ}
       {γ′ : CtxImp W′} {M M′ A B B′ Xᴿ?}
-      {p : A ⊑ᵂ⟨ W′ ⟩ B} {c′ : Conv↑ Δᴿ B B′}
+      {p : A ⊑ᵂ⟨ W′ ⟩ B} {μ : Env∼ Δᴿ} {c′ : μ ⊢ B ⇝ B′}
     → ImpEnvMono W W′
     → RebaseAtᴿ W W′ Xᴿ?
     → SameCtx γ γ′
@@ -184,11 +176,11 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W′ ∣ γ′ ⊢² M ⊑ M′ ∶ p
     → (q : A ⊑ᵂ⟨ W ⟩ B′)
       -----------------------------
-    → W ∣ γ ⊢² M ⊑ M′ ↑ c′ ∶ q
+    → W ∣ γ ⊢² M ⊑ M′ ⟨ c′ ⟩ ∶ q
 
   ⊑conceal² : ∀ {W′ : World Δᴸ Δᴿ Δ}
       {γ′ : CtxImp W′} {M M′ A B B′ Xᴿ?}
-      {p : A ⊑ᵂ⟨ W′ ⟩ B} {c′ : Conv↓ Δᴿ B B′}
+      {p : A ⊑ᵂ⟨ W′ ⟩ B} {μ : Env∼ Δᴿ} {c′ : μ ⊢ B ⇝ B′}
     → ImpEnvMono W W′
     → RebaseAtᴿ W′ W Xᴿ?
     → SameCtx γ γ′
@@ -196,7 +188,7 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W′ ∣ γ′ ⊢² M ⊑ M′ ∶ p
     → (q : A ⊑ᵂ⟨ W ⟩ B′)
       -----------------------------
-    → W ∣ γ ⊢² M ⊑ M′ ↓ c′ ∶ q
+    → W ∣ γ ⊢² M ⊑ M′ ⟨ c′ ⟩ ∶ q
 
   cast⊑² : ∀ {M M′ A A′ B}
       {p : A ⊑ᵂ⟨ W ⟩ B} {ν : Env∼ Δᴸ}
@@ -204,11 +196,11 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W ∣ γ ⊢² M ⊑ M′ ∶ p
     → (q : A′ ⊑ᵂ⟨ W ⟩ B)
       -----------------------------
-    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ∶ q
+    → W ∣ γ ⊢² M ⟨ ⌈ c ⌉ ⟩ ⊑ M′ ∶ q
 
   reveal⊑² : ∀ {W′ : World Δᴸ Δᴿ Δ}
       {γ′ : CtxImp W′} {M M′ A A′ B Xᴸ?}
-      {p : A ⊑ᵂ⟨ W′ ⟩ B} {c : Conv↑ Δᴸ A A′}
+      {p : A ⊑ᵂ⟨ W′ ⟩ B} {μ : Env∼ Δᴸ} {c : μ ⊢ A ⇝ A′}
     → ImpEnvMono W W′
     → RebaseAtᴸ W W′ Xᴸ?
     → SameCtx γ γ′
@@ -216,27 +208,27 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W′ ∣ γ′ ⊢² M ⊑ M′ ∶ p
     → (q : A′ ⊑ᵂ⟨ W ⟩ B)
       -----------------------------
-    → W ∣ γ ⊢² M ↑ c ⊑ M′ ∶ q
+    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ∶ q
 
   -- Source-only `seal X ★` sees through only under
   -- `NoTargetOccupantAtSource`; remaining non-`★`/non-seal cases use
   -- `SourceConcealOK`.
   conceal⊑²-seal-star-open : ∀ {W′ : World Δᴸ Δᴿ Δ}
-      {γ′ : CtxImp W′} {M M′ B X}
+      {γ′ : CtxImp W′} {M M′ B X} {μ : Env∼ Δᴸ} {m : μ ‼ X ≡ X♯}
       {p : ★ ⊑ᵂ⟨ W′ ⟩ B}
     → NoTargetOccupantAtSource W′ X
     → ImpEnvMono W W′
     → TagRebaseAtᴸ W′ W (just X) nothing
     → SameCtx γ γ′
-    → sourceStoreʷ W ⊢↓[ just X ] seal X ★
+    → sourceStoreʷ W ⊢↓[ just X ] _♯_ {μ = μ} X ★ ⦃ m ⦄
     → W′ ∣ γ′ ⊢² M ⊑ M′ ∶ p
     → (q : (＇ X) ⊑ᵂ⟨ W ⟩ B)
       -----------------------------
-    → W ∣ γ ⊢² M ↓ seal X ★ ⊑ M′ ∶ q
+    → W ∣ γ ⊢² M ⟨ _♯_ {μ = μ} X ★ ⦃ m ⦄ ⟩ ⊑ M′ ∶ q
 
   conceal⊑²-source-ok : ∀ {W′ : World Δᴸ Δᴿ Δ}
       {γ′ : CtxImp W′} {M M′ A A′ B Xᴸ? Xᴿ?}
-      {p : A ⊑ᵂ⟨ W′ ⟩ B} {c : Conv↓ Δᴸ A A′}
+      {p : A ⊑ᵂ⟨ W′ ⟩ B} {μ : Env∼ Δᴸ} {c : μ ⊢ A ⇝ A′}
     → SourceConcealOK W′ M c Xᴿ? M′
     → ImpEnvMono W W′
     → TagRebaseAtᴸ W′ W Xᴸ? Xᴿ?
@@ -245,13 +237,14 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → W′ ∣ γ′ ⊢² M ⊑ M′ ∶ p
     → (q : A′ ⊑ᵂ⟨ W ⟩ B)
       -----------------------------
-    → W ∣ γ ⊢² M ↓ c ⊑ M′ ∶ q
+    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ∶ q
 
   reveal⊑reveal² : ∀
       {Wᵖ : World Δᴸ Δᴿ Δ} {γᵖ : CtxImp Wᵖ}
       {M M′ A A′ B B′ Xᴸ Xᴿ}
       {p : A ⊑ᵂ⟨ Wᵖ ⟩ A′}
-      {c : Conv↑ Δᴸ A B} {c′ : Conv↑ Δᴿ A′ B′}
+      {μ : Env∼ Δᴸ} {μ′ : Env∼ Δᴿ}
+      {c : μ ⊢ A ⇝ B} {c′ : μ′ ⊢ A′ ⇝ B′}
     → ImpEnvMono W Wᵖ
     → RebaseAt W Wᵖ Xᴸ Xᴿ
     → SameCtx γ γᵖ
@@ -260,13 +253,14 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → Wᵖ ∣ γᵖ ⊢² M ⊑ M′ ∶ p
     → (q : B ⊑ᵂ⟨ W ⟩ B′)
       -------------------------------------
-    → W ∣ γ ⊢² M ↑ c ⊑ M′ ↑ c′ ∶ q
+    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ∶ q
 
   conceal⊑conceal² : ∀
       {Wᵖ : World Δᴸ Δᴿ Δ} {γᵖ : CtxImp Wᵖ}
       {M M′ A A′ B B′ Xᴸ Xᴿ}
       {p : A ⊑ᵂ⟨ Wᵖ ⟩ A′}
-      {c : Conv↓ Δᴸ A B} {c′ : Conv↓ Δᴿ A′ B′}
+      {μ : Env∼ Δᴸ} {μ′ : Env∼ Δᴿ}
+      {c : μ ⊢ A ⇝ B} {c′ : μ′ ⊢ A′ ⇝ B′}
     → MatchedConcealPartnerOK Wᵖ M c (just Xᴿ) M′
     → ImpEnvMono W Wᵖ
     → RebaseAt Wᵖ W Xᴸ Xᴿ
@@ -276,24 +270,26 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → Wᵖ ∣ γᵖ ⊢² M ⊑ M′ ∶ p
     → (q : B ⊑ᵂ⟨ W ⟩ B′)
       -------------------------------------
-    → W ∣ γ ⊢² M ↓ c ⊑ M′ ↓ c′ ∶ q
+    → W ∣ γ ⊢² M ⟨ c ⟩ ⊑ M′ ⟨ c′ ⟩ ∶ q
 
   packaged-seal-star² : ∀
       {Wᵖ : World Δᴸ Δᴿ Δ} {γᵖ : CtxImp Wᵖ}
-      {M M′ Xᴸ Xᴿ Xᴿ?}
+      {M M′ Xᴸ Xᴿ Xᴿ?} {μ : Env∼ Δᴸ} {μ′ : Env∼ Δᴿ}
+      {m : μ ‼ Xᴸ ≡ X♯} {m′ : μ′ ‼ Xᴿ ≡ X♯}
       {p★ : ★ ⊑ᵂ⟨ Wᵖ ⟩ ★}
       {qᵖ : (＇ Xᴸ) ⊑ᵂ⟨ Wᵖ ⟩ ★}
-    → MatchedConcealPartnerOK Wᵖ M (seal Xᴸ ★) Xᴿ? M′
+    → MatchedConcealPartnerOK Wᵖ M (_♯_ {μ = μ} Xᴸ ★ ⦃ m ⦄) Xᴿ? M′
     → ImpEnvMono W Wᵖ
     → RebaseAt Wᵖ W Xᴸ Xᴿ
     → SameCtx γ γᵖ
-    → sourceStoreʷ W ⊢↓[ just Xᴸ ] seal Xᴸ ★
-    → targetStoreʷ W ⊢↓[ just Xᴿ ] seal Xᴿ ★
+    → sourceStoreʷ W ⊢↓[ just Xᴸ ] _♯_ {μ = μ} Xᴸ ★ ⦃ m ⦄
+    → targetStoreʷ W ⊢↓[ just Xᴿ ] _♯_ {μ = μ′} Xᴿ ★ ⦃ m′ ⦄
     → Wᵖ ∣ γᵖ ⊢² M ⊑ M′ ∶ p★
-    → Wᵖ ∣ γᵖ ⊢² M ↓ seal Xᴸ ★ ⊑ M′ ∶ qᵖ
+    → Wᵖ ∣ γᵖ ⊢² M ⟨ _♯_ {μ = μ} Xᴸ ★ ⦃ m ⦄ ⟩ ⊑ M′ ∶ qᵖ
     → (q : (＇ Xᴸ) ⊑ᵂ⟨ W ⟩ (＇ Xᴿ))
       --------------------------------------------------------
-    → W ∣ γ ⊢² M ↓ seal Xᴸ ★ ⊑ M′ ↓ seal Xᴿ ★ ∶ q
+    → W ∣ γ ⊢² M ⟨ _♯_ {μ = μ} Xᴸ ★ ⦃ m ⦄ ⟩
+        ⊑ M′ ⟨ _♯_ {μ = μ′} Xᴿ ★ ⦃ m′ ⦄ ⟩ ∶ q
 
   -- Source blame is below any well-typed target term.  The left side
   -- is the more static one (A ⊑ ★ for any closed type A, with ★ on

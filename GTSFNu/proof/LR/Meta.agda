@@ -32,7 +32,7 @@ import proof.LR.EagerCast as P-E
 import proof.LR.PrecisionImp as P-P
 import proof.LR.Elaboration as P-El
 open import TypeRenaming using (renameᵗ-id)
-open import proof.DGG.CompilePreservesImprecision2 using (Grenameᵐ-id)
+open import proof.DGG.Elab using (Grenameᵐ-id)
 
 eager-normal-form : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
   → (c : μ ⊢ A ∼ B) → Eager (eager c)

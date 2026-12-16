@@ -940,15 +940,6 @@ ext-to-inst-star-map : ∀ {Δ} {μ : I.ImpEnv Δ}
 ext-to-inst-star-map zero ()
 ext-to-inst-star-map (suc X) eq = eq
 
-nonvar-occurs-nonstar : ∀ {Δ X} {A : Ty Δ}
-  → NonVar A
-  → X ∈ᵗ A
-  → NonStar A
-nonvar-occurs-nonstar nonvar-base ()
-nonvar-occurs-nonstar nonvar-star ()
-nonvar-occurs-nonstar nonvar-fun X∈A = nonstar-⇒
-nonvar-occurs-nonstar nonvar-all X∈A = nonstar-∀
-
 zero-not-consistent-shift-ground : ∀ {Δ ν G}
   → Ground {Δ} G
   → C.instᵐ ν ⊢ ＇ zero ∼ ⇑ᵗ G

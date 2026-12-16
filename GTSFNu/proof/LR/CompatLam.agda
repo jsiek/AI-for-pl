@@ -4,59 +4,55 @@ module proof.LR.CompatLam where
 --   * The compatibility lemma for the rule `Λ⊑Λ` of `proof.LR.CastPrecision`
 --     (notes/logrel-dgg.md, Section 7, "Compatibility lemmas").  The
 --     left-only `Λ⊑` is in `proof.LR.CompatLamOnly`.
---   * `Λ⊑Λ`: a clause of `∀⊑∀` at a sealed descriptor `sdesc Xs Ys c₀`
---     and types T (left), T₀ (right).  Both sides take `β-Λ`
---     (`anti₁₁`), allocating β := T and β′ := T₀; the body is related by
---     the premise's judgment at the world after the allocations, with
---     the bound variable read as β against β′, its leaf β's store entry
---     `seals β Xs (β′ ∷ Ys) c₀` and β's tag that entry, tagged by β′
---     (`FundI-pair`): the conversion lemma's instance `LamPair` then
---     turns the bodies' relation into the clause's.  The closing
---     substitutions move to the new world (`𝒢-pair`), their precisions
---     weakened past the bound variable (`𝒱-ren` at `wk-pairᴿ`).
+--   * `Λ⊑Λ` (notes/step2-design.md, "The relation's `∀` clauses"): the
+--     pair clause gives the new names α, β and the entry E; both sides
+--     step by `β-Λ•`, `(Λ V) • —→ V`, allocating nothing, and the bodies
+--     are related by the premise's judgment in `pairW w′ np t` with the
+--     bound variable read as α against β, its leaf E.  The producer's tag
+--     is `t = (just β , E)` (notes/step2-f2-options.md, A+): `FundI.tagP`
+--     asks exactly that of a paired variable.  The closing substitutions
+--     move to the new world (`𝒢-mono`), their precisions weakened past
+--     the bound variable (`𝒱-ren` at `wk-pairᴿ`).
+--   * Shared with `CompatLamOnly`: one pure step on each side, or on the
+--     left only, before a premise read at every lower stage (`ℰ-step₂`,
+--     `ℰ-stepL₁`), and the inclusion of the `∀⊑∀` clause in `𝒱` (`∀𝒱`).
 
 open import Data.Fin using (zero; suc)
-open import Data.List using (List; []; _∷_; map)
-open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; _≤_; _<_; s≤s; _≤′_; ≤′-refl)
-  renaming (zero to zeroℕ; suc to sucℕ)
-open import Data.Nat.Properties using (≤-trans; n≤1+n)
+open import Data.List using (_∷_)
+open import Data.Maybe using (just)
+open import Data.Nat using (ℕ; _≤_; _≤′_) renaming (zero to zeroℕ; suc to sucℕ)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n; ≤′⇒≤)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst; subst₂)
+  using (_≡_; refl; sym; trans; cong; subst)
 
 open import Types
 open import TyStore using (store-lift)
 open import TermCtx using (renameCtx)
-open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; _∘↪_; toRenameᵗ-∘)
-open import Coercion using (〖_,_↑_〗♯)
-open import CastTerms using (Term; Value; Λ_; _⦂∀_[_]; _⟨_⟩; ⇑ᵗᵐ;
-  renameᵗᵐ; liftˢ; ⟨_,_,_⟩; ⊢Λ; _⊢_⦂_)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; keep; wk↪ᵗ; _∘↪_;
+  toRenameᵗ-∘)
+open import CastTerms using (Term; Value; Λ_; renameᵗᵐ; liftˢ; ⟨_,_,_⟩; ⊢Λ;
+  _⊢_⦂_)
 import CastTerms as CT
-open import Reduction using (_—→[_]_; β-Λ; bind; []; _∷_)
-open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
+open import Reduction using (_—→_; β-Λ•)
+open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
+  toRename-wk-eq)
 open import proof.TermInTermSubst using (subst-preserves-Value)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.Desc
 open import proof.LR.World
+open import proof.LR.WorldProps using (pairW⊒)
 open import proof.LR.Relation
-open import proof.LR.Steps using (embedᶜˢ)
 open import proof.LR.Semantic
 open import proof.LR.PrecisionSubst using (wk-pairᴿ; renᵖ)
 open import proof.LR.PrecisionUnique using (⊑-unique)
-open import proof.LR.Monotone using (GoodI-↑; 𝒱-mono; 𝒱-down)
+open import proof.LR.SubstLemma using (to; 𝒱-ren; RenI; rl≡; rr≡; rleaf;
+  •ˢ-shift)
 open import proof.LR.InterpProps using (ℰᵍ-≡; Typedᴿ-≡)
-open import proof.LR.Expression using (ℰ-value)
+open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR)
 open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.ConvLemma using (ιT; ΔRᴬ; preᴬ; ρᴬ; stᴬ; anti₁₁;
-  shift-term; embed-var)
-open import proof.LR.ConvMain using (allPair-from; ℰ-pairI; pre∀)
-open import proof.LR.ConvLambda using (StoreI; σI; preI; FreshI-store;
-  tagsLRT; okBindLRT; module LamPair)
-open import proof.LR.Case7 using (pair→𝒱)
-open import proof.LR.SubstLemma using (to; 𝒱-ren; RenI; rl≡; rr≡; rleaf)
-open import proof.LR.InterpProps using (≈ˡ-refl)
+open import proof.LR.IdentityCast using (fromℰ)
 open import proof.LR.CompatSubst using (close-Λ)
 open import proof.LR.CompatBase
 
@@ -65,13 +61,52 @@ private
     Δ Δ′ : TyCtx
 
 ------------------------------------------------------------------------
--- The fundamental lemma's interpretations are store interpretations
+-- Shared plumbing
 ------------------------------------------------------------------------
 
-storeIF : ∀ {Φ : Corr Δ Δ′} {w ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → FundI Φ w ηL ηR δ → StoreI w δ
-StoreI.varL (storeIF {ηL = ηL} f) X = toRenameᵗ ηL X , δl≡ f X
-StoreI.varR (storeIF {ηR = ηR} f) Y = toRenameᵗ ηR Y , δr≡ f Y
+-- the pair clause is the value relation at `∀⊑∀`
+∀𝒱 : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+  → allPair d n p w δ V V′ → 𝒱 d n (∀⊑∀ p) w δ V V′
+∀𝒱 ≺ n p w r = r
+∀𝒱 ≻ n p w r = r
+
+-- one pure step on each side, before a premise at every lower stage
+ℰ-step₂ : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Ml′ Mr Mr′}
+  → Ml —→ Ml′ → Mr —→ Mr′
+  → (∀ {k} → k ≤ n → ℰ d k p w δ Ml′ Mr′)
+  → ℰ d n p w δ Ml Mr
+ℰ-step₂ d zeroℕ p w sl sr h = ℰ-zero d p w
+ℰ-step₂ ≺ (sucℕ k) p w sl sr h =
+  ℰ-stepL ≺ k p w sl (ℰ-stepR ≺ k p w sr (h (n≤1+n k)))
+ℰ-step₂ ≻ (sucℕ k) p w sl sr h =
+  ℰ-stepL ≻ (sucℕ k) p w sl (ℰ-stepR ≻ k p w sr (h (n≤1+n k)))
+
+-- one pure step on the left only
+ℰ-stepL₁ : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Ml′ Mr}
+  → Ml —→ Ml′
+  → (∀ {k} → k ≤ n → ℰ d k p w δ Ml′ Mr)
+  → ℰ d n p w δ Ml Mr
+ℰ-stepL₁ ≺ zeroℕ p w sl h = ℰ-zero ≺ p w
+ℰ-stepL₁ ≺ (sucℕ k) p w sl h = ℰ-stepL ≺ k p w sl (h (n≤1+n k))
+ℰ-stepL₁ ≻ n p w sl h = ℰ-stepL ≻ n p w sl (h ≤-refl)
+
+-- a store variable read under a weakening, past a new variable 0
+wk-var : ∀ {Θ Θ′} (η : Θ ↪ᵗ Θ′) X
+  → toRenameᵗ (keep η) (suc X) ≡ toRenameᵗ (wk↪ᵗ ∘↪ η) X
+wk-var η X = sym (trans (toRenameᵗ-∘ wk↪ᵗ η X) (toRename-wk-eq _))
+
+-- a new pair's entry: outermost sealed by α on the left, by β on the
+-- right
+pairEntry-ty : ∀ {ΘL ΘR} {β : TyVar ΘR} {R} {E : Entry (sucℕ ΘL) ΘR}
+  → PairEntry β R E → entryTy E ≡ ＇ zero
+pairEntry-ty (pair-entry wf eq) = refl
+
+pairEntry-rs : ∀ {ΘL ΘR} {β : TyVar ΘR} {R} {E : Entry (sucℕ ΘL) ΘR}
+  → PairEntry β R E → RSealed E (＇ β)
+pairEntry-rs (pair-entry wf eq) = rsealed
 
 ------------------------------------------------------------------------
 -- Contexts under a `Λ` on both sides
@@ -106,8 +141,7 @@ typedR (compat-Λ⊑Λ {Δ′ = Δ′} {V′ = V′} {B = B} lp v v′ h) =
     (rightCtx-pair lp) (typedR h))
 run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
     d n w ηL ηR δ f σL σR G =
-  ℰ-value d n (∀⊑∀ p) w (Λ vL) (Λ vR)
-    (pair→𝒱 d n p w (allPair-from d n p w clause))
+  ℰ-value d n (∀⊑∀ p) w (Λ vL) (Λ vR) (∀𝒱 d n p w clause)
   where
   bodyL = CT.subst (liftˢ σL) (renameᵗᵐ (keep ηL) V)
   bodyR = CT.subst (liftˢ σR) (renameᵗᵐ (keep ηR) V′)
@@ -120,131 +154,51 @@ run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
   vR = subst-preserves-Value (liftˢ σR)
     (renameᵗᵐ-preserves-Value (keep ηR) v′)
 
-  module Clause {w′} (e : w′ ⊒ w) (s : ℕ) (le : sucℕ s ≤ n)
-      (Xs : List (TyVar (ΔL w′))) (Ys : List (Wrap (ΔR w′)))
-      (c₀ : Desc (ΔL w′) (ΔR w′)) (wf : WFDesc c₀) (T₀ : Ty (storeR w′))
-      (eqT : repR Ys c₀ ≡ ιT w′ T₀) where
+  clause : allPair d n p w δ (Λ bodyL) (Λ bodyR)
+  clause {w′} e {n′} le np =
+    tg , fromℰ d le p w₁
+      (ℰ-step₂ d n′ p w₁ β-Λ• β-Λ• inner)
+    where
+    tg : Tag (sucℕ (ΔL w′)) (ΔRᴺ np)
+    tg = just (βᴺ np) , entryᴺ np
 
-    ρ = ρL e
-    ρs = ρS e
-    ηL′ = ρ ∘↪ ηL
-    ηR′ = ρs ∘↪ ηR
-    T = repL Xs c₀
-    δe = δ ↑ᴵ e
-    fe = FundI-↑ f e
-    sv = storeIF fe
+    w₁ = pairW w′ np tg
+    e₁ = pairW⊒ w′ np tg
+    ηL′ = ρL e ∘↪ ηL
+    ηR′ = ρS e ∘↪ ηR
+    δ′ = (δ ↑ᴵ e) ↑ᴾ np
+    δ₁ = extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np) δ′
 
-    bL = renameᵗᵐ (keep ρ) bodyL
-    bR = renameᵗᵐ (keep ρs) bodyR
+    -- the body's interpretation: the new pair, tagged by tg
+    f₁ : FundI (pair Φ) w₁ (keep ηL′) (keep ηR′) δ₁
+    f₁ = FundI-pair (FundI-↑ (FundI-↑ f e) e₁) (keep ηL′) (keep ηR′)
+      (wk-var ηL′) (wk-var ηR′) (entryᴺ np) refl
+      (pairEntry-ty (entry-ok np)) (pairEntry-rs (entry-ok np))
 
-    vbL : Value bL
-    vbL = renameᵗᵐ-preserves-Value (keep ρ) vL
+    σL₁ = λ x → CT.⇑ᵗᵐ (renameᵗᵐ (ρL e) (σL x))
+    σR₁ = λ x → CT.⇑ᵗᵐ (renameᵗᵐ (ρS e) (σR x))
 
-    vbR : Value bR
-    vbR = renameᵗᵐ-preserves-Value (keep ρs) vR
-
-    BtL = substᵗ (extsᵗ (δl δe)) A
-    BtR = substᵗ (extsᵗ (σI sv)) B
-
-    stepL : renameᵗᵐ ρ (Λ bodyL) ⦂∀ BtL [ T ]
-      —→[ bind T ] bL ⟨ 〖 zero , ⇑ᵗ T ↑ BtL 〗♯ ⟩
-    stepL = β-Λ vbL
-
-    stepR : renameᵗᵐ ρs (Λ bodyR) ⦂∀ BtR [ T₀ ]
-      —→[ bind T₀ ] bR ⟨ 〖 zero , ⇑ᵗ T₀ ↑ BtR 〗♯ ⟩
-    stepR = β-Λ vbR
-
-    -- β's tag: its entry, tagged by β′
-    ρ₁ : ΔL w′ ↪ᵗ sucℕ (ΔL w′)
-    ρ₁ = embedᶜˢ (bind T ∷ [])
-
-    β′ˢ : TyVar (ΔRᴬ w′ T₀)
-    β′ˢ = toRenameᵗ (ιᴾ (preᴬ w′ T₀)) zero
-
-    E₁ : Entry (sucℕ (ΔL w′)) (ΔRᴬ w′ T₀)
-    E₁ = seals zero (map (renameVar ρ₁) Xs)
-      (rseal β′ˢ ∷ map (renameWrap (ρᴬ w′ T₀)) Ys)
-      (renameDesc ρ₁ (ρᴬ w′ T₀) c₀)
-
-    tg : Tag (sucℕ (ΔL w′)) (ΔRᴬ w′ T₀)
-    tg = just β′ˢ , E₁
-
-    module L = LamPair d s p w′ (FreshI-store d s _ (goodF fe) sv)
-      (preI sv (`∀ B)) Xs Ys c₀ wf eqT tg
-
-    w₁ = L.w₁
-    e₁ = L.e₁
-
-    -- the body's interpretation
-    f₁ : FundI (pair Φ) w₁ (keep ηL′) (keep ηR′) L.δβ
-    f₁ = FundI-pair (FundI-↑ fe e₁) (keep ηL′) (keep ηR′)
-      (λ X → sym (trans (toRenameᵗ-∘ (ρL e₁) ηL′ X)
-                   (embed-var T (toRenameᵗ ηL′ X))))
-      (λ Y → sym (trans (toRenameᵗ-∘ (ρS e₁) ηR′ Y)
-                   (embed-var T₀ (toRenameᵗ ηR′ Y))))
-      E₁ refl refl rsealed
-
-    σL₁ = λ x → ⇑ᵗᵐ (renameᵗᵐ ρ (σL x))
-    σR₁ = λ x → ⇑ᵗᵐ (renameᵗᵐ ρs (σR x))
-
-    renI : RenI (wk-pairᴿ {Ψ = Φ}) (δe ↑ᴵ e₁) L.δβ
+    renI : RenI (wk-pairᴿ {Ψ = Φ}) δ′ δ₁
     rl≡ renI X = refl
     rr≡ renI Y = refl
-    rleaf renI X = ≈ˡ-refl
+    rleaf renI X = refl
 
-    -- the closing substitutions, after the allocations
-    G₁ : 𝒢 d s γ′ w₁ L.δβ σL₁ σR₁
-    G₁ {x} {p = q′} x∈′ with liftPair-∋ lp x∈′
-    G₁ {x} {p = q′} x∈′ | A₀ , B₀ , q , x∈ , refl , refl with G x∈
-    G₁ {x} {p = q′} x∈′ | A₀ , B₀ , q , x∈ , refl , refl
+    -- the closing substitutions, in the new world
+    G₁ : ∀ {k} → k ≤ n′ → 𝒢 d k γ′ w₁ δ₁ σL₁ σR₁
+    G₁ k≤ {x} {p = q′} x∈′ with liftPair-∋ lp x∈′
+    G₁ {k} k≤ {x} {p = q′} x∈′ | A₀ , B₀ , q , x∈ , refl , refl
+        with 𝒢-down d (≤-trans k≤ (≤′⇒≤ le))
+               (𝒢-mono d n e₁ (𝒢-mono d n e G)) x∈
+    G₁ {k} k≤ {x} {p = q′} x∈′ | A₀ , B₀ , q , x∈ , refl , refl
         | vl , vr , t , a =
-      renameᵗᵐ-preserves-Value wk↪ᵗ (renameᵗᵐ-preserves-Value ρ vl) ,
-      renameᵗᵐ-preserves-Value wk↪ᵗ (renameᵗᵐ-preserves-Value ρs vr) ,
-      Typedᴿ-≡ (sym (substᵗ-rename (δr L.δβ) suc B₀))
-        (subst (Typedᴿ w₁ _) (shift-term T₀ (renameᵗᵐ ρs (σR x)))
-          (typed-↑ e₁ {δ = δe} B₀ (typed-↑ e {δ = δ} B₀ t))) ,
-      subst (λ q₁ → 𝒱 d s q₁ w₁ L.δβ _ _) (⊑-unique _ q′)
-        (to (𝒱-ren d s (wk-pairᴿ {Ψ = Φ}) q w₁ renI)
-          (subst₂ (𝒱 d s q w₁ (δe ↑ᴵ e₁))
-            (shift-term T (renameᵗᵐ ρ (σL x)))
-            (shift-term T₀ (renameᵗᵐ ρs (σR x)))
-            (𝒱-down d (≤-trans (n≤1+n s) le) q w₁
-              (GoodI-↑ {δ = δe} (goodF fe) e₁)
-              (𝒱-mono d n q e₁ (goodF fe) (𝒱-mono d n q e (goodF f) a)))))
+      vl , vr , Typedᴿ-≡ (sym (•ˢ-shift (＇ βᴺ np) (δr δ′) B₀)) t ,
+      subst (λ q₁ → 𝒱 d k q₁ w₁ δ₁ _ _) (⊑-unique _ q′)
+        (to (𝒱-ren d k (wk-pairᴿ {Ψ = Φ}) q w₁ renI) a)
 
     -- the bodies, by the premise
-    inner : ℰ d s p w₁ L.δβ bL bR
-    inner =
-      ℰᵍ-≡ (sym (close-Λ ρ ηL σL V)) (sym (close-Λ ρs ηR σR V′))
-        (run h d s w₁ (keep ηL′) (keep ηR′) L.δβ f₁ σL₁ σR₁ G₁)
-
-    -- both type applications, then both reveals
-    out : ℰ d (sucℕ s) p w′ (extPairI T (ιT w′ T₀) L.Lt δe)
-      (renameᵗᵐ ρ (Λ bodyL) ⦂∀ BtL [ T ])
-      (renameᵗᵐ ρs (Λ bodyR) ⦂∀ BtR [ T₀ ])
-    out =
-      anti₁₁ d p stepL stepR (stᴬ w′ T₀) (tagsLRT w′ T₀ tg)
-        (okBindLRT w′ T T₀ tg) (L.lamPair inner)
-
-  clause : ∀ {w′} (e : w′ ⊒ w) {n′} → n′ ≤ n
-    → (cd : SDesc (ΔL w′) (ΔR w′)) → WFS cd
-    → ∀ T₀ → rightTyS cd ≡ renameᵗ (toRenameᵗ (ιʷ w′)) T₀
-    → ∀ B₀ → substᵗ (extsᵗ (δr (δ ↑ᴵ e))) B
-        ≡ renameᵗ (toRenameᵗ (keep (ιʷ w′))) B₀
-    → ℰ d n′ p w′ (extPairI (leftTyS cd) (rightTyS cd)
-          (sem (leafBelowS d (≤′-refl {n′}) cd)) (δ ↑ᴵ e))
-        (renameᵗᵐ (ρL e) (Λ bodyL)
-          ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS cd ])
-        (renameᵗᵐ (ρS e) (Λ bodyR) ⦂∀ B₀ [ T₀ ])
-  clause e {zeroℕ} le cd wf T₀ eqT B₀ eqB = ℰ-zero d p _
-  clause {w′} e {sucℕ s} le (sdesc Xs Ys c₀) wf T₀ eqT B₀ eqB =
-    ℰ-pairI (sym eqT)
-      (subst (λ X → ℰ d (sucℕ s) p w′ (extPairI (repL Xs c₀) (ιT w′ T₀)
-                      (sem (leafBelowS d (≤′-refl {sucℕ s})
-                        (sdesc Xs Ys c₀))) (δ ↑ᴵ e))
-                      (renameᵗᵐ (ρL e) (Λ bodyL)
-                        ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ repL Xs c₀ ])
-                      (renameᵗᵐ (ρS e) (Λ bodyR) ⦂∀ X [ T₀ ]))
-        (pre∀ B (preI C.sv (`∀ B)) eqB) C.out)
-    where
-    module C = Clause e s le Xs Ys c₀ wf T₀ eqT
+    inner : ∀ {k} → k ≤ n′
+      → ℰ d k p w₁ δ₁ (renameᵗᵐ (keep (ρL e)) bodyL)
+          (renameᵗᵐ (keep (ρS e)) bodyR)
+    inner {k} k≤ =
+      ℰᵍ-≡ (sym (close-Λ (ρL e) ηL σL V)) (sym (close-Λ (ρS e) ηR σR V′))
+        (run h d k w₁ (keep ηL′) (keep ηR′) δ₁ f₁ σL₁ σR₁ (G₁ k≤))

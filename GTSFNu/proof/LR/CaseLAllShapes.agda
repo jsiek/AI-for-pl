@@ -6,7 +6,8 @@ module proof.LR.CaseLAllShapes where
 --     (`proof.LR.Positions`, `proof.LR.GroundAgree`).
 --   * The impossible shapes: `∀ᶜ` across `∀⊑∀`/`∀⊑` (`crossPOL`,
 --     `crossOPL`), a left-only binder against a dead one (`onlyToDead`,
---     `onlyFromDead`), a dead bound variable that occurs (`deadZ`),
+--     `onlyFromDead`), a dead bound variable that occurs (`deadZ`), a
+--     body with a variable below a base type (`⊑ι-closed`),
 --     `inst` from `∀⊑∀` (`instPairL`), `gen` to `∀⊑∀` (`genPairL`).
 --     Example: left `∀ᶜ (id X ↦ id X)` from `∀X.X→X ⊑ ∀Y.Y→Y` (X
 --     paired) to `∀X.X→X ⊑ ★→★` (X left-only): X is at the same
@@ -82,6 +83,12 @@ deadZ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty (suc Δ)}
   → dead Φ ⊢ A ⊑ ★ → zero ∈ᵗ A → ⊥
 deadZ p z with ∈→at z
 deadZ p z | π , x = deadIn p x
+
+-- a type with a variable in it is not below a base type
+⊑ι-closed : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A ι} → Φ ⊢ A ⊑ ‵ ι
+  → ∀ {X} → X ∈ᵗ A → ⊥
+⊑ι-closed ι⊑ι ()
+⊑ι-closed (∀⊑ Anv z p) (∈-all x) = ⊑ι-closed p x
 
 -- left `inst` alone, source `∀⊑∀`: the left sends X to `★` (`fresh←`),
 -- where the right keeps its partner (`instPair` at the right's

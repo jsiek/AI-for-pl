@@ -466,6 +466,14 @@ what F2's bound `n′ − 1` on the semantic leaf did, with no bound.
 * The interpretation's leaf is an `Entry`, so `𝒱` at `X⊑Y` and `X⊑★`
   is `entry` directly.  The dead clause extends the interpretation on
   the left only, with the new pair's entry, which is never read.
+* The type application's reveal (`B⟪α↑A⟫`) is proved with a
+  substitution target (F1): values related at `p` with `X ↦ E` (the
+  binder's new names' entry, whose contents are `q`, the type
+  arguments' precision, under the current interpretation) become,
+  after the reveal, related at `p[X := q]` under the current
+  interpretation.  Example: `X ⇒ X ⊑ ★` with `E = seals α [] [] (ι⊑★)`
+  gives `ℕ ⇒ ℕ ⊑ ★`.  The conversion lemma at an interpretation target
+  (`ConvLemma`) stays for targets whose leaf is an entry.
 * Validity of `⌈ c ⌉` (`proof/Coercion.⌈⌉-valid`) is proved for every
   store: the seals it introduces are at `ν̅`-bound variables, which the
   body's store binds to `★` (`SealOK`).
@@ -473,4 +481,22 @@ what F2's bound `n′ − 1` on the semantic leaf did, with no bound.
 
 ## Findings
 
-None yet.
+### F1. The reveal of a type application cannot land at an interpretation
+
+Example: `(ΛX. λx:X. x) [ℕ]` against `(ΛX. λx:X. x) ⟨…⟩` of type `★`
+(R4's `•⊑` case, in `≻`).  The left binder allocates `α := ℕ`, and
+`(Λ…) α` is related at the body `X ⇒ X ⊑ ★` with `X ↦ E`,
+`E = seals α [] [] (ι⊑★)`.  The reveal `α♯ → α♭` then takes the
+argument `3 ⟨α♯⟩` back to `3`, and the result to `3`.  The conversion
+lemma (`proof/LR/ConvLemma`, as in Step 1a) concludes at the same
+derivation under a target interpretation, so here it would need
+`entry (leaf δt X) 3 (3 ⟨ℕ!⟩)`; but every entry starts with a left seal
+(`entry … (seals …) ($ 3) _ = ⊥`), so no target interpretation works.
+Step 1a avoided this with a semantic leaf that read `𝒱` at the type
+argument's precision (`SubI-single`); Step 2 has no semantic leaves.
+
+The statement that fails is the proof's own lemma, not the design: the
+values are related at the substituted derivation
+`(X ⇒ X ⊑ ★)[X := ι⊑★] = ℕ ⇒ ℕ ⊑ ★`, as R4 computes.  So the type
+application's reveal is proved with a substitution target (see Local
+choices); the relation and the rules are unchanged.

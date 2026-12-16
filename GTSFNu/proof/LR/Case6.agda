@@ -85,12 +85,6 @@ open import proof.TypeSafety.InstValue using (inst-cast-value)
 -- Worlds that differ in equal tags and in their prefixes
 ------------------------------------------------------------------------
 
-private
-  -- a world rebuilt with other tags and another prefix
-  reW : (w : World) → (TyVar (ΔL w) → Tag (ΔL w) (ΔR w))
-    → Prefix (storeR w) (ΔR w) → World
-  reW w t p = mkWorld (ΔL w) (ΔR w) t (storeR w) p (ΣR w)
-
 -- the relation does not see how equal tags are computed, nor which
 -- prefix (prefixes are unique)
 ℰ-world : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)

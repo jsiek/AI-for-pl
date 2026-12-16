@@ -6,13 +6,12 @@ module proof.DGG.CompilePreservesImprecision2 where
 --   * The public initial world parks every source pivot in place: both
 --     embeddings are identity, and the paired runtime stores are the same
 --     compilation store.
---   * Depends on Compile, GradualTermImprecision,
+--   * Depends on Elaborate (`compileᴱ`), GradualTermImprecision,
 --     proof.DGG.Elab, and proof.DGG.CastTermImprecision.
 
 open import Data.List using ([]; _∷_)
 open import Data.Fin using (zero)
 import Data.Fin as Fin
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁)
 import Data.Nat as Nat
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂)
@@ -29,15 +28,11 @@ open import Imprecision
 open import GradualTerms using (GTerm)
 import GradualTerms as G
 import GradualTermImprecision as GTI
-open import Compile using (compile; compile-value)
 open import Primitives
   using (Const; Prim; addℕ; and𝔹; constTy; primArgTy; primResultTy;
          constTy-renameᵗ)
 import CastTerms as C
 open C using (⟨_,_,_⟩; _⊢_⦂_)
-  renaming (`_ to `ᵀ_; ƛ_ to ƛᵀ_; _·_ to _·ᵀ_; Λ_ to Λᵀ_;
-            _⦂∀_[_] to _⦂∀ᵀ_[_]; $ to $ᵀ;
-            _⊕[_]_ to _⊕ᵀ[_]_; _⟨_⟩ to _⟨ᵀ_⟩)
 import proof.DGG.CastTermImprecision as CTI2
 import proof.DGG.CtxImp as CTX
 open CTX using
@@ -45,7 +40,9 @@ open CTX using
    world)
 open CTI2 using (_∣_⊢²_⊑_∶_)
 import proof.DGG.Elab as CPI
-open import Elaborate using (dynamic-function-cast)
+open import Elaborate using (compileᴱ; dynamic-function-cast)
+open import EagerCast using (eager)
+open import proof.CompileTyping using (compileᴱ-value)
 import proof.DGG.ExampleTerms as Ex
 import proof.DGG.Examples2 as Ex2
 import proof.Imprecision as PI
@@ -357,7 +354,7 @@ embedded-elab-gradual-typing : ∀ {Δᴿ Δ} {W : World Δ Δᴿ Δ}
   → (rel : EmbeddedCtx W sid γ Γ δ)
   → M′ ≡ CPI.Grenameᵐ (CTX.ηᴿʷ W) Mᴿ
   → Bᶜ ≡ CTX.embedᴿ W B
-  → CPI.Elab (CTX.targetStoreʷ W) Γ Mᴿ N B
+  → CPI.Elab Γ Mᴿ N B
   → Δ G.∣ GTI.tgtCtxⁱ γ ⊢ M′ ⦂ Bᶜ
 embedded-elab-gradual-typing {W = W} rel eqM eqB Mᴱ =
   subst≡ (λ T → _ G.∣ _ ⊢ _ ⦂ T) (sym eqB)
@@ -365,14 +362,12 @@ embedded-elab-gradual-typing {W = W} rel eqM eqB Mᴱ =
       (sym eqM)
       (subst≡ (λ Γ → _ G.∣ Γ ⊢ _ ⦂ CTX.embedᴿ W _)
         (sym (embeddedCtx-target rel))
-        (CPI.elab-gradual-typing
-          (CPI.rename-elab {Σ′ = CTX.sourceStoreʷ W}
-            (CTX.ηᴿʷ W) Mᴱ))))
+        (CPI.rename-typingᴳ (CTX.ηᴿʷ W) (CPI.elab-gradual-typing Mᴱ))))
 
 embedded-elab-cast-typing : ∀ {Δᴿ Δ} {W : World Δ Δᴿ Δ}
     {sid : SourceId W} {γ Γ δ Mᴿ N B}
   → (rel : EmbeddedCtx W sid γ Γ δ)
-  → CPI.Elab (CTX.targetStoreʷ W) Γ Mᴿ N B
+  → CPI.Elab Γ Mᴿ N B
   → ⟨ Δᴿ , CTX.targetStoreʷ W , CTX.tgtCtxʷ δ ⟩ ⊢ N ⦂ B
 embedded-elab-cast-typing rel Mᴱ =
   subst≡ (λ Γ → ⟨ _ , _ , Γ ⟩ ⊢ _ ⦂ _)
@@ -388,10 +383,9 @@ compile-preserves-embedded² : ∀ {Δᴿ Δ} {W : World Δ Δᴿ Δ}
       ⦂ A ⊑ Bᶜ ∶ p)
   → (eqM : M′ ≡ CPI.Grenameᵐ (CTX.ηᴿʷ W) Mᴿ)
   → (eqB : Bᶜ ≡ CTX.embedᴿ W B)
-  → CPI.Elab (CTX.targetStoreʷ W) Γ Mᴿ N B
+  → CPI.Elab Γ Mᴿ N B
   → W ∣ δ ⊢²
-      proj₁ (compile {Σ = CTX.sourceStoreʷ W}
-        (GTI.gradual-term-imprecision-source-typing M⊑M′))
+      compileᴱ (GTI.gradual-term-imprecision-source-typing M⊑M′)
       ⊑ N ∶ sourceId-⊑-eq {W = W} sid eqB p
 compile-preserves-embedded² sid rel (GTI.x⊑xᴳ x∈) refl eqB
     (CPI.E-` x∈′)
@@ -404,20 +398,16 @@ compile-preserves-embedded² sid rel (GTI.x⊑xᴳ x∈) refl eqB
     (CPI.E-` x∈′)
     | embedded-lookup B eqB′ q q-ok Γ∋ δ∋ | refl =
   ⊢²-retarget (CTI2.x⊑x² δ∋)
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.ƛ⊑ƛᴳ N⊑N′) refl refl (CPI.E-ƛ N′ᴱ)
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing N⊑N′)
-       | compile-preserves-embedded² sid
-      (embedded-∷ refl refl rel) N⊑N′ refl refl N′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.ƛ⊑ƛᴳ N⊑N′) refl refl (CPI.E-ƛ N′ᴱ)
-    | N , N⊢ | N⊑N′² =
-  ⊢²-retarget (CTI2.ƛ⊑ƛ² N⊑N′²)
+compile-preserves-embedded² sid rel
+    (GTI.ƛ⊑ƛᴳ N⊑N′) refl refl (CPI.E-ƛ N′ᴱ) =
+  ⊢²-retarget
+    (CTI2.ƛ⊑ƛ²
+      (compile-preserves-embedded² sid
+        (embedded-∷ refl refl rel) N⊑N′ refl refl N′ᴱ))
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·⊑·ᴳ {pA = pA} {pB = pB}
       L⊑L′ M⊑M′ A∼C A′∼C′)
-    refl refl (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
+    refl refl (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
     with CPI.typing-uniqueᴳ
       (embedded-elab-gradual-typing rel refl refl L′ᴱ)
       (GTI.gradual-term-imprecision-target-typing L⊑L′)
@@ -427,128 +417,95 @@ compile-preserves-embedded² {W = W} sid rel
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·⊑·ᴳ {pA = pA} {pB = pB}
       L⊑L′ M⊑M′ A∼C A′∼C′)
-    refl refl (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
-    | refl | refl
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing L⊑L′)
-       | compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ
-       | compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.·⊑·ᴳ {pA = pA} {pB = pB}
-      L⊑L′ M⊑M′ A∼C A′∼C′)
-    refl refl (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
-    | refl | refl | L , L⊢ | L⊑L′² | M , M⊢ | M⊑M′² =
+    refl refl (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
+    | refl | refl =
   ⊢²-retarget
     (CTI2.·⊑·²
       (⊢²-retarget
         {q = ⇒⊑⇒ (sourceId-⊑-eq {W = W} sid refl pA)
                   (sourceId-⊑-eq {W = W} sid refl pB)}
-        L⊑L′²)
-      (CTI2.cast⊑cast² (symᶜ A∼C) d′ M⊑M′²
+        (compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ))
+      (CTI2.cast⊑cast² (eager (symᶜ A∼C)) d′
+        (compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ)
         (sourceId-⊑-eq {W = W} sid refl pA)))
 compile-preserves-embedded² sid rel
     (GTI.·⊑·ᴳ L⊑L′ M⊑M′ A∼C A′∼C′)
-    refl eqB (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
+    refl eqB (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
     with CPI.typing-uniqueᴳ
       (GTI.gradual-term-imprecision-target-typing L⊑L′)
       (embedded-elab-gradual-typing rel refl refl L′ᴱ)
 compile-preserves-embedded² sid rel
     (GTI.·⊑·ᴳ L⊑L′ M⊑M′ A∼C A′∼C′)
-    refl eqB (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
+    refl eqB (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
     | ()
 compile-preserves-embedded² sid rel
     (GTI.·⊑·★ᴳ L⊑L′ M⊑M′ A∼C C′∼★)
-    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
+    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
     with CPI.typing-uniqueᴳ
       (GTI.gradual-term-imprecision-target-typing L⊑L′)
       (embedded-elab-gradual-typing rel refl refl L′ᴱ)
 compile-preserves-embedded² sid rel
     (GTI.·⊑·★ᴳ L⊑L′ M⊑M′ A∼C C′∼★)
-    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
+    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
     | ()
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·⊑·★ᴳ {pA = pA} {pB = pB}
       L⊑L′ M⊑M′ A∼C C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
+    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
     with CPI.typing-uniqueᴳ
       (embedded-elab-gradual-typing rel refl refl M′ᴱ)
       (GTI.gradual-term-imprecision-target-typing M⊑M′)
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·⊑·★ᴳ {pA = pA} {pB = pB}
       L⊑L′ M⊑M′ A∼C C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
-    | refl
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing L⊑L′)
-       | compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ
-       | compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.·⊑·★ᴳ {pA = pA} {pB = pB}
-      L⊑L′ M⊑M′ A∼C C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
-    | refl | L , L⊢ | L⊑L′² | M , M⊢ | M⊑M′² =
+    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
+    | refl =
   ⊢²-retarget
     (CTI2.·⊑·²
       (⊢²-retarget
         {q = ⇒⊑⇒ (sourceId-⊑-eq {W = W} sid refl pA)
                   (sourceId-⊑-eq {W = W} sid refl pB)}
-        (CTI2.⊑cast² c′ L⊑L′²
+        (CTI2.⊑cast² dynamic-function-cast
+          (compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ)
           (sourceId-⊑-eq {W = W} sid refl (⇒⊑⇒ pA pB))))
-      (CTI2.cast⊑cast² (symᶜ A∼C) d′ M⊑M′²
+      (CTI2.cast⊑cast² (eager (symᶜ A∼C)) d′
+        (compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ)
         (sourceId-⊑-eq {W = W} sid refl pA)))
 compile-preserves-embedded² sid rel
     (GTI.·★⊑·★ᴳ L⊑L′ M⊑M′ C∼★ C′∼★)
-    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
+    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
     with CPI.typing-uniqueᴳ
       (GTI.gradual-term-imprecision-target-typing L⊑L′)
       (embedded-elab-gradual-typing rel refl refl L′ᴱ)
 compile-preserves-embedded² sid rel
     (GTI.·★⊑·★ᴳ L⊑L′ M⊑M′ C∼★ C′∼★)
-    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′)
+    refl eqB (CPI.E-· L′ᴱ M′ᴱ A′∼D′ d′ ed′)
     | ()
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·★⊑·★ᴳ L⊑L′ M⊑M′ C∼★ C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
+    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
     with CPI.typing-uniqueᴳ
       (embedded-elab-gradual-typing rel refl refl M′ᴱ)
       (GTI.gradual-term-imprecision-target-typing M⊑M′)
 compile-preserves-embedded² {W = W} sid rel
     (GTI.·★⊑·★ᴳ L⊑L′ M⊑M′ C∼★ C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
-    | refl
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing L⊑L′)
-       | compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ
-       | compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.·★⊑·★ᴳ L⊑L′ M⊑M′ C∼★ C′∼★)
-    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ c′ d′)
-    | refl | L , L⊢ | L⊑L′² | M , M⊢ | M⊑M′² =
+    refl refl (CPI.E-·★ L′ᴱ M′ᴱ D′∼★ d′ ed′)
+    | refl =
   ⊢²-retarget
     (CTI2.·⊑·²
       (⊢²-retarget
         {q = ⇒⊑⇒ (sourceId-⊑-eq {W = W} sid refl ★⊑★)
                   (sourceId-⊑-eq {W = W} sid refl ★⊑★)}
-        (CTI2.cast⊑cast² dynamic-function-cast c′ L⊑L′²
+        (CTI2.cast⊑cast² dynamic-function-cast dynamic-function-cast
+          (compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ)
           (sourceId-⊑-eq {W = W} sid refl (⇒⊑⇒ ★⊑★ ★⊑★))))
-      (CTI2.cast⊑cast² C∼★ d′ M⊑M′²
+      (CTI2.cast⊑cast² (eager C∼★) d′
+        (compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ)
         (sourceId-⊑-eq {W = W} sid refl ★⊑★)))
 compile-preserves-embedded² {W = W} sid rel
     (GTI.Λ⊑Λᴳ {p = p} liftγ vV vV′ zero∈A zero∈B V⊑V′)
     refl eqB (CPI.E-Λ zero∈B′ vV′′ vN′ V′ᴱ)
-    rewrite CPI.compile-Λ-term {Σ = CTX.sourceStoreʷ W}
-      {Γ = GTI.srcCtxⁱ _}
-      {zero∈A = zero∈A} vV
-      (subst≡ (λ Γ → _ G.∣ Γ ⊢ _ ⦂ _) (GTI.srcCtxⁱ-lift liftγ)
-        (GTI.gradual-term-imprecision-source-typing V⊑V′))
-      | CPI.compile-context-subst
-      {Σ = store-lift (CTX.sourceStoreʷ W)}
+    rewrite CPI.compileᴱ-context-subst
       (GTI.srcCtxⁱ-lift liftγ)
       (GTI.gradual-term-imprecision-source-typing V⊑V′)
     with embedded-liftBoth rel liftγ
@@ -558,7 +515,7 @@ compile-preserves-embedded² {W = W} sid rel
     | lift-both-pack δ′ lift² rel′ =
   ⊢²-retarget
     (CTI2.Λ⊑Λ² lift²
-      (compile-value {Σ = store-lift (CTX.sourceStoreʷ W)} vV
+      (compileᴱ-value vV
         (GTI.gradual-term-imprecision-source-typing V⊑V′))
       vN′
       (compile-preserves-embedded²
@@ -572,13 +529,7 @@ compile-preserves-embedded² {W = W} sid rel
 compile-preserves-embedded² {W = W} sid rel
     (GTI.Λ⊑ᴳ {p = p} Anv zero∈A liftγ vV N′⊢ V⊑N′)
     eqM eqB N′ᴱ
-    rewrite CPI.compile-Λ-term {Σ = CTX.sourceStoreʷ W}
-      {Γ = GTI.srcCtxⁱ _}
-      {zero∈A = zero∈A} vV
-      (subst≡ (λ Γ → _ G.∣ Γ ⊢ _ ⦂ _) (GTI.srcCtxⁱ-lift liftγ)
-        (GTI.gradual-term-imprecision-source-typing V⊑N′))
-      | CPI.compile-context-subst
-      {Σ = store-lift (CTX.sourceStoreʷ W)}
+    rewrite CPI.compileᴱ-context-subst
       (GTI.srcCtxⁱ-lift liftγ)
       (GTI.gradual-term-imprecision-source-typing V⊑N′)
     with embedded-liftLeft rel liftγ
@@ -588,7 +539,7 @@ compile-preserves-embedded² {W = W} sid rel
     | lift-left-pack δ′ lift² rel′ =
   ⊢²-retarget
     (CTI2.Λ⊑² Anv zero∈A lift²
-      (compile-value {Σ = store-lift (CTX.sourceStoreʷ W)} vV
+      (compileᴱ-value vV
         (GTI.gradual-term-imprecision-source-typing V⊑N′))
       (embedded-elab-cast-typing rel N′ᴱ)
       (compile-preserves-embedded²
@@ -617,36 +568,21 @@ compile-preserves-embedded² {W = W} sid rel
 compile-preserves-embedded² {W = W} sid rel
     (GTI.[]⊑[]ᴳ {p = p} M⊑M′ q r)
     refl eqB (CPI.E-[] M′ᴱ eq)
-    | body-eq | refl
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ refl body-eq M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.[]⊑[]ᴳ {p = p} M⊑M′ q r)
-    refl eqB (CPI.E-[] M′ᴱ eq)
-    | body-eq | refl | M , M⊢ | M⊑M′² =
+    | body-eq | refl =
   ⊢²-retarget
     (CTI2.•⊑•²
       (sourceId-⊑-eq {W = W} sid body-eq (∀⊑∀ p))
-      M⊑M′²
+      (compile-preserves-embedded² sid rel M⊑M′ refl body-eq M′ᴱ)
       (sourceId-⊑-eq {W = W} sid refl q)
       (sourceId-⊑-eq {W = W} sid eqB r))
 compile-preserves-embedded² {W = W} sid rel
     (GTI.[]⊑ᴳ {p = p} {Anv = Anv} {zero∈A = zero∈A}
       M⊑M′ q r)
-    eqM eqB M′ᴱ
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ eqM eqB M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.[]⊑ᴳ {p = p} {Anv = Anv} {zero∈A = zero∈A}
-      M⊑M′ q r)
-    eqM eqB M′ᴱ
-    | M , M⊢ | M⊑M′² =
+    eqM eqB M′ᴱ =
   ⊢²-retarget
     (CTI2.•⊑²
       (sourceId-⊑-eq {W = W} sid eqB (∀⊑ Anv zero∈A p))
-      M⊑M′²
+      (compile-preserves-embedded² sid rel M⊑M′ eqM eqB M′ᴱ)
       (sourceId-⊑-eq {W = W} sid refl q)
       (sourceId-⊑-eq {W = W} sid eqB r))
 compile-preserves-embedded² {W = W} sid rel
@@ -660,7 +596,7 @@ compile-preserves-embedded² {W = W} sid rel
     (GTI.⊕⊑⊕ᴳ op L⊑L′ A∼arg A′∼arg M⊑M′
       B∼arg B′∼arg)
     refl eqB
-    (CPI.E-⊕ .op L′ᴱ A′∼arg′ c′ M′ᴱ B′∼arg′ d′)
+    (CPI.E-⊕ .op L′ᴱ A′∼arg′ c′ ec′ M′ᴱ B′∼arg′ d′ ed′)
     with CPI.typing-uniqueᴳ
       (embedded-elab-gradual-typing rel refl refl L′ᴱ)
       (GTI.gradual-term-imprecision-target-typing L⊑L′)
@@ -671,29 +607,19 @@ compile-preserves-embedded² {W = W} sid rel
     (GTI.⊕⊑⊕ᴳ op L⊑L′ A∼arg A′∼arg M⊑M′
       B∼arg B′∼arg)
     refl eqB
-    (CPI.E-⊕ .op L′ᴱ A′∼arg′ c′ M′ᴱ B′∼arg′ d′)
-    | refl | refl
-    with compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing L⊑L′)
-       | compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ
-       | compile {Σ = CTX.sourceStoreʷ W}
-      (GTI.gradual-term-imprecision-source-typing M⊑M′)
-       | compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ
-compile-preserves-embedded² {W = W} sid rel
-    (GTI.⊕⊑⊕ᴳ op L⊑L′ A∼arg A′∼arg M⊑M′
-      B∼arg B′∼arg)
-    refl eqB
-    (CPI.E-⊕ .op L′ᴱ A′∼arg′ c′ M′ᴱ B′∼arg′ d′)
-    | refl | refl | L , L⊢ | L⊑L′² | M , M⊢ | M⊑M′² =
+    (CPI.E-⊕ .op L′ᴱ A′∼arg′ c′ ec′ M′ᴱ B′∼arg′ d′ ed′)
+    | refl | refl =
   ⊢²-retarget
     {q = sourceId-⊑-eq {W = W} sid eqB
       (GTI.primResultTy-⊑ (CTX.impEnvʷ W) op)}
     (CTI2.⊕⊑⊕² op
-      (CTI2.cast⊑cast² A∼arg c′ L⊑L′²
+      (CTI2.cast⊑cast² (eager A∼arg) c′
+        (compile-preserves-embedded² sid rel L⊑L′ refl refl L′ᴱ)
         (sourceId-⊑-eq {W = W} {B = primArgTy op} sid
           (sym (primArgTy-embedᴿ {W = W} op))
           (refl⊑ (primArgTy op))))
-      (CTI2.cast⊑cast² B∼arg d′ M⊑M′²
+      (CTI2.cast⊑cast² (eager B∼arg) d′
+        (compile-preserves-embedded² sid rel M⊑M′ refl refl M′ᴱ)
         (sourceId-⊑-eq {W = W} {B = primArgTy op} sid
           (sym (primArgTy-embedᴿ {W = W} op))
           (refl⊑ (primArgTy op))))
@@ -718,10 +644,9 @@ compile-preserves-elab² : ∀ {Δ} {μ : ImpEnv Δ} {Σ : TyStore Δ}
     {γ : GTI.CtxImp μ} {M M′ : GTerm Δ} {A B p}
     {N : C.Term Δ}
   → (M⊑M′ : μ GTI.∣ γ ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p)
-  → CPI.Elab Σ (GTI.tgtCtxⁱ γ) M′ N B
+  → CPI.Elab (GTI.tgtCtxⁱ γ) M′ N B
   → initialWorld μ Σ ∣ initialCtx {Σ = Σ} γ ⊢²
-      proj₁ (compile {Σ = Σ}
-        (GTI.gradual-term-imprecision-source-typing M⊑M′))
+      compileᴱ (GTI.gradual-term-imprecision-source-typing M⊑M′)
       ⊑ N ∶ initial-⊑ {Σ = Σ} p
 compile-preserves-elab² {μ = μ} {Σ = Σ} {γ = γ} {M′ = M′}
     {B = B}
@@ -738,17 +663,15 @@ compile-preserves-imprecision²-statement =
     {γ : GTI.CtxImp μ} {M M′ : GTerm Δ} {A B p}
   → (M⊑M′ : μ GTI.∣ γ ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p)
   → initialWorld μ Σ ∣ initialCtx {Σ = Σ} γ ⊢²
-      proj₁ (compile {Σ = Σ}
-        (GTI.gradual-term-imprecision-source-typing M⊑M′))
-      ⊑ proj₁ (compile {Σ = Σ}
-        (GTI.gradual-term-imprecision-target-typing M⊑M′))
+      compileᴱ (GTI.gradual-term-imprecision-source-typing M⊑M′)
+      ⊑ compileᴱ (GTI.gradual-term-imprecision-target-typing M⊑M′)
       ∶ initial-⊑ {Σ = Σ} p
 
 compile-preserves-imprecision² :
   compile-preserves-imprecision²-statement
 compile-preserves-imprecision² M⊑M′ =
   compile-preserves-elab² M⊑M′
-    (CPI.compile-elab
+    (CPI.compileᴱ-elab
       (GTI.gradual-term-imprecision-target-typing M⊑M′))
 
 polyIdᴳ : GTerm 0
@@ -766,10 +689,8 @@ polyId⊑polyIdᴳ =
 polyId-validation :
   initialWorld idᵐ store-empty
     ∣ initialCtx {Σ = store-empty} [] ⊢²
-    proj₁ (compile {Σ = store-empty}
-      (GTI.gradual-term-imprecision-source-typing polyId⊑polyIdᴳ))
-    ⊑ proj₁ (compile {Σ = store-empty}
-      (GTI.gradual-term-imprecision-target-typing polyId⊑polyIdᴳ))
+    compileᴱ (GTI.gradual-term-imprecision-source-typing polyId⊑polyIdᴳ)
+    ⊑ compileᴱ (GTI.gradual-term-imprecision-target-typing polyId⊑polyIdᴳ)
     ∶ initial-⊑ {Σ = store-empty} (∀⊑∀ (⇒⊑⇒ X⊑X X⊑X))
 polyId-validation =
   subst≡
@@ -783,10 +704,8 @@ polyId-validation =
 polyId-validation-from-theorem :
   initialWorld idᵐ store-empty
     ∣ initialCtx {Σ = store-empty} [] ⊢²
-    proj₁ (compile {Σ = store-empty}
-      (GTI.gradual-term-imprecision-source-typing polyId⊑polyIdᴳ))
-    ⊑ proj₁ (compile {Σ = store-empty}
-      (GTI.gradual-term-imprecision-target-typing polyId⊑polyIdᴳ))
+    compileᴱ (GTI.gradual-term-imprecision-source-typing polyId⊑polyIdᴳ)
+    ⊑ compileᴱ (GTI.gradual-term-imprecision-target-typing polyId⊑polyIdᴳ)
     ∶ initial-⊑ {Σ = store-empty} (∀⊑∀ (⇒⊑⇒ X⊑X X⊑X))
 polyId-validation-from-theorem =
   compile-preserves-imprecision² polyId⊑polyIdᴳ

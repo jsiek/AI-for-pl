@@ -42,7 +42,7 @@ import GradualGuaranteeExamples
 ------------------------------------------------------------------------
 -- proof/DGG modules no theorem imports (they reach the rest of
 -- proof/DGG: CastTermImprecision, CtxImp, ExampleTerms, OneStep,
--- Example12Worlds, Examples2)
+-- Examples2)
 ------------------------------------------------------------------------
 
 import proof.DGG.CompilePreservesImprecision2

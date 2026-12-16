@@ -23,17 +23,21 @@ and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
 `renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
 `𝒱<`.
 
-Stage 4 (the proofs) has started: `proof/LR/CastPrecision` (the
-type-application rules relate `Elaborate.tyApp` binders),
-`proof/LR/Semantic` and `proof/TermRename` (renaming the binder and
-`V •`) check.  The next module to port is `proof/LR/CompatSubst`; the
-modules above it (`proof/LR`, `proof/DGG`,
-`proof/TypeSafety/InstValue`) do not check, so `make check` fails.
-About 2,500 uses of deleted constructs sit in about 55 modules of
-about 45,000 lines; the largest are `ConvLemma` (5,100 lines),
-`Monotone`, `ConvClose`, `ConvRight`, `IdentityCast`, `Case6`,
-`SubstLemma` and `CaseBV6`.  Open
-problems: none found (see "Counterexample hunt" and "Findings").
+Stage 4 (the proofs) is under way.  These check: `proof/LR/CastPrecision`,
+`Semantic`, `proof/TermRename`, `proof/LR/CompatSubst`, `Frame`,
+`FrameProps`, `ConvSyntax`, `InterpProps`, `WorldProps` (with
+`pairW⊒`, `onlyW⊒`), `Monotone`, `StarAgree`, `Expression`, `Replay`,
+`SubstLemma`, `CastSubst`, `ConvBase`, `CompatBase`, `GroundAgree`,
+`Positions`, `CompatTerm`, `Elaboration`, `Meta`, and all of
+`proof/DGG`.  Not yet: `proof/TypeSafety/InstValue`, `ConvLemma` and
+everything above it (`ConvMain`, `ConvRight`, `ConvClose`,
+`ConvLambda`, `CastLemma`, the `Case*` and `CastCases*` modules,
+`IdentityCast*`, `DropId`, `CastInduction*`, `CompatTyApp`,
+`CompatLam*`, `CompatCast`, `CastLemmaR`, `Fundamental`, `Guarantee`),
+so `make check` fails.  To list what remains, compare each module's
+`.agdai` with its sources (a module checks if its interface is newer
+than it and than its imports' interfaces).  Open problems: none found
+(see "Counterexample hunt" and "Findings").
 
 
 ## Example: before and after

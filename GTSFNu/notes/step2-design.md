@@ -582,6 +582,38 @@ A+'s choices:
   return the clause's tag with the body, and `νPair`, `νOnly≺`,
   `νOnly≻` take it for the arrival tags (`newTags w ρ t`).
 
+The port's choices (stage 4, after A+):
+
+* Case 6 copies the hypothesis's tag through the replay world.  At the
+  goal's clause with left-only name α (entry `seals 0 Xs Ys c`), the
+  pair hypothesis is called at the replay world with α paired to the
+  right's allocated name α″ (bound to `★`), at the entry
+  `seals 0 Xs (rseal α″ ∷ Ys) c` (`pairEntryOf`; `PairEntry α″ ★` holds
+  because a left-only entry's `repR Ys c` is `★`).  Its tag t is the
+  goal's.  `pairW R₀ np t` and the goal's replay world differ only in
+  how the tags are computed (equal pointwise, by `refl` at each
+  variable) and in their prefixes (`Prefix-unique`): `ℰ-world`.
+* Case 6's induction hypothesis is at the bodies `c₁` against `c₁′`
+  (no closing at `★`), from `pair Φs` to `gonly Φt`; the target is
+  `renᵖ toGonly r₁` (`toGonly`: left the identity, right `suc`) and the
+  result is read back at `only Φt` by `𝒱-ren`.  Example: `only-here`
+  goes to `only-gonly-here`.
+* Case 7's producers take the source's clause at the same new names'
+  world and return its tag (`MainP`, `MainO`): at `∀ᶜ (id X ↦ id X)`
+  on both sides, the target's clause at `pairW w′ np t` reads the
+  source's at the same world.  `case7` (to `∀⊑∀`) needs a tag-swap
+  lemma: `onlyW wβ no t` and `pairW w′ np t` agree in every field but
+  `tags`, which agree pointwise (`TagSwap`).
+* `case7o` and case 6 take the right cast's validity (`ValidR`, as
+  `case↦↦`): `Vr ⟨ νᶜ … ⟩` is a value by `♯-ν`.
+* `compat-Λ⊑Λ` both sides step by `β-Λ•` and read the premise at
+  `pairW w′ np (just β , E)`.  `compat-Λ⊑` reads the premise at the
+  body once, at w with a placeholder name `no₀ w` (entry
+  `seals 0 [] [] (★⊑★)`), to get the right's run (example: right
+  `(ƛ x) · (ƛ x)` runs one step to `ƛ x`), then replays it at each
+  clause (`ℰ-stepReplay`); into `★` the injection is read off by a case
+  split on p (`injOf≺`, `injOf≻`).
+
 
 ## Findings
 
@@ -695,3 +727,39 @@ Related observations (no decision needed):
   neither that `eR`'s sealed variables are bound to `★` (`SealOK`) nor
   that the substituted cast is valid.  A `validR` field in `CastHyp`
   would do (local; `case↦↦` already takes a `ValidR` premise).
+
+### F3. The value-level case 6 has no Step 2 route
+
+**Status: open, needs a decision.**  Two rows of the cast induction
+were proved in Step 1a by closing the right's instantiation at `★`
+first, and Step 2's reduction has no such closing:
+
+* `∀instOnly`: left `∀X. c₁` against right `ν̅β. c₁′`, from source
+  `∀⊑ p₁` (X left-only) to target `∀⊑∀ r₁`;
+* `genInstPair`: left `νX. c₁` against right `ν̅β. c₁′`, into `∀⊑∀`.
+
+The right's run in Step 2, for any value `Vr`:
+
+    Vr ⟨ν̅β. c₁′⟩  —→  νβ:=★. Vr β ⟨c₁′⟩  —→[β₁:=★]  (Vr β₁) ⟨c₁′⟩
+                  —↠  U
+
+The goal is the target's pair clause of the left value against U: for
+new names (α, β₂), `(Vl ⟨∀X. c₁⟩) α` against `U β₂`.  Step 1a's route
+(`CaseBClose.RightInst`, `CaseBV6.v6`, `CaseBUnwrap`) related
+`Vl ⟨∀X. c₁⟩` to `Vr ⟨c₁′[★/0]⟩`, a right term reached from `Vr` by
+a frame, and used the hypothesis at the whole left cast against
+`c₁′[★/0]`.  In Step 2 that term does not occur: the right's value is
+`(Vr β₁) ⟨c₁′⟩` after an allocation, and `Vr β₁` is created only by
+`ν-step`, so no frame takes `Vr` to it; `c₁′[★/0]` is not formed by
+any rule.  The alternative, the induction hypothesis at `c₁` against
+the whole `ν̅β. c₁′` (as `∀instOnlyO` does, source and target `∀⊑`),
+gives a left-only conclusion where the goal is a pair clause.
+
+So the plan's design cannot be followed for these two rows; it is not
+known whether a lemma fails or only the route.  No small program pair
+exhibiting a false statement was constructed.  Case 6 itself (source
+`∀⊑∀`, target `∀⊑`) is not affected: it is ported, with copied tags
+through the replay world.  What depends on F3: the two rows in
+`CastInduction`, hence `castLemma`, `CompatCast`, `Fundamental`,
+`Guarantee`.  `CaseBUnwrap`, `CaseBClose`, `CaseBV6` are kept, as
+Step 1a text, until the decision.

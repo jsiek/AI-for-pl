@@ -23,21 +23,35 @@ and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
 `renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
 `𝒱<`.
 
-Stage 4 (the proofs) is under way.  These check: `proof/LR/CastPrecision`,
-`Semantic`, `proof/TermRename`, `proof/LR/CompatSubst`, `Frame`,
-`FrameProps`, `ConvSyntax`, `InterpProps`, `WorldProps` (with
-`pairW⊒`, `onlyW⊒`), `Monotone`, `StarAgree`, `Expression`, `Replay`,
-`SubstLemma`, `CastSubst`, `ConvBase`, `CompatBase`, `GroundAgree`,
-`Positions`, `CompatTerm`, `Elaboration`, `Meta`, and all of
-`proof/DGG`.  Not yet: `proof/TypeSafety/InstValue`, `ConvLemma` and
-everything above it (`ConvMain`, `ConvRight`, `ConvClose`,
-`ConvLambda`, `CastLemma`, the `Case*` and `CastCases*` modules,
-`IdentityCast*`, `DropId`, `CastInduction*`, `CompatTyApp`,
-`CompatLam*`, `CompatCast`, `CastLemmaR`, `Fundamental`, `Guarantee`),
-so `make check` fails.  To list what remains, compare each module's
-`.agdai` with its sources (a module checks if its interface is newer
-than it and than its imports' interfaces).  Open problems: none found
-(see "Counterexample hunt" and "Findings").
+**Stage 4 is stopped at Finding F2**, a design problem: case 6 of the
+cast lemma is false, because the left-only `∀` clause fixes its new
+name's tag before the right allocates.  It needs a decision on the
+left-only clause; the rest of the cast lemma, the fundamental lemma and
+the guarantee wait for it.
+
+These check (stage 4): `proof/LR/CastPrecision`, `Semantic`,
+`proof/TermRename`, `proof/TypeSafety/InstValue`, and in `proof/LR`:
+`CompatSubst`, `Frame`, `FrameProps`, `ConvSyntax`, `InterpProps`,
+`WorldProps` (with `pairW⊒`, `onlyW⊒`), `Monotone`, `StarAgree`,
+`Expression`, `Replay`, `SubstLemma`, `CastSubst`, `ConvBase`,
+`CompatBase`, `GroundAgree`, `Positions`, `CompatTerm`, `Elaboration`,
+`Meta`, `ConvLemma`, `RevealSubst` (F1), `CastLemma`, `IdentityCast`,
+`CastCases`, `CastCases2`, `CastCases3`, `CastCases4`, `DropId`,
+`CaseBInj`, `CaseBInst`, `CaseBFun`, `CaseBRows`, `CaseBProj`,
+`CastLemmaR`; and all of `proof/DGG`.  Deleted: `ConvClose`,
+`ConvRight`, `IdentityCastR`, `proof/DGG/Example12Worlds`.
+
+Not ported (Step 1a text, do not check): `Case6`, `Case7`,
+`CaseBUnwrap`, `CaseBClose`, `CaseBV6`, `CaseBAllInst`, `CaseAll`,
+`CaseLAll`, `CaseLInst`, `CaseLGen`, `CaseInstInst`, `CaseGen`,
+`CaseGenGen`, `CastInductionL`, `CastInduction`, `CompatLam`,
+`CompatLamOnly`, `CompatCast`, `Fundamental`, `Guarantee`, and
+`ConvMain`, `ConvLambda` (to be deleted: their remaining users are
+these modules).  So `make check` fails.  `CompatTyApp` (with a new
+module for the type application's reveal instance) is being ported;
+see the last commit for its state.  To list what remains, compare each
+module's `.agdai` with its sources (a module checks if its interface is
+newer than it and than its imports' interfaces).
 
 
 ## Example: before and after
@@ -359,7 +373,10 @@ names) and is `[β₁] + β₂ reserved` on the right, a prefix of the goal's
 scope.  In the intermediate world `α` is paired with `β₁`, while in
 the goal's world it is left-only; carrying the result over is what
 replay's transfer lemmas already do (`ℰ-replay≻ᵛ`, `ℰ-replay≺ᵛ`,
-`proof/LR/CaseBV6.agda`).  **[hand, sketch]**
+`proof/LR/CaseBV6.agda`).  **[hand, sketch]**  **Refuted in stage 4:
+see Finding F2.**  The transfer lemmas move between replay worlds
+without changing tags, and the pair world's tag of `α` is not
+equivalent to the goal world's.
 
 For the O1 programs and c26's Examples 20 and 21 (a `ν̅` meeting a
 `να` value) the re-run allocates nothing, so the intermediate world
@@ -478,6 +495,63 @@ what F2's bound `n′ − 1` on the semantic leaf did, with no bound.
   store: the seals it introduces are at `ν̅`-bound variables, which the
   body's store binds to `★` (`SealOK`).
 
+Stage 4's choices:
+
+* Term renaming and substitution leave `V •` alone, and under a type
+  renaming that skips the newest name both sides are `blame`, so the
+  `•` cases of `CompatSubst` are `refl`.  Example:
+  `renᵗ-rename (skip ρ) r (V •) = refl`.  No `•`-free hypothesis was
+  needed anywhere so far.
+* The binder's body is an evaluation context, the frame `bodyν A c`:
+  `plug (bodyν ℕ c) L = (ν:= ℕ ∙ L ⟨ c ⟩)`.  There is no frame for
+  `V •`, which always applies a value.  Runs inside a binder (`ν-↠`,
+  `ν-steps`) rename `A` and `c` along the run's embedding: after
+  `bind 𝔹`, the binder is `ν:= ⇑A ∙ L′ ⟨ renameᵐ⇝ (keep wk) c ⟩`.
+* Equivalent interpretations have equal leaves (`leaf≡` in `_≈ᴵ_`), and
+  the `∀` clauses are monotone by `⊒-trans` alone and downward closed by
+  `𝒱≤-cast` alone, since a leaf no longer depends on the stage.
+  `GoodI` and its kin are gone; `Monotone` went from 1,539 to 1,028
+  lines.  Extensions by new names: `pairW⊒ w np`, `onlyW⊒ w no`, with
+  `δ ↑ᴵ pairW⊒ w np` equal to `δ ↑ᴾ np` by definition.
+* NewPair's field `step` is `stepᴺ` (it clashed with `ConvBase`'s
+  constructor `step`).
+* In the `∀` clauses' renaming and substitution lemmas the new name's
+  entry is the same on both sides, so the bound variable agrees by
+  `refl`; `SubI-single` and the type application's semantic leaf go
+  (an entry starts with a left seal, so no entry reads as `𝒱` at `q`).
+* `⌊_⌋ = ⌊_⌋ˢ none` decodes coercions through the `SealEnv`:
+  `⌊ α♭ ★ ⌋ˢ (sealed⁺ ∷ none) = just ((id α) !)`.
+* `proof/DGG`: `CastTermImprecision`'s two type-application rules relate
+  `tyApp` binders, with the old premises (example:
+  `tyApp polyId X⇒X ℕ · 7` against
+  `tyApp ((polyId ⟨⌈ν̅α.α♯→α♭⌉⟩) ⟨⌈να.α!→α?⌉⟩) X⇒X ℕ · 7`); `Elab` is
+  the eager, store-free relation (a non-eager cast's embedding is not
+  valid); `Example12Worlds` and most of `Examples2` (2,955 to about 110
+  lines) are deleted: they were checkpoints of Step 1a runs, with
+  stores such as `[★, ＇0, ℕ]` that Step 2 runs never produce, and their
+  intermediate states contain `V •`, for which cast-term imprecision has
+  no rule (`tyApp polyId X⇒X ℕ · 7 —→[α:=ℕ] ((Λ ƛ x. x) • ⟨α♯ → α♭⟩) · 7`).
+* `InstValue` stays: `inst-value` runs `V •` to a value;
+  `inst-cast-value` needs the cast's validity, since a `ν̅` body
+  `νβ. ν̅γ. d` (whose `ν` body is not `GenSafe`) stops at
+  `U ⟨ νᶜ (ν̅ᶜ d) ⟩`.  `NonVar A` and `0 ∈ A` stay:
+  `(Λ (true ⟨𝔹!⟩)) ⟨∀ᶜ (？ℕ)⟩ : ∀X. ℕ` blames when applied to `•`.
+* The conversion lemma's hypotheses are syntactic: another variable's
+  leaf is the same on both sides and its left type is `★` or a store
+  name other than the converted one, so its cast is `id` and steps by
+  `β-id`.  The oracles go, and with them `ConvClose`; `ConvLemma` went
+  from 5,102 to 2,372 lines.  `RevealSubst` (F1) needs no stage bound:
+  `allOnlyG` reads the same entry as `allOnly`.
+* The cast lemma carries seal environments (`eL`, `eR` in `CastHyp`):
+  the body of `inst c` embeds as `⌈ c ⌉ˢ (sealed⁺ ∷ˢ s)`, so the
+  induction hypothesis at the body takes `eL = sealed⁺ ∷ˢ eL h`.  `VarI`
+  stays a hypothesis.  `ConvRight` goes: the cast lemma's runs wrap no
+  generated reveals.
+* An identity cast at a `∀` clause's new name is one `β-id` step,
+  related at the same entry (`selfP-id`); the identity-cast induction
+  and `IdentityCastR` go.  `case↦↦` takes the right cast's validity
+  (`ValidR`), which `CastHyp` does not record (F2, last remark).
+
 
 ## Findings
 
@@ -500,3 +574,86 @@ values are related at the substituted derivation
 `(X ⇒ X ⊑ ★)[X := ι⊑★] = ℕ ⇒ ℕ ⊑ ★`, as R4 computes.  So the type
 application's reveal is proved with a substitution target (see Local
 choices); the relation and the rules are unchanged.
+
+### F2. Case 6 is false: the left-only clause fixes the new name's tag
+
+**Status: open, needs a design decision.  Stage 4 stopped here.**
+
+The programs (source):
+
+    mp   (ΛX. λx:X. (x : ★)) [ℕ] 3
+    lp   ((ΛY. λy:Y. (y : ★)) : ★ → ★) 3
+
+Both reach a value: the mp `3 ⟨α♯⟩ ⟨α!⟩` (allocating `α := ℕ`), the lp
+`3 ⟨ℕ!⟩ ⟨β₁♯⟩ ⟨β₁!⟩` (allocating `β₁ := ★`).  So the guarantee holds
+for this pair.  The relation does not relate them.
+
+In the cast calculus, case 6 of the cast lemma (left `∀X. c`, right
+`ν̅`, from `∀⊑∀` to `∀⊑`) at the values
+
+    Vl = ΛX. λx. x ⟨X!⟩          Vr = ΛY. λy. y ⟨Y!⟩
+
+related at `∀⊑∀ (X⊑Y ⇒⊑⇒ ★⊑★)` (for each new pair `α`, `β` with a
+pair entry, the results `a ⟨α!⟩` and `b ⟨β!⟩` are related, because
+`pairW` tags `α` by `(just β, E′)`), with the casts
+
+    left   ∀X. (id_X → id_★)
+    right  ⌈ inst Y. (？Y ↦ id ★) ⌉ = ν̅β. (β♯ → id_★)
+
+and target `∀⊑ (X⊑★ ⇒⊑⇒ ★⊑★)`.  The right runs:
+
+    Vr ⟨ν̅β. …⟩ —→ νβ:=★. Vr β ⟨…⟩ —→[β₁:=★] (Vr β₁) ⟨β₁♯ → id_★⟩
+      —→ U = (λy. y ⟨β₁!⟩) ⟨β₁♯ → id_★⟩
+
+The goal is `allOnly` of `Vl ⟨∀X. …⟩` against `U`, for every new left
+name `α` and every `OnlyEntry` `E`.  Take R4's
+`E = seals α [] [] (desc ι⊑★ [] [])`: left `ℕ` values sealed by `α`
+against right `ℕ` injections.  The arguments `3 ⟨α♯⟩` and `3 ⟨ℕ!⟩` are
+related at `X⊑★` by `E`.  Then
+
+    left   (Vl ⟨∀X. …⟩) α · 3 ⟨α♯⟩  —↠  3 ⟨α♯⟩ ⟨α!⟩
+    right  U · 3 ⟨ℕ!⟩               —↠  3 ⟨ℕ!⟩ ⟨β₁♯⟩ ⟨β₁!⟩
+
+At `★⊑★` the left is tagged by `α`, whose tag in `onlyW` is
+`(nothing, E)`, so `star` asks `entry E (3 ⟨α♯⟩) (3 ⟨ℕ!⟩ ⟨β₁♯⟩ ⟨β₁!⟩)`,
+that is `baseInj ℕ 3 (… ⟨β₁!⟩)`, which is `⊥` (`β₁!` is not `ℕ!`).
+This holds at every positive stage, so in `≺` (the left terminates) the
+conclusion fails.  The failing statement:
+`𝒱 ≺ n (∀⊑ (X⊑★ ⇒⊑⇒ ★⊑★)) w′ δ (Vl ⟨∀X. …⟩) U` for `n ≥ 3`, where `w′`
+is the arrival world of the right's run.
+
+Why Step 1a did not hit it: there the left's `α` was allocated inside
+the clause's run, so the proof chose its tag (`Arrive`'s `tags`) after
+the right's `β₁` existed, and could pair `α` with `β₁`.  In Step 2 the
+clause allocates `α` itself, with the tag `(nothing, E)` for every `E`;
+the entry that would work, `seals α [] [rtag β₁ , rseal β₁] (ι⊑★)`, is
+only one of them.  R3's sketch (carry the result from the intermediate
+world, where `α` is paired with `β₁`, by replay's transfer lemmas) does
+not go through: those lemmas keep tags, and `(just β₁, rseal β₁ ∷ E)`
+and `(nothing, E)` are not equivalent tags.
+
+What depends on it: case 6 (`proof/LR/Case6`) and the value-level case
+6 (`CaseBClose`, `CaseBV6`, `CaseBUnwrap`, the `CastInduction` cases
+`∀instOnly`, `genInstPair`), so the cast lemma, the fundamental lemma
+and the guarantee.  Every case that proves or uses the left-only clause
+(`Case7`, `CaseLGen`, `CaseGen`, `CaseLInst`, `CaseAll`, `CaseLAll`,
+`CompatLamOnly`) has a shape that depends on how the clause is changed.
+Not affected: the relation's definitions, type safety, and the modules
+listed as checking in Status.
+
+Related observations (no decision needed):
+
+* Case 7 (left `∀X. c`, right `ν`, from `∀⊑` to `∀⊑∀`) needs a
+  tag-irrelevance lemma, which is true: the source's left-only clause,
+  used at `onlyW w″ no` with
+  `entryᴼ = seals α Xs (rtag β ∷ rseal β ∷ Ys) c` (where
+  `entryᴺ np = seals α Xs (rseal β ∷ Ys) c`), gives the same relation as
+  the target's `pairW w‴ np`: `tagRel` at `(nothing, rtag β ∷ rseal β ∷
+  Ys …)` holds exactly when it does at `(just β, rseal β ∷ Ys …)`.  The
+  lemma (a world-swap relation and an induction mirroring `Monotone`,
+  about 400 lines) is not written.
+* In `≺` a right `ν̅` cast must reach a value (`inst-cast-value`), which
+  needs the cast's validity in the right store; `CastHyp` records
+  neither that `eR`'s sealed variables are bound to `★` (`SealOK`) nor
+  that the substituted cast is valid.  A `validR` field in `CastHyp`
+  would do (local; `case↦↦` already takes a `ValidR` premise).

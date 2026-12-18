@@ -31,7 +31,7 @@ module proof.LR.Desc where
 --   * Renaming along order-preserving embeddings of the stores.
 --   * Well-formedness (`WFDesc`): paired variables are right-sealed.
 --   * The entries a `∀` clause tags its new left name with
---     (notes/step2-design.md, "The relation's `∀` clauses"): for a new
+--     (notes/overview.md, "New names"): for a new
 --     pair of names, sealed outermost by the left name on the left and
 --     by the right name on the right, with the right name's binding as
 --     representation (`PairEntry`); for a left name only, sealed

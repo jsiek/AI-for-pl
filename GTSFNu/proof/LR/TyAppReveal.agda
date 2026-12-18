@@ -1,8 +1,8 @@
 module proof.LR.TyAppReveal where
 
 -- File Charter:
---   * The type application's reveal (notes/step2-design.md, F1 and the
---     Local choice on the type application's reveal): the instance of
+--   * The type application's reveal (notes/overview.md, "The type
+--     application's reveal" and Finding F1): the instance of
 --     `proof.LR.RevealSubst` at `singleˢ q` (`•⊑•`) and at `singleOˢ q`
 --     (`•⊑`), under the type argument's new names.
 --   * The new names: the right store binds the right type argument, and

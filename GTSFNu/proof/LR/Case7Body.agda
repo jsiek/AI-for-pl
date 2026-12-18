@@ -4,8 +4,8 @@ module proof.LR.Case7Body where
 --   * The cast lemma's rows with a left `∀ᶜ` whose bound variable is
 --     left-only in the source and the target (`∀⊑` to `∀⊑`), against a
 --     right cast whose cast term is a value: case 7 into `∀⊑` (`gen`),
---     and `CaseAll`'s rows against `∀ᶜ` and `↦` (notes/step2-design.md,
---     "The relation's `∀` clauses").
+--     and `CaseAll`'s rows against `∀ᶜ` and `↦` (notes/overview.md,
+--     "Case 7: reading a clause in another world").
 --   * `MainO`: at a clause of the target's left-only clause (a future
 --     w′, a new left name α), the producer takes the source's clause at
 --     the same new name and returns its tag (fix A+,

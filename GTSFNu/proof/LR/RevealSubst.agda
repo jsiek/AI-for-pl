@@ -1,8 +1,8 @@
 module proof.LR.RevealSubst where
 
 -- File Charter:
---   * The reveal with a substitution target (notes/step2-design.md,
---     F1 and Local choices): values related at p with X's leaf an entry
+--   * The reveal with a substitution target (notes/overview.md,
+--     Finding F1): values related at p with X's leaf an entry
 --     sealed by α (and β on the right) become, after the reveal of α
 --     (and of β), related at `substᵖ S p` under δ₂, where S substitutes
 --     for X the derivation that X's entry holds of its contents.  The

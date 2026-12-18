@@ -5,7 +5,8 @@ Each claim is marked **[hand]** (checked by hand against the rules and
 the definitions in `proof/LR/{Precision,Desc,World,Relation}.agda` on
 `gtsfnu-step-2`) or **[sketch]** (the shape of a proof, not a proof).
 
-Sources: F1-F3 and Local choices in [step2-design.md](step2-design.md),
+Sources: F1-F3 and the design's local choices (now in
+[overview.md](overview.md), Section 10),
 [step2-f3-check.md](step2-f3-check.md) (option P, pairs 1-9),
 [step2-f2-options.md](step2-f2-options.md) (fix A+, P1, C1),
 [step2-paper-check.md](step2-paper-check.md), Step 2, "Later" and

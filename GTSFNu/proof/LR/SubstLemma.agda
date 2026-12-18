@@ -22,7 +22,7 @@ module proof.LR.SubstLemma where
 --   * Both lemmas are one induction on the derivation and the stage,
 --     mirroring `𝒱-resp`; each case gives both directions.  In the `∀`
 --     clauses the new name's entry is the same on both sides
---     (notes/step2-design.md, "The relation's `∀` clauses"), so the
+--     (notes/overview.md, "The type application's reveal"), so the
 --     bound variable agrees by reflexivity.
 --   * `envI-↑`: a descriptor over the interpretation's own entries, read
 --     in a future world, is the transported interpretation.

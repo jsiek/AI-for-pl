@@ -12,11 +12,11 @@ plan, with every departure from cambridge26 and its reason, is
 cambridge26's binder: a type application compiles to
 `να:=A. L α ⟨ c ⟩`, the only construct that allocates a type name, and
 instantiating a value at a name allocates nothing.  The logical
-relation's `∀` clauses quantify over new names instead of codes.  The
-language, the compiler and the relation's definitions check; the
-proofs of the cast lemma's cases, the fundamental lemma and the
-guarantee are being ported (TODO(coordinator): update when the port is
-done).  `notes/overview.md` describes the current development.
+relation's `∀` clauses quantify over new names instead of codes, and
+its correspondences can link a left variable to a right name that a
+right `ν̅` already allocated.  Step 2 is complete: `make check` passes,
+and `dynamic-gradual-guarantee` is proved with no premise.
+`notes/overview.md` describes the current development.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results.
@@ -155,7 +155,5 @@ make check    # agda --safe All.agda, plus a scan for postulates,
               # holes and unsafe pragmas
 ```
 
-`All.agda` imports every top-level module.  The cast lemma's case
-modules, the fundamental lemma and the guarantee's proof are being
-ported to Step 2, so `make check` does not pass yet
-(TODO(coordinator): confirm after the port).
+`All.agda` imports every top-level module.  `make check` passes
+(`--safe`, no postulates, no holes); a clean build takes 171 s.

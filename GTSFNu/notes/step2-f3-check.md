@@ -5,7 +5,8 @@ Each claim is marked **[hand]** (checked by hand against the rules and
 the definitions in `proof/LR/{Relation,World,WorldProps,Desc}.agda` on
 `gtsfnu-step-2`) or **[sketch]** (the shape of a proof, not a proof).
 
-Sources: F1-F3 and Local choices in [step2-design.md](step2-design.md),
+Sources: F1-F3 and the design's local choices (now in
+[overview.md](overview.md), Section 10),
 [step2-f2-options.md](step2-f2-options.md) (fix A+),
 [step2-paper-check.md](step2-paper-check.md), Step 2 and Decisions in
 [plan.md](plan.md); the Agda of `proof/LR/F3Rows`, `CastInduction`,

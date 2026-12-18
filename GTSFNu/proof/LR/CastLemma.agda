@@ -14,7 +14,7 @@ module proof.LR.CastLemma where
 --       - each side embeds by `⌈_⌉ˢ` at a `SealEnv` (`eL`, `eR`): a store
 --         name allocated by the run of a `ν̅` cast is sealed, so a tag
 --         (projection) at it embeds as an unseal (seal) at `★`
---         (notes/step2-design.md, "Coercion typing and modes").  At the
+--         (notes/overview.md, "The embedding of evidence").  At the
 --         top the environment is `none`; a `ν̅` body extends it by
 --         `sealed⁺`.  `castˢ` is the cast term so read.
 --   * The hypothesis is `𝒱ᵀ` (the right value typed); the conclusion is
@@ -29,8 +29,8 @@ module proof.LR.CastLemma where
 --     function's domain cast reads.  A variable at which `Z!` or `？Z`
 --     can occur (mode not `X∼X`) is not read as `★` (`starFree`,
 --     `starFreeR`; `proof.LR.CastCases3`, `collapse!ι`).
---   * Leaves are entries (notes/step2-design.md, "The relation's `∀`
---     clauses"), read on demand: there are no leaf bounds and no
+--   * Leaves are entries (notes/overview.md, "Interpretations"),
+--     read on demand: there are no leaf bounds and no
 --     closure of leaves under later conversions.
 --   * `flipHyp`: the hypotheses at the flipped environments (a
 --     function's domain); `CastHyp-↑`: the hypotheses in a future, the

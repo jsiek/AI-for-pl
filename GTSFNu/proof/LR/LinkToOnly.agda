@@ -27,7 +27,7 @@ module proof.LR.LinkToOnly where
 --     `W ⟨ β ♯ ★ ⟩` at the link entry; after `id α` and `β ♭ ★`,
 --     `V ⟨ α ♯ ⟩` against `W` at E.
 --   * The entry of a new left name linked to β (`pairEntryOf`, with
---     `rightStar`) is case 6's (`proof.LR.Case6`), copied.
+--     `rightStar`) is the deleted case 6's, copied.
 
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_)

@@ -23,7 +23,7 @@ module proof.LR.World where
 --     typed in it; an extension keeps every entry, renamed
 --     (`StoreRen`), and a run's arrival store is the run's store
 --     changes applied to it.
---   * New names (notes/step2-design.md, "The relation's `∀` clauses"):
+--   * New names (notes/overview.md, "New names"):
 --     a `∀` clause adds a new left name, variable 0 of the left store,
 --     and, when the right instantiates too, a new right name, which the
 --     right store binds to a type `Ar`, taking the oldest reserved

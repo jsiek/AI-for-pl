@@ -5,7 +5,8 @@ Each claim is marked **[hand]** (checked by hand against the rules and
 the definitions in `proof/LR/{Relation,World,WorldProps,Desc}.agda` on
 `gtsfnu-step-2`) or **[sketch]** (the shape of a proof, not a proof).
 
-Sources: F2 in [step2-design.md](step2-design.md), Step 2 and Decisions
+Sources: F2 (now in [overview.md](overview.md), Section 10), Step 2
+and Decisions
 in [plan.md](plan.md), [step2-paper-check.md](step2-paper-check.md),
 and Step 1a's clauses on `origin/main` (`proof/LR/Relation.agda`,
 `allPair`, `allOnly`).

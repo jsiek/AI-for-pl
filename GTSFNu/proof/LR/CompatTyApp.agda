@@ -3,7 +3,7 @@ module proof.LR.CompatTyApp where
 -- File Charter:
 --   * The compatibility lemmas for the type applications `•⊑•` and
 --     `•⊑` of `proof.LR.CastPrecision` (notes/logrel-dgg.md, Section 7,
---     "Compatibility lemmas"; notes/step2-design.md, F1).
+--     "Compatibility lemmas"; notes/overview.md, Finding F1).
 --   * A type application is `Elaborate.tyApp`, a `ν` binder over the
 --     operator: the operators run to values related at `∀⊑∀ p` (at
 --     `∀⊑ a z p`), a bind whose plugs are the binders, and the binders

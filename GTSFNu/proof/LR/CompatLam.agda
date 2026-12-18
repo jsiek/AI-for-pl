@@ -4,7 +4,7 @@ module proof.LR.CompatLam where
 --   * The compatibility lemma for the rule `Λ⊑Λ` of `proof.LR.CastPrecision`
 --     (notes/logrel-dgg.md, Section 7, "Compatibility lemmas").  The
 --     left-only `Λ⊑` is in `proof.LR.CompatLamOnly`.
---   * `Λ⊑Λ` (notes/step2-design.md, "The relation's `∀` clauses"): the
+--   * `Λ⊑Λ` (notes/overview.md, "New names"): the
 --     pair clause gives the new names α, β and the entry E; both sides
 --     step by `β-Λ•`, `(Λ V) • —→ V`, allocating nothing, and the bodies
 --     are related by the premise's judgment in `pairW w′ np t` with the

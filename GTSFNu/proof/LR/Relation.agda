@@ -11,8 +11,8 @@ module proof.LR.Relation where
 --     its expression closure.
 --   * An interpretation gives each left variable a left type and a
 --     leaf, a syntactic entry (`proof.LR.Desc`), read on demand.
---   * The `∀` clauses (notes/step2-design.md, "The relation's `∀`
---     clauses") quantify over futures with new names, the newest of
+--   * The `∀` clauses (notes/overview.md, "The value relation") quantify
+--     over futures with new names, the newest of
 --     each store: the pair clause over a new pair of names (`NewPair`),
 --     the left-only clause over a new left name (`NewOnly`).  The bound
 --     variable's leaf is the new left name's entry, and both sides
@@ -38,7 +38,7 @@ module proof.LR.Relation where
 --     clause is read at the same stage (notes/logrel-dgg.md, F2): the
 --     left's instantiation is not counted, so reading it one stage down
 --     paid the guard twice.  Its new name's entry is read as entries are
---     (notes/step2-design.md, R4).
+--     (notes/overview.md, Section 13, R4).
 --   * The `∀⊑`-into-`★` clause also says, at every stage in `≺` and at
 --     positive stages in `≻`, that the right value is injected at the
 --     ground its body predicts (`injOf`; F1).

@@ -7,8 +7,10 @@ module proof.LR.ConvLemma where
 --     with a variable X as a store variable α (sealed values) into
 --     values related with X as its representation, and a cast by the
 --     generated conceal coercion `makeConceal α R B` turns them back.
---     `ConvMain` assembles the induction on the precision derivation
---     from the cases here.
+--     `ConvMain`, which assembled the induction on the precision
+--     derivation from the cases here, is deleted, and no other module
+--     uses the cases (notes/overview.md, "The conversion lemma");
+--     `RevealSubst` and the cast lemma use the helpers.
 --   * Modes: X paired and the right converts too (`m-pair`), only the
 --     left converts (`m-left`), X dead (`m-dead`), or no variable is α
 --     (`m-none`).
@@ -38,7 +40,7 @@ module proof.LR.ConvLemma where
 --     and `ConvI-deadW`.
 --   * The left-only clause's case takes a slack g: the clause's stage
 --     may exceed the bound by g (g = 1 for the guarded clause
---     `allOnlyG`, which `ConvMain` reads through `allOnly`).
+--     `allOnlyG`, read through `allOnly`).
 
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)

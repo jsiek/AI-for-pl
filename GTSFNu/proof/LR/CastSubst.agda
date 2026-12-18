@@ -1,8 +1,8 @@
 module proof.LR.CastSubst where
 
 -- File Charter:
---   * Cast substitution laws, for case 6 of the cast lemma
---     (proof/LR/CastLemma.agda, `Case6`, `AtReplay.Ob`).
+--   * Cast substitution laws for the cast lemma's rows (written for
+--     Step 1a's case 6, now `proof.LR.RightInst`).
 --   * `_≅ᶜ_`: equality of casts across their indices (mode
 --     environment and types); `≅ᶜ-⟨⟩` turns it into equality of cast
 --     terms.  The side conditions inside a cast (Ground, NonStar,

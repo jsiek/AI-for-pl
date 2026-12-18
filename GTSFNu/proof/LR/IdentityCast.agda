@@ -12,7 +12,7 @@ module proof.LR.IdentityCast where
 --     identities at a variable (`idVarL`, `idVarLR`; `selfO-id`,
 --     `selfPL-id`, `selfP-id` at a variable whose source and target
 --     entries agree).  A `∀` clause's new variable is a store name
---     (notes/step2-design.md, "The relation's `∀` clauses"), so its
+--     (notes/overview.md, "New names"), so its
 --     identity cast is `id` at a variable: one step, and the value is
 --     related at the same entry.  Step 1a's identity-cast lemma over
 --     the semantic leaves (`identityCast`, its leaf closure

@@ -1,7 +1,7 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
-Status: Steps 0 and 1a done; Step 1b put off; Step 2 in progress
-(2026-12-15).
+Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
+off.
 
 Sources:
 
@@ -69,7 +69,8 @@ The headline theorem stays GTSFImp's source-level guarantee
 
 | departure | reason |
 |---|---|
-| ν and instantiation as in GTSF's ν calculus: coercion typing has a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); the binder `να:=A. L α ⟨c[α]⟩` takes any term `L`; the application `V α` exists only at run time, at the newest name, created by the allocation step and restricted by an invariant (GTSF's `RuntimeOK`) | type preservation.  Example (`GTSF/notes.md` 251-297): `(V⟨να.α?⟩) β —→ V⟨β?⟩`, and c26 types `β?` only if `β ∉ dom(Σ)` (line 2499), but `β` was just allocated.  Modes check the occurrence against its binder instead. |
+| ν and instantiation as in GTSF's ν calculus: coercion typing has a mode for each variable a coercion binds (`id-only`, `tag-or-id`, `seal-or-id`); the binder `να:=A. L α ⟨c[α]⟩` takes any term `L`; the application `V α` exists only at run time, at the newest name, and is created only by the allocation step | type preservation.  Example (`GTSF/notes.md` 251-297): `(V⟨να.α?⟩) β —→ V⟨β?⟩`, and c26 types `β?` only if `β ∉ dom(Σ)` (line 2499), but `β` was just allocated.  Modes check the occurrence against its binder instead. |
+| no `RuntimeOK` invariant (GTSF has one): an allocation that shifts a `V α` off the newest name turns it into `blame` (Step 2) | smaller.  Example (overview, "No RuntimeOK"): `(να′:=B. L α′ ⟨e⟩) · (V α) —→[α′:=B] … · blame` is typed, so preservation holds without the invariant; compiled programs never form such a term. |
 | keep GTSFImp's restriction on `να.c` (GTSFImp's GenSafe on `gen`, `CastTerms.agda` 62-104): its source type is not `★`, and its body `c` holds no projection or other check that can fail, and does not start with `ν̅`.  Neither c26's coercion typing (only `A ≠ ★`, line 2492) nor GTSF's `cast-gen` (`GTSF/Coercions.agda` 685) has the second half; c26's narrowing grammar (`i ::= g \| να.i`, 3195) excludes the leading `ν̅`. | otherwise a failing check hides under `να` and runs at instantiation instead of at the cast.  Example (c26, lines 72-93): `0⟨ℕ!⟩⟨(★→★)?⟩` blames, but `0⟨ℕ!⟩⟨να.(★→★)?;(α!→α?)⟩` is a value, so the guarantee fails for the pair.  GenSafe forces `(★→★)?; να.(α!→α?)`, which blames at the cast as the lp does.  (`GTSFImp/Rationale.md`, "Instantiation does not perform observable computation".)  A leading `ν̅` would make `(V⟨να.ν̅γ.d⟩) α` allocate `γ`, a second case for replay (paper check, Section 6). |
 | keep `∀⊑★`, the ground `∀★` and the rules for `∀X.X` (`bot-elim`, `bot⊑★`, `bot-intro`), for now | they decide which source programs type-check (without them `∀X. ℕ ⊑ ★` fails); `∀★` exists so that a `∀` below `★` by `∀⊑★` can be injected.  Revisit after Step 2. |
 | keep GTSFImp's source language, compiler and source-level theorem | c26 has no source language |
@@ -238,6 +239,11 @@ Blast radius: fused tags and projections 1,531 lines in 58 files.
 
 ## Step 2: ν and instantiation, as in GTSF
 
+**Done (2026-12-18), draft PR #265.**  `make check` passes (`--safe`,
+no postulates, no holes; clean build 171 s).  The design, the local
+choices and the findings F1-F4 are in `notes/overview.md` (Sections 5,
+6 and 10).
+
 **Change.**
 * Terms: the binder `να:=A. L α ⟨c[α]⟩`; the application `V α`, at
   run time only.
@@ -249,9 +255,9 @@ Blast radius: fused tags and projections 1,531 lines in 58 files.
   * `E[να:=A. V α ⟨c[α]⟩] —→_{α:=A} E[V α ⟨c[α]⟩]`: the only allocation
 * Deleted: Step 1a's temporary `∀♯X.c` and its allocating rule `β-∀♯`,
   together with `β-Λ`'s, `β-inst`'s and `β-gen`'s allocation.
-* Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`) and
-  its run-time invariant (`RuntimeOK`, `GTSF/NuTerms.agda`); GTSF's
-  modes for coercions; `Λ`-bound variables get no store entry
+* Typing: GTSF's typing of the binder and of `V α` (`⊢ν`, `⊢•`)
+  (GTSF's run-time invariant `RuntimeOK`, `GTSF/NuTerms.agda`, turned
+  out not to be needed; see Departures); GTSF's modes for coercions; `Λ`-bound variables get no store entry
   (`GTSF/NuStore.agda`).  GTSF's `cast-gen` gains GenSafe (Step 1a), so
   GTSF's preservation proof must be redone with it; check that
   `(V⟨να.c⟩) α —→ V⟨c[α]⟩` preserves it, since `V⟨c[α]⟩` must again be
@@ -274,6 +280,21 @@ variable is then a name with a world entry, so the following go:
 That is the part of the relation the simplification experiments
 (PRs #258, #259) could not reach.
 
+**Result.**  As expected, the semantic leaves, the codes and `∸1-≤′`
+went, and so did the conversion lemma's oracles (`ConvClose`);
+`Monotone` went from 1,539 to 1,028 lines and `ConvLemma` from 5,102
+to 2,372.  The relation's definitions went from 601 code lines and
+166 definitions (main) to 543 and 149, and then, with option Q
+(Decision 5), to 615 and 172 (`metrics_nu.py`).  Two changes were not
+expected: the producer of a `∀` clause chooses the new left name's
+tag (F2, Decision 4), and correspondences gained linked variables
+(`rvar`, `link`, rule `∀⊑ᴸ`, clause `allLink`) with lemma L and one
+cast-lemma row for every right `ν̅` (F3, Decision 5).  Deleted: Step
+1a's `ConvMain`, `ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`,
+`StarAgree`, and in the F3 work `Case6`, `Case6Ob`, `CaseBAllInst`,
+`caseGenInstO`, the `NotAllᶜ` shapes, `instAllOP`, `genAllOP`,
+`instAllAll`, `caseInstInst` and `F3Rows`.
+
 **Replay stays** (option B of the paper check).  Re-running an
 instantiation allocates when it reaches a `ν̅` under a `∀X` cross.
 Example: the lp casts `U = ΛX.ΛY.λx.λy.x` by `∀X.ν̅γ.(id_X→γ♯→id_X)`
@@ -284,12 +305,16 @@ re-run from a world that holds the program's `β₂` produces `β₃`
 `AtReplay`, `PreTy`, case 6) are kept, and replay is re-proved for
 this path.  The reduction rules are as above, with no change.
 
-**Open, to check during the step.**
+**Open items, as resolved.**
 * The cast lemma uses its hypothesis in an intermediate world where
   the lp's new name is the newest (paper check, Section 4); whether
-  this works in the replay cases.
+  this works in the replay cases.  It does once the producer copies
+  the hypothesis's tag (finding F2, Decision 4); it is lemma L's case
+  `here` (overview, Section 13, R3).
 * F2's failing case (the `•⊑` case at `B = ★`) with a name in place
-  of a semantic leaf (paper check, Section 1).
+  of a semantic leaf (paper check, Section 1).  It works: the entry,
+  read at the same stage after peeling the left seal, gives the budget
+  the target needs (overview, Section 13, R4).
 
 Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
 (to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.
@@ -302,6 +327,29 @@ with a new coercion `@γ` (type application at a name), so that no
 re-run allocates and replay goes too.  A departure from c26 (one seal
 shared across instantiations of `X`); consider it only after Step 2
 builds, with replay's size measured.
+
+
+## Later: thread well-typedness through the relation
+
+Experiment, queued 2026-12-18; not started.  Type both sides in every
+clause of `𝒱`, in `ℰ` and in the auxiliary definitions, instead of
+only the right argument of the function clause and `𝒱ᵀ`.  GTSFImp
+types only the right ("Typing the right",
+`GTSFImp/notes/logrel-dgg.md`) and decided against threading typing
+everywhere for proof cost.  Jeremy's position: every top-level theorem
+may assume well-typed terms, and type preservation is proved, so the
+cost is only threading the premises.
+
+Measure what it deletes against what it adds:
+
+* deletes, for example: `⊥` clauses for ill-typed shapes;
+  `inst-value` and validity premises such as `CastHyp`'s `okR` and
+  `igR` and `ValidR`; the `Typedᴿ` plumbing;
+* adds: premises in the producers of `𝒱` (monotonicity, substitution,
+  the cast lemma's cases).
+
+Both on the relation's definition size (`metrics_nu.py`) and on the
+proofs.
 
 
 ## Later: the remaining type-level departures
@@ -320,11 +368,23 @@ their cost measured on the Step 2 development.
    unchanged; revisit only if Step 2 runs into them.
 3. **Instantiations that reach a `ν̅`** (Step 2): keep replay
    (decided 2026-12-15); fix A is recorded under "Later".
-4. **Who chooses a new left name's tag** (Step 2, finding F2 of
-   `notes/step2-design.md`): the producer of each `∀` clause, after it
-   has its hypothesis in hand (fix A+, decided 2026-12-16;
+4. **Who chooses a new left name's tag** (Step 2, finding F2 in
+   `notes/overview.md`, Section 10): the producer of each `∀` clause,
+   after it has its hypothesis in hand (fix A+, decided 2026-12-16;
    `notes/step2-f2-options.md`).  Restricting the fix to the left-only
    clause fails on the pair clause (counterexample C1 there).
+5. **A right `ν̅` that runs before the left instantiates** (Step 2,
+   finding F3 in `notes/overview.md`, Section 10): option Q (decided
+   2026-12-18; `notes/step2-q-check.md`).  Correspondences gain a right
+   variable bound to an existing right name (`rvar`) and a left
+   variable linked to it (`link`, rule `∀⊑ᴸ`, clause `allLink`), so
+   that the fact between two binder levels is a `𝒱` fact; lemma L
+   produces it, and one cast-lemma row (`rightInstRow`) covers every
+   right `ν̅`.  Option P (down to the innermost bodies,
+   `notes/step2-f3-check.md`) needed an inner induction whose
+   invariant is not a `𝒱` fact.  Q keeps replay.  With Q the
+   relation's definitions are 615 code lines and 172 definitions,
+   against 601 and 166 on main (Q's estimate: about 600 and 168).
 
 
 ## Out of scope

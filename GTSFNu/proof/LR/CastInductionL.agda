@@ -66,8 +66,9 @@ BelowL k = ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} (c : ν ⊢ C ∼ A)
 StepL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} → ν ⊢ C ∼ A → Set₁
 StepL c = Eager c → BelowL (castSize c) → CastCaseL c
 
--- Step 2's open row (temporary premise, notes/step2-design.md, Status):
--- a left `∀ᶜ` alone with both bodies linked
+-- a left `∀ᶜ` alone with both bodies linked: a premise here, since
+-- its proof (`proof.LR.LinkLL.linkLL`) imports this module;
+-- `CastInduction` supplies it
 LinkLL : Set₁
 LinkLL = ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)} (c : extᵐ ν ⊢ A ∼ B)
   → CastCaseL c

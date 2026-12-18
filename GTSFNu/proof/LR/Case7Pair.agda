@@ -2,8 +2,8 @@ module proof.LR.Case7Pair where
 
 -- File Charter:
 --   * The hypotheses of the cast lemma under a binder paired on both
---     sides, at `pairW w np t` (notes/step2-design.md, "The relation's
---     `∀` clauses"): the bound variables are the new names α and β,
+--     sides, at `pairW w np t` (notes/overview.md, "New names"): the
+--     bound variables are the new names α and β,
 --     read by `ext-SubstEnv∼` as `id α` and `id β`, one `β-id` step
 --     each, related at the same entry (`selfP-id`, `selfPL-id`).  The
 --     old variables are the hypotheses' own, moved along `pairW⊒`

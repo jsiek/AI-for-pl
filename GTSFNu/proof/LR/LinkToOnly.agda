@@ -74,29 +74,11 @@ open import proof.LR.Case6Var using (unsealRel; sealRel; RightStar-ren)
 open import proof.LR.VarILink using (tagAt; projAt; VarI-extLink;
   VarI-extLinkF)
 open import proof.LR.CastRows using (CaseAt)
+open import proof.LR.LemmaL using (pairEntryOf; pairEntryOf-ok)
 
 ------------------------------------------------------------------------
 -- The link entry
 ------------------------------------------------------------------------
-
--- the right values of a left-only entry have type `★`
-rightStar : ∀ {ΘL ΘR} (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
-  → RightStar Ys c → repR Ys c ≡ ★
-rightStar [] (desc p env envR) refl = refl
-rightStar (rseal Y ∷ Ys) c ()
-rightStar (rtag Y ∷ Ys) c r = refl
-
--- a left-only entry, sealed by β on the right: the entry of a new left
--- name paired or linked with β, β bound to `★`
-pairEntryOf : ∀ {ΘL ΘR} (β : TyVar ΘR) {E : Entry (suc ΘL) ΘR}
-  → OnlyEntry E → Entry (suc ΘL) ΘR
-pairEntryOf β (only-entry {Xs = Xs} {Ys} {c} wf rs) =
-  seals zero Xs (rseal β ∷ Ys) c
-
-pairEntryOf-ok : ∀ {ΘL ΘR} (β : TyVar ΘR) {E : Entry (suc ΘL) ΘR}
-  (o : OnlyEntry E) → PairEntry β ★ (pairEntryOf β o)
-pairEntryOf-ok β (only-entry {Ys = Ys} {c} wf rs) =
-  pair-entry wf (rightStar Ys c rs)
 
 -- the new variable's two rows, at a left-only entry and its link entry
 genToLink : ∀ d k w {Δ Δ′} {Ψs Ψt : Corr Δ Δ′} {Z Y₀} (x₀ : Ψs ∋ Z ↔ Y₀)

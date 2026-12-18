@@ -7,9 +7,12 @@ the step is done, the lasting content moves into
 
 ## Status
 
-F3 is being closed by option Q of [step2-q-check.md](step2-q-check.md)
-(decided 2026-12-18).  Q's first stage is done: the definitions and
-every coverage clause, with `make check` passing.
+F3 is closed by option Q of [step2-q-check.md](step2-q-check.md)
+(decided 2026-12-18): the cast lemma is proved for every row, and
+`dynamic-gradual-guarantee` takes no premise.  The three stages below
+record what each added.
+
+Q's first stage: the definitions and every coverage clause.
 
 * Added: `Corr`'s `rvar` and `link`, the memberships `↔-rvar`,
   `↔-link-here`, `↔-link`, `only-rvar`, `only-link`, `orph-rvar`,
@@ -17,15 +20,13 @@ every coverage clause, with `make check` passing.
   `allLink` (with `NewLink`, `leftW`), and their clauses in
   `InterpProps`, `Monotone`, `PrecisionSubst`, `SubstLemma`.
 * `⊑-unique` is proved by positions (no `forget`).
-* `dynamic-gradual-guarantee` still takes the premise `F3Rows`, which
-  now also holds Q's unproved rows: `linkRow` (every row of the cast
-  induction whose source or target derivation has head `∀⊑ᴸ`) and
-  `linkLL` (the left cast alone, a left `∀ᶜ` with both bodies linked).
-  The other link shapes of the left cast alone are refuted by
+* The link shapes of the left cast alone other than both bodies
+  linked (`LinkLL.linkLL`) of the left cast alone are refuted by
   positions (`CaseLAllShapes`: `crossPLL`, `crossLPL`, `crossOLL`,
   `crossLOL`, `instLinkL`, `genLinkL`).
 * Relation size (by `metrics_nu.py`): 615 code lines and 172
-  definitions (main: 601 and 166; Q's estimate: about 600 and 168).
+  definitions (main: 601 and 166; Q's estimate: about 600 and 168);
+  unchanged by stages 2 and 3.
 
 Q's second stage (case 6 as lemma L plus a link row) is done:
 * `CastHyp` has a field `rvN`: every `rvar` Y reads as a right store
@@ -37,7 +38,10 @@ Q's second stage (case 6 as lemma L plus a link row) is done:
   `linkToOnly↦`, `linkToOnly∀`.
 * `Case6Ob` is deleted.
 
-Q's third stage is done except for one link row:
+Q's third stage is done: `F3Rows` is deleted and `castLemma :
+CastLemma`, `fundamental`, `dgg` and `dynamic-gradual-guarantee` take
+no premise (statements and charters as before F3);
+`GradualGuaranteeExamples` is not parameterized.
 * L is proved for every `Path` (`LemmaL.L`; the prefix cases
   `under-only`, `under-link` read the hypothesis's clause at a replay
   world and recurse).  `RightInst.rightInstRow` is every row against a
@@ -59,15 +63,13 @@ Q's third stage is done except for one link row:
   `(ƛ x)⟨α♯ ↦ α♭⟩`, the right is `(ƛ y)⟨β♯ ↦ β♭⟩`; on arguments
   `3⟨ℕ!⟩` both unseal back to `3⟨ℕ!⟩`, read through the link entry
   `seals α [] [rseal β] (★⊑★)`.
-* `F3Rows` is narrowed to one field, `genLinkVal :
-  LinkRows.GenLinkVal`: a left `gen c` against a right value cast,
-  into a linked target `∀⊑ᴸ`.  Example: left
+* `genLinkVal` (left `gen` into a linked target, against a right
+  value cast) is proved (`proof/LR/LinkGen.agda`, with
+  `LinkGenRel.agda`: `toKeptLink`, `fromKeptLink`).  Example: left
   `gen (X! ↦ ？X) : ★→★ ∼ ∀X.X→X` on `ƛ x`, right `Y! ↦ ？Y` on `ƛ y`
   with Y read as β, from `★→★ ⊑ ★→★` to `∀X.X→X ⊑ Y→Y` (X linked to
-  Y).  It is true on paper (Local choices: the new name's tag) and its
-  variable rows are proved (`LinkGenRel`, uncommitted: `toKeptLink`,
-  `fromKeptLink`, `pairStar`); the clause module is not written.  So
-  `dynamic-gradual-guarantee` still takes the premise `F3Rows`.
+  Y).
+* `F3Rows` is deleted.
 
 Deleted earlier in Step 2: the Step 1a modules `ConvMain`,
 `ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and `StarAgree`
@@ -688,12 +690,12 @@ The port's choices (stage 4, after A+):
 * `onlyW w no t` is defined as `leftW w t` (the left-only clause's
   world does not read `NewOnly`).  Example: `allLink` and `allOnly`
   extend w by the same left name, only the entry differs.
-* Q's unproved rows are fields of `F3Rows`, stated as the rows the
-  induction calls, so that removing them later only touches the
-  dispatch.  Now the one field is `linkOpen`; `linkRows` takes it.
+* The link rows are one function `linkRow`, called from the
+  induction's dispatch whenever the source or target has head `∀⊑ᴸ`.
   Example: `step∀ c c′ … p r` with `p = ∀⊑ᴸ …` calls
-  `linkRow f3 (∀ᶜ c) c′ … (inj₁ isLink)`, which is
-  `linkRows (F3Rows.linkOpen f3)`.
+  `linkRow (∀ᶜ c) c′ … (inj₁ isLink)`, which is
+  `linkRows genLinkVal`; `LinkRows` takes `genLinkVal` as a module
+  parameter because `LinkGen` imports `LinkRows` for its type.
 
 * `CastHyp`'s field `rvN`: the link clause's `NewLink` needs the right
   type of the rvar Y to be a name, and the variable rows at a linked
@@ -752,8 +754,11 @@ The port's choices (stage 4, after A+):
   the result `(ƛ x)⟨α♯ ↦ α♭⟩` is read at `★→★ ⊑ ★→★`, so α never
   reaches the target's leaf.
 * In `genLinkVal` the left's new name α is tagged `(nothing, E_T)`,
-  where E_T is the link entry E_L without its outer `rseal β`
-  (`LinkGenRel.unlink`), not E_L.  Example: with
+  where E_T is the link entry E_L without its outer `rseal β`, not
+  E_L.  `LinkGen` gets E_T by matching the clause's `PairEntry`
+  (as `onlyToLink` does), so E_L is `pairEntryOf β` of E_T, and it
+  reuses `LinkRowsOnly`'s interpretations (`δBO`, `srcOL≈`), which
+  are generic in the tag.  Example: with
   E_L = `seals α [] [rseal β] (ι⊑★)`, the left `3⟨α♯⟩` steps to
   `3⟨α♯⟩⟨α!⟩⟨？α⟩ —→ 3⟨α♯⟩` against the right's `3⟨ℕ!⟩⟨β♯⟩`.  The
   flipped `toP` row relates `3⟨α♯⟩⟨α!⟩` to the right after its unseal,

@@ -61,8 +61,8 @@ open import proof.LR.CastCases2 using (castRen)
 open import proof.LR.Case7Body using (extEnvAt; extAgree; wkAt; 𝒱→only)
 open import proof.LR.VarILink using (tagAt; projAt; VarI-extLink;
   VarI-extLinkF)
-open import proof.LR.LinkToOnly using (ValueCast; pairEntryOf; genToLink;
-  genFromLink)
+open import proof.LR.LinkToOnly using (ValueCast; genToLink; genFromLink)
+open import proof.LR.LemmaL using (pairEntryOf)
 open import proof.LR.LinkLL using (to-link)
 open import proof.LR.PrecisionSubst using (⊑-var)
 open import proof.LR.CastRows using (CaseAt)

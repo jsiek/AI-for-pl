@@ -68,8 +68,9 @@ open import proof.LR.CaseLInst using (instB★; castSR; allocInst;
   instEnvAt; instAgree)
 open import proof.LR.CaseInstInst using (toNewP; fromNewP)
 open import proof.LR.VarILink using (tagAt; projAt)
-open import proof.LR.LinkToOnly using (pairEntryOf; pairEntryOf-ok;
-  genToLink; genFromLink; link-of; linkName)
+open import proof.LR.LinkToOnly using (genToLink; genFromLink; link-of;
+  linkName)
+open import proof.LR.LemmaL using (pairEntryOf; pairEntryOf-ok)
 open import proof.LR.LinkInstVar using (VarI-extLinkV; VarI-extLinkFV)
 open import proof.LR.CastRows using (CaseAt)
 

@@ -2,17 +2,15 @@ module proof.LR.LinkRows where
 
 -- File Charter:
 --   * Option Q's rows of the cast induction (notes/step2-q-check.md):
---     `linkRows` proves `F3Rows.linkRow`, every row whose source or
+--     `linkRows` proves `LinkRow`, every row whose source or
 --     target derivation has head `∀⊑ᴸ`, by the left and the right
 --     heads as `proof.LR.CastInduction` dispatches, with the hypothesis
 --     `Below` at the pairs the analogous `∀⊑` rows use.
 --   * Every row against a right `inst` is `RightInst.rightInstRow`.
 --   * A left `inst` from `∀⊑ᴸ` is `proof.LR.LinkInst.instLink`.
---   * Premise: the row not yet proved (`GenLinkVal`): a left `gen`
---     into `∀⊑ᴸ`, against a right value cast (as `CaseGen.caseGenVal`).
---     Example: left `gen (X! ↦ ？X) : ★→★ ∼ ∀X.X→X` on `ƛ x`, right
---     `Y! ↦ ？Y` on `ƛ y`, from `★→★ ⊑ ★→★` to `∀X.X→X ⊑ Y→Y` (X
---     linked to Y).
+--   * Module parameter: a left `gen` into `∀⊑ᴸ` against a right value
+--     cast (`GenLinkVal`, proved in `proof.LR.LinkGen`, which imports
+--     this module for the type; `proof.LR.CastInduction` passes it).
 --   * Every other link row is proved: lemma L with both bodies linked
 --     (`proof.LR.LinkLL`, `linkLL`, for `castLemmaL`), `linkToLink`
 --     (`proof.LR.LinkLL`), `onlyToLink` (`proof.LR.LinkRowsOnly`),
@@ -77,7 +75,7 @@ open import proof.LR.CaseGenGen using (caseGenGen)
 -- The statements
 ------------------------------------------------------------------------
 
--- `F3Rows.linkRow`'s type
+-- the type of the link rows
 LinkRow : Set₁
 LinkRow = ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
     {C′ A′ : Ty Δ′} (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′)

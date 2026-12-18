@@ -18,11 +18,6 @@ module GradualGuarantee where
 --          one diverges or blames.
 --   * A thin wrapper around `proof.LR.Guarantee.dgg`, which proves the
 --     guarantee with a step-indexed logical relation.
---   * The premise `F3Rows` (`proof.LR.F3Rows`) is option Q's two open
---     link rows of the cast lemma (notes/step2-design.md): a left
---     `inst` from a source whose binder is linked (`∀⊑ᴸ`), and a left
---     `gen` into a target whose binder is linked.  It is a hypothesis,
---     not a postulate; every other case is proved.
 
 open import Data.List using ([])
 open import Data.Nat using (zero)
@@ -38,12 +33,9 @@ open import CastTerms using (Term; Value; $; blame)
 open import Reduction using (StoreChanges; _—↠[_]_; Divergesᶜ;
   DivergeOrBlameᶜ; ConstOrInj)
 open import Elaborate using (compileᴱ)
-open import proof.LR.F3Rows using (F3Rows)
 import proof.LR.Guarantee as P
 
--- the premise F3Rows: option Q's two open link rows of the cast lemma
-dynamic-gradual-guarantee : F3Rows
-  → ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero}
+dynamic-gradual-guarantee : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero}
     {A B : Ty zero} {p : μ I.⊢ A ⊑ B}
   → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p
   → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (M′⊢ : zero ∣ [] ⊢ M′ ⦂ B)

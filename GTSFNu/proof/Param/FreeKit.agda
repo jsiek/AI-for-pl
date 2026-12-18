@@ -48,7 +48,8 @@ open import proof.Param.Pairs res
 open import proof.Param.PlugInv
   using (plug-val; plug-blame; plug-step; plug-inv; plug-value)
 open import proof.Param.CastLemma res using (sealUnseal)
-open import proof.LR.Frame using (Frame; plug; renameFrame; cast; bodyν)
+open import proof.LR.Frame
+  using (Frame; plug; renameFrame; app₁; cast; bodyν)
 open import proof.LR.FrameProps using (frame-step; frame-blame; frame-↠)
 open import proof.LR.Steps using (_—→^_[_]_; none; more; embedᶜ; embedᶜˢ)
 open import proof.LR.Guarantee using (↠→^)
@@ -326,6 +327,19 @@ SealR-kripke : ∀ {A A′ : Ty 0} {P : CRel} → Kripke (SealR A A′ P)
 SealR-kripke {A} {A′} k e (refl , (refl , l)) =
   ≡→≐ (wk0 (leL e) A) , (≡→≐ (wk0 (leR e) A′) , Lift-wk (leL e) (leR e) l)
 
+-- a run of pure steps
+data PureRun {m} : Term m → Term m → Set where
+  pdone : ∀ {M} → PureRun M M
+  pstep : ∀ {M M₁ N} → M —→[ keep ] M₁ → PureRun M₁ N → PureRun M N
+
+-- the left program runs to a value, related at every stage
+ℰ-pureL : ∀ k {w : World k m n} {ρ : Interp Δ m n} {A} {M V V′}
+  → PureRun M V → Value V → Value V′ → 𝒱 k w ρ A V V′ → ℰ k w ρ A M V′
+ℰ-pureL k pdone v v′ h = ℰ-val k v v′ h
+ℰ-pureL zero (pstep s r) v v′ h = tt
+ℰ-pureL (suc k) {A = A} (pstep s r) v v′ h =
+  ℰ-antiL k s (ℰ-pureL k r v v′ (𝒱-down A h))
+
 -- an interpretation of one variable
 vec1 : (ρ : Interp 1 m n) → ρ ≡ (σL ρ zero ,ₛ σR ρ zero) ∷ []
 vec1 (x ∷ []) = refl
@@ -517,6 +531,112 @@ module Chosen (A A′ : Ty 0) (P : CRel) where
       (seal𝒱 (suc j) {w = w} pin ⦃ md = md ⦄ ⦃ md′ = md′ ⦄ (isA-at iT)
         (isA-at iT′) l)
       hres
+
+  -- a second application, at the proxy `α♯ ↦ α♭` a first one returned
+  sealApp : ∀ {b b′} → Value b → Value b′ → P b b′
+    → ∀ j₂ {m₂ n₂} {w₂ : World j₂ m₂ n₂} {ρ₂} {m₀ n₀}
+      {α₀ : Fin m₀} {α₀′ : Fin n₀} → At α₀ α₀′ j₂ w₂ ρ₂
+    → ∀ {U U′} → Value U → Value U′
+    → 𝒱 j₂ w₂ ρ₂ (＇ zero ⇒ ＇ zero) U U′
+    → ∀ {νL νR R R′} ⦃ s : flipᵐ νL ‼ α₀ ≡ X♯ ⦄
+      ⦃ s′ : flipᵐ νR ‼ α₀′ ≡ X♯ ⦄ ⦃ o : νL ‼ α₀ ≡ X♯ ⦄
+      ⦃ o′ : νR ‼ α₀′ ≡ X♯ ⦄
+    → IsA A R → IsA A′ R′
+    → Plug (cast (_♯_ {μ = flipᵐ νL} α₀ R ⦃ s ⦄ ↦ _♭_ α₀ R ⦃ o ⦄))
+        (cast (_♯_ {μ = flipᵐ νR} α₀′ R′ ⦃ s′ ⦄ ↦ _♭_ α₀′ R′ ⦃ o′ ⦄))
+        (Plug (app₁ b) (app₁ b′) (LiftQ P)) j₂ U U′
+  sealApp vb vb′ pb zero a₂ u u′ h iR iR′ p q = tt
+  sealApp {b} {b′} vb vb′ pb (suc j) {w₂ = w₂} a₂ u u′ h iR iR′ p q =
+    𝒪-val (suc j) {Q = Plug (app₁ b) (app₁ b′) (LiftQ P)}
+      (u 《 fun 》) (u′ 《 fun 》)
+      (λ p₄ q₄ → applySeal j {w = w₂} {Q = LiftQ P} (atPin a₂ p q) u u′
+        (at𝒱 a₂ p q {B = ＇ zero ⇒ ＇ zero} h) ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
+        (IsA-ren iR _) (IsA-ren iR′ _)
+        (wkValue p₄ vb) (wkValue q₄ vb′) (lift pb p₄ q₄)
+        (unsealAt (λ _ _ l → l) ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
+          (IsA-ren iR _) (IsA-ren iR′ _)))
+
+  -- the identity, wrapped to unseal its argument and seal its result,
+  -- applied to a value related at variable 0
+  idℰ : ∀ j {m n} {w : World (suc j) m n} {α α′}
+    → PairIn w α α′ (rS (suc j))
+    → ∀ {νL νR R R′} ⦃ o : flipᵐ νL ‼ α ≡ X♯ ⦄ ⦃ s : νL ‼ α ≡ X♯ ⦄
+      ⦃ o′ : flipᵐ νR ‼ α′ ≡ X♯ ⦄ ⦃ s′ : νR ‼ α′ ≡ X♯ ⦄
+    → IsA A R → IsA A′ R′
+    → ∀ {U U′} → Value U → Value U′
+    → 𝒱 (suc j) w ((α ,ₛ α′) ∷ []) (＇ zero) U U′
+    → ℰ (suc j) w ((α ,ₛ α′) ∷ []) (＇ zero)
+        (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νL} α R ⦃ o ⦄
+           ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩) · U)
+        (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
+           ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩) · U′)
+  idℰ j {m} {n} {w} {α} {α′} pin {νL} {νR} {R} {R′} ⦃ o ⦄ ⦃ s ⦄ ⦃ o′ ⦄
+      ⦃ s′ ⦄ iR iR′ vU vU′ (h₀ , sd) = go vU vU′ (down sd)
+    where
+    ρ = (α ,ₛ α′) ∷ []
+
+    fin : ∀ {μs μs′ T T′} {U₀ : Term m} {U₀′ : Term n}
+      ⦃ a : μs ‼ α ≡ X♯ ⦄ ⦃ a′ : μs′ ‼ α′ ≡ X♯ ⦄
+      → Value U₀ → Value U₀′ → SealR A A′ P j ⌊ w ⌋ T T′ U₀ U₀′
+      → ℰ (suc j) w ρ (＇ zero)
+          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νL} α R ⦃ o ⦄
+             ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩)
+            · (U₀ ⟨ _♯_ {μ = μs} α T ⦃ a ⦄ ⟩))
+          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
+             ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩)
+            · (U₀′ ⟨ _♯_ {μ = μs′} α′ T′ ⦃ a′ ⦄ ⟩))
+    fin {μs} {μs′} ⦃ a ⦄ ⦃ a′ ⦄ v₀ v₀′ (refl , (refl , l)) =
+      ℰ-antiR (suc j) (⊒-refl {w = w})
+        (↠-step (pure-step (β-⇒ (ƛ _) (v₀′ 《 seal ⦃ a′ ⦄ 》)))
+          (↠-step (ξ-⟨⟩ (ξ-·₂ (ƛ _) (pure-step (sealUnseal {μ = μs′}
+              {ν = flipᵐ νR} ⦃ md = a′ ⦄ ⦃ md′ = o′ ⦄ v₀′
+              (sym (isA-at iR′)))) refl) refl)
+            (↠-step (ξ-⟨⟩ (pure-step (β v₀′)) refl) ↠-refl)))
+        (ℰ-cong (sym (wkᴵ-refl ρ)) refl refl
+          (ℰ-pureL (suc j)
+            (pstep (pure-step (β-⇒ (ƛ _) (v₀ 《 seal ⦃ a ⦄ 》)))
+              (pstep (ξ-⟨⟩ (ξ-·₂ (ƛ _) (pure-step (sealUnseal {μ = μs}
+                  {ν = flipᵐ νL} ⦃ md = a ⦄ ⦃ md′ = o ⦄ v₀
+                  (sym (isA-at iR)))) refl) refl)
+                (pstep (ξ-⟨⟩ (pure-step (β v₀)) refl) pdone)))
+            (v₀ 《 seal ⦃ s ⦄ 》) (v₀′ 《 seal ⦃ s′ ⦄ 》)
+            (seal𝒱 (suc j) {w = w} pin ⦃ md = s ⦄ ⦃ md′ = s′ ⦄
+              (isA-at iR) (isA-at iR′) l)))
+
+    go : ∀ {U₀ U₀′} → Value U₀ → Value U₀′
+      → ∃ₚ[ r ∈ Rel (suc j) ] (∥ PairIn w α α′ r ∥
+          ∧ ∃ₚ[ s ∈ SealAt α U₀ ] ∃ₚ[ s′ ∈ SealAt α′ U₀′ ]
+              it (proj₂ r) ⌊ w ⌋ (SealAt.T s) (SealAt.T s′)
+                (SealAt.U s) (SealAt.U s′))
+      → ℰ (suc j) w ρ (＇ zero)
+          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νL} α R ⦃ o ⦄
+             ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩) · U₀)
+          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
+             ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩) · U₀′)
+    go (v₀ 《 i 》) (v₀′ 《 i′ 》)
+        (r , (∣ pin₀ ∣ , (seal-view T U a refl
+          , (seal-view T′ U′ a′ refl , rel)))) =
+      fin ⦃ a = a ⦄ ⦃ a′ = a′ ⦄ v₀ v₀′
+        (substₚ (λ r₀ → it (proj₂ r₀) ⌊ w ⌋ T T′ U U′)
+          (pair-unique {w = w} pin₀ pin) rel)
+
+  -- the wrapped identity is related at X ⇒ X
+  idWrap𝒱 : ∀ j {m n} {w : World j m n} {α α′}
+    → PairIn w α α′ (rS j)
+    → ∀ {νL νR R R′} ⦃ o : flipᵐ νL ‼ α ≡ X♯ ⦄ ⦃ s : νL ‼ α ≡ X♯ ⦄
+      ⦃ o′ : flipᵐ νR ‼ α′ ≡ X♯ ⦄ ⦃ s′ : νR ‼ α′ ≡ X♯ ⦄
+    → IsA A R → IsA A′ R′
+    → 𝒱 j w ((α ,ₛ α′) ∷ []) (＇ zero ⇒ ＇ zero)
+        ((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νL} α R ⦃ o ⦄ ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩)
+        ((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
+           ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩)
+  idWrap𝒱 zero pin iR iR′ = tt
+  idWrap𝒱 (suc j) {w = w} pin ⦃ o ⦄ ⦃ s ⦄ ⦃ o′ ⦄ ⦃ s′ ⦄ iR iR′ =
+    idWrap𝒱 j (PairIn-⌊⌋ {w = w} pin) ⦃ o = o ⦄ ⦃ s = s ⦄ ⦃ o′ = o′ ⦄
+      ⦃ s′ = s′ ⦄ iR iR′
+    , up (λ {_} {_} w′ e U U′ vU vU′ hU →
+        idℰ j {w = w′} (PairIn-wk e pin) ⦃ o = _ ⦄ ⦃ s = _ ⦄ ⦃ o′ = _ ⦄
+          ⦃ s′ = _ ⦄ (IsA-ren iR _) (IsA-ren iR′ _) vU vU′ hU)
 
   ----------------------------------------------------------------------
   -- The binder at the chosen pair

@@ -143,27 +143,6 @@ module Choice (A A′ : Ty 0) (P : CRel) {F : Term 0}
   Q₁ : Post
   Q₁ = Plug (app₁ b) (app₁ b′) (LiftQ P)
 
-  -- the second application, at the proxy the first one returned
-  second : ∀ j₂ {m₂ n₂} {w₂ : World j₂ m₂ n₂} {ρ₂} {m₀ n₀}
-    {α₀ : Fin m₀} {α₀′ : Fin n₀} → At α₀ α₀′ j₂ w₂ ρ₂
-    → ∀ {U U′} → Value U → Value U′ → 𝒱 j₂ w₂ ρ₂ (X ⇒ X) U U′
-    → ∀ {νL νR R R′} ⦃ s : flipᵐ νL ‼ α₀ ≡ X♯ ⦄
-      ⦃ s′ : flipᵐ νR ‼ α₀′ ≡ X♯ ⦄ ⦃ o : νL ‼ α₀ ≡ X♯ ⦄
-      ⦃ o′ : νR ‼ α₀′ ≡ X♯ ⦄
-    → IsA A R → IsA A′ R′
-    → Plug (cast (_♯_ {μ = flipᵐ νL} α₀ R ⦃ s ⦄ ↦ _♭_ α₀ R ⦃ o ⦄))
-        (cast (_♯_ {μ = flipᵐ νR} α₀′ R′ ⦃ s′ ⦄ ↦ _♭_ α₀′ R′ ⦃ o′ ⦄))
-        Q₁ j₂ U U′
-  second zero a₂ u u′ h iR iR′ p q = tt
-  second (suc j) {w₂ = w₂} a₂ u u′ h iR iR′ p q =
-    𝒪-val (suc j) {Q = Q₁} (u 《 fun 》) (u′ 《 fun 》)
-      (λ p₄ q₄ → applySeal j {w = w₂} {Q = LiftQ P} (atPin a₂ p q) u u′
-        (at𝒱 a₂ p q {B = X ⇒ X} h) ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
-        (IsA-ren iR _) (IsA-ren iR′ _)
-        (wkValue p₄ vb) (wkValue q₄ vb′) (lift pb p₄ q₄)
-        (unsealAt (λ _ _ l → l) ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
-          (IsA-ren iR _) (IsA-ren iR′ _)))
-
   H : ∀ j {m n} {w : World j m n} (π : 1 ⇒ʳ m) (π′ : 1 ⇒ʳ n)
     → PairIn w (π zero) (π′ zero) (rS j)
     → ∀ {νL νR} (eL : ∀ X → νL ‼ π X ≡ sealᵐ ‼ X)
@@ -180,8 +159,9 @@ module Choice (A A′ : Ty 0) (P : CRel) {F : Term 0}
       (λ p q → applySeal j {w = w} {Q = Q₁} pin u u′ hW
         ⦃ md = _ ⦄ ⦃ md′ = _ ⦄ (isA⇑ A π) (isA⇑ A′ π′)
         (wkValue p va) (wkValue q va′) (lift pa p q)
-        (λ j₂ a₂ u₂ u₂′ h₂ → second j₂ a₂ u₂ u₂′ h₂ ⦃ s = _ ⦄ ⦃ s′ = _ ⦄
-          ⦃ o = _ ⦄ ⦃ o′ = _ ⦄ (isA⇑ A π) (isA⇑ A′ π′)))
+        (λ j₂ a₂ u₂ u₂′ h₂ → sealApp vb vb′ pb j₂ a₂ u₂ u₂′ h₂
+          ⦃ s = _ ⦄ ⦃ s′ = _ ⦄ ⦃ o = _ ⦄ ⦃ o′ = _ ⦄
+          (isA⇑ A π) (isA⇑ A′ π′)))
 
   run : ∀ k → 𝒪 k (LiftQ P) (tyApp F (X ⇒ X ⇒ X) A · a · b)
     (tyApp F (X ⇒ X ⇒ X) A′ · a′ · b′)
@@ -322,3 +302,67 @@ empty {F} {A} d r w =
   never : ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n₁ ] ∃ₚ[ W′ ∈ Term n₁ ]
       (∥ tyApp F X A —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥ ∧ ⊥ₚ) → ⊥ₚ
   never (_ , (_ , (_ , (_ , (_ , ())))))
+
+------------------------------------------------------------------------
+-- ∀X. (X ⇒ X) ⇒ X ⇒ X, at the identity
+------------------------------------------------------------------------
+
+IterTy : Ty 1
+IterTy = (X ⇒ X) ⇒ X ⇒ X
+
+idᵗ : Term 0
+idᵗ = ƛ (` 0)
+
+module Iter (A A′ : Ty 0) (P : CRel) {F : Term 0}
+    (hF : ∀ k → ℰ k ∅ʷ ∅ᴵ (`∀ IterTy) F F)
+    {z z′ : Term 0} (vz : Value z) (vz′ : Value z′) (pz : P z z′) where
+
+  open Chosen A A′ P
+
+  c : (B : Ty 0) → sealᵐ ⊢ IterTy ⇝ (⇑ᵗ B ⇒ ⇑ᵗ B) ⇒ ⇑ᵗ B ⇒ ⇑ᵗ B
+  c B = 〖 zero , ⇑ᵗ B ↑ IterTy 〗♯
+
+  Q₁ : Post
+  Q₁ = Plug (app₁ z) (app₁ z′) (LiftQ P)
+
+  H : ∀ j {m n} {w : World j m n} (π : 1 ⇒ʳ m) (π′ : 1 ⇒ʳ n)
+    → PairIn w (π zero) (π′ zero) (rS j)
+    → ∀ {νL νR} (eL : ∀ X → νL ‼ π X ≡ sealᵐ ‼ X)
+      (eR : ∀ X → νR ‼ π′ X ≡ sealᵐ ‼ X)
+    → ∀ {W W′} → Value W → Value W′
+    → 𝒱 j w ((π zero ,ₛ π′ zero) ∷ []) IterTy W W′
+    → 𝒪 j (Plug (app₁ idᵗ) (app₁ idᵗ) Q₁)
+        (W ⟨ rename⇝ {μ′ = νL} π eL (c A) ⟩)
+        (W′ ⟨ rename⇝ {μ′ = νR} π′ eR (c A′) ⟩)
+  H zero π π′ pin eL eR u u′ hW = tt
+  H (suc j) {w = w} π π′ pin eL eR u u′ hW =
+    𝒪-val (suc j) {Q = Plug (app₁ idᵗ) (app₁ idᵗ) Q₁}
+      (u 《 fun 》) (u′ 《 fun 》)
+      (λ p q → apply𝒪 j {w = w} {Q = Q₁} pin u u′ hW (ƛ _) (ƛ _)
+        ((ƛ _) 《 fun 》) ((ƛ _) 《 fun 》)
+        (idWrap𝒱 (suc j) {w = w} pin ⦃ o = _ ⦄ ⦃ s = _ ⦄ ⦃ o′ = _ ⦄
+          ⦃ s′ = _ ⦄ (isA⇑ A π) (isA⇑ A′ π′))
+        (λ j₂ a₂ u₂ u₂′ h₂ → sealApp vz vz′ pz j₂ a₂ u₂ u₂′ h₂
+          ⦃ s = _ ⦄ ⦃ s′ = _ ⦄ ⦃ o = _ ⦄ ⦃ o′ = _ ⦄
+          (isA⇑ A π) (isA⇑ A′ π′)))
+
+  run : ∀ k → 𝒪 k (LiftQ P) (tyApp F IterTy A · idᵗ · z)
+    (tyApp F IterTy A′ · idᵗ · z′)
+  run k = 𝒪-frame k (app₁ z) (app₁ z′)
+    (𝒪-frame k (app₁ idᵗ) (app₁ idᵗ) (binder𝒪 (c A) (c A′) hF H k))
+
+iter-rel : ∀ {F z z′ : Term 0} {A A′ : Ty 0} (P : CRel)
+  → ∅⊢ F ⦂ `∀ IterTy → Value z → Value z′ → P z z′
+  → ∀ {m} {χs : StoreChanges 0 m} {W : Term m}
+  → tyApp F IterTy A · idᵗ · z —↠[ χs ] W → Value W
+  → Out P W (tyApp F IterTy A′ · idᵗ · z′)
+iter-rel {A = A} {A′} P d vz vz′ pz r w =
+  adequate (Iter.run A A′ P (closed d) vz vz′ pz) r w
+
+iter : ∀ {F z : Term 0} {A : Ty 0}
+  → ∅⊢ F ⦂ `∀ IterTy → Value z
+  → ∀ {m} {χs : StoreChanges 0 m} {W : Term m}
+  → tyApp F IterTy A · idᵗ · z —↠[ χs ] W → Value W
+  → W ≐ wkTm (0≼ m) z
+iter {z = z} {A} d vz r w =
+  first (iter-rel {A = A} {A′ = A} (First z) d vz vz refl r w)

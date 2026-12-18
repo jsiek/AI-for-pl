@@ -7,60 +7,24 @@ the step is done, the lasting content moves into
 
 ## Status
 
-Stage 2 is done: the definitions (`Coercion`, `CastTerms`,
-`Reduction`), type safety (`TypeSafety`: progress and preservation),
-`Determinism`, the compiler (`Elaborate`, `CompileTyping`), `Eval`,
-`Example` and the source example suites check.
+Stages 2-4 are done except Finding F3: every module checks and
+`make check` passes, with `dynamic-gradual-guarantee` taking the
+premise `F3Rows` (`proof/LR/F3Rows`), the two rows of the cast
+induction that are not proved (F3 below).  `castLemma : F3Rows →
+CastLemma` (`proof/LR/CastInduction`) and `fundamental`, `dgg`,
+`dynamic-gradual-guarantee` take it; `GradualGuaranteeExamples` is
+parameterized by it.  Relation size (by `metrics_nu.py`): 543 code
+lines and 149 definitions (main: 601 and 166).
 
-Stage 3 is done: the relation's definitions (`proof/LR/Steps`, `Desc`,
-`World`, `WorldProps`, `Precision`, `Relation`) check, termination
-included, with the `∀` clauses over new names.  Size (by
-`metrics_nu.py`): 545 code lines and 149 definitions, down from 601
-and 166.  Deleted: the semantic leaves (`Leaf`, `sem`, `RelΩ`,
-`transportΩ`, `⊤Ω`, `leafRel`, `leafBelow`, `descBelow`, `leafG`,
-`descG`, `onlyLeaf`, `laterΩ`, `leafBelowS`, `onlyLeafS`), the codes
-(`SDesc`, `plain`, `WFS`, `OnlyS`, `leftTyS`, `rightTyS`,
-`renameSDesc`, `peelSL`, `peelSR`), `PreTy`, `extDeadI`, `∸1-≤′` and
-`𝒱<`.
+F3 was decided as option P of [step2-f3-check.md](step2-f3-check.md)
+(2026-12-18).  Done under P: the shape in which the right's `inst`
+body keeps its `∀` is empty in both rows (`Positions.instAllOP`,
+`genAllOP`), so both rows now assume `NotAllᶜ c₁′`.  Not done: the
+rows themselves; see F3's status for why the work stopped.
 
-**Fix A+ for Finding F2 is in** (decided 2026-12-16): the four `∀`
-clauses (`allPair`, `allOnly`, `allOnlyG`, `allDead`) quantify, after
-the new names, over `Σ[ t ∈ Tag … ]`, the new left name's tag, chosen
-by the producer; `pairW w np t` and `onlyW w no t` take it.  Size (by
-`metrics_nu.py`): 543 code lines and 149 definitions (main: 601 and
-166).  The modules listed below were repaired for the tag and check
-again.  Next: port the modules under "Not ported".
-
-These check (stage 4): `proof/LR/CastPrecision`, `Semantic`,
-`proof/TermRename`, `proof/TypeSafety/InstValue`, and in `proof/LR`:
-`CompatSubst`, `Frame`, `FrameProps`, `ConvSyntax`, `InterpProps`,
-`WorldProps` (with `pairW⊒`, `onlyW⊒`), `Monotone`, `StarAgree`,
-`Expression`, `Replay`, `SubstLemma`, `CastSubst`, `ConvBase`,
-`CompatBase`, `GroundAgree`, `Positions`, `CompatTerm`, `Elaboration`,
-`Meta`, `ConvLemma`, `RevealSubst` (F1), `CastLemma`, `IdentityCast`,
-`CastCases`, `CastCases2`, `CastCases3`, `CastCases4`, `DropId`,
-`CaseBInj`, `CaseBInst`, `CaseBFun`, `CaseBRows`, `CaseBProj`,
-`CastLemmaR`; and all of `proof/DGG`.  Deleted: `ConvClose`,
-`ConvRight`, `IdentityCastR`, `proof/DGG/Example12Worlds`.
-
-Not ported (Step 1a text, do not check): `Case6`, `Case7`,
-`CaseBUnwrap`, `CaseBClose`, `CaseBV6`, `CaseBAllInst`, `CaseAll`,
-`CaseLAll`, `CaseLInst`, `CaseLGen`, `CaseInstInst`, `CaseGen`,
-`CaseGenGen`, `CastInductionL`, `CastInduction`, `CompatLam`,
-`CompatLamOnly`, `CompatCast`, `Fundamental`, `Guarantee`, and
-`ConvMain`, `ConvLambda` (to be deleted: their remaining users are
-these modules).  So `make check` fails.  `CompatTyApp` and
-`TyAppReveal` (the reveal's instance at the binder's new names, and the
-`ν-step` lemmas `νPair`, `νOnly≺`, `νOnly≻`) check.  To list what remains, compare each
-module's `.agdai` with its sources (a module checks if its interface is
-newer than it and than its imports' interfaces).
-
-`proof/LR/Guarantee` is ported (it no longer uses `GoodI`, and its
-coercion cases are Step 2's); it checks against `fundamental`'s
-statement (checked with `fundamental` as a scratch postulate, together
-with `GradualGuarantee` and `GradualGuaranteeExamples`, which need no
-change), so it waits for `Fundamental` only.
-
+Deleted in Step 2's last stage: the Step 1a modules `ConvMain`,
+`ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and
+`StarAgree` (no module reached it from `All.agda`).
 
 ## Example: before and after
 
@@ -771,7 +735,9 @@ Related observations (no decision needed):
 
 ### F3. The value-level case 6 has no Step 2 route
 
-**Status: open, needs a decision.**  Two rows of the cast induction
+**Status: option P chosen (2026-12-18); the empty shape is proved;
+the rows are open, stopped on a design gap (below, "The rows' other
+shapes").**  Two rows of the cast induction
 were proved in Step 1a by closing the right's instantiation at `★`
 first, and Step 2's reduction has no such closing:
 
@@ -804,3 +770,44 @@ through the replay world.  What depends on F3: the two rows in
 `CastInduction`, hence `castLemma`, `CompatCast`, `Fundamental`,
 `Guarantee`.  `CaseBUnwrap`, `CaseBClose`, `CaseBV6` are kept, as
 Step 1a text, until the decision.
+
+#### The empty shape
+
+Option P's one unchecked emptiness claim holds and is proved.  Example
+(`∀instOnly`): left `∀ᶜ c₁` on `∀X.∀Z.X→Z`, right `inst (∀ᶜ d)` on
+`∀Y.∀W.★→Y`.  If the target pairs X with W, then W sits at the
+domain, where X does; `∀ᶜ d` keeps W there; but the source has `★`
+there, X being left-only.  `Positions.instAllOP` (and `genAllOP` for
+`genInstPair`, where the left's new X sits where its source has `★`)
+turn this into a contradiction from `at★`; `F3Rows.notAllInst`,
+`notAllGen` discharge the shape in `CastInduction`.
+
+#### The rows' other shapes
+
+The proof sketches in [step2-f3-check.md](step2-f3-check.md) (steps
+1-9 with N1-N3) cover one level on each side: left `inst c₂` or
+`∀ᶜ c₂`, right `inst (gen d)`, source `∀⊑ (∀⊑∀ q′)`.  The rows'
+statements also cover unboundedly many levels, and these shapes are
+inhabited by eager casts:
+
+* a chain of right `ν̅`s, pair 8 of the check: right
+  `ν̅Y. ν̅W. νY′. (Y′! → Y♯ → W♯ → ？Y′)` against left
+  `∀X. ν̅Z. ν̅V. (id_X → Z♯ → V♯ → id_X)`, source
+  `∀⊑ (∀⊑∀ (∀⊑∀ …))`;
+* left-only binders between X and the first paired one: left
+  `∀X.∀U.∀Z. X→U→Z→X` instantiating U and Z against right
+  `∀Y. ★→★→Y→★`, source `∀⊑ (∀⊑ (∀⊑∀ …))`;
+* a left `gen` inside: `c₁ = gen …`, the left adding a `∀W` that the
+  target pairs with a `ν` inside the right's body.
+
+Each level adds one replayed hypothesis reading (step 5 at the next
+reserved name, or case 4's instantiation of a left-only binder), and
+the levels interleave in any order.  So the rows need an inner
+induction over the two binder spines, and its invariant is not a
+`𝒱` fact: between the levels the right has variables bound to
+reserved names that no `Corr` can express (the obstruction of "The
+step of Step 1a that has no Step 2 analogue" in the check).  The
+check states N1 for any renaming, but neither the invariant nor the
+induction's statement; writing them is design, not a local choice, so
+the work stopped before the main shape's proof (about the size of
+case 6 plus case 7, which the general lemma would subsume).

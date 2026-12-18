@@ -78,7 +78,8 @@ open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
 open import proof.Consistency using (castSize)
 open import proof.LR.CastLemma using (CastCase; CastLemma; CastCaseL;
   dropIdR; validAt; nv⊑var)
-open import proof.LR.F3Rows using (Below; CaseAt; F3Rows; notAllInst;
+open import Data.Sum using (inj₁; inj₂)
+open import proof.LR.F3Rows using (Below; CaseAt; F3Rows; isLink; notAllInst;
   notAllGen)
 open import proof.LR.CastInductionL using (castLemmaL)
 open import proof.LR.Case6Ob using (case6R)
@@ -89,7 +90,7 @@ open import proof.LR.CastCases using (rowId; caseBotL; caseBotR;
 open import proof.LR.CastCases2 using (case↦↦; ↦-lt₁; ↦-lt₂)
 open import proof.LR.CastCases4 using (case!!)
 open import proof.LR.Positions using (genAllPair; genAllOnly; instAllAll;
-  crossPO; crossOP; instPair)
+  crossPO; crossOP; instPair; nvVar)
 open import proof.LR.CaseLAllShapes using (deadZ)
 open import proof.LR.CaseAll using (caseAllPair; caseAllOnly; caseAllFun)
 open import proof.LR.CaseBFun using (case↦!; case↦？; bang⇒)
@@ -97,7 +98,8 @@ open import proof.LR.CaseBProj using (case？？)
 open import proof.LR.CaseBInst using (instι!; bang∀; injBot;
   instShape; allShape; shape-sb; sbOf; sfOf; saOf; sb≢sf; sv≢sf; sa≢sf;
   sb≢sa; sv≢sa; sf≢sa)
-open import proof.LR.GroundAgree using (deadShape; only★)
+open import proof.LR.GroundAgree using (deadShape)
+open import proof.LR.PrecisionSubst using (only★)
 open import proof.LR.CaseBInj using (lift⇒; lift∀)
 open import proof.LR.CaseBRows using (bangO⇒; bangO∀; proj？F; proj？A;
   allProjShape; noVarShape)
@@ -154,33 +156,35 @@ pairNotOnly ()
 -- (`caseInstInst`), the other right heads impossible (`instPair`) or a
 -- right source `∀Y.Y` (`caseBotR`); the other sources contradict
 -- `NonVar A` or `zero ∈ᵗ A`
-rowInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
+rowInst : F3Rows → ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
     {B : Ty Δ} {C′ D′ : Ty Δ′} ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
     (c : instᵐ ν ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★) (c′ : ν′ ⊢ C′ ∼ D′)
   → NotBang c′ → Eager ((inst c) B≢★) → Eager c′
   → Below (castSize ((inst c) B≢★) + castSize c′)
   → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ `∀ A ⊑ C′) (r : Φt ⊢ B ⊑ D′)
   → CaseAt ((inst c) B≢★) c′ p r
-rowInst c B≢★ c′ nb (e-inst e₀) e′ ih (∀⊑ a z q) r d n =
+rowInst f3 c B≢★ c′ nb e e′ ih p@(∀⊑ᴸ y a z q) r =
+  F3Rows.linkRow f3 ((inst c) B≢★) c′ e e′ ih p r (inj₁ isLink)
+rowInst f3 c B≢★ c′ nb (e-inst e₀) e′ ih (∀⊑ a z q) r d n =
   caseInstOnly c B≢★ c′ (ih c c′ e₀ e′ ≤-refl) d n a z q r
-rowInst ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot-elim r
-rowInst ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot⊑★ r
-rowInst ⦃ z∈A = zA ⦄ c B≢★ c′ nb e e′ ih (∀⊑★ q) r d n w h pC pA vl vr
+rowInst f3 ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot-elim r
+rowInst f3 ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot⊑★ r
+rowInst f3 ⦃ z∈A = zA ⦄ c B≢★ c′ nb e e′ ih (∀⊑★ q) r d n w h pC pA vl vr
     hyp = ⊥-elim (deadZ q zA)
-rowInst c B≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) n′) nb (e-inst e₀)
+rowInst f3 c B≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) n′) nb (e-inst e₀)
     (e-inst e₀′) ih (∀⊑∀ p₁) r =
   caseInstInst c B≢★ c₁′ n′
     (ih c c₁′ e₀ e₀′ (lt-bodies (castSize c) (castSize c₁′))) p₁ r
-rowInst ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@(∀ᶜ c₁′) nb e e′ ih (∀⊑∀ p₁) r
+rowInst f3 ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@(∀ᶜ c₁′) nb e e′ ih (∀⊑∀ p₁) r
     d n w h pC pA vl vr hyp = ⊥-elim (instPair Anv zA c c′ e′ tt (λ ()) p₁ r)
-rowInst ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@((gen c₁′) n′) nb e e′ ih
+rowInst f3 ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@((gen c₁′) n′) nb e e′ ih
     (∀⊑∀ p₁) r d n w h pC pA vl vr hyp =
   ⊥-elim (instPair Anv zA c c′ e′ tt (λ ()) p₁ r)
-rowInst c B≢★ bot-elim nb e e′ ih p@(∀⊑∀ p₁) r d n =
+rowInst f3 c B≢★ bot-elim nb e e′ ih p@(∀⊑∀ p₁) r d n =
   caseBotR ((inst c) B≢★) bot-elim d n p r
-rowInst ⦃ z∈A = zA ⦄ c B≢★ bot-intro nb e e′ ih (∀⊑∀ p₁) r d n w h pC pA vl
+rowInst f3 ⦃ z∈A = zA ⦄ c B≢★ bot-intro nb e e′ ih (∀⊑∀ p₁) r d n w h pC pA vl
     vr hyp = ⊥-elim (pairNotOnly (only★ p₁ zA))
-rowInst c B≢★ (c₁′ !) () e e′ ih (∀⊑∀ p₁) r
+rowInst f3 c B≢★ (c₁′ !) () e e′ ih (∀⊑∀ p₁) r
 
 -- the measure at a right injection's cast
 lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
@@ -205,7 +209,7 @@ module _ (f3 : F3Rows) where
   -- the left cast alone
   lemL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} (c : ν ⊢ C ∼ A) → Eager c
     → CastCaseL c
-  lemL = castLemmaL
+  lemL = castLemmaL (F3Rows.linkLL f3)
 
   -- a left `∀ᶜ` against a right injection, by its ground and the
   -- target precision
@@ -213,6 +217,12 @@ module _ (f3 : F3Rows) where
       {C′ G′ : Ty Δ′} (c : extᵐ ν ⊢ A ∼ B) (Hᵍ : Ground G′)
       ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
     → Step (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+  stepAll! c Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
+    F3Rows.linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₁ isLink) d n
+  stepAll! c Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
+    F3Rows.linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₂ isLink) d n
   -- a ground variable: below it no `∀` with its variable
   stepAll! c (＇ Y) (id (＇ _)) e e′ ih d n (∀⊑ a z q) r =
     ⊥-elim (onlyNotIn only-here q z)
@@ -253,6 +263,10 @@ module _ (f3 : F3Rows) where
   step∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
       {C′ D′ : Ty Δ′} (c : extᵐ ν ⊢ A ∼ B) (c′ : ν′ ⊢ C′ ∼ D′)
     → Step (∀ᶜ c) c′
+  step∀ c c′ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
+    F3Rows.linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₁ isLink) d n
+  step∀ c c′ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
+    F3Rows.linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₂ isLink) d n
   step∀ c (id ★) e e′ ih = dropIdR (∀ᶜ c) (lemL (∀ᶜ c) e)
   step∀ c (id (‵ ι)) e e′ ih d n (∀⊑ a z q) r = ⊥-elim (onlyNotInι q z)
   step∀ c (id (＇ Y)) e e′ ih d n (∀⊑ a z q) r =
@@ -441,6 +455,14 @@ module _ (f3 : F3Rows) where
       (c : instᵐ ν ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★) (Hᵍ : Ground G′)
       ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
     → Step ((inst c) B≢★) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+  stepInst! c B≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
+    F3Rows.linkRow f3 ((inst c) B≢★)
+      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₁ isLink) d n
+  stepInst! c B≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
+    F3Rows.linkRow f3 ((inst c) B≢★)
+      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₂ isLink) d n
   -- a ground variable: below it no `∀` with its variable
   stepInst! ⦃ z∈A = zA ⦄ c B≢★ (＇ Y) (id (＇ _)) e e′ ih d n
       (∀⊑ a z q) r = ⊥-elim (onlyNotIn only-here q z)
@@ -510,25 +532,25 @@ module _ (f3 : F3Rows) where
   stepInst c B≢★ (id ★) e e′ ih =
     dropIdR ((inst c) B≢★) (lemL ((inst c) B≢★) e)
   stepInst c B≢★ c′@(id (‵ ι)) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@(id (＇ Y)) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@(c₁′ ↦ d₁′) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@(∀ᶜ c₁′) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ (_! ⦃ Gᵍ = g′ ⦄ ⦃ G∼★ = s′ ⦄ c₁′ ⦃ Ans = a′ ⦄) =
     stepInst! c B≢★ g′ ⦃ H∼★ = s′ ⦄ c₁′ ⦃ Cns = a′ ⦄
   stepInst c B≢★ c′@(？ c₁′) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@((inst c₁′) n′) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@((gen c₁′) n′) e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@bot-elim e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
   stepInst c B≢★ c′@bot-intro e e′ ih d n p r =
-    rowInst c B≢★ c′ tt e e′ ih p r d n
+    rowInst f3 c B≢★ c′ tt e e′ ih p r d n
 
   -- a left `gen` against a right injection, by its ground and the
   -- target precision
@@ -538,6 +560,14 @@ module _ (f3 : F3Rows) where
       (Hᵍ : Ground G′) ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′)
       ⦃ Cns : NonStar C′ ⦄
     → Step ((gen c) A≢★) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+  stepGen! c A≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
+    F3Rows.linkRow f3 ((gen c) A≢★)
+      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₁ isLink) d n
+  stepGen! c A≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
+    F3Rows.linkRow f3 ((gen c) A≢★)
+      (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+      e e′ ih p r (inj₂ isLink) d n
   -- a ground variable or `ι`: a `gen` keeps the shape of `∀`
   stepGen! {B = B} c A≢★ (＇ Y) c′ ⦃ Cns = a′ ⦄ e e′ ih d n p r =
     ⊥-elim (noVarShape B (genShape c A≢★ (＇ Y) c′ a′ p))
@@ -572,6 +602,8 @@ module _ (f3 : F3Rows) where
       ⦃ z∈B : zero ∈ᵗ B ⦄ (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★)
       (c′ : ν′ ⊢ C′ ∼ D′)
     → Step ((gen c) A≢★) c′
+  stepGen c A≢★ c′ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
+    F3Rows.linkRow f3 ((gen c) A≢★) c′ e e′ ih p r (inj₂ isLink) d n
   stepGen c A≢★ (id ★) e e′ ih =
     dropIdR ((gen c) A≢★) (lemL ((gen c) A≢★) e)
   -- `id ι`, `id Y`: X would occur below `ι` or a variable
@@ -652,6 +684,8 @@ module _ (f3 : F3Rows) where
   stepGen ⦃ Bnv = () ⦄ c A≢★ bot-intro e e′ ih d n p (∀⊑∀ (X⊑Y ↔-here))
   stepGen c A≢★ bot-intro e e′ ih d n p (∀⊑∀ (∀⊑ nv z q)) =
     ⊥-elim (onlyNotIn only-here q z)
+  stepGen c A≢★ bot-intro e e′ ih d n p (∀⊑∀ (∀⊑ᴸ y nv z q)) =
+    ⊥-elim (nvVar nv q)
   stepGen ⦃ z∈B = zB ⦄ c A≢★ bot-intro e e′ ih d n p (∀⊑ nv z q) =
     ⊥-elim (belowBot q zB)
 

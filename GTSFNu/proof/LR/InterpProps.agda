@@ -231,6 +231,8 @@ mutual
   𝒱-resp ≻ n (∀⊑ {B = `∀ B} Anv z p) w h r = allOnly-resp ≻ n p w h r
   𝒱-resp ≺ n (∀⊑★ p) w h r = allDeadStar-resp ≺ n p w h r
   𝒱-resp ≻ n (∀⊑★ p) w h r = G-resp n (∀⊑★ p) w h r
+  𝒱-resp ≺ n (∀⊑ᴸ y Anv z p) w h r = allLink-resp ≺ n p w h r
+  𝒱-resp ≻ n (∀⊑ᴸ y Anv z p) w h r = allLink-resp ≻ n p w h r
   𝒱-resp ≺ n bot-elim w h ()
   𝒱-resp ≻ n bot-elim w h ()
   𝒱-resp ≺ n bot⊑★ w h ()
@@ -266,6 +268,7 @@ mutual
   G-resp (suc k) (∀⊑ {B = `∀ B} Anv z p) w h r =
     𝒱-resp ≻ k (∀⊑ Anv z p) w h r
   G-resp (suc k) (∀⊑★ p) w h r = allDeadStar-resp ≻ k p w h r
+  G-resp (suc k) (∀⊑ᴸ y Anv z p) w h r = 𝒱-resp ≻ k (∀⊑ᴸ y Anv z p) w h r
   G-resp (suc k) bot-elim w h ()
   G-resp (suc k) bot⊑★ w h ()
 
@@ -281,6 +284,7 @@ mutual
   Gᵇ-resp d (suc k) ι⊑★ w h ()
   Gᵇ-resp d (suc k) (X⊑★ x) w h ()
   Gᵇ-resp d (suc k) bot⊑★ w h ()
+  Gᵇ-resp d (suc k) (∀⊑ᴸ y Anv z p) w h ()
 
   Gᵇ≤-resp : ∀ d {m n} (le : m ≤′ n) {Δ Δ′} {Φ : Corr Δ Δ′} {A}
       (p : Φ ⊢ A ⊑ ★) w {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -348,6 +352,18 @@ mutual
         𝒱≤-resp d (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp (↑ᴼ-resp (↑ᴵ-resp h e) no)) e′))
       ) (r e le no)
+
+  allLink-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} {Y}
+      (p : link Y Φ ⊢ A ⊑ B) w
+      {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+    → δ ≈ᴵ δ′ → allLink d n Y p w δ Vl Vr → allLink d n Y p w δ′ Vl Vr
+  allLink-resp d n {Y = Y} p w h r e le nl =
+    map₂ (ℰᵍ-map d _ _
+      (λ le′ w″ e′ V V′ →
+        𝒱≤-resp d (≤′-trans le′ le) p w″
+          (↑ᴵ-resp (extOnlyI-resp
+            (transportI-resp wk↪ᵗ id↪ᵗ (↑ᴵ-resp h e))) e′))
+      ) (r e le (NewLink-≡ (sym (δr≡ (↑ᴵ-resp h e) Y)) nl))
 
   allDead-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A}
       (p : dead Φ ⊢ A ⊑ ★) w

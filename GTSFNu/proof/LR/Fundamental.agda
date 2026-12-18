@@ -24,7 +24,7 @@ open import proof.LR.CompatLam using (compat-Λ⊑Λ)
 open import proof.LR.CompatLamOnly using (compat-Λ⊑)
 open import proof.LR.CompatTyApp using (compat-•⊑•; compat-•⊑)
 
-fundamental : F3Rows → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ}
+fundamental : F3Rows → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
     {M M′ A B p}
   → Φ ∣ γ ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ p → Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p
 fundamental f3 (x⊑x x∈) = compat-x x∈

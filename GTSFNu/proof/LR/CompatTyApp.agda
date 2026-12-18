@@ -47,7 +47,8 @@ private
 -- •⊑•
 ------------------------------------------------------------------------
 
-compat-•⊑• : ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ T T′ A B p}
+compat-•⊑• : ∀ {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
+    {M M′ T T′ A B p}
   → Φ ∣ γ ⊨ M ⊑ M′ ⦂ `∀ A ⊑ `∀ B ∶ ∀⊑∀ p
   → (q : Φ ⊢ T ⊑ T′) (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ)
   → Φ ∣ γ ⊨ tyApp M A T ⊑ tyApp M′ B T′ ⦂ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ ∶ r
@@ -71,7 +72,8 @@ run (compat-•⊑• {T = T} {T′} {A} {B} {p} h q r) d n w ηL ηR δ f σL �
 -- •⊑
 ------------------------------------------------------------------------
 
-compat-•⊑ : ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ T A B p Anv z∈A}
+compat-•⊑ : ∀ {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
+    {M M′ T A B p Anv z∈A}
   → Φ ∣ γ ⊨ M ⊑ M′ ⦂ `∀ A ⊑ B ∶ ∀⊑ Anv z∈A p
   → (q : Φ ⊢ T ⊑ ★) (r : Φ ⊢ A [ T ]ᵗ ⊑ B)
   → Φ ∣ γ ⊨ tyApp M A T ⊑ M′ ⦂ A [ T ]ᵗ ⊑ B ∶ r

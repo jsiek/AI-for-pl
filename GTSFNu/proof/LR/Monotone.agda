@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency using (Env∼; _‼_; renameGround; _↪ᵗ_;
-  toRenameᵗ)
+  toRenameᵗ; wk↪ᵗ; id↪ᵗ)
 open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_;
   bot-elim; bot-intro; _♯_; _♭_; rename⇝)
 open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩;
@@ -220,6 +220,7 @@ injOf-rename (⇒⊑⇒ p q) σ i = i
 injOf-rename (∀⊑∀ p) σ i = i
 injOf-rename ι⊑★ σ i = i
 injOf-rename (X⊑★ x) σ i = i
+injOf-rename (∀⊑ᴸ y Anv z p) σ i = i
 injOf-rename bot-elim σ i = i
 injOf-rename bot⊑★ σ i = i
 
@@ -424,6 +425,21 @@ allOnly-mono d n p e {δ} {Vl} {Vr} f e′ le no =
       h))
     (f (⊒-trans e′ e) le no)
 
+allLink-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} {Y} (p : link Y Φ ⊢ A ⊑ B)
+    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr
+  → allLink d n Y p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
+allLink-mono d n {Y = Y} p e {δ} {Vl} {Vr} f e′ le nl =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+    (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
+    (ℰᵍ-map d _ _
+      (λ le′ w″ e″ V V′ →
+        𝒱≤-resp d (≤′-trans le′ le) p w″
+          (↑ᴵ-resp (extOnlyI-resp (transportI-resp wk↪ᵗ id↪ᵗ
+            (≈ᴵ-sym (↑ᴵ-trans δ e′ e)))) e″))
+      h))
+    (f (⊒-trans e′ e) le (NewLink-≡ (δr≡ (↑ᴵ-trans δ e′ e) Y) nl))
+
 allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnlyG d n p w δ Vl Vr
@@ -558,6 +574,7 @@ Gᵇ-mono d (suc k) ★⊑★ e ()
 Gᵇ-mono d (suc k) ι⊑★ e ()
 Gᵇ-mono d (suc k) (X⊑★ x) e ()
 Gᵇ-mono d (suc k) bot⊑★ e ()
+Gᵇ-mono d (suc k) (∀⊑ᴸ y Anv z p) e ()
 
 ------------------------------------------------------------------------
 -- Monotonicity: induction on the stage and the left term
@@ -597,6 +614,8 @@ mutual
   𝒱-mono ≻ n (∀⊑ {B = `∀ B} Anv z p) e r = allOnly-mono ≻ n p e r
   𝒱-mono ≺ n (∀⊑★ p) e r = allDeadStar-mono ≺ n p e r
   𝒱-mono ≻ n (∀⊑★ p) e r = G-mono n (∀⊑★ p) e r
+  𝒱-mono ≺ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ n p e r
   𝒱-mono ≺ n bot-elim e ()
   𝒱-mono ≻ n bot-elim e ()
   𝒱-mono ≺ n bot⊑★ e ()
@@ -629,6 +648,7 @@ mutual
   G-mono (suc k) (∀⊑ {B = `∀ B} Anv z p) e {Vl = Vl} {Vr} r =
     𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
   G-mono (suc k) (∀⊑★ p) e r = allDeadStar-mono ≻ k p e r
+  G-mono (suc k) (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ k p e r
   G-mono (suc k) bot-elim e ()
   G-mono (suc k) bot⊑★ e ()
 
@@ -795,6 +815,16 @@ allOnly-down d le p w f e le₁ no =
     ) (f e le₂ no)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
+allLink-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B} {Y}
+    (p : link Y Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr → allLink d n′ Y p w δ Vl Vr
+allLink-down d le p w f e le₁ nl =
+  map₂ (ℰᵍ-map d _ _
+    (λ le′ w″ e′ V V′ →
+      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
+    ) (f e le₂ nl)
+  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
+
 allOnlyG-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : only Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnlyG d n p w δ Vl Vr → allOnlyG d n′ p w δ Vl Vr
@@ -859,6 +889,7 @@ Gᵇ-down d (s≤s le) ★⊑★ w ()
 Gᵇ-down d (s≤s le) ι⊑★ w ()
 Gᵇ-down d (s≤s le) (X⊑★ x) w ()
 Gᵇ-down d (s≤s le) bot⊑★ w ()
+Gᵇ-down d (s≤s le) (∀⊑ᴸ y Anv z p) w ()
 
 ------------------------------------------------------------------------
 -- Downward closure: induction on the stage and the left term
@@ -897,6 +928,8 @@ mutual
   𝒱-down ≻ le (∀⊑ {B = `∀ B} Anv z p) w r = allOnly-down ≻ le p w r
   𝒱-down ≺ le (∀⊑★ p) w r = allDeadStar-down ≺ le p w r
   𝒱-down ≻ le (∀⊑★ p) w r = G-down le (∀⊑★ p) w r
+  𝒱-down ≺ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
   𝒱-down ≺ le bot-elim w ()
   𝒱-down ≻ le bot-elim w ()
   𝒱-down ≺ le bot⊑★ w ()
@@ -928,6 +961,7 @@ mutual
   G-down (s≤s le) (∀⊑ {B = `∀ B} Anv z p) w {Vl = Vl} {Vr} r =
     𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
   G-down (s≤s le) (∀⊑★ p) w r = allDeadStar-down ≻ le p w r
+  G-down (s≤s le) (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
   G-down (s≤s le) bot-elim w ()
   G-down (s≤s le) bot⊑★ w ()
 

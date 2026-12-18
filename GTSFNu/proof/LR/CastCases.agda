@@ -36,6 +36,7 @@ open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; $; _《_》; inj; blame)
 open import Reduction using (_—→_; β-id; tag-untag; blame-bot-intro)
 open import proof.LR.Precision
+open import proof.LR.Positions using (nvVar)
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.TypeSafety.Progress using (no-bot-value)
@@ -116,11 +117,13 @@ onlyNotIn : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A Y}
   → Φ ∋ X only → Φ ⊢ A ⊑ ＇ Y → X ∈ᵗ A → ⊥
 onlyNotIn o (X⊑Y x) var-∈ = ↔-only-⊥ x o
 onlyNotIn o (∀⊑ nv z q) (∈-all i) = onlyNotIn (only-only o) q i
+onlyNotIn o (∀⊑ᴸ y nv z q) (∈-all i) = onlyNotIn (only-link o) q i
 
 -- no variable occurs in a type below a base type
 onlyNotInι : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A ι}
   → Φ ⊢ A ⊑ ‵ ι → X ∈ᵗ A → ⊥
 onlyNotInι (∀⊑ nv z q) (∈-all i) = onlyNotInι q i
+onlyNotInι (∀⊑ᴸ y nv z q) (∈-all i) = onlyNotInι q i
 
 -- an `inst` never targets a variable (`castVar` at its body)
 instNotVar : ∀ {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {Z : TyVar Δ}
@@ -160,7 +163,9 @@ belowBot : ∀ {Δ Δ′} {Ψ : Corr Δ Δ′} {A X}
   → Ψ ⊢ A ⊑ `∀ (＇ zero) → X ∈ᵗ A → ⊥
 belowBot (∀⊑∀ (X⊑Y ↔-here)) (∈-all ())
 belowBot (∀⊑∀ (∀⊑ nv z q)) i = onlyNotIn only-here q z
+belowBot (∀⊑∀ (∀⊑ᴸ y nv z q)) i = ⊥-elim (nvVar nv q)
 belowBot (∀⊑ nv z q) (∈-all i) = belowBot q i
+belowBot (∀⊑ᴸ y nv z q) (∈-all i) = belowBot q i
 
 -- left `∀ᶜ` into `∀X.X ⊑ ∀Y.Y`: the left source is `∀X.X` (empty)
 caseAllVar : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ : Ty (suc Δ)}
@@ -179,7 +184,9 @@ caseAllBotIntro c₁ d n p (∀⊑∀ (X⊑Y ↔-here)) =
   caseAllVar c₁ bot-intro d n p (∀⊑∀ (X⊑Y ↔-here))
 caseAllBotIntro c₁ d n p (∀⊑∀ (∀⊑ nv z q)) =
   ⊥-elim (onlyNotIn only-here q z)
+caseAllBotIntro c₁ d n p (∀⊑∀ (∀⊑ᴸ y nv z q)) = ⊥-elim (nvVar nv q)
 caseAllBotIntro c₁ d n p (∀⊑ nv z q) = ⊥-elim (belowBot q z)
+caseAllBotIntro c₁ d n p (∀⊑ᴸ y nv z q) = ⊥-elim (belowBot q z)
 
 ------------------------------------------------------------------------
 -- A left `bot-intro` blames

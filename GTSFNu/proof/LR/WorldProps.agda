@@ -468,11 +468,21 @@ pairW⊒ w np t =
       (toRename-id-eq X))
     StoreRename-wk-bind
 
-onlyW⊒ : ∀ (w : World) (no : NewOnly w) t → onlyW w no t ⊒ w
-onlyW⊒ w no t =
+leftW⊒ : ∀ (w : World) t → leftW w t ⊒ w
+leftW⊒ w t =
   ext wk↪ᵗ id↪ᵗ id↪ᵗ (coh-id (pre w)) Grows-id
     (λ X → cong (λ Y → renameTag wk↪ᵗ id↪ᵗ (tag w Y)) (toRename-id-eq X))
     StoreRen-id
+
+onlyW⊒ : ∀ (w : World) (no : NewOnly w) t → onlyW w no t ⊒ w
+onlyW⊒ w no t = leftW⊒ w t
+
+-- a new link for a right type is one for an equal type, with the same
+-- entry
+NewLink-≡ : ∀ {w : World} {T T′ : Ty (ΔR w)}
+  → T ≡ T′ → NewLink w T → NewLink w T′
+NewLink-≡ eq nl =
+  newLink (βᴸ nl) (trans (sym eq) (isName nl)) (entryᴸ nl) (link-ok nl)
 
 ------------------------------------------------------------------------
 -- The right run's steps

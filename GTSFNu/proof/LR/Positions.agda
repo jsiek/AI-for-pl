@@ -11,8 +11,10 @@ module proof.LR.Positions where
 --     variable of mode `X∼X` at the same positions.
 --   * A variable that a cast's source lacks reaches its target only
 --     where the source has `★` (`fresh→`, and `fresh←` for the target).
+--   * At most one variable sits at a position (`at-unique`).
 --   * Precision: a paired variable sits at its partner's positions
---     (`pair→`, `pair←`), a left-only one where the right has `★`
+--     (`pair→`, and `pair←` for a partner that is not an `rvar` and has
+--     no other partner), a left-only one where the right has `★`
 --     (`only⊑`); a left `★` is a right `★` (`★⊑`).
 --   * The binder of the source of an eager cast that is not an `inst`
 --     keeps its positions (`allKeep`), unless the source is `∀X.X`.
@@ -27,7 +29,8 @@ open import Data.Nat using () renaming (suc to sucℕ)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
+open import Relation.Binary.PropositionalEquality
+  using (_≡_; _≢_; refl; cong)
 
 open import Types
 open import Consistency
@@ -36,7 +39,8 @@ open import proof.LR.EagerCast using (Eager; NotInst; e-gen)
 open import proof.ImprecisionConsistency using (unshift-occurs)
 open import proof.LR.ConvBase using (↔-only-⊥)
 open import proof.LR.GroundAgree using (∈⇒R; noTo★; noFrom★; flip-XX;
-  only★; ↔-fun; ↔-inj)
+  ↔-fun; Sole; sole-here; sole-pair; sole-only; sole-link)
+open import proof.LR.PrecisionSubst using (only★)
 open import TypeRenaming using (∈→≢★)
 
 private
@@ -81,6 +85,13 @@ at★ at-var ()
 at★ (at-dom i) (sa-dom s) = at★ i s
 at★ (at-cod i) (sa-cod s) = at★ i s
 at★ (at-all i) (sa-all s) = at★ i s
+
+at-unique : ∀ {X Y : TyVar Δ} {π A} → X at π ∈ A → Y at π ∈ A → X ≡ Y
+at-unique at-var at-var = refl
+at-unique (at-dom i) (at-dom j) = at-unique i j
+at-unique (at-cod i) (at-cod j) = at-unique i j
+at-unique (at-all i) (at-all j) with at-unique i j
+at-unique (at-all i) (at-all j) | refl = refl
 
 at→∈ : ∀ {X : TyVar Δ} {π A} → X at π ∈ A → X ∈ᵗ A
 at→∈ at-var = var-∈
@@ -227,23 +238,25 @@ pair→ r@(⇒⊑★ p q) x i = ⊥-elim (↔-only-⊥ x (only★ r (at→∈ i)
 pair→ ι⊑★ x ()
 pair→ (X⊑★ o) x at-var = ⊥-elim (↔-only-⊥ x o)
 pair→ (∀⊑ a z p) x (at-all i) = pair→ p (↔-only x) i
+pair→ (∀⊑ᴸ y a z p) x (at-all i) = pair→ p (↔-link x) i
 pair→ r@(∀⊑★ p) x i = ⊥-elim (↔-only-⊥ x (only★ r (at→∈ i)))
 pair→ bot-elim x (at-all ())
 pair→ bot⊑★ x (at-all ())
 
-pair← : ∀ {Φ : Corr Δ Δ′} {C C′ X Y π} → Φ ⊢ C ⊑ C′ → Φ ∋ X ↔ Y
+pair← : ∀ {Φ : Corr Δ Δ′} {C C′ X Y π} → Φ ⊢ C ⊑ C′ → Sole Φ X Y
   → Y at π ∈ C′ → X at π ∈ C
 pair← ★⊑★ x ()
 pair← ι⊑ι x ()
-pair← (X⊑Y q) x at-var with ↔-inj q x
-pair← (X⊑Y q) x at-var | refl = at-var
+pair← (X⊑Y q) (u , nr) at-var with u q
+pair← (X⊑Y q) (u , nr) at-var | refl = at-var
 pair← (⇒⊑⇒ p q) x (at-dom i) = at-dom (pair← p x i)
 pair← (⇒⊑⇒ p q) x (at-cod i) = at-cod (pair← q x i)
-pair← (∀⊑∀ p) x (at-all i) = at-all (pair← p (↔-pair x) i)
+pair← (∀⊑∀ p) x (at-all i) = at-all (pair← p (sole-pair x) i)
 pair← (⇒⊑★ p q) x ()
 pair← ι⊑★ x ()
 pair← (X⊑★ o) x ()
-pair← (∀⊑ a z p) x i = at-all (pair← p (↔-only x) i)
+pair← (∀⊑ a z p) x i = at-all (pair← p (sole-only x) i)
+pair← (∀⊑ᴸ y a z p) x i = at-all (pair← p (sole-link y x) i)
 pair← (∀⊑★ p) x ()
 pair← bot-elim x (at-all ())
 pair← bot⊑★ x ()
@@ -261,6 +274,7 @@ only⊑ (∀⊑∀ p) o (at-all i) = sa-all (only⊑ p (only-pair o) i)
 only⊑ (⇒⊑★ p q) o i = sa-★
 only⊑ (X⊑★ o′) o i = sa-★
 only⊑ (∀⊑ a z p) o (at-all i) = only⊑ p (only-only o) i
+only⊑ (∀⊑ᴸ y a z p) o (at-all i) = only⊑ p (only-link o) i
 only⊑ (∀⊑★ p) o i = sa-★
 only⊑ bot-elim o (at-all ())
 only⊑ bot⊑★ o i = sa-★
@@ -275,6 +289,7 @@ only⊑ bot⊑★ o i = sa-★
 ★⊑ (sa-cod s) (⇒⊑★ p q) = sa-★
 ★⊑ (sa-all s) (∀⊑∀ p) = sa-all (★⊑ s p)
 ★⊑ (sa-all s) (∀⊑ a z p) = ★⊑ s p
+★⊑ (sa-all s) (∀⊑ᴸ y a z p) = ★⊑ s p
 ★⊑ (sa-all s) (∀⊑★ p) = sa-★
 ★⊑ (sa-all ()) bot-elim
 ★⊑ (sa-all s) bot⊑★ = sa-★
@@ -283,6 +298,7 @@ only⊑ bot⊑★ o i = sa-★
 nvVar : ∀ {Φ : Corr Δ Δ′} {A Y} → NonVar A → Φ ⊢ A ⊑ ＇ Y → ⊥
 nvVar () (X⊑Y q)
 nvVar n (∀⊑ a z p) = nvVar a p
+nvVar n (∀⊑ᴸ y a z p) = nvVar a p
 
 ------------------------------------------------------------------------
 -- The binder of an eager non-`inst` cast's `∀` source
@@ -332,7 +348,7 @@ genAllPair {C₀ = C₀} c c′ zD p₁ r₁ with ∈→at zD
 genAllPair {C₀ = C₀} c c′ zD p₁ r₁ | π , y =
   at★ (at-ren (extᵗ suc) z) (unall (fresh→ c′ (zero∉⇑ (`∀ C₀)) y))
   where
-  z = pair→ p₁ ↔-here (keep← c refl (pair← r₁ ↔-here y))
+  z = pair→ p₁ ↔-here (keep← c refl (pair← r₁ sole-here y))
 
 -- left `∀ᶜ`, right an eager non-`inst` cast from `∀`, source `∀⊑∀`,
 -- target `∀⊑` (X left-only): the right keeps its binder where the
@@ -359,7 +375,7 @@ instAllAll {B₁ = B₁} c₁ c₁′ z′ p₁ r₁ with ∈→at z′
 instAllAll {B₁ = B₁} c₁ c₁′ z′ p₁ r₁ | π , y =
   at★ (at-ren (extᵗ suc) z) (unall (fresh← c₁′ (zero∉⇑ (`∀ B₁)) y))
   where
-  z = pair→ r₁ ↔-here (keep→ c₁ refl (pair← p₁ ↔-here y))
+  z = pair→ r₁ ↔-here (keep→ c₁ refl (pair← p₁ sole-here y))
 
 -- left `∀ᶜ`, right `inst (∀ᶜ d)`, `∀⊑` to `∀⊑∀` (Finding F3's
 -- `∀instOnly` with a right body that keeps its `∀`).  Example: left

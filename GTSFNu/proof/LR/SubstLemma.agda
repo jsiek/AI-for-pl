@@ -33,7 +33,7 @@ open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≤′_; ≤′-refl;
   ≤′-step; s≤s; z≤n)
 open import Data.Nat.Properties using (≤′⇒≤; ≤-<-trans; <-trans;
   n<1+n; +-identityʳ; ≤-trans; <⇒≤)
-open import Data.Product using (_×_; _,_; proj₁; proj₂; map₂)
+open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂; map₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Vec using (Vec)
 import Data.Vec as Vec
@@ -204,6 +204,7 @@ pred< {k} lt = <-trans (n<1+n k) lt
 𝒱≻★-G k (∀⊑ a z p) w = ⇔-id
 𝒱≻★-G k (∀⊑★ p) w = ⇔-id
 𝒱≻★-G k bot⊑★ w = ⇔-id
+𝒱≻★-G k (∀⊑ᴸ y a z q) w = ⊥-elim (∀⊑ᴸ★⊥ z q)
 
 ------------------------------------------------------------------------
 -- Renaming
@@ -264,6 +265,15 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ �
   rleaf (RenI-extDead h) Fin.zero = refl
   rleaf (RenI-extDead h) (Fin.suc X) = rleaf h X
 
+  -- a linked variable's interpretation extends on the left only
+  RenI-extLink : ∀ {T Y} {l : Entry ΘL ΘR} → RenI R δ₁ δ₂
+    → RenI (ext-linkᴿ R {Y}) (extOnlyI T l δ₁) (extOnlyI T l δ₂)
+  rl≡ (RenI-extLink h) Fin.zero = refl
+  rl≡ (RenI-extLink h) (Fin.suc X) = rl≡ h X
+  rr≡ (RenI-extLink h) Y = rr≡ h Y
+  rleaf (RenI-extLink h) Fin.zero = refl
+  rleaf (RenI-extLink h) (Fin.suc X) = rleaf h X
+
 RenI-↑ : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ Ψ′}
     {w w′ : World} {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
     {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
@@ -295,6 +305,13 @@ module _ {Ψ : Corr Δ Δ′} {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : �
   rr≡ RenI-wkDead Y = refl
   rleaf RenI-wkDead X = refl
 
+  RenI-wkLink : ∀ {T Y} {l : Entry ΘL ΘR}
+    → RenI (wk-linkᴿ {Ψ = Ψ} {Y = Y}) (transportI σL σR δ)
+        (transportI σL σR (extOnlyI T l δ))
+  rl≡ RenI-wkLink X = refl
+  rr≡ RenI-wkLink Y = refl
+  rleaf RenI-wkLink X = refl
+
 -- the ground a left-only `∀`'s body predicts, under renaming
 injOf-ren : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′) {A B}
     (p : Ψ ⊢ A ⊑ B) {Θ} {V : Term Θ}
@@ -309,6 +326,7 @@ injOf-ren R ι⊑★ = ⇔-id
 injOf-ren R (X⊑★ x) = ⇔-id
 injOf-ren R (∀⊑ a z p) {V = V} = injOf-ren (ext-onlyᴿ R) p {V = V}
 injOf-ren R (∀⊑★ p) = ⇔-id
+injOf-ren R (∀⊑ᴸ y a z p) = ⇔-id
 injOf-ren R bot-elim = ⇔-id
 injOf-ren R bot⊑★ = ⇔-id
 
@@ -347,6 +365,8 @@ mutual
   𝒱-ren ≻ n R (∀⊑ {B = `∀ B} a z p) w h = allOnly-ren ≻ n R p w h
   𝒱-ren ≺ n R (∀⊑★ p) w h = allDeadStar-ren ≺ n R p w h
   𝒱-ren ≻ n R (∀⊑★ p) w h = G-ren n R (∀⊑★ p) w h
+  𝒱-ren ≺ n R (∀⊑ᴸ y a z p) w h = allLink-ren ≺ n R p w h
+  𝒱-ren ≻ n R (∀⊑ᴸ y a z p) w h = allLink-ren ≻ n R p w h
   𝒱-ren ≺ n R bot-elim w h = iff (λ ()) (λ ())
   𝒱-ren ≻ n R bot-elim w h = iff (λ ()) (λ ())
   𝒱-ren ≺ n R bot⊑★ w h = iff (λ ()) (λ ())
@@ -375,6 +395,7 @@ mutual
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren ≻ (suc k) R p w h)
   G-ren (suc k) R (∀⊑★ p) w h = allDeadStar-ren ≻ k R p w h
   G-ren (suc k) R bot⊑★ w h = iff (λ ()) (λ ())
+  G-ren (suc k) R (∀⊑ᴸ y a z p) w h = ⊥-elim (∀⊑ᴸ★⊥ z p)
 
   Gᵇ-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
       {A} (p : Ψ ⊢ A ⊑ ★) w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
@@ -390,6 +411,7 @@ mutual
   Gᵇ-ren d (suc k) R ι⊑★ w h = iff (λ ()) (λ ())
   Gᵇ-ren d (suc k) R (X⊑★ x) w h = iff (λ ()) (λ ())
   Gᵇ-ren d (suc k) R bot⊑★ w h = iff (λ ()) (λ ())
+  Gᵇ-ren d (suc k) R (∀⊑ᴸ y a z p) w h = ⊥-elim (∀⊑ᴸ★⊥ z p)
 
   Gᵇ≤-ren : ∀ d {n′ n} (le : n′ ≤′ n) {Ψ : Corr Δ₁ Δ₁′}
       {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′) {A} (p : Ψ ⊢ A ⊑ ★) w
@@ -515,6 +537,30 @@ mutual
     where
     hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
       RenI-↑ (RenI-extOnly (RenI-↑ (RenI-↑ h e) (onlyW⊒ w′ no t))) e′
+
+  allLink-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
+      (R : CRen Ψ Ψ′) {A B Y} (p : link Y Ψ ⊢ A ⊑ B) w
+      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
+    → RenI R δ₁ δ₂
+    → ∀ {Vl Vr} → allLink d n Y p w δ₁ Vl Vr
+        ⇔ allLink d n (ρr R Y) (renᵖ (ext-linkᴿ R) p) w δ₂ Vl Vr
+  allLink-ren d n R {Y = Y} p w h =
+    iff (λ r e le nl →
+           map₂ (ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               to (𝒱≤-ren d (≤′-trans le′ le) (ext-linkᴿ R) p w″
+                    (hL e (entryᴸ nl) e′)))
+             ) (r e le (NewLink-≡ (sym (rr≡ (RenI-↑ h e) Y)) nl)))
+        (λ r e le nl →
+           map₂ (ℰᵍ-map d _ _
+             (λ le′ w″ e′ V V′ →
+               from (𝒱≤-ren d (≤′-trans le′ le) (ext-linkᴿ R) p w″
+                      (hL e (entryᴸ nl) e′)))
+             ) (r e le (NewLink-≡ (rr≡ (RenI-↑ h e) Y) nl)))
+    where
+    hL = λ {w′} (e : w′ ⊒ w) l {t} {w″} (e′ : w″ ⊒ leftW w′ t) →
+      RenI-↑ (RenI-extLink {l = l} (RenI-↑ (RenI-↑ h e) (leftW⊒ w′ t))) e′
 
   allDead-ren : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (R : CRen Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) w
@@ -670,6 +716,26 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
       (⇔-trans (𝒱-ren d k wk-deadᴿ (σ↔ S x) _ (RenI-wkDead (ρL e) (ρR e)))
         (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-deadᴿ (σ↔ S x)) _))
 
+  -- a linked variable's interpretation extends on the left only
+  SubI-extLink : ∀ {T Y Y′} (eq : σr S Y ≡ ＇ Y′) (l : Entry (ΔL w) (ΔR w))
+    → SubI S d N w δ₁ δ₂
+    → SubI (exts-linkˢ S eq) d N w (extOnlyI T l δ₁) (extOnlyI T l δ₂)
+  sl≡ (SubI-extLink eq l h) Fin.zero = refl
+  sl≡ (SubI-extLink {T = T} eq l h) (Fin.suc X) =
+    trans (sl≡ h X) (sym (•ˢ-shift T (δl δ₂) (σl S X)))
+  sr≡ (SubI-extLink eq l h) Y = sr≡ h Y
+  sonly (SubI-extLink eq l h) (only-link x) e {k} pos lt =
+    ⇔-trans (sonly h x e pos lt)
+      (⇔-trans (𝒱-ren d k wk-linkᴿ (σo S x) _ (RenI-wkLink (ρL e) (ρR e)))
+        (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-linkᴿ (σo S x)) _))
+  spair (SubI-extLink eq l h) ↔-link-here e {k} lt =
+    ⇔-trans (𝒱-XY d k ↔-link-here _)
+      (𝒱-substR d k (sym eq) (X⊑Y ↔-link-here) _)
+  spair (SubI-extLink eq l h) (↔-link x) e {k} lt =
+    ⇔-trans (spair h x e lt)
+      (⇔-trans (𝒱-ren d k wk-linkᴿ (σ↔ S x) _ (RenI-wkLink (ρL e) (ρR e)))
+        (𝒱-substR d k (renameᵗ-id _) (renᵖ wk-linkᴿ (σ↔ S x)) _))
+
   -- a paired variable, read now
   var-⇔ : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {n} → SubI S d N w δ₁ δ₂ → n < N
     → ∀ {Vl Vr} → entry d n w (leaf δ₁ X) Vl Vr
@@ -713,6 +779,13 @@ injOf-subst S nv ι⊑★ = ⇔-id
 injOf-subst S () (X⊑★ x)
 injOf-subst S nv (∀⊑ a z p) {V = V} = injOf-subst (exts-onlyˢ S) a p {V = V}
 injOf-subst S nv (∀⊑★ p) = ⇔-id
+injOf-subst {Ψ′ = Ψ′} S nv (∀⊑ᴸ {Y = Y} y a z p) {V = V} =
+  injOf-substᴸ {V = V} (σrv S y)
+  where
+  injOf-substᴸ : ∀ {Θ} {V : Term Θ}
+      (t : Σ[ Y′ ∈ _ ] (σr S Y ≡ ＇ Y′ × Ψ′ ∋ Y′ rv))
+    → injOf (∀⊑ᴸ y a z p) V ⇔ injOf (substᵖᴸ S t a z p) V
+  injOf-substᴸ (Y′ , eq , y′) = ⇔-id
 injOf-subst S nv bot-elim = ⇔-id
 injOf-subst S nv bot⊑★ = ⇔-id
 
@@ -757,6 +830,10 @@ mutual
     allOnly-subst ≻ n S p w h lt
   𝒱-subst ≺ n S (∀⊑★ p) w h pos lt = allDeadStar-subst ≺ n S p w h lt
   𝒱-subst ≻ n S (∀⊑★ p) w h pos lt = G-subst n S (∀⊑★ p) w h lt
+  𝒱-subst ≺ n S (∀⊑ᴸ y a z p) w h pos lt =
+    allLink-subst ≺ n S (σrv S y) a z y p w h lt
+  𝒱-subst ≻ n S (∀⊑ᴸ y a z p) w h pos lt =
+    allLink-subst ≻ n S (σrv S y) a z y p w h lt
   𝒱-subst ≺ n S bot-elim w h pos lt = iff (λ ()) (λ ())
   𝒱-subst ≻ n S bot-elim w h pos lt = iff (λ ()) (λ ())
   𝒱-subst ≺ n S bot⊑★ w h pos lt = iff (λ ()) (λ ())
@@ -789,6 +866,7 @@ mutual
   G-subst (suc k) S (∀⊑★ p) w h lt =
     allDeadStar-subst ≻ k S p w h (pred< lt)
   G-subst (suc k) S bot⊑★ w h lt = iff (λ ()) (λ ())
+  G-subst (suc k) S (∀⊑ᴸ y a z p) w h lt = ⊥-elim (∀⊑ᴸ★⊥ z p)
 
   -- the body of a left-only `∀`, which is not a variable: at stage
   -- k + 1 it reads the entries at stage k only, so the substitution
@@ -810,6 +888,7 @@ mutual
   Gᵇ-subst d (suc k) S nv ι⊑★ w h lt = iff (λ ()) (λ ())
   Gᵇ-subst d (suc k) S () (X⊑★ x) w h lt
   Gᵇ-subst d (suc k) S nv bot⊑★ w h lt = iff (λ ()) (λ ())
+  Gᵇ-subst d (suc k) S nv (∀⊑ᴸ y a z p) w h lt = ⊥-elim (∀⊑ᴸ★⊥ z p)
 
   Gᵇ≤-subst : ∀ d {n′ n} (le : n′ ≤′ n) {Ψ : Corr Δ₁ Δ₁′}
       {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′) {A} → NonVar A
@@ -948,6 +1027,52 @@ mutual
     hO = λ {w′} (e : w′ ⊒ w) no {t} {w″} (e′ : w″ ⊒ onlyW w′ no t) →
       SubI-↑ (SubI-extOnly (entryᴼ no)
         (SubI-↑ (SubI-↑ h e) (onlyW⊒ w′ no t))) e′
+
+  -- a linked `∀`, given the image of its `rvar`
+  allLink-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
+      (S : PSub Ψ Ψ′) {A B Y}
+      (t : Σ[ Y′ ∈ TyVar Δ₂′ ] (σr S Y ≡ ＇ Y′ × Ψ′ ∋ Y′ rv))
+      (a : NonVar A) (z : Fin.zero ∈ᵗ A) (y : Ψ ∋ Y rv)
+      (p : link Y Ψ ⊢ A ⊑ B) {N} w
+      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
+    → SubI S d N w δ₁ δ₂ → n < N
+    → ∀ {Vl Vr} → 𝒱 d n (∀⊑ᴸ y a z p) w δ₁ Vl Vr
+        ⇔ 𝒱 d n (substᵖᴸ S t a z p) w δ₂ Vl Vr
+  allLink-subst ≺ n S (Y′ , eq , y′) a z y p w h lt =
+    allLink-subst′ ≺ n S eq p w h lt
+  allLink-subst ≻ n S (Y′ , eq , y′) a z y p w h lt =
+    allLink-subst′ ≻ n S eq p w h lt
+
+  allLink-subst′ : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
+      (S : PSub Ψ Ψ′) {A B Y Y′} (eq : σr S Y ≡ ＇ Y′)
+      (p : link Y Ψ ⊢ A ⊑ B) {N} w
+      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
+      {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
+    → SubI S d N w δ₁ δ₂ → n < N
+    → ∀ {Vl Vr} → allLink d n Y p w δ₁ Vl Vr
+        ⇔ allLink d n Y′ (substᵖ (exts-linkˢ S eq) p) w δ₂ Vl Vr
+  allLink-subst′ d n S {Y = Y} {Y′} eq p w {δ₁} {δ₂} h lt =
+    iff (λ r e le nl →
+           map₂ (ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               to (𝒱≤-subst d (≤′-trans le′ le) (exts-linkˢ S eq) p w″
+                    (hL e (entryᴸ nl) e′) pos′
+                    (below (≤′-trans le′ le) lt)))
+             ) (r e le (NewLink-≡ (sym (ty e)) nl)))
+        (λ r e le nl →
+           map₂ (ℰᵍ-map⁺ d _ _
+             (λ le′ pos′ w″ e′ V V′ →
+               from (𝒱≤-subst d (≤′-trans le′ le) (exts-linkˢ S eq) p w″
+                      (hL e (entryᴸ nl) e′) pos′
+                      (below (≤′-trans le′ le) lt)))
+             ) (r e le (NewLink-≡ (ty e) nl)))
+    where
+    ty : ∀ {w′} (e : w′ ⊒ w) → δr (δ₁ ↑ᴵ e) Y ≡ δr (δ₂ ↑ᴵ e) Y′
+    ty e = trans (sr≡ (SubI-↑ h e) Y) (cong (substᵗ (δr (δ₂ ↑ᴵ e))) eq)
+    hL = λ {w′} (e : w′ ⊒ w) l {t} {w″} (e′ : w″ ⊒ leftW w′ t) →
+      SubI-↑ (SubI-extLink {T = ＇ Fin.zero} eq l
+        (SubI-↑ (SubI-↑ h e) (leftW⊒ w′ t))) e′
 
   allDead-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′}
       (S : PSub Ψ Ψ′) {A} (p : dead Ψ ⊢ A ⊑ ★) {N} w

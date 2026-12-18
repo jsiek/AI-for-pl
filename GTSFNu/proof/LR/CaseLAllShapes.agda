@@ -32,8 +32,10 @@ open import CastTerms using (Term)
 open import proof.LR.Precision
 open import proof.LR.Relation
 open import proof.LR.Positions using (_at_∈_; at★; at→∈; ∈→at; keep→;
-  keep←; pair→; only⊑; unall; ★⊑; ★-unren; fresh→; fresh←; zero∉⇑)
-open import proof.LR.GroundAgree using (only★; Shape; sb; sv; sf; sa; sn;
+  keep←; pair→; only⊑; unall; ★⊑; ★-unren; fresh→; fresh←; zero∉⇑;
+  at-unique; at-all)
+open import proof.LR.PrecisionSubst using (only★; ∀⊑ᴸ★⊥)
+open import proof.LR.GroundAgree using (Shape; sb; sv; sf; sa; sn;
   shapeOf; down; shape-in; down≡sf; down≡sa; nv-sv; deadShape; shape-cast;
   injOf-sf; injOf-sa)
 open import TypeRenaming using (∈→≢★)
@@ -60,6 +62,47 @@ crossOPL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A B : Ty (suc Δ)} {C : Ty (suc Δ�
 crossOPL c zA p₁ r₁ with ∈→at zA
 crossOPL c zA p₁ r₁ | π , x =
   at★ (pair→ r₁ ↔-here (keep→ c refl x)) (unall (only⊑ p₁ only-here x))
+
+-- source `∀⊑∀`, target `∀⊑ᴸ`: the binder's position holds the right's
+-- bound variable in one and the free Y in the other
+crossPLL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A B : Ty (suc Δ)} {C : Ty (suc Δ′)}
+    {Φs Φt : Corr Δ Δ′} {Y}
+  → extᵐ ν ⊢ A ∼ B → pair Φs ⊢ A ⊑ C → zero ∈ᵗ B
+  → link Y Φt ⊢ B ⊑ `∀ C → ⊥
+crossPLL c p₁ zB r₁ with ∈→at zB
+crossPLL c p₁ zB r₁ | π , x with pair→ r₁ ↔-link-here x
+crossPLL c p₁ zB r₁ | π , x | at-all j
+    with at-unique (pair→ p₁ ↔-here (keep← c refl x)) j
+crossPLL c p₁ zB r₁ | π , x | at-all j | ()
+
+-- source `∀⊑ᴸ`, target `∀⊑∀`
+crossLPL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A B : Ty (suc Δ)} {C : Ty (suc Δ′)}
+    {Φs Φt : Corr Δ Δ′} {Y}
+  → extᵐ ν ⊢ A ∼ B → zero ∈ᵗ A → link Y Φs ⊢ A ⊑ `∀ C
+  → pair Φt ⊢ B ⊑ C → ⊥
+crossLPL c zA p₁ r₁ with ∈→at zA
+crossLPL c zA p₁ r₁ | π , x with pair→ p₁ ↔-link-here x
+crossLPL c zA p₁ r₁ | π , x | at-all j
+    with at-unique (pair→ r₁ ↔-here (keep→ c refl x)) j
+crossLPL c zA p₁ r₁ | π , x | at-all j | ()
+
+-- source `∀⊑`, target `∀⊑ᴸ`: a `★` and Y at one position
+crossOLL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A B : Ty (suc Δ)} {C : Ty Δ′}
+    {Φs Φt : Corr Δ Δ′} {Y}
+  → extᵐ ν ⊢ A ∼ B → only Φs ⊢ A ⊑ C → zero ∈ᵗ B → link Y Φt ⊢ B ⊑ C
+  → ⊥
+crossOLL c p₁ zB r₁ with ∈→at zB
+crossOLL c p₁ zB r₁ | π , x =
+  at★ (pair→ r₁ ↔-link-here x) (only⊑ p₁ only-here (keep← c refl x))
+
+-- source `∀⊑ᴸ`, target `∀⊑`
+crossLOL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A B : Ty (suc Δ)} {C : Ty Δ′}
+    {Φs Φt : Corr Δ Δ′} {Y}
+  → extᵐ ν ⊢ A ∼ B → zero ∈ᵗ A → link Y Φs ⊢ A ⊑ C → only Φt ⊢ B ⊑ C
+  → ⊥
+crossLOL c zA p₁ r₁ with ∈→at zA
+crossLOL c zA p₁ r₁ | π , x =
+  at★ (pair→ p₁ ↔-link-here x) (only⊑ r₁ only-here (keep→ c refl x))
 
 -- a dead variable does not occur
 deadIn : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty (suc Δ)} {π}
@@ -89,6 +132,7 @@ deadZ p z | π , x = deadIn p x
   → ∀ {X} → X ∈ᵗ A → ⊥
 ⊑ι-closed ι⊑ι ()
 ⊑ι-closed (∀⊑ Anv z p) (∈-all x) = ⊑ι-closed p x
+⊑ι-closed (∀⊑ᴸ y Anv z p) (∈-all x) = ⊑ι-closed p x
 
 -- left `inst` alone, source `∀⊑∀`: the left sends X to `★` (`fresh←`),
 -- where the right keeps its partner (`instPair` at the right's
@@ -101,6 +145,27 @@ instPairL {B = B} zA c p₁ r with ∈→at zA
 instPairL {B = B} zA c p₁ r | π , x =
   at★ (pair→ p₁ ↔-here x)
     (unall (★⊑ (★-unren suc B (fresh← c (zero∉⇑ B) x)) r))
+
+-- left `inst` alone, source `∀⊑ᴸ`: the left sends X to `★` where the
+-- source puts Y
+instLinkL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
+    {C : Ty Δ′} {Φs Φt : Corr Δ Δ′} {Y}
+  → zero ∈ᵗ A → instᵐ ν ⊢ A ∼ ⇑ᵗ B → link Y Φs ⊢ A ⊑ C → Φt ⊢ B ⊑ C
+  → ⊥
+instLinkL {B = B} zA c p₁ r with ∈→at zA
+instLinkL {B = B} zA c p₁ r | π , x =
+  at★ (pair→ p₁ ↔-link-here x)
+    (★⊑ (★-unren suc B (fresh← c (zero∉⇑ B) x)) r)
+
+-- left `gen` alone, target `∀⊑ᴸ`
+genLinkL : ∀ {Δ Δ′} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
+    {C : Ty Δ′} {Φs Φt : Corr Δ Δ′} {Y}
+  → zero ∈ᵗ B → genᵐ ν ⊢ ⇑ᵗ A ∼ B → Φs ⊢ A ⊑ C → link Y Φt ⊢ B ⊑ C
+  → ⊥
+genLinkL {A = A} zB c p r₁ with ∈→at zB
+genLinkL {A = A} zB c p r₁ | π , x =
+  at★ (pair→ r₁ ↔-link-here x)
+    (★⊑ (★-unren suc A (fresh→ c (zero∉⇑ A) x)) p)
 
 -- left `gen` alone, target `∀⊑∀`: the new variable sits below a `★` of
 -- the source (`fresh→`), where the right has `★` too
@@ -143,6 +208,7 @@ injOf-none {B = `∀ B} (∀⊑ a z r) ng {V = V} =
     {V = V}
 injOf-none (∀⊑★ p) ng with subst NoGround (deadShape p) ng
 injOf-none (∀⊑★ p) ng | ()
+injOf-none (∀⊑ᴸ y a z p) ng = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf-none bot⊑★ ng = tt
 
 -- the converses of `injOf-sf`, `injOf-sa`
@@ -156,6 +222,7 @@ injOf→sf {A = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf→sf p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)) {V = V} i
 injOf→sf (∀⊑★ p) eq i with trans (sym (deadShape p)) eq
 injOf→sf (∀⊑★ p) eq i | ()
+injOf→sf (∀⊑ᴸ y a z p) eq i = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf→sf bot⊑★ () i
 
 injOf→sa : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) {X} → X ∈ᵗ A
@@ -168,6 +235,7 @@ injOf→sa {A = `∀ A} (∀⊑ a z p) x eq {V = V} i =
   injOf→sa p z
     (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a)) {V = V} i
 injOf→sa (∀⊑★ p) x eq i = i
+injOf→sa (∀⊑ᴸ y a z p) x eq i = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf→sa bot⊑★ (∈-all ()) eq i
 
 -- bodies of the same shape predict the same ground

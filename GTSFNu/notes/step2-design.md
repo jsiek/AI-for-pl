@@ -7,24 +7,32 @@ the step is done, the lasting content moves into
 
 ## Status
 
-Stages 2-4 are done except Finding F3: every module checks and
-`make check` passes, with `dynamic-gradual-guarantee` taking the
-premise `F3Rows` (`proof/LR/F3Rows`), the two rows of the cast
-induction that are not proved (F3 below).  `castLemma : F3Rows →
-CastLemma` (`proof/LR/CastInduction`) and `fundamental`, `dgg`,
-`dynamic-gradual-guarantee` take it; `GradualGuaranteeExamples` is
-parameterized by it.  Relation size (by `metrics_nu.py`): 543 code
-lines and 149 definitions (main: 601 and 166).
+F3 is being closed by option Q of [step2-q-check.md](step2-q-check.md)
+(decided 2026-12-18).  Q's first stage is done: the definitions and
+every coverage clause, with `make check` passing.
 
-F3 was decided as option P of [step2-f3-check.md](step2-f3-check.md)
-(2026-12-18).  Done under P: the shape in which the right's `inst`
-body keeps its `∀` is empty in both rows (`Positions.instAllOP`,
-`genAllOP`), so both rows now assume `NotAllᶜ c₁′`.  Not done: the
-rows themselves; see F3's status for why the work stopped.
+* Added: `Corr`'s `rvar` and `link`, the memberships `↔-rvar`,
+  `↔-link-here`, `↔-link`, `only-rvar`, `only-link`, `orph-rvar`,
+  `orph-link` and `_∋_rv`, the rule `∀⊑ᴸ`, the relation clause
+  `allLink` (with `NewLink`, `leftW`), and their clauses in
+  `InterpProps`, `Monotone`, `PrecisionSubst`, `SubstLemma`.
+* `⊑-unique` is proved by positions (no `forget`).
+* `dynamic-gradual-guarantee` still takes the premise `F3Rows`, which
+  now also holds Q's unproved rows: `linkRow` (every row of the cast
+  induction whose source or target derivation has head `∀⊑ᴸ`) and
+  `linkLL` (the left cast alone, a left `∀ᶜ` with both bodies linked).
+  The other link shapes of the left cast alone are refuted by
+  positions (`CaseLAllShapes`: `crossPLL`, `crossLPL`, `crossOLL`,
+  `crossLOL`, `instLinkL`, `genLinkL`).
+* Relation size (by `metrics_nu.py`): 615 code lines and 172
+  definitions (main: 601 and 166; Q's estimate: about 600 and 168).
 
-Deleted in Step 2's last stage: the Step 1a modules `ConvMain`,
-`ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and
-`StarAgree` (no module reached it from `All.agda`).
+Not done: lemma L, the row `rightInst`, the link-source rows, and the
+deletions that follow from them (Q's stages 2 and 3).
+
+Deleted earlier in Step 2: the Step 1a modules `ConvMain`,
+`ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and `StarAgree`
+(no module reached it from `All.agda`).
 
 ## Example: before and after
 
@@ -618,6 +626,39 @@ The port's choices (stage 4, after A+):
   for `ν ‼ Z ≡ ★∼X∼★`, `toW sL Z eq to★-cross` is
   `_! ⦃ X∼★ᶜ eq ⦄ (id α)`.  `compat-⟨⟩` takes the cast lemma as an
   argument; `compat-⊑⟨⟩` uses `castLemmaR` (the right cast alone).
+
+* Q's `rvar` has no left variable, so `PrecisionImp`'s embedding is
+  defined only for correspondences without `rvar` and `link`: `NoRv Φ`
+  computes (`NoRv (pair Φ) = NoRv Φ`, `NoRv (rvar Φ) = ⊥`), and
+  `embed` takes it as an irrelevant instance argument.  Example:
+  `embed (pair (only []))` needs `NoRv (pair (only []))`, which
+  reduces to `⊤` and is filled in; `embed (rvar [])` does not
+  type-check.
+* The reveal of a type application (`RevealSubst.revS`, `conS`), and
+  through it `TyAppReveal`, `CompatTyApp` and `fundamental`, take
+  `⦃ NoRv Φ ⦄` rather than a link clause: no term precision rule
+  creates an `rvar`.  Example: the guarantee calls `fundamental` at
+  `Φ = []`, where `NoRv [] = ⊤`.
+* `pair←` (in `Positions` and `GroundAgree`) takes `Sole Φ X Y`: X is
+  Y's only partner and Y is not an `rvar`.  Example: under
+  `link Y (link Y Φ)` both 0 and 1 are partners of Y, so a right
+  occurrence of Y does not say which left variable sits there.  Every
+  caller passes `sole-here` at `pair Φ`.
+* `⊑-unique` refutes each overlap of the `∀` rules by the binder's
+  position.  Example: `∀X.X→X ⊑ ∀Y.Y→Y` by `∀⊑∀` puts Y at the domain;
+  by `∀⊑` the domain would hold `★` (`only⊑`), by `∀⊑ᴸ` a free Y′
+  (`at-unique`: 0 is not `suc Y′`).
+* A linked `∀` is never below `★` (`PrecisionSubst.∀⊑ᴸ★⊥`, from
+  `only★` moved there): its variable occurs and would be left-only.
+  Example: `∀X.X→X ⊑ ★` is `∀⊑` or `∀⊑★`, never `∀⊑ᴸ`.  So every
+  clause into `★` refutes `∀⊑ᴸ` in one line.
+* `onlyW w no t` is defined as `leftW w t` (the left-only clause's
+  world does not read `NewOnly`).  Example: `allLink` and `allOnly`
+  extend w by the same left name, only the entry differs.
+* Q's unproved rows are one field each of `F3Rows` (`linkRow`,
+  `linkLL`), stated as the rows the induction calls, so that removing
+  them later only touches the dispatch.  Example: `step∀ c c′ … p r`
+  with `p = ∀⊑ᴸ …` calls `F3Rows.linkRow f3 (∀ᶜ c) c′ … (inj₁ isLink)`.
 
 
 ## Findings

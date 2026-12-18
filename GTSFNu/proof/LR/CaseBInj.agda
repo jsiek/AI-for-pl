@@ -50,7 +50,8 @@ open import proof.LR.Frame using (cast)
 open import Primitives using (κℕ)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; substᵖ)
+open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; σrv;
+  substᵖ; ∀⊑ᴸ★⊥)
 open import proof.LR.Monotone using (𝒱≤-cast; Gᵇ→Gᵇ≤; Gᵇ≤→Gᵇ;
   funRel-down; allPair-down; injFun-rename; injAll-rename)
 open import proof.LR.Expression using (MFrame; mplug; renameMFrame;
@@ -157,6 +158,7 @@ deadPairˢ : ∀ {Ψ : Corr Δ Δ′} → PSub (dead Ψ) (pair Ψ)
 σr deadPairˢ Y = ＇ suc Y
 σ↔ deadPairˢ (↔-dead x) = X⊑Y (↔-pair x)
 σo deadPairˢ (only-dead x) = X⊑★ (only-pair x)
+σrv deadPairˢ (rv-dead y) = _ , refl , rv-pair y
 
 -- the body of a dead `∀` below `★`, its variable paired with `∀★`'s
 dp : ∀ {Ψ : Corr Δ Δ′} {A} → dead Ψ ⊢ A ⊑ ★ → pair Ψ ⊢ A ⊑ ★
@@ -256,6 +258,7 @@ lift⇒ {B = `∀ A} (∀⊑ a z p) eq
 lift⇒ {B = `∀ A} (∀⊑ a z p) eq | p′ , L = ∀⊑ a z p′ , l-all L
 lift⇒ (∀⊑★ p) eq with trans (sym (deadShape p)) eq
 lift⇒ (∀⊑★ p) eq | ()
+lift⇒ (∀⊑ᴸ y a z p) eq = ⊥-elim (∀⊑ᴸ★⊥ z p)
 lift⇒ bot⊑★ ()
 
 lift∀ : ∀ {Φ : Corr Δ Δ′} {B} (r : Φ ⊢ B ⊑ ★) → shapeOf B ≡ sa
@@ -269,6 +272,7 @@ lift∀ {B = `∀ A} (∀⊑ a z p) eq
       (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a))
 lift∀ {B = `∀ A} (∀⊑ a z p) eq | p′ , L = ∀⊑ a z p′ , l-all L
 lift∀ (∀⊑★ p) eq = ∀⊑∀ (dp p) , l-dead p
+lift∀ (∀⊑ᴸ y a z p) eq = ⊥-elim (∀⊑ᴸ★⊥ z p)
 lift∀ bot⊑★ eq = bot-elim , l-bot
 
 -- the prediction of the original derivation, for an injection at the

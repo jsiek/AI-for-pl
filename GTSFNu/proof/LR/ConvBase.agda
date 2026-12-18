@@ -78,14 +78,9 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-functional (↔-only x) (↔-only y) = ↔-functional x y
 ↔-functional (↔-dead x) (↔-dead y) = ↔-functional x y
 ↔-functional (↔-gonly x) (↔-gonly y) = cong suc (↔-functional x y)
-
-↔-injective : ∀ {Φ : Corr Δ Δ′} {X X′ Y}
-  → Φ ∋ X ↔ Y → Φ ∋ X′ ↔ Y → X ≡ X′
-↔-injective ↔-here ↔-here = refl
-↔-injective (↔-pair x) (↔-pair y) = cong suc (↔-injective x y)
-↔-injective (↔-only x) (↔-only y) = cong suc (↔-injective x y)
-↔-injective (↔-dead x) (↔-dead y) = cong suc (↔-injective x y)
-↔-injective (↔-gonly x) (↔-gonly y) = cong suc (↔-injective x y)
+↔-functional (↔-rvar x) (↔-rvar y) = cong suc (↔-functional x y)
+↔-functional ↔-link-here ↔-link-here = refl
+↔-functional (↔-link x) (↔-link y) = ↔-functional x y
 
 ↔-only-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X only → ⊥
 ↔-only-⊥ ↔-here ()
@@ -93,6 +88,9 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-only-⊥ (↔-only x) (only-only y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-dead x) (only-dead y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-gonly x) (only-gonly y) = ↔-only-⊥ x y
+↔-only-⊥ (↔-rvar x) (only-rvar y) = ↔-only-⊥ x y
+↔-only-⊥ ↔-link-here ()
+↔-only-⊥ (↔-link x) (only-link y) = ↔-only-⊥ x y
 
 ↔-dead-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X dead → ⊥
 ↔-dead-⊥ ↔-here ()

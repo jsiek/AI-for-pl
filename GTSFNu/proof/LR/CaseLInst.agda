@@ -97,6 +97,7 @@ instB★ {B = `∀ B₁} nv z c ne σ ()
   → ∀ {X} → X ∈ᵗ A → ⊥
 ⊑ι-closed ι⊑ι ()
 ⊑ι-closed (∀⊑ Anv z p) (∈-all x) = ⊑ι-closed p x
+⊑ι-closed (∀⊑ᴸ y Anv z p) (∈-all x) = ⊑ι-closed p x
 
 -- the source's left-only clause, or stage 0 (`≻` into `★`)
 onlyOr0 : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A C′} (a : NonVar A)

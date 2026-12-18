@@ -26,6 +26,7 @@ module proof.LR.CaseLAll where
 --   * The impossible shapes are in `proof.LR.CaseLAllShapes`.
 
 open import Data.Empty using (⊥-elim)
+open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
 open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
@@ -86,6 +87,7 @@ Gᵇ→𝒱 n ★⊑★ () nv w g
 Gᵇ→𝒱 n ι⊑★ () nv w g
 Gᵇ→𝒱 n (X⊑★ x) i () w g
 Gᵇ→𝒱 n bot⊑★ (∈-all ()) nv w g
+Gᵇ→𝒱 n (∀⊑ᴸ y a z p) i nv w g = ⊥-elim (∀⊑ᴸ★⊥ z p)
 Gᵇ→𝒱 zero (⇒⊑★ p q) i nv w g = tt
 Gᵇ→𝒱 (suc k) (⇒⊑★ p q) i nv w g = g
 Gᵇ→𝒱 zero (∀⊑ a z p) i nv w g = tt
@@ -100,6 +102,7 @@ Gᵇ→𝒱 (suc k) (∀⊑★ p) i nv w g = g
 𝒱→Gᵇ n ι⊑★ () nv w a
 𝒱→Gᵇ n (X⊑★ x) i () w a
 𝒱→Gᵇ n bot⊑★ (∈-all ()) nv w a
+𝒱→Gᵇ n (∀⊑ᴸ y b z p) i nv w a = ⊥-elim (∀⊑ᴸ★⊥ z p)
 𝒱→Gᵇ zero (⇒⊑★ p q) i nv w a = tt
 𝒱→Gᵇ (suc k) (⇒⊑★ p q) i nv w a = a
 𝒱→Gᵇ zero (∀⊑ b z p) i nv w a = tt

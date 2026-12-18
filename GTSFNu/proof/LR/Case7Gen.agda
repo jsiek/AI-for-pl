@@ -64,7 +64,7 @@ open import proof.LR.ConvBase using (ℰ-steps?; stay; step)
 open import proof.LR.IdentityCast using (toℰ; fromℰ)
 open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★; RenI; rl≡;
   rr≡; rleaf; RenI-↑; 𝒱-ren; ren-ty)
-open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly;
+open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly; renRv;
   renᵖ)
 open import proof.LR.ConvLemma using (PreB; pre≡; PreB-↑)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
@@ -637,6 +637,7 @@ toGonly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → CRen (only Φ) (gonly Φ)
 ren↔ toGonly (↔-only x) = ↔-gonly x
 renOnly toGonly only-here = only-gonly-here
 renOnly toGonly (only-only o) = only-gonly o
+renRv toGonly (rv-only y) = rv-gonly y
 
 ------------------------------------------------------------------------
 -- Case 7 into `∀⊑∀`

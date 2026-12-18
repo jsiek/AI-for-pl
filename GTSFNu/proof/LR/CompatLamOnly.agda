@@ -56,7 +56,7 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Steps using (_—→^_[_]_; none; more; Runs)
 open import proof.LR.Semantic
-open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ)
+open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; ∀⊑ᴸ★⊥)
 open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; onlyW⊒; ∘↪-idʳ;
   ∘↪-idˡ; ∘↪-assoc)
 open import proof.LR.Monotone using (𝒱≤-cast)
@@ -144,6 +144,7 @@ injOf≺ n (⇒⊑★ p q) w (ƛ N) ()
 injOf≺ n (⇒⊑★ p q) w (Λ vU) ()
 injOf≺ n (⇒⊑★ p q) w ($ κ) ()
 injOf≺ n (∀⊑ Anv z p) w vU a = proj₁ a
+injOf≺ n (∀⊑ᴸ y Anv z p) w vU a = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf≺ n (∀⊑★ p) w (vU 《 i 》) a = proj₁ a
 injOf≺ n (∀⊑★ p) w (ƛ N) ()
 injOf≺ n (∀⊑★ p) w (Λ vU) ()
@@ -161,6 +162,7 @@ injOf≻ j (⇒⊑★ p q) w (ƛ N) ()
 injOf≻ j (⇒⊑★ p q) w (Λ vU) ()
 injOf≻ j (⇒⊑★ p q) w ($ κ) ()
 injOf≻ j (∀⊑ Anv z p) w vU a = proj₁ a
+injOf≻ j (∀⊑ᴸ y Anv z p) w vU a = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf≻ j (∀⊑★ p) w (vU 《 i 》) a = proj₁ a
 injOf≻ j (∀⊑★ p) w (ƛ N) ()
 injOf≻ j (∀⊑★ p) w (Λ vU) ()

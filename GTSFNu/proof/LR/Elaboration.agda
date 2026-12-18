@@ -61,10 +61,10 @@ open import proof.LR.PrecisionImp
 -- Contexts
 ------------------------------------------------------------------------
 
-rightCtx : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → PrecCtx Φ → TermCtx Δ′
+rightCtx : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ → PrecCtx Φ → TermCtx Δ′
 rightCtx = map rightTy
 
-data CtxRel {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+data CtxRel {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     (eqμ : EnvOf μ Φ) : CtxImp μ → PrecCtx Φ → Set where
   rel-[] : CtxRel eqμ [] []
   rel-∷ : ∀ {γᴳ γ A B p}
@@ -73,14 +73,14 @@ data CtxRel {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
     → CtxRel eqμ γᴳ γ
     → CtxRel eqμ (ctx-imp A B p ∷ γᴳ) (⟪ A , B″ , back eqμ p B″ e ⟫ ∷ γ)
 
-rel-tgt : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+rel-tgt : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     {eqμ : EnvOf μ Φ} {γᴳ} {γ : PrecCtx Φ}
   → CtxRel eqμ γᴳ γ
   → tgtCtxⁱ γᴳ ≡ T.renameCtx (embed Φ) (rightCtx γ)
 rel-tgt rel-[] = refl
 rel-tgt (rel-∷ B″ e r) = cong₂ _∷_ e (rel-tgt r)
 
-rel-lookup : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+rel-lookup : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     {eqμ : EnvOf μ Φ} {γᴳ} {γ : PrecCtx Φ} {x A B p}
   → CtxRel eqμ γᴳ γ
   → γᴳ ∋ⁱ x ⦂ ctx-imp A B p
@@ -91,14 +91,14 @@ rel-lookup (rel-∷ B₀″ e₀ r) (Sⁱ x∈) with rel-lookup r x∈
 rel-lookup (rel-∷ B₀″ e₀ r) (Sⁱ x∈) | B″ , e , x∈ᵖ , y∈ =
   B″ , e , Sᵖ x∈ᵖ , T.S y∈
 
-shift-embed-pair : ∀ {Δ Δ′} (Φ : Corr Δ Δ′) (B″ : Ty Δ′)
+shift-embed-pair : ∀ {Δ Δ′} (Φ : Corr Δ Δ′) ⦃ _ : NoRv Φ ⦄ (B″ : Ty Δ′)
   → ⇑ᵗ (renameᵗ (embed Φ) B″) ≡ renameᵗ (embed (pair Φ)) (⇑ᵗ B″)
 shift-embed-pair Φ B″ =
   trans (renameᵗ-comp (embed Φ) suc B″)
     (sym (trans (renameᵗ-comp suc (embed (pair Φ)) B″)
       (renameᵗ-cong B″ (λ X → refl))))
 
-rel-lift-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+rel-lift-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     {eqμ : EnvOf μ Φ} {γᴳ γᴳ′} {γ : PrecCtx Φ}
   → CtxRel eqμ γᴳ γ
   → LiftCtxⁱ (I.extᵐ μ) γᴳ γᴳ′
@@ -113,7 +113,7 @@ rel-lift-pair {Φ = Φ} {eqμ = eqμ} (rel-∷ B″ e r) (lift-∷ {p′ = p′}
   where
   e′ = trans (cong ⇑ᵗ e) (shift-embed-pair Φ B″)
 
-rel-lift-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+rel-lift-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     {eqμ : EnvOf μ Φ} {γᴳ γᴳ′} {γ : PrecCtx Φ}
   → CtxRel eqμ γᴳ γ
   → LiftCtxⁱ (I.instᵐ μ) γᴳ γᴳ′
@@ -124,13 +124,13 @@ rel-lift-only {Φ = Φ} (rel-∷ B″ e r) (lift-∷ l) with rel-lift-only r l
 rel-lift-only {Φ = Φ} (rel-∷ B″ e r) (lift-∷ l) | γ′ , lo , r′ =
   _ , lo-∷ lo , rel-∷ B″ (embed-under-only Φ B″ e) r′
 
-lift-right-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ}
+lift-right-pair : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
     {γ′ : PrecCtx (pair Φ)}
   → LiftPair γ γ′ → rightCtx γ′ ≡ ⇑ᶜ (rightCtx γ)
 lift-right-pair lp-[] = refl
 lift-right-pair (lp-∷ lp) = cong (_ ∷_) (lift-right-pair lp)
 
-lift-right-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ}
+lift-right-only : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
     {γ′ : PrecCtx (only Φ)}
   → LiftOnly γ γ′ → rightCtx γ′ ≡ rightCtx γ
 lift-right-only lo-[] = refl
@@ -143,28 +143,29 @@ lift-right-only (lo-∷ lo) = cong (_ ∷_) (lift-right-only lo)
 ≡-irrel : ∀ {a} {A : Set a} {x y : A} (e e′ : x ≡ y) → e ≡ e′
 ≡-irrel refl refl = refl
 
-back-irrel : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ} {A B : Ty Δ}
+back-irrel : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
+    {A B : Ty Δ}
   → (eqμ : EnvOf μ Φ)
   → (p : μ I.⊢ A ⊑ B) (B″ : Ty Δ′)
   → (e e′ : B ≡ renameᵗ (embed Φ) B″)
   → back eqμ p B″ e ≡ back eqμ p B″ e′
 back-irrel eqμ p B″ e e′ = cong (back eqμ p B″) (≡-irrel e e′)
 
-reindex : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {N N″ A B}
+reindex : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ} {N N″ A B}
     {q q′ : Φ ⊢ A ⊑ B}
   → q ≡ q′
   → Φ ∣ γ ⊢ N ⊑ N″ ⦂ A ⊑ B ∶ q
   → Φ ∣ γ ⊢ N ⊑ N″ ⦂ A ⊑ B ∶ q′
 reindex refl N⊑ = N⊑
 
-back-const : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+back-const : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
   → (eqμ : EnvOf μ Φ) (κ : Const)
   → (e : constTy κ ≡ renameᵗ (embed Φ) (constTy κ))
   → back eqμ (GTI.constTy-⊑ μ κ) (constTy κ) e ≡ constTy-⊑ κ
 back-const eqμ (κℕ n) refl = refl
 back-const eqμ (κ𝔹 b) refl = refl
 
-back-prim : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+back-prim : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
   → (eqμ : EnvOf μ Φ) (op : Prim)
   → (e : primResultTy op ≡ renameᵗ (embed Φ) (primResultTy op))
   → back eqμ (GTI.primResultTy-⊑ μ op) (primResultTy op) e
@@ -333,7 +334,7 @@ left-align Mᴱ M⊑ =
   typing-uniqueᴳ (elab-gradual-typing Mᴱ)
     (GTI.gradual-term-imprecision-source-typing M⊑)
 
-right-align : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+right-align : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
     {eqμ : EnvOf μ Φ} {γᴳ} {γ : PrecCtx Φ}
     {M M′ A B p M″ N″ B″}
   → CtxRel eqμ γᴳ γ
@@ -358,7 +359,7 @@ right-align {Δ = Δ} {Φ = Φ} {B = B} r M⊑ eM Mᴱ =
 ------------------------------------------------------------------------
 
 mutual
-  elab-prec : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  elab-prec : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {M M′ A B p}
@@ -402,7 +403,7 @@ mutual
       (E-⊕ _ Lᴱ _ c Ec Mᴱ _ d Ed) R =
     case-⊕ eqμ r op L⊑ M⊑ eB Lᴱ c Ec Mᴱ d Ed (view-⊕ R eM)
 
-  case-var : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-var : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {x A B p B″ N″}
@@ -416,7 +417,7 @@ mutual
   case-var eqμ r x∈ eB (v-` y∈) | B₀″ , e₀ , x∈ᵖ , y∈′ | refl =
     reindex (back-irrel eqμ _ _ e₀ eB) (x⊑x x∈ᵖ)
 
-  case-ƛ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-ƛ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {N N′ A A′ B B′ pA pB B″ Nᶜ N″}
@@ -428,7 +429,7 @@ mutual
   case-ƛ eqμ r N⊑ eB Nᴱ (v-ƛ {A″ = A″} eA eN Nᴱ″) =
     ƛ⊑ƛ (elab-prec eqμ (rel-∷ A″ (ty-⇒-inj₁ eB) r) N⊑ eN (ty-⇒-inj₂ eB) Nᴱ Nᴱ″)
 
-  case-· : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-· : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {L L′ M M′ A A′ B B′ C C′ pA pB pC}
@@ -455,7 +456,7 @@ mutual
       (v-·★ eL eM₀ Lᴱ″ Mᴱ″ d″ Ed″) | refl | refl =
     ⊥-elim (⇒≢★ (right-align r L⊑ eL Lᴱ″))
 
-  case-·★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-·★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {L L′ M M′ A B C C′ pA pB pC}
@@ -481,7 +482,7 @@ mutual
         (⟨⟩⊑⟨⟩ (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
           c d″ Ec Ed″ (back eqμ pA ★ refl)))
 
-  case-★★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-★★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {L L′ M M′ C C′ pC}
@@ -509,7 +510,7 @@ mutual
       (⟨⟩⊑⟨⟩ (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
         d d″ Ed Ed″ ★⊑★)
 
-  case-ΛΛ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-ΛΛ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γᴳ′ : CtxImp (I.extᵐ μ)}
       {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
@@ -530,7 +531,7 @@ mutual
         (subst (λ Γ → Elab Γ _ _ _) (sym (GTI.srcCtxⁱ-lift liftγ)) Vᴱ)
         (subst (λ Γ → Elab Γ _ _ _) (sym (lift-right-pair lp)) Vᴱ″))
 
-  case-Λ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-Λ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γᴳ′ : CtxImp (I.instᵐ μ)}
       {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
@@ -555,7 +556,7 @@ mutual
         (subst (λ Γ → Elab Γ _ _ _) (sym (GTI.srcCtxⁱ-lift liftγ)) Vᴱ)
         (subst (λ Γ → Elab Γ _ _ _) (sym (lift-right-only lo)) R))
 
-  case-[][] : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-[][] : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {M M′ T T′ A A₁ B p}
@@ -573,7 +574,7 @@ mutual
     •⊑• (elab-prec eqμ r M⊑ eM₀ (right-align r M⊑ eM₀ Mᴱ″) Mᴱ Mᴱ″)
       (back eqμ q T″ eT) (back eqμ r′ (B₀″ [ T″ ]ᵗ) eB)
 
-  case-[] : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-[] : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → ∀ {M M′ T A A₁ B p Anv zA}
@@ -591,7 +592,7 @@ mutual
     •⊑ (elab-prec eqμ r M⊑ eM eB Mᴱ R) (back eqμ q ★ refl)
       (back eqμ r′ B″ eB)
 
-  case-κ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-κ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γ : PrecCtx Φ}
     → (κ : Const) → ∀ {B″ N″}
     → (eB : constTy κ ≡ renameᵗ (embed Φ) B″)
@@ -600,7 +601,7 @@ mutual
         ∶ back eqμ (GTI.constTy-⊑ μ κ) B″ eB
   case-κ eqμ κ eB v-$ = reindex (sym (back-const eqμ κ eB)) (κ⊑κ κ)
 
-  case-⊕ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {μ : I.ImpEnv Δ}
+  case-⊕ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {μ : I.ImpEnv Δ}
       (eqμ : EnvOf μ Φ) {γᴳ : CtxImp μ} {γ : PrecCtx Φ}
     → CtxRel eqμ γᴳ γ
     → (op : Prim)

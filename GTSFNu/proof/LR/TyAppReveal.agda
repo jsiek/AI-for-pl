@@ -362,7 +362,8 @@ pre≡ (preB-pw {w = w} {σ = σ} B h) =
 
 -- the new pair of names for the type arguments: the right store binds
 -- Tr, and the left name's entry is q's descriptor, sealed on both sides
-module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World}
+module PairInst {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {T T′} (q : Φ ⊢ T ⊑ T′)
+    {w : World}
     {ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ) {Δ₁}
     {p₁ : Prefix (suc (storeR w)) Δ₁} {ρ₁ : ΔR w ↪ᵗ Δ₁}
     (st : Step1 (pre w) (bind (renameᵗ (toRenameᵗ ηR) T′)) p₁ ρ₁) where
@@ -533,7 +534,8 @@ module PairInst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World
 ------------------------------------------------------------------------
 
 -- a new left name for the type argument; its entry is q's descriptor
-module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}
+module OnlyInst {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {T} (q : Φ ⊢ T ⊑ ★)
+    {w : World} {ηL ηR}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ) where
 
   open Env T f (id↪ᵗ {ΔR w}) public
@@ -647,7 +649,7 @@ module OnlyInst {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL
 ------------------------------------------------------------------------
 
 -- both sides instantiate: the allocations, then the reveal
-tyAppPair : ∀ d n {Φ : Corr Δ Δ′} {T T′ A B} (q : Φ ⊢ T ⊑ T′)
+tyAppPair : ∀ d n {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {T T′ A B} (q : Φ ⊢ T ⊑ T′)
     (p : pair Φ ⊢ A ⊑ B) (r : Φ ⊢ A [ T ]ᵗ ⊑ B [ T′ ]ᵗ) {w : World}
     {ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ)
     (sL : Spot {suc (ΔL w)} zero) (sR : Spot {suc (storeR w)} zero)
@@ -670,7 +672,8 @@ tyAppPair d (suc m) {T′ = T′} q p r {w} {ηR = ηR} f sL sR vl vr a =
 
 -- the left-only clause, its allocation counted in `≺`, not in `≻`
 private
-  module _ {Φ : Corr Δ Δ′} {T A B} (q : Φ ⊢ T ⊑ ★) (p : only Φ ⊢ A ⊑ B)
+  module _ {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {T A B} (q : Φ ⊢ T ⊑ ★)
+      (p : only Φ ⊢ A ⊑ B)
       (r : Φ ⊢ A [ T ]ᵗ ⊑ B) {w : World} {ηL ηR}
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ)
       (sL : Spot {suc (ΔL w)} zero) {Vl Vr} (vl : Value Vl) where
@@ -693,7 +696,7 @@ private
 
 -- only the left instantiates; into `★` in `≻` the clause is the guarded
 -- one, read through `allOnly` at positive stages
-tyAppOnly : ∀ d n {Φ : Corr Δ Δ′} {T A B} (q : Φ ⊢ T ⊑ ★)
+tyAppOnly : ∀ d n {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {T A B} (q : Φ ⊢ T ⊑ ★)
     (a : NonVar A) (z : zero ∈ᵗ A) (p : only Φ ⊢ A ⊑ B)
     (r : Φ ⊢ A [ T ]ᵗ ⊑ B) {w : World} {ηL ηR}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ)

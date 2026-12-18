@@ -1132,6 +1132,7 @@ antiR₁⁺ ≻ {suc s} p sr st tags ok k =
 nv⊑var : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A Y} → Φ ⊢ A ⊑ ＇ Y → NonVar A → ⊥
 nv⊑var (X⊑Y x) ()
 nv⊑var (∀⊑ Anv z p) nv = nv⊑var p Anv
+nv⊑var (∀⊑ᴸ y Anv z p) nv = nv⊑var p Anv
 
 -- the right type of a left-only binder's body, when not `★`, has no
 -- instance `★`

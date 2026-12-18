@@ -1673,11 +1673,13 @@ private
   nv⊑var : ∀ {Φ : Corr Δ Δ′} {A Y} → Φ ⊢ A ⊑ ＇ Y → NonVar A → ⊥
   nv⊑var (X⊑Y x) ()
   nv⊑var (∀⊑ a z p) nv = nv⊑var p a
+  nv⊑var (∀⊑ᴸ y a z p) nv = nv⊑var p a
 
   ⊑ι-closed : ∀ {Φ : Corr Δ Δ′} {A ι} → Φ ⊢ A ⊑ ‵ ι → ∀ {X} → X ∈ᵗ A
     → ⊥
   ⊑ι-closed ι⊑ι ()
   ⊑ι-closed (∀⊑ a z p) (∈-all x) = ⊑ι-closed p x
+  ⊑ι-closed (∀⊑ᴸ y a z p) (∈-all x) = ⊑ι-closed p x
 
   -- the right side's conversion of a value
   revM-fun : ∀ {Θ} (rc : RConv Θ) s′ {C D} {V : Term Θ}
@@ -1761,6 +1763,7 @@ Gᵇ⇔𝒱 k ι⊑★ () nv w
 Gᵇ⇔𝒱 k (X⊑★ x) i () w
 Gᵇ⇔𝒱 k (⇒⊑★ p q) i nv w = ⇔-id
 Gᵇ⇔𝒱 k (∀⊑ a z p) i nv w = ⇔-id
+Gᵇ⇔𝒱 k (∀⊑ᴸ y a z p) i nv w = ⊥-elim (∀⊑ᴸ★⊥ z p)
 Gᵇ⇔𝒱 k (∀⊑★ p) i nv w = ⇔-id
 Gᵇ⇔𝒱 k bot⊑★ i nv w = iff (λ ()) (λ ())
 
@@ -1908,6 +1911,7 @@ mutual
         (DeadS.revV S ≻ p (revS★ ≻ (exts-deadˢ S) p)
           (conS★ ≻ (exts-deadˢ S) p) w h s vl)
         vr r)
+  revS★ d S (∀⊑ᴸ y a z p) = ⊥-elim (∀⊑ᴸ★⊥ z p)
   revS★ ≺ S bot⊑★ h s vl vr ()
   revS★ ≻ S bot⊑★ h s vl vr ()
 
@@ -1966,6 +1970,7 @@ mutual
         (DeadS.conV S ≻ p (revS★ ≻ (exts-deadˢ S) p)
           (conS★ ≻ (exts-deadˢ S) p) w h s wl)
         wr r)
+  conS★ d S (∀⊑ᴸ y a z p) = ⊥-elim (∀⊑ᴸ★⊥ z p)
   conS★ ≺ S bot⊑★ h s wl wr ()
   conS★ ≻ S bot⊑★ h s wl wr ()
 
@@ -2028,7 +2033,7 @@ conSC★ ≻ S p {m = m} {σt = σt} h s s′ ps {suc k} wl wr r
     (conS★ ≻ S p h s wl wr (𝒱-down ≻ (n≤1+n k) (substᵖ S p) _ r))
 
 mutual
-  revS : ∀ d {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂′}
+  revS : ∀ d {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂′} ⦃ _ : NoRv Φ ⦄
     (S : PSub Φ Ψ) {A B} (p : Φ ⊢ A ⊑ B) → RevS d S p
   revS d S ★⊑★ = revSC★ d S ★⊑★
   revS d S ι⊑ι {m = m} {σt = σt} h s s′ ps {k} vl vr r =
@@ -2079,10 +2084,11 @@ mutual
           (conS d (exts-onlyˢ S) p) w h s s′ ps vl vr
           (from (𝒱-∀⊑∀ d k a z p w) r)))
   revS d S (∀⊑★ p) = revSC★ d S (∀⊑★ p)
+  revS d S (∀⊑ᴸ y a z p) = ⊥-elim (rv-noRv y)
   revS d S bot-elim h s s′ ps {k} vl vr r = ⊥-elim (𝒱-bot d k _ r)
   revS d S bot⊑★ = revSC★ d S bot⊑★
 
-  conS : ∀ d {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂′}
+  conS : ∀ d {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂′} ⦃ _ : NoRv Φ ⦄
     (S : PSub Φ Ψ) {A B} (p : Φ ⊢ A ⊑ B) → ConS d S p
   conS d S ★⊑★ = conSC★ d S ★⊑★
   conS d S ι⊑ι {m = m} {σt = σt} h s s′ ps {k} wl wr r =
@@ -2134,5 +2140,6 @@ mutual
           (from (𝒱-∀⊑∀ d k (substNonVar _ a) (subst-∈ᵗ z var-∈)
             (substᵖ (exts-onlyˢ S) p) w) r)))
   conS d S (∀⊑★ p) = conSC★ d S (∀⊑★ p)
+  conS d S (∀⊑ᴸ y a z p) = ⊥-elim (rv-noRv y)
   conS d S bot-elim h s s′ ps {k} wl wr r = ⊥-elim (𝒱-bot d k _ r)
   conS d S bot⊑★ = conSC★ d S bot⊑★

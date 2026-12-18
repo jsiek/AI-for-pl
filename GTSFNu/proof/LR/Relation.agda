@@ -16,7 +16,10 @@ module proof.LR.Relation where
 --     each store: the pair clause over a new pair of names (`NewPair`),
 --     the left-only clause over a new left name (`NewOnly`).  The bound
 --     variable's leaf is the new left name's entry, and both sides
---     apply the value to their new name (`V •`).  The clause's producer
+--     apply the value to their new name (`V •`).  The link clause
+--     (`∀⊑ᴸ`, `allLink`; notes/step2-q-check.md, option Q) adds a new
+--     left name whose entry is sealed outermost by the existing right
+--     name its right variable stands for (`NewLink`).  The clause's producer
 --     chooses the new left name's tag (`Σ[ t ∈ Tag … ]`; fix A+ of
 --     notes/step2-f2-options.md): it copies a hypothesis clause's tag,
 --     or sets the tag the leaf gives.
@@ -314,6 +317,7 @@ mutual
   𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = entry d n w (leaf δ X) Vl Vr
   𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
   𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
+  𝒱 d n (∀⊑ᴸ {Y = Y} y Anv z p) w δ Vl Vr = allLink d n Y p w δ Vl Vr
   𝒱 d n bot-elim w δ Vl Vr = ⊥
   𝒱 d n bot⊑★ w δ Vl Vr = ⊥
   -- `≻`, into `★`: guarded
@@ -358,6 +362,7 @@ mutual
   Gᵇ d (suc k) ι⊑★ w δ Vl Vr = ⊥
   Gᵇ d (suc k) (X⊑★ x) w δ Vl Vr = ⊥
   Gᵇ d (suc k) bot⊑★ w δ Vl Vr = ⊥
+  Gᵇ d (suc k) (∀⊑ᴸ y Anv z p) w δ Vl Vr = ⊥
 
   Gᵇ≤ : Dir → ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
@@ -454,6 +459,20 @@ mutual
     → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (onlyW w′ no t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extOnlyI (＇ Fin.zero) (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
+        (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
+
+  -- only the left instantiates, at a new left name linked to the
+  -- existing right name that Y stands for (notes/step2-q-check.md):
+  -- `allOnly` with a link entry in place of a left-only one
+  allLink : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
+    → (Y : TyVar Δ′) → link Y Φ ⊢ A ⊑ B → IRel Δ Δ′
+  allLink d n Y p w δ Vl Vr =
+    ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n)
+      (nl : NewLink w′ (δr (δ ↑ᴵ e) Y))
+    → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t)
+        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
+          (extOnlyI (＇ Fin.zero) (entryᴸ nl)
+            (transportI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
 
   -- the same in `≻` into `★`, guarded (notes/logrel-dgg.md, F2), read

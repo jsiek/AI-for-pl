@@ -46,7 +46,8 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   renameᵗ-id)
 open import proof.LR.EagerCast using (Eager; e-gen; NotInst)
 open import proof.LR.Precision
-open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; wk-onlyᵖ)
+open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; wk-onlyᵖ;
+  ∀⊑ᴸ★⊥)
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
@@ -224,6 +225,7 @@ injOf-none {B = `∀ B} (∀⊑ a z r) ng {V = V} =
     {V = V}
 injOf-none (∀⊑★ p) ng with subst NoGround (deadShape p) ng
 injOf-none (∀⊑★ p) ng | ()
+injOf-none (∀⊑ᴸ y a z p) ng = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf-none bot⊑★ ng = tt
 
 -- a source and a target below `★` of the same shape predict the same

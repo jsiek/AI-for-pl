@@ -31,7 +31,9 @@ module proof.LR.World where
 --     is an entry (`NewPair`, `NewOnly`); the worlds with the new names
 --     are `pairW` and `onlyW`, which also take the left name's tag (fix
 --     A+ of notes/step2-f2-options.md: the clause's producer chooses
---     it).
+--     it).  A new left name linked to an existing right name
+--     (`NewLink`, option Q of notes/step2-q-check.md) adds a left name
+--     only, as `onlyW` does (`leftW`).
 --   * The lemmas about these definitions are in `proof.LR.WorldProps`.
 
 open import Data.Fin using (zero; suc)
@@ -212,7 +214,25 @@ record NewOnly (w : World) : Set where
 
 open NewOnly public
 
--- the world with the new left name, tagged t
-onlyW : (w : World) → NewOnly w → Tag (sucℕ (ΔL w)) (ΔR w) → World
-onlyW w no t =
+-- the world with a new left name only, tagged t
+leftW : (w : World) → Tag (sucℕ (ΔL w)) (ΔR w) → World
+leftW w t =
   mkWorld (sucℕ (ΔL w)) (ΔR w) (newTags w id↪ᵗ t) (storeR w) (pre w) (ΣR w)
+
+-- the world with the new left-only name, tagged t
+onlyW : (w : World) → NewOnly w → Tag (sucℕ (ΔL w)) (ΔR w) → World
+onlyW w no t = leftW w t
+
+-- a new left name linked to the existing right name β, which the right
+-- type T of the linked variable names (notes/step2-q-check.md, option
+-- Q): its entry is sealed outermost by β on the right, with
+-- representation `★` (an `rvar` stands for a name a `ν̅` allocated)
+record NewLink (w : World) (T : Ty (ΔR w)) : Set where
+  constructor newLink
+  field
+    βᴸ : TyVar (ΔR w)
+    isName : T ≡ ＇ βᴸ
+    entryᴸ : Entry (sucℕ (ΔL w)) (ΔR w)
+    link-ok : PairEntry βᴸ ★ entryᴸ
+
+open NewLink public

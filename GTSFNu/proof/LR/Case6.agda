@@ -72,7 +72,7 @@ open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; pre-typed; PreB-↑)
 open import proof.LR.Replay using (replayW; replayPre; replay-⊒;
   Prefix-≤; Prefix-unique)
-open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly;
+open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly; renRv;
   renᵖ)
 open import proof.LR.SubstLemma using (from; 𝒱-ren; RenI; RenI-↑)
 open import proof.LR.CastLemma using (CastCase; CastHyp; CastHyp-↑; sL;
@@ -422,6 +422,7 @@ module Assemble {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : 
   ren↔ toGonly (↔-only x) = ↔-gonly x
   renOnly toGonly only-here = only-gonly-here
   renOnly toGonly (only-only o) = only-gonly o
+  renRv toGonly (rv-only y) = rv-gonly y
 
   r₂ : gonly Φt ⊢ A₁ ⊑ ⇑ᵗ B′
   r₂ = subst (λ A → gonly Φt ⊢ A ⊑ ⇑ᵗ B′) (renameᵗ-id A₁)

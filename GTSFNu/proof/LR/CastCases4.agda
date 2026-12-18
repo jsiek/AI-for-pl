@@ -167,11 +167,13 @@ above∀ (∀⊑★ p) ne = ⊥-elim (ne refl)
 noOccι : ∀ {Φ : Corr Δ Δ′} {B ι} {X} → Φ ⊢ B ⊑ ‵ ι → X ∈ᵗ B → ⊥
 noOccι ι⊑ι ()
 noOccι (∀⊑ a z p) (∈-all i) = noOccι p i
+noOccι (∀⊑ᴸ y a z p) (∈-all i) = noOccι p i
 
 -- below a base type is that type only
 belowι : ∀ {Φ : Corr Δ Δ′} {B ι} → Φ ⊢ B ⊑ ‵ ι → B ≡ ‵ ι
 belowι ι⊑ι = refl
 belowι (∀⊑ a z p) = ⊥-elim (noOccι p z)
+belowι (∀⊑ᴸ y a z p) = ⊥-elim (noOccι p z)
 
 ------------------------------------------------------------------------
 -- A left `c !` against a right `c′ !`

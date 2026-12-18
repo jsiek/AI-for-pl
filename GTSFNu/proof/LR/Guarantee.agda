@@ -183,13 +183,15 @@ longer k n le | ()
 ------------------------------------------------------------------------
 
 -- a precision into a base type is the base type's own
+private
+  base-occ : ∀ {Δ} {X : TyVar Δ} {ι} → X ∈ᵗ ‵ ι → ⊥
+  base-occ ()
+
 ⊑-base : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty Δ} {ι}
   → Φ ⊢ A ⊑ ‵ ι → A ≡ ‵ ι
 ⊑-base ι⊑ι = refl
 ⊑-base (∀⊑ Anv z p) = ⊥-elim (base-occ (subst (_ ∈ᵗ_) (⊑-base p) z))
-  where
-  base-occ : ∀ {Δ} {X : TyVar Δ} {ι} → X ∈ᵗ ‵ ι → ⊥
-  base-occ ()
+⊑-base (∀⊑ᴸ y Anv z p) = ⊥-elim (base-occ (subst (_ ∈ᵗ_) (⊑-base p) z))
 
 ∀≢base : ∀ {Δ} {A : Ty (suc Δ)} {ι} → `∀ A ≡ ‵ ι → ⊥
 ∀≢base ()

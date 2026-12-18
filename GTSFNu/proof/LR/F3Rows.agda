@@ -21,6 +21,11 @@ module proof.LR.F3Rows where
 --         target `∀⊑∀`.
 --     Each row is stated with the induction hypothesis below the two
 --     casts' sizes, as the induction would use it.
+--   * Option Q's rows that are not yet proved (Step 2, stage 1 of Q,
+--     notes/step2-q-check.md): every row whose source or target
+--     derivation has head `∀⊑ᴸ` (`linkRow`), and the left cast alone
+--     with both bodies linked (`linkLL`).  Q's lemma L and its rows
+--     are to replace them.
 --   * In both rows the right's `inst` body is not `∀ᶜ` (`NotAllᶜ`):
 --     that shape is empty by positions (`notAllInst`, `notAllGen`, from
 --     `proof.LR.Positions.instAllOP`, `genAllOP`).
@@ -28,6 +33,7 @@ module proof.LR.F3Rows where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero)
 open import Data.Nat using (ℕ; suc; _+_; _<_)
+open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 
@@ -38,6 +44,7 @@ open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.EagerCast using (Eager)
+open import proof.LR.CastInductionL using (LinkLL)
 open import proof.Consistency using (castSize)
 open import proof.LR.ConvLemma using (PreB)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; eL; eR;
@@ -106,8 +113,19 @@ notAllGen c c₁′ zB p r₁ =
   notAllᶜ c₁′ (λ { d refl refl → genAllOP c d zB p r₁ })
 
 -- Finding F3's two open rows
+-- a derivation whose head is `∀⊑ᴸ`
+data IsLink {Δ Δ′} {Φ : Corr Δ Δ′} : ∀ {A B} → Φ ⊢ A ⊑ B → Set where
+  isLink : ∀ {A B Y} {y : Φ ∋ Y rv} {a : NonVar A} {z : zero ∈ᵗ A}
+    {p : link Y Φ ⊢ A ⊑ B} → IsLink (∀⊑ᴸ y a z p)
+
 record F3Rows : Set₁ where
   field
+    linkLL : LinkLL
+    linkRow : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+        {C′ A′ : Ty Δ′} (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′)
+      → Eager c → Eager c′ → Below (castSize c + castSize c′)
+      → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ A′)
+      → IsLink p ⊎ IsLink r → CaseAt c c′ p r
     ∀instOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc Δ)}
         {C₁′ B″ : Ty (suc Δ′)} (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
         ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄

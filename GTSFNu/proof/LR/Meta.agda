@@ -38,7 +38,8 @@ eager-normal-form : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
   → (c : μ ⊢ A ∼ B) → Eager (eager c)
 eager-normal-form = P-E.eager-eager
 
-precision-in-imprecision : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty Δ} {B : Ty Δ′}
+precision-in-imprecision : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄
+    {A : Ty Δ} {B : Ty Δ′}
   → Φ ⊢ A ⊑ B
   → impEnvᶜ Φ I.⊢ A ⊑ renameᵗ (P-P.embed Φ) B
 precision-in-imprecision = P-P.forget

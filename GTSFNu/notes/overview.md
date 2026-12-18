@@ -3111,7 +3111,7 @@ Each point with the place in the Agda or notes that supports it.
   name's tag (Section 10, Finding F2), and that the relation needs
   linked variables for a right `ν̅` that runs before the left
   instantiates (Finding F3), which bring it back to 615 code lines
-  and 172 definitions (`metrics_nu.py`).
+  and 172 definitions (counted when option Q landed).
 
 * **Two step-counting directions.**  The DGG uses two expression
   relations (`≺` counts the left's steps, `≻` the right's), as in New,
@@ -3159,12 +3159,11 @@ Each point with the place in the Agda or notes that supports it.
 `proof/DGG/` holds an earlier simulation-based attempt at the
 guarantee (cast-term imprecision with world rebasing; much of
 `GTSFImp/Rationale.md` is about it); the guarantee is proved through
-`proof/LR/`.  In Step 2 its two type-application rules relate `tyApp`
-binders, its `Elab` is the eager, store-free relation, and its
-checkpoints of Step 1a runs (`Example12Worlds`, most of `Examples2`)
-are deleted: their stores, such as `[★, ＇0, ℕ]`, are ones Step 2 runs
-never produce, and their intermediate states contain `V •`, for which
-cast-term imprecision has no rule.
+`proof/LR/`.  Its two type-application rules relate `tyApp` binders,
+and its `Elab` is the eager, store-free relation.
+`proof/DGG/Examples2.agda` relates c26's Example 12 at the start of
+the two runs and at their final values only: cast-term imprecision has
+no rule for `V •`, so the states in between are not related.
 
 
 # 13. Risks of Step 2 checked by hand
@@ -3205,22 +3204,21 @@ no seals, since it has no store entry); `β-∀•`'s body is at mode
 
 ## R3. The cast lemma's intermediate world, in the replay cases
 
-The paper check's counterexample (Section 10, "Replay"): case 6 (now
-lemma L at `here`, Section 10) uses its hypothesis, the pair clause of
-`U` and `W`, at an intermediate
-world: the hypothesis world with `α` added on the left and `β₁` on the
-right, and `β₂` reserved.  In it `β₁` is the newest store name (taken
-from the reservation, which the clause allows), and the re-run of
-`W β₁` takes the reserved `β₂` for its `γ`, arriving at the program's
-`W′` by determinism.  This works for the second call too (goal world
-`[α₁, α₁′, α₂] / [β₁, β₂]`): the intermediate world skips `α₁` and
-`α₁′` on the left and is `[β₁]` with `β₂` reserved on the right.  In
-the intermediate world `α` is paired with `β₁`, while in the goal's
-world it is left-only; the transfer lemmas carry the result over,
-since the goal copies the hypothesis's tag (fix A+).  **[hand,
-sketch]**  For the O1 programs and c26's Examples 20 and 21 (a `ν̅`
-meeting a `να` value) the re-run allocates nothing, so the
-intermediate world needs no reservation.  **[hand]**
+The paper check's counterexample (Section 10, "Replay"): lemma L at
+the path `here` (Section 10) uses its hypothesis, the pair clause of
+`U` and `W`, at an intermediate world: the hypothesis world with `α`
+added on the left and `β₁` on the right, and `β₂` reserved.  In it
+`β₁` is the newest store name (taken from the reservation, which the
+clause allows), and the re-run of `W β₁` takes the reserved `β₂` for its
+`γ`, arriving at the program's `W′` by determinism.  This works for the
+second call too (goal world `[α₁, α₁′, α₂] / [β₁, β₂]`): the
+intermediate world skips `α₁` and `α₁′` on the left and is `[β₁]` with
+`β₂` reserved on the right.  In the intermediate world `α` is paired
+with `β₁`, while in the goal's world it is left-only; the transfer
+lemmas carry the result over, since the goal copies the hypothesis's tag
+(fix A+).  **[hand, sketch]**  For the O1 programs and c26's Examples 20
+and 21 (a `ν̅` meeting a `να` value) the re-run allocates nothing, so
+the intermediate world needs no reservation.  **[hand]**
 
 ## R4. The guarded clause with an entry in place of a semantic leaf
 
@@ -3240,8 +3238,9 @@ only the left instantiates) against an lp of type `★`, then applied to
   wrapper).  The result comes back at `X⊑★`, is unsealed by the left's
   `α♭`, and is read by the same `G m′ (ι⊑★)` the target asks for.
 
-So the entry, read at the same stage after peeling the left seal, does
-what Step 1a's bound `n′ − 1` on the semantic leaf did, with no bound.
+So the entry, read at the same stage after peeling the left seal,
+gives the `•⊑` case the budget it needs, with no stage bound on the
+leaf.
 **[hand]**
 
 ## R5. Instantiations that reach a `ν̅`

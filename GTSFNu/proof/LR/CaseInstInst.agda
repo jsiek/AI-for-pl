@@ -81,7 +81,7 @@ open import proof.LR.ConvLemma using (PreB; PreB-↑)
 open import proof.LR.CastSubst using (agree-flip)
 open import proof.Coercion using (sealok-inst)
 open import proof.LR.CastSubst using (ig-inst)
-open import proof.LR.CastLemma using (okR; igR)
+open import proof.LR.CastLemma using (okR; igR; rvN-pair)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; evC;
   keepC; sealE; CastRel; ★⊑★-at; CastHyp-↑; ren≡★; ℰ-conv; _⟪_⟫)
@@ -249,6 +249,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
         ; (suc Y) ne eq → starFreeR h Y ne (ren≡★ suc eq) }
     ; okR = sealok-inst (okR h)
     ; igR = ig-inst (igR h)
+    ; rvN = λ { (inj₁ (rv-pair y)) → rvN-pair h np t X♯ (inj₁ y)
+              ; (inj₂ (rv-pair y)) → rvN-pair h np t X♯ (inj₂ y) }
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

@@ -45,7 +45,10 @@ module proof.LR.CastLemma where
 --     only names of the right store (`okR`, `SealOK`) and that the right
 --     substitution creates no `id ★` against a ground (`igR`,
 --     `NoIGEnv`); so every eager right cast embeds to a valid coercion
---     in the right store (`validAt`, by `⌈⌉ˢ-valid`).  `sealok-ren`,
+--     in the right store (`validAt`, by `⌈⌉ˢ-valid`).  `rvN`: an `rvar`
+--     (option Q, notes/step2-q-check.md) is read, by σR and by δr, as a
+--     right store name at which the right's casts seal (`RvAt`; moved
+--     by `rvN-at`, `rvN-↑`, `rvN-pair`, `rvN-only`).  `sealok-ren`,
 --     `sealok-bind`, `sealok-none` move `SealOK` to a future, under a
 --     new store name, and give it at `none`.
 --   * The statement is `CastLemma`; `CastCase c c′` is its instance at
@@ -69,7 +72,7 @@ open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans;
   <⇒≤; ≤′⇒≤; ≰⇒>; n≤1+n; +-monoʳ-≤; ≤⇒≤′; m+[n∸m]≡n; ∸-monoˡ-≤;
   m+n∸m≡n; m∸n≤m)
 open import Data.Product using (_×_; _,_; Σ-syntax)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂) renaming (swap to swap⊎)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (yes; no; ¬_)
@@ -93,9 +96,10 @@ open import proof.LR.World
 open import proof.LR.Steps using (_—→^_[_]_; Runs; none; more; steps→↠;
   embedᶜˢ)
 open import proof.LR.Relation
-open import proof.TypeInTermSubst using (toRename-id-eq)
+open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.TermRename using (toRenameᵗ-∘′)
-open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; stepExt; steps)
+open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; stepExt; steps;
+  pairW⊒)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; ≈ᴵ-sym;
   ≈ᴵ-refl; ↑ᴵ-refl; ↑ᴵ-trans; 𝒱-resp; ℰ-resp; entry-≡)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
@@ -400,6 +404,13 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       -- (`validAt`)
       okR : SealOK (ΣR w) eR
       igR : NoIGEnv sR
+      -- an `rvar` Y stands for a right store name β₀ that the right's
+      -- casts seal (notes/step2-q-check.md, option Q): the link clause
+      -- reads Y as that name
+      rvN : ∀ {Y} → Φs ∋ Y rv ⊎ Φt ∋ Y rv
+        → Σ[ β₀ ∈ TyVar (storeR w) ]
+            (σR Y ≡ ＇ β₀ × δr δ Y ≡ ＇ toRenameᵗ (ιʷ w) β₀
+             × νCR ‼ β₀ ≡ X♯)
       -- the lemma at the variables, in every future (the casts renamed
       -- into it, read at environments that keep the store's modes): an
       -- entry may relate values that exist only there
@@ -417,6 +428,67 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
             (flip-SubstEnv∼ (atE kR sR)) (flipˢ (sealE kR))
 
   open CastHyp public
+
+-- one `rvN` witness: T (σR's reading) and U (δr's) are the right store
+-- name β₀, at which the coercion environment νC seals
+RvAt : (w : World) → Ty (storeR w) → Ty (ΔR w) → Env∼ (storeR w) → Set
+RvAt w T U νC = Σ[ β₀ ∈ TyVar (storeR w) ]
+  (T ≡ ＇ β₀ × U ≡ ＇ toRenameᵗ (ιʷ w) β₀ × νC ‼ β₀ ≡ X♯)
+
+-- an `rvN` witness along an extension e, the store name β₀ read in the
+-- future as f β₀ (for `ρS e` up to equality)
+rvN-at : ∀ {w w′} (e : w′ ⊒ w) {T U νC T′ U′ νC′}
+    (f : TyVar (storeR w) → TyVar (storeR w′))
+  → (∀ β → toRenameᵗ (ρS e) β ≡ f β)
+  → (∀ β → T ≡ ＇ β → T′ ≡ ＇ f β)
+  → (∀ X → U ≡ ＇ X → U′ ≡ ＇ toRenameᵗ (ρR e) X)
+  → (∀ β → νC′ ‼ f β ≡ νC ‼ β)
+  → RvAt w T U νC → RvAt w′ T′ U′ νC′
+rvN-at {w′ = w′} e f hf hT hU hm (β₀ , eσ , eδ , m) =
+  f β₀ , hT β₀ eσ
+  , trans (hU _ eδ)
+      (cong ＇_ (trans (coh e β₀) (cong (toRenameᵗ (ιʷ w′)) (hf β₀))))
+  , trans (hm β₀) m
+
+-- an `rvN` witness in a future
+rvN-↑ : ∀ {w w′} (e : w′ ⊒ w) {T U} (νC : Env∼ (storeR w))
+  → RvAt w T U νC
+  → RvAt w′ (renameᵗ (toRenameᵗ (ρS e)) T) (renameᵗ (toRenameᵗ (ρR e)) U)
+      (renameEnv∼ (ρS e) νC)
+rvN-↑ e νC = rvN-at e {νC = νC} {νC′ = renameEnv∼ (ρS e) νC}
+  (toRenameᵗ (ρS e)) (λ β → refl)
+  (λ β eq → cong (renameᵗ _) eq) (λ X eq → cong (renameᵗ _) eq)
+  (renameEnv∼-preserves (ρS e) νC)
+
+-- an `rvN` witness with the right's reading renamed along the identity
+rvN-id : ∀ {w T U νC} → RvAt w T U νC
+  → RvAt w T (renameᵗ (toRenameᵗ id↪ᵗ) U) νC
+rvN-id (β₀ , eσ , refl , m) = β₀ , eσ , cong ＇_ (toRename-id-eq _) , m
+
+-- `rvN` under a new pair, v the new store name's mode: the old store
+-- name β₀ is `suc β₀`
+rvN-pair : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν ν′}
+    (h : CastHyp Φs Φt d w δ ν ν′) (np : NewPair w) t v {Y}
+  → Φs ∋ Y rv ⊎ Φt ∋ Y rv
+  → RvAt (pairW w np t) (renameᵗ suc (σR h Y))
+      (renameᵗ (toRenameᵗ (ρᴺ np)) (δr δ Y)) (v ∷ᵛ νCR h)
+rvN-pair {w = w} h np t v y =
+  rvN-at (pairW⊒ w np t) {νC = νCR h} {νC′ = v ∷ᵛ νCR h} suc
+    toRename-wk-eq (λ β eq → cong (renameᵗ suc) eq)
+    (λ X eq → cong (renameᵗ _) eq) (λ β → refl) (rvN h y)
+
+-- `rvN` under a new left name only: the right unchanged, its reading
+-- renamed along the identity (`↑ᴼ`)
+rvN-only : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν ν′}
+    (h : CastHyp Φs Φt d w δ ν ν′) {Y}
+  → only Φs ∋ Y rv ⊎ only Φt ∋ Y rv
+  → RvAt w (σR h Y) (renameᵗ (toRenameᵗ id↪ᵗ) (δr δ Y)) (νCR h)
+rvN-only {w = w} h (inj₁ (rv-only y)) =
+  rvN-id {w = w} {νC = νCR h} (rvN h (inj₁ y))
+rvN-only {w = w} h (inj₂ (rv-only y)) =
+  rvN-id {w = w} {νC = νCR h} (rvN h (inj₂ y))
 
 -- the source interpretation of the hypotheses
 srcI : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
@@ -799,6 +871,7 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
       ne (trans (flipᵐ-‼ ν′ Y) (cong flipVar∼ eq)))
   ; okR = sealok-flip (okR h)
   ; igR = ig-flip (igR h)
+  ; rvN = λ y → rvF (rvN h (swap⊎ y))
   ; var = λ {w″} e″ kL kR → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
       (λ Z → refl) (λ Y → refl)
       (agree-FLg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ (evE kL)}
@@ -817,6 +890,10 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
       refl refl
       (var h e″ (flipAt kL) (flipAt kR))
   }
+  where
+  rvF : ∀ {T U} → RvAt w T U (νCR h) → RvAt w T U (flipᵐ (νCR h))
+  rvF (β₀ , eσ , eδ , m) =
+    β₀ , eσ , eδ , trans (flipᵐ-‼ (νCR h) β₀) (cong flipVar∼ m)
 
 -- the hypotheses in a future, the casts renamed into it
 CastHyp-↑ : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w w′}
@@ -836,6 +913,7 @@ CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
   ; okR = sealok-ren (ρS e) (ΣR⊒ e) (okR h)
   ; igR = ig-ren (toRenameᵗ (ρS e)) (renameEnv∼-preserves (ρS e) (νR h))
       (igR h)
+  ; rvN = λ y → rvN-↑ e (νCR h) (rvN h y)
   ; var = λ {w″} e″ kL kR → VarI-≅ d w″
       (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
       (≈ᴵ-sym (↑ᴵ-trans δ e″ e))

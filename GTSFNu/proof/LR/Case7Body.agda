@@ -59,7 +59,7 @@ open import proof.LR.IdentityCast using (toℰ; fromℰ; ℰ-stepL≤; selfO-id)
 open import proof.LR.ConvLemma using (PreB; preB; pre≡; PreB-↑)
 open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   acto; acfrom; agree-ren; agree-flip; ren-≅; irr; hrefl)
-open import proof.LR.CastLemma using (okR; igR)
+open import proof.LR.CastLemma using (okR; igR; rvN-only)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; ls; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; envAt;
   evE; evC; keepE; keepC; sealE; atE; VarI-ext; CastHyp-↑; ren≡★; _⟪_⟫;
@@ -212,6 +212,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     ; starFreeR = starFreeR h
     ; okR = okR h
     ; igR = igR h
+    ; rvN = rvN-only h
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

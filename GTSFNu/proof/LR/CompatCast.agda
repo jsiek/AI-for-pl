@@ -13,7 +13,9 @@ module proof.LR.CompatCast where
 --     store embeddings (`sL`, `sR` are renamings, `renAfter … idE`) at
 --     the seal environment `none`, so the cast term is the renaming that
 --     closing the term applies (`subst-ren`); no variable is read as `★`
---     (`starFree`, `starFreeR`: every type is a store variable).
+--     (`starFree`, `starFreeR`: every type is a store variable).  Φ has
+--     no `rvar` (`NoRv Φ`, as for the fundamental lemma), so `rvN` is
+--     vacuous.
 --   * The base cases at the variables (`varFund`, every future world,
 --     both environments and their flips).  Example: Z left-only, read as
 --     the store variable α with `tag w α ≡ (nothing , leaf δ Z)`; the
@@ -33,6 +35,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (zero; suc; _≤_)
 open import Data.Product using (Σ-syntax; _,_)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong)
 
@@ -376,7 +379,7 @@ keptF k X =
   trans (flipᵐ-‼ (evC k) _)
     (trans (cong flipVar∼ (keptM k X)) (sym (flipᵐ-‼ (evE k) _)))
 
-module _ (d : Dir) {Φ : Corr Δ Δ′} {w : World} {ηL ηR} {ls}
+module _ (d : Dir) {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {w : World} {ηL ηR} {ls}
     (f : FundI Φ w ηL ηR (storeI w ηL ηR ls)) where
 
   private
@@ -397,6 +400,8 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} {w : World} {ηL ηR} {ls}
     ; okR = sealok-none
     ; igR = ig-ren (toRenameᵗ ηR)
         (renameEnv∼-preserves ηR ν′) ig-idE
+    ; rvN = λ { (inj₁ y) → ⊥-elim (rv-noRv y)
+              ; (inj₂ y) → ⊥-elim (rv-noRv y) }
     ; var = λ e″ kL kR →
         varFund d _ (VarFacts-↑ (factsF f) e″)
           (shapeRen {ν₀ = renameEnv∼ ηL ν} {ν = evE kL} (toRenameᵗ ηL)
@@ -456,7 +461,7 @@ ren-twice π η c V =
 
 module _ (castLemma : CastLemma) where
 
-  castAt : ∀ d n {Φ : Corr Δ Δ′} {w : World} {ηL ηR}
+  castAt : ∀ d n {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {w : World} {ηL ηR}
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
       {C A : Ty Δ} {C′ A′ : Ty Δ′} (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′)
     → Eager c → Eager c′ → (p : Φ ⊢ C ⊑ C′) (r : Φ ⊢ A ⊑ A′)
@@ -480,7 +485,8 @@ module _ (castLemma : CastLemma) where
   -- ⟨⟩ ⊑ ⟨⟩
   ----------------------------------------------------------------------
 
-  compat-⟨⟩ : ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {M M′ C C′ A A′ p}
+  compat-⟨⟩ : ∀ {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {γ : PrecCtx Φ}
+      {M M′ C C′ A A′ p}
       {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     → Φ ∣ γ ⊨ M ⊑ M′ ⦂ C ⊑ C′ ∶ p
     → (c : ν ⊢ C ∼ A) (c′ : ν′ ⊢ C′ ∼ A′) → Eager c → Eager c′

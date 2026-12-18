@@ -31,6 +31,7 @@ open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
 open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong)
@@ -60,7 +61,7 @@ open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★)
 open import proof.LR.ConvLemma using (PreB; preB; pre≡; PreB-↑)
 open import proof.LR.CastSubst using (Agree; aself; agree-flip; ≅-sym;
   agree-ren)
-open import proof.LR.CastLemma using (okR; igR)
+open import proof.LR.CastLemma using (okR; igR; rvN)
 open import proof.LR.CastLemma using (CastCaseL; CastHyp; sL; sR; σR;
   eL; eR; ls; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; envAt;
   evE; evC; keepE; keepC; sealE; atE; VarI; CastRel-map; ★⊑★-at; toW;
@@ -548,6 +549,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     ; starFreeR = starFreeR hP
     ; okR = okR hP
     ; igR = igR hP
+    ; rvN = λ { (inj₁ (rv-dead y)) → rvN hP (inj₁ y)
+              ; (inj₂ (rv-dead y)) → rvN hP (inj₂ y) }
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

@@ -23,6 +23,7 @@ open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _≤′_)
 open import Data.Nat.Properties using (<⇒≤)
 open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong)
 
@@ -51,7 +52,7 @@ open import proof.LR.ConvLemma using (PreB; preB; pre≡; PreB-↑; ∀-inj;
   pre-typed)
 open import proof.LR.CastSubst using (Agree; aself; agree-flip; ≅-sym)
 open import proof.LR.CastSubst using (ig-ext)
-open import proof.LR.CastLemma using (okR; igR; sealok-bind)
+open import proof.LR.CastLemma using (okR; igR; sealok-bind; rvN-pair)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   eR; ls; starFree; starFreeR; var; varF; srcI; castˢ; EnvAt; atE; VarI;
   CastRel; CastRel-map; ★⊑★-at; toW; fromW; toW-≅; fromW-≅; ≅ᶜ-⟨⟩ˢ;
@@ -236,6 +237,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
         ; (suc Y) ne eq → starFreeR h Y ne (ren≡★ suc eq) }
     ; okR = sealok-bind (okR h)
     ; igR = ig-ext (igR h)
+    ; rvN = λ { (inj₁ (rv-pair y)) → rvN-pair h np t X∼X (inj₁ y)
+              ; (inj₂ (rv-pair y)) → rvN-pair h np t X∼X (inj₂ y) }
     ; var = λ e‴ kL kR → V.var₂ e‴ kL kR
     ; varF = λ e‴ kL kR → V.varF₂ e‴ kL kR
     }

@@ -21,6 +21,7 @@ module proof.LR.Case6Ob where
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 open import Data.Product using (proj₁)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
@@ -31,7 +32,7 @@ open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; rename⇝; SealEnv; sealed⁺;
 open import CastTerms using (Term; Value; _⟨_⟩; _•; blame; renameᵗᵐ)
 open import Reduction using (StoreChanges; bind; []; _∷_)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
-  toRename-wk-eq)
+  toRename-wk-eq; toRename-id-eq)
 open import proof.TermRename using (renameᵗᵐ-id; _≈ᶜ_; castPacked;
   rename⇝-≈; rename⇝-cong; toRenameᵗ-∘′)
 open import proof.LR.Precision
@@ -247,6 +248,24 @@ module Obligations {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁
                  (trans (flipᵐ-‼ (evC kR) Y₀)
                    (cong flipVar∼ (keepC kR zero))) })
 
+    -- an `rvar`'s store name β₀, read in W₂ as `suc β₀`
+    rv6 : ∀ {T U} → CL.RvAt w T U (νCR h)
+      → CL.RvAt W₂ (renameᵗ suc T)
+          (renameᵗ (toRenameᵗ (ρᴺ np)) (renameᵗ (toRenameᵗ (ρR E₀)) U))
+          (ν̅ᵐ (νCR h))
+    rv6 = CL.rvN-at (⊒-trans (pairW⊒ R₀ np t) E₀) {νC = νCR h}
+      {νC′ = ν̅ᵐ (νCR h)} suc hf
+      (λ β eq → cong (renameᵗ suc) eq) hU (λ β → refl)
+      where
+      hf : ∀ β → toRenameᵗ (wk↪ᵗ ∘↪ id↪ᵗ) β ≡ suc β
+      hf β = trans (sym (toRenameᵗ-∘′ wk↪ᵗ id↪ᵗ β))
+        (trans (toRename-wk-eq _) (cong suc (toRename-id-eq β)))
+
+      hU : ∀ {U} X → U ≡ ＇ X
+        → renameᵗ (toRenameᵗ (ρᴺ np)) (renameᵗ (toRenameᵗ (ρR E₀)) U)
+          ≡ ＇ toRenameᵗ (ρᴺ np ∘↪ ρR E₀) X
+      hU X refl = cong ＇_ (toRenameᵗ-∘′ (ρᴺ np) (ρR E₀) X)
+
     h₂ : CastHyp (pair Φs) (gonly Φt) d W₂ δT (extᵐ ν) (instᵐ ν′)
     h₂ = record
       { sL = sL₂
@@ -265,6 +284,8 @@ module Obligations {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁
           ; (suc Y) ne₀ eq → CL.starFreeR h Y ne₀ (ren≡★ suc eq) }
       ; okR = sealok-inst (CL.okR h)
       ; igR = ig-inst (CL.igR h)
+      ; rvN = λ { (inj₁ (rv-pair y)) → rv6 (CL.rvN h (inj₁ y))
+                ; (inj₂ (rv-gonly y)) → rv6 (CL.rvN h (inj₂ y)) }
       ; var = λ e″ kL kR → V.var₂ e″ kL kR
       ; varF = λ e″ kL kR → V.varF₂ e″ kL kR
       }

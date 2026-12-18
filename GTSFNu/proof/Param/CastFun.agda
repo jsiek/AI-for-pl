@@ -35,6 +35,7 @@ open import proof.Param.Compat res using (Cont-app₂)
 open import proof.Param.CastVar res
 open import proof.LR.Frame using (Frame; cast; app₂)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
+open import proof.TermRename using (_≈ᶜ_)
 
 open Resizing.Resizing res
 
@@ -47,6 +48,10 @@ castFrame : ∀ {μ₁ μ₂ : Env∼ m} {A₁ B₁ A₂ B₂ : Ty m} {M : Term 
   {c₁ : μ₁ ⊢ A₁ ⇝ B₁} {c₂ : μ₂ ⊢ A₂ ⇝ B₂}
   → M ⟨ c₁ ⟩ ≡ M ⟨ c₂ ⟩ → cast c₁ ≡ cast c₂
 castFrame refl = refl
+
+castFrameᴾ : ∀ {μ : Env∼ m} {A₁ B₁ A₂ B₂ : Ty m}
+  {c₁ : μ ⊢ A₁ ⇝ B₁} {c₂ : μ ⊢ A₂ ⇝ B₂} → c₁ ≈ᶜ c₂ → cast c₁ ≡ cast c₂
+castFrameᴾ refl = refl
 
 Cont-≡ : ∀ {w : World k m n} {ρ : Interp Δ m n} {A B}
   {F₁ F₂ : Frame m} {F₁′ F₂′ : Frame n}

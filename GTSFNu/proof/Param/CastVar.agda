@@ -43,8 +43,8 @@ open import proof.Param.Bind res using (Cont)
 open import proof.Param.Ren res using (mkPt)
 open import proof.Param.Pairs res
 open import proof.LR.Frame using (cast)
-open import proof.TermRename using (cast-∘; castPacked; subst-left-≈;
-  rename-subst-left-≈; rename⇝-∘)
+open import proof.TermRename using (_≈ᶜ_; cast-∘; castPacked;
+  subst-left-≈; rename-subst-left-≈; rename⇝-∘; rename⇝-cong)
 
 open Resizing.Resizing res
 
@@ -178,6 +178,18 @@ module _ {μ : Env∼ Δ} {π : Δ ⇒ʳ m} {π₂ : m ⇒ʳ m′} {π′ : Δ �
       (trans (rename-subst-left-≈ π₂ e₂ q₁ _)
         (rename⇝-∘ π π₂ π′ (at‼ e) e₂ (at‼ envComp) h c)))
 
+-- along a pointwise-equal renaming
+envCong : ∀ {π π′ : Δ ⇒ʳ m} {μ₀ : Env∼ m} {μ : Env∼ Δ}
+  → (∀ X → π X ≡ π′ X) → EnvAt π μ₀ μ → EnvAt π′ μ₀ μ
+envCong {μ₀ = μ₀} h e =
+  envAt λ X → trans (cong (μ₀ ‼_) (sym (h X))) (at‼ e X)
+
+castCong : ∀ {π π′ : Δ ⇒ʳ m} {μ₀ : Env∼ m} {μ : Env∼ Δ} {A B}
+  (h : ∀ X → π X ≡ π′ X) (e : EnvAt π μ₀ μ) (c : μ ⊢ A ⇝ B)
+  → ren⇝ e c ≈ᶜ ren⇝ (envCong h e) c
+castCong {π = π} {π′} h e c =
+  rename⇝-cong π π′ (at‼ e) (at‼ (envCong h e)) h c
+
 -- along a store growth
 module _ {μ : Env∼ Δ} (p : m ≼ m′) {π : Δ ⇒ʳ m} {π′ : Δ ⇒ʳ m′}
     (h : ∀ X → wkFin p (π X) ≡ π′ X) {μ₀ : Env∼ m}
@@ -198,6 +210,19 @@ wkL p q ρ X = sym (σL-wk p q ρ X)
 wkR : (p : m ≼ m′) (q : n ≼ n′) (ρ : Interp Δ m n)
   → ∀ X → wkFin q (σR ρ X) ≡ σR (wkᴵ p q ρ) X
 wkR p q ρ X = sym (σR-wk p q ρ X)
+
+-- the names of ρ, extended by the new pair
+extσL : (ρ : Interp Δ m n) → ∀ X → extᵗ (σL ρ) X ≡ σL (extᴵ ρ) X
+extσL ρ zero = refl
+extσL ρ (suc X) =
+  sym (trans (σL-wk (≼-step ≼-refl) (≼-step ≼-refl) ρ X)
+    (cong suc (wkFin-refl _)))
+
+extσR : (ρ : Interp Δ m n) → ∀ X → extᵗ (σR ρ) X ≡ σR (extᴵ ρ) X
+extσR ρ zero = refl
+extσR ρ (suc X) =
+  sym (trans (σR-wk (≼-step ≼-refl) (≼-step ≼-refl) ρ X)
+    (cong suc (wkFin-refl _)))
 
 -- the names of ρ, weakened and extended by the new pair
 extL : (p : m ≼ m′) (q : n ≼ n′) (ρ : Interp Δ m n)

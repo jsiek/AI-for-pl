@@ -51,6 +51,7 @@ open import proof.Param.CastLemma res using (sealUnseal)
 open import proof.LR.Frame using (Frame; plug; renameFrame; cast; bodyν)
 open import proof.LR.FrameProps using (frame-step; frame-blame; frame-↠)
 open import proof.LR.Steps using (_—→^_[_]_; none; more; embedᶜ; embedᶜˢ)
+open import proof.LR.Guarantee using (↠→^)
 open import proof.Reduction using (composeReduction; _++χ_)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 open import proof.TermRename using (renameᵗᵐ-id; castPacked; rename⇝-∘)
@@ -139,6 +140,25 @@ blameStuck (pure-step ())
 𝒪-adequate zero (val , st) none v = val v
 𝒪-adequate (suc j) (val , st) (more s ss) v =
   𝒪-adequate j (st _ _ s) ss v
+
+-- the left program returned a value: the right one does, and Q holds
+adequate : ∀ {Q} {M : Term m} {M′ : Term n} {m₁}
+  {χs : StoreChanges m m₁} {N : Term m₁}
+  → (∀ k → 𝒪 k Q M M′) → M —↠[ χs ] N → Value N
+  → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges n n₁ ] ∃ₚ[ N′ ∈ Term n₁ ]
+      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q 1 N N′)
+adequate h r v with ↠→^ r
+adequate h r v | j ,ₛ r′ = 𝒪-adequate j (h (suc j)) r′ v
+
+-- a postcondition on the left result alone
+Left : (∀ {m} → Term m → Prop) → Post
+Left P j W W′ = P W
+
+leftOf : ∀ {P : ∀ {m} → Term m → Prop} {M′ : Term n} {N : Term m}
+  → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges n n₁ ] ∃ₚ[ N′ ∈ Term n₁ ]
+      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Left P 1 N N′)
+  → P N
+leftOf (_ , (_ , (_ , (_ , (_ , q))))) = q
 
 ------------------------------------------------------------------------
 -- Frames

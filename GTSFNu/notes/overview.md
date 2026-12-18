@@ -18,7 +18,8 @@ were not copied are linked in `GTSFImp/notes/`.
 
 `make check` in `GTSFNu/` runs `agda --safe All.agda` and a scan for
 postulates, holes and unsafe pragmas.  It passes: there are no
-postulates and no holes, and a clean build takes 171 s.  Step 2 is
+postulates and no holes, and a clean build took 191 s (2026-12-18,
+Agda 2.8.0).  Step 2 is
 complete: the cast lemma is proved for every row (`castLemma :
 CastLemma`), and `fundamental`, `dgg` and `dynamic-gradual-guarantee`
 take no premise.
@@ -182,6 +183,8 @@ would need `X ⊑ ★` at mode `X⊑X`).
   is `★∼X∼★` ("cross" mode).
 * `Var∼` [Consistency.agda:28](../Consistency.agda), `Env∼` is a `Vec`, so equal
   environments are equal as data (no function extensionality).
+* `Var∼` has a fifth mode, `X♯`, which only coercions use (Section 5,
+  "Coercions"); no binder of evidence `μ ⊢ A ∼ B` binds at it.
 
 ## Casts (μ ⊢ A ∼ B)
 
@@ -469,14 +472,12 @@ at `X`, with representation `★`, as in c26
 (`c[α] : B[α] =⇒_{Σ,α:=★} A`, line 2495), and has no tags at `X`.  The
 body of `νX. c` keeps `★∼X` (GTSF's `genᵈ`, `tag-or-id`): it tags at
 `X`.  `sealᵐ` gives every variable mode `X♯`; the generated reveals
-are built at it.  Examples (the embeddings of `instId` and `genId`,
-[Example.agda:143](../Example.agda)):
+are built at it.  Examples (the embeddings of
+`instId` [Example.agda:143](../Example.agda) and
+`genId` [Example.agda:166](../Example.agda)):
 
     ν̅X. (X♯ → X♭)    :  ∀X. X ⇒ X  ⇝  ★ ⇒ ★      (seals at ★)
     νX. (X! → ？X)   :  ★ ⇒ ★      ⇝  ∀X. X ⇒ X
-
-Step 1a's generated `∀♯X. c`, which allocated at every instantiation,
-is deleted: generated coercions use `∀X. c`.
 
 * `_⊢_⇝_` [Coercion.agda:56](../Coercion.agda)
 * `ν̅ᶜ_` [Coercion.agda:91](../Coercion.agda),
@@ -506,8 +507,8 @@ type that is neither that variable nor `★` does not exist
 `inst` the embedding is the identity by computation, and
 `⌈ c ↦ d ⌉ = ⌈ c ⌉ ↦ ⌈ d ⌉` holds with no environment to unfold.
 Example: `⌈ (id ℕ) ! ⌉ = (id ℕ) !`.  The decoding `⌊_⌋ = ⌊_⌋ˢ none`
-goes back through the same environment:
-`⌊ α ♭ ★ ⌋ˢ (sealed⁺ ∷ none) = just ((id α) !)`.
+(defined and used in `proof/LR/CastSubst`) goes back through the same
+environment: `⌊ α ♭ ★ ⌋ˢ (sealed⁺ ∷ none) = just ((id α) !)`.
 
 `∼` keeps its role in the source language and the compiler
 (`GradualTerms`, `Elaborate`, `EagerCast`) with all its properties.
@@ -522,6 +523,7 @@ Properties of `∼` and whether they hold for `⇝`:
 * `SealEnv` [Coercion.agda:141](../Coercion.agda)
 * `⌈_⌉ˢ` [Coercion.agda:188](../Coercion.agda)
 * `⌈_⌉` [Coercion.agda:244](../Coercion.agda)
+* `⌊_⌋ˢ` [proof/LR/CastSubst.agda:1876](../proof/LR/CastSubst.agda)
 
 ## No substitution into coercions
 
@@ -532,10 +534,8 @@ newest name `α`.  So `V` already is `V[X:=α]`, and the rule is
 `(Λ V) • —→ V`.  Likewise `(W ⟨ ∀ᶜ c ⟩) • —→ (W •) ⟨ c ⟩` and
 `(W ⟨ νᶜ c ⟩) • —→ ⇑W ⟨ c ⟩`: the body `c`, at `suc Δ`, is `c[X:=α]`.
 
-So no reduction rule substitutes a type into a coercion.  Step 1a's
-opening `c [ C ]⇝` (for `β-∀`) and closing `c [ ★/0 ]⇝` (for
-`β-inst`), and the substitution environments `SubstEnv⇝` that they
-needed because substitution is not closed over coercions, are deleted.
+So no reduction rule substitutes a type into a coercion, and
+coercions have no substitution operation, only renaming (`rename⇝`).
 The proofs still substitute into evidence (`subst∼`, Section 3): the
 cast lemma reads its casts through it and then embeds them
 (Section 10, "The cast lemma").
@@ -613,10 +613,10 @@ excludes: with a body `ν̅γ. d`,
 
     (V ⟨ νX. ν̅γ. d ⟩) α  —→  V ⟨ ν̅γ. d[X:=α] ⟩  —→  να′:=★. …
 
-would allocate inside an instantiation (`notes/step2-paper-check.md`,
-Section 6, attempt 2).  Step 1a allowed `ν̅X. c` there, because its
-`β-inst` allocated anyway; Step 2 does not (the plan's departure;
-c26's narrowing grammar `i ::= g | να.i`, line 3195, excludes it too).
+would allocate inside an instantiation
+([step2-paper-check.md](step2-paper-check.md), Section 6, attempt 2).
+`GenSafe` excludes it (the plan's "Departures"; c26's narrowing
+grammar `i ::= g | να.i`, line 3195, excludes it too).
 
 The compiler never produces such a body: its casts are in GTSFImp's
 eager normal form (Section 7), in which a `gen` body is `c ↦ d`,
@@ -643,18 +643,18 @@ body's store `Σ, X := ★` agrees with the seals `X ♯ ★` and `X ♭ ★`;
 `νX. ν̅Y. d` is valid in no store, since its `ν` body is not
 `GenSafe`.
 
-Step 1a's check admitted embedded evidence wholesale and said where
-seals may occur, because a `∀♯` under a tag was stuck; with `∀♯` gone
-the check is structural.  Since `GenSafe` is part of validity, the
+Since `GenSafe` is part of validity, the
 risk "is `GenSafe` preserved by `(V ⟨ νX. c ⟩) α —→ V ⟨ c[X:=α] ⟩`"
 reduces to carrying the body's validity along (Section 13, R1).
 
 The compiler's coercions are valid in every store
 (`⌈⌉-valid` [proof/Coercion.agda:226](../proof/Coercion.agda)): the
 seals that `⌈ eager e ⌉` introduces are at `ν̅`-bound variables, which
-the body's store binds to `★` (`SealOK`).  An inserted cast must be
-eager to be valid: the non-eager `gen X. inst Y. (？Y ↦ ？X)` embeds to
-`νX. ν̅Y. …`, whose `ν` body is not `GenSafe`.
+the body's store binds to `★`
+(`SealOK` [proof/Coercion.agda:66](../proof/Coercion.agda)).  An
+inserted cast must be eager to be valid: the non-eager
+`gen X. inst Y. (？Y ↦ ？X)` embeds to `νX. ν̅Y. …`, whose `ν` body is not
+`GenSafe`.
 
 * `_⊢♯_` [Coercion.agda:365](../Coercion.agda)
 
@@ -804,9 +804,7 @@ and the congruence rules `ξ-·₁`, `ξ-·₂`, `ξ-⟨⟩`, `ξ-⊕₁`, `ξ-�
 which carry `χ` (in the Agda they, and `ξ-ν`, also shift the parts
 that did not step).  There is no congruence for `V α`.
 
-`ν-step` is the only rule that allocates.  Step 1a's allocating rules
-(`β-Λ`, `β-inst`, `β-gen`, `β-∀♯`), its `β-∀` with the substitution
-`c [ C ]⇝`, and `ξ-•`, `blame-•` are deleted.
+`ν-step` is the only rule that allocates.
 
 * `ν-step` [Reduction.agda:382](../Reduction.agda)
 * `ξ-ν` [Reduction.agda:388](../Reduction.agda)
@@ -821,16 +819,7 @@ becomes a binder (`β-ν̅`) and allocates once per cast.
 
 Example (the less precise program of the plan's example, O1): `G`
 computes to `V = (λy. y) ⟨ να. α! → α? ⟩`, which is then cast to
-`★ → ★`.  Step 1a ran GTSFImp's rules, with the cast
-`ν̅X. (？X → X!)`:
-
-    V ⟨ ν̅X. (？X → X!) ⟩
-    —→[β₁:=★]  (V ⦂∀X.(X⇒X) [β₁]) ⟨ β₁♯ → β₁♭ ⟩ ⟨ id_★ → id_★ ⟩  β-inst
-    —→[β₂:=β₁] (λy. y) ⟨ β₂! → ？β₂ ⟩ ⟨ β₂♯ → β₂♭ ⟩
-                 ⟨ β₁♯ → β₁♭ ⟩ ⟨ id_★ → id_★ ⟩                     β-gen
-
-Two allocations, the second inside the instantiation.  Step 2 runs
-c26's rules, with the cast `ν̅α. α♯ → α♭`:
+`★ → ★` by `ν̅α. α♯ → α♭`:
 
     V ⟨ ν̅α. α♯ → α♭ ⟩
     —→          να:=★. V α ⟨ α♯ → α♭ ⟩                            β-ν̅
@@ -839,32 +828,30 @@ c26's rules, with the cast `ν̅α. α♯ → α♭`:
 
 One allocation, made by the binder.  The instantiation
 `(V ⟨ να. c ⟩) β₁ —→ V ⟨ c[α:=β₁] ⟩` allocates nothing, so a re-run of
-it from any world arrives at the program's own value.  In Step 1a a
-`∀` clause that re-ran the instantiation allocated in a world it did
-not choose, which is why GTSFImp needs replay for this program (Section
-10, "Replay: the right may allocate first").
+it from any world arrives at the program's own value (Section 10,
+"Replay: the right may allocate first").
 
-A type application in the more precise program, before and after:
+A type application in the more precise program:
 
-    Step 1a   (ΛX. λx. x) ⦂∀(X⇒X) [ℕ] · 3
-              —→[α:=ℕ]  (λx. x) ⟨ α♯ → α♭ ⟩ · 3                    β-Λ
-              —→  ((λx. x) · 3 ⟨ α♯ ⟩) ⟨ α♭ ⟩                       β-⇒
-              —→  3 ⟨ α♯ ⟩ ⟨ α♭ ⟩                                   β
-              —→  3                                                 seal-unseal
+    (να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 3
+    —→[α:=ℕ]  ((ΛX. λx. x) α) ⟨ α♯ → α♭ ⟩ · 3             ν-step
+    —→  (λx. x) ⟨ α♯ → α♭ ⟩ · 3                           β-Λ•
+    —→  ((λx. x) · 3 ⟨ α♯ ⟩) ⟨ α♭ ⟩                       β-⇒
+    —→  3 ⟨ α♯ ⟩ ⟨ α♭ ⟩                                   β
+    —→  3                                                 seal-unseal
 
-    Step 2    (να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 3
-              —→[α:=ℕ]  ((ΛX. λx. x) α) ⟨ α♯ → α♭ ⟩ · 3             ν-step
-              —→  (λx. x) ⟨ α♯ → α♭ ⟩ · 3                           β-Λ•
-              —→  ((λx. x) · 3 ⟨ α♯ ⟩) ⟨ α♭ ⟩                       β-⇒
-              —→  3 ⟨ α♯ ⟩ ⟨ α♭ ⟩                                   β
-              —→  3                                                 seal-unseal
+With two type applications, `(ΛX. ΛY. λx:X. x) [ℕ] [𝔹] 3`, the run
+allocates twice, once per binder, and the generated `∀Y. (α♯ → α♭)` is
+instantiated by `β-∀•`, which allocates nothing.
 
-One step more: the allocation and the instantiation are now separate
-steps.  With two type applications, `(ΛX. ΛY. λx:X. x) [ℕ] [𝔹] 3`,
-Step 1a allocates three times (`α := ℕ`, then `β := 𝔹` by `β-∀♯` and
-`β′ := β` by the inner `β-Λ`); Step 2 allocates twice, once per
-binder, and the generated `∀Y. (α♯ → α♭)` is instantiated by `β-∀•`,
-which allocates nothing.
+*History.*  Step 1a ran GTSFImp's rules, in which instantiation
+allocated: O1's cast allocated twice (`β₁ := ★` by `β-inst`, then
+`β₂ := β₁` by `β-gen` inside the instantiation), and the two type
+applications above three times.  A `∀` clause that re-ran such an
+instantiation allocated in a world it did not choose, which is why
+GTSFImp needs replay for O1.  The runs of `genExample`, `instExample`
+and `blameExample` (below) took 6, 11 and 20 steps in Step 1a; they
+take 7, 7 and 18 now.
 
 ## Multi-step reduction (M —↠[ χs ] N)
 
@@ -958,27 +945,6 @@ and `true` in, and `tag-untag-bad` fires on `true`'s `β` tag against
 `？α`.  Agda checks the rule at every step
 (`blameExample-rules` [Example.agda:295](../Example.agda)).
 
-## Step counts of `Example.agda`'s runs
-
-The rules fired, from `Example.agda`'s trace checks, in Step 1a and in
-Step 2:
-
-    genExample    Step 1a  β-gen β-⇒ β-⇒ β tag-untag seal-unseal    (6)
-                  Step 2   ν-step β-ν• β-⇒ β-⇒ β tag-untag
-                           seal-unseal                             (7)
-    instExample   Step 1a  β-inst β-Λ β-⇒ β-id β-⇒ β-⇒ β
-                           seal-unseal seal-unseal β-id tag-untag  (11)
-                  Step 2   β-ν̅ ν-step β-Λ• β-⇒ β seal-unseal
-                           tag-untag                               (7)
-    blameExample  Step 1a  20 steps (β-gen β-∀♯ β-gen …)
-                  Step 2   ν-step β-ν• ν-step β-∀• β-ν• … tag-untag-bad
-                           blame-⟨⟩ blame-⟨⟩                        (18)
-
-`genExample` takes one step more: its allocation and its instantiation
-are now two steps.  `instExample` takes four fewer: the `ν̅` body seals
-and unseals at `★` directly (`α♯`, `α♭`), where Step 1a went through a
-reveal at the instantiation's type and its identity casts.
-
 ## Observations of a run
 
     Convergesᶜ M      =  M —↠ N for some N that is a value or blame
@@ -999,7 +965,7 @@ typing derivation; a cast goes wherever the typing used consistency:
 
     ⟦ x ⟧                =  x
     ⟦ λx:A. M ⟧          =  λx. ⟦ M ⟧
-    ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ ⌈ eager (sym e) ⌉ ⟩)
+    ⟦ L ·[ℓ] M ⟧         =  ⟦ L ⟧ · (⟦ M ⟧ ⟨ ⌈ eager (symᶜ e) ⌉ ⟩)
                               (⊢·, e : A ∼ A′)
     ⟦ L ·[ℓ] M ⟧         =  (⟦ L ⟧ ⟨ ⌈ ？(id ★ ↦ id ★) ⌉ ⟩)
                               · (⟦ M ⟧ ⟨ ⌈ eager e ⌉ ⟩)
@@ -1020,11 +986,11 @@ Example: `(ΛX. λx:X. x) [ℕ]` compiles to
 Casts are inserted even when trivial (`3 ⟨ id ℕ ⟩`, removed by `β-id`). The cast
 on a dynamic operator is always
 `dynamic-function-cast` [Elaborate.agda:37](../Elaborate.agda).
-`compileᴱ` is the only compiler (Step 1a's `Compile.agda`, which left
-`eager` out, is deleted): an inserted cast must be eager to be valid
-(Section 5, "Validity").  Its typing lemmas, `⊢cast`, `⊢tyApp` and
-`compileᴱ-value`, are in `proof/CompileTyping.agda`
-(`⊢tyApp` [proof/CompileTyping.agda:40](../proof/CompileTyping.agda)).
+Every inserted cast but that one goes through `eager`: an inserted
+cast must be eager to be valid (Section 5, "Validity").  Its typing
+lemmas, `⊢cast`, `⊢tyApp` and `compileᴱ-value`, are in
+`proof/CompileTyping.agda` (`⊢tyApp`
+[proof/CompileTyping.agda:40](../proof/CompileTyping.agda)).
 
 Example (as in GTSFImp, `GTSFImp/notes/ParamCounterexample.agda`):
 
@@ -1041,7 +1007,8 @@ rewrites every `gen Y. inst X. d` to `inst X. gen Y. d`, and the new
 cast has the type of the old one (in the Agda, `d` is renamed to
 exchange the two de Bruijn variables). Example: the compiled cast
 `inst Y. gen Z. ((Z!) ↦ (？Y ↦ Y!)) : ∀Y. ★ ⇒ Y ⇒ Y ∼ ∀Z. Z ⇒ ★ ⇒ ★`
-(`notes/cast-reachability.md`, row 1). Without it the more precise program could
+([cast-reachability.md](../../GTSFImp/notes/cast-reachability.md),
+row 1). Without it the more precise program could
 instantiate a paired variable before the less precise one does
 ([logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md), Section 2), and
 the embedding of a non-eager cast is not valid (`νX. ν̅Y. …`, Section
@@ -1065,6 +1032,9 @@ the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
         keep ▷ (Δ , Σ)    =  (Δ , Σ)
         α:=B ▷ (Δ , Σ)    =  (Δ, α , Σ, α := B).
       (multi-preservation: preservation with —↠[ χs ] for —→[ χ ].)
+
+In the Agda the type is shifted too (`χ ▷ᵗ A`, `χs ▶ᵗ A`); with named
+variables it is unchanged, since `α` is fresh.
 
     Theorem (det).  If M —→[ χ₁ ] N₁ and M —→[ χ₂ ] N₂ then the store
       changes and the results agree, up to the choice of the fresh

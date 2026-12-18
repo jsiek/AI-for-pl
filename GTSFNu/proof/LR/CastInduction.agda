@@ -78,7 +78,8 @@ open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
 open import proof.Consistency using (castSize)
 open import proof.LR.CastLemma using (CastCase; CastLemma; CastCaseL;
   dropIdR; validAt; nv⊑var)
-open import proof.LR.F3Rows using (Below; CaseAt; F3Rows)
+open import proof.LR.F3Rows using (Below; CaseAt; F3Rows; notAllInst;
+  notAllGen)
 open import proof.LR.CastInductionL using (castLemmaL)
 open import proof.LR.Case6Ob using (case6R)
 open import proof.LR.Case7 using (case7; case7o)
@@ -345,10 +346,12 @@ module _ (f3 : F3Rows) where
     ∀instOnlyO c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★ (ih c ((inst c₁′) B≢★) e e′ ≤-refl)
       d n Cnv z q Bnv zB r₁ w h pC pA vl vr hyp
       (validAt h ((inst c₁′) B≢★) e′)
-  -- from `∀⊑` to `∀⊑∀`: Finding F3's open row
+  -- from `∀⊑` to `∀⊑∀`: Finding F3's open row (a right body `∀ᶜ` is
+  -- impossible, `notAllInst`)
   step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih
       d n (∀⊑ Cnv z q) (∀⊑∀ r₁) =
-    F3Rows.∀instOnly f3 c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★ e e′ ih Cnv z q r₁ d n
+    F3Rows.∀instOnly f3 c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★
+      (notAllInst c c₁′ z q r₁) e e′ ih Cnv z q r₁ d n
   step∀ c c′@((inst c₁′) B≢★) e e′ ih d n p@(∀⊑ Cnv z q) bot-elim =
     caseAllVar c c′ d n p bot-elim
   step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) (∀⊑★ r₁) =
@@ -635,9 +638,10 @@ module _ (f3 : F3Rows) where
     caseGenInstO c A≢★ e₀ ni ⦃ Anv′ = Anv′ ⦄ ⦃ z′ = z′ ⦄ c₁′ B≢★
       (ih c c′ e₀ e′ ≤-refl) d n p b z r₁ w h pC pA vl vr hyp
       (validAt h c′ e′)
-  stepGen c A≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih d n p
-      (∀⊑∀ r₁) =
-    F3Rows.genInstPair f3 c A≢★ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★ e e′ ih p r₁ d n
+  stepGen ⦃ z∈B = zB ⦄ c A≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih d
+      n p (∀⊑∀ r₁) =
+    F3Rows.genInstPair f3 c A≢★ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★
+      (notAllGen c c₁′ zB p r₁) e e′ ih p r₁ d n
   stepGen ⦃ Bnv = () ⦄ c A≢★ ((inst c₁′) B≢★) e e′ ih d n p bot-elim
   stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p (∀⊑★ q) =
     ⊥-elim (B≢★ refl)

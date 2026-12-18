@@ -17,7 +17,8 @@ module proof.LR.Positions where
 --   * The binder of the source of an eager cast that is not an `inst`
 --     keeps its positions (`allKeep`), unless the source is `∀X.X`.
 --   * The impossible rows of the cast lemma (`genAllPair`,
---     `genAllOnly`, `instAllAll`, `crossPO`, `crossOP`, `instPair`).
+--     `genAllOnly`, `instAllAll`, `instAllOP`, `genAllOP`, `crossPO`,
+--     `crossOP`, `instPair`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -359,6 +360,34 @@ instAllAll {B₁ = B₁} c₁ c₁′ z′ p₁ r₁ | π , y =
   at★ (at-ren (extᵗ suc) z) (unall (fresh← c₁′ (zero∉⇑ (`∀ B₁)) y))
   where
   z = pair→ r₁ ↔-here (keep→ c₁ refl (pair← p₁ ↔-here y))
+
+-- left `∀ᶜ`, right `inst (∀ᶜ d)`, `∀⊑` to `∀⊑∀` (Finding F3's
+-- `∀instOnly` with a right body that keeps its `∀`).  Example: left
+-- `∀ᶜ c₁` on `∀X.∀Z.X→Z`, right `inst (∀ᶜ d)` on `∀Y.∀W.★→Y`: the
+-- target pairs X with W, so W sits at the domain, where X does; `∀ᶜ d`
+-- keeps W there, but the source has `★` there, X being left-only.
+instAllOP : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (sucℕ Δ)}
+    {D′ : Ty (sucℕ (sucℕ Δ′))} {B₁ : Ty (sucℕ Δ′)} {Φs Φt : Corr Δ Δ′}
+  → extᵐ ν ⊢ C₁ ∼ A₁ → extᵐ (instᵐ ν′) ⊢ D′ ∼ renameᵗ (extᵗ suc) B₁
+  → zero ∈ᵗ C₁ → only Φs ⊢ C₁ ⊑ `∀ (`∀ D′) → pair Φt ⊢ A₁ ⊑ B₁ → ⊥
+instAllOP c₁ d z q r₁ with ∈→at z
+instAllOP c₁ d z q r₁ | π , x =
+  at★ (keep← d refl
+        (at-ren (extᵗ suc) (pair→ r₁ ↔-here (keep→ c₁ refl x))))
+    (unall (unall (only⊑ q only-here x)))
+
+-- left `gen`, right `inst (∀ᶜ d)`, into `∀⊑∀` (Finding F3's
+-- `genInstPair` with a right body that keeps its `∀`): the left's new
+-- X sits where its source has `★`, and the target puts W there
+genAllOP : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {B : Ty (sucℕ Δ)}
+    {D′ : Ty (sucℕ (sucℕ Δ′))} {B₁ : Ty (sucℕ Δ′)} {Φs Φt : Corr Δ Δ′}
+  → genᵐ ν ⊢ ⇑ᵗ A ∼ B → extᵐ (instᵐ ν′) ⊢ D′ ∼ renameᵗ (extᵗ suc) B₁
+  → zero ∈ᵗ B → Φs ⊢ A ⊑ `∀ (`∀ D′) → pair Φt ⊢ B ⊑ B₁ → ⊥
+genAllOP {A = A} c d zB p r₁ with ∈→at zB
+genAllOP {A = A} c d zB p r₁ | π , x =
+  at★ (keep← d refl
+        (at-ren (extᵗ suc) (pair→ r₁ ↔-here x)))
+    (unall (unall (★⊑ (★-unren suc A (fresh→ c (zero∉⇑ A) x)) p)))
 
 -- left and right `∀ᶜ`, source `∀⊑∀`, target `∀⊑`
 crossPO : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (sucℕ Δ)}

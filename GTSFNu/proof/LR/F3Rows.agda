@@ -21,10 +21,15 @@ module proof.LR.F3Rows where
 --         target `∀⊑∀`.
 --     Each row is stated with the induction hypothesis below the two
 --     casts' sizes, as the induction would use it.
+--   * In both rows the right's `inst` body is not `∀ᶜ` (`NotAllᶜ`):
+--     that shape is empty by positions (`notAllInst`, `notAllGen`, from
+--     `proof.LR.Positions.instAllOP`, `genAllOP`).
 
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero)
 open import Data.Nat using (ℕ; suc; _+_; _<_)
-open import Relation.Binary.PropositionalEquality using (_≢_)
+open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 
 open import Types
 open import Consistency
@@ -37,6 +42,7 @@ open import proof.Consistency using (castSize)
 open import proof.LR.ConvLemma using (PreB)
 open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; eL; eR;
   σR; srcI; castˢ)
+open import proof.LR.Positions using (instAllOP; genAllOP)
 
 -- the lemma at every pair of eager casts whose sizes sum below k
 Below : ℕ → Set₁
@@ -55,6 +61,50 @@ CaseAt {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ {Φs} {Φt} p r =
   → ℰ d n r w δ (castˢ (eL h) (subst∼ (sL h) c) Vl)
       (castˢ (eR h) (subst∼ (sR h) c′) Vr)
 
+-- the head of a cast is not `∀ᶜ`
+NotAllᶜ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
+NotAllᶜ (id a) = ⊤
+NotAllᶜ (c ↦ d) = ⊤
+NotAllᶜ (∀ᶜ c) = ⊥
+NotAllᶜ (c !) = ⊤
+NotAllᶜ (？ c) = ⊤
+NotAllᶜ ((inst c) B≢★) = ⊤
+NotAllᶜ ((gen c) A≢★) = ⊤
+NotAllᶜ bot-elim = ⊤
+NotAllᶜ bot-intro = ⊤
+
+-- a cast whose `∀ᶜ` shape is impossible is not `∀ᶜ`
+notAllᶜ : ∀ {Δ} {μ : Env∼ Δ} {C T : Ty Δ} (c : μ ⊢ C ∼ T)
+  → (∀ {D B₀} → extᵐ μ ⊢ D ∼ B₀ → C ≡ `∀ D → T ≡ `∀ B₀ → ⊥)
+  → NotAllᶜ c
+notAllᶜ (id a) f = tt
+notAllᶜ (c ↦ d) f = tt
+notAllᶜ (∀ᶜ d) f = f d refl refl
+notAllᶜ (c !) f = tt
+notAllᶜ (？ c) f = tt
+notAllᶜ ((inst c) B≢★) f = tt
+notAllᶜ ((gen c) A≢★) f = tt
+notAllᶜ bot-elim f = tt
+notAllᶜ bot-intro f = tt
+
+-- in both rows the right's `inst` body does not keep its `∀`
+-- (`instAllOP`, `genAllOP`)
+notAllInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc Δ)}
+    {C₁′ B″ : Ty (suc Δ′)} {Φs Φt : Corr Δ Δ′}
+  → extᵐ ν ⊢ C₁ ∼ A₁ → (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″))
+  → zero ∈ᵗ C₁ → only Φs ⊢ C₁ ⊑ `∀ C₁′ → pair Φt ⊢ A₁ ⊑ B″
+  → NotAllᶜ c₁′
+notAllInst c₁ c₁′ z q r₁ =
+  notAllᶜ c₁′ (λ { d refl refl → instAllOP c₁ d z q r₁ })
+
+notAllGen : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    {B : Ty (suc Δ)} {C₁′ B″ : Ty (suc Δ′)} {Φs Φt : Corr Δ Δ′}
+  → genᵐ ν ⊢ ⇑ᵗ A ∼ B → (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″))
+  → zero ∈ᵗ B → Φs ⊢ A ⊑ `∀ C₁′ → pair Φt ⊢ B ⊑ B″
+  → NotAllᶜ c₁′
+notAllGen c c₁′ zB p r₁ =
+  notAllᶜ c₁′ (λ { d refl refl → genAllOP c d zB p r₁ })
+
 -- Finding F3's two open rows
 record F3Rows : Set₁ where
   field
@@ -62,6 +112,7 @@ record F3Rows : Set₁ where
         {C₁′ B″ : Ty (suc Δ′)} (c₁ : extᵐ ν ⊢ C₁ ∼ A₁)
         ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
         (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
+      → NotAllᶜ c₁′
       → Eager (∀ᶜ c₁) → Eager ((inst c₁′) B≢★)
       → Below (castSize (∀ᶜ c₁) + castSize ((inst c₁′) B≢★))
       → ∀ {Φs Φt : Corr Δ Δ′} (Cnv : NonVar C₁) (z : zero ∈ᵗ C₁)
@@ -72,6 +123,7 @@ record F3Rows : Set₁ where
         ⦃ z∈B : zero ∈ᵗ B ⦄ (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★)
         ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
         (c₁′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ (`∀ B″)) (B≢★ : `∀ B″ ≢ ★)
+      → NotAllᶜ c₁′
       → Eager ((gen c) A≢★) → Eager ((inst c₁′) B≢★)
       → Below (castSize ((gen c) A≢★) + castSize ((inst c₁′) B≢★))
       → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ A ⊑ `∀ C₁′)

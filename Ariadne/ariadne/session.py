@@ -4,7 +4,11 @@ and the check at the end.
 
 The run directory (runs/<target>/run-<time>/, git-ignored) holds the
 target's frozen files (write-denied), `example/` (VST's smoke proof),
-TASK.md, and, with --from, the previous run's proof files.  The agent's
+TASK.md (with --note's brief appended), with --from the previous run's
+proof files, and with each `--with DIR` a copy of DIR at
+with/<basename of DIR>/ (build outputs, stream logs and check_*/
+directories left out), so a brief such as "merge these group results"
+can read other runs.  The agent's
 only command is a tool script next to the run directory (<run>.tool,
 outside it): one command in the VST image with the run directory (only)
 mounted, no network, limited memory and time; after the command it
@@ -16,7 +20,11 @@ The meter prices each response's usage from the stream (stream-json
 with --include-partial-messages: a response's output tokens arrive in
 its message_delta event).  The raw events, without the per-token
 deltas, are kept in <run>/stream_N.jsonl.
+
+A session that ends while the proof is open is started again (at most
+MAX_PRODS times); with --once the first session's end is the run's end.
 """
+import fnmatch
 import glob
 import json
 import os
@@ -44,11 +52,9 @@ MEM = os.environ.get("ARIADNE_MEM", "16g")
 TIMEOUT = int(os.environ.get("ARIADNE_TIMEOUT", "1800"))
 MAX_PRODS = 3        # sessions started again, at most
 MIN_LEFT_USD = 3.0   # no new session with less than this left
-# Opus 5.5 list prices, $ per million tokens (fitted exactly to the 2026-11
-# picol runs' costs; raw input assumed write/2)
-PRICES = {"input_tokens": 4.0, "output_tokens": 20.0,
-          "cache_read_input_tokens": 0.2, "ephemeral_1h_input_tokens": 8.0,
-          "ephemeral_5m_input_tokens": 5.0}
+# build outputs and run logs not copied by --with
+SKIP = ("*.vo", "*.vos", "*.vok", "*.glob", "*.aux", ".lia.cache",
+        ".nia.cache", "stream_*.jsonl")
 
 COMMON = """
 ## How to run the tools
@@ -164,17 +170,6 @@ def command(run, tool, usd, turns, prompt, frozen):
             "--permission-mode", "dontAsk"]
 
 
-def usage_usd(u):
-    """The cost of one response's usage."""
-    cc = u.get("cache_creation") or {}
-    w1h = cc.get("ephemeral_1h_input_tokens")
-    w5m = cc.get("ephemeral_5m_input_tokens", 0)
-    if w1h is None:  # no breakdown: count every cache write as 1h
-        w1h, w5m = u.get("cache_creation_input_tokens") or 0, 0
-    n = dict(u, ephemeral_1h_input_tokens=w1h, ephemeral_5m_input_tokens=w5m)
-    return sum(int(n.get(k) or 0) * p for k, p in PRICES.items()) / 1e6
-
-
 def run_session(cmd, run, n, env, meter, before, cap, seconds):
     """One session.  Returns (the result event or None, the end reason,
     the meter's estimate of the session's cost)."""
@@ -212,7 +207,7 @@ def run_session(cmd, run, n, env, meter, before, cap, seconds):
                         usage[m["id"]] = dict(m["usage"])
                 elif t == "result":
                     out, end = ev, ev.get("subtype")
-                spent = before + sum(map(usage_usd, usage.values()))
+                spent = before + sum(map(budget.usage_usd, usage.values()))
                 open(meter, "w").write(
                     "[spent so far: about $%.2f of $%.2f]\n" % (spent, cap))
             p.wait()
@@ -221,7 +216,7 @@ def run_session(cmd, run, n, env, meter, before, cap, seconds):
             keep.close()
     if out is None and p.returncode == -9:
         end = "timeout"
-    return out, end, sum(map(usage_usd, usage.values()))
+    return out, end, sum(map(budget.usage_usd, usage.values()))
 
 
 def meter_reading(meter):
@@ -290,15 +285,29 @@ def task_text(t, tool, usd, note):
     return body.replace("{tool}", tool) + (note or "") + common
 
 
-def stage(name, usd=None, previous=None, note=None, run=None):
+def skip(d, names):
+    """copytree's ignore for --with: SKIP and check_*/ directories."""
+    return [n for n in names if any(fnmatch.fnmatch(n, p) for p in SKIP)
+            or (n.startswith("check_") and os.path.isdir(os.path.join(d, n)))]
+
+
+def stage(name, usd=None, previous=None, note=None, run=None, inputs=()):
     """Create the run directory (default runs/NAME/run-<time>), its tool
-    and TASK.md; no model call.  Returns the run's context for execute."""
+    and TASK.md, with each directory of `inputs` copied to
+    with/<basename>/ (no build outputs); no model call.  Returns the
+    run's context for execute."""
     t = targets.load(name)
     usd = usd or t["cap_usd"]
     run = run or os.path.join(ARIADNE, "runs", name.replace("/", "_"),
                               time.strftime("run-%Y%m%d-%H%M%S"))
     previous = previous and os.path.abspath(previous)
+    bases = [os.path.basename(os.path.abspath(d)) for d in inputs]
+    dup = sorted({b for b in bases if bases.count(b) > 1})
+    if dup:
+        raise ValueError("--with: two directories named %s" % ", ".join(dup))
     tool, frozen = setup(t, run, previous)
+    for d, b in zip(inputs, bases):
+        shutil.copytree(d, os.path.join(run, "with", b), ignore=skip)
     text = task_text(t, tool, usd, note)
     open(os.path.join(run, "TASK.md"), "w").write(text)
     return {"name": name, "usd": usd, "run": run, "tool": tool,
@@ -324,13 +333,15 @@ def fence(ctx, turns=2000):
 
 
 def run(name, usd=None, previous=None, note=None, turns=2000,
-        seconds=10 * 3600, ledger_path=budget.PATH, dry_run=False):
-    ctx = stage(name, usd, previous, note)
+        seconds=10 * 3600, ledger_path=budget.PATH, dry_run=False,
+        inputs=(), once=False):
+    ctx = stage(name, usd, previous, note, inputs=inputs)
     if dry_run:
         f = fence(ctx, turns)[2]
         return {"run": ctx["run"], "fence": {k: v for k, v in f.items()
                                              if k != "command"}}
-    return execute(ctx, turns, seconds, ledger_path)
+    return execute(ctx, turns, seconds, ledger_path,
+                   done=(lambda s: True) if once else None)
 
 
 # one check at a time: parallel runs (split.py) share the machine
@@ -398,7 +409,7 @@ def execute(ctx, turns=2000, seconds=10 * 3600, ledger_path=budget.PATH,
         raise
     c = ledger.charge("prover", mu, est_usd=usd, model=MODEL,
                       reservation=gate["id"])
-    summary = {"target": name, "end": sessions[-1]["end"],
+    summary = {"target": name, "run": run, "end": sessions[-1]["end"],
                "seconds": round(time.time() - t0, 1), "usd": c["usd"],
                "total_cost_usd": round(spent, 6), "sessions": sessions,
                "answer": answer[-4000:], "check": s}

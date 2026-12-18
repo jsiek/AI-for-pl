@@ -14,6 +14,7 @@ module proof.Param.FreeTheorems (res : Resizing) where
 --     off it.  The exact forms hold for every type and every value
 --     argument: the binder's seals make the arguments opaque.
 
+open import Data.Empty using (⊥)
 open import Data.Fin using (Fin; zero)
 open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc)
@@ -23,11 +24,12 @@ open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; cong; sym; trans; subst)
 
 open import Types
-open import Consistency
+open import Consistency hiding (empty)
 open import Coercion hiding (Sealed)
 open import CastTerms hiding (subst)
 open import Reduction
 open import TyStore using (store-empty)
+open import Primitives using (Const; constTy)
 open import Elaborate using (tyApp)
 open import Resizing hiding (Resizing)
 open import ParamWorld
@@ -201,4 +203,122 @@ choice : ∀ {F a b : Term 0} {A : Ty 0}
   → tyApp F (X ⇒ X ⇒ X) A · a · b —↠[ χs ] W → Value W
   → W ≐ wkTm (0≼ m) a ∨ W ≐ wkTm (0≼ m) b
 choice {a = a} {b} {A} d va vb r w =
-  oneOf (choice-rel {A = A} {A′ = A} (OneOf a b) d va va vb vb (inl refl) (inr refl) r w)
+  oneOf (choice-rel {A = A} {A′ = A} (OneOf a b) d va va vb vb
+    (inl refl) (inr refl) r w)
+
+------------------------------------------------------------------------
+-- ∀X. X ⇒ ι
+------------------------------------------------------------------------
+
+Any : CRel
+Any V V′ = ⊤ₚ
+
+-- the results are one constant of base type ι
+SameConst : Base → Post
+SameConst ι j W W′ =
+  ∃ₚ[ κ ∈ Const ] (W ≐ $ κ ∧ W′ ≐ $ κ ∧ constTy {0} κ ≐ ‵ ι)
+
+module ConstFn (A A′ : Ty 0) (ι : Base) {F : Term 0}
+    (hF : ∀ k → ℰ k ∅ʷ ∅ᴵ (`∀ (X ⇒ ‵ ι)) F F)
+    {a a′ : Term 0} (va : Value a) (va′ : Value a′) where
+
+  open Chosen A A′ Any
+
+  c : (B : Ty 0) → sealᵐ ⊢ X ⇒ ‵ ι ⇝ ⇑ᵗ B ⇒ ‵ ι
+  c B = 〖 zero , ⇑ᵗ B ↑ X ⇒ ‵ ι 〗♯
+
+  -- the result cast `id ι`, around related constants
+  result : ∀ j₂ {m₂ n₂} {w₂ : World j₂ m₂ n₂} {ρ₂ : Interp 1 m₂ n₂}
+    {m₀ n₀} {μ : Env∼ m₀} {μ′ : Env∼ n₀}
+    → ∀ {U : Term m₂} {U′ : Term n₂} → 𝒱 j₂ w₂ ρ₂ (‵ ι) U U′
+    → Plug (cast (id {μ = μ} (‵ ι))) (cast (id {μ = μ′} (‵ ι)))
+        (SameConst ι) j₂ U U′
+  result zero h p q = tt
+  result (suc j) (h₀ , (κ , (refl , (refl , t)))) p q =
+    𝒪-antiL {Q = SameConst ι} (pure-step (β-id ($ κ)))
+      (𝒪-antiR j {Q = SameConst ι}
+        (↠-step (pure-step (β-id ($ κ))) ↠-refl)
+        (𝒪-val j ($ κ) ($ κ) (κ , (refl , (refl , t)))))
+
+  H : ∀ j {m n} {w : World j m n} (π : 1 ⇒ʳ m) (π′ : 1 ⇒ʳ n)
+    → PairIn w (π zero) (π′ zero) (rS j)
+    → ∀ {νL νR} (eL : ∀ X → νL ‼ π X ≡ sealᵐ ‼ X)
+      (eR : ∀ X → νR ‼ π′ X ≡ sealᵐ ‼ X)
+    → ∀ {W W′} → Value W → Value W′
+    → 𝒱 j w ((π zero ,ₛ π′ zero) ∷ []) (X ⇒ ‵ ι) W W′
+    → 𝒪 j (Plug (app₁ a) (app₁ a′) (SameConst ι))
+        (W ⟨ rename⇝ {μ′ = νL} π eL (c A) ⟩)
+        (W′ ⟨ rename⇝ {μ′ = νR} π′ eR (c A′) ⟩)
+  H zero π π′ pin eL eR u u′ hW = tt
+  H (suc j) {w = w} π π′ pin eL eR u u′ hW =
+    𝒪-val (suc j) {Q = Plug (app₁ a) (app₁ a′) (SameConst ι)}
+      (u 《 fun 》) (u′ 《 fun 》)
+      (λ p q → applySeal j {w = w} {Q = SameConst ι} pin u u′ hW
+        ⦃ md = _ ⦄ ⦃ md′ = _ ⦄ (isA⇑ A π) (isA⇑ A′ π′)
+        (wkValue p va) (wkValue q va′) (lift {P = Any} {V = a} {V′ = a′} tt p q)
+        (λ j₂ _ _ _ h → result j₂ h))
+
+  run : ∀ k → 𝒪 k (SameConst ι) (tyApp F (X ⇒ ‵ ι) A · a)
+    (tyApp F (X ⇒ ‵ ι) A′ · a′)
+  run k = 𝒪-frame k (app₁ a) (app₁ a′) (binder𝒪 (c A) (c A′) hF H k)
+
+-- any two arguments, at any two types, give one constant
+const : ∀ {F a a′ : Term 0} {A A′ : Ty 0} {ι : Base}
+  → ∅⊢ F ⦂ `∀ (X ⇒ ‵ ι) → Value a → Value a′
+  → ∀ {m} {χs : StoreChanges 0 m} {W : Term m}
+  → tyApp F (X ⇒ ‵ ι) A · a —↠[ χs ] W → Value W
+  → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n₁ ] ∃ₚ[ W′ ∈ Term n₁ ]
+      (∥ tyApp F (X ⇒ ‵ ι) A′ · a′ —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥
+       ∧ SameConst ι 1 W W′)
+const {A = A} {A′} {ι} d va va′ r w =
+  adequate (ConstFn.run A A′ ι (closed d) va va′) r w
+
+------------------------------------------------------------------------
+-- ∀X. X
+------------------------------------------------------------------------
+
+None : CRel
+None V V′ = ⊥ₚ
+
+Never : Post
+Never j W W′ = ⊥ₚ
+
+module Empty (A : Ty 0) {F : Term 0}
+    (hF : ∀ k → ℰ k ∅ʷ ∅ᴵ (`∀ X) F F) where
+
+  open Chosen A A None
+
+  c : sealᵐ ⊢ X ⇝ ⇑ᵗ A
+  c = 〖 zero , ⇑ᵗ A ↑ X 〗♯
+
+  noPayload : ∀ {U : Term m} {U′ : Term n} → Value U → Value U′
+    → Lift None U U′ → ⊥ₚ
+  noPayload u u′ (V , (V′ , (() , _)))
+
+  H : ∀ j {m n} {w : World j m n} (π : 1 ⇒ʳ m) (π′ : 1 ⇒ʳ n)
+    → PairIn w (π zero) (π′ zero) (rS j)
+    → ∀ {νL νR} (eL : ∀ X → νL ‼ π X ≡ sealᵐ ‼ X)
+      (eR : ∀ X → νR ‼ π′ X ≡ sealᵐ ‼ X)
+    → ∀ {W W′} → Value W → Value W′
+    → 𝒱 j w ((π zero ,ₛ π′ zero) ∷ []) X W W′
+    → 𝒪 j Never (W ⟨ rename⇝ {μ′ = νL} π eL c ⟩)
+        (W′ ⟨ rename⇝ {μ′ = νR} π′ eR c ⟩)
+  H j {w = w} π π′ pin {νL} {νR} eL eR u u′ h =
+    unseal𝒪 j {w = w} {Q = Never} pin (λ u u′ l → noPayload u u′ l) {νL = νL} {νR = νR}
+      ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
+      (isA-at (isA⇑ A π)) (isA-at (isA⇑ A π′)) u u′ h
+
+  run : ∀ k → 𝒪 k Never (tyApp F X A) (tyApp F X A)
+  run k = binder𝒪 c c hF H k
+
+-- no type application of a term of type ∀X. X returns a value
+empty : ∀ {F : Term 0} {A : Ty 0}
+  → ∅⊢ F ⦂ `∀ X
+  → ∀ {m} {χs : StoreChanges 0 m} {W : Term m}
+  → tyApp F X A —↠[ χs ] W → Value W → ⊥
+empty {F} {A} d r w =
+  ⊥ₚ-elim (never (adequate (Empty.run A (closed d)) r w))
+  where
+  never : ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n₁ ] ∃ₚ[ W′ ∈ Term n₁ ]
+      (∥ tyApp F X A —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥ ∧ ⊥ₚ) → ⊥ₚ
+  never (_ , (_ , (_ , (_ , (_ , ())))))

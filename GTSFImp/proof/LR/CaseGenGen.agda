@@ -11,7 +11,7 @@ module proof.LR.CaseGenGen where
 --     entry, tagged by α′: `(just α′ , seals α Xs (rseal α′ ∷ Ys) c₀)`
 --     (`tg`, in `worldLRT`).  `LamPair` reveals both; inside, the
 --     induction hypothesis at the bodies, X paired with Y and read as α
---     against α′, its leaf the entry (`IH`, the source p weakened past X
+--     against α′, its relation the entry (`IH`, the source p weakened past X
 --     on both sides).
 --   * X's base cases (`NewVarP`): `id α` against `id α′` by one identity
 --     step each; `？α` against `？α′` by `tag-untag` on both sides (`★`
@@ -51,14 +51,14 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.Consistency using (gen-safe; renameGenSafe;
   subst-left-gen-safe)
 open import proof.LR.WorldProps using (⊒-trans)
-open import proof.LR.InterpProps using (_≈ᴵ_; _≈ˡ_; δl≡; δr≡; leaf≈;
+open import proof.LR.InterpProps using (_≈ᴵ_; _≈ˡ_; δl≡; δr≡; rel≈;
   ≈ˡ-refl; ≈ˡ-sym; ≈ˡ-trans; ↑ᴵ-trans; ℰᵍ-≡; ℰ-resp; Typedᴿ-≡)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extPairI;
   good-syn; 𝒱-mono; 𝒱-down)
 open import proof.LR.Expression using (ℰ-value; Typedᴿ-mono)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step)
 open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-ren; RenI; rl≡;
-  rr≡; rleaf)
+  rr≡; rrel)
 open import proof.LR.PrecisionSubst using (wk-pairᴿ; renᵖ)
 open import proof.LR.ConvLemma using (PreB; PreB-↑; PreB-ext; _↑ˢ_;
   FreshI; fgood; fP; fO; forc; FreshP; FreshO; FreshP-↑; FreshO-↑; both;
@@ -88,23 +88,23 @@ open import proof.LR.CaseLGen using (genSrc★; cwG; genValueL)
 ------------------------------------------------------------------------
 
 -- X paired on both sides, read as the store variables β (left) and βs
--- (right); β's tag is X's leaf, an entry E, tagged by βs
+-- (right); β's tag is X's relation, an entry E, tagged by βs
 module NewVarP (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
     {X : TyVar Δ} {X′ : TyVar Δ′} (xs : Ψs ∋ X ↔ X′) (xt : Ψt ∋ X ↔ X′)
     {δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)} (gt : GoodI δt)
     {β : TyVar (ΔL w)} {Yˢ : TyVar (ΔR w)} {E : Entry (ΔL w) (ΔR w)}
     (eqT : tag w β ≡ (just Yˢ , E)) {βs : TyVar (storeR w)}
     (eα : toRenameᵗ (ιʷ w) βs ≡ Yˢ)
-    (eqs : leaf δs X ≡ syn E) (eqt : leaf δt X ≡ syn E) where
+    (eqs : rel δs X ≡ syn E) (eqt : rel δt X ≡ syn E) where
 
   private
     fromS : ∀ {k V V′} → 𝒱 d k (X⊑Y xs) w δs V V′ → entry d k w E V V′
     fromS {k} {V} {V′} a =
-      subst (λ l → leafRel d k w l V V′) eqs (from (𝒱-XY d k xs w) a)
+      subst (λ l → varRel d k w l V V′) eqs (from (𝒱-XY d k xs w) a)
 
     toT : ∀ {k V V′} → entry d k w E V V′ → 𝒱 d k (X⊑Y xt) w δt V V′
     toT {k} {V} {V′} a =
-      to (𝒱-XY d k xt w) (subst (λ l → leafRel d k w l V V′) (sym eqt) a)
+      to (𝒱-XY d k xt w) (subst (λ l → varRel d k w l V V′) (sym eqt) a)
 
     -- the right's value tagged at βs, untagged in one step
     untagR : ∀ {k W Vr} {μ′ : Env∼ (storeR w)} (s′ : μ′ ⊢★∼ ＇ βs)
@@ -221,8 +221,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {σR₂ : suc Δ′ ⇒ˢ storeR w}
     {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
     {sL₂ : SubstEnv∼ (v ∷ᵛ ν) νL₂ σL₂} {sR₂ : SubstEnv∼ (v′ ∷ᵛ ν′) νR₂ σR₂}
-    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
-    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
+    (lvs : ∀ Z → rel δ₁s Z ≈ˡ rel δ₂s (suc Z))
+    (lvt : ∀ Z → rel δ₁t Z ≈ˡ rel δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
   where
 
@@ -449,11 +449,11 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
     tg : Tag (suc (ΔL w′)) (ΔRᴬ w′ T₀)
     tg = just α′ˢ , E₁
 
-    -- the target's leaves are closed under conversions
+    -- the target's relations are closed under conversions
     fδ : FreshI Φt d s both w′ δe σe
     fgood fδ = GoodI-↑ {δ = δ} (good h) e
-    fP fδ {Z} x = FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)
-    fO fδ {Z} o = FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)
+    fP fδ {Z} x = FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)
+    fO fδ {Z} o = FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o)
     forc fδ = oracle-all d s
 
     module L = LamPair d s r₁ w′ fδ (PreB-↑ preA e) Xs Ys c₀ wf eqT tg
@@ -463,14 +463,14 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
 
     -- the body's interpretation, X read as α against α′, and its source
     δ′ δS′ : Interp (suc Δ) (suc Δ′) (ΔL w₁) (ΔR w₁)
-    δ′ = interp (extsᵗ (δl δe)) (δr L.δβ) (leaf L.δβ)
+    δ′ = interp (extsᵗ (δl δe)) (δr L.δβ) (rel L.δβ)
     δS′ = extPairI (＇ zero) (ιT w₁ (＇ zero)) L.Ls ((srcI h ↑ᴵ e) ↑ᴵ e₁)
 
     δ′≈ : δ′ ≈ᴵ L.δβ
     δl≡ δ′≈ zero = refl
     δl≡ δ′≈ (suc X) = sym (shift-ty T (δl δe X))
     δr≡ δ′≈ Y = refl
-    leaf≈ δ′≈ X = ≈ˡ-refl
+    rel≈ δ′≈ X = ≈ˡ-refl
 
     gt′ : GoodI δ′
     gt′ = GoodI-extPairI {T = ＇ zero} {T′ = ιT w₁ (＇ zero)}
@@ -515,15 +515,15 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
 
       δ₂t δ₂s : Interp (suc Δ) (suc Δ′) (ΔL w‴) (ΔR w‴)
       δ₂t = δ′ ↑ᴵ e‴
-      δ₂s = (δ′ ⟪ leaf δS′ ⟫) ↑ᴵ e‴
+      δ₂s = (δ′ ⟪ rel δS′ ⟫) ↑ᴵ e‴
 
-      lv : ∀ Z → leaf (δ ↑ᴵ E′) Z ≈ˡ leaf δ₂t (suc Z)
-      lv Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δe e‴ e₁) Z)
-        (leaf≈ (↑ᴵ-trans δ e₃ e) Z))
+      lv : ∀ Z → rel (δ ↑ᴵ E′) Z ≈ˡ rel δ₂t (suc Z)
+      lv Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δe e‴ e₁) Z)
+        (rel≈ (↑ᴵ-trans δ e₃ e) Z))
 
-      lvs : ∀ Z → leaf (srcI h ↑ᴵ E′) Z ≈ˡ leaf δ₂s (suc Z)
-      lvs Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e₁) Z)
-        (leaf≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
+      lvs : ∀ Z → rel (srcI h ↑ᴵ E′) Z ≈ˡ rel δ₂s (suc Z)
+      lvs Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e₁) Z)
+        (rel≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
 
       -- the left's old variables: the `gen` body's environment has the
       -- cast's, shifted past α
@@ -600,7 +600,7 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
       aR = agree-ren {ν₂ = νR′} {νR′} π₂ (toRenameᵗ (ρS e‴))
         (toRenameᵗ (ρS E′)) prsR eν eν′ refl pwR b₀
 
-      -- X: the store variables α, α′; α's tag is X's leaf
+      -- X: the store variables α, α′; α's tag is X's relation
       gt₂ : GoodI δ₂t
       gt₂ = GoodI-↑ {δ = δ′} gt′ e‴
 
@@ -648,52 +648,52 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
       { sL = sL₂
       ; σR = σ₂
       ; sR = sR₂
-      ; ls = leaf δS′
+      ; ls = rel δS′
       ; good = gt′
       ; goodS = gs′
       ; freshP = λ
           { ↔-here → storeFreshP {d = d} {N = s} {w = w₁} {L = L.Ls}
               good-syn {γ = zero} {γ′ = zero} {rk = both}
           ; (↔-pair {X = Z} {Y = Y′} x) →
-              subst₂ (λ U U′ → FreshP d both w₁ (leaf δ′ (suc Z)) U U′)
+              subst₂ (λ U U′ → FreshP d both w₁ (rel δ′ (suc Z)) U U′)
                 (shL Z) (shR Y′)
-                (FreshP-↑ {d = d} e₁ {L = leaf δe Z} {rk = both}
-                  (FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both}
+                (FreshP-↑ {d = d} e₁ {L = rel δe Z} {rk = both}
+                  (FreshP-↑ {d = d} e {L = rel δ Z} {rk = both}
                     (freshP h x)))
           }
       ; freshO = λ
           { (only-pair {X = Z} o) →
-              subst (FreshO d w₁ (leaf δ′ (suc Z))) (shL Z)
-              (FreshO-↑ {d = d} e₁ {L = leaf δe Z}
-                (FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o))) }
+              subst (FreshO d w₁ (rel δ′ (suc Z))) (shL Z)
+              (FreshO-↑ {d = d} e₁ {L = rel δe Z}
+                (FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o))) }
       ; freshR = λ
           { ↔-here → storeFreshR {d = d} {N = s} {w = w₁} {L = L.Ls}
               good-syn {γ′ = zero}
           ; (↔-pair {X = Z} {Y = Y′} x) →
-              subst (FreshR d w₁ (leaf δ′ (suc Z))) (shR Y′)
-                (FreshR-↑ {d = d} e₁ {L = leaf δe Z}
-                  (FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x))) }
+              subst (FreshR d w₁ (rel δ′ (suc Z))) (shR Y′)
+                (FreshR-↑ {d = d} e₁ {L = rel δe Z}
+                  (FreshR-↑ {d = d} e {L = rel δ Z} (freshR h x))) }
       ; freshPS = λ
           { ↔-here → storeFreshP {d = d} {N = s} {w = w₁} {L = L.Ls}
               good-syn {γ = zero} {γ′ = zero} {rk = both}
           ; (↔-pair {X = Z} {Y = Y′} x) →
-              subst₂ (λ U U′ → FreshP d both w₁ (leaf δS′ (suc Z)) U U′)
+              subst₂ (λ U U′ → FreshP d both w₁ (rel δS′ (suc Z)) U U′)
                 (shL Z) (shR Y′)
-                (FreshP-↑ {d = d} e₁ {L = leaf (srcI h ↑ᴵ e) Z} {rk = both}
+                (FreshP-↑ {d = d} e₁ {L = rel (srcI h ↑ᴵ e) Z} {rk = both}
                   (FreshP-↑ {d = d} e {L = ls h Z} {rk = both}
                     (freshPS h x)))
           }
       ; freshOS = λ
           { (only-pair {X = Z} o) →
-              subst (FreshO d w₁ (leaf δS′ (suc Z))) (shL Z)
-              (FreshO-↑ {d = d} e₁ {L = leaf (srcI h ↑ᴵ e) Z}
+              subst (FreshO d w₁ (rel δS′ (suc Z))) (shL Z)
+              (FreshO-↑ {d = d} e₁ {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o))) }
       ; freshRS = λ
           { ↔-here → storeFreshR {d = d} {N = s} {w = w₁} {L = L.Ls}
               good-syn {γ′ = zero}
           ; (↔-pair {X = Z} {Y = Y′} x) →
-              subst (FreshR d w₁ (leaf δS′ (suc Z))) (shR Y′)
-                (FreshR-↑ {d = d} e₁ {L = leaf (srcI h ↑ᴵ e) Z}
+              subst (FreshR d w₁ (rel δS′ (suc Z))) (shR Y′)
+                (FreshR-↑ {d = d} e₁ {L = rel (srcI h ↑ᴵ e) Z}
                   (FreshR-↑ {d = d} e {L = ls h Z} (freshRS h x))) }
       ; starFree = λ
           { zero ne′ ()
@@ -737,7 +737,7 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
     renI : RenI (wk-pairᴿ {Ψ = Φs}) ((srcI h ↑ᴵ e) ↑ᴵ e₁) (srcI hyp₂)
     rl≡ renI X = shL X
     rr≡ renI Y = refl
-    rleaf renI X = ≈ˡ-refl
+    rrel renI X = ≈ˡ-refl
 
     p₁ : pair Φs ⊢ ⇑ᵗ A ⊑ ⇑ᵗ C′
     p₁ = renᵖ wk-pairᴿ p
@@ -797,7 +797,7 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
     → ∀ B₀ → substᵗ (extsᵗ (δr (δ ↑ᴵ e))) D
         ≡ renameᵗ (toRenameᵗ (keep (ιʷ w′))) B₀
     → ℰ d n′ r₁ w′ (extPairI (leftTyS cd) (rightTyS cd)
-          (sem (leafBelowS d (≤′-refl {n′}) cd)) (δ ↑ᴵ e))
+          (sem (relBelowS d (≤′-refl {n′}) cd)) (δ ↑ᴵ e))
         (renameᵗᵐ (ρL e) (Vl ⟨ cwL ⟩)
           ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) B [ leftTyS cd ])
         (renameᵗᵐ (ρS e) (Vr ⟨ crW ⟩) ⦂∀ B₀ [ T₀ ])
@@ -805,7 +805,7 @@ module MainGG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
   clause {w′} e {suc s} le (sdesc Xs Ys c₀) wf T₀ eqT B₀ eqB =
     ℰ-pairI (sym eqT)
       (subst (λ X → ℰ d (suc s) r₁ w′ (extPairI (repL Xs c₀) (ιT w′ T₀)
-                      (sem (leafBelowS d (≤′-refl {suc s})
+                      (sem (relBelowS d (≤′-refl {suc s})
                         (sdesc Xs Ys c₀))) (δ ↑ᴵ e))
                       (renameᵗᵐ (ρL e) (Vl ⟨ cwL ⟩)
                         ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) B [ repL Xs c₀ ])

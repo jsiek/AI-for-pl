@@ -23,7 +23,7 @@ values.
   * a left value Q and a typed right value V;
   * δ, a good interpretation at w₂, and σ, the right variables' store
     types, with `PreB w₂ (δr δ) σ (`∀ C′)` and `FreshR` for δ's paired
-    leaves (as `CastHyp.freshRS` gives).
+    relations (as `CastHyp.freshRS` gives).
 * The right's run:
   * `V ⟨inst c⟩ —[bind ★]→ Ir ⟨…⟩`, where
     `Ir = (⇑V ⦂∀ A₀ [＇0]) ↑ 〖0, ★ ↑ A₀〗`, in w₁ = `worldR w₂ ★`;
@@ -81,7 +81,7 @@ stage n′ ≤ m and an `OnlyS` descriptor c_w.  This is case 6's
   replay over w₂'s store (`revealK`).
 * The step from X paired at `★` to X left-only (`starOnly`).
 * `ℰ-replay≻ᵛ`/`≺ᵛ` against `Ir`, which runs to the value P.
-* The leaf bound is read back by `lowB`.
+* The relation bound is read back by `lowB`.
 
 **`∀⊑ nv z q′` (W left-only, a binder the right lacks).**  The clause
 comes at e : w_W ⊒ a, with stage n′ and descriptor c_w.
@@ -111,7 +111,7 @@ comes at e : w_W ⊒ a, with stage n′ and descriptor c_w.
 * Back to the real world:
   * `ReplayU` (`ℰ-replay≻`/`≺` at `ℰᵘ`) brings this to w_W against
     `ρ P`.  Determinism identifies the run, and `mv` is `𝒱-release`.
-  * The leaf bound is read back by `lowOnly`.
+  * The relation bound is read back by `lowOnly`.
 
 ## 3. Runs against the probes (worlds and stages, in `≻`)
 

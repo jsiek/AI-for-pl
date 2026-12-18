@@ -45,7 +45,7 @@ open import proof.LR.Desc using (Entry; renameEntry; renameTag; entryTy;
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Semantic
-open import proof.LR.Monotone using (GoodI; GoodLeaf; good-syn; 𝒱-mono;
+open import proof.LR.Monotone using (GoodI; GoodRel; good-syn; 𝒱-mono;
   𝒱-down)
 open import proof.LR.InterpProps using (Typedᴿ-≡)
 open import proof.LR.Expression using (Typedᴿ-mono)
@@ -60,7 +60,7 @@ private
 
 goodF : ∀ {Φ : Corr Δ Δ′} {w ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL ηR δ → GoodI δ
-goodF f X = subst GoodLeaf (sym (leaf≡ f X)) good-syn
+goodF f X = subst GoodRel (sym (rel≡ f X)) good-syn
 
 -- the right store variable of Y, read in the scope, along an extension
 ιη-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) {Δ′} (ηR : Δ′ ↪ᵗ storeR w) Y
@@ -93,7 +93,7 @@ ent (FundI-↑ f e) X = renameEntry (ρL e) (ρR e) (ent f X)
 δr≡ (FundI-↑ {ηR = ηR} f e) Y =
   trans (cong (renameᵗ (toRenameᵗ (ρR e))) (δr≡ f Y))
     (cong ＇_ (ιη-↑ e ηR Y))
-leaf≡ (FundI-↑ f e) X = cong (transportLeaf (ρL e) (ρR e)) (leaf≡ f X)
+rel≡ (FundI-↑ f e) X = cong (transportRel (ρL e) (ρR e)) (rel≡ f X)
 tagP (FundI-↑ {w′ = w′} {ηL} {ηR} f e) {X} {Y} x =
   trans (cong (tag w′) (toRenameᵗ-∘ (ρL e) ηL X))
     (trans (tags≡ e (toRenameᵗ ηL X))
@@ -114,7 +114,7 @@ rsealP (FundI-↑ {ηR = ηR} f e) {X} {Y} x =
 noOrphan (FundI-↑ f e) = noOrphan f
 
 -- one more variable, paired, read as the store variables of ηL₂ and ηR₂
--- at zero, with the entry E as its leaf and its tag
+-- at zero, with the entry E as its relation and its tag
 FundI-pair : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR₁} {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL₁ ηR₁ δ₁
   → (ηL₂ : suc Δ ↪ᵗ ΔL w) (ηR₂ : suc Δ′ ↪ᵗ storeR w)
@@ -136,8 +136,8 @@ ent (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = ent f X
 δr≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
 δr≡ (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc Y) =
   trans (δr≡ f Y) (cong (λ U → ＇ toRenameᵗ (ιʷ w) U) (sym (hR Y)))
-leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
-leaf≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = leaf≡ f X
+rel≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
+rel≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = rel≡ f X
 tagP (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) ↔-here = tE
 tagP (FundI-pair {w = w} f ηL₂ ηR₂ hL hR E tE eE sE) (↔-pair {X = X} {Y} x) =
   trans (cong (tag w) (hL X))
@@ -157,7 +157,7 @@ noOrphan (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (orph-pair o) =
   noOrphan f o
 
 -- one more variable, left-only, read as the store variable of ηL₂ at
--- zero, with the entry E as its leaf and its tag
+-- zero, with the entry E as its relation and its tag
 FundI-only : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR} {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL₁ ηR δ₁
   → (ηL₂ : suc Δ ↪ᵗ ΔL w)
@@ -173,8 +173,8 @@ ent (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = ent f X
 δl≡ (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) =
   trans (δl≡ f X) (cong ＇_ (sym (hL X)))
 δr≡ (FundI-only f ηL₂ hL E tE eE) Y = δr≡ f Y
-leaf≡ (FundI-only f ηL₂ hL E tE eE) Fin.zero = refl
-leaf≡ (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = leaf≡ f X
+rel≡ (FundI-only f ηL₂ hL E tE eE) Fin.zero = refl
+rel≡ (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = rel≡ f X
 tagP (FundI-only {w = w} f ηL₂ hL E tE eE) (↔-only {X = X} x) =
   trans (cong (tag w) (hL X)) (tagP f x)
 tagO (FundI-only f ηL₂ hL E tE eE) only-here = tE

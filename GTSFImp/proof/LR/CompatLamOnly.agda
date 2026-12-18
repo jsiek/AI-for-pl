@@ -9,7 +9,7 @@ module proof.LR.CompatLamOnly where
 --         `sdesc Xs Ys c₀`, the left takes `β-Λ` (`allocL`), allocating
 --         β := T with tag `(nothing , seals β Xs Ys c₀)`; `LamOnly`
 --         reveals β; inside, the premise's judgment at the body, with
---         β's leaf its store entry (`FundI-only`), against the right
+--         β's relation its store entry (`FundI-only`), against the right
 --         term unchanged;
 --       - the right's run: the core at the reflexive extension relates a
 --         value (the left body) to the right term, so the right runs to
@@ -20,7 +20,7 @@ module proof.LR.CompatLamOnly where
 --   * Into `★`: in `≺` the clause also says that U is injected at the
 --     body's ground (`injOf p U`, from the core's arrival, `injSame`);
 --     in `≻` the arrival is read by `G`, the guarded clause with slack 1
---     (`Cl→allOnlyG`), whose replayed leaf is read back one stage down
+--     (`Cl→allOnlyG`), whose replayed relation is read back one stage down
 --     by `Gᵇ-subst` (`lowG`).
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -65,20 +65,20 @@ open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; substᵖ)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.WorldProps using (⊒-refl; ⊒-trans)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI;
-  onlyLeafS-good; onlyLeafS-≈; 𝒱-mono; 𝒱-down; 𝒱≤-cast)
+  onlyRelS-good; onlyRelS-≈; 𝒱-mono; 𝒱-down; 𝒱≤-cast)
 open import proof.LR.InterpProps using (_≈ᴵ_; ℰᵍ-≡; ℰ-resp; extOnlyI-resp;
   ≈ˡ-refl; ≈ᴵ-sym; ≈ᴵ-refl; ↑ᴵ-trans; ↑ᴵ-resp; δl≡; exts-cong; 𝒱-resp;
   Typedᴿ-≡)
 open import proof.LR.Expression using (ℰ-value; tickR)
 open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.ConvLemma using (both; FreshI; leafLe; OnlyCl;
+open import proof.LR.ConvLemma using (both; FreshI; relLe; OnlyCl;
   shift-term; embed-var)
 open import proof.LR.ConvMain using (allOnly-from; OnlyCl-from;
   Cl→allOnlyG; Gᵇ⇔𝒱)
 open import proof.LR.ConvLambda using (StoreI; σI; FreshI-store; RevL;
   revL₀; revL₁; tagsLE; okBindLE; module LamOnly)
 open import proof.LR.SubstLemma using (to; from; 𝒱-ren; RenI; rl≡; rr≡;
-  rleaf; 𝒱-substR; SubI-↑; Gᵇ-subst)
+  rrel; 𝒱-substR; SubI-↑; Gᵇ-subst)
 open import proof.LR.CastLemma using (only→𝒱; ℰ-runR; RunB; arrW; arrE;
   SubI-lower; idOnlyˢ; 𝒱-at)
 open import proof.LR.CaseLInst using (allocL; LStage-≤)
@@ -132,7 +132,7 @@ Gᵇ-at : ∀ d n {Δ Δ′} {Ψ : Corr Δ Δ′} {A₁ A₂} → A₁ ≡ A₂
 Gᵇ-at d n refl s₁ s₂ w {δ} {V} {V′} r =
   subst (λ s → Gᵇ d n s w δ V V′) (⊑-unique s₁ s₂) r
 
--- the guarded body's leaf at the replay's bound, read back one stage
+-- the guarded body's relation at the replay's bound, read back one stage
 -- down at the clause's (slack 1, `≻`)
 lowG : ∀ {K n′} {Δ Δ′} {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
     (q : only Φ ⊢ A ⊑ ★) {w : World}
@@ -140,14 +140,14 @@ lowG : ∀ {K n′} {Δ Δ′} {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {w″} (e″ : w″ ⊒ w) {m}
   → zeroℕ < m → m ≤ n′ → ∀ {V V′}
   → 𝒱 ≻ m q w″ (extOnlyI T
-      (sem (onlyLeafS ≻ (leafLe 1 (≤′-refl {K + n′})) c)) δ ↑ᴵ e″) V V′
+      (sem (onlyRelS ≻ (relLe 1 (≤′-refl {K + n′})) c)) δ ↑ᴵ e″) V V′
   → 𝒱 ≻ m q w″ (extOnlyI T
-      (sem (onlyLeafS ≻ (leafLe 1 (≤′-refl {n′})) c)) δ ↑ᴵ e″) V V′
+      (sem (onlyRelS ≻ (relLe 1 (≤′-refl {n′})) c)) δ ↑ᴵ e″) V V′
 lowG {K} {sucℕ n″} {A = A} a z q {w} T c δ {w″} e″ {sucℕ i} (s≤s z≤n)
     le r =
   𝒱-resp ≻ (sucℕ i) q w″
     (↑ᴵ-resp (extOnlyI-resp
-      (onlyLeafS-≈ ≻ ≤′-refl (leafLe 1 (≤′-refl {sucℕ n″})) c) ≈ᴵ-refl) e″)
+      (onlyRelS-≈ ≻ ≤′-refl (relLe 1 (≤′-refl {sucℕ n″})) c) ≈ᴵ-refl) e″)
     (to (Gᵇ⇔𝒱 i q z a w″)
       (Gᵇ-at ≻ (sucℕ i) (substᵗ-id A) (substᵖ idOnlyˢ q) q w″
         (to (Gᵇ-subst ≻ (sucℕ i) idOnlyˢ a q w″
@@ -157,7 +157,7 @@ lowG {K} {sucℕ n″} {A = A} a z q {w} T c δ {w″} e″ {sucℕ i} (s≤s z�
           (from (Gᵇ⇔𝒱 i q z a w″)
             (𝒱-resp ≻ (sucℕ i) q w″
               (↑ᴵ-resp (extOnlyI-resp
-                (onlyLeafS-≈ ≻ (leafLe 1 (≤′-refl {K + sucℕ n″}))
+                (onlyRelS-≈ ≻ (relLe 1 (≤′-refl {K + sucℕ n″}))
                   ≤′-refl c) ≈ᴵ-refl) e″)
               r)))))
   where
@@ -229,7 +229,7 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
     tg : Tag (sucℕ (ΔL w′)) (ΔR w′)
     tg = nothing , E₁
 
-    module L = LamOnly d sl {N = n′ ∸ sl} ≤-refl (leafLe sl (≤′-refl {n′}))
+    module L = LamOnly d sl {N = n′ ∸ sl} ≤-refl (relLe sl (≤′-refl {n′}))
       p RV w′ {δ = δe} {σ = σI sv}
       (FreshI-store d (n′ ∸ sl) both (goodF fe) sv) Xs Ys c₀ tg
 
@@ -248,7 +248,7 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
     renI : RenI (wk-onlyᴿ {Ψ = Φ}) (δe ↑ᴵ e₁) L.δβ
     rl≡ renI X = refl
     rr≡ renI Y = refl
-    rleaf renI X = ≈ˡ-refl
+    rrel renI X = ≈ˡ-refl
 
     -- the closing substitutions, after the left's allocation
     G₁ : ∀ s → s ≤ n → 𝒢 d s γ′ w₁ L.δβ σL₁ σR₁
@@ -296,10 +296,10 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
       (low : ∀ {w′} (T : Ty (ΔL w′)) (cd : SDesc (ΔL w′) (ΔR w′))
          (δ₀ : Interp Δ Δ′ (ΔL w′) (ΔR w′)) {n′} {w″}
          (e″ : w″ ⊒ w′) {k} → zeroℕ < k → k ≤ n′ → ∀ {V V′}
-       → 𝒱 d k p w″ (extOnlyI T (sem (onlyLeafS d
-           (leafLe sl (≤′-refl {stg d K n′})) cd)) δ₀ ↑ᴵ e″) V V′
-       → 𝒱 d k p w″ (extOnlyI T (sem (onlyLeafS d
-           (leafLe sl (≤′-refl {n′})) cd)) δ₀ ↑ᴵ e″) V V′)
+       → 𝒱 d k p w″ (extOnlyI T (sem (onlyRelS d
+           (relLe sl (≤′-refl {stg d K n′})) cd)) δ₀ ↑ᴵ e″) V V′
+       → 𝒱 d k p w″ (extOnlyI T (sem (onlyRelS d
+           (relLe sl (≤′-refl {n′})) cd)) δ₀ ↑ᴵ e″) V V′)
     where
 
     wa = arrW w st
@@ -309,7 +309,7 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
     clause : ∀ {w′} (e : w′ ⊒ wa) {n′} → n′ ≤ m
       → (c : SDesc (ΔL w′) (ΔR w′)) → OnlyS c
       → ℰ d n′ p w′ (extOnlyI (leftTyS c)
-            (sem (onlyLeafS d (leafLe sl (≤′-refl {n′})) c)) (δa ↑ᴵ e))
+            (sem (onlyRelS d (relLe sl (≤′-refl {n′})) c)) (δa ↑ᴵ e))
           (renameᵗᵐ (ρL e) VL ⦂∀ substᵗ (extsᵗ (δl (δa ↑ᴵ e))) A
             [ leftTyS c ])
           (renameᵗᵐ (ρS e) U)
@@ -324,11 +324,11 @@ module Main {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {γ′ : PrecCtx (only Φ)}
       δ₀ = δa ↑ᴵ e
 
       δᵇ : ℕ → Interp (sucℕ Δ) Δ′ (ΔL w′) (ΔR w′)
-      δᵇ k = extOnlyI T (sem (onlyLeafS d (leafLe sl (≤′-refl {k})) cd)) δ₀
+      δᵇ k = extOnlyI T (sem (onlyRelS d (relLe sl (≤′-refl {k})) cd)) δ₀
 
       gb : ∀ k → GoodI (δᵇ k)
       gb k = GoodI-extOnlyI {T = T} {δ = δ₀}
-        (onlyLeafS-good d (leafLe sl (≤′-refl {k})) cd)
+        (onlyRelS-good d (relLe sl (≤′-refl {k})) cd)
         (GoodI-↑ {δ = δa} (GoodI-↑ {δ = δ} (goodF f) ea) e)
 
       δR≈ : δ ↑ᴵ R ≈ᴵ δ₀

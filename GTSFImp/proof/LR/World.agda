@@ -6,7 +6,7 @@ module proof.LR.World where
 --     store variable a tag descriptor (`proof.LR.Desc`).  Tags are syntax, so
 --     worlds need no staging and live in `Set`.
 --   * The right side has a scope and a store (notes/logrel-dgg.md,
---     Section 7, "Design (W)").  Tags, descriptors and leaves live in
+--     Section 7, "Design (W)").  Tags, descriptors and relations live in
 --     the scope; right terms and the interpretations' right types live
 --     in the store, which is the scope's oldest variables (`Prefix`).
 --     The scope's other variables are reserved: the right program
@@ -26,7 +26,7 @@ module proof.LR.World where
 --   * The lemmas about these definitions are in `proof.LR.WorldProps`.
 --   * Relations relative to a store: a relation at each stage, applied
 --     at any world together with embeddings of the store into the
---     world's left store and right scope (`RelΩ`).  This is how a leaf
+--     world's left store and right scope (`RelΩ`).  This is how a relation
 --     relation built in one world is read in a later one.
 
 open import Data.Nat using (ℕ; suc)

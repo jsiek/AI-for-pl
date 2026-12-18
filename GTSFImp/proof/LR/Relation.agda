@@ -10,27 +10,27 @@ module proof.LR.Relation where
 --     interpretation δ of p's type variables.  `ℰ d n p w δ Ml Mr` is
 --     its expression closure.
 --   * An interpretation gives each left variable a left type and a
---     leaf: either a syntactic entry (`proof.LR.Desc`, a store-variable
---     leaf, read on demand) or a semantic relation (a type
+--     relation: either a syntactic entry (`proof.LR.Desc`, a store-variable
+--     relation, read on demand) or a semantic relation (a type
 --     application's bound variable after its reveal, built by the `∀`
 --     clause from a descriptor and defined only below the clause's
 --     stage).
 --   * Well-foundedness:
 --       - the value relation recurses on p at one stage;
---       - every leaf entry has a left seal, so it is read one stage down
+--       - every entry relation has a left seal, so it is read one stage down
 --         (`≺`, or `≻` with a right wrapper), or by the guarded relation
 --         `G` at the same stage after peeling a seal (`≻`, left-only);
 --       - `G` reads the same stage only through tags and entries, each
 --         of which peels the left term, or through the guarded left-only
 --         clause (`allOnlyG`), whose body `Gᵇ` reads the same stage only
---         at a smaller body and whose leaf is bounded one stage down;
+--         at a smaller body and whose relation is bounded one stage down;
 --         every other call drops the stage;
---       - the semantic leaves and the stage-bounded helpers recurse on
---         `≤′` proofs.
+--       - the semantic relations (`sem`) and the stage-bounded helpers recurse
+--         on `≤′` proofs.
 --   * The guard convention for `≻` (Section 6.6): a relation whose
 --     right type is `★` is `G`, whose stage-n content reads stage n − 1
 --     (or the same stage on a smaller left term).  The `∀⊑`-into-`★`
---     clause is read at the same stage, its new variable's leaf one
+--     clause is read at the same stage, its new variable's relation one
 --     stage down (notes/logrel-dgg.md, F2): the left's instantiation
 --     is not counted, so reading it one stage down paid the guard twice.
 --   * The `∀⊑`-into-`★` clause also says, at every stage in `≺` and at
@@ -55,7 +55,7 @@ module proof.LR.Relation where
 --     pair clause at a right seal whose representation is `★`, and
 --     case 7 at the goal's descriptor behind a right tag and seal.
 --   * Right wrappers (`Wrap`: seals and tags at store variables) are
---     peeled by `peelW`.  The left-only leaf behind them reads its
+--     peeled by `peelW`.  The left-only relation behind them reads its
 --     descriptor one stage down in `≻` (`laterΩ`; notes/logrel-dgg.md,
 --     "The wrapper rule", R1 and D-1), as an entry with the same
 --     wrappers does.
@@ -101,16 +101,16 @@ open import proof.LR.Steps
 data Dir : Set where
   ≺ ≻ : Dir
 
-data Leaf (ΔL ΔR : TyCtx) : Set₁ where
-  syn : Entry ΔL ΔR → Leaf ΔL ΔR
-  sem : RelΩ ΔL ΔR → Leaf ΔL ΔR
+data VarRel (ΔL ΔR : TyCtx) : Set₁ where
+  syn : Entry ΔL ΔR → VarRel ΔL ΔR
+  sem : RelΩ ΔL ΔR → VarRel ΔL ΔR
 
 record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
   constructor interp
   field
     δl : Δ ⇒ˢ ΔL
     δr : Δ′ ⇒ˢ ΔR
-    leaf : TyVar Δ → Leaf ΔL ΔR
+    rel : TyVar Δ → VarRel ΔL ΔR
 
 open Interp public
 
@@ -125,37 +125,37 @@ _•ˢ_ : ∀ {Δ Δ′} → Ty Δ′ → Δ ⇒ˢ Δ′ → suc Δ ⇒ˢ Δ′
 (T •ˢ σ) (Fin.suc X) = σ X
 
 _•ˡ_ : ∀ {Δ ΔL ΔR}
-  → Leaf ΔL ΔR → (TyVar Δ → Leaf ΔL ΔR) → TyVar (suc Δ) → Leaf ΔL ΔR
+  → VarRel ΔL ΔR → (TyVar Δ → VarRel ΔL ΔR) → TyVar (suc Δ) → VarRel ΔL ΔR
 (l •ˡ ls) Fin.zero = l
 (l •ˡ ls) (Fin.suc X) = ls X
 
-transportLeaf : ∀ {ΔL ΔR ΔL′ ΔR′}
-  → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → Leaf ΔL ΔR → Leaf ΔL′ ΔR′
-transportLeaf σL σR (syn e) = syn (renameEntry σL σR e)
-transportLeaf σL σR (sem R) = sem (transportΩ σL σR R)
+transportRel : ∀ {ΔL ΔR ΔL′ ΔR′}
+  → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → VarRel ΔL ΔR → VarRel ΔL′ ΔR′
+transportRel σL σR (syn e) = syn (renameEntry σL σR e)
+transportRel σL σR (sem R) = sem (transportΩ σL σR R)
 
 transportI : ∀ {Δ Δ′ ΔL ΔR ΔL′ ΔR′}
   → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → Interp Δ Δ′ ΔL ΔR → Interp Δ Δ′ ΔL′ ΔR′
-transportI σL σR (interp δl δr leaf) =
+transportI σL σR (interp δl δr rel) =
   interp (λ X → renameᵗ (toRenameᵗ σL) (δl X))
     (λ Y → renameᵗ (toRenameᵗ σR) (δr Y))
-    (λ X → transportLeaf σL σR (leaf X))
+    (λ X → transportRel σL σR (rel X))
 
 -- along an extension
 _↑ᴵ_ : ∀ {Δ Δ′} {w w′ : World}
   → Interp Δ Δ′ (ΔL w) (ΔR w) → w′ ⊒ w → Interp Δ Δ′ (ΔL w′) (ΔR w′)
 δ ↑ᴵ e = transportI (ρL e) (ρR e) δ
 
-extPairI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL → Ty ΔR → Leaf ΔL ΔR
+extPairI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL → Ty ΔR → VarRel ΔL ΔR
   → Interp Δ Δ′ ΔL ΔR → Interp (suc Δ) (suc Δ′) ΔL ΔR
-extPairI T T′ l (interp δl δr leaf) =
-  interp (T •ˢ δl) (T′ •ˢ δr) (l •ˡ leaf)
+extPairI T T′ l (interp δl δr rel) =
+  interp (T •ˢ δl) (T′ •ˢ δr) (l •ˡ rel)
 
-extOnlyI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL → Leaf ΔL ΔR
+extOnlyI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL → VarRel ΔL ΔR
   → Interp Δ Δ′ ΔL ΔR → Interp (suc Δ) Δ′ ΔL ΔR
-extOnlyI T l (interp δl δr leaf) = interp (T •ˢ δl) δr (l •ˡ leaf)
+extOnlyI T l (interp δl δr rel) = interp (T •ˢ δl) δr (l •ˡ rel)
 
--- a dead variable occurs nowhere, so its leaf is never read
+-- a dead variable occurs nowhere, so its relation is never read
 extDeadI : ∀ {Δ Δ′ ΔL ΔR} → Ty ΔL
   → Interp Δ Δ′ ΔL ΔR → Interp (suc Δ) Δ′ ΔL ΔR
 extDeadI T δ = extOnlyI T (sem ⊤Ω) δ
@@ -322,7 +322,7 @@ Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
 ≤′-trans ab ≤′-refl = ab
 ≤′-trans ab (≤′-step bc) = ≤′-step (≤′-trans ab bc)
 
--- the bound of the guarded left-only clause's leaf (F2)
+-- the bound of the guarded left-only clause's relation (F2)
 ∸1-≤′ : ∀ {n′ k} → n′ ≤′ suc k → n′ ∸ 1 ≤′ k
 ∸1-≤′ ≤′-refl = ≤′-refl
 ∸1-≤′ {zero} (≤′-step le) = le
@@ -342,7 +342,7 @@ modeOf ≻ [] = guarded
 modeOf ≻ (W ∷ Ys) = later
 modeOf ≺ Ys = later
 
--- a relation read one stage down (`⊤` at stage 0): the left-only leaf
+-- a relation read one stage down (`⊤` at stage 0): the left-only relation
 -- behind right wrappers in `≻` (notes/logrel-dgg.md, "The wrapper
 -- rule", R1 and D-1)
 laterΩ : ∀ {ΔL ΔR} → RelΩ ΔL ΔR → RelΩ ΔL ΔR
@@ -360,8 +360,8 @@ mutual
   𝒱 ≺ n (∀⊑★ p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
   -- both directions
   𝒱 d n ι⊑ι w δ Vl Vr = Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ)
-  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
-  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = leafRel d n w (leaf δ X) Vl Vr
+  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = varRel d n w (rel δ X) Vl Vr
+  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = varRel d n w (rel δ X) Vl Vr
   𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
   𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
   𝒱 d n bot-elim w δ Vl Vr = ⊥
@@ -391,7 +391,7 @@ mutual
   G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
   G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
   G (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar ≻ k p q w δ Vl Vr
-  G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = leafRel ≻ (suc k) w (leaf δ X) Vl Vr
+  G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = varRel ≻ (suc k) w (rel δ X) Vl Vr
   G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG ≻ (suc k) p w δ Vl Vr
   G (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
@@ -425,10 +425,10 @@ mutual
   G≤ {m} ≤′-refl p = G m p
   G≤ (≤′-step le) p = G≤ le p
 
-  -- a leaf: a syntactic entry, or a semantic relation
-  leafRel : Dir → ℕ → (w : World) → Leaf (ΔL w) (ΔR w) → Rel w
-  leafRel d n w (syn e) Vl Vr = entry d n w e Vl Vr
-  leafRel d n w (sem R) Vl Vr = R n w id↪ᵗ id↪ᵗ Vl Vr
+  -- a relation: a syntactic entry, or a semantic relation
+  varRel : Dir → ℕ → (w : World) → VarRel (ΔL w) (ΔR w) → Rel w
+  varRel d n w (syn e) Vl Vr = entry d n w e Vl Vr
+  varRel d n w (sem R) Vl Vr = R n w id↪ᵗ id↪ᵗ Vl Vr
 
   -- an entry: peel the seals, then read the contents
   entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
@@ -494,10 +494,10 @@ mutual
   funStar d n p q w δ Vl (Wr ⟨ c ⟩) = IsInj⇒ c × funRel d n p q w δ Vl Wr
   funStar d n p q w δ Vl Vr = ⊥
 
-  -- a semantic leaf from a descriptor, defined below the stage n′ ≤ n
-  leafBelow : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
+  -- a `sem` relation from a descriptor, defined below the stage n′ ≤ n
+  relBelow : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → Desc ΔL ΔR → RelΩ ΔL ΔR
-  leafBelow d {n′} le c m w τL τR V V′ with suc m ≤? n′
+  relBelow d {n′} le c m w τL τR V V′ with suc m ≤? n′
   ... | yes lt =
     descBelow d (≤′-trans (≤⇒≤′ lt) le) w (renameDesc τL τR c) V V′
   ... | no _ = ⊥
@@ -506,32 +506,32 @@ mutual
     → Desc (ΔL w) (ΔR w) → Rel w
   descBelow d lt w (desc p env envR) V V′ = 𝒱< d lt p w (envI env envR) V V′
 
-  -- `≻`, left-only: the leaf is `G` itself, at stages up to n′ ≤ n
-  leafG : ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR} → Desc ΔL ΔR → RelΩ ΔL ΔR
-  leafG {n′} le c m w τL τR V V′ with m ≤? n′
+  -- `≻`, left-only: the relation is `G` itself, at stages up to n′ ≤ n
+  relG : ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR} → Desc ΔL ΔR → RelΩ ΔL ΔR
+  relG {n′} le c m w τL τR V V′ with m ≤? n′
   ... | yes le′ = descG (≤′-trans (≤⇒≤′ le′) le) w (renameDesc τL τR c) V V′
   ... | no _ = ⊥
 
   descG : ∀ {m n} → m ≤′ n → (w : World) → Desc (ΔL w) (ΔR w) → Rel w
   descG le w (desc p env envR) V V′ = G≤ le p w (envI env envR) V V′
 
-  -- the leaf for a left-only variable, behind the right wrappers Ys:
+  -- the relation for a left-only variable, behind the right wrappers Ys:
   -- in `≺` the descriptor below n′; in `≻` with no wrapper `G` up to
   -- n′, and with a wrapper the descriptor one stage down (R1)
-  onlyLeaf : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
+  onlyRel : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → List (Wrap ΔR) → Desc ΔL ΔR → RelΩ ΔL ΔR
-  onlyLeaf ≺ le Ys c = leafBelow ≺ le c
-  onlyLeaf ≻ le [] c = leafG le c
-  onlyLeaf ≻ le (W ∷ Ys) c = laterΩ (leafBelow ≻ le c)
+  onlyRel ≺ le Ys c = relBelow ≺ le c
+  onlyRel ≻ le [] c = relG le c
+  onlyRel ≻ le (W ∷ Ys) c = laterΩ (relBelow ≻ le c)
 
-  -- a sealed descriptor's leaf: peel the seals, then read the
+  -- a sealed descriptor's relation: peel the seals, then read the
   -- descriptor below n′ at the same stage
-  leafBelowS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
+  relBelowS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
-  leafBelowS d le (sdesc Xs Ys c) m w τL τR =
+  relBelowS d le (sdesc Xs Ys c) m w τL τR =
     peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
       (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (leafBelow d le c m w τL τR))
+        (relBelow d le c m w τL τR))
 
   -- both instantiate, at any well-formed sealed descriptor
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
@@ -543,20 +543,20 @@ mutual
       PreTy (keep (ιʷ w′)) (substᵗ (extsᵗ (δr (δ ↑ᴵ e))) B) λ B₀ →
       ℰᵍ d n′ w′
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extPairI (leftTyS c) (rightTyS c) (sem (leafBelowS d le c))
+          (extPairI (leftTyS c) (rightTyS c) (sem (relBelowS d le c))
             (δ ↑ᴵ e) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS c ])
         (renameᵗᵐ (ρS e) Vr ⦂∀ B₀ [ T₀ ])
 
-  -- a sealed descriptor's leaf for a left-only variable: peel the left
-  -- seals and the right wrappers, then the left-only leaf of the
+  -- a sealed descriptor's relation for a left-only variable: peel the left
+  -- seals and the right wrappers, then the left-only relation of the
   -- descriptor
-  onlyLeafS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
+  onlyRelS : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {ΔL ΔR}
     → SDesc ΔL ΔR → RelΩ ΔL ΔR
-  onlyLeafS d le (sdesc Xs Ys c) m w τL τR =
+  onlyRelS d le (sdesc Xs Ys c) m w τL τR =
     peelSL (map (renameVar τL) Xs) (renameDesc τL τR c)
       (peelSR (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-        (onlyLeaf d le Ys c m w τL τR))
+        (onlyRel d le Ys c m w τL τR))
 
   -- only the left instantiates, at any well-formed sealed descriptor
   -- whose core relates into `★`
@@ -567,14 +567,14 @@ mutual
     → OnlyS c
     → ℰᵍ d n′ w′
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) (δ ↑ᴵ e) ↑ᴵ e′))
+          (extOnlyI (leftTyS c) (sem (onlyRelS d le c)) (δ ↑ᴵ e) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS c ])
         (renameᵗᵐ (ρS e) Vr)
 
   -- the same in `≻` into `★`, guarded (notes/logrel-dgg.md, F2), read
   -- at positive stages only: at stage k + 1 the body is read at every
   -- stage n′ ≤ k + 1, by `Gᵇ` (which is `𝒱` there at positive stages),
-  -- and the new variable's leaf is bounded by n′ − 1 ≤ k
+  -- and the new variable's relation is bounded by n′ − 1 ≤ k
   allOnlyG : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     → only Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allOnlyG d zero p w δ Vl Vr = ⊤
@@ -584,7 +584,7 @@ mutual
     → OnlyS c
     → ℰᵍ d n′ w′
         (λ le′ w″ e′ → Gᵇ≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (leftTyS c) (sem (onlyLeafS d (∸1-≤′ le) c))
+          (extOnlyI (leftTyS c) (sem (onlyRelS d (∸1-≤′ le) c))
             (δ ↑ᴵ e) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS c ])
         (renameᵗᵐ (ρS e) Vr)
@@ -592,7 +592,7 @@ mutual
   -- left `∀`, right `∀★` payload, with a dead variable: both
   -- instantiate, at a well-formed sealed descriptor's two types, as in
   -- the pair clause, and the bodies are related at p.  The dead
-  -- variable's leaf is never read.  At `★⊑★` this is `∀★` against an
+  -- variable's relation is never read.  At `★⊑★` this is `∀★` against an
   -- injection at `∀★` (Section 6.5), and `★`'s `∀★` payload.
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n {A = A} p w δ Vl Wr =

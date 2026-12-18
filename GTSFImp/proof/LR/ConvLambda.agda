@@ -6,10 +6,10 @@ module proof.LR.ConvLambda where
 --     `Λ V` allocates a store variable (on both sides for `Λ⊑Λ`, on the
 --     left for a left-only `Λ`) and reveals it: `V ↑ 〖 0 , ⇑ T ↑ A 〗`.
 --     The fundamental lemma relates the bodies with the bound variable
---     a store variable, whose leaf is its store entry; the instances
+--     a store variable, whose relation is its store entry; the instances
 --     (`lamPair`, `lamOnly`) turn that into the `∀` clause's relation,
---     where the bound variable has the clause's leaf.
---   * The store entry is the clause's leaf with the new seals in front,
+--     where the bound variable has the clause's relation.
+--   * The store entry is the clause's relation with the new seals in front,
 --     read one stage up when its contents are read later (`entryP⇔`,
 --     `entryO⇔`).  So the entry's seal hypotheses need no downward step
 --     (`SealEntryP`, `SealEntryO`).  A left-only entry keeps the
@@ -17,11 +17,11 @@ module proof.LR.ConvLambda where
 --     stage down in `≻` (`contentsO⇔`).
 --   * The fundamental lemma's interpretations, whose types are store
 --     variables, are closed under conversions (`FreshI-store`).
---   * `LamOnly` (also for the cast lemma's left `gen`): the clause's leaf
+--   * `LamOnly` (also for the cast lemma's left `gen`): the clause's relation
 --     at any bound (`le₀`), the new store variable's tag chosen
 --     (`worldLE`: its entry, so that `★` reads an injection `β!` at the
---     leaf), and a slack g (`RevL`): g = 1 for the guarded clause into
---     `★` in `≻`, whose body is read one stage above the leaf's bound
+--     relation), and a slack g (`RevL`): g = 1 for the guarded clause into
+--     `★` in `≻`, whose body is read one stage above the relation's bound
 --     (`revL₁`, by `rev★G`).
 
 open import Data.Fin using (zero; suc)
@@ -53,8 +53,8 @@ open import proof.LR.WorldProps
 open import proof.LR.InterpProps
 open import proof.LR.Monotone
 open import proof.LR.Expression
-open import proof.LR.SubstLemma using (_⇔_; iff; to; from; leafBelow-⇔;
-  leafG-⇔)
+open import proof.LR.SubstLemma using (_⇔_; iff; to; from; relBelow-⇔;
+  relG-⇔)
 open import proof.LR.ConvSyntax
 open import proof.LR.ConvBase
 open import proof.LR.ConvLemma
@@ -89,23 +89,23 @@ pre≡ (preI {w = w} {δ} sv B) =
   trans (substᵗ-cong B (λ Y → proj₂ (varR sv Y)))
     (sym (renameᵗ-subst (toRenameᵗ (ιʷ w)) (σI sv) B))
 
--- store-variable leaves are closed under later conversions
+-- store-variable relations are closed under later conversions
 FreshI-store : ∀ {Φ : Corr Δ Δ′} d N rk {w}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → GoodI δ → (sv : StoreI w δ) → FreshI Φ d N rk w δ (σI sv)
 fgood (FreshI-store d N rk g sv) = g
 fP (FreshI-store d N rk {w} {δ} g sv) {Z} {Y′} z =
-  subst (λ T → FreshP d rk w (leaf δ Z) T (＇ proj₁ (varR sv Y′)))
+  subst (λ T → FreshP d rk w (rel δ Z) T (＇ proj₁ (varR sv Y′)))
     (sym (proj₂ (varL sv Z)))
     (storeFreshP {d = d} {N = N} {w = w} (g Z) {γ = proj₁ (varL sv Z)}
       {γ′ = proj₁ (varR sv Y′)} {rk = rk})
 fO (FreshI-store d N rk {w} {δ} g sv) {Z} z =
-  subst (FreshO d w (leaf δ Z)) (sym (proj₂ (varL sv Z)))
+  subst (FreshO d w (rel δ Z)) (sym (proj₂ (varL sv Z)))
     (storeFreshO {d = d} {w = w} (g Z) {γ = proj₁ (varL sv Z)})
 forc (FreshI-store d N rk g sv) = oracle-all d N
 
 ------------------------------------------------------------------------
--- An entry is a sealed descriptor's leaf
+-- An entry is a sealed descriptor's relation
 ------------------------------------------------------------------------
 
 peelR⇔ : ∀ d n w g (Ys : List (Wrap (ΔR w))) (c : Desc (ΔL w) (ΔR w))
@@ -152,18 +152,18 @@ contentsG⇔ : ∀ k {w} {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′)
 contentsG⇔ zero q env envR = iff (λ r → r) (λ r → r)
 contentsG⇔ (suc k) q env envR = iff (λ r → r) (λ r → r)
 
--- a paired entry: one stage up from the leaf of its sealed descriptor
+-- a paired entry: one stage up from the relation of its sealed descriptor
 entryP⇔ : ∀ d {n′ n} (le : n′ ≤′ n) (X : TyVar ΘL) Xs (Y : TyVar ΘR) Ys
     (c : Desc ΘL ΘR) {k} → suc k ≤ n′ → ∀ w τL τR {V V′}
   → entry d (suc k) w (renameEntry τL τR (seals X Xs (rseal Y ∷ Ys) c)) V V′
-    ⇔ leafBelowS d le (sdesc (X ∷ Xs) (rseal Y ∷ Ys) c) k w τL τR V V′
+    ⇔ relBelowS d le (sdesc (X ∷ Xs) (rseal Y ∷ Ys) c) k w τL τR V V′
 entryP⇔ d le X Xs Y Ys (desc q env envR) {k} lt w τL τR {V ↓ s} {V′} =
   iff
     (λ (is , r) → is ,
       peelSL-map Xs′ c′ {P = peelSR (ιʷ w) Ys′ c′ Vk}
         {P′ = peelSR (ιʷ w) Ys′ c′ Lb}
         (λ {W} {W′} → peelSR-map (ιʷ w) Ys′ c′ {P = Vk} {P′ = Lb}
-          (λ {U} {U′} → from (leafBelow-⇔ d le q env envR lt w τL τR
+          (λ {U} {U′} → from (relBelow-⇔ d le q env envR lt w τL τR
                                 {U} {U′}))
           {W} {W′})
         (to (peelL⇔ d (suc k) w later Xs′ Ys′ c′ {V} {V′})
@@ -178,7 +178,7 @@ entryP⇔ d le X Xs Y Ys (desc q env envR) {k} lt w τL τR {V ↓ s} {V′} =
           (peelSL-map Xs′ c′ {P = peelSR (ιʷ w) Ys′ c′ Lb}
             {P′ = peelSR (ιʷ w) Ys′ c′ Vk}
             (λ {W} {W′} → peelSR-map (ιʷ w) Ys′ c′ {P = Lb} {P′ = Vk}
-              (λ {U} {U′} → to (leafBelow-⇔ d le q env envR lt w τL τR
+              (λ {U} {U′} → to (relBelow-⇔ d le q env envR lt w τL τR
                                   {U} {U′}))
               {W} {W′})
             r)))
@@ -186,7 +186,7 @@ entryP⇔ d le X Xs Y Ys (desc q env envR) {k} lt w τL τR {V ↓ s} {V′} =
   c′ = renameDesc τL τR (desc q env envR)
   Xs′ = map (renameVar τL) Xs
   Ys′ = map (renameWrap τR) (rseal Y ∷ Ys)
-  Lb = leafBelow d le (desc q env envR) k w τL τR
+  Lb = relBelow d le (desc q env envR) k w τL τR
   Vk : Term (ΔL w) → Term (storeR w) → Set
   Vk = 𝒱 d k q w (envI (renameEntries τL τR env)
          (Vec.map (renameᵗ (toRenameᵗ τR)) envR))
@@ -202,39 +202,39 @@ entryP⇔ d le X Xs Y Ys c lt w τL τR {W₀ ⟨ c₀ ⟩} = iff (λ ()) (λ ()
 entryP⇔ d le X Xs Y Ys c lt w τL τR {M₀ ↑ c₀} = iff (λ ()) (λ ())
 entryP⇔ d le X Xs Y Ys c lt w τL τR {blame} = iff (λ ()) (λ ())
 
--- a left-only entry's contents are its leaf's core, at the stage the
+-- a left-only entry's contents are its relation's core, at the stage the
 -- reveal reads: in `≺` one stage up; in `≻` the same stage, by `G` with
 -- no right wrapper and one stage down with one (R1)
 contentsO⇔ : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
     (c : Desc ΘL ΘR) {k} → 0 < k → k ≤ n′ → ∀ w τL τR {V V′}
   → contents d k w (modeOf d (map (renameWrap τR) Ys)) (renameDesc τL τR c)
       V V′
-    ⇔ onlyLeaf d le Ys c (onlyStage d k) w τL τR V V′
+    ⇔ onlyRel d le Ys c (onlyStage d k) w τL τR V V′
 contentsO⇔ ≺ le Ys c {zero} () lt w τL τR
 contentsO⇔ ≺ le Ys (desc q env envR) {suc j} pos lt w τL τR =
-  iff (from (leafBelow-⇔ ≺ le q env envR lt w τL τR))
-      (to (leafBelow-⇔ ≺ le q env envR lt w τL τR))
+  iff (from (relBelow-⇔ ≺ le q env envR lt w τL τR))
+      (to (relBelow-⇔ ≺ le q env envR lt w τL τR))
 contentsO⇔ ≻ le [] (desc q env envR) {k} pos lt w τL τR =
-  iff (λ r → from (leafG-⇔ le q env envR lt w τL τR)
+  iff (λ r → from (relG-⇔ le q env envR lt w τL τR)
                (to (contentsG⇔ k q env′ envR′) r))
       (λ r → from (contentsG⇔ k q env′ envR′)
-               (to (leafG-⇔ le q env envR lt w τL τR) r))
+               (to (relG-⇔ le q env envR lt w τL τR) r))
   where
   env′ = renameEntries τL τR env
   envR′ = Vec.map (renameᵗ (toRenameᵗ τR)) envR
 contentsO⇔ ≻ le (W ∷ Ys) c {zero} () lt w τL τR
 contentsO⇔ ≻ le (W ∷ Ys) (desc q env envR) {suc j} pos lt w τL τR =
-  iff (from (leafBelow-⇔ ≻ le q env envR lt w τL τR))
-      (to (leafBelow-⇔ ≻ le q env envR lt w τL τR))
+  iff (from (relBelow-⇔ ≻ le q env envR lt w τL τR))
+      (to (relBelow-⇔ ≻ le q env envR lt w τL τR))
 
--- a left-only entry at a positive stage k: the left-only leaf of the
+-- a left-only entry at a positive stage k: the left-only relation of the
 -- clause's sealed descriptor, with the entry's seal in front, at the
 -- stage the reveal reads
 entryO⇔ : ∀ d {n′ n} (le : n′ ≤′ n) (X : TyVar ΘL) Xs
     (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) {k} → 0 < k → k ≤ n′
   → ∀ w τL τR {V V′}
   → entry d k w (renameEntry τL τR (seals X Xs Ys c)) V V′
-    ⇔ onlyLeafS d le (sdesc (X ∷ Xs) Ys c) (onlyStage d k) w τL τR V V′
+    ⇔ onlyRelS d le (sdesc (X ∷ Xs) Ys c) (onlyStage d k) w τL τR V V′
 entryO⇔ d le X Xs Ys c {k} pos lt w τL τR {V ↓ s} {V′} =
   iff
     (λ (is , r) → is ,
@@ -258,7 +258,7 @@ entryO⇔ d le X Xs Ys c {k} pos lt w τL τR {V ↓ s} {V′} =
   Ys′ = map (renameWrap τR) Ys
   g = modeOf d Ys′
   Ct = contents d k w g c′
-  Lo = onlyLeaf d le Ys c (onlyStage d k) w τL τR
+  Lo = onlyRel d le Ys c (onlyStage d k) w τL τR
 entryO⇔ d le X Xs Ys c pos lt w τL τR {` x₀} = iff (λ ()) (λ ())
 entryO⇔ d le X Xs Ys c pos lt w τL τR {ƛ M₀} = iff (λ ()) (λ ())
 entryO⇔ d le X Xs Ys c pos lt w τL τR {L₀ · M₀} = iff (λ ()) (λ ())
@@ -279,7 +279,7 @@ onlyBelow-≤ ≻ le = le
 ------------------------------------------------------------------------
 
 -- the bound variable of `Λ⊑Λ`: its entry against the `∀⊑∀` clause's
--- leaf, at the clause's stage suc s
+-- relation, at the clause's stage suc s
 module SealEntryP (d : Dir) (s : ℕ) {w w₁ : World} (e₁ : w₁ ⊒ w)
     (Xs : List (TyVar (ΔL w))) (Ys : List (Wrap (ΔR w)))
     (c : Desc (ΔL w) (ΔR w)) (β : TyVar (ΔL w₁)) (β′ : TyVar (storeR w₁))
@@ -291,28 +291,28 @@ module SealEntryP (d : Dir) (s : ℕ) {w w₁ : World} (e₁ : w₁ ⊒ w)
     Xs₁ = map (renameVar (ρL e₁)) Xs
     Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) c
-    Lt = sem (leafBelowS d le₀ (sdesc Xs Ys c))
+    Lt = sem (relBelowS d le₀ (sdesc Xs Ys c))
     Ls = syn (seals β Xs₁ (rseal β″ ∷ Ys₁) c₁)
 
   open SealNew d le₀ le₀ ≤-refl e₁ Xs Ys c β
 
-  -- the entry in a future of w₁, at the embeddings the clause leaf uses
+  -- the entry in a future of w₁, at the embeddings the clause relation uses
   readE : ∀ {w′} (e : w′ ⊒ w₁) k → suc k ≤ suc s → ∀ {V V′}
-    → leafRel d (suc k) w′ (transportLeaf (ρL e) (ρR e) Ls) V V′
-    → leafBelowS d le₀ (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
+    → varRel d (suc k) w′ (transportRel (ρL e) (ρR e) Ls) V V′
+    → relBelowS d le₀ (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
   readE {w′} e k lt {V} {V′} r =
     to (entryP⇔ d le₀ β Xs₁ β″ Ys₁ c₁ lt w′ (id↪ᵗ ∘↪ ρL e)
          (id↪ᵗ ∘↪ ρR e))
-      (subst₂ (λ σL σR → leafRel d (suc k) w′ (transportLeaf σL σR Ls) V V′)
+      (subst₂ (λ σL σR → varRel d (suc k) w′ (transportRel σL σR Ls) V V′)
         (sym (∘↪-idˡ (ρL e))) (sym (∘↪-idˡ (ρR e))) r)
 
   writeE : ∀ {w′} (e : w′ ⊒ w₁) k → suc k ≤ suc s → ∀ {V V′}
-    → leafBelowS d le₀ (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
+    → relBelowS d le₀ (sdesc (β ∷ Xs₁) (rseal β″ ∷ Ys₁) c₁) k w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
-    → leafRel d (suc k) w′ (transportLeaf (ρL e) (ρR e) Ls) V V′
+    → varRel d (suc k) w′ (transportRel (ρL e) (ρR e) Ls) V V′
   writeE {w′} e k lt {V} {V′} r =
-    subst₂ (λ σL σR → leafRel d (suc k) w′ (transportLeaf σL σR Ls) V V′)
+    subst₂ (λ σL σR → varRel d (suc k) w′ (transportRel σL σR Ls) V V′)
       (∘↪-idˡ (ρL e)) (∘↪-idˡ (ρR e))
       (from (entryP⇔ d le₀ β Xs₁ β″ Ys₁ c₁ lt w′ (id↪ᵗ ∘↪ ρL e)
               (id↪ᵗ ∘↪ ρR e)) r)
@@ -346,13 +346,13 @@ module SealEntryP (d : Dir) (s : ℕ) {w w₁ : World} (e₁ : w₁ ⊒ w)
             (coh-ty e (renameᵗ (toRenameᵗ (ρS e₁)) Tr))))
 
     rev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl Vr
+      → varRel d k w′ (transportRel (ρL e) (ρR e) Ls) Vl Vr
       → sealedL (toRenameᵗ (ρL e) β)
           (renameᵗ (toRenameᵗ (ρL e))
             (renameᵗ (toRenameᵗ (ρL e₁)) (repL Xs c)))
           (sealedR (toRenameᵗ (ρS e) β′) (TrS e)
-            (leafRel d (pred k) w′ (transportLeaf (ρL e) (ρR e)
-              (transportLeaf (ρL e₁) (ρR e₁) Lt)))) Vl Vr
+            (varRel d (pred k) w′ (transportRel (ρL e) (ρR e)
+              (transportRel (ρL e₁) (ρR e₁) Lt)))) Vl Vr
     rev {w′} e {zero} () le r
     rev {w′} e {suc k} pos le r =
       sealedL-map (varβ e β) (repβ e)
@@ -362,9 +362,9 @@ module SealEntryP (d : Dir) (s : ℕ) {w w₁ : World} (e₁ : w₁ ⊒ w)
           (id↪ᵗ ∘↪ ρR e) (readE e k (≤-trans le (n≤1+n s)) r))
 
     con : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k < s → ∀ {Wl Wr}
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-          (transportLeaf (ρL e₁) (ρR e₁) Lt)) Wl Wr
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls)
+      → varRel d k w′ (transportRel (ρL e) (ρR e)
+          (transportRel (ρL e₁) (ρR e₁) Lt)) Wl Wr
+      → varRel d k w′ (transportRel (ρL e) (ρR e) Ls)
           (Wl ↓ seal (toRenameᵗ (ρL e) β)
             (renameᵗ (toRenameᵗ (ρL e))
               (renameᵗ (toRenameᵗ (ρL e₁)) (repL Xs c))))
@@ -376,13 +376,13 @@ module SealEntryP (d : Dir) (s : ℕ) {w w₁ : World} (e₁ : w₁ ⊒ w)
           ((sym (varβ e β) , sym (repβ e)) ,
             (sym (eY e) , sym (eR e)) ,
             writeS e k lt′
-              (leafBelowS-down d le₀ (sdesc Xs Ys c) (n≤1+n k) w′ _ _ r)))
+              (relBelowS-down d le₀ (sdesc Xs Ys c) (n≤1+n k) w′ _ _ r)))
       where
       lt′ : suc k ≤ suc s
       lt′ = ≤-trans (n≤1+n (suc k)) (≤-trans lt (n≤1+n s))
 
 -- the bound variable of a left-only `Λ`: its entry against the `∀⊑`
--- clause's leaf, whose bound is n (by le₀), at the seal bound s ≤ n
+-- clause's relation, whose bound is n (by le₀), at the seal bound s ≤ n
 module SealEntryO (d : Dir) {s n M : ℕ} (s≤n : s ≤ n) (le₀ : n ≤′ M)
     {w w₁ : World} (e₁ : w₁ ⊒ w) (Xs : List (TyVar (ΔL w)))
     (Ys : List (Wrap (ΔR w))) (c : Desc (ΔL w) (ΔR w)) (β : TyVar (ΔL w₁))
@@ -393,45 +393,45 @@ module SealEntryO (d : Dir) {s n M : ℕ} (s≤n : s ≤ n) (le₀ : n ≤′ M)
     Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) c
     c₀ = sdesc Xs Ys c
-    Lt = sem (onlyLeafS d le₀ c₀)
+    Lt = sem (onlyRelS d le₀ c₀)
     Ls = syn (seals β Xs₁ Ys₁ c₁)
 
   open SealNew d le₀ le₀ ≤-refl e₁ Xs Ys c β using (varβ; repβ)
 
   readE : ∀ {w′} (e : w′ ⊒ w₁) k → 0 < k → k ≤ n → ∀ {V V′}
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) V V′
-    → onlyLeafS d le₀ (sdesc (β ∷ Xs₁) Ys₁ c₁) (onlyStage d k) w′
+    → varRel d k w′ (transportRel (ρL e) (ρR e) Ls) V V′
+    → onlyRelS d le₀ (sdesc (β ∷ Xs₁) Ys₁ c₁) (onlyStage d k) w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
   readE {w′} e k pos lt {V} {V′} r =
     to (entryO⇔ d le₀ β Xs₁ Ys₁ c₁ pos lt w′ (id↪ᵗ ∘↪ ρL e)
          (id↪ᵗ ∘↪ ρR e))
-      (subst₂ (λ σL σR → leafRel d k w′ (transportLeaf σL σR Ls) V V′)
+      (subst₂ (λ σL σR → varRel d k w′ (transportRel σL σR Ls) V V′)
         (sym (∘↪-idˡ (ρL e))) (sym (∘↪-idˡ (ρR e))) r)
 
   writeE : ∀ {w′} (e : w′ ⊒ w₁) k → 0 < k → k ≤ n → ∀ {V V′}
-    → onlyLeafS d le₀ (sdesc (β ∷ Xs₁) Ys₁ c₁) (onlyStage d k) w′
+    → onlyRelS d le₀ (sdesc (β ∷ Xs₁) Ys₁ c₁) (onlyStage d k) w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) V V′
+    → varRel d k w′ (transportRel (ρL e) (ρR e) Ls) V V′
   writeE {w′} e k pos lt {V} {V′} r =
-    subst₂ (λ σL σR → leafRel d k w′ (transportLeaf σL σR Ls) V V′)
+    subst₂ (λ σL σR → varRel d k w′ (transportRel σL σR Ls) V V′)
       (∘↪-idˡ (ρL e)) (∘↪-idˡ (ρR e))
       (from (entryO⇔ d le₀ β Xs₁ Ys₁ c₁ pos lt w′ (id↪ᵗ ∘↪ ρL e)
               (id↪ᵗ ∘↪ ρR e)) r)
 
-  -- the target leaf and the clause leaf of the renamed descriptor
+  -- the target relation and the clause relation of the renamed descriptor
   readT : ∀ {w′} (e : w′ ⊒ w₁) k {V V′}
-    → onlyLeafS d le₀ (sdesc Xs₁ Ys₁ c₁) k w′
+    → onlyRelS d le₀ (sdesc Xs₁ Ys₁ c₁) k w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-        (transportLeaf (ρL e₁) (ρR e₁) Lt)) V V′
-  readT e k r = to (onlyLeafS-ren d le₀ (ρL e₁) (ρR e₁) c₀ k _ _ _) r
+    → varRel d k w′ (transportRel (ρL e) (ρR e)
+        (transportRel (ρL e₁) (ρR e₁) Lt)) V V′
+  readT e k r = to (onlyRelS-ren d le₀ (ρL e₁) (ρR e₁) c₀ k _ _ _) r
 
   writeT : ∀ {w′} (e : w′ ⊒ w₁) k {V V′}
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-        (transportLeaf (ρL e₁) (ρR e₁) Lt)) V V′
-    → onlyLeafS d le₀ (sdesc Xs₁ Ys₁ c₁) k w′
+    → varRel d k w′ (transportRel (ρL e) (ρR e)
+        (transportRel (ρL e₁) (ρR e₁) Lt)) V V′
+    → onlyRelS d le₀ (sdesc Xs₁ Ys₁ c₁) k w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
-  writeT e k r = from (onlyLeafS-ren d le₀ (ρL e₁) (ρR e₁) c₀ k _ _ _) r
+  writeT e k r = from (onlyRelS-ren d le₀ (ρL e₁) (ρR e₁) c₀ k _ _ _) r
 
   sealEntryO : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {δt : Interp Δ Δ′ (ΔL w) (ΔR w)}
       {σt : Δ′ ⇒ˢ storeR w}
@@ -441,12 +441,12 @@ module SealEntryO (d : Dir) {s n M : ℕ} (s≤n : s ≤ n) (le₀ : n ≤′ M)
   sealEntryO = rev , con
     where
     rev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl Vr
+      → varRel d k w′ (transportRel (ρL e) (ρR e) Ls) Vl Vr
       → sealedL (toRenameᵗ (ρL e) β)
           (renameᵗ (toRenameᵗ (ρL e))
             (renameᵗ (toRenameᵗ (ρL e₁)) (repL Xs c)))
-          (leafRel d (onlyStage d k) w′ (transportLeaf (ρL e) (ρR e)
-            (transportLeaf (ρL e₁) (ρR e₁) Lt))) Vl Vr
+          (varRel d (onlyStage d k) w′ (transportRel (ρL e) (ρR e)
+            (transportRel (ρL e₁) (ρR e₁) Lt))) Vl Vr
     rev {w′} e {k} pos le r =
       sealedL-map (varβ e β) (repβ e) (readT e (onlyStage d k))
         (onlyS→ d le₀ Xs₁ Ys₁ c₁ β (onlyStage d k) w′ (id↪ᵗ ∘↪ ρL e)
@@ -454,9 +454,9 @@ module SealEntryO (d : Dir) {s n M : ℕ} (s≤n : s ≤ n) (le₀ : n ≤′ M)
 
     con : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → onlyBelow d k s
       → ∀ {Wl Vr}
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-          (transportLeaf (ρL e₁) (ρR e₁) Lt)) Wl Vr
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls)
+      → varRel d k w′ (transportRel (ρL e) (ρR e)
+          (transportRel (ρL e₁) (ρR e₁) Lt)) Wl Vr
+      → varRel d k w′ (transportRel (ρL e) (ρR e) Ls)
           (Wl ↓ seal (toRenameᵗ (ρL e) β)
             (renameᵗ (toRenameᵗ (ρL e))
               (renameᵗ (toRenameᵗ (ρL e₁)) (repL Xs c)))) Vr
@@ -466,7 +466,7 @@ module SealEntryO (d : Dir) {s n M : ℕ} (s≤n : s ≤ n) (le₀ : n ≤′ M)
           (id↪ᵗ ∘↪ ρR e)
           ((sym (varβ e β) , sym (repβ e)) ,
             writeT e (onlyStage d k)
-              (onlyLeafS-down d le₀ c₀ (onlyStage-≤ d k) w′ _ _ r)))
+              (onlyRelS-down d le₀ c₀ (onlyStage-≤ d k) w′ _ _ r)))
 
 ------------------------------------------------------------------------
 -- The instances
@@ -516,11 +516,11 @@ module LamPair (d : Dir) (s : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
   e₁ = extLRT w Tl Tr t
   w₁ = worldLRT w Tr t
 
-  -- the bound variable's store entry, and the clause's leaf
+  -- the bound variable's store entry, and the clause's relation
   Ls = syn (seals zero (map (renameVar (ρL e₁)) Xs)
              (rseal (toRenameᵗ (ιʷ w₁) zero) ∷ map (renameWrap (ρR e₁)) Ys)
              (renameDesc (ρL e₁) (ρR e₁) c))
-  Lt = sem (leafBelowS d (≤′-refl {suc s}) (sdesc Xs Ys c))
+  Lt = sem (relBelowS d (≤′-refl {suc s}) (sdesc Xs Ys c))
 
   δβ = extPairI (＇ zero) (ιT w₁ (＇ zero)) Ls (δ ↑ᴵ e₁)
   δg = extPairI Tl (ιT w Tr) Lt δ ↑ᴵ e₁
@@ -533,7 +533,7 @@ module LamPair (d : Dir) (s : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     hβ : ConvI d s both w₁ (m-pair {Φ = pair Φ} ↔-here zero) zero δβ δg σβ σg
     hβ = ConvI-newP e₁ (new-bind Tl) {Ls = Ls} {Lt = Lt} {Tl = Tl}
       {Tr = Tr} (new-bind Tr) ≤-refl fδ good-syn
-      (leafBelowS-good d (≤′-refl {suc s}) (sdesc Xs Ys c))
+      (relBelowS-good d (≤′-refl {suc s}) (sdesc Xs Ys c))
       (proj₁ (oracle-all d (suc s)) (≤′-refl {suc s}) ≤-refl
         (sdesc Xs Ys c) wf Tr hTr)
       (SealEntryP.sealEntryP d s e₁ Xs Ys c zero zero {Φ = Φ} {δt = δ}
@@ -616,10 +616,10 @@ extLE w T t =
     (okBindLE w T t)
 
 -- a left-only `Λ`: the left allocates the store variable β := Tl, with
--- tag t, and reveals it; the right does not move.  The clause's leaf is
+-- tag t, and reveals it; the right does not move.  The clause's relation is
 -- bounded by n (by le₀); the conversion's bound is N ≤ n, and the body
 -- is read at stages up to g + N (slack g, `RevL`: g = 0 for `allOnly`,
--- g = 1 for the guarded clause into `★` in `≻`, whose leaf is bounded
+-- g = 1 for the guarded clause into `★` in `≻`, whose relation is bounded
 -- one below the stage).  The fundamental lemma and the cast lemma's
 -- left `gen` take for t β's entry, `(nothing , seals β Xs [] c)`: an
 -- argument at X is concealed by β and injected by `β!`, and `★` reads
@@ -639,7 +639,7 @@ module LamOnly (d : Dir) (g : ℕ) {N n M : ℕ} (N≤n : N ≤ n) (le₀ : n �
 
   Ls = syn (seals zero (map (renameVar (ρL e₁)) Xs)
              (map (renameWrap (ρR e₁)) Ys) (renameDesc (ρL e₁) (ρR e₁) c))
-  Lt = sem (onlyLeafS d le₀ (sdesc Xs Ys c))
+  Lt = sem (onlyRelS d le₀ (sdesc Xs Ys c))
 
   δβ = extOnlyI (＇ zero) Ls (δ ↑ᴵ e₁)
   δg = extOnlyI Tl Lt δ ↑ᴵ e₁
@@ -649,7 +649,7 @@ module LamOnly (d : Dir) (g : ℕ) {N n M : ℕ} (N≤n : N ≤ n) (le₀ : n �
     hβ : ConvI d N rk w₁ (m-left {Φ = only Φ} {X = zero}) zero δβ δg
       (σ ↑ˢ e₁) (σ ↑ˢ e₁)
     hβ = ConvI-newO e₁ (new-bind Tl) {Ls = Ls} {Lt = Lt} {Tl = Tl} ≤-refl
-      fδ good-syn (onlyLeafS-good d le₀ (sdesc Xs Ys c))
+      fδ good-syn (onlyRelS-good d le₀ (sdesc Xs Ys c))
       (proj₂ (oracle-all d n) le₀ ≤-refl (sdesc Xs Ys c))
       (SealEntryO.sealEntryO d N≤n le₀ e₁ Xs Ys c zero {Φ = Φ} {δt = δ}
         {σt = σ})

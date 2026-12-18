@@ -14,12 +14,12 @@ module proof.LR.CaseBAllInst where
 --     `MainO` core applies there as for a value cast: the hypothesis's
 --     left-only clause at the same descriptor, then the induction
 --     hypothesis at `c₁` against the whole `inst c₁′`.
---   * The new variable's leaf bound at the replay (`bnd`): in `≺` one
+--   * The new variable's relation bound at the replay (`bnd`): in `≺` one
 --     above the replay's stage, as in case 6; in `≻` the replay's stage
 --     itself.  Case 6 has a right allocation counted before its replay
 --     (`AllocB`), which pays for the extra stage; here the allocation is
 --     inside the replayed run, and `MainO` reads the hypothesis's clause
---     only up to the bound, so the bound is the stage.  The leaf is read
+--     only up to the bound, so the bound is the stage.  The relation is read
 --     back at the clause's bound by the substitution lemma (`lowB`).
 
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≤′_; ≤′-refl;
@@ -47,7 +47,7 @@ open import proof.LR.WorldProps using (⊒-trans)
 open import proof.LR.InterpProps using (ℰ-resp; ℰᵍ-≡; extOnlyI-resp; _≈ᴵ_;
   ≈ᴵ-sym; ↑ᴵ-trans; δl≡; exts-cong)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI;
-  onlyLeafS-good; onlyLeafS-≈; 𝒱≤-cast)
+  onlyRelS-good; onlyRelS-≈; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-stepL)
 open import proof.LR.SubstLemma using (to; SubI-↑; 𝒱-subst; ℰᵍ-map⁺)
 open import proof.LR.PrecisionSubst using (substᵖ)
@@ -62,7 +62,7 @@ open import proof.LR.CastCases using (subst∼-inst)
 open import proof.LR.Case7 using (module MainO)
 
 ------------------------------------------------------------------------
--- The replay with the new leaf bounded at the replay's stage in `≻`
+-- The replay with the new relation bounded at the replay's stage in `≻`
 ------------------------------------------------------------------------
 
 bnd : Dir → ℕ → ℕ
@@ -80,16 +80,16 @@ bnd≥ : ∀ d {K n′ s} → RStage d K n′ s → s ≤ bnd d s
 bnd≥ ≺ r≺ = n≤1+n _
 bnd≥ ≻ r≻ = ≤-refl
 
--- the leaf at the replay's bound read back at the clause's
+-- the relation at the replay's bound read back at the clause's
 lowB : ∀ d {k₀ n′ s} → RStage d k₀ n′ s
   → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : only Φ ⊢ A ⊑ B) {w : World}
     (T : Ty (ΔL w)) (c : SDesc (ΔL w) (ΔR w))
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {w″} (e″ : w″ ⊒ w) {m}
   → 0 < m → m ≤ n′ → ∀ {V V′}
   → 𝒱 d m q w″
-      (extOnlyI T (sem (onlyLeafS d (≤′-refl {bnd d s}) c)) δ ↑ᴵ e″) V V′
+      (extOnlyI T (sem (onlyRelS d (≤′-refl {bnd d s}) c)) δ ↑ᴵ e″) V V′
   → 𝒱 d m q w″
-      (extOnlyI T (sem (onlyLeafS d (≤′-refl {n′}) c)) δ ↑ᴵ e″) V V′
+      (extOnlyI T (sem (onlyRelS d (≤′-refl {n′}) c)) δ ↑ᴵ e″) V V′
 lowB ≺ r≺ q T c δ e″ pos le r = r
 lowB ≻ {k₀} {n′} r≻ {A = A} {B} q {w} T c δ {w″} e″ {m} pos le r =
   𝒱-at ≻ m (substᵗ-id A) (substᵗ-id B) (substᵖ idOnlyˢ q) q w″
@@ -98,7 +98,7 @@ lowB ≻ {k₀} {n′} r≻ {A = A} {B} q {w} T c δ {w″} e″ {m} pos le r =
           pos (s≤s le))
       r)
 
--- `ℰ-stepReplay` with the replay's leaf at `bnd`
+-- `ℰ-stepReplay` with the replay's relation at `bnd`
 stepReplayB : ∀ d {n′} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
     {w₁ w₂ w′ : World} (e₂ : w₂ ⊒ w₁) (e : w′ ⊒ w₂)
     (δᵇ : ℕ → Interp Δ Δ′ (ΔL w′) (ΔR w′)) {Ml Ml₁ : Term (ΔL w′)}
@@ -170,10 +170,10 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
     δ₀ = (δ ↑ᴵ arrE w st) ↑ᴵ e
 
     δᵇ : ℕ → Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
-    δᵇ k = extOnlyI T (sem (onlyLeafS d (≤′-refl {k}) c)) δ₀
+    δᵇ k = extOnlyI T (sem (onlyRelS d (≤′-refl {k}) c)) δ₀
 
     g : ∀ b′ → GoodI (δᵇ b′)
-    g b′ = GoodI-extOnlyI {T = T} {δ = δ₀} (onlyLeafS-good d (≤′-refl {b′}) c)
+    g b′ = GoodI-extOnlyI {T = T} {δ = δ₀} (onlyRelS-good d (≤′-refl {b′}) c)
       (GoodI-↑ {δ = δ ↑ᴵ arrE w st}
         (GoodI-↑ {δ = δ} (good h) (arrE w st)) e)
 
@@ -206,7 +206,7 @@ module _ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty (suc
     coreR rs =
       ℰᵍ-≡ refl (renameᵗᵐ-id (Vr ⟨ cr ⟩))
         (ℰ-resp d _ r₁ _
-          (extOnlyI-resp (onlyLeafS-≈ d (bnd≤ d rs le b) ≤′-refl c) δR≈)
+          (extOnlyI-resp (onlyRelS-≈ d (bnd≤ d rs le b) ≤′-refl c) δR≈)
           (Clause.coreO R (bnd≤ d rs le b) c oc (bnd≥ d rs)))
 
     clause : ℰ d n′ r₁ w′ (δᵇ n′)

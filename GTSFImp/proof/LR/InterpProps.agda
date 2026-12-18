@@ -3,7 +3,7 @@ module proof.LR.InterpProps where
 -- File Charter:
 --   * Interpretations (notes/logrel-dgg.md, Section 7, item 1).
 --   * Two interpretations are equivalent when they agree pointwise on
---     the types and their leaves are equivalent: equal entries, or
+--     the types and their relations are equivalent: equal entries, or
 --     semantic relations that imply each other.
 --   * Transporting along the identity embeddings, or along two
 --     embeddings in turn, gives an equivalent interpretation; so do the
@@ -36,23 +36,23 @@ private
     Δ Δ′ ΘL ΘR ΔL₁ ΔR₁ ΔL₂ ΔR₂ ΔL₃ ΔR₃ : TyCtx
 
 ------------------------------------------------------------------------
--- Equivalent leaves and interpretations
+-- Equivalent relations and interpretations
 ------------------------------------------------------------------------
 
 infix 4 _≈ˡ_ _≈ᴵ_
 
-data _≈ˡ_ {ΘL ΘR} : Leaf ΘL ΘR → Leaf ΘL ΘR → Set₁ where
+data _≈ˡ_ {ΘL ΘR} : VarRel ΘL ΘR → VarRel ΘL ΘR → Set₁ where
   syn≈ : ∀ {e e′} → e ≡ e′ → syn e ≈ˡ syn e′
   sem≈ : ∀ {R R′ : RelΩ ΘL ΘR}
     → (∀ k w τL τR V V′ → R k w τL τR V V′ → R′ k w τL τR V V′)
     → (∀ k w τL τR V V′ → R′ k w τL τR V V′ → R k w τL τR V V′)
     → sem R ≈ˡ sem R′
 
-≈ˡ-refl : ∀ {l : Leaf ΘL ΘR} → l ≈ˡ l
+≈ˡ-refl : ∀ {l : VarRel ΘL ΘR} → l ≈ˡ l
 ≈ˡ-refl {l = syn e} = syn≈ refl
 ≈ˡ-refl {l = sem R} = sem≈ (λ k w τL τR V V′ r → r) (λ k w τL τR V V′ r → r)
 
-≈ˡ-sym : ∀ {l l′ : Leaf ΘL ΘR} → l ≈ˡ l′ → l′ ≈ˡ l
+≈ˡ-sym : ∀ {l l′ : VarRel ΘL ΘR} → l ≈ˡ l′ → l′ ≈ˡ l
 ≈ˡ-sym (syn≈ e) = syn≈ (sym e)
 ≈ˡ-sym (sem≈ to from) = sem≈ from to
 
@@ -60,21 +60,21 @@ record _≈ᴵ_ (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set₁ where
   field
     δl≡ : ∀ X → δl δ X ≡ δl δ′ X
     δr≡ : ∀ Y → δr δ Y ≡ δr δ′ Y
-    leaf≈ : ∀ X → leaf δ X ≈ˡ leaf δ′ X
+    rel≈ : ∀ X → rel δ X ≈ˡ rel δ′ X
 
 open _≈ᴵ_ public
 
 ≈ᴵ-refl : ∀ {δ : Interp Δ Δ′ ΘL ΘR} → δ ≈ᴵ δ
 δl≡ ≈ᴵ-refl X = refl
 δr≡ ≈ᴵ-refl Y = refl
-leaf≈ ≈ᴵ-refl X = ≈ˡ-refl
+rel≈ ≈ᴵ-refl X = ≈ˡ-refl
 
 ≈ᴵ-sym : ∀ {δ δ′ : Interp Δ Δ′ ΘL ΘR} → δ ≈ᴵ δ′ → δ′ ≈ᴵ δ
 δl≡ (≈ᴵ-sym h) X = sym (δl≡ h X)
 δr≡ (≈ᴵ-sym h) Y = sym (δr≡ h Y)
-leaf≈ (≈ᴵ-sym h) X = ≈ˡ-sym (leaf≈ h X)
+rel≈ (≈ᴵ-sym h) X = ≈ˡ-sym (rel≈ h X)
 
-≈ˡ-trans : ∀ {l l′ l″ : Leaf ΘL ΘR} → l ≈ˡ l′ → l′ ≈ˡ l″ → l ≈ˡ l″
+≈ˡ-trans : ∀ {l l′ l″ : VarRel ΘL ΘR} → l ≈ˡ l′ → l′ ≈ˡ l″ → l ≈ˡ l″
 ≈ˡ-trans (syn≈ e) (syn≈ e′) = syn≈ (trans e e′)
 ≈ˡ-trans (sem≈ to from) (sem≈ to′ from′) =
   sem≈ (λ k w τL τR V V′ r → to′ k w τL τR V V′ (to k w τL τR V V′ r))
@@ -83,35 +83,35 @@ leaf≈ (≈ᴵ-sym h) X = ≈ˡ-sym (leaf≈ h X)
 ≈ᴵ-trans : ∀ {δ δ′ δ″ : Interp Δ Δ′ ΘL ΘR} → δ ≈ᴵ δ′ → δ′ ≈ᴵ δ″ → δ ≈ᴵ δ″
 δl≡ (≈ᴵ-trans h h′) X = trans (δl≡ h X) (δl≡ h′ X)
 δr≡ (≈ᴵ-trans h h′) Y = trans (δr≡ h Y) (δr≡ h′ Y)
-leaf≈ (≈ᴵ-trans h h′) X = ≈ˡ-trans (leaf≈ h X) (leaf≈ h′ X)
+rel≈ (≈ᴵ-trans h h′) X = ≈ˡ-trans (rel≈ h X) (rel≈ h′ X)
 
 ------------------------------------------------------------------------
 -- Transport
 ------------------------------------------------------------------------
 
-transportLeaf-resp : (σL : ΔL₁ ↪ᵗ ΔL₂) (σR : ΔR₁ ↪ᵗ ΔR₂)
-    {l l′ : Leaf ΔL₁ ΔR₁}
-  → l ≈ˡ l′ → transportLeaf σL σR l ≈ˡ transportLeaf σL σR l′
-transportLeaf-resp σL σR (syn≈ e) = syn≈ (cong (renameEntry σL σR) e)
-transportLeaf-resp σL σR (sem≈ to from) =
+transportRel-resp : (σL : ΔL₁ ↪ᵗ ΔL₂) (σR : ΔR₁ ↪ᵗ ΔR₂)
+    {l l′ : VarRel ΔL₁ ΔR₁}
+  → l ≈ˡ l′ → transportRel σL σR l ≈ˡ transportRel σL σR l′
+transportRel-resp σL σR (syn≈ e) = syn≈ (cong (renameEntry σL σR) e)
+transportRel-resp σL σR (sem≈ to from) =
   sem≈ (λ k w τL τR → to k w (τL ∘↪ σL) (τR ∘↪ σR))
        (λ k w τL τR → from k w (τL ∘↪ σL) (τR ∘↪ σR))
 
-transportLeaf-id : (l : Leaf ΘL ΘR) → transportLeaf id↪ᵗ id↪ᵗ l ≈ˡ l
-transportLeaf-id (syn e) = syn≈ (renameEntry-id e)
-transportLeaf-id (sem R) =
+transportRel-id : (l : VarRel ΘL ΘR) → transportRel id↪ᵗ id↪ᵗ l ≈ˡ l
+transportRel-id (syn e) = syn≈ (renameEntry-id e)
+transportRel-id (sem R) =
   sem≈ (λ k w τL τR V V′ →
           subst₂ (λ a b → R k w a b V V′) (∘↪-idʳ τL) (∘↪-idʳ τR))
        (λ k w τL τR V V′ →
           subst₂ (λ a b → R k w a b V V′)
             (sym (∘↪-idʳ τL)) (sym (∘↪-idʳ τR)))
 
-transportLeaf-∘ : (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
-    (πR : ΔR₂ ↪ᵗ ΔR₃) (ηR : ΔR₁ ↪ᵗ ΔR₂) (l : Leaf ΔL₁ ΔR₁)
-  → transportLeaf πL πR (transportLeaf ηL ηR l)
-    ≈ˡ transportLeaf (πL ∘↪ ηL) (πR ∘↪ ηR) l
-transportLeaf-∘ πL ηL πR ηR (syn e) = syn≈ (renameEntry-∘ πL ηL πR ηR e)
-transportLeaf-∘ πL ηL πR ηR (sem R) =
+transportRel-∘ : (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
+    (πR : ΔR₂ ↪ᵗ ΔR₃) (ηR : ΔR₁ ↪ᵗ ΔR₂) (l : VarRel ΔL₁ ΔR₁)
+  → transportRel πL πR (transportRel ηL ηR l)
+    ≈ˡ transportRel (πL ∘↪ ηL) (πR ∘↪ ηR) l
+transportRel-∘ πL ηL πR ηR (syn e) = syn≈ (renameEntry-∘ πL ηL πR ηR e)
+transportRel-∘ πL ηL πR ηR (sem R) =
   sem≈ (λ k w τL τR V V′ →
           subst₂ (λ a b → R k w a b V V′)
             (∘↪-assoc τL πL ηL) (∘↪-assoc τR πR ηR))
@@ -126,12 +126,12 @@ transportI-resp : (σL : ΔL₁ ↪ᵗ ΔL₂) (σR : ΔR₁ ↪ᵗ ΔR₂)
   cong (renameᵗ (toRenameᵗ σL)) (δl≡ h X)
 δr≡ (transportI-resp σL σR h) Y =
   cong (renameᵗ (toRenameᵗ σR)) (δr≡ h Y)
-leaf≈ (transportI-resp σL σR h) X = transportLeaf-resp σL σR (leaf≈ h X)
+rel≈ (transportI-resp σL σR h) X = transportRel-resp σL σR (rel≈ h X)
 
 transportI-id : (δ : Interp Δ Δ′ ΘL ΘR) → transportI id↪ᵗ id↪ᵗ δ ≈ᴵ δ
 δl≡ (transportI-id δ) X = renameTy-id (δl δ X)
 δr≡ (transportI-id δ) Y = renameTy-id (δr δ Y)
-leaf≈ (transportI-id δ) X = transportLeaf-id (leaf δ X)
+rel≈ (transportI-id δ) X = transportRel-id (rel δ X)
 
 transportI-∘ : (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
     (πR : ΔR₂ ↪ᵗ ΔR₃) (ηR : ΔR₁ ↪ᵗ ΔR₂) (δ : Interp Δ Δ′ ΔL₁ ΔR₁)
@@ -139,8 +139,8 @@ transportI-∘ : (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
     ≈ᴵ transportI (πL ∘↪ ηL) (πR ∘↪ ηR) δ
 δl≡ (transportI-∘ πL ηL πR ηR δ) X = renameTy-∘ πL ηL (δl δ X)
 δr≡ (transportI-∘ πL ηL πR ηR δ) Y = renameTy-∘ πR ηR (δr δ Y)
-leaf≈ (transportI-∘ πL ηL πR ηR δ) X =
-  transportLeaf-∘ πL ηL πR ηR (leaf δ X)
+rel≈ (transportI-∘ πL ηL πR ηR δ) X =
+  transportRel-∘ πL ηL πR ηR (rel δ X)
 
 transportI-≡ : ∀ {σL σL′ : ΔL₁ ↪ᵗ ΔL₂} {σR σR′ : ΔR₁ ↪ᵗ ΔR₂}
   → σL ≡ σL′ → σR ≡ σR′ → (δ : Interp Δ Δ′ ΔL₁ ΔR₁)
@@ -165,22 +165,22 @@ transportI-≡ refl refl δ = ≈ᴵ-refl
 -- Extending interpretations
 ------------------------------------------------------------------------
 
-extPairI-resp : ∀ {T T′} {l l′ : Leaf ΘL ΘR} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
+extPairI-resp : ∀ {T T′} {l l′ : VarRel ΘL ΘR} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → l ≈ˡ l′ → δ ≈ᴵ δ′ → extPairI T T′ l δ ≈ᴵ extPairI T T′ l′ δ′
 δl≡ (extPairI-resp l≈ h) Fin.zero = refl
 δl≡ (extPairI-resp l≈ h) (Fin.suc X) = δl≡ h X
 δr≡ (extPairI-resp l≈ h) Fin.zero = refl
 δr≡ (extPairI-resp l≈ h) (Fin.suc Y) = δr≡ h Y
-leaf≈ (extPairI-resp l≈ h) Fin.zero = l≈
-leaf≈ (extPairI-resp l≈ h) (Fin.suc X) = leaf≈ h X
+rel≈ (extPairI-resp l≈ h) Fin.zero = l≈
+rel≈ (extPairI-resp l≈ h) (Fin.suc X) = rel≈ h X
 
-extOnlyI-resp : ∀ {T} {l l′ : Leaf ΘL ΘR} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
+extOnlyI-resp : ∀ {T} {l l′ : VarRel ΘL ΘR} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → l ≈ˡ l′ → δ ≈ᴵ δ′ → extOnlyI T l δ ≈ᴵ extOnlyI T l′ δ′
 δl≡ (extOnlyI-resp l≈ h) Fin.zero = refl
 δl≡ (extOnlyI-resp l≈ h) (Fin.suc X) = δl≡ h X
 δr≡ (extOnlyI-resp l≈ h) Y = δr≡ h Y
-leaf≈ (extOnlyI-resp l≈ h) Fin.zero = l≈
-leaf≈ (extOnlyI-resp l≈ h) (Fin.suc X) = leaf≈ h X
+rel≈ (extOnlyI-resp l≈ h) Fin.zero = l≈
+rel≈ (extOnlyI-resp l≈ h) (Fin.suc X) = rel≈ h X
 
 exts-cong : ∀ {σ σ′ : Δ ⇒ˢ Δ′}
   → (∀ X → σ X ≡ σ′ X) → ∀ X → extsᵗ σ X ≡ extsᵗ σ′ X
@@ -237,10 +237,10 @@ Typedᴿ-resp : ∀ {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} (A�
 Typedᴿ-resp A′ h (typedᴿ T₀ eq t) =
   typedᴿ T₀ (trans (sym (substᵗ-cong A′ (δr≡ h))) eq) t
 
-leafRel-resp : ∀ d n w {l l′ : Leaf (ΔL w) (ΔR w)} {Vl Vr}
-  → l ≈ˡ l′ → leafRel d n w l Vl Vr → leafRel d n w l′ Vl Vr
-leafRel-resp d n w (syn≈ refl) r = r
-leafRel-resp d n w (sem≈ to from) r = to n w id↪ᵗ id↪ᵗ _ _ r
+varRel-resp : ∀ d n w {l l′ : VarRel (ΔL w) (ΔR w)} {Vl Vr}
+  → l ≈ˡ l′ → varRel d n w l Vl Vr → varRel d n w l′ Vl Vr
+varRel-resp d n w (syn≈ refl) r = r
+varRel-resp d n w (sem≈ to from) r = to n w id↪ᵗ id↪ᵗ _ _ r
 
 mutual
   𝒱-resp : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
@@ -250,8 +250,8 @@ mutual
   𝒱-resp ≻ n ★⊑★ w h r = G-resp n ★⊑★ w h r
   𝒱-resp ≺ n ι⊑ι w h r = r
   𝒱-resp ≻ n ι⊑ι w h r = r
-  𝒱-resp ≺ n (X⊑Y {X = X} x) w h r = leafRel-resp ≺ n w (leaf≈ h X) r
-  𝒱-resp ≻ n (X⊑Y {X = X} x) w h r = leafRel-resp ≻ n w (leaf≈ h X) r
+  𝒱-resp ≺ n (X⊑Y {X = X} x) w h r = varRel-resp ≺ n w (rel≈ h X) r
+  𝒱-resp ≻ n (X⊑Y {X = X} x) w h r = varRel-resp ≻ n w (rel≈ h X) r
   𝒱-resp ≺ n (⇒⊑⇒ p q) w h r = funRel-resp ≺ n p q w h r
   𝒱-resp ≻ n (⇒⊑⇒ p q) w h r = funRel-resp ≻ n p q w h r
   𝒱-resp ≺ n (∀⊑∀ p) w h r = allPair-resp ≺ n p w h r
@@ -260,8 +260,8 @@ mutual
   𝒱-resp ≻ n (⇒⊑★ p q) w h r = G-resp n (⇒⊑★ p q) w h r
   𝒱-resp ≺ n ι⊑★ w h r = r
   𝒱-resp ≻ n ι⊑★ w h r = G-resp n ι⊑★ w h r
-  𝒱-resp ≺ n (X⊑★ {X = X} x) w h r = leafRel-resp ≺ n w (leaf≈ h X) r
-  𝒱-resp ≻ n (X⊑★ {X = X} x) w h r = leafRel-resp ≻ n w (leaf≈ h X) r
+  𝒱-resp ≺ n (X⊑★ {X = X} x) w h r = varRel-resp ≺ n w (rel≈ h X) r
+  𝒱-resp ≻ n (X⊑★ {X = X} x) w h r = varRel-resp ≻ n w (rel≈ h X) r
   𝒱-resp ≺ n (∀⊑ {B = ★} Anv z p) w h (i , r) =
     i , allOnly-resp ≺ n p w h r
   𝒱-resp ≺ n (∀⊑ {B = ＇ Y} Anv z p) w h r = allOnly-resp ≺ n p w h r
@@ -298,7 +298,7 @@ mutual
   G-resp (suc k) (⇒⊑★ p q) w h r = funStar-resp ≻ k p q w h r
   G-resp (suc k) ι⊑★ w h r = r
   G-resp (suc k) (X⊑★ {X = X} x) w h r =
-    leafRel-resp ≻ (suc k) w (leaf≈ h X) r
+    varRel-resp ≻ (suc k) w (rel≈ h X) r
   G-resp (suc k) (∀⊑ {B = ★} Anv z p) w h (i , r) =
     i , allOnlyG-resp ≻ (suc k) p w h r
   G-resp (suc k) (∀⊑ {B = ＇ Y} Anv z p) w h r =

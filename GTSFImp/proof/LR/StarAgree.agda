@@ -2,8 +2,8 @@ module proof.LR.StarAgree where
 
 -- File Charter:
 --   * At a precision derivation into `★`, the value relation reads an
---     interpretation only through its left types and the leaves of its
---     left-only variables: the right types and the paired leaves never
+--     interpretation only through its left types and the relations of its
+--     left-only variables: the right types and the paired relations never
 --     occur (notes/logrel-dgg.md, Section 7, the right-only conversion
 --     lemma).
 --   * So two interpretations that agree there (`_⊢_≈ᴸ_`) relate the
@@ -39,34 +39,34 @@ infix 4 _⊢_≈ᴸ_
 record _⊢_≈ᴸ_ (Φ : Corr Δ Δ′) (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set₁ where
   field
     δl≡ᴸ : ∀ X → δl δ X ≡ δl δ′ X
-    leaf≈ᴸ : ∀ {X} → Φ ∋ X only → leaf δ X ≈ˡ leaf δ′ X
+    rel≈ᴸ : ∀ {X} → Φ ∋ X only → rel δ X ≈ˡ rel δ′ X
 
 open _⊢_≈ᴸ_ public
 
 ≈ᴸ-sym : ∀ {Φ : Corr Δ Δ′} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → Φ ⊢ δ ≈ᴸ δ′ → Φ ⊢ δ′ ≈ᴸ δ
 δl≡ᴸ (≈ᴸ-sym h) X = sym (δl≡ᴸ h X)
-leaf≈ᴸ (≈ᴸ-sym h) x = ≈ˡ-sym (leaf≈ᴸ h x)
+rel≈ᴸ (≈ᴸ-sym h) x = ≈ˡ-sym (rel≈ᴸ h x)
 
 ↑ᴵ-respᴸ : ∀ {Φ : Corr Δ Δ′} {w w′ : World}
     {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → Φ ⊢ δ ≈ᴸ δ′ → (e : w′ ⊒ w) → Φ ⊢ δ ↑ᴵ e ≈ᴸ δ′ ↑ᴵ e
 δl≡ᴸ (↑ᴵ-respᴸ h e) X = cong (renameᵗ (toRenameᵗ (ρL e))) (δl≡ᴸ h X)
-leaf≈ᴸ (↑ᴵ-respᴸ h e) x = transportLeaf-resp (ρL e) (ρR e) (leaf≈ᴸ h x)
+rel≈ᴸ (↑ᴵ-respᴸ h e) x = transportRel-resp (ρL e) (ρR e) (rel≈ᴸ h x)
 
-extOnlyI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {l l′ : Leaf ΘL ΘR}
+extOnlyI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {l l′ : VarRel ΘL ΘR}
     {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → l ≈ˡ l′ → Φ ⊢ δ ≈ᴸ δ′ → only Φ ⊢ extOnlyI T l δ ≈ᴸ extOnlyI T l′ δ′
 δl≡ᴸ (extOnlyI-respᴸ l≈ h) Fin.zero = refl
 δl≡ᴸ (extOnlyI-respᴸ l≈ h) (Fin.suc X) = δl≡ᴸ h X
-leaf≈ᴸ (extOnlyI-respᴸ l≈ h) only-here = l≈
-leaf≈ᴸ (extOnlyI-respᴸ l≈ h) (only-only x) = leaf≈ᴸ h x
+rel≈ᴸ (extOnlyI-respᴸ l≈ h) only-here = l≈
+rel≈ᴸ (extOnlyI-respᴸ l≈ h) (only-only x) = rel≈ᴸ h x
 
 extDeadI-respᴸ : ∀ {Φ : Corr Δ Δ′} {T} {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → Φ ⊢ δ ≈ᴸ δ′ → dead Φ ⊢ extDeadI T δ ≈ᴸ extDeadI T δ′
 δl≡ᴸ (extDeadI-respᴸ h) Fin.zero = refl
 δl≡ᴸ (extDeadI-respᴸ h) (Fin.suc X) = δl≡ᴸ h X
-leaf≈ᴸ (extDeadI-respᴸ h) (only-dead x) = leaf≈ᴸ h x
+rel≈ᴸ (extDeadI-respᴸ h) (only-dead x) = rel≈ᴸ h x
 
 ------------------------------------------------------------------------
 -- The value relation into `★`
@@ -82,8 +82,8 @@ mutual
   𝒱★-agree ≻ n (⇒⊑★ p q) w h r = G★-agree n (⇒⊑★ p q) w h r
   𝒱★-agree ≺ n ι⊑★ w h r = r
   𝒱★-agree ≻ n ι⊑★ w h r = G★-agree n ι⊑★ w h r
-  𝒱★-agree ≺ n (X⊑★ x) w h r = leafRel-resp ≺ n w (leaf≈ᴸ h x) r
-  𝒱★-agree ≻ n (X⊑★ x) w h r = leafRel-resp ≻ n w (leaf≈ᴸ h x) r
+  𝒱★-agree ≺ n (X⊑★ x) w h r = varRel-resp ≺ n w (rel≈ᴸ h x) r
+  𝒱★-agree ≻ n (X⊑★ x) w h r = varRel-resp ≻ n w (rel≈ᴸ h x) r
   𝒱★-agree ≺ n (∀⊑ Anv z p) w h (i , r) = i , allOnly★-agree ≺ n p w h r
   𝒱★-agree ≻ n (∀⊑ Anv z p) w h r = G★-agree n (∀⊑ Anv z p) w h r
   𝒱★-agree ≺ n (∀⊑★ p) w h r = allDeadStar-agree ≺ n p w h r
@@ -104,7 +104,7 @@ mutual
   G★-agree (suc k) ★⊑★ w h r = r
   G★-agree (suc k) ι⊑★ w h r = r
   G★-agree (suc k) (⇒⊑★ p q) w h r = funStar-agree ≻ k p q w h r
-  G★-agree (suc k) (X⊑★ x) w h r = leafRel-resp ≻ (suc k) w (leaf≈ᴸ h x) r
+  G★-agree (suc k) (X⊑★ x) w h r = varRel-resp ≻ (suc k) w (rel≈ᴸ h x) r
   G★-agree (suc k) (∀⊑ Anv z p) w h (i , r) =
     i , allOnlyG★-agree ≻ (suc k) p w h r
   G★-agree (suc k) (∀⊑★ p) w h r = allDeadStar-agree ≻ k p w h r

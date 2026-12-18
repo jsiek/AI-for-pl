@@ -11,9 +11,9 @@ module proof.LR.CaseBInj where
 --   * (I1) `injTop`: the value relation at the lifted derivation gives
 --     the relation at the original one with the right value injected,
 --     at the same stage (the right's `ground` step is counted before).
---     In `≻` the guarded clause `allOnlyG` reads its new variable's leaf
---     one stage down, so the lifted body's leaf bound is lowered on the
---     way (`Agree`: two interpretations equal but for left-only leaves
+--     In `≻` the guarded clause `allOnlyG` reads its new variable's relation
+--     one stage down, so the lifted body's relation bound is lowered on the
+--     way (`Agree`: two interpretations equal but for left-only relations
 --     that agree below a stage).
 --   * The converse `projTop`: from the original relation at a stage one
 --     higher in `≻` (the right's untag is counted), the relation at the
@@ -21,7 +21,7 @@ module proof.LR.CaseBInj where
 --   * (I2) `pairToDead`, `deadToPair`: the pair clause at a body that
 --     pairs the variable is the dead clause at the same body, by the
 --     substitution lemma at the substitution `dead → pair` (`deadPairˢ`;
---     a dead variable occurs nowhere, so its leaf is never read).
+--     a dead variable occurs nowhere, so its relation is never read).
 --   * Expression plumbing: `ℰᵍ-frameR` wraps the right with a frame that
 --     takes no step; `ℰᵍ-unframe≺`, `ℰᵍ-unframe≻` remove an injection
 --     around a right value (in `≻` one stage down).
@@ -57,12 +57,12 @@ open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; substᵖ)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; exts-cong; ↑ᴵ-resp;
   extOnlyI-resp; ≈ᴵ-refl; 𝒱-resp)
 open import proof.LR.Monotone using (𝒱≤-cast; Gᵇ→Gᵇ≤; Gᵇ≤→Gᵇ;
-  funRel-down; allPair-down; onlyLeafS-≈; injFun-rename; injAll-rename)
+  funRel-down; allPair-down; onlyRelS-≈; injFun-rename; injAll-rename)
 open import proof.LR.Expression using (MFrame; mplug; renameMFrame;
   mframe-steps; mframe-↠; tickR)
 open import proof.LR.SubstLemma using (_⇔_; iff; to; from; SubI; sl≡; sr≡;
   sonly; spair; SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; ℰᵍ-map⁺; ℰᵍ-zero)
-open import proof.LR.CastLemma using (𝒱-at; onlyLeafS-lower)
+open import proof.LR.CastLemma using (𝒱-at; onlyRelS-lower)
 open import proof.LR.CastCases3 using (★-at)
 
 open import proof.LR.GroundAgree using (shapeOf; shape-in; down≡sf;
@@ -155,7 +155,7 @@ inertRen : ∀ {Θ Θ′} (ρ : Θ ↪ᵗ Θ′) {μ : Env∼ Θ} {A B} {c : μ 
 inertRen ρ i = inertOf (renameᵗᵐ-preserves-Value ρ (($ (κℕ 0)) 《 i 》))
 
 ------------------------------------------------------------------------
--- Two interpretations equal but for left-only leaves below a stage
+-- Two interpretations equal but for left-only relations below a stage
 ------------------------------------------------------------------------
 
 idˢ : ∀ {Ψ : Corr Δ Δ′} → PSub Ψ Ψ
@@ -179,7 +179,7 @@ sr≡ (agreeLe le h) = sr≡ h
 sonly (agreeLe le h) x e pos lt = sonly h x e pos (≤-trans lt le)
 spair (agreeLe le h) x e lt = spair h x e (≤-trans lt le)
 
--- a left-only variable whose two leaves agree below N
+-- a left-only variable whose two relations agree below N
 agreeExt : ∀ {Ψ : Corr Δ Δ′} {N w} {δ₁ δ₂ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {T} {R₁ R₂ : RelΩ (ΔL w) (ΔR w)}
   → SubI (idˢ {Ψ = Ψ}) ≻ N w δ₁ δ₂
@@ -225,7 +225,7 @@ deadPairˢ : ∀ {Ψ : Corr Δ Δ′} → PSub (dead Ψ) (pair Ψ)
 dp : ∀ {Ψ : Corr Δ Δ′} {A} → dead Ψ ⊢ A ⊑ ★ → pair Ψ ⊢ A ⊑ ★
 dp {A = A} q = subst (λ C → _ ⊢ C ⊑ ★) (substᵗ-id A) (substᵖ deadPairˢ q)
 
-dpI : ∀ {Ψ : Corr Δ Δ′} d N {w} {T T′} (l : Leaf (ΔL w) (ΔR w))
+dpI : ∀ {Ψ : Corr Δ Δ′} d N {w} {T T′} (l : VarRel (ΔL w) (ΔR w))
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → SubI (deadPairˢ {Ψ = Ψ}) d N w (extDeadI T δ) (extPairI T T′ l δ)
 sl≡ (dpI d N l δ) zero = refl
@@ -238,7 +238,7 @@ spair (dpI d N {T = T} {T′} l δ) (↔-dead x) e lt =
 
 -- the two bodies relate the same values, at positive stages
 dp⇔ : ∀ d {m} {Ψ : Corr Δ Δ′} {A} (q : dead Ψ ⊢ A ⊑ ★) {w} {T T′}
-    (l : Leaf (ΔL w) (ΔR w)) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {w″}
+    (l : VarRel (ΔL w) (ΔR w)) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {w″}
     (e′ : w″ ⊒ w) → 0 < m → ∀ {V V′}
   → 𝒱 d m q w″ (extDeadI T δ ↑ᴵ e′) V V′
     ⇔ 𝒱 d m (dp q) w″ (extPairI T T′ l δ ↑ᴵ e′) V V′
@@ -257,7 +257,7 @@ pairToDead d n q w {δ} f e le c wf T₀ eqT =
   ℰᵍ-map⁺ d _ _
     (λ le′ pos w″ e′ V V′ r →
       𝒱≤-cast d ≤′-refl (≤′-trans le′ le) q w″
-        (from (dp⇔ d q (sem (leafBelowS d le c)) (δ ↑ᴵ e) e′ pos)
+        (from (dp⇔ d q (sem (relBelowS d le c)) (δ ↑ᴵ e) e′ pos)
           (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl (dp q) w″ r)))
     (f e le c wf T₀ eqT ★ refl)
 
@@ -268,7 +268,7 @@ deadToPair d n q w {δ} f e le c wf T₀ eqT ★ refl =
   ℰᵍ-map⁺ d _ _
     (λ le′ pos w″ e′ V V′ r →
       𝒱≤-cast d ≤′-refl (≤′-trans le′ le) (dp q) w″
-        (to (dp⇔ d q (sem (leafBelowS d le c)) (δ ↑ᴵ e) e′ pos)
+        (to (dp⇔ d q (sem (relBelowS d le c)) (δ ↑ᴵ e) e′ pos)
           (𝒱≤-cast d (≤′-trans le′ le) ≤′-refl q w″ r)))
     (f e le c wf T₀ eqT)
 deadToPair d n q w f e le c wf T₀ eqT (＇ X) ()
@@ -408,7 +408,7 @@ mutual
       (f e le c₀ oc)
     where
     δO : Interp _ _ (ΔL w′) (ΔR w′)
-    δO = extOnlyI (leftTyS c₀) (sem (onlyLeafS ≺ le c₀)) (δ ↑ᴵ e)
+    δO = extOnlyI (leftTyS c₀) (sem (onlyRelS ≺ le c₀)) (δ ↑ᴵ e)
 
     icr : ∀ {w″} (e′ : w″ ⊒ w′)
       → Inert (renameᵐᶜ (ρS e′) (renameᵐᶜ (ρS e) c))
@@ -464,8 +464,8 @@ mutual
     icr e′ = inertRen (ρS e′) (inertRen (ρS e) ic)
 
     δ₁′ δ₂′ : Interp _ _ (ΔL w′) (ΔR w′)
-    δ₁′ = extOnlyI (leftTyS c₀) (sem (onlyLeafS ≻ lq c₀)) (δ₁ ↑ᴵ e)
-    δ₂′ = extOnlyI (leftTyS c₀) (sem (onlyLeafS ≻ (∸1-≤′ lq) c₀)) (δ₂ ↑ᴵ e)
+    δ₁′ = extOnlyI (leftTyS c₀) (sem (onlyRelS ≻ lq c₀)) (δ₁ ↑ᴵ e)
+    δ₂′ = extOnlyI (leftTyS c₀) (sem (onlyRelS ≻ (∸1-≤′ lq) c₀)) (δ₂ ↑ᴵ e)
 
     VR₁ : VRel n′ w′
     VR₁ le′ w″ e′ = 𝒱≤ ≻ (≤′-trans le′ lq) q′ w″ (δ₁′ ↑ᴵ e′)
@@ -473,8 +473,8 @@ mutual
     hx : SubI (idˢ {Ψ = only Φ}) ≻ n′ w′ δ₁′ δ₂′
     hx = agreeExt (agreeLe (≤-trans (≤′⇒≤ lq) le) (SubI-↑ h e))
       (λ pos lt w₀ τL τR →
-        iff (onlyLeafS-lower lq (∸1-≤′ lq) c₀ (<⇒≤ lt) (pred≤ lt) w₀ τL τR)
-            (onlyLeafS-lower (∸1-≤′ lq) lq c₀ (pred≤ lt) (<⇒≤ lt) w₀ τL τR))
+        iff (onlyRelS-lower lq (∸1-≤′ lq) c₀ (<⇒≤ lt) (pred≤ lt) w₀ τL τR)
+            (onlyRelS-lower (∸1-≤′ lq) lq c₀ (pred≤ lt) (<⇒≤ lt) w₀ τL τR))
 
     body : ∀ {m} (le′ : m ≤′ n′) w″ (e′ : w″ ⊒ w′) {Vl Vr}
       → 𝒱≤ ≻ (≤′-trans le′ lq) q′ w″ (δ₁′ ↑ᴵ e′) Vl Vr
@@ -538,7 +538,7 @@ mutual
       (f e le c₀ oc)
     where
     δO : Interp _ _ (ΔL w′) (ΔR w′)
-    δO = extOnlyI (leftTyS c₀) (sem (onlyLeafS ≺ le c₀)) (δ ↑ᴵ e)
+    δO = extOnlyI (leftTyS c₀) (sem (onlyRelS ≺ le c₀)) (δ ↑ᴵ e)
 
 mutual
   -- `≻`: the body at stage s + 1 read by `Gᵇ`, the lifted one at s
@@ -561,16 +561,16 @@ mutual
   allProjG {q = q} {q′} L s w {δ} vc f {w′} e {n′} le c₀ oc =
     ℰᵍ-unframe≻ n′ w′
       {VR = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ (s≤′s le)) q w″
-        (extOnlyI (leftTyS c₀) (sem (onlyLeafS ≻ (∸1-≤′ (s≤′s le)) c₀))
+        (extOnlyI (leftTyS c₀) (sem (onlyRelS ≻ (∸1-≤′ (s≤′s le)) c₀))
           (δ ↑ᴵ e) ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≻ (≤′-trans le′ le) q′ w″
-        (extOnlyI (leftTyS c₀) (sem (onlyLeafS ≻ le c₀)) (δ ↑ᴵ e) ↑ᴵ e′)}
+        (extOnlyI (leftTyS c₀) (sem (onlyRelS ≻ le c₀)) (δ ↑ᴵ e) ↑ᴵ e′)}
       (renameᵗᵐ-preserves-Value (ρS e) vc)
       (λ le₁ w″ e′ Vl V c′ vc′ a →
         𝒱≤-cast ≻ ≤′-refl (≤′-trans ≤′-refl le) q′ w″
           (𝒱-resp ≻ n′ q′ w″
             (↑ᴵ-resp (extOnlyI-resp
-              (onlyLeafS-≈ ≻ (∸1-≤′ (s≤′s le)) le c₀) ≈ᴵ-refl) e′)
+              (onlyRelS-≈ ≻ (∸1-≤′ (s≤′s le)) le c₀) ≈ᴵ-refl) e′)
             (projGb L n′ w″ vc′
               (Gᵇ≤→Gᵇ ≻ (≤′-trans le₁ (s≤′s le)) q w″ a))))
       (f e (s≤′s le) c₀ oc)

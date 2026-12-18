@@ -8,7 +8,7 @@ module proof.LR.CompatLam where
 --     and types T (left), T₀ (right).  Both sides take `β-Λ`
 --     (`anti₁₁`), allocating β := T and β′ := T₀; the body is related by
 --     the premise's judgment at the world after the allocations, with
---     the bound variable read as β against β′, its leaf β's store entry
+--     the bound variable read as β against β′, its relation β's store entry
 --     `seals β Xs (β′ ∷ Ys) c₀` and β's tag that entry, tagged by β′
 --     (`FundI-pair`): the conversion lemma's instance `LamPair` then
 --     turns the bodies' relation into the clause's.  The closing
@@ -56,7 +56,7 @@ open import proof.LR.ConvMain using (allPair-from; ℰ-pairI; pre∀)
 open import proof.LR.ConvLambda using (StoreI; σI; preI; FreshI-store;
   tagsLRT; okBindLRT; module LamPair)
 open import proof.LR.Case7 using (pair→𝒱)
-open import proof.LR.SubstLemma using (to; 𝒱-ren; RenI; rl≡; rr≡; rleaf)
+open import proof.LR.SubstLemma using (to; 𝒱-ren; RenI; rl≡; rr≡; rrel)
 open import proof.LR.InterpProps using (≈ˡ-refl)
 open import proof.LR.CompatSubst using (close-Λ)
 open import proof.LR.CompatBase
@@ -191,7 +191,7 @@ run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
     renI : RenI (wk-pairᴿ {Ψ = Φ}) (δe ↑ᴵ e₁) L.δβ
     rl≡ renI X = refl
     rr≡ renI Y = refl
-    rleaf renI X = ≈ˡ-refl
+    rrel renI X = ≈ˡ-refl
 
     -- the closing substitutions, after the allocations
     G₁ : 𝒢 d s γ′ w₁ L.δβ σL₁ σR₁
@@ -233,7 +233,7 @@ run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
     → ∀ B₀ → substᵗ (extsᵗ (δr (δ ↑ᴵ e))) B
         ≡ renameᵗ (toRenameᵗ (keep (ιʷ w′))) B₀
     → ℰ d n′ p w′ (extPairI (leftTyS cd) (rightTyS cd)
-          (sem (leafBelowS d (≤′-refl {n′}) cd)) (δ ↑ᴵ e))
+          (sem (relBelowS d (≤′-refl {n′}) cd)) (δ ↑ᴵ e))
         (renameᵗᵐ (ρL e) (Λ bodyL)
           ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ leftTyS cd ])
         (renameᵗᵐ (ρS e) (Λ bodyR) ⦂∀ B₀ [ T₀ ])
@@ -241,7 +241,7 @@ run (compat-Λ⊑Λ {Φ = Φ} {γ} {γ′} {V} {V′} {A} {B} {p} lp v v′ h)
   clause {w′} e {sucℕ s} le (sdesc Xs Ys c₀) wf T₀ eqT B₀ eqB =
     ℰ-pairI (sym eqT)
       (subst (λ X → ℰ d (sucℕ s) p w′ (extPairI (repL Xs c₀) (ιT w′ T₀)
-                      (sem (leafBelowS d (≤′-refl {sucℕ s})
+                      (sem (relBelowS d (≤′-refl {sucℕ s})
                         (sdesc Xs Ys c₀))) (δ ↑ᴵ e))
                       (renameᵗᵐ (ρL e) (Λ bodyL)
                         ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A [ repL Xs c₀ ])

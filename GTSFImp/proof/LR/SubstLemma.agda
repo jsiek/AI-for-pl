@@ -11,13 +11,13 @@ module proof.LR.SubstLemma where
 --     for the weakenings under binders.
 --   * Then the substitution lemma for a substitution of derivations
 --     (`proof.LR.PrecisionSubst`): the interpretations agree on the
---     types and, below a stage bound, at every variable, where the leaf
+--     types and, below a stage bound, at every variable, where the relation
 --     of the first is the value relation of the second at the
 --     substituted derivation.  The bound is there because the semantic
---     leaf of a type application's bound variable is empty from its
+--     relation of a type application's bound variable is empty from its
 --     stage on.
 --   * The lemma holds at positive stages.  At stage 0 a left-only
---     variable's guarded leaf holds in `≻` while the relation at its
+--     variable's guarded relation holds in `≻` while the relation at its
 --     substitute may not; but the expression relation never needs a
 --     value at stage 0 (`ℰᵍ-map⁺`): a value reached there took all the
 --     counted steps.
@@ -95,10 +95,10 @@ open _⇔_ public
 ×-⇔ f g = iff (λ r → to f (proj₁ r) , to g (proj₂ r))
   (λ r → from f (proj₁ r) , from g (proj₂ r))
 
-leafRel-⇔ : ∀ d n w {l l′ : Leaf (ΔL w) (ΔR w)} → l ≈ˡ l′
-  → ∀ {Vl Vr} → leafRel d n w l Vl Vr ⇔ leafRel d n w l′ Vl Vr
-leafRel-⇔ d n w h =
-  iff (leafRel-resp d n w h) (leafRel-resp d n w (≈ˡ-sym h))
+varRel-⇔ : ∀ d n w {l l′ : VarRel (ΔL w) (ΔR w)} → l ≈ˡ l′
+  → ∀ {Vl Vr} → varRel d n w l Vl Vr ⇔ varRel d n w l′ Vl Vr
+varRel-⇔ d n w h =
+  iff (varRel-resp d n w h) (varRel-resp d n w (≈ˡ-sym h))
 
 ------------------------------------------------------------------------
 -- Types
@@ -208,14 +208,14 @@ pred< {k} lt = <-trans (n<1+n k) lt
 -- a paired variable
 𝒱-XY : ∀ d n {Ψ : Corr Δ Δ′} {X Y} (x : Ψ ∋ X ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → leafRel d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
+  → varRel d n w (rel δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
 𝒱-XY ≺ n x w = ⇔-id
 𝒱-XY ≻ n x w = ⇔-id
 
 -- a left-only variable
 𝒱-X★ : ∀ d n {Ψ : Corr Δ Δ′} {X} (o : Ψ ∋ X only) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → leafRel d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
+  → varRel d n w (rel δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
 𝒱-X★ ≺ n o w = ⇔-id
 𝒱-X★ ≻ n o w = ⇔-id
 
@@ -244,7 +244,7 @@ record RenI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen �
   field
     rl≡ : ∀ X → δl δ₁ X ≡ δl δ₂ (ρl R X)
     rr≡ : ∀ Y → δr δ₁ Y ≡ δr δ₂ (ρr R Y)
-    rleaf : ∀ X → leaf δ₁ X ≈ˡ leaf δ₂ (ρl R X)
+    rrel : ∀ X → rel δ₁ X ≈ˡ rel δ₂ (ρl R X)
 
 open RenI public
 
@@ -266,32 +266,32 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ �
     cong (renameᵗ (toRenameᵗ σL)) (rl≡ h X)
   rr≡ (RenI-transport σL σR h) Y =
     cong (renameᵗ (toRenameᵗ σR)) (rr≡ h Y)
-  rleaf (RenI-transport σL σR h) X = transportLeaf-resp σL σR (rleaf h X)
+  rrel (RenI-transport σL σR h) X = transportRel-resp σL σR (rrel h X)
 
-  RenI-extPair : ∀ {T T′} {l : Leaf ΘL ΘR} → RenI R δ₁ δ₂
+  RenI-extPair : ∀ {T T′} {l : VarRel ΘL ΘR} → RenI R δ₁ δ₂
     → RenI (ext-pairᴿ R) (extPairI T T′ l δ₁) (extPairI T T′ l δ₂)
   rl≡ (RenI-extPair h) Fin.zero = refl
   rl≡ (RenI-extPair h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extPair h) Fin.zero = refl
   rr≡ (RenI-extPair h) (Fin.suc Y) = rr≡ h Y
-  rleaf (RenI-extPair h) Fin.zero = ≈ˡ-refl
-  rleaf (RenI-extPair h) (Fin.suc X) = rleaf h X
+  rrel (RenI-extPair h) Fin.zero = ≈ˡ-refl
+  rrel (RenI-extPair h) (Fin.suc X) = rrel h X
 
-  RenI-extOnly : ∀ {T} {l : Leaf ΘL ΘR} → RenI R δ₁ δ₂
+  RenI-extOnly : ∀ {T} {l : VarRel ΘL ΘR} → RenI R δ₁ δ₂
     → RenI (ext-onlyᴿ R) (extOnlyI T l δ₁) (extOnlyI T l δ₂)
   rl≡ (RenI-extOnly h) Fin.zero = refl
   rl≡ (RenI-extOnly h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extOnly h) Y = rr≡ h Y
-  rleaf (RenI-extOnly h) Fin.zero = ≈ˡ-refl
-  rleaf (RenI-extOnly h) (Fin.suc X) = rleaf h X
+  rrel (RenI-extOnly h) Fin.zero = ≈ˡ-refl
+  rrel (RenI-extOnly h) (Fin.suc X) = rrel h X
 
   RenI-extDead : ∀ {T} → RenI R δ₁ δ₂
     → RenI (ext-deadᴿ R) (extDeadI T δ₁) (extDeadI T δ₂)
   rl≡ (RenI-extDead h) Fin.zero = refl
   rl≡ (RenI-extDead h) (Fin.suc X) = rl≡ h X
   rr≡ (RenI-extDead h) Y = rr≡ h Y
-  rleaf (RenI-extDead h) Fin.zero = ≈ˡ-refl
-  rleaf (RenI-extDead h) (Fin.suc X) = rleaf h X
+  rrel (RenI-extDead h) Fin.zero = ≈ˡ-refl
+  rrel (RenI-extDead h) (Fin.suc X) = rrel h X
 
 RenI-↑ : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {R : CRen Ψ Ψ′}
     {w w′ : World} {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
@@ -303,26 +303,26 @@ RenI-↑ h e = RenI-transport (ρL e) (ρR e) h
 module _ {Ψ : Corr Δ Δ′} {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
     {δ : Interp Δ Δ′ ΘL ΘR} where
 
-  RenI-wkPair : ∀ {T T′} {l : Leaf ΘL ΘR}
+  RenI-wkPair : ∀ {T T′} {l : VarRel ΘL ΘR}
     → RenI (wk-pairᴿ {Ψ = Ψ}) (transportI σL σR δ)
         (transportI σL σR (extPairI T T′ l δ))
   rl≡ RenI-wkPair X = refl
   rr≡ RenI-wkPair Y = refl
-  rleaf RenI-wkPair X = ≈ˡ-refl
+  rrel RenI-wkPair X = ≈ˡ-refl
 
-  RenI-wkOnly : ∀ {T} {l : Leaf ΘL ΘR}
+  RenI-wkOnly : ∀ {T} {l : VarRel ΘL ΘR}
     → RenI (wk-onlyᴿ {Ψ = Ψ}) (transportI σL σR δ)
         (transportI σL σR (extOnlyI T l δ))
   rl≡ RenI-wkOnly X = refl
   rr≡ RenI-wkOnly Y = refl
-  rleaf RenI-wkOnly X = ≈ˡ-refl
+  rrel RenI-wkOnly X = ≈ˡ-refl
 
   RenI-wkDead : ∀ {T}
     → RenI (wk-deadᴿ {Ψ = Ψ}) (transportI σL σR δ)
         (transportI σL σR (extDeadI T δ))
   rl≡ RenI-wkDead X = refl
   rr≡ RenI-wkDead Y = refl
-  rleaf RenI-wkDead X = ≈ˡ-refl
+  rrel RenI-wkDead X = ≈ˡ-refl
 
 -- the ground a left-only `∀`'s body predicts, under renaming
 injOf-ren : ∀ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′) {A B}
@@ -351,8 +351,8 @@ mutual
   𝒱-ren ≻ n R ★⊑★ w h = G-ren n R ★⊑★ w h
   𝒱-ren ≺ n R ι⊑ι w h = ⇔-id
   𝒱-ren ≻ n R ι⊑ι w h = ⇔-id
-  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h = leafRel-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h = leafRel-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h = varRel-⇔ ≺ n w (rrel h X)
+  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h = varRel-⇔ ≻ n w (rrel h X)
   𝒱-ren ≺ n R (⇒⊑⇒ p q) w h = funRel-ren ≺ n R p q w h
   𝒱-ren ≻ n R (⇒⊑⇒ p q) w h = funRel-ren ≻ n R p q w h
   𝒱-ren ≺ n R (∀⊑∀ p) w h = allPair-ren ≺ n R p w h
@@ -361,8 +361,8 @@ mutual
   𝒱-ren ≻ n R (⇒⊑★ p q) w h = G-ren n R (⇒⊑★ p q) w h
   𝒱-ren ≺ n R ι⊑★ w h = ⇔-id
   𝒱-ren ≻ n R ι⊑★ w h = G-ren n R ι⊑★ w h
-  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h = leafRel-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h = leafRel-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h = varRel-⇔ ≺ n w (rrel h X)
+  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h = varRel-⇔ ≻ n w (rrel h X)
   𝒱-ren ≺ n R (∀⊑ {B = ★} a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnly-ren ≺ n R p w h)
   𝒱-ren ≺ n R (∀⊑ {B = ＇ Y} a z p) w h = allOnly-ren ≺ n R p w h
@@ -399,7 +399,7 @@ mutual
   G-ren (suc k) R ★⊑★ w h = ⇔-id
   G-ren (suc k) R (⇒⊑★ p q) w h = funStar-ren ≻ k R p q w h
   G-ren (suc k) R ι⊑★ w h = ⇔-id
-  G-ren (suc k) R (X⊑★ {X = X} x) w h = leafRel-⇔ ≻ (suc k) w (rleaf h X)
+  G-ren (suc k) R (X⊑★ {X = X} x) w h = varRel-⇔ ≻ (suc k) w (rrel h X)
   G-ren (suc k) R (∀⊑ a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren ≻ (suc k) R p w h)
   G-ren (suc k) R (∀⊑★ p) w h = allDeadStar-ren ≻ k R p w h
@@ -634,10 +634,10 @@ record SubI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub �
     sl≡ : ∀ X → δl δ₁ X ≡ substᵗ (δl δ₂) (σl S X)
     sr≡ : ∀ Y → δr δ₁ Y ≡ substᵗ (δr δ₂) (σr S Y)
     sonly : ∀ {X} (x : Ψ ∋ X only) {w′} (e : w′ ⊒ w) {k} → 0 < k → k < N
-      → ∀ {Vl Vr} → leafRel d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → varRel d k w′ (rel (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σo S x) w′ (δ₂ ↑ᴵ e) Vl Vr
     spair : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {w′} (e : w′ ⊒ w) {k} → k < N
-      → ∀ {Vl Vr} → leafRel d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → varRel d k w′ (rel (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σ↔ S x) w′ (δ₂ ↑ᴵ e) Vl Vr
 
 open SubI public
@@ -668,22 +668,22 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
     iff (λ r →
            𝒱-resp d k (σo S x) _ (≈ᴵ-sym (↑ᴵ-trans δ₂ e′ e))
              (to (sonly h x (⊒-trans e′ e) pos lt)
-               (leafRel-resp d k _ (leaf≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
+               (varRel-resp d k _ (rel≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
         (λ r →
-           leafRel-resp d k _ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δ₁ e′ e) X))
+           varRel-resp d k _ (≈ˡ-sym (rel≈ (↑ᴵ-trans δ₁ e′ e) X))
              (from (sonly h x (⊒-trans e′ e) pos lt)
                (𝒱-resp d k (σo S x) _ (↑ᴵ-trans δ₂ e′ e) r)))
   spair (SubI-↑ h e) {X = X} x e′ {k} lt =
     iff (λ r →
            𝒱-resp d k (σ↔ S x) _ (≈ᴵ-sym (↑ᴵ-trans δ₂ e′ e))
              (to (spair h x (⊒-trans e′ e) lt)
-               (leafRel-resp d k _ (leaf≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
+               (varRel-resp d k _ (rel≈ (↑ᴵ-trans δ₁ e′ e) X) r)))
         (λ r →
-           leafRel-resp d k _ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δ₁ e′ e) X))
+           varRel-resp d k _ (≈ˡ-sym (rel≈ (↑ᴵ-trans δ₁ e′ e) X))
              (from (spair h x (⊒-trans e′ e) lt)
                (𝒱-resp d k (σ↔ S x) _ (↑ᴵ-trans δ₂ e′ e) r)))
 
-  SubI-extPair : ∀ {T T′} (l : Leaf (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
+  SubI-extPair : ∀ {T T′} (l : VarRel (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
     → SubI (exts-pairˢ S) d N w (extPairI T T′ l δ₁) (extPairI T T′ l δ₂)
   sl≡ (SubI-extPair l h) Fin.zero = refl
   sl≡ (SubI-extPair {T = T} l h) (Fin.suc X) =
@@ -699,7 +699,7 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
     ⇔-trans (spair h x e lt)
       (𝒱-ren d k wk-pairᴿ (σ↔ S x) _ (RenI-wkPair (ρL e) (ρR e)))
 
-  SubI-extOnly : ∀ {T} (l : Leaf (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
+  SubI-extOnly : ∀ {T} (l : VarRel (ΔL w) (ΔR w)) → SubI S d N w δ₁ δ₂
     → SubI (exts-onlyˢ S) d N w (extOnlyI T l δ₁) (extOnlyI T l δ₂)
   sl≡ (SubI-extOnly l h) Fin.zero = refl
   sl≡ (SubI-extOnly {T = T} l h) (Fin.suc X) =
@@ -733,29 +733,29 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
 
   -- a paired variable, read now
   var-⇔ : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {n} → SubI S d N w δ₁ δ₂ → n < N
-    → ∀ {Vl Vr} → leafRel d n w (leaf δ₁ X) Vl Vr
+    → ∀ {Vl Vr} → varRel d n w (rel δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σ↔ S x) w δ₂ Vl Vr
   var-⇔ {X = X} x {n} h lt =
     iff (λ r →
            𝒱-resp d n (σ↔ S x) w (↑ᴵ-refl {w = w} δ₂)
              (to (spair h x (⊒-refl w) lt)
-               (leafRel-resp d n w (≈ˡ-sym (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
+               (varRel-resp d n w (≈ˡ-sym (rel≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
         (λ r →
-           leafRel-resp d n w (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)
+           varRel-resp d n w (rel≈ (↑ᴵ-refl {w = w} δ₁) X)
              (from (spair h x (⊒-refl w) lt)
                (𝒱-resp d n (σ↔ S x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ₂)) r)))
 
   -- a left-only variable, read now
   only-⇔ : ∀ {X} (x : Ψ ∋ X only) {n} → SubI S d N w δ₁ δ₂ → 0 < n
-    → n < N → ∀ {Vl Vr} → leafRel d n w (leaf δ₁ X) Vl Vr
+    → n < N → ∀ {Vl Vr} → varRel d n w (rel δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σo S x) w δ₂ Vl Vr
   only-⇔ {X = X} x {n} h pos lt =
     iff (λ r →
            𝒱-resp d n (σo S x) w (↑ᴵ-refl {w = w} δ₂)
              (to (sonly h x (⊒-refl w) pos lt)
-               (leafRel-resp d n w (≈ˡ-sym (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
+               (varRel-resp d n w (≈ˡ-sym (rel≈ (↑ᴵ-refl {w = w} δ₁) X)) r)))
         (λ r →
-           leafRel-resp d n w (leaf≈ (↑ᴵ-refl {w = w} δ₁) X)
+           varRel-resp d n w (rel≈ (↑ᴵ-refl {w = w} δ₁) X)
              (from (sonly h x (⊒-refl w) pos lt)
                (𝒱-resp d n (σo S x) w (≈ᴵ-sym (↑ᴵ-refl {w = w} δ₂)) r)))
 
@@ -852,7 +852,7 @@ mutual
   G-subst (suc k) S bot⊑★ w h lt = iff (λ ()) (λ ())
 
   -- the body of a left-only `∀`, which is not a variable: at stage
-  -- k + 1 it reads the leaves at stage k only, so the substitution needs
+  -- k + 1 it reads the relations at stage k only, so the substitution needs
   -- to hold up to k + 1 only (notes/logrel-dgg.md, F2)
   Gᵇ-subst : ∀ d n {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub Ψ Ψ′)
       {A} → NonVar A → (p : Ψ ⊢ A ⊑ ★) → ∀ {N} w
@@ -900,7 +900,7 @@ mutual
                (λ le′ w″ e′ V V′ →
                  to (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
                       (SubI-↑ (SubI-extOnly
-                        (sem (onlyLeafS d (∸1-≤′ le) c)) (SubI-↑ h e)) e′)
+                        (sem (onlyRelS d (∸1-≤′ le) c)) (SubI-↑ h e)) e′)
                       (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
                (r e le c oc)))
         (λ r e le c oc →
@@ -912,7 +912,7 @@ mutual
                (λ le′ w″ e′ V V′ →
                  from (Gᵇ≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) nv p w″
                         (SubI-↑ (SubI-extOnly
-                          (sem (onlyLeafS d (∸1-≤′ le) c)) (SubI-↑ h e))
+                          (sem (onlyRelS d (∸1-≤′ le) c)) (SubI-↑ h e))
                           e′)
                         (≤-trans (≤′⇒≤ (≤′-trans le′ le)) lt)))
                (r e le c oc)))
@@ -985,7 +985,7 @@ mutual
              (ℰᵍ-map⁺ d _ _
                (λ le′ pos′ w″ e′ V V′ →
                  to (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
-                      (SubI-↑ (SubI-extPair (sem (leafBelowS d le c))
+                      (SubI-↑ (SubI-extPair (sem (relBelowS d le c))
                         (SubI-↑ h e)) e′)
                       pos′ (below (≤′-trans le′ le) lt)))
                (r e le c wf T₀ eqT B₀
@@ -999,7 +999,7 @@ mutual
              (ℰᵍ-map⁺ d _ _
                (λ le′ pos′ w″ e′ V V′ →
                  from (𝒱≤-subst d (≤′-trans le′ le) (exts-pairˢ S) p w″
-                        (SubI-↑ (SubI-extPair (sem (leafBelowS d le c))
+                        (SubI-↑ (SubI-extPair (sem (relBelowS d le c))
                           (SubI-↑ h e)) e′)
                         pos′ (below (≤′-trans le′ le) lt)))
                (r e le c wf T₀ eqT B₀
@@ -1022,7 +1022,7 @@ mutual
              (ℰᵍ-map⁺ d _ _
                (λ le′ pos′ w″ e′ V V′ →
                  to (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
-                      (SubI-↑ (SubI-extOnly (sem (onlyLeafS d le c))
+                      (SubI-↑ (SubI-extOnly (sem (onlyRelS d le c))
                         (SubI-↑ h e)) e′)
                       pos′ (below (≤′-trans le′ le) lt)))
                (r e le c oc)))
@@ -1034,7 +1034,7 @@ mutual
              (ℰᵍ-map⁺ d _ _
                (λ le′ pos′ w″ e′ V V′ →
                  from (𝒱≤-subst d (≤′-trans le′ le) (exts-onlyˢ S) p w″
-                        (SubI-↑ (SubI-extOnly (sem (onlyLeafS d le c))
+                        (SubI-↑ (SubI-extOnly (sem (onlyRelS d le c))
                           (SubI-↑ h e)) e′)
                         pos′ (below (≤′-trans le′ le) lt)))
                (r e le c oc)))
@@ -1095,19 +1095,19 @@ mutual
 -- The shared type application
 ------------------------------------------------------------------------
 
--- the semantic leaf of the bound variable, below its stage, is the value
--- relation of its descriptor
-leafBelow-⇔ : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
+-- the semantic relation (`sem`) of the bound variable, below its stage, is the
+-- value relation of its descriptor
+relBelow-⇔ : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
     (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
     {k} → k < n′ → ∀ w τL τR {V V′}
-  → leafBelow d le (desc q env envR) k w τL τR V V′
+  → relBelow d le (desc q env envR) k w τL τR V V′
     ⇔ 𝒱 d k q w (envI (renameEntries τL τR env)
           (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR with suc k ≤? n′
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | yes lt′ =
+relBelow-⇔ d {n′} le q env envR {k} lt w τL τR with suc k ≤? n′
+relBelow-⇔ d {n′} le q env envR {k} lt w τL τR | yes lt′ =
   iff (𝒱<→𝒱 d (≤′-trans (≤⇒≤′ lt′) le) q w)
       (𝒱→𝒱< d (≤′-trans (≤⇒≤′ lt′) le) q w)
-leafBelow-⇔ d {n′} le q env envR {k} lt w τL τR | no ¬lt = ⊥-elim (¬lt lt)
+relBelow-⇔ d {n′} le q env envR {k} lt w τL τR | no ¬lt = ⊥-elim (¬lt lt)
 
 
 -- the descriptor's own interpretation, read in a future world
@@ -1132,7 +1132,7 @@ SubI-single : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
   → δ ≈ᴵ envI env envR
   → SubI (singleˢ q) d n′ w
       (extPairI (leftTy (desc q env envR)) (rightTy (desc q env envR))
-        (sem (leafBelow d le (desc q env envR))) δ)
+        (sem (relBelow d le (desc q env envR))) δ)
       δ
 sl≡ (SubI-single d le {T = T} q env envR hδ) Fin.zero =
   substᵗ-cong T (λ X → sym (δl≡ hδ X))
@@ -1145,10 +1145,10 @@ sonly (SubI-single d le q env envR hδ) (only-pair x) e {k} pos lt =
 spair (SubI-single d le q env envR hδ) ↔-here {w′} e {k} lt =
   iff (λ r →
          𝒱-resp d k q w′ (envI-↑ e {env} {envR} hδ)
-           (to (leafBelow-⇔ d le q env envR lt w′
+           (to (relBelow-⇔ d le q env envR lt w′
                  (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r))
       (λ r →
-         from (leafBelow-⇔ d le q env envR lt w′
+         from (relBelow-⇔ d le q env envR lt w′
                 (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
            (𝒱-resp d k q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ)) r))
 spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
@@ -1166,7 +1166,7 @@ spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
   → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < n′ → ∀ {Vl Vr}
   → 𝒱 d k p w′
       (extPairI (leftTy (desc q env envR)) (rightTy (desc q env envR))
-        (sem (leafBelow d le (desc q env envR))) δ ↑ᴵ e) Vl Vr
+        (sem (relBelow d le (desc q env envR))) δ ↑ᴵ e) Vl Vr
     ⇔ 𝒱 d k r w′ (δ ↑ᴵ e) Vl Vr
 𝒱-tyapp d le q p r env envR {δ} hδ e {k} pos lt {Vl} {Vr} =
   ⇔-trans
@@ -1181,21 +1181,21 @@ spair (SubI-single d le q env envR hδ) (↔-pair x) e {k} lt =
 -- The left-only type application
 ------------------------------------------------------------------------
 
--- the guarded leaf of a left-only bound variable, up to its stage, is
+-- the guarded relation of a left-only bound variable, up to its stage, is
 -- `G` at its descriptor
-leafG-⇔ : ∀ {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
+relG-⇔ : ∀ {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T T′}
     (q : Φ ⊢ T ⊑ T′) (env : Vec (Entry ΘL ΘR) Δ) (envR : Vec (Ty ΘR) Δ′)
     {k} → k ≤ n′ → ∀ w τL τR {V V′}
-  → leafG le (desc q env envR) k w τL τR V V′
+  → relG le (desc q env envR) k w τL τR V V′
     ⇔ G k q w (envI (renameEntries τL τR env)
           (Vec.map (renameᵗ (toRenameᵗ τR)) envR)) V V′
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR with k ≤? n′
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | yes le₂ =
+relG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR with k ≤? n′
+relG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | yes le₂ =
   iff (G≤→G (≤′-trans (≤⇒≤′ le₂) le) q w)
       (G→G≤ (≤′-trans (≤⇒≤′ le₂) le) q w)
-leafG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | no ¬le = ⊥-elim (¬le le₁)
+relG-⇔ {n′ = n′} le q env envR {k} le₁ w τL τR | no ¬le = ⊥-elim (¬le le₁)
 
--- the stages at which a left-only bound variable's leaf is defined:
+-- the stages at which a left-only bound variable's relation is defined:
 -- below the clause's stage in `≺`, up to it in `≻`
 onlyBound : Dir → ℕ → ℕ
 onlyBound ≺ n′ = n′
@@ -1210,7 +1210,7 @@ SubI-singleO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T}
   → δ ≈ᴵ envI env envR
   → SubI (singleOˢ q) d (onlyBound d n′) w
       (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le L.[] (desc q env envR))) δ)
+        (sem (onlyRel d le L.[] (desc q env envR))) δ)
       δ
 sl≡ (SubI-singleO d le {T = T} q env envR hδ) Fin.zero =
   substᵗ-cong T (λ X → sym (δl≡ hδ X))
@@ -1219,10 +1219,10 @@ sr≡ (SubI-singleO d le q env envR hδ) Y = refl
 sonly (SubI-singleO ≺ le q env envR hδ) only-here {w′} e {k} pos lt =
   iff (λ r →
          𝒱-resp ≺ k q w′ (envI-↑ e {env} {envR} hδ)
-           (to (leafBelow-⇔ ≺ le q env envR lt w′
+           (to (relBelow-⇔ ≺ le q env envR lt w′
                  (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r))
       (λ r →
-         from (leafBelow-⇔ ≺ le q env envR lt w′
+         from (relBelow-⇔ ≺ le q env envR lt w′
                 (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
            (𝒱-resp ≺ k q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ)) r))
 sonly (SubI-singleO ≻ le q env envR hδ) only-here {w′} e {suc j}
@@ -1230,10 +1230,10 @@ sonly (SubI-singleO ≻ le q env envR hδ) only-here {w′} e {suc j}
   iff (λ r →
          from (𝒱≻★-G j q w′)
            (G-resp (suc j) q w′ (envI-↑ e {env} {envR} hδ)
-             (to (leafG-⇔ le q env envR (≤-pred lt) w′
+             (to (relG-⇔ le q env envR (≤-pred lt) w′
                    (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e)) r)))
       (λ r →
-         from (leafG-⇔ le q env envR (≤-pred lt) w′
+         from (relG-⇔ le q env envR (≤-pred lt) w′
                 (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e))
            (G-resp (suc j) q w′ (≈ᴵ-sym (envI-↑ e {env} {envR} hδ))
              (to (𝒱≻★-G j q w′) r)))
@@ -1245,7 +1245,7 @@ spair (SubI-singleO d le q env envR hδ) (↔-only x) e {k} lt =
 -- The substitution lemma for `•⊑`: at positive stages up to the `∀⊑`
 -- clause's, the body at `p` with the bound variable read at `q` is
 -- related exactly when it is related at the premise `r` of `•⊑`.  At
--- stage 0 the two can differ in `≻` (the guarded leaf holds there, the
+-- stage 0 the two can differ in `≻` (the guarded relation holds there, the
 -- relation at a left-only store variable needs a seal), but no
 -- expression relation needs a value at stage 0 (`ℰᵍ-map⁺`).
 𝒱-tyappO : ∀ d {n′ n} (le : n′ ≤′ n) {Φ : Corr Δ Δ′} {T A B}
@@ -1256,7 +1256,7 @@ spair (SubI-singleO d le q env envR hδ) (↔-only x) e {k} lt =
   → ∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k < onlyBound d n′ → ∀ {Vl Vr}
   → 𝒱 d k p w′
       (extOnlyI (leftTy (desc q env envR))
-        (sem (onlyLeaf d le L.[] (desc q env envR))) δ ↑ᴵ e) Vl Vr
+        (sem (onlyRel d le L.[] (desc q env envR))) δ ↑ᴵ e) Vl Vr
     ⇔ 𝒱 d k r w′ (δ ↑ᴵ e) Vl Vr
 𝒱-tyappO d le {B = B} q p r env envR {δ} hδ e {k} pos lt {Vl} {Vr} =
   ⇔-trans

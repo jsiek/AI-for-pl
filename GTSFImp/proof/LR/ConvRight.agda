@@ -9,11 +9,11 @@ module proof.LR.ConvRight where
 --     back.
 --   * Modes: X paired with Y and the right converts Y's store variable
 --     (`r-pair`), or no variable is converted and α′ is fresh
---     (`r-none`, the closure of other leaves).
---   * Hypotheses (`RConvI`): X's leaves are tied by `SealR`; the other
---     leaves are the same on both sides and closed under the conversion
+--     (`r-none`, the closure of other relations).
+--   * Hypotheses (`RConvI`): X's relations are tied by `SealR`; the other
+--     relations are the same on both sides and closed under the conversion
 --     at hand (`convP`) and under right conversions at store variables
---     created later (`genR`, `genRS`); the clauses' own leaves are
+--     created later (`genR`, `genRS`); the clauses' own relations are
 --     closed below the bound (`OracleR`).  The right is in its store:
 --     σs, σt are store types for the interpretations' right types, the
 --     store preimages of the right type at hand (`PreS`), and a type
@@ -22,7 +22,7 @@ module proof.LR.ConvRight where
 --     representation (`rcΣ`, and a hypothesis of `FreshR`), so that
 --     function clauses' typed arguments stay typed.
 --   * In `≻` the right's seal is a right wrapper, so `SealR` reads the
---     other leaf one stage down in both halves (notes/logrel-dgg.md,
+--     other relation one stage down in both halves (notes/logrel-dgg.md,
 --     Section 7, "The wrapper rule").  The conceal borrows that stage
 --     from the right's counted step before the concealed value is used:
 --     `ConR` reads its target one stage up at the converted variable
@@ -200,46 +200,46 @@ module _ {Φ : Corr Δ Δ′} {X : TyVar Δ} where
 NewR : ∀ {w w′ : World} → w′ ⊒ w → TyVar (storeR w′) → Set
 NewR e β′ = ∀ Y → toRenameᵗ (ρS e) Y ≢ β′
 
--- a paired leaf with right store type T′, closed under later right
+-- a paired relation with right store type T′, closed under later right
 -- conversions
-FreshR : Dir → (w : World) → Leaf (ΔL w) (ΔR w) → Ty (storeR w) → Set
+FreshR : Dir → (w : World) → VarRel (ΔL w) (ΔR w) → Ty (storeR w) → Set
 FreshR d w L T′ =
   ∀ {w′} (e : w′ ⊒ w) {β′ R′} → NewR e β′ → RCΣ w′ (just (β′ , R′))
   → ∀ {k}
   → (∀ {Vl Vr} → Value Vl → Value Vr
-       → leafRel d k w′ (transportLeaf (ρL e) (ρR e) L) Vl Vr
-       → ℰL d k w′ (transportLeaf (ρL e) (ρR e) L) Vl
+       → varRel d k w′ (transportRel (ρL e) (ρR e) L) Vl Vr
+       → ℰL d k w′ (transportRel (ρL e) (ρR e) L) Vl
            (Vr ↑ 〖 β′ , R′ ↑ renameᵗ (toRenameᵗ (ρS e)) T′ 〗))
     × (∀ {Vl Wr} → Value Vl → Value Wr
-       → leafRel d k w′ (transportLeaf (ρL e) (ρR e) L) Vl Wr
-       → ℰL d k w′ (transportLeaf (ρL e) (ρR e) L) Vl
+       → varRel d k w′ (transportRel (ρL e) (ρR e) L) Vl Wr
+       → ℰL d k w′ (transportRel (ρL e) (ρR e) L) Vl
            (Wr ↓ makeConceal β′ R′ (renameᵗ (toRenameᵗ (ρS e)) T′)))
 
--- the clauses' leaves, for bounds up to N, at each store preimage of
+-- the clauses' relations, for bounds up to N, at each store preimage of
 -- the descriptor's right type
 OracleR : Dir → ℕ → Set
 OracleR d N =
   ∀ {w} {n′ n} (le : n′ ≤′ n) → n′ ≤ N → (c : SDesc (ΔL w) (ΔR w))
   → WFS c → PreTy (ιʷ w) (rightTyS c) λ T₀
-  → FreshR d w (sem (leafBelowS d le c)) T₀
+  → FreshR d w (sem (relBelowS d le c)) T₀
 
 OracleR-down : ∀ {d N N′} → N′ ≤ N → OracleR d N → OracleR d N′
 OracleR-down le o l b c wf = o l (≤-trans b le) c wf
 
--- an other variable's leaf under the conversion at hand, in every
+-- an other variable's relation under the conversion at hand, in every
 -- future; the store variable and the types are in the right store
-ConvLeafR : Dir → ℕ → (w : World) → TyVar (storeR w) → Ty (storeR w)
-  → (Ls Lt : Leaf (ΔL w) (ΔR w)) → Ty (storeR w) → Set
-ConvLeafR d N w α′ R′ Ls Lt T′ =
+ConvRelR : Dir → ℕ → (w : World) → TyVar (storeR w) → Ty (storeR w)
+  → (Ls Lt : VarRel (ΔL w) (ΔR w)) → Ty (storeR w) → Set
+ConvRelR d N w α′ R′ Ls Lt T′ =
   ∀ {w′} (e : w′ ⊒ w) {k} → k ≤ N
   → (∀ {Vl Vr} → Value Vl → Value Vr
-       → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl Vr
-       → ℰL d k w′ (transportLeaf (ρL e) (ρR e) Lt) Vl
+       → varRel d k w′ (transportRel (ρL e) (ρR e) Ls) Vl Vr
+       → ℰL d k w′ (transportRel (ρL e) (ρR e) Lt) Vl
            (Vr ↑ 〖 toRenameᵗ (ρS e) α′ , renameᵗ (toRenameᵗ (ρS e)) R′
                  ↑ renameᵗ (toRenameᵗ (ρS e)) T′ 〗))
     × (∀ {Vl Wr} → Value Vl → Value Wr
-       → leafRel d k w′ (transportLeaf (ρL e) (ρR e) Lt) Vl Wr
-       → ℰL d k w′ (transportLeaf (ρL e) (ρR e) Ls) Vl
+       → varRel d k w′ (transportRel (ρL e) (ρR e) Lt) Vl Wr
+       → ℰL d k w′ (transportRel (ρL e) (ρR e) Ls) Vl
            (Wr ↓ makeConceal (toRenameᵗ (ρS e) α′)
                    (renameᵗ (toRenameᵗ (ρS e)) R′)
                    (renameᵗ (toRenameᵗ (ρS e)) T′)))
@@ -248,7 +248,7 @@ ConvLeafR d N w α′ R′ Ls Lt T′ =
 -- The hypotheses
 ------------------------------------------------------------------------
 
--- the stage of a right-sealed leaf's contents: the same in `≺`, one
+-- the stage of a right-sealed relation's contents: the same in `≺`, one
 -- down in `≻`
 rStage : Dir → ℕ → ℕ
 rStage ≺ k = k
@@ -327,9 +327,9 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
   SelfR (r-pair {Y = Y} x α′) σs = σs Y ≡ ＇ α′
   SelfR (r-none α′ R′) σs = ⊤
 
-  -- X's leaves, in every future: the source leaf (δs) holds of values
+  -- X's relations, in every future: the source relation (δs) holds of values
   -- sealed on the right, at the store type σt Y, whose contents the
-  -- target leaf (δt) relates.  Both halves lose a stage in `≻`
+  -- target relation (δt) relates.  Both halves lose a stage in `≻`
   -- (`rStage`): the right's seal is a right wrapper, read one stage
   -- down (notes/logrel-dgg.md, Section 7, "The wrapper rule").  In the
   -- conceal the stage is paid by the right's counted step before the
@@ -338,12 +338,12 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
     → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)) → Δ′ ⇒ˢ storeR w → Set
   SealR d N w (r-pair {Y = Y} x α′) δs δt σt =
     (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k ≤ N → ∀ {Vl Vr}
-       → leafRel d k w′ (leaf (δs ↑ᴵ e) X) Vl Vr
+       → varRel d k w′ (rel (δs ↑ᴵ e) X) Vl Vr
        → sealedR (toRenameᵗ (ρS e) α′) ((σt ↑ˢ e) Y)
-           (leafRel d (rStage d k) w′ (leaf (δt ↑ᴵ e) X)) Vl Vr)
+           (varRel d (rStage d k) w′ (rel (δt ↑ᴵ e) X)) Vl Vr)
     × (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k ≤ N → ∀ {Vl Wr}
-       → leafRel d k w′ (leaf (δt ↑ᴵ e) X) Vl Wr
-       → leafRel d (rStage d k) w′ (leaf (δs ↑ᴵ e) X) Vl
+       → varRel d k w′ (rel (δt ↑ᴵ e) X) Vl Wr
+       → varRel d (rStage d k) w′ (rel (δs ↑ᴵ e) X) Vl
            (Wr ↓ seal (toRenameᵗ (ρS e) α′) ((σt ↑ˢ e) Y)))
   SealR d N w (r-none α′ R′) δs δt σt = ⊤
 
@@ -358,11 +358,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
       tyL : ∀ Z → δl δs Z ≡ δl δt Z
       tyR : ∀ Y′ → replaceTy (rα m) (rR m σt) (σs Y′) ≡ σt Y′
       rcΣ : RCΣ w (rcR m σt)
-      leafO : ∀ Z → OtherR m Z → leaf δs Z ≈ˡ leaf δt Z
+      relO : ∀ Z → OtherR m Z → rel δs Z ≈ˡ rel δt Z
       convP : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → OtherR m Z
-        → ConvLeafR d N w (rα m) (rR m σt) (leaf δs Z) (leaf δt Z) (σs Y′)
-      genR : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (leaf δt Z) (σt Y′)
-      genRS : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (leaf δs Z) (σs Y′)
+        → ConvRelR d N w (rα m) (rR m σt) (rel δs Z) (rel δt Z) (σs Y′)
+      genR : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (rel δt Z) (σt Y′)
+      genRS : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (rel δs Z) (σs Y′)
       sealR : SealR d N w m δs δt σt
       oracleR : OracleR d N
 
@@ -372,15 +372,15 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
   agreeR : ∀ {d N w} {m : RMode Φ X (storeR w)} {δs δt σs σt}
     → RConvI d N w m δs δt σs σt → Φ ⊢ δs ≈ᴸ δt
   δl≡ᴸ (agreeR h) = tyL h
-  leaf≈ᴸ (agreeR {m = m} h) {Z} z = leafO h Z (OtherR-only m z)
+  rel≈ᴸ (agreeR {m = m} h) {Z} z = relO h Z (OtherR-only m z)
 
--- an interpretation whose leaves are closed under later right
+-- an interpretation whose relations are closed under later right
 -- conversions; σ gives the store preimages of its right types
 record FreshIR {Δ Δ′} (Φ : Corr Δ Δ′) (d : Dir) (N : ℕ) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (σ : Δ′ ⇒ˢ storeR w) : Set₁ where
   field
     fgoodR : GoodI δ
-    fR : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (leaf δ Z) (σ Y′)
+    fR : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → FreshR d w (rel δ Z) (σ Y′)
     forcR : OracleR d N
 
 open FreshIR public
@@ -408,10 +408,10 @@ NewR-∘ : ∀ {w w′ w″ : World} (e′ : w″ ⊒ w′) (e : w′ ⊒ w) {β
 NewR-∘ e′ e nb Y eq =
   nb (toRenameᵗ (ρS e) Y) (trans (sym (toRenameᵗ-∘ (ρS e′) (ρS e) Y)) eq)
 
-module _ {d} {w w′ : World} (e : w′ ⊒ w) {L : Leaf (ΔL w) (ΔR w)} where
+module _ {d} {w w′ : World} (e : w′ ⊒ w) {L : VarRel (ΔL w) (ΔR w)} where
 
   private
-    L′ = transportLeaf (ρL e) (ρR e) L
+    L′ = transportRel (ρL e) (ρR e) L
 
   FreshR-↑ : ∀ {T′} → FreshR d w L T′
     → FreshR d w′ L′ (renameᵗ (toRenameᵗ (ρS e)) T′)
@@ -421,16 +421,16 @@ module _ {d} {w w′ : World} (e : w′ ⊒ w) {L : Leaf (ΔL w) (ΔR w)} where
         (ℰL-≡ d k w″ L₂ refl
           (cong (λ C → Vr ↑ 〖 β′ , R′ ↑ C 〗)
             (sym (renameTy-∘ (ρS e′) (ρS e) T′)))
-          (proj₁ g vl vr (leafRel-resp d k w″ L∘ r)))) ,
+          (proj₁ g vl vr (varRel-resp d k w″ L∘ r)))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w″ (≈ˡ-sym L∘)
         (ℰL-≡ d k w″ L₂ refl
           (cong (λ C → Wr ↓ makeConceal β′ R′ C)
             (sym (renameTy-∘ (ρS e′) (ρS e) T′)))
-          (proj₂ g vl wr (leafRel-resp d k w″ L∘ r))))
+          (proj₂ g vl wr (varRel-resp d k w″ L∘ r))))
     where
-    L∘ = transportLeaf-∘ (ρL e′) (ρL e) (ρR e′) (ρR e) L
-    L₂ = transportLeaf (ρL e′ ∘↪ ρL e) (ρR e′ ∘↪ ρR e) L
+    L∘ = transportRel-∘ (ρL e′) (ρL e) (ρR e′) (ρR e) L
+    L₂ = transportRel (ρL e′ ∘↪ ρL e) (ρR e′ ∘↪ ρR e) L
     g = f (⊒-trans e′ e) (NewR-∘ e′ e nb) bs {k}
 
 ------------------------------------------------------------------------
@@ -462,26 +462,26 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
     R∘ = trans (sym (renameTy-∘ (ρS e′) (ρS e) (rR m σt)))
       (cong (renameᵗ (toRenameᵗ (ρS e′))) (sym (rR-↑ (ρS e) m σt)))
 
-  ConvLeafR-↑ : ∀ (m : RMode Φ X (storeR w)) {Z Y′}
-    → ConvLeafR d N w (rα m) (rR m σt) (leaf δs Z) (leaf δt Z) (σs Y′)
-    → ConvLeafR d N w′ (rα (RMode-↑ (ρS e) m))
+  ConvRelR-↑ : ∀ (m : RMode Φ X (storeR w)) {Z Y′}
+    → ConvRelR d N w (rα m) (rR m σt) (rel δs Z) (rel δt Z) (σs Y′)
+    → ConvRelR d N w′ (rα (RMode-↑ (ρS e) m))
         (rR (RMode-↑ (ρS e) m) (σt ↑ˢ e))
-        (leaf (δs ↑ᴵ e) Z) (leaf (δt ↑ᴵ e) Z) ((σs ↑ˢ e) Y′)
-  ConvLeafR-↑ m {Z} {Y′} h {w″} e′ {k} k≤N =
+        (rel (δs ↑ᴵ e) Z) (rel (δt ↑ᴵ e) Z) ((σs ↑ˢ e) Y′)
+  ConvRelR-↑ m {Z} {Y′} h {w″} e′ {k} k≤N =
     (λ {Vl} {Vr} vl vr r →
-      ℰL-resp d k w″ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δt e′ e) Z))
-        (ℰL-≡ d k w″ (leaf (δt ↑ᴵ ⊒-trans e′ e) Z) refl
+      ℰL-resp d k w″ (≈ˡ-sym (rel≈ (↑ᴵ-trans δt e′ e) Z))
+        (ℰL-≡ d k w″ (rel (δt ↑ᴵ ⊒-trans e′ e) Z) refl
           (↑〖〗-≡ (CompR.α∘ m e′) (CompR.R∘ m e′)
             (sym (↑ˢ-trans σs e′ e Y′)))
           (proj₁ g vl vr
-            (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δs e′ e) Z) r)))) ,
+            (varRel-resp d k w″ (rel≈ (↑ᴵ-trans δs e′ e) Z) r)))) ,
     (λ {Vl} {Wr} vl wr r →
-      ℰL-resp d k w″ (≈ˡ-sym (leaf≈ (↑ᴵ-trans δs e′ e) Z))
-        (ℰL-≡ d k w″ (leaf (δs ↑ᴵ ⊒-trans e′ e) Z) refl
+      ℰL-resp d k w″ (≈ˡ-sym (rel≈ (↑ᴵ-trans δs e′ e) Z))
+        (ℰL-≡ d k w″ (rel (δs ↑ᴵ ⊒-trans e′ e) Z) refl
           (↓mc-≡ (CompR.α∘ m e′) (CompR.R∘ m e′)
             (sym (↑ˢ-trans σs e′ e Y′)))
           (proj₂ g vl wr
-            (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δt e′ e) Z) r))))
+            (varRel-resp d k w″ (rel≈ (↑ᴵ-trans δt e′ e) Z) r))))
     where
     g = h (⊒-trans e′ e) k≤N
 
@@ -490,29 +490,29 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   SealR-↑ (r-pair {Y = Y} x α′) (hrev , hcon) = rev′ , con′
     where
     rev′ : ∀ {w″} (e′ : w″ ⊒ w′) {k} → 0 < k → k ≤ N → ∀ {Vl Vr}
-      → leafRel d k w″ (leaf ((δs ↑ᴵ e) ↑ᴵ e′) X) Vl Vr
+      → varRel d k w″ (rel ((δs ↑ᴵ e) ↑ᴵ e′) X) Vl Vr
       → sealedR (toRenameᵗ (ρS e′) (ρs α′)) (((σt ↑ˢ e) ↑ˢ e′) Y)
-          (leafRel d (rStage d k) w″ (leaf ((δt ↑ᴵ e) ↑ᴵ e′) X)) Vl Vr
+          (varRel d (rStage d k) w″ (rel ((δt ↑ᴵ e) ↑ᴵ e′) X)) Vl Vr
     rev′ {w″} e′ {k} pos le r =
       sealedR-map (toRenameᵗ-∘ (ρS e′) (ρS e) α′)
         (sym (↑ˢ-trans σt e′ e Y))
-        (leafRel-resp d (rStage d k) w″
-          (≈ˡ-sym (leaf≈ (↑ᴵ-trans δt e′ e) X)))
+        (varRel-resp d (rStage d k) w″
+          (≈ˡ-sym (rel≈ (↑ᴵ-trans δt e′ e) X)))
         (hrev (⊒-trans e′ e) pos le
-          (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δs e′ e) X) r))
+          (varRel-resp d k w″ (rel≈ (↑ᴵ-trans δs e′ e) X) r))
     con′ : ∀ {w″} (e′ : w″ ⊒ w′) {k} → 0 < k → k ≤ N
-      → ∀ {Vl Wr} → leafRel d k w″ (leaf ((δt ↑ᴵ e) ↑ᴵ e′) X) Vl Wr
-      → leafRel d (rStage d k) w″ (leaf ((δs ↑ᴵ e) ↑ᴵ e′) X) Vl
+      → ∀ {Vl Wr} → varRel d k w″ (rel ((δt ↑ᴵ e) ↑ᴵ e′) X) Vl Wr
+      → varRel d (rStage d k) w″ (rel ((δs ↑ᴵ e) ↑ᴵ e′) X) Vl
           (Wr ↓ seal (toRenameᵗ (ρS e′) (ρs α′)) (((σt ↑ˢ e) ↑ˢ e′) Y))
     con′ {w″} e′ {k} pos lt {Vl} {Wr} r =
-      leafRel-resp d (rStage d k) w″
-        (≈ˡ-sym (leaf≈ (↑ᴵ-trans δs e′ e) X))
-        (subst (leafRel d (rStage d k) w″
-                  (leaf (δs ↑ᴵ ⊒-trans e′ e) X) Vl)
+      varRel-resp d (rStage d k) w″
+        (≈ˡ-sym (rel≈ (↑ᴵ-trans δs e′ e) X))
+        (subst (varRel d (rStage d k) w″
+                  (rel (δs ↑ᴵ ⊒-trans e′ e) X) Vl)
           (cong₂ (λ a R → Wr ↓ seal a R) (toRenameᵗ-∘ (ρS e′) (ρS e) α′)
             (sym (↑ˢ-trans σt e′ e Y)))
           (hcon (⊒-trans e′ e) pos lt
-            (leafRel-resp d k w″ (leaf≈ (↑ᴵ-trans δt e′ e) X) r)))
+            (varRel-resp d k w″ (rel≈ (↑ᴵ-trans δt e′ e) X) r)))
   SealR-↑ (r-none α′ R′) h = tt
 
   RConvI-↑ : ∀ {m : RMode Φ X (storeR w)}
@@ -532,14 +532,14 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   rcΣ (RConvI-↑ {m = m} h) =
     subst (RCΣ w′) (sym (rcR-↑ (ρS e) m σt))
       (RCΣ-ren e (rcR m σt) (rcΣ h))
-  leafO (RConvI-↑ {m = m} h) Z o =
-    transportLeaf-resp (ρL e) (ρR e) (leafO h Z (OtherR-↑ (ρS e) m Z o))
+  relO (RConvI-↑ {m = m} h) Z o =
+    transportRel-resp (ρL e) (ρR e) (relO h Z (OtherR-↑ (ρS e) m Z o))
   convP (RConvI-↑ {m = m} h) {Z} z o =
-    ConvLeafR-↑ m (convP h z (OtherR-↑ (ρS e) m Z o))
+    ConvRelR-↑ m (convP h z (OtherR-↑ (ρS e) m Z o))
   genR (RConvI-↑ h) {Z} {Y′} z =
-    FreshR-↑ {d = d} e {L = leaf δt Z} {σt Y′} (genR h z)
+    FreshR-↑ {d = d} e {L = rel δt Z} {σt Y′} (genR h z)
   genRS (RConvI-↑ h) {Z} {Y′} z =
-    FreshR-↑ {d = d} e {L = leaf δs Z} {σs Y′} (genRS h z)
+    FreshR-↑ {d = d} e {L = rel δs Z} {σs Y′} (genRS h z)
   sealR (RConvI-↑ {m = m} h) = SealR-↑ m (sealR h)
   oracleR (RConvI-↑ h) = oracleR h
 
@@ -562,7 +562,7 @@ SelfR-only (r-none α′ R′) h = h
 module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
     {w : World} {δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {σs σt : Δ′ ⇒ˢ storeR w}
-    {T : Ty (ΔL w)} {l : Leaf (ΔL w) (ΔR w)} where
+    {T : Ty (ΔL w)} {l : VarRel (ΔL w) (ΔR w)} where
 
   SealR-pair : ∀ (m : RMode Φ X (storeR w)) {T′ T₀}
     → SealR d N w m δs δt σt
@@ -578,10 +578,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   SealR-only (r-none α′ R′) h = h
 
   -- a paired binder: the new variable is T on the left and the store
-  -- variable β′ on the right, with the same leaf on both sides
+  -- variable β′ on the right, with the same relation on both sides
   RConvI-extPair : ∀ {m : RMode Φ X (storeR w)} {β′ : TyVar (storeR w)}
-    → GoodLeaf l → β′ ≢ rα m
-    → ConvLeafR d N w (rα m) (rR m σt) l l (＇ β′)
+    → GoodRel l → β′ ≢ rα m
+    → ConvRelR d N w (rα m) (rR m σt) l l (＇ β′)
     → FreshR d w l (＇ β′)
     → RConvI d N w m δs δt σs σt
     → RConvI d N w (RMode-pair m)
@@ -605,15 +605,15 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   rcΣ (RConvI-extPair {m = m} {β′} gl ne cv fr h) =
     subst₂ (λ a R → RCΣ w (just (a , R)))
       (sym (rα-pair m)) (sym (rR-pair m σt (＇ β′))) (rcΣ h)
-  leafO (RConvI-extPair gl ne cv fr h) zero o = ≈ˡ-refl
-  leafO (RConvI-extPair {m = m} gl ne cv fr h) (suc Z) o =
-    leafO h Z (OtherR-pair m Z o)
+  relO (RConvI-extPair gl ne cv fr h) zero o = ≈ˡ-refl
+  relO (RConvI-extPair {m = m} gl ne cv fr h) (suc Z) o =
+    relO h Z (OtherR-pair m Z o)
   convP (RConvI-extPair {m = m} {β′} gl ne cv fr h) ↔-here o =
-    subst₂ (λ a R → ConvLeafR d N w a R l l (＇ β′))
+    subst₂ (λ a R → ConvRelR d N w a R l l (＇ β′))
       (sym (rα-pair m)) (sym (rR-pair m σt (＇ β′))) cv
   convP (RConvI-extPair {m = m} {β′} gl ne cv fr h)
       {suc Z} {suc Y′} (↔-pair z) o =
-    subst₂ (λ a R → ConvLeafR d N w a R (leaf δs Z) (leaf δt Z) (σs Y′))
+    subst₂ (λ a R → ConvRelR d N w a R (rel δs Z) (rel δt Z) (σs Y′))
       (sym (rα-pair m)) (sym (rR-pair m σt (＇ β′)))
       (convP h z (OtherR-pair m Z o))
   genR (RConvI-extPair gl ne cv fr h) ↔-here = fr
@@ -623,10 +623,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   sealR (RConvI-extPair {m = m} gl ne cv fr h) = SealR-pair m (sealR h)
   oracleR (RConvI-extPair gl ne cv fr h) = oracleR h
 
-  -- a left-only binder: the new variable is T, with the same leaf on
+  -- a left-only binder: the new variable is T, with the same relation on
   -- both sides
   RConvI-extOnly : ∀ {m : RMode Φ X (storeR w)}
-    → GoodLeaf l → RConvI d N w m δs δt σs σt
+    → GoodRel l → RConvI d N w m δs δt σs σt
     → RConvI d N w (RMode-only m) (extOnlyI T l δs) (extOnlyI T l δt)
         σs σt
   goodS (RConvI-extOnly gl h) = GoodI-extOnlyI {T = T} {δ = δs} gl (goodS h)
@@ -640,11 +640,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   rcΣ (RConvI-extOnly {m = m} gl h) =
     subst₂ (λ a R → RCΣ w (just (a , R)))
       (sym (rα-only m)) (sym (rR-only m σt)) (rcΣ h)
-  leafO (RConvI-extOnly gl h) zero o = ≈ˡ-refl
-  leafO (RConvI-extOnly {m = m} gl h) (suc Z) o =
-    leafO h Z (OtherR-only′ m Z o)
+  relO (RConvI-extOnly gl h) zero o = ≈ˡ-refl
+  relO (RConvI-extOnly {m = m} gl h) (suc Z) o =
+    relO h Z (OtherR-only′ m Z o)
   convP (RConvI-extOnly {m = m} gl h) {suc Z} {Y′} (↔-only z) o =
-    subst₂ (λ a R → ConvLeafR d N w a R (leaf δs Z) (leaf δt Z) (σs Y′))
+    subst₂ (λ a R → ConvRelR d N w a R (rel δs Z) (rel δt Z) (σs Y′))
       (sym (rα-only m)) (sym (rR-only m σt))
       (convP h z (OtherR-only′ m Z o))
   genR (RConvI-extOnly gl h) (↔-only z) = genR h z
@@ -653,15 +653,15 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
   oracleR (RConvI-extOnly gl h) = oracleR h
 
 ------------------------------------------------------------------------
--- Leaves at right store variables: a conversion is an identity step
+-- Relations at right store variables: a conversion is an identity step
 ------------------------------------------------------------------------
 
-module _ (d : Dir) (k : ℕ) (w : World) (L : Leaf (ΔL w) (ΔR w))
-    (gl : GoodLeaf L) where
+module _ (d : Dir) (k : ℕ) (w : World) (L : VarRel (ΔL w) (ΔR w))
+    (gl : GoodRel L) where
 
-  -- the leaf is read as the only variable of an interpretation
+  -- the relation is read as the only variable of an interpretation
   idRevR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → ∀ {Vl Vr}
-    → Value Vl → Value Vr → leafRel d k w L Vl Vr
+    → Value Vl → Value Vr → varRel d k w L Vl Vr
     → ℰL d k w L Vl (Vr ↑ 〖 α′ , R′ ↑ ＇ γ′ 〗)
   idRevR {α′} {γ′} {R′} ne {Vl} {Vr} vl vr r =
     XY→ℰL d k (↔-here {Φ = []}) w
@@ -674,7 +674,7 @@ module _ (d : Dir) (k : ℕ) (w : World) (L : Leaf (ΔL w) (ΔR w))
           stay (step (id-reveal vr)) vl vr (to (𝒱-XY d k ↔-here w) r)))
 
   idConR : ∀ {α′ γ′ : TyVar (storeR w)} {R′} → γ′ ≢ α′ → ∀ {Vl Wr}
-    → Value Vl → Value Wr → leafRel d k w L Vl Wr
+    → Value Vl → Value Wr → varRel d k w L Vl Wr
     → ℰL d k w L Vl (Wr ↓ makeConceal α′ R′ (＇ γ′))
   idConR {α′} {γ′} {R′} ne {Vl} {Wr} vl wr r =
     XY→ℰL d k (↔-here {Φ = []}) w
@@ -686,44 +686,44 @@ module _ (d : Dir) (k : ℕ) (w : World) (L : Leaf (ΔL w) (ΔR w))
             good-closedI)
           stay (step (id-conceal wr)) vl wr (to (𝒱-XY d k ↔-here w) r)))
 
-module _ {d : Dir} {N : ℕ} {w : World} {L : Leaf (ΔL w) (ΔR w)}
-    (gl : GoodLeaf L) {γ′ : TyVar (storeR w)} where
+module _ {d : Dir} {N : ℕ} {w : World} {L : VarRel (ΔL w) (ΔR w)}
+    (gl : GoodRel L) {γ′ : TyVar (storeR w)} where
 
   -- under the conversion at hand, at another store variable
-  storeConvR : ∀ R′ {α′} → γ′ ≢ α′ → ConvLeafR d N w α′ R′ L L (＇ γ′)
+  storeConvR : ∀ R′ {α′} → γ′ ≢ α′ → ConvRelR d N w α′ R′ L L (＇ γ′)
   storeConvR R′ ne {w′} e {k} k≤N =
     (λ vl vr r →
-      idRevR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl)
+      idRevR d k w′ (transportRel (ρL e) (ρR e) L)
+        (GoodRel-transport (ρL e) (ρR e) gl)
         (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) vl vr r) ,
     (λ vl wr r →
-      idConR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl)
+      idConR d k w′ (transportRel (ρL e) (ρR e) L)
+        (GoodRel-transport (ρL e) (ρR e) gl)
         (λ eq → ne (toRenameᵗ-injective (ρS e) eq)) vl wr r)
 
   -- under later conversions
   storeFreshR : FreshR d w L (＇ γ′)
   storeFreshR {w′} e {β′} {R′} nb bs {k} =
     (λ vl vr r →
-      idRevR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) vl vr r) ,
+      idRevR d k w′ (transportRel (ρL e) (ρR e) L)
+        (GoodRel-transport (ρL e) (ρR e) gl) (nb γ′) vl vr r) ,
     (λ vl wr r →
-      idConR d k w′ (transportLeaf (ρL e) (ρR e) L)
-        (GoodLeaf-transport (ρL e) (ρR e) gl) (nb γ′) vl wr r)
+      idConR d k w′ (transportRel (ρL e) (ρR e) L)
+        (GoodRel-transport (ρL e) (ρR e) gl) (nb γ′) vl wr r)
 
 ------------------------------------------------------------------------
 -- Closure under the conversion at a new right store variable
 ------------------------------------------------------------------------
 
-module _ {d} {w w₁ : World} (e₁ : w₁ ⊒ w) {L : Leaf (ΔL w) (ΔR w)}
+module _ {d} {w w₁ : World} (e₁ : w₁ ⊒ w) {L : VarRel (ΔL w) (ΔR w)}
     {β′ : TyVar (storeR w₁)} (nb : ∀ Y → toRenameᵗ (ρS e₁) Y ≢ β′) where
 
   private
-    L₁ = transportLeaf (ρL e₁) (ρR e₁) L
+    L₁ = transportRel (ρL e₁) (ρR e₁) L
 
   fresh→convR : ∀ {T′ N} (R′ : Ty (storeR w₁)) → RCΣ w₁ (just (β′ , R′))
     → FreshR d w L T′
-    → ConvLeafR d N w₁ β′ R′ L₁ L₁ (renameᵗ (toRenameᵗ (ρS e₁)) T′)
+    → ConvRelR d N w₁ β′ R′ L₁ L₁ (renameᵗ (toRenameᵗ (ρS e₁)) T′)
   fresh→convR {T′} R′ bs f {w′} e′ {k} k≤N =
     (λ {Vl} {Vr} vl vr r →
       ℰL-resp d k w′ (≈ˡ-sym L∘)
@@ -731,17 +731,17 @@ module _ {d} {w w₁ : World} (e₁ : w₁ ⊒ w) {L : Leaf (ΔL w) (ΔR w)}
           (cong (λ C → Vr ↑ 〖 toRenameᵗ (ρS e′) β′
                             , renameᵗ (toRenameᵗ (ρS e′)) R′ ↑ C 〗)
             (sym (renameTy-∘ (ρS e′) (ρS e₁) T′)))
-          (proj₁ g vl vr (leafRel-resp d k w′ L∘ r)))) ,
+          (proj₁ g vl vr (varRel-resp d k w′ L∘ r)))) ,
     (λ {Vl} {Wr} vl wr r →
       ℰL-resp d k w′ (≈ˡ-sym L∘)
         (ℰL-≡ d k w′ L₂ refl
           (cong (λ C → Wr ↓ makeConceal (toRenameᵗ (ρS e′) β′)
                             (renameᵗ (toRenameᵗ (ρS e′)) R′) C)
             (sym (renameTy-∘ (ρS e′) (ρS e₁) T′)))
-          (proj₂ g vl wr (leafRel-resp d k w′ L∘ r))))
+          (proj₂ g vl wr (varRel-resp d k w′ L∘ r))))
     where
-    L∘ = transportLeaf-∘ (ρL e′) (ρL e₁) (ρR e′) (ρR e₁) L
-    L₂ = transportLeaf (ρL e′ ∘↪ ρL e₁) (ρR e′ ∘↪ ρR e₁) L
+    L∘ = transportRel-∘ (ρL e′) (ρL e₁) (ρR e′) (ρR e₁) L
+    L₂ = transportRel (ρL e′ ∘↪ ρL e₁) (ρR e′ ∘↪ ρR e₁) L
     g = f (⊒-trans e′ e₁) (NewR-after e₁ e′ nb)
           (RCΣ-ren e′ (just (β′ , R′)) bs) {k}
 
@@ -759,31 +759,31 @@ module NowR {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} {d : Dir} {N : ℕ}
     ≈t = ↑ᴵ-refl {w = w} δt
 
   revP : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → OtherR m Z → ∀ {k} → k ≤ N
-    → ∀ {Vl Vr} → Value Vl → Value Vr → leafRel d k w (leaf δs Z) Vl Vr
+    → ∀ {Vl Vr} → Value Vl → Value Vr → varRel d k w (rel δs Z) Vl Vr
     → ℰ d k (X⊑Y z) w δt Vl (Vr ↑ 〖 rα m , rR m σt ↑ σs Y′ 〗)
   revP {Z} {Y′} z o {k} le {Vl} {Vr} vl vr r =
     ℰL→XY d k z w
-      (ℰL-resp d k w (leaf≈ ≈t Z)
-        (ℰL-≡ d k w (leaf (δt ↑ᴵ ⊒-refl w) Z) refl
+      (ℰL-resp d k w (rel≈ ≈t Z)
+        (ℰL-≡ d k w (rel (δt ↑ᴵ ⊒-refl w) Z) refl
           (↑〖〗-≡ (toRename-id-eq (rα m)) (renameTy-id (rR m σt))
             (renameTy-id (σs Y′)))
           (proj₁ (convP h z o (⊒-refl w) le) vl vr
-            (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈s Z)) r))))
+            (varRel-resp d k w (≈ˡ-sym (rel≈ ≈s Z)) r))))
 
   conP : ∀ {Z Y′} (z : Φ ∋ Z ↔ Y′) → OtherR m Z → ∀ {k} → k ≤ N
-    → ∀ {Vl Wr} → Value Vl → Value Wr → leafRel d k w (leaf δt Z) Vl Wr
+    → ∀ {Vl Wr} → Value Vl → Value Wr → varRel d k w (rel δt Z) Vl Wr
     → ℰ d k (X⊑Y z) w δs Vl
         (Wr ↓ makeConceal (rα m) (rR m σt) (σs Y′))
   conP {Z} {Y′} z o {k} le {Vl} {Wr} vl wr r =
     ℰL→XY d k z w
-      (ℰL-resp d k w (leaf≈ ≈s Z)
-        (ℰL-≡ d k w (leaf (δs ↑ᴵ ⊒-refl w) Z) refl
+      (ℰL-resp d k w (rel≈ ≈s Z)
+        (ℰL-≡ d k w (rel (δs ↑ᴵ ⊒-refl w) Z) refl
           (↓mc-≡ (toRename-id-eq (rα m)) (renameTy-id (rR m σt))
             (renameTy-id (σs Y′)))
           (proj₂ (convP h z o (⊒-refl w) le) vl wr
-            (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈t Z)) r))))
+            (varRel-resp d k w (≈ˡ-sym (rel≈ ≈t Z)) r))))
 
--- X's own leaves, now
+-- X's own relations, now
 module NowXR {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} {x : Φ ∋ X ↔ Y} {d : Dir}
     {N : ℕ} {w : World} {δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {σt : Δ′ ⇒ˢ storeR w} {α′ : TyVar (storeR w)}
@@ -794,24 +794,24 @@ module NowXR {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} {x : Φ ∋ X ↔ Y} {d : Dir
     ≈t = ↑ᴵ-refl {w = w} δt
 
   sealRev : ∀ {k} → 0 < k → k ≤ N
-    → ∀ {Vl Vr} → leafRel d k w (leaf δs X) Vl Vr
-    → sealedR α′ (σt Y) (leafRel d (rStage d k) w (leaf δt X)) Vl Vr
+    → ∀ {Vl Vr} → varRel d k w (rel δs X) Vl Vr
+    → sealedR α′ (σt Y) (varRel d (rStage d k) w (rel δt X)) Vl Vr
   sealRev {k} pos le r =
     sealedR-map (toRename-id-eq α′) (renameTy-id (σt Y))
-      (leafRel-resp d (rStage d k) w (leaf≈ ≈t X))
+      (varRel-resp d (rStage d k) w (rel≈ ≈t X))
       (proj₁ si (⊒-refl w) pos le
-        (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈s X)) r))
+        (varRel-resp d k w (≈ˡ-sym (rel≈ ≈s X)) r))
 
   sealCon : ∀ {k} → 0 < k → k ≤ N
-    → ∀ {Vl Wr} → leafRel d k w (leaf δt X) Vl Wr
-    → leafRel d (rStage d k) w (leaf δs X) Vl (Wr ↓ seal α′ (σt Y))
+    → ∀ {Vl Wr} → varRel d k w (rel δt X) Vl Wr
+    → varRel d (rStage d k) w (rel δs X) Vl (Wr ↓ seal α′ (σt Y))
   sealCon {k} pos lt {Vl} {Wr} r =
-    leafRel-resp d (rStage d k) w (leaf≈ ≈s X)
-      (subst (leafRel d (rStage d k) w (leaf (δs ↑ᴵ ⊒-refl w) X) Vl)
+    varRel-resp d (rStage d k) w (rel≈ ≈s X)
+      (subst (varRel d (rStage d k) w (rel (δs ↑ᴵ ⊒-refl w) X) Vl)
         (cong₂ (λ a R → Wr ↓ seal a R) (toRename-id-eq α′)
           (renameTy-id (σt Y)))
         (proj₂ si (⊒-refl w) pos lt
-          (leafRel-resp d k w (≈ˡ-sym (leaf≈ ≈t X)) r)))
+          (varRel-resp d k w (≈ˡ-sym (rel≈ ≈t X)) r)))
 
 ------------------------------------------------------------------------
 -- The statements
@@ -1249,7 +1249,7 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       → ∀ {w′} (e : w′ ⊒ w) {n′} → n′ ≤ n → (c : SDesc (ΔL w′) (ΔR w′))
       → OnlyS c
       → ℰ d n′ p w′ (extOnlyI (leftTyS c)
-            (sem (onlyLeafS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
+            (sem (onlyRelS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
           (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ′ ↑ᴵ e))) A
             [ leftTyS c ])
           (renameᵗᵐ (ρS e) Vr)
@@ -1263,7 +1263,7 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
           (λ le′ w″ e′ V V′ r′ →
             𝒱≤-resp d le′ p w″
               (↑ᴵ-resp
-                (extOnlyI-resp (onlyLeafS-≈ d (≤⇒≤′ le) ≤′-refl c) ≈ᴵ-refl)
+                (extOnlyI-resp (onlyRelS-≈ d (≤⇒≤′ le) ≤′-refl c) ≈ᴵ-refl)
                 e′)
               (𝒱≤-cast d (≤′-trans le′ (≤⇒≤′ le)) le′ p w″ r′))
           (r e (≤⇒≤′ le) c oc))
@@ -1293,12 +1293,12 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
                     (rR-only (RMode-↑ (ρS e) m) (σt ↑ˢ e)))))
               (rev (RConvI-↑ e₂
                      (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
-                       (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+                       (onlyRelS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
                 (pS (PreS-↑ (PreS-↑ ps e) e₂) ,ᵖ pT (PreS-↑ (PreS-↑ ps e) e₂))
                 (≤-trans k≤ (≤-trans le′ le)) ql qr q)))
     where
-    L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → Leaf (ΔL w′) (ΔR w′)
-    L w′ n′ c = sem (onlyLeafS d (≤′-refl {n′}) c)
+    L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → VarRel (ΔL w′) (ΔR w′)
+    L w′ n′ c = sem (onlyRelS d (≤′-refl {n′}) c)
 
   conV : ∀ {n} w {X} {m : RMode Φ X (storeR w)} {δs δt σs σt}
       (h : RConvI d N w m δs δt σs σt) → PreS w δs δt σs σt B
@@ -1326,7 +1326,7 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
                     (rR-only (RMode-↑ (ρS e) m) (σt ↑ˢ e)))))
               (con (RConvI-↑ e₂
                      (RConvI-extOnly {T = leftTyS c} {l = L w′ n′ c}
-                       (onlyLeafS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
+                       (onlyRelS-good d (≤′-refl {n′}) c) (RConvI-↑ e h)))
                 (pS (PreS-↑ (PreS-↑ ps e) e₂) ,ᵖ pT (PreS-↑ (PreS-↑ ps e) e₂))
                 (subst (λ b → ConRb d b k _)
                   (sym (trans
@@ -1336,8 +1336,8 @@ module OnlyVR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
                   (ConRb-down d (isNoneR m) (≤-trans k≤ le′) cb))
                 ql qr q)))
     where
-    L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → Leaf (ΔL w′) (ΔR w′)
-    L w′ n′ c = sem (onlyLeafS d (≤′-refl {n′}) c)
+    L : ∀ w′ n′ (c : SDesc (ΔL w′) (ΔR w′)) → VarRel (ΔL w′) (ΔR w′)
+    L w′ n′ c = sem (onlyRelS d (≤′-refl {n′}) c)
 
 ------------------------------------------------------------------------
 -- Allocating a right store variable
@@ -1411,22 +1411,22 @@ module _ (d : Dir) {n′ n} (le : n′ ≤′ n) {ΘL ΘR}
     Ys′ = map (renameWrap τR) Ys
 
   sealSR→ : ∀ {V V′}
-    → leafBelowS d le (sdesc Xs (rseal β′ ∷ Ys) c) k w τL τR V V′
+    → relBelowS d le (sdesc Xs (rseal β′ ∷ Ys) c) k w τL τR V V′
     → sealedRᴿ (ιʷ w) (renameVar τR β′) (repR Ys′ c′)
-        (leafBelowS d le (sdesc Xs Ys c) k w τL τR) V V′
+        (relBelowS d le (sdesc Xs Ys c) k w τL τR) V V′
   sealSR→ r =
     peelSL-sealedR (ιʷ w) Xs′ c′
       (peelSL-map Xs′ c′ (peelSR→ {Ys = Ys′} {c = c′}) r)
 
   sealSR← : ∀ {V V′}
     → sealedRᴿ (ιʷ w) (renameVar τR β′) (repR Ys′ c′)
-        (leafBelowS d le (sdesc Xs Ys c) k w τL τR) V V′
-    → leafBelowS d le (sdesc Xs (rseal β′ ∷ Ys) c) k w τL τR V V′
+        (relBelowS d le (sdesc Xs Ys c) k w τL τR) V V′
+    → relBelowS d le (sdesc Xs (rseal β′ ∷ Ys) c) k w τL τR V V′
   sealSR← r =
     peelSL-map Xs′ c′ (peelSR← {ι = ιʷ w} {Ys = Ys′} {c = c′})
       (sealedR-peelSL (ιʷ w) Xs′ c′ r)
 
--- the stage of a right-sealed leaf is at most the stage
+-- the stage of a right-sealed relation is at most the stage
 rStage-≤ : ∀ d k → rStage d k ≤ k
 rStage-≤ ≺ k = ≤-refl
 rStage-≤ ≻ zero = z≤n
@@ -1439,28 +1439,28 @@ rBelowS ≺ pos le = le
 rBelowS ≻ {zero} () le
 rBelowS ≻ {suc k} pos le = le
 
--- the target leaf, written into the prefixed descriptor's core, at the
+-- the target relation, written into the prefixed descriptor's core, at the
 -- stages a right-only conceal needs
 writeUpR : ∀ d {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b) {w w₁ : World}
     (e₁ : w₁ ⊒ w) (c₀ : SDesc (ΔL w) (ΔR w)) {w′} (e : w′ ⊒ w₁) k
   → UpBR d s n → rBelow d k s → ∀ {V V′}
-  → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-      (transportLeaf (ρL e₁) (ρR e₁) (sem (leafBelowS d le_n c₀)))) V V′
-  → leafBelowS d le_s (renameSDesc (ρL e₁) (ρR e₁) c₀) k w′
+  → varRel d k w′ (transportRel (ρL e) (ρR e)
+      (transportRel (ρL e₁) (ρR e₁) (sem (relBelowS d le_n c₀)))) V V′
+  → relBelowS d le_s (renameSDesc (ρL e₁) (ρR e₁) c₀) k w′
       (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
 writeUpR ≺ le_s le_n e₁ c₀ e k up lt r =
-  from (leafBelowS-ren ≺ le_s (ρL e₁) (ρR e₁) c₀ k _ _ _)
-    (leafBelowS-up ≺ le_n le_s c₀ up _ _ _ r)
+  from (relBelowS-ren ≺ le_s (ρL e₁) (ρR e₁) c₀ k _ _ _)
+    (relBelowS-up ≺ le_n le_s c₀ up _ _ _ r)
 writeUpR ≻ le_s le_n e₁ c₀ e k up lt r =
-  from (leafBelowS-ren ≻ le_s (ρL e₁) (ρR e₁) c₀ k _ _ _)
-    (leafBelowS-bound ≻ le_n le_s c₀ lt _ _ _ r)
+  from (relBelowS-ren ≻ le_s (ρL e₁) (ρR e₁) c₀ k _ _ _)
+    (relBelowS-bound ≻ le_n le_s c₀ lt _ _ _ r)
 
 ------------------------------------------------------------------------
 -- The seal hypotheses for a type application's bound variable
 ------------------------------------------------------------------------
 
--- V's clause, used at the new right store variable: the leaf of the
--- prefixed descriptor, with bound s, against the target's leaf, with
+-- V's clause, used at the new right store variable: the relation of the
+-- prefixed descriptor, with bound s, against the target's relation, with
 -- bound n
 module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     (s≤n : s ≤ n) {w w₁ : World} (e₁ : w₁ ⊒ w)
@@ -1470,19 +1470,19 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
   private
     c₀ = sdesc Xs Ys c
     cs₁ = renameSDesc (ρL e₁) (ρR e₁) c₀
-    Lt = sem (leafBelowS d le_n c₀)
+    Lt = sem (relBelowS d le_n c₀)
     Xs₁ = map (renameVar (ρL e₁)) Xs
     Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) c
 
-  -- the target leaf, read in a future of w₁
+  -- the target relation, read in a future of w₁
   readT : ∀ {w′} (e : w′ ⊒ w₁) k {V V′}
-    → leafBelowS d le_s cs₁ k w′ (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-        (transportLeaf (ρL e₁) (ρR e₁) Lt)) V V′
+    → relBelowS d le_s cs₁ k w′ (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) V V′
+    → varRel d k w′ (transportRel (ρL e) (ρR e)
+        (transportRel (ρL e₁) (ρR e₁) Lt)) V V′
   readT e k r =
-    leafBelowS-up d le_s le_n c₀ s≤n _ _ _
-      (to (leafBelowS-ren d le_s (ρL e₁) (ρR e₁) c₀ k _ _ _) r)
+    relBelowS-up d le_s le_n c₀ s≤n _ _ _
+      (to (relBelowS-ren d le_s (ρL e₁) (ρR e₁) c₀ k _ _ _) r)
 
   -- the representation of the new seal
   repβ′ : ∀ {w′} (e : w′ ⊒ w₁)
@@ -1521,12 +1521,12 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
           (coh-ty e (renameᵗ (toRenameᵗ (ρS e₁)) Tr))))
 
   -- the conceal at the same stage, strictly below the bound: the
-  -- target leaf, sealed, is the prefixed descriptor's leaf
+  -- target relation, sealed, is the prefixed descriptor's relation
   conS : ∀ (β′ : TyVar (storeR w₁)) {Tr} → repR Ys c ≡ ιT w Tr
     → UpBR d s n → ∀ {w′} (e : w′ ⊒ w₁) {k} → rBelow d k s → ∀ {Vl Wr}
-    → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-        (transportLeaf (ρL e₁) (ρR e₁) Lt)) Vl Wr
-    → leafBelowS d le_s
+    → varRel d k w′ (transportRel (ρL e) (ρR e)
+        (transportRel (ρL e₁) (ρR e₁) Lt)) Vl Wr
+    → relBelowS d le_s
         (sdesc Xs₁ (rseal (toRenameᵗ (ιʷ w₁) β′) ∷ Ys₁) c₁) k w′
         (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl
         (Wr ↓ seal (toRenameᵗ (ρS e) β′) (TrS Tr e))
@@ -1545,7 +1545,7 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     → repR Ys c ≡ ιT w Tr → UpBR d s n
     → SealR d s w₁ (r-pair {Φ = pair Φ} {X = zero} ↔-here β′)
         (extPairI T (ιT w₁ (＇ β′))
-          (sem (leafBelowS d le_s
+          (sem (relBelowS d le_s
             (sdesc Xs₁ (rseal (toRenameᵗ (ιʷ w₁) β′) ∷ Ys₁) c₁)))
           (δt ↑ᴵ e₁))
         (extPairI (repL Xs c) (ιT w Tr) Lt δt ↑ᴵ e₁) ((Tr •ˢ σt) ↑ˢ e₁)
@@ -1554,32 +1554,32 @@ module SealNewR (d : Dir) {s n a b} (le_s : s ≤′ a) (le_n : n ≤′ b)
     β″ = toRenameᵗ (ιʷ w₁) β′
 
     rev : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Vr}
-      → leafBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) k w′
+      → relBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) k w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl Vr
       → sealedR (toRenameᵗ (ρS e) β′) (TrS Tr e)
-          (leafRel d (rStage d k) w′ (transportLeaf (ρL e) (ρR e)
-            (transportLeaf (ρL e₁) (ρR e₁) Lt))) Vl Vr
+          (varRel d (rStage d k) w′ (transportRel (ρL e) (ρR e)
+            (transportRel (ρL e₁) (ρR e₁) Lt))) Vl Vr
     rev {w′} e {k} pos le r =
       sealedRᴿ→ (ιʷ w′)
         (sealedRᴿ-map (eY β′ e) (eR hTr e)
-          (λ q → leafBelowS-down d le_n c₀ (rStage-≤ d k) w′ _ _
+          (λ q → relBelowS-down d le_n c₀ (rStage-≤ d k) w′ _ _
                    (readT e k q))
           (sealSR→ d le_s Xs₁ Ys₁ c₁ β″ k w′ (id↪ᵗ ∘↪ ρL e)
             (id↪ᵗ ∘↪ ρR e) r))
 
     -- one stage down in `≻`: the target is read there first
     con : ∀ {w′} (e : w′ ⊒ w₁) {k} → 0 < k → k ≤ s → ∀ {Vl Wr}
-      → leafRel d k w′ (transportLeaf (ρL e) (ρR e)
-          (transportLeaf (ρL e₁) (ρR e₁) Lt)) Vl Wr
-      → leafBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) (rStage d k) w′
+      → varRel d k w′ (transportRel (ρL e) (ρR e)
+          (transportRel (ρL e₁) (ρR e₁) Lt)) Vl Wr
+      → relBelowS d le_s (sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁) (rStage d k) w′
           (id↪ᵗ ∘↪ ρL e) (id↪ᵗ ∘↪ ρR e) Vl
           (Wr ↓ seal (toRenameᵗ (ρS e) β′) (TrS Tr e))
     con {w′} e {k} pos le r =
       conS β′ hTr up e (rBelowS d pos le)
-        (leafRel-down d (rStage-≤ d k) w′
-          (GoodLeaf-transport (ρL e) (ρR e)
-            (GoodLeaf-transport (ρL e₁) (ρR e₁)
-              (leafBelowS-good d le_n c₀)))
+        (varRel-down d (rStage-≤ d k) w′
+          (GoodRel-transport (ρL e) (ρR e)
+            (GoodRel-transport (ρL e₁) (ρR e₁)
+              (relBelowS-good d le_n c₀)))
           r)
 
 ------------------------------------------------------------------------
@@ -1590,7 +1590,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {d : Dir} {N : ℕ}
     {w : World} {δt : Interp Δ Δ′ (ΔL w) (ΔR w)} {σt : Δ′ ⇒ˢ storeR w}
     {w₁ : World} (e₁ : w₁ ⊒ w)
     {β′ : TyVar (storeR w₁)} (nb : ∀ Y → toRenameᵗ (ρS e₁) Y ≢ β′)
-    {Ls : Leaf (ΔL w₁) (ΔR w₁)} {Lt : Leaf (ΔL w) (ΔR w)}
+    {Ls : VarRel (ΔL w₁) (ΔR w₁)} {Lt : VarRel (ΔL w) (ΔR w)}
     {Tr : Ty (storeR w)} where
 
   private
@@ -1603,7 +1603,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {d : Dir} {N : ℕ}
   RConvI-newR : ∀ {Tl : Ty (ΔL w)} {T : Ty (ΔL w₁)} {Nβ}
     → T ≡ renameᵗ ρl Tl → Nβ ≤ N
     → FreshIR Φ d N w δt σt
-    → GoodLeaf Ls → GoodLeaf Lt → FreshR d w Lt Tr
+    → GoodRel Ls → GoodRel Lt → FreshR d w Lt Tr
     → SealR d Nβ w₁ (r-pair {Φ = pair Φ} {X = zero} ↔-here β′)
         (extPairI T (ιT w₁ (＇ β′)) Ls (δt ↑ᴵ e₁))
         (extPairI Tl (ιT w Tr) Lt δt ↑ᴵ e₁) ((Tr •ˢ σt) ↑ˢ e₁)
@@ -1625,20 +1625,20 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {d : Dir} {N : ℕ}
   tyR (RConvI-newR eqT le h gs gt ft si bs) (suc Y) =
     replaceTy-new ρs _ nb (σt Y)
   rcΣ (RConvI-newR eqT le h gs gt ft si bs) = bs
-  leafO (RConvI-newR eqT le h gs gt ft si bs) zero o = ⊥-elim (o refl)
-  leafO (RConvI-newR eqT le h gs gt ft si bs) (suc Z) o = ≈ˡ-refl
+  relO (RConvI-newR eqT le h gs gt ft si bs) zero o = ⊥-elim (o refl)
+  relO (RConvI-newR eqT le h gs gt ft si bs) (suc Z) o = ≈ˡ-refl
   convP (RConvI-newR eqT le h gs gt ft si bs) ↔-here o = ⊥-elim (o refl)
   convP (RConvI-newR eqT le h gs gt ft si bs) (↔-pair {X = Z} {Y = Y′} z) o =
-    fresh→convR {d = d} e₁ {L = leaf δt Z} nb (renameᵗ ρs Tr) bs
+    fresh→convR {d = d} e₁ {L = rel δt Z} nb (renameᵗ ρs Tr) bs
       (fR h z)
   genR (RConvI-newR eqT le h gs gt ft si bs) ↔-here =
     FreshR-↑ {d = d} e₁ {L = Lt} {Tr} ft
   genR (RConvI-newR eqT le h gs gt ft si bs) (↔-pair {X = Z} {Y = Y′} z) =
-    FreshR-↑ {d = d} e₁ {L = leaf δt Z} {σt Y′} (fR h z)
+    FreshR-↑ {d = d} e₁ {L = rel δt Z} {σt Y′} (fR h z)
   genRS (RConvI-newR eqT le h gs gt ft si bs) ↔-here =
     storeFreshR {d = d} {N = N} {w = w₁} {L = Ls} gs {γ′ = β′}
   genRS (RConvI-newR eqT le h gs gt ft si bs) (↔-pair {X = Z} {Y = Y′} z) =
-    FreshR-↑ {d = d} e₁ {L = leaf δt Z} {σt Y′} (fR h z)
+    FreshR-↑ {d = d} e₁ {L = rel δt Z} {σt Y′} (fR h z)
   sealR (RConvI-newR eqT le h gs gt ft si bs) = si
   oracleR (RConvI-newR eqT le h gs gt ft si bs) = OracleR-down le (forcR h)
 
@@ -1662,7 +1662,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → ∀ {Vl Vr} → Value Vl → Value Vr → allPair d n p w δs Vl Vr
     → ∀ Xs Ys c → WFDesc c → ∀ {Tr} → repR Ys c ≡ ιT w Tr
     → ℰ d n p w (extPairI (repL Xs c) (ιT w Tr)
-          (sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δt)
+          (sem (relBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δt)
         (Vl ⦂∀ substᵗ (extsᵗ (δl δt)) A [ repL Xs c ])
         ((Vr ↑ `∀↑ 〖 suc (rα m) , ⇑ᵗ (rR m σt)
                     ↑ substᵗ (extsᵗ σs) B 〗)
@@ -1689,7 +1689,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     T₁ = repL Xs₁ c₁
-    Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
+    Lt = sem (relBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₀ = RMode-↑ ρS₁ m
     m₁ = RMode-pair m₀
 
@@ -1716,8 +1716,8 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
         K₂
       where
       c″ = sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁
-      Ls = sem (leafBelowS d le_s c″)
-      gLs = leafBelowS-good d le_s c″
+      Ls = sem (relBelowS d le_s c″)
+      gLs = relBelowS-good d le_s c″
       δsβ = extPairI T₁ (ιT w₁ (＇ zero)) Ls (δs ↑ᴵ e₁)
       δtβ = extPairI T₁ (ιT w₁ (＇ zero)) Ls (δt ↑ᴵ e₁)
       δtg = extPairI Tl (ιT w Tr) Lt δt ↑ᴵ e₁
@@ -1742,7 +1742,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       psβ = pT psα ,ᵖ PreB-↑ (PreB-ext B (pT ps) Tr) e₁
       hβ = RConvI-newR e₁ (new-bind Tr) {Ls = Ls} {Lt = Lt} {Tr = Tr}
         {Tl = Tl} {T = T₁} (repL-rename ρL₁ ρR₁ Xs c) s≤N (freshTR h) gLs
-        (leafBelowS-good d (≤′-refl {n}) (sdesc Xs Ys c))
+        (relBelowS-good d (≤′-refl {n}) (sdesc Xs Ys c))
         (oracleR h (≤′-refl {n}) le (sdesc Xs Ys c) wf Tr hTr)
         (SealNewR.sealNewR d le_s (≤′-refl {n}) (≤′⇒≤ le_s) e₁ Xs Ys c
           {Φ = Φ} {δt = δt} {σt = σt} {T = T₁} zero hTr up)
@@ -1795,7 +1795,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → ∀ {Wl Wr} → Value Wl → Value Wr → allPair d n p w δt Wl Wr
     → ∀ Xs Ys c → WFDesc c → ∀ {Tr} → repR Ys c ≡ ιT w Tr
     → ℰ d n p w (extPairI (repL Xs c) (ιT w Tr)
-          (sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δs)
+          (sem (relBelowS d (≤′-refl {n}) (sdesc Xs Ys c))) δs)
         (Wl ⦂∀ substᵗ (extsᵗ (δl δs)) A [ repL Xs c ])
         ((Wr ↓ `∀↓ makeConceal (suc (rα m)) (⇑ᵗ (rR m σt))
                     (substᵗ (extsᵗ σs) B))
@@ -1827,7 +1827,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     Ys₁ = map (renameWrap ρR₁) Ys
     c₁ = renameDesc ρL₁ ρR₁ c
     T₁ = repL Xs₁ c₁
-    Lt = sem (leafBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
+    Lt = sem (relBelowS d (≤′-refl {n}) (sdesc Xs Ys c))
     m₀ = RMode-↑ ρS₁ m
     m₁ = RMode-pair m₀
 
@@ -1864,8 +1864,8 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       u≤N : upS sl d s ≤ N
       u≤N = ≤-trans u≤n (ConRb-≤ d (isNoneR m) cb)
       c″ = sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁
-      Ls = sem (leafBelowS d le_u c″)
-      gLs = leafBelowS-good d le_u c″
+      Ls = sem (relBelowS d le_u c″)
+      gLs = relBelowS-good d le_u c″
       δsβ = extPairI T₁ (ιT w₁ (＇ zero)) Ls (δs ↑ᴵ e₁)
       δtβ = extPairI T₁ (ιT w₁ (＇ zero)) Ls (δt ↑ᴵ e₁)
       δsg = extPairI Tl (ιT w Tr) Lt δs ↑ᴵ e₁
@@ -1890,7 +1890,7 @@ module PairR (d : Dir) (N : ℕ) {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
       psβ = pS psα ,ᵖ PreB-↑ (PreB-ext B (pS ps) Tr) e₁
       hβ = RConvI-newR e₁ (new-bind Tr) {Ls = Ls} {Lt = Lt} {Tr = Tr}
         {Tl = Tl} {T = T₁} (repL-rename ρL₁ ρR₁ Xs c) u≤N (freshSR h) gLs
-        (leafBelowS-good d (≤′-refl {n}) (sdesc Xs Ys c))
+        (relBelowS-good d (≤′-refl {n}) (sdesc Xs Ys c))
         (oracleR h (≤′-refl {n}) (ConRb-≤ d (isNoneR m) cb)
           (sdesc Xs Ys c) wf Tr hTr)
         (SealNewR.sealNewR d le_u (≤′-refl {n}) u≤n e₁ Xs Ys c

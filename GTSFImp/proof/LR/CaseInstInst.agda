@@ -55,12 +55,12 @@ open import proof.TypeSafety.Preservation using (reveal-zero-typing;
 open import proof.LR.WorldProps using (⊒-trans)
 open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; ≈ᴵ-sym;
   ≈ᴵ-trans; ↑ᴵ-trans)
-open import proof.LR.Monotone using (GoodI-↑; leafBelowS-good; 𝒱≤-cast)
+open import proof.LR.Monotone using (GoodI-↑; relBelowS-good; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-anti-≺;
   ℰ-anti-≻; mplug; renameMFrame)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
-  SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; leafBelow-⇔; ℰᵍ-map⁺; to; from; iff;
+  SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; relBelow-⇔; ℰᵍ-map⁺; to; from; iff;
   _⇔_; substᵗ-∘)
 open import proof.LR.PrecisionSubst using (singleˢ; substᵖ)
 open import proof.LR.ConvSyntax using (↑-pk)
@@ -110,7 +110,7 @@ allocLR ≻ {suc s} p {w} {T = T} {R} sl sr k =
     (okBindLR w T R) (k ≤-refl)
 
 ------------------------------------------------------------------------
--- The substitution X := ★ on both sides at the revealed leaf
+-- The substitution X := ★ on both sides at the revealed relation
 ------------------------------------------------------------------------
 
 -- `★⊑★` does not read the correspondence or the interpretation
@@ -122,19 +122,19 @@ allocLR ≻ {suc s} p {w} {T = T} {R} sl sr k =
 ★⇔ ≻ zero w = iff (λ r → r) (λ r → r)
 ★⇔ ≻ (suc k) w = iff (λ r → r) (λ r → r)
 
--- X paired at `★`, `★` with the leaf of `★⊑★` (bound b) is X := `★`
+-- X paired at `★`, `★` with the relation of `★⊑★` (bound b) is X := `★`
 SubI★★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} d {b n} (le : b ≤′ n) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → SubI (singleˢ (★⊑★ {Φ = Φ})) d b w
-      (extPairI ★ ★ (sem (leafBelowS d le (sdesc [] [] core★))) δ) δ
+      (extPairI ★ ★ (sem (relBelowS d le (sdesc [] [] core★))) δ) δ
 sl≡ (SubI★★ d le w δ) zero = refl
 sl≡ (SubI★★ d le w δ) (suc X) = refl
 sr≡ (SubI★★ d le w δ) zero = refl
 sr≡ (SubI★★ d le w δ) (suc Y) = refl
 sonly (SubI★★ d le w δ) (only-pair x) e {k} pos lt = 𝒱-X★ d k x _
 spair (SubI★★ d le w δ) ↔-here {w′} e {k} lt {Vl} {Vr} =
-  iff (λ r → to (★⇔ d k w′) (to (leafBelow-⇔ d le ★⊑★ []ᵛ []ᵛ lt w′ _ _) r))
-      (λ r → from (leafBelow-⇔ d le ★⊑★ []ᵛ []ᵛ lt w′ _ _)
+  iff (λ r → to (★⇔ d k w′) (to (relBelow-⇔ d le ★⊑★ []ᵛ []ᵛ lt w′ _ _) r))
+      (λ r → from (relBelow-⇔ d le ★⊑★ []ᵛ []ᵛ lt w′ _ _)
                (from (★⇔ d k w′) r))
 spair (SubI★★ d le w δ) (↔-pair x) e {k} lt = 𝒱-XY d k x _
 
@@ -307,7 +307,7 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
 
       δ₂t δ₂s : Interp Δ Δ′ (ΔL w‴) (ΔR w‴)
       δ₂t = ((δ ↑ᴵ e₁) ↑ᴵ e″) ↑ᴵ e‴
-      δ₂s = (((δ ↑ᴵ e₁) ↑ᴵ e″) ⟪ leaf ((srcI h ↑ᴵ e₁) ↑ᴵ e″) ⟫) ↑ᴵ e‴
+      δ₂s = (((δ ↑ᴵ e₁) ↑ᴵ e″) ⟪ rel ((srcI h ↑ᴵ e₁) ↑ᴵ e″) ⟫) ↑ᴵ e‴
 
       ht : δ ↑ᴵ E′ ≈ᴵ δ₂t
       ht = ≈ᴵ-sym (≈ᴵ-trans (↑ᴵ-trans (δ ↑ᴵ e₁) e‴ e″)
@@ -331,25 +331,25 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
       { sL = sL₂
       ; σR = σ₂
       ; sR = sR₂
-      ; ls = leaf ((srcI h ↑ᴵ e₁) ↑ᴵ e″)
+      ; ls = rel ((srcI h ↑ᴵ e₁) ↑ᴵ e″)
       ; good = GoodI-↑ {δ = δ ↑ᴵ e₁} (GoodI-↑ {δ = δ} (good h) e₁) e″
       ; goodS = GoodI-↑ {δ = srcI h ↑ᴵ e₁}
           (GoodI-↑ {δ = srcI h} (goodS h) e₁) e″
-      ; freshP = λ {Z} x → FreshP-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-          {rk = both} (FreshP-↑ {d = d} e₁ {L = leaf δ Z} {rk = both}
+      ; freshP = λ {Z} x → FreshP-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+          {rk = both} (FreshP-↑ {d = d} e₁ {L = rel δ Z} {rk = both}
             (freshP h x))
-      ; freshO = λ {Z} o → FreshO-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-          (FreshO-↑ {d = d} e₁ {L = leaf δ Z} (freshO h o))
-      ; freshR = λ {Z} x → FreshR-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-          (FreshR-↑ {d = d} e₁ {L = leaf δ Z} (freshR h x))
+      ; freshO = λ {Z} o → FreshO-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+          (FreshO-↑ {d = d} e₁ {L = rel δ Z} (freshO h o))
+      ; freshR = λ {Z} x → FreshR-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+          (FreshR-↑ {d = d} e₁ {L = rel δ Z} (freshR h x))
       ; freshPS = λ {Z} x → FreshP-↑ {d = d} e″
-          {L = leaf (srcI h ↑ᴵ e₁) Z} {rk = both}
+          {L = rel (srcI h ↑ᴵ e₁) Z} {rk = both}
           (FreshP-↑ {d = d} e₁ {L = ls h Z} {rk = both} (freshPS h x))
       ; freshOS = λ {Z} o → FreshO-↑ {d = d} e″
-          {L = leaf (srcI h ↑ᴵ e₁) Z}
+          {L = rel (srcI h ↑ᴵ e₁) Z}
           (FreshO-↑ {d = d} e₁ {L = ls h Z} (freshOS h o))
       ; freshRS = λ {Z} x → FreshR-↑ {d = d} e″
-          {L = leaf (srcI h ↑ᴵ e₁) Z}
+          {L = rel (srcI h ↑ᴵ e₁) Z}
           (FreshR-↑ {d = d} e₁ {L = ls h Z} (freshRS h x))
       ; starFree = λ Z ne₁ eq → starFree h Z ne₁
           (ren≡★ (toRenameᵗ (ρL e₁)) (ren≡★ (toRenameᵗ (ρL e″)) eq))
@@ -389,11 +389,11 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
     cP : SDesc (ΔL w₁) (ΔR w₁)
     cP = sdesc (zero ∷ []) (rseal α″ ∷ []) core★
 
-    Ls : Leaf (ΔL w₁) (ΔR w₁)
-    Ls = sem (leafBelowS d le_s cP)
+    Ls : VarRel (ΔL w₁) (ΔR w₁)
+    Ls = sem (relBelowS d le_s cP)
 
-    Lt : Leaf (ΔL w) (ΔR w)
-    Lt = sem (leafBelowS d le_n (sdesc [] [] core★))
+    Lt : VarRel (ΔL w) (ΔR w)
+    Lt = sem (relBelowS d le_n (sdesc [] [] core★))
 
     δsβ : Interp (suc Δ) (suc Δ′) (ΔL w₁) (ΔR w₁)
     δsβ = extPairI (＇ zero) (ιT w₁ (＇ zero)) Ls (srcI h ↑ᴵ e₁)
@@ -414,8 +414,8 @@ module InstInst {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc 
     hβ : ConvI d s both w₁ (m-pair {Φ = pair Φs} ↔-here zero) zero δsβ δtg
       σβ σg
     hβ = ConvI-newP e₁ (new-bind ★) {Ls = Ls} {Lt = Lt} {Tl = ★} {Tr = ★}
-      (new-bind ★) ≤-refl fδ (leafBelowS-good d le_s cP)
-      (leafBelowS-good d le_n (sdesc [] [] core★))
+      (new-bind ★) ≤-refl fδ (relBelowS-good d le_s cP)
+      (relBelowS-good d le_n (sdesc [] [] core★))
       (proj₁ (oracle-all d (suc s)) le_n ≤-refl (sdesc [] [] core★)
         ((λ ()) , (λ ())) ★ refl)
       (SealNewP.sealNewP d le_s le_n (n≤1+n s) e₁ [] [] core★ zero

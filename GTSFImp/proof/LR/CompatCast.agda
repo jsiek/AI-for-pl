@@ -7,10 +7,10 @@ module proof.LR.CompatCast where
 --     cast alone (`castLemmaR`).
 --   * The cast lemma's hypotheses at the fundamental lemma's
 --     interpretation (`hypF`), as the notes' paper check says:
---     `Φs = Φt = Φ` and `ls = leaf δ`, so the source interpretation is δ
+--     `Φs = Φt = Φ` and `ls = rel δ`, so the source interpretation is δ
 --     itself; the casts are read through the store embeddings (`sL`,
 --     `sR` are renamings, `renAfter … idE`), so `subst∼` at them is the
---     renaming that closing the term applies (`subst-ren`); the leaves
+--     renaming that closing the term applies (`subst-ren`); the relations
 --     are store entries, good and closed under conversions
 --     (`storeFreshP`, `storeFreshO`, `storeFreshR`); no variable is read
 --     as `★` (`starFree`, `starFreeR`: every type is a store variable).
@@ -50,7 +50,7 @@ open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
 open import proof.LR.Semantic
 open import proof.LR.Monotone using (GoodI; GoodI-↑)
-open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≈; ≈ˡ-refl;
+open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; rel≈; ≈ˡ-refl;
   ≈ᴵ-sym; 𝒱-resp; ℰ-resp; Typedᴿ-resp; ℰᵍ-≡)
 open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ)
 open import proof.LR.ConvBase using (↔-only-⊥)
@@ -76,7 +76,7 @@ private
 ------------------------------------------------------------------------
 
 storeI : (w : World) → Δ ↪ᵗ ΔL w → Δ′ ↪ᵗ storeR w
-  → (TyVar Δ → Leaf (ΔL w) (ΔR w)) → Interp Δ Δ′ (ΔL w) (ΔR w)
+  → (TyVar Δ → VarRel (ΔL w) (ΔR w)) → Interp Δ Δ′ (ΔL w) (ΔR w)
 storeI w ηL ηR ls =
   interp (λ X → ＇ toRenameᵗ ηL X)
     (λ Y → ＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) ls
@@ -84,16 +84,16 @@ storeI w ηL ηR ls =
 module _ {Φ : Corr Δ Δ′} {w : World} {ηL ηR}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ) where
 
-  storeI≈ : δ ≈ᴵ storeI w ηL ηR (leaf δ)
+  storeI≈ : δ ≈ᴵ storeI w ηL ηR (rel δ)
   δl≡ storeI≈ = δl≡ f
   δr≡ storeI≈ = δr≡ f
-  leaf≈ storeI≈ X = ≈ˡ-refl
+  rel≈ storeI≈ X = ≈ˡ-refl
 
-  storeF : FundI Φ w ηL ηR (storeI w ηL ηR (leaf δ))
+  storeF : FundI Φ w ηL ηR (storeI w ηL ηR (rel δ))
   ent storeF = ent f
   δl≡ storeF X = refl
   δr≡ storeF Y = refl
-  leaf≡ storeF = leaf≡ f
+  rel≡ storeF = rel≡ f
   tagP storeF = tagP f
   tagO storeF = tagO f
   entL storeF = entL f
@@ -151,7 +151,7 @@ record VarFacts (Φ : Corr Δ Δ′) (w : World)
     (βR : TyVar Δ′ → TyVar (storeR w)) : Set₁ where
   field
     E : TyVar Δ → Entry (ΔL w) (ΔR w)
-    leafE : ∀ Z → leaf δ Z ≡ syn (E Z)
+    relE : ∀ Z → rel δ Z ≡ syn (E Z)
     goodV : GoodI δ
     tagPV : ∀ {Z Y} → Φ ∋ Z ↔ Y
       → tag w (βL Z) ≡ (just (toRenameᵗ (ιʷ w) (βR Y)) , E Z)
@@ -162,7 +162,7 @@ open VarFacts
 factsF : ∀ {Φ : Corr Δ Δ′} {w ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL ηR δ → VarFacts Φ w δ (toRenameᵗ ηL) (toRenameᵗ ηR)
 E (factsF f) = ent f
-leafE (factsF f) = leaf≡ f
+relE (factsF f) = rel≡ f
 goodV (factsF f) = goodF f
 tagPV (factsF f) = tagP f
 tagOV (factsF f) = tagO f
@@ -172,7 +172,7 @@ VarFacts-↑ : ∀ {Φ : Corr Δ Δ′} {w w′ : World} {δ : Interp Δ Δ′ (
   → VarFacts Φ w′ (δ ↑ᴵ e) (λ Z → toRenameᵗ (ρL e) (βL Z))
       (λ Y → toRenameᵗ (ρS e) (βR Y))
 E (VarFacts-↑ v e) Z = renameEntry (ρL e) (ρR e) (E v Z)
-leafE (VarFacts-↑ v e) Z = cong (transportLeaf (ρL e) (ρR e)) (leafE v Z)
+relE (VarFacts-↑ v e) Z = cong (transportRel (ρL e) (ρR e)) (relE v Z)
 goodV (VarFacts-↑ {δ = δ} v e) = GoodI-↑ {δ = δ} (goodV v) e
 tagPV (VarFacts-↑ {βL = βL} {βR} v e) {Z} {Y} x =
   trans (tags≡ e (βL Z))
@@ -209,37 +209,37 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} (w : World)
   varFund : VarI Φ Φ d w δ δ sL sR
   VarI.selfP varFund {Z} {Y′} x x′ k =
     CastRel-≡ d k (sym⟨⟩ (shSelf hL Z)) (sym⟨⟩ (shSelf hR Y′))
-      (NewVarP.newSelf d w x x′ g (tagPV vf x) refl (leafE vf Z)
-        (leafE vf Z) k)
+      (NewVarP.newSelf d w x x′ g (tagPV vf x) refl (relE vf Z)
+        (relE vf Z) k)
   VarI.selfPL varFund {Z} {Y′} x x′ k =
     CastRel-≡ d k (sym⟨⟩ (shSelf hL Z)) (λ V → refl)
-      (NewVarP.newSelfL d w x x′ g (tagPV vf x) refl (leafE vf Z)
-        (leafE vf Z) k)
+      (NewVarP.newSelfL d w x x′ g (tagPV vf x) refl (relE vf Z)
+        (relE vf Z) k)
   VarI.selfO varFund {Z} o o′ k =
     CastRel-≡ d k (sym⟨⟩ (shSelf hL Z)) (λ V → refl)
-      (NewVar.newSelf d w o o′ g g (tagOV vf o) (leafE vf Z) (leafE vf Z) k)
+      (NewVar.newSelf d w o o′ g g (tagOV vf o) (relE vf Z) (relE vf Z) k)
   VarI.toP varFund {Z} {Y′} x eq t eq′ t′ k
       with shTo hL Z eq t | shTo hR Y′ eq′ t′
   VarI.toP varFund {Z} {Y′} x eq t eq′ t′ k | gl , hl | gr , hr =
     CastRel-≡ d k (sym⟨⟩ hl) (sym⟨⟩ hr)
-      (NewVarP.newTo d w x x {δs = δ} g (tagPV vf x) refl (leafE vf Z)
-        (leafE vf Z) k gl gr)
+      (NewVarP.newTo d w x x {δs = δ} g (tagPV vf x) refl (relE vf Z)
+        (relE vf Z) k gl gr)
   VarI.toO varFund {Z} o eq t k with shTo hL Z eq t
   VarI.toO varFund {Z} o eq t k | gl , hl =
     CastRel-≡ d k (sym⟨⟩ hl) (λ V → refl)
-      (NewVar.newTo d w o o g g (tagOV vf o) (leafE vf Z)
-        (leafE vf Z) k gl)
+      (NewVar.newTo d w o o g g (tagOV vf o) (relE vf Z)
+        (relE vf Z) k gl)
   VarI.fromP varFund {Z} {Y′} x eq t eq′ t′ k
       with shFrom hL Z eq t | shFrom hR Y′ eq′ t′
   VarI.fromP varFund {Z} {Y′} x eq t eq′ t′ k | gl , hl | gr , hr =
     CastRel-≡ d k (sym⟨⟩ hl) (sym⟨⟩ hr)
       (NewVarP.newFrom d w x x {δs = δ} g (tagPV vf x) refl
-        (leafE vf Z) (leafE vf Z) k gl gr)
+        (relE vf Z) (relE vf Z) k gl gr)
   VarI.fromO varFund {Z} o eq t k with shFrom hL Z eq t
   VarI.fromO varFund {Z} o eq t k | gl , hl =
     CastRel-≡ d k (sym⟨⟩ hl) (λ V → refl)
-      (NewVar.newFrom d w o o g g (tagOV vf o) (leafE vf Z)
-        (leafE vf Z) k gl)
+      (NewVar.newFrom d w o o g g (tagOV vf o) (relE vf Z)
+        (relE vf Z) k gl)
   VarI.genTo varFund x o eq′ t′ k = ⊥-elim (↔-only-⊥ x o)
   VarI.genFrom varFund o x eq′ t′ k = ⊥-elim (↔-only-⊥ x o)
 

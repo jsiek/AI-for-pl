@@ -373,7 +373,7 @@ closed value at `∀X. X`) needs no typing hypothesis.
 
 The cast lemma: the same cast `c` on both sides, its variables read by
 the interpretation (names, or semantic variables of mode `X∼X`);
-related values at `A` give casts in `ℰ⟦B⟧`.  With an arbitrary leaf
+related values at `A` give casts in `ℰ⟦B⟧`.  With an arbitrary
 relation at every name and every semantic variable:
 
 - `id`, `↦`, grounds, `ground`/`expand` factoring: as in the
@@ -395,10 +395,10 @@ relation at every name and every semantic variable:
   inspected.
 - `∀ᶜ c` (the case that failed): given `T`, `T′`, `R`, `β-∀` on both
   sides runs the cast `c [T]ᶜ` against `c [T′]ᶜ`.  These are `c` with
-  each leaf `id X` replaced by `refl∼ T` on the left and `refl∼ T′` on
+  each `id X` replaced by `refl∼ T` on the left and `refl∼ T′` on
   the right (under `∀ᶜ`, `X` has mode `X∼X`, so it has no other
   occurrences, and `inst`/`gen` never factor at it).  The cast lemma
-  runs on `c` with `X` read as `sem T T′ R`; at a leaf it needs
+  runs on `c` with `X` read as `sem T T′ R`; at each `id X` it needs
   `R≈(V, V′) ⟹ R≈(V ⟨ refl∼ T ⟩, V′ ⟨ refl∼ T′ ⟩)` (or the cast
   steps away by `β-id` when `T` is atomic), which is the closure.  Not
   inspected: **the closure repairs the case.**
@@ -796,8 +796,8 @@ same would happen under (B): the example has no `∀ᶜ` cast.
 Every wrapper that can reach a semantic position is identity-shaped: a
 reflexive cast `refl∼ T` (from `β-∀`), or a conversion
 `〖 α , S ↑ T 〗` / `makeConceal α S T` with `α` not occurring in `T`
-(from `β-Λ`, `β-gen`, `β-inst`, `β-reveal-∀`, `β-conceal-∀`), which has
-no `seal`/`unseal` leaf.
+(from `β-Λ`, `β-gen`, `β-inst`, `β-reveal-∀`, `β-conceal-∀`), which
+contains no `seal`/`unseal`.
 
 Options:
 

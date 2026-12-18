@@ -143,7 +143,7 @@ V6 : Dir → Set₁
 V6 d = ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {C : Ty Δ} {C′ : Ty (suc Δ′)}
     (nv : NonVar C′) (z′ : zero ∈ᵗ C′) (q : Φ ⊢ C ⊑ `∀ C′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-  → GoodI δ → (∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+  → GoodI δ → (∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
   → PreB w (δr δ) σ (`∀ C′)
   → ∀ {Q V} → Value Q → Value V → Typedᴿ w (substᵗ (δr δ) (`∀ C′)) V
   → ∀ {K₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {P : Term Θ₂}

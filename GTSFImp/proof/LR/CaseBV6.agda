@@ -11,7 +11,7 @@ module proof.LR.CaseBV6 where
 --     descriptor sealed at α′, the reveal of α′ as `★`, the reading of X
 --     paired at `★` as left-only), carried to the clause's world by
 --     `ℰ-replay≻ᵛ`, `ℰ-replay≺ᵛ`.  In `≺` the replay is at the clause's
---     stage with the clause's leaf bound; in `≻` at K₀ + n′, bound one
+--     stage with the clause's relation bound; in `≻` at K₀ + n′, bound one
 --     above, read back by `lowOnly`.
 
 open import Data.Empty using (⊥-elim)
@@ -43,14 +43,14 @@ open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-trans; ∘↪-idʳ;
   ⊒-refl; renameDesc-id; map-renameVar-id; map-renameWrap-id;
   ∘↪-idˡ; Grows-id; stepExt)
-open import proof.LR.InterpProps using (_≈ˡ_; _≈ᴵ_; δl≡; δr≡; leaf≈;
+open import proof.LR.InterpProps using (_≈ˡ_; _≈ᴵ_; δl≡; δr≡; rel≈;
   ≈ˡ-refl; ≈ˡ-sym; ≈ᴵ-refl; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans; ↑ᴵ-resp;
   extPairI-resp; exts-cong; ℰᵍ-≡; ℰᵍ-map; 𝒱≤-resp; 𝒱-resp; ℰ-resp;
   transportI-id)
 open import proof.LR.Expression using (ℰ-bind₂; MFrame; mplug;
   renameMFrame)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI;
-  GoodI-extPairI; onlyLeafS-good; leafBelowS-good; 𝒱≤-cast)
+  GoodI-extPairI; onlyRelS-good; relBelowS-good; 𝒱≤-cast)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
   SubI-↑; 𝒱-subst; 𝒱-XY; 𝒱-X★; to; ℰᵍ-map⁺)
 open import proof.LR.PrecisionSubst using (substᵖ)
@@ -62,14 +62,14 @@ open import proof.LR.ConvRight using (FreshR; FreshR-↑; FreshIR; SealR;
   r-pair; RConvI; RConvI-↑; RConvI-newR; revR; rcRenR; module SealNewR;
   worldR; extR)
 open import proof.LR.ConvClose using (PreB-map; oracle-all; oracleR-all;
-  leafFreshR★)
+  relFreshR★)
 open import proof.LR.ConvMain using (allOnly-from)
 open import proof.LR.Replay using (replay-⊒; replayW; replayPre;
   grows-unique; release-coh; ℰ-replay≻ᵛ; ℰ-replay≺ᵛ)
 open import proof.LR.CastLemma using (arrW; arrE; pairStarˢ; pairStarᵖ;
   ℰ-down; 𝒱-at; only→𝒱; lowOnly; r≻)
 open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.Case6 using (FreshR-resp; leafRev; leafCon;
+open import proof.LR.Case6 using (FreshR-resp; relRev; relCon;
   SealR-tgt; upRefl; ≈ˡ-≡; rightStar; allPair-of)
 open import proof.LR.CaseBClose using (Ir; closeQ; vst; nonVarL; V6; vstB)
 open import proof.LR.CaseBUnwrap using (ℰᵘ; ℰᵘ-anti-≺; ℰᵘ-anti-≻;
@@ -88,7 +88,7 @@ open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.Expression using (Typedᴿ-mono)
 open import proof.LR.FrameProps using (frame-steps)
 open import proof.LR.InterpProps using (extOnlyI-resp; Typedᴿ-≡)
-open import proof.LR.Monotone using (onlyLeafS-≈; 𝒱-down)
+open import proof.LR.Monotone using (onlyRelS-≈; 𝒱-down)
 open import proof.LR.ConvMain using (𝒱-∀⊑∀)
 open import proof.LR.SubstLemma using (from)
 open import proof.LR.ConvRight using (tagsR; okBindR)
@@ -116,7 +116,7 @@ open★ {C = `∀ A} nv z ()
 module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     {C′ : Ty (suc Δ′)} (q′ : pair Φ ⊢ C₀ ⊑ C′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
     (preC : PreB w (δr δ) σ (`∀ C′))
     {Q : Term (ΔL w)} {V : Term (storeR w)}
     {K₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {P : Term Θ₂}
@@ -171,9 +171,9 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     D₀ = ≈ᴵ-trans (↑ᴵ-trans (δ ↑ᴵ e₁) e (arrE w₁ st))
       (↑ᴵ-trans δ (replay-⊒ X₁) e₁)
 
-    -- the goal's interpretation, its new leaf bounded by suc b
+    -- the goal's interpretation, its new relation bounded by suc b
     δ₃ : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
-    δ₃ = extOnlyI T (sem (onlyLeafS d (≤′-refl {suc b}) c)) δ₀
+    δ₃ = extOnlyI T (sem (onlyRelS d (≤′-refl {suc b}) c)) δ₀
 
     Il : Term (ΔL w′)
     Il = renameᵗᵐ (ρL e) Q ⦂∀ substᵗ (extsᵗ (δl δ₀)) C₀ [ T ]
@@ -186,10 +186,10 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     cP = sdesc (SDesc.sealsL c) (rseal α″ ∷ SDesc.sealsR c) (SDesc.core c)
 
     δP : Interp (suc Δ) (suc Δ′) (ΔL wR) (ΔR wR)
-    δP = extPairI T (ιT wR (＇ zero)) (sem (leafBelowS d le₀ cP)) δ₀
+    δP = extPairI T (ιT wR (＇ zero)) (sem (relBelowS d le₀ cP)) δ₀
 
     δQ : Interp (suc Δ) (suc Δ′) (ΔL wR) (ΔR wR)
-    δQ = extPairI T ★ (sem (onlyLeafS d (≤′-refl {suc b}) c)) δ₀
+    δQ = extPairI T ★ (sem (onlyRelS d (≤′-refl {suc b}) c)) δ₀
 
     Ir₀ : Term (storeR wR)
     Ir₀ = ⇑ᵗᵐ V ⦂∀ (bind ★ ▷ᵇ A₀) [ ＇ zero ]
@@ -213,7 +213,7 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     clauseP =
       ℰ-down d s≤ q′ wR
         (GoodI-extPairI {T = T} {T′ = ιT wR (＇ zero)} {δ = δ₀}
-          (leafBelowS-good d le₀ cP) g₀)
+          (relBelowS-good d le₀ cP) g₀)
         (ℰᵍ-≡ eqL eqR
           (ℰᵍ-map d (suc b) wR
             (λ le′ w″ e′ V′ V″ x →
@@ -224,7 +224,7 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       where
       B₀ = substᵗ (extsᵗ (σ ↑ˢ E₀)) C′
 
-      eqv : extPairI T (ιT wR (＇ zero)) (sem (leafBelowS d le₀ cP))
+      eqv : extPairI T (ιT wR (＇ zero)) (sem (relBelowS d le₀ cP))
           (δ ↑ᴵ E₀) ≈ᴵ δP
       eqv = extPairI-resp ≈ˡ-refl (≈ᴵ-sym D₀)
 
@@ -244,7 +244,7 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
         (cong (λ r → renameᵗᵐ r V) ρSE₀)
         (trans (substᵗ-cong C′ (exts-cong pw)) (annot ★ σ C′))
 
-    -- X paired at right type `★` read as X left-only, at the same leaf
+    -- X paired at right type `★` read as X left-only, at the same relation
     subI : SubI (pairStarˢ {Ψ = Φ}) d (suc s) wR δQ δ₃
     sl≡ subI zero = refl
     sl≡ subI (suc X) = refl
@@ -301,8 +301,8 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     fIR : FreshIR Φ d (suc b) W₀ δ₀ σ₀
     fIR = record
       { fgoodR = g₀
-      ; fR = λ {Z} z → FreshR-resp (≈ˡ-sym (leaf≈ D₀ Z))
-               (FreshR-↑ {d = d} R₀ {L = leaf δ Z} (fR z))
+      ; fR = λ {Z} z → FreshR-resp (≈ˡ-sym (rel≈ D₀ Z))
+               (FreshR-↑ {d = d} R₀ {L = rel δ Z} (fR z))
       ; forcR = oracleR-all d (suc b)
       }
 
@@ -311,22 +311,22 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       (rseal α″ ∷ map (renameWrap id↪ᵗ) (SDesc.sealsR c))
       (renameDesc id↪ᵗ id↪ᵗ (SDesc.core c))
 
-    Ls : Leaf (ΔL wR) (ΔR wR)
-    Ls = sem (leafBelowS d le₀ cS)
+    Ls : VarRel (ΔL wR) (ΔR wR)
+    Ls = sem (relBelowS d le₀ cS)
 
-    Lt : Leaf (ΔL wR) (ΔR wR)
-    Lt = sem (onlyLeafS d (≤′-refl {suc b}) c)
+    Lt : VarRel (ΔL wR) (ΔR wR)
+    Lt = sem (onlyRelS d (≤′-refl {suc b}) c)
 
-    gLt = onlyLeafS-good d (≤′-refl {suc b}) c
+    gLt = onlyRelS-good d (≤′-refl {suc b}) c
 
-    Ls≈ : sem (leafBelowS d le₀ cP) ≈ˡ Ls
+    Ls≈ : sem (relBelowS d le₀ cP) ≈ˡ Ls
     Ls≈ =
       ≈ˡ-≡ (trans
-        (cong₂ (λ Xs cd → sem (leafBelowS d le₀
+        (cong₂ (λ Xs cd → sem (relBelowS d le₀
                  (sdesc Xs (rseal α″ ∷ SDesc.sealsR c) cd)))
           (sym (map-renameVar-id (SDesc.sealsL c)))
           (sym (renameDesc-id (SDesc.core c))))
-        (cong (λ Ys → sem (leafBelowS d le₀
+        (cong (λ Ys → sem (relBelowS d le₀
                 (sdesc (map (renameVar id↪ᵗ) (SDesc.sealsL c)) (rseal α″ ∷ Ys)
                   (renameDesc id↪ᵗ id↪ᵗ (SDesc.core c)))))
           (sym (map-renameWrap-id (SDesc.sealsR c)))))
@@ -345,10 +345,10 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       SealR-tgt {Φ = pair Φ} {x = ↔-here} {α′ = zero}
         {δs = extPairI T (ιT wR (＇ zero)) Ls (δ₀ ↑ᴵ E₁)}
         {δt = extPairI (repL (SDesc.sealsL c) (SDesc.core c)) ★
-                (sem (leafBelowS d (≤′-refl {suc b}) c)) δ₀ ↑ᴵ E₁}
+                (sem (relBelowS d (≤′-refl {suc b}) c)) δ₀ ↑ᴵ E₁}
         {δt′ = extPairI T ★ Lt δ₀ ↑ᴵ E₁} {σt = (★ •ˢ σ₀) ↑ˢ E₁}
-        (λ e₃ pos le r → leafRev d c oc pos le _ (τLe e₃) (τRe e₃) r)
-        (λ e₃ pos le r → leafCon d c oc pos le _ (τLe e₃) (τRe e₃) r)
+        (λ e₃ pos le r → relRev d c oc pos le _ (τLe e₃) (τRe e₃) r)
+        (λ e₃ pos le r → relCon d c oc pos le _ (τLe e₃) (τRe e₃) r)
         (SealNewR.sealNewR d le₀ (≤′-refl {suc b}) ≤-refl E₁
           (SDesc.sealsL c) (SDesc.sealsR c) (SDesc.core c) {Φ = Φ}
           {δt = δ₀} {σt = σ₀} {T = T} zero rs★ (upRefl d (suc b)))
@@ -363,8 +363,8 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       (extPairI T ★ Lt δ₀ ↑ᴵ E₁)
       (＇ zero •ˢ (σ₀ ↑ˢ E₁)) ((★ •ˢ σ₀) ↑ˢ E₁)
     hβ = RConvI-newR E₁ (new-bind ★) {Ls = Ls} {Lt = Lt} {Tr = ★} {Tl = T}
-      {T = T} (sym (renameTy-id T)) ≤-refl fIR (leafBelowS-good d le₀ cS)
-      gLt (leafFreshR★ gLt) sealβ (bind-Σ (ΣR w) ★)
+      {T = T} (sym (renameTy-id T)) ≤-refl fIR (relBelowS-good d le₀ cS)
+      gLt (relFreshR★ gLt) sealβ (bind-Σ (ΣR w) ★)
 
     psβ : PreS wR (extPairI T (ιT wR (＇ zero)) Ls (δ₀ ↑ᴵ E₁))
       (extPairI T ★ Lt δ₀ ↑ᴵ E₁)
@@ -395,10 +395,10 @@ module Pair (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     inner = innerFrom revealK
 
   gδ₃ : ∀ {w′} (e : w′ ⊒ a) (b : ℕ) (c : SDesc (ΔL w′) (ΔR w′))
-    → GoodI (extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {b}) c))
+    → GoodI (extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {b}) c))
         (δa ↑ᴵ e))
   gδ₃ e b c = GoodI-extOnlyI {T = leftTyS c} {δ = δa ↑ᴵ e}
-    (onlyLeafS-good d (≤′-refl {b}) c)
+    (onlyRelS-good d (≤′-refl {b}) c)
     (GoodI-↑ {δ = δa}
       (GoodI-↑ {δ = δ ↑ᴵ e₁} (GoodI-↑ {δ = δ} g e₁) (arrE w₁ st)) e)
 
@@ -417,7 +417,7 @@ PairClause d {C₀ = C₀} {C′} q′ w {δ} {Q} {P = P} st m =
   ∀ {w′} (e : w′ ⊒ arrW (worldR w ★) st) {n′} → n′ ≤ m
   → (c : SDesc (ΔL w′) (ΔR w′)) → OnlyS c
   → ℰ d n′ (pairStarᵖ q′) w′
-      (extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {n′}) c))
+      (extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {n′}) c))
         (((δ ↑ᴵ extR w ★) ↑ᴵ arrE (worldR w ★) st) ↑ᴵ e))
       (renameᵗᵐ (ρL e) Q
         ⦂∀ substᵗ (extsᵗ (δl
@@ -428,7 +428,7 @@ PairClause d {C₀ = C₀} {C′} q′ w {δ} {Q} {P = P} st m =
 pairClause : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     {C′ : Ty (suc Δ′)} (q′ : pair Φ ⊢ C₀ ⊑ C′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
     (preC : PreB w (δr δ) σ (`∀ C′))
     {Q : Term (ΔL w)} {V : Term (storeR w)}
     {K₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {P : Term Θ₂}
@@ -464,7 +464,7 @@ pairClause ≻ q′ w σ g fR preC {K₀ = K₀} run vP st {m} hyp {w′} e {n�
   module P = Pair ≻ q′ w σ g fR preC run vP st hyp
 
   δb : ℕ → Interp _ _ (ΔL w′) (ΔR w′)
-  δb b = extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (≤′-refl {b}) c)) (P.δa ↑ᴵ e)
+  δb b = extOnlyI (leftTyS c) (sem (onlyRelS ≻ (≤′-refl {b}) c)) (P.δa ↑ᴵ e)
 
 -- the partner of the right's binder occurs in the left body
 pairZ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)} {C′ : Ty (suc Δ′)}
@@ -477,7 +477,7 @@ pairV6 : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     {C′ : Ty (suc Δ′)} (nv : NonVar C′) (z′ : zero ∈ᵗ C′)
     (q′ : pair Φ ⊢ C₀ ⊑ C′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
     (preC : PreB w (δr δ) σ (`∀ C′))
     {Q : Term (ΔL w)} {V : Term (storeR w)}
     {K₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {P : Term Θ₂}
@@ -505,7 +505,7 @@ V6q : Dir → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {C : Ty Δ} {C′ : Ty (suc Δ
   → NonVar C′ → zero ∈ᵗ C′ → Φ ⊢ C ⊑ `∀ C′ → Set₁
 V6q d {Δ} {Δ′} {Φ} {C} {C′} nv z′ q =
   ∀ (w : World) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-  → GoodI δ → (∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+  → GoodI δ → (∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
   → PreB w (δr δ) σ (`∀ C′)
   → ∀ {Q V} → Value Q → Value V → Typedᴿ w (substᵗ (δr δ) (`∀ C′)) V
   → ∀ {K₀ Θ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂} {P : Term Θ₂}
@@ -587,7 +587,7 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     (a₀ : NonVar C₀) (z₀ : zero ∈ᵗ C₀) (q′ : only Φ ⊢ C₀ ⊑ `∀ C′)
     (ih : V6q d nv z′ q′)
     (w : World) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
     (preC : PreB w (δr δ) σ (`∀ C′))
     {Q : Term (ΔL w)} {V : Term (storeR w)} (vQ : Value Q) (vV : Value V)
     (tV : Typedᴿ w (substᵗ (δr δ) (`∀ C′)) V)
@@ -661,10 +661,10 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       (↑ᴵ-trans δ (⊒-trans e (arrE w₁ st)) e₁)
 
     δb : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
-    δb = extOnlyI T (sem (onlyLeafS d (≤′-refl {s}) c)) δ₀
+    δb = extOnlyI T (sem (onlyRelS d (≤′-refl {s}) c)) δ₀
 
     gb : GoodI δb
-    gb = GoodI-extOnlyI {T = T} {δ = δ₀} (onlyLeafS-good d (≤′-refl {s}) c)
+    gb = GoodI-extOnlyI {T = T} {δ = δ₀} (onlyRelS-good d (≤′-refl {s}) c)
       g₀
 
     Ml : Term (ΔL w′)
@@ -683,8 +683,8 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
               (𝒱≤-resp d (≤′-trans le′ le₀) q′ w″ (↑ᴵ-resp eqv e′) x))
           (allH R₀ le₀ c oc))
       where
-      eqv : extOnlyI T (sem (onlyLeafS d le₀ c)) (δ ↑ᴵ R₀) ≈ᴵ δb
-      eqv = extOnlyI-resp (onlyLeafS-≈ d le₀ ≤′-refl c) (≈ᴵ-sym D₀)
+      eqv : extOnlyI T (sem (onlyRelS d le₀ c)) (δ ↑ᴵ R₀) ≈ᴵ δb
+      eqv = extOnlyI-resp (onlyRelS-≈ d le₀ ≤′-refl c) (≈ᴵ-sym D₀)
 
       eqL : renameᵗᵐ (ρL R₀) Q ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ R₀))) C₀ [ T ]
         ≡ Ml
@@ -722,11 +722,11 @@ module Only (d : Dir) {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
       σeq : ∀ Y → (σ ↑ˢ E₃) Y ≡ σ Y
       σeq Y = trans (renameᵗ-cong (σ Y) idS) (renameᵗ-id (σ Y))
 
-      fR₃ : ∀ {Z Y} → only Φ ∋ Z ↔ Y → FreshR d w₃ (leaf δ₃ Z) (σ Y)
+      fR₃ : ∀ {Z Y} → only Φ ∋ Z ↔ Y → FreshR d w₃ (rel δ₃ Z) (σ Y)
       fR₃ (↔-only {X = Z} {Y = Y} x) =
-        subst (FreshR d w₃ (leaf δ₃ (suc Z))) (σeq Y)
-          (FreshR-resp (≈ˡ-sym (leaf≈ D₃ Z))
-            (FreshR-↑ {d = d} E₃ {L = leaf δ Z} (fR x)))
+        subst (FreshR d w₃ (rel δ₃ (suc Z))) (σeq Y)
+          (FreshR-resp (≈ˡ-sym (rel≈ D₃ Z))
+            (FreshR-↑ {d = d} E₃ {L = rel δ Z} (fR x)))
 
       preC₃ : PreB w₃ (δr δ₃) σ (`∀ C′)
       preC₃ = PreB-σ σeq (PreB-map (δr≡ D₃) (PreB-↑ preC E₃))
@@ -766,7 +766,7 @@ onlyClause : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
     (a₀ : NonVar C₀) (z₀ : zero ∈ᵗ C₀) (q′ : only Φ ⊢ C₀ ⊑ `∀ C′)
     (ih : V6q d nv z′ q′)
     (w : World) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (σ : Δ′ ⇒ˢ storeR w)
-    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (leaf δ Z) (σ Y))
+    (g : GoodI δ) (fR : ∀ {Z Y} → Φ ∋ Z ↔ Y → FreshR d w (rel δ Z) (σ Y))
     (preC : PreB w (δr δ) σ (`∀ C′))
     {Q : Term (ΔL w)} {V : Term (storeR w)} (vQ : Value Q) (vV : Value V)
     (tV : Typedᴿ w (substᵗ (δr δ) (`∀ C′)) V)
@@ -778,7 +778,7 @@ onlyClause : ∀ d {Δ Δ′} {Φ : Corr Δ Δ′} {C₀ : Ty (suc Δ)}
   → ∀ {w′} (e : w′ ⊒ arrW (worldR w ★) st) {n′} → n′ ≤ m
   → (c : SDesc (ΔL w′) (ΔR w′)) → OnlyS c
   → ℰ d n′ (closeQ nv z′ q′) w′
-      (extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {n′}) c))
+      (extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {n′}) c))
         (((δ ↑ᴵ extR w ★) ↑ᴵ arrE (worldR w ★) st) ↑ᴵ e))
       (renameᵗᵐ (ρL e) Q
         ⦂∀ substᵗ (extsᵗ (δl
@@ -809,7 +809,7 @@ onlyClause ≻ nv z′ a₀ z₀ q′ ih w σ g fR preC vQ vV tV {K₀ = K₀} r
     (≤⇒≤′ (s≤s (+-monoʳ-≤ K₀ le))) c oc
 
   δb : ℕ → Interp _ _ (ΔL w′) (ΔR w′)
-  δb b = extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (≤′-refl {b}) c)) (O.δa ↑ᴵ e)
+  δb b = extOnlyI (leftTyS c) (sem (onlyRelS ≻ (≤′-refl {b}) c)) (O.δa ↑ᴵ e)
 
 ------------------------------------------------------------------------
 -- The value-level case 6

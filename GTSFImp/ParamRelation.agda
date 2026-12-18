@@ -119,7 +119,7 @@ data Refl : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set w
   refl-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)} {c : extᵐ μ ⊢ A ∼ B}
     → Refl c → Refl (∀ᶜ c)
 
--- conversions with no seal or unseal leaf: what 〖 α , S ↑ T 〗 and
+-- conversions containing no seal or unseal: what 〖 α , S ↑ T 〗 and
 -- makeConceal α S T are when α does not occur in T
 mutual
   data SealFree↑ : ∀ {Δ} {A B : Ty Δ} → Conv↑ Δ A B → Set where

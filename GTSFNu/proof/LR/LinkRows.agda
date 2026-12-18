@@ -7,17 +7,12 @@ module proof.LR.LinkRows where
 --     heads as `proof.LR.CastInduction` dispatches, with the hypothesis
 --     `Below` at the pairs the analogous `∀⊑` rows use.
 --   * Every row against a right `inst` is `RightInst.rightInstRow`.
---   * Premises: two rows not yet proved (`LinkOpen`):
---       - `instLink`: left `inst` from `∀⊑ᴸ`, against a right cast other
---         than an injection, `id ★` and `inst`, the hypothesis at the
---         left body against the whole right cast (as
---         `CaseInstInst.caseInstOnly`).  Example: left
---         `inst (？X ↦ X!)` on `Λ ƛ x`, right `id Y ↦ id Y`, from
---         `∀X.X→X ⊑ Y→Y` (X linked to Y) to `★→★ ⊑ Y→Y`.
---       - `genLinkVal`: left `gen` into `∀⊑ᴸ`, against a right value
---         cast (as `CaseGen.caseGenVal`).  Example: left
---         `gen ((X!) ↦ (？X))`, right `id Y ↦ id Y`, from `★→★ ⊑ Y→Y` to
---         `∀X.X→X ⊑ Y→Y`.
+--   * A left `inst` from `∀⊑ᴸ` is `proof.LR.LinkInst.instLink`.
+--   * Premise: the row not yet proved (`GenLinkVal`): a left `gen`
+--     into `∀⊑ᴸ`, against a right value cast (as `CaseGen.caseGenVal`).
+--     Example: left `gen (X! ↦ ？X) : ★→★ ∼ ∀X.X→X` on `ƛ x`, right
+--     `Y! ↦ ？Y` on `ƛ y`, from `★→★ ⊑ ★→★` to `∀X.X→X ⊑ Y→Y` (X
+--     linked to Y).
 --   * Every other link row is proved: lemma L with both bodies linked
 --     (`proof.LR.LinkLL`, `linkLL`, for `castLemmaL`), `linkToLink`
 --     (`proof.LR.LinkLL`), `onlyToLink` (`proof.LR.LinkRowsOnly`),
@@ -50,6 +45,7 @@ open import proof.LR.CastRows using (Below; CaseAt; IsLink; isLink;
   Step; lt-bodies; lt!; lt？; noZero★; pairNotOnly)
 open import proof.LR.CastInductionL using (castLemmaL)
 open import proof.LR.RightInst using (rightInstRow)
+open import proof.LR.LinkInst using (instLink)
 open import proof.LR.LinkLL using (linkLL; linkToLink)
 open import proof.LR.LinkRowsOnly using (onlyToLink)
 open import proof.LR.LinkToOnly using (ValueCast; linkToOnly;
@@ -89,29 +85,17 @@ LinkRow = ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
   → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ A′)
   → IsLink p ⊎ IsLink r → CaseAt c c′ p r
 
--- the link rows not yet proved
-record LinkOpen : Set₁ where
-  field
-    -- left `inst` from `∀⊑ᴸ`, the hypothesis at its body against the
-    -- whole right cast
-    instLink : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
-        {B : Ty Δ} {C′ D′ : Ty Δ′} ⦃ Anv : NonVar A ⦄ ⦃ zA : zero ∈ᵗ A ⦄
-        (c : instᵐ ν ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★) (c′ : ν′ ⊢ C′ ∼ D′)
-      → CastCase c c′
-      → ∀ {Φs Φt : Corr Δ Δ′} {Y} (y : Φs ∋ Y rv) (a : NonVar A)
-        (z : zero ∈ᵗ A) (p₁ : link Y Φs ⊢ A ⊑ C′) (r : Φt ⊢ B ⊑ D′)
-      → CaseAt ((inst c) B≢★) c′ (∀⊑ᴸ y a z p₁) r
-    -- left `gen` into `∀⊑ᴸ`, against a right value cast
-    genLinkVal : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
-        {B : Ty (suc Δ)} ⦃ Bnv : NonVar B ⦄ ⦃ zB : zero ∈ᵗ B ⦄
-        (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★) → Eager c → NotInst c
-      → ∀ {C′ T′ : Ty Δ′} (g : ν′ ⊢ C′ ∼ T′) → T′ ≢ ★ → CastCase c g
-      → ValueCast g
-      → ∀ {Φs Φt : Corr Δ Δ′} {Y′} (p : Φs ⊢ A ⊑ C′) (yt : Φt ∋ Y′ rv)
-        (b : NonVar B) (z : zero ∈ᵗ B) (r₁ : link Y′ Φt ⊢ B ⊑ T′)
-      → CaseAt ((gen c) A≢★) g p (∀⊑ᴸ yt b z r₁)
-
-open LinkOpen
+-- the link row not yet proved: a left `gen` into `∀⊑ᴸ`, against a
+-- right value cast
+GenLinkVal : Set₁
+GenLinkVal = ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
+    {B : Ty (suc Δ)} ⦃ Bnv : NonVar B ⦄ ⦃ zB : zero ∈ᵗ B ⦄
+    (c : genᵐ ν ⊢ ⇑ᵗ A ∼ B) (A≢★ : A ≢ ★) → Eager c → NotInst c
+  → ∀ {C′ T′ : Ty Δ′} (g : ν′ ⊢ C′ ∼ T′) → T′ ≢ ★ → CastCase c g
+  → ValueCast g
+  → ∀ {Φs Φt : Corr Δ Δ′} {Y′} (p : Φs ⊢ A ⊑ C′) (yt : Φt ∋ Y′ rv)
+    (b : NonVar B) (z : zero ∈ᵗ B) (r₁ : link Y′ Φt ⊢ B ⊑ T′)
+  → CaseAt ((gen c) A≢★) g p (∀⊑ᴸ yt b z r₁)
 
 ------------------------------------------------------------------------
 -- Measures and shapes
@@ -136,7 +120,7 @@ private
 -- The rows
 ------------------------------------------------------------------------
 
-module _ (op : LinkOpen) where
+module _ (glv : GenLinkVal) where
 
   private
     lemL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} (c : ν ⊢ C ∼ A) → Eager c
@@ -435,7 +419,7 @@ module _ (op : LinkOpen) where
       (c : instᵐ ν ⊢ A ∼ ⇑ᵗ B) (B≢★ : B ≢ ★) (c′ : ν′ ⊢ C′ ∼ D′)
     → NotBI c′ → Step ((inst c) B≢★) c′
   instRow c B≢★ c′ nb (e-inst e₀) e′ ih d n (∀⊑ᴸ y a z q) r =
-    instLink op c B≢★ c′ (ih c c′ e₀ e′ ≤-refl) y a z q r d n
+    instLink c B≢★ c′ (ih c c′ e₀ e′ ≤-refl) y a z q r d n
   instRow c B≢★ c′ nb (e-inst e₀) e′ ih d n (∀⊑ a z q) r =
     caseInstOnly c B≢★ c′ (ih c c′ e₀ e′ ≤-refl) d n a z q r
   instRow ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih d n bot-elim r
@@ -570,14 +554,14 @@ module _ (op : LinkOpen) where
   genRow c A≢★ (id (＇ Y)) e e′ ih p (∀⊑ᴸ yt b z r₁) lk d n =
     ⊥-elim (nvVar b r₁)
   genRow c A≢★ c′@(c₁′ ↦ d₁′) (e-gen e₀ ni) e′ ih p (∀⊑ᴸ yt b z r₁) lk =
-    genLinkVal op c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
+    glv c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
       (λ s e v → v 《 fun 》) p yt b z r₁
   genRow c A≢★ c′@(∀ᶜ c₁′) (e-gen e₀ ni) e′ ih p (∀⊑ᴸ yt b z r₁) lk =
-    genLinkVal op c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
+    glv c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
       (λ s e v → v 《 all 》) p yt b z r₁
   genRow c A≢★ c′@((gen c₁′) C≢★) (e-gen e₀ ni) e′@(e-gen e₀′ ni′) ih p
       (∀⊑ᴸ yt b z r₁) lk =
-    genLinkVal op c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
+    glv c A≢★ e₀ ni c′ (λ ()) (ih c c′ e₀ e′ ≤-refl)
       (genValueL c₁′ C≢★ e₀′ ni′) p yt b z r₁
   genRow c A≢★ bot-intro e e′ ih p (∀⊑ᴸ yt b z r₁) lk d n =
     ⊥-elim (belowBot r₁ z)

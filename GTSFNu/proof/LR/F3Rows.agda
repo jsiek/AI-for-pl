@@ -5,13 +5,12 @@ module proof.LR.F3Rows where
 --     proof yet (notes/step2-design.md, Finding F3, open; option Q,
 --     notes/step2-q-check.md).  They are premises of `castLemma`, of
 --     the fundamental lemma and of the dynamic gradual guarantee, not
---     postulates.  What remains is option Q's two link rows
---     `LinkRows.LinkOpen`: a left `inst` from a linked source
---     (`instLink`) and a left `gen` into a linked target
---     (`genLinkVal`).
+--     postulates.  What remains is option Q's one link row
+--     `LinkRows.GenLinkVal`: a left `gen` into a target whose binder
+--     is linked (`∀⊑ᴸ`), against a right value cast.
 
-open import proof.LR.LinkRows using (LinkOpen)
+open import proof.LR.LinkRows using (GenLinkVal)
 
 record F3Rows : Set₁ where
   field
-    linkOpen : LinkOpen
+    genLinkVal : GenLinkVal

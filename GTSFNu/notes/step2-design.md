@@ -37,7 +37,7 @@ Q's second stage (case 6 as lemma L plus a link row) is done:
   `linkToOnly↦`, `linkToOnly∀`.
 * `Case6Ob` is deleted.
 
-Q's third stage is done except for two link rows:
+Q's third stage is done except for one link row:
 * L is proved for every `Path` (`LemmaL.L`; the prefix cases
   `under-only`, `under-link` read the hypothesis's clause at a replay
   world and recurse).  `RightInst.rightInstRow` is every row against a
@@ -51,16 +51,23 @@ Q's third stage is done except for two link rows:
   `genAllOP`, `instAllAll`, and `Case6Var`'s `VarI-ext6`,
   `VarI-ext6F`, `genToNew`, `genFromNew`, `PreB-σ`.
   `Below`, `CaseAt` and `IsLink` moved to `proof/LR/CastRows.agda`.
-* `F3Rows` is narrowed to one field, `linkOpen : LinkRows.LinkOpen`,
-  the two open rows:
-  - `instLink`: left `inst c` from a linked source `∀⊑ᴸ`, against any
-    right cast but an injection, `id ★` and `inst`.  Example: left
-    `inst (？X ↦ X!)` on `Λ ƛ x`, right `id Y ↦ id Y`, from
-    `∀X.X→X ⊑ Y→Y` (X linked to Y) to `★→★ ⊑ Y→Y`.
-  - `genLinkVal`: left `gen c` against a right value cast, into a
-    linked target `∀⊑ᴸ`.  Example: left `gen ((X!) ↦ (？X))`, right
-    `id Y ↦ id Y`, from `★→★ ⊑ Y→Y` to `∀X.X→X ⊑ Y→Y`.
-  So `dynamic-gradual-guarantee` still takes the premise `F3Rows`.
+* `instLink` (left `inst` from a linked source) is proved
+  (`proof/LR/LinkInst.agda`, with `LinkInstVar.agda`).  Example:
+  left `inst (？X ↦ X!)` on `Λ ƛ x`, right `？Y ↦ Y! : Y→Y ∼ ★→★` on
+  `ƛ y` with Y read as the sealed name β, from `∀X.X→X ⊑ Y→Y` (X
+  linked to Y) to `★→★ ⊑ ★→★`.  The left runs to
+  `(ƛ x)⟨α♯ ↦ α♭⟩`, the right is `(ƛ y)⟨β♯ ↦ β♭⟩`; on arguments
+  `3⟨ℕ!⟩` both unseal back to `3⟨ℕ!⟩`, read through the link entry
+  `seals α [] [rseal β] (★⊑★)`.
+* `F3Rows` is narrowed to one field, `genLinkVal :
+  LinkRows.GenLinkVal`: a left `gen c` against a right value cast,
+  into a linked target `∀⊑ᴸ`.  Example: left
+  `gen (X! ↦ ？X) : ★→★ ∼ ∀X.X→X` on `ƛ x`, right `Y! ↦ ？Y` on `ƛ y`
+  with Y read as β, from `★→★ ⊑ ★→★` to `∀X.X→X ⊑ Y→Y` (X linked to
+  Y).  It is true on paper (Local choices: the new name's tag) and its
+  variable rows are proved (`LinkGenRel`, uncommitted: `toKeptLink`,
+  `fromKeptLink`, `pairStar`); the clause module is not written.  So
+  `dynamic-gradual-guarantee` still takes the premise `F3Rows`.
 
 Deleted earlier in Step 2: the Step 1a modules `ConvMain`,
 `ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and `StarAgree`
@@ -739,6 +746,20 @@ The port's choices (stage 4, after A+):
   (X linked to Y) to the same: both clauses are read at
   `seals α [] [rseal β] (★⊑★)` with β Y's name.
 
+* `instLink` reads the source's link clause in the cast's own world
+  (`⊒-refl w`), β being the store name Y reads as (`rvN`), and the
+  target's new leaf is `no₀ w`'s `seals zero [] [] (★⊑★)`.  Example:
+  the result `(ƛ x)⟨α♯ ↦ α♭⟩` is read at `★→★ ⊑ ★→★`, so α never
+  reaches the target's leaf.
+* In `genLinkVal` the left's new name α is tagged `(nothing, E_T)`,
+  where E_T is the link entry E_L without its outer `rseal β`
+  (`LinkGenRel.unlink`), not E_L.  Example: with
+  E_L = `seals α [] [rseal β] (ι⊑★)`, the left `3⟨α♯⟩` steps to
+  `3⟨α♯⟩⟨α!⟩⟨？α⟩ —→ 3⟨α♯⟩` against the right's `3⟨ℕ!⟩⟨β♯⟩`.  The
+  flipped `toP` row relates `3⟨α♯⟩⟨α!⟩` to the right after its unseal,
+  `3⟨ℕ!⟩`; read through E_L that would need `3⟨ℕ!⟩` sealed by β
+  again.  A tag `(just β, …)` fails too: the right has no `β!`
+  injection.
 * `gonly` is kept, not merged into `only (rvar Φ)`.  Measured: the
   relation's definition files are 615 code lines and 172 definitions
   (main: 601 and 166; Q's estimate: about 600 and 168).  `gonly` and

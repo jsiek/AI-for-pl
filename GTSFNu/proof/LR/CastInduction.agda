@@ -7,8 +7,8 @@ module proof.LR.CastInduction where
 --     (notes/logrel-dgg.md, "The cast lemma: the case table").
 --   * `Below k` (the induction hypothesis), `CaseAt c c′ p r`,
 --     `Step c c′` and the measures are in `proof.LR.CastRows`.
---   * `castLemma : F3Rows → CastLemma`: option Q's two open link rows
---     (`F3Rows.linkOpen`, notes/step2-design.md) are a premise; every
+--   * `castLemma : F3Rows → CastLemma`: option Q's open link row
+--     (`F3Rows.genLinkVal`, notes/step2-design.md) is a premise; every
 --     other row is proved.
 --   * Every hypothesis at a binder's body is at the body itself (no
 --     closing at `★`).  A row that runs the right cast takes its
@@ -42,7 +42,7 @@ module proof.LR.CastInduction where
 --         targets `∀X.X` (`caseAllVar`); a linked source (`∀⊑ᴸ`)
 --         against `↦` or `∀ᶜ` into `∀⊑` (`proof.LR.LinkToOnly`,
 --         `linkToOnly↦`, `linkToOnly∀`), the other linked rows by
---         `proof.LR.LinkRows`, `linkRows`, from `F3Rows.linkOpen`;
+--         `proof.LR.LinkRows`, `linkRows`, from `F3Rows.genLinkVal`;
 --       - a left `inst` (`rowInst`, `stepInst!`): from `∀⊑` case 4
 --         (`proof.LR.CaseInstInst`, `caseInstOnly`, its hypothesis at
 --         the body against the whole right cast), from `∀⊑∀` against
@@ -131,7 +131,7 @@ NotBang bot-intro = ⊤
 
 -- the link rows (`proof.LR.LinkRows`), from the open ones
 linkRow : F3Rows → LinkRow
-linkRow f3 = linkRows (F3Rows.linkOpen f3)
+linkRow f3 = linkRows (F3Rows.genLinkVal f3)
 
 -- a left `inst` against a right cast other than an injection and
 -- `id ★`, by the source: from `∀⊑` (X left-only) case 4 against the

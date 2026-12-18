@@ -1,7 +1,9 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
 Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
-off; Step 3 (parametricity) started 2026-12-18, at its paper check.
+off; Step 3 (parametricity) started 2026-12-18; its paper check is
+done (`notes/param-paper-check.md`: no counterexample; next, the Agda
+port).
 
 Sources:
 
@@ -322,6 +324,19 @@ Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
 
 
 ## Step 3: relational parametricity
+
+**Status (2026-12-18).**  Paper check done
+(`notes/param-paper-check.md`, runs checked in
+`notes/ParamNuRuns.agda`); no lemma the port needs is false.  Stop case
+1 is gone (the run below, checked, returns `g`).  Stop case 2 has an
+analogue only at non-atomic types:
+`k2 [ℕ⇒ℕ] [𝔹] g true` returns `g ⟨id_ℕ→id_ℕ⟩ ⟨id_ℕ→id_ℕ⟩`.  So
+`R≈`, `Close` and `sem` entries leave the relation, and `free-id` is
+exact at every closed `A`.  `free-k` is not exact; three alternatives
+are recorded there (Section 3) for a decision.  The binder's case is
+the cast lemma plus weakening, with no reveal lemma, closure lemma or
+compositionality.  Next: the Agda port, by the module table there
+(Section 8).
 
 **Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
 PR #247) for GTSFNu: the fundamental property of a relational

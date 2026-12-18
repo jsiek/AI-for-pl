@@ -335,8 +335,29 @@ analogue only at non-atomic types:
 exact at every closed `A`.  `free-k` is not exact; three alternatives
 are recorded there (Section 3) for a decision.  The binder's case is
 the cast lemma plus weakening, with no reveal lemma, closure lemma or
-compositionality.  Next: the Agda port, by the module table there
-(Section 8).
+compositionality.  The Agda port followed; its result is below.
+
+**Result (2026-12-18), draft PR #272.**  `make check` passes
+(`--safe`, no postulates, no holes; clean build 184 s).  Design
+note: `notes/parametricity.md`.
+* Proved: the open fundamental property (`fundamental`, contexts
+  `liftsᵗ Δ`), `parametricity` for closed terms,
+  `parametricity-compileᴱ`, and the free theorems in binder form,
+  exact for every closed type and every value argument: `free-id`
+  (`W ≐ V`), `free-id-compileᴱ`, `free-choice`, `free-const`,
+  `free-empty`, `free-iter-id`.
+* Not done: `free-k` (alternative (a)); what it needs is in the design
+  note, Section 10.  No lemma was found false.
+* Size: 5,310 lines in 24 files (top-level `ParamWorld`,
+  `ParamRelation`, `Parametricity`, `FreeTheorems`, `Resizing`, and
+  `proof/Param/`), against GTSFImp's 9,847 lines in 37 files; the free
+  theorems are 1,149 of them.
+* Deleted relative to GTSFImp's `proof/Param`: `Reveal`, `RevealKit`,
+  `RevealPair`, `RevealR`, `RevealSyntax`, `Closure`, `ClosureR`,
+  `Comp`, `CompatConv`, `CompatTyApp`, `CompatTyAbs`, `CastInst`,
+  `CastGen`, `BindSide`; from the relation, `R≈`, `Close`, `IdStep`,
+  `Refl`, `SealFree` and the semantic entries.  Added: `CastBind` (the
+  binder, shared by `compat-ν` and the cast lemma's `ν̅` row).
 
 **Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
 PR #247) for GTSFNu: the fundamental property of a relational

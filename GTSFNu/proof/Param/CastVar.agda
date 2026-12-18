@@ -93,7 +93,8 @@ Reads-wk {k = k} {w′ = w′} e {ρ} rd = reads pr ag
     → PairIn w′ (σL (ρ ↑ᴵ e) X) (σR (ρ ↑ᴵ e) X) r
     → Agree k r (ρ ↑ᴵ e) R
   ag {X} x pin =
-    substₚ (λ r → Agree k r (ρ ↑ᴵ e) _) (pair-unique {w = w′} (proj₂ (pr X)) pin)
+    substₚ (λ r → Agree k r (ρ ↑ᴵ e) _)
+      (pair-unique {w = w′} (proj₂ (pr X)) pin)
       (Agree-wk k (leL e) (leR e) (agree rd x (proj₂ (pairs rd X))))
 
 module _ {w : World k m n} {ρ : Interp Δ m n} {S : TyStore Δ}

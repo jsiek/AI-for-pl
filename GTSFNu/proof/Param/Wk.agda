@@ -8,9 +8,8 @@ module proof.Param.Wk where
 --     of reaching a store give the same weakening; weakenings compose
 --     (`wkTm-trans`, `wkTy-trans`, `wkFin-trans`); a store change
 --     weakens as `emb` does (`stepLe`).
---   * World extension is reflexive and transitive, allocations and
---     pairing extend, truncation preserves it, and pairs survive it
---     (`PairIn-wk`).
+--   * World extension is reflexive and transitive, truncation
+--     preserves it, and pairs survive it (`PairIn-wk`).
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
@@ -102,9 +101,6 @@ wkTy-trans p q A =
 wkTm-≡ : (p q : a ≼ b) (M : Term a) → wkTm p M ≡ wkTm q M
 wkTm-≡ p q M = cong (λ r → wkTm r M) (≼-unique p q)
 
-wkTy-≡ : (p q : a ≼ b) (A : Ty a) → wkTy p A ≡ wkTy q A
-wkTy-≡ p q A = cong (λ r → wkTy r A) (≼-unique p q)
-
 ------------------------------------------------------------------------
 -- Store changes
 ------------------------------------------------------------------------
@@ -130,17 +126,6 @@ stepLe (bind A) = ≼-step ≼-refl
     (trans (grow e′)
       (trans (cong (new e′ ++_) (grow e))
         (sym (++-assoc (new e′) (new e) _))))
-
-⊒-allocL : ∀ {E} {w : WorldOf E m n} → allocL w ⊒ w
-⊒-allocL = mkExt (≼-step ≼-refl) ≼-refl [] refl
-
-⊒-allocR : ∀ {E} {w : WorldOf E m n} → allocR w ⊒ w
-⊒-allocR = mkExt ≼-refl (≼-step ≼-refl) [] refl
-
-⊒-pair : ∀ {E} {w : WorldOf E m n} {α α′ r} {fr}
-  → pairW w α α′ r fr ⊒ w
-⊒-pair {m = m} {n = n} {α = α} {α′} {r} =
-  mkExt ≼-refl ≼-refl (⟪ lvl m α , lvl n α′ , r ⟫ ∷ []) refl
 
 -- truncation preserves extension
 ⌊_⌋ᵉ : ∀ {k m′ n′} {w′ : World (suc k) m′ n′} {w : World (suc k) m n}

@@ -284,7 +284,8 @@ module Empty (A : Ty 0) {F : Term 0}
     → 𝒪 j Never (W ⟨ rename⇝ {μ′ = νL} π eL c ⟩)
         (W′ ⟨ rename⇝ {μ′ = νR} π′ eR c ⟩)
   H j {w = w} π π′ pin {νL} {νR} eL eR u u′ h =
-    unseal𝒪 j {w = w} {Q = Never} pin (λ u u′ l → noPayload u u′ l) {νL = νL} {νR = νR}
+    unseal𝒪 j {w = w} {Q = Never} pin (λ u u′ l → noPayload u u′ l)
+      {νL = νL} {νR = νR}
       ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
       (isA-at (isA⇑ A π)) (isA-at (isA⇑ A π′)) u u′ h
 

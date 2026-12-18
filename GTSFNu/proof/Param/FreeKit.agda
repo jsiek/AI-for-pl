@@ -10,16 +10,21 @@ module proof.Param.FreeKit (res : Resizing) where
 --     `proof.Param.FreeTheorems`.
 --   * `𝒪 k Q M M′`: if the left program returns a value within k
 --     steps, the right one returns a value, and Q holds of the two.  A
---     free theorem's conclusion is such a Q, read off by `𝒪-adequate`.
+--     free theorem's conclusion is such a Q, read off by `adequate`.
 --     `𝒪` has `ℰ`'s shape with a postcondition in place of `𝒱`.
 --   * `𝒪-frame`: a program in a frame, from its hole.  `ℰ-𝒪`: from `ℰ`,
 --     when every pair of related values satisfies Q at worlds that keep
 --     an invariant.
---   * `binder𝒪`: the binder `να:=A. F α ⟨c⟩` at a chosen relation for
---     the new pair (`SealR`): the value's `∀` clause at that pair, then
---     the coercion's reveal, given as a hypothesis on related values.
+--   * The chosen relation of a binder's pair (`SealR A A′ P`): sealed
+--     at the closed types A, A′, with payloads that are weakenings of
+--     closed values related by P (`Lift P`).
+--   * `binder𝒪`: the binder `να:=A. F α ⟨c⟩` at the chosen relation:
+--     the value's `∀` clause at the new pair, then the coercion's
+--     reveal, given as a hypothesis on related values.
 --   * The reveal's pieces: a seal makes a value related at the pair
---     (`seal𝒱`); an unseal opens it (`unseal𝒪`).
+--     (`seal𝒱`); an unseal opens it (`unseal𝒪`, `unsealAt`); a function
+--     proxy applied (`apply𝒪`, `applySeal`, `sealApp`); the identity
+--     wrapped in `α♭ ↦ α♯` is related at `X ⇒ X` (`idWrap𝒱`).
 
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin; zero; suc)
@@ -152,16 +157,6 @@ adequate : ∀ {Q} {M : Term m} {M′ : Term n} {m₁}
       (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q 1 N N′)
 adequate h r v with ↠→^ r
 adequate h r v | j ,ₛ r′ = 𝒪-adequate j (h (suc j)) r′ v
-
--- a postcondition on the left result alone
-Left : (∀ {m} → Term m → Prop) → Post
-Left P j W W′ = P W
-
-leftOf : ∀ {P : ∀ {m} → Term m → Prop} {M′ : Term n} {N : Term m}
-  → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges n n₁ ] ∃ₚ[ N′ ∈ Term n₁ ]
-      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Left P 1 N N′)
-  → P N
-leftOf (_ , (_ , (_ , (_ , (_ , q))))) = q
 
 ------------------------------------------------------------------------
 -- Frames

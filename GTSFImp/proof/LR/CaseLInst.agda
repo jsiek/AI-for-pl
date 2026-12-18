@@ -11,7 +11,7 @@ module proof.LR.CaseLInst where
 --     relates the left's instantiation at α to the right; the main
 --     conversion lemma in mode left reveals α as `★` (`revC`, or `rev★G`
 --     with slack 1 for the guarded clause into `★` in `≻`); the
---     substitution X := `★` (`SubI★`: the revealed leaf is `★⊑★`) gives
+--     substitution X := `★` (`SubI★`: the revealed relation is `★⊑★`) gives
 --     the body at `A [★]`; the induction hypothesis at `c [ ★/0 ]ᶜ`
 --     relates the casts, read through the world after the allocation
 --     (`HypL.hyp₂`: the casts as in case 6's right, `CastR`).
@@ -58,17 +58,17 @@ open import proof.LR.WorldProps using (⊒-trans;
   stepExt)
 open import proof.LR.InterpProps using (_≈ᴵ_; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans;
   ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡)
-open import proof.LR.Monotone using (GoodI-↑; onlyLeafS-good; 𝒱≤-cast)
+open import proof.LR.Monotone using (GoodI-↑; onlyRelS-good; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-anti-≺; ℰ-anti-≻; Typedᴿ-mono; MFrame; mplug; renameMFrame)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.SubstLemma using (SubI; sl≡; sr≡; sonly; spair;
-  SubI-↑; 𝒱-subst; Gᵇ-subst; 𝒱-substR; 𝒱-XY; 𝒱-X★; leafBelow-⇔;
-  leafG-⇔; ℰᵍ-map⁺; to; from; onlyBound)
+  SubI-↑; 𝒱-subst; Gᵇ-subst; 𝒱-substR; 𝒱-XY; 𝒱-X★; relBelow-⇔;
+  relG-⇔; ℰᵍ-map⁺; to; from; onlyBound)
 open import proof.LR.PrecisionSubst using (singleOˢ; substᵖ)
 open import proof.LR.ConvSyntax using (↑-pk)
 open import proof.LR.ConvLemma using (ConvI; FreshI; fgood; fP; fO; forc;
   ConvI-newO; ConvI-↑; module SealNewO; PreB; PreB-↑; _↑ˢ_; FreshP-↑;
-  FreshO-↑; both; m-left; OnlyCl; leafLe; ∸-mono; UpB; UpB-∸;
+  FreshO-↑; both; m-left; OnlyCl; relLe; ∸-mono; UpB; UpB-∸;
   slack-∸; PreM-nothing; revRen; pk-ren↑; pk-〖〗; shift-ty;
   shift-term; annot; open0; new-bind; embed-bind; extL; worldL; tagsL;
   okBindL)
@@ -125,27 +125,27 @@ allocL ≻ p sl tags ok k =
   ℰ-anti-≻ p (↠-step sl ↠-refl) none (done refl) tags ok (k refl)
 
 ------------------------------------------------------------------------
--- The substitution X := ★ at the revealed leaf
+-- The substitution X := ★ at the revealed relation
 ------------------------------------------------------------------------
 
--- `★` against `★`: the contents of α's values, and X's leaf after α's
+-- `★` against `★`: the contents of α's values, and X's relation after α's
 -- reveal
 core★ : ∀ {ΘL ΘR} → Desc ΘL ΘR
 core★ = desc (★⊑★ {Φ = []}) []ᵛ []ᵛ
 
--- X left-only with leaf `★⊑★` (bound b) is X := `★`
+-- X left-only with relation `★⊑★` (bound b) is X := `★`
 SubI★ : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} d {b n} (le : b ≤′ n) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → SubI (singleOˢ (★⊑★ {Φ = Φ})) d (onlyBound d b) w
-      (extOnlyI ★ (sem (onlyLeafS d le (sdesc [] [] core★))) δ) δ
+      (extOnlyI ★ (sem (onlyRelS d le (sdesc [] [] core★))) δ) δ
 sl≡ (SubI★ d le w δ) zero = refl
 sl≡ (SubI★ d le w δ) (suc X) = refl
 sr≡ (SubI★ d le w δ) Y = refl
 sonly (SubI★ ≺ le w δ) only-here {w′} e {k} pos lt =
-  leafBelow-⇔ ≺ le ★⊑★ []ᵛ []ᵛ lt w′ _ _
+  relBelow-⇔ ≺ le ★⊑★ []ᵛ []ᵛ lt w′ _ _
 sonly (SubI★ ≻ le w δ) only-here {w′} e {zero} () lt
 sonly (SubI★ ≻ le w δ) only-here {w′} e {suc j} pos lt =
-  leafG-⇔ le ★⊑★ []ᵛ []ᵛ (≤-pred lt) w′ _ _
+  relG-⇔ le ★⊑★ []ᵛ []ᵛ (≤-pred lt) w′ _ _
 sonly (SubI★ d le w δ) (only-only x) e {k} pos lt = 𝒱-X★ d k x _
 spair (SubI★ d le w δ) (↔-only x) e {k} lt = 𝒱-XY d k x _
 
@@ -313,7 +313,7 @@ module HypL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : Corr �
 
     δ₂t δ₂s : Interp Δ Δ′ (ΔL w‴) (ΔR w‴)
     δ₂t = ((δ ↑ᴵ e₁) ↑ᴵ e″) ↑ᴵ e‴
-    δ₂s = (((δ ↑ᴵ e₁) ↑ᴵ e″) ⟪ leaf ((srcI h ↑ᴵ e₁) ↑ᴵ e″) ⟫) ↑ᴵ e‴
+    δ₂s = (((δ ↑ᴵ e₁) ↑ᴵ e″) ⟪ rel ((srcI h ↑ᴵ e₁) ↑ᴵ e″) ⟫) ↑ᴵ e‴
 
     ht : δ ↑ᴵ E′ ≈ᴵ δ₂t
     ht = ≈ᴵ-sym (≈ᴵ-trans (↑ᴵ-trans (δ ↑ᴵ e₁) e‴ e″)
@@ -338,25 +338,25 @@ module HypL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : Corr �
     { sL = sL₂
     ; σR = (σR h ↑ˢ e₁) ↑ˢ e″
     ; sR = sR₂
-    ; ls = leaf ((srcI h ↑ᴵ e₁) ↑ᴵ e″)
+    ; ls = rel ((srcI h ↑ᴵ e₁) ↑ᴵ e″)
     ; good = GoodI-↑ {δ = δ ↑ᴵ e₁} (GoodI-↑ {δ = δ} (good h) e₁) e″
     ; goodS = GoodI-↑ {δ = srcI h ↑ᴵ e₁}
         (GoodI-↑ {δ = srcI h} (goodS h) e₁) e″
-    ; freshP = λ {Z} x → FreshP-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-        {rk = both} (FreshP-↑ {d = d} e₁ {L = leaf δ Z} {rk = both}
+    ; freshP = λ {Z} x → FreshP-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+        {rk = both} (FreshP-↑ {d = d} e₁ {L = rel δ Z} {rk = both}
           (freshP h x))
-    ; freshO = λ {Z} o → FreshO-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-        (FreshO-↑ {d = d} e₁ {L = leaf δ Z} (freshO h o))
-    ; freshR = λ {Z} x → FreshR-↑ {d = d} e″ {L = leaf (δ ↑ᴵ e₁) Z}
-        (FreshR-↑ {d = d} e₁ {L = leaf δ Z} (freshR h x))
+    ; freshO = λ {Z} o → FreshO-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+        (FreshO-↑ {d = d} e₁ {L = rel δ Z} (freshO h o))
+    ; freshR = λ {Z} x → FreshR-↑ {d = d} e″ {L = rel (δ ↑ᴵ e₁) Z}
+        (FreshR-↑ {d = d} e₁ {L = rel δ Z} (freshR h x))
     ; freshPS = λ {Z} x → FreshP-↑ {d = d} e″
-        {L = leaf (srcI h ↑ᴵ e₁) Z} {rk = both}
+        {L = rel (srcI h ↑ᴵ e₁) Z} {rk = both}
         (FreshP-↑ {d = d} e₁ {L = ls h Z} {rk = both} (freshPS h x))
     ; freshOS = λ {Z} o → FreshO-↑ {d = d} e″
-        {L = leaf (srcI h ↑ᴵ e₁) Z}
+        {L = rel (srcI h ↑ᴵ e₁) Z}
         (FreshO-↑ {d = d} e₁ {L = ls h Z} (freshOS h o))
     ; freshRS = λ {Z} x → FreshR-↑ {d = d} e″
-        {L = leaf (srcI h ↑ᴵ e₁) Z}
+        {L = rel (srcI h ↑ᴵ e₁) Z}
         (FreshR-↑ {d = d} e₁ {L = ls h Z} (freshRS h x))
     ; starFree = λ Z ne′ eq → starFree h Z ne′
         (ren≡★ (toRenameᵗ (ρL e₁)) (ren≡★ (toRenameᵗ (ρL e″)) eq))
@@ -427,18 +427,18 @@ module InstL {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
   e₁ : w₁ ⊒ w
   e₁ = extL w ★
 
-  -- X's leaf after the reveal: `★⊑★`, bounded by n ∸ g
-  Lt : Leaf (ΔL w) (ΔR w)
-  Lt = sem (onlyLeafS d (leafLe g (≤′-refl {n})) (sdesc [] [] core★))
+  -- X's relation after the reveal: `★⊑★`, bounded by n ∸ g
+  Lt : VarRel (ΔL w) (ΔR w)
+  Lt = sem (onlyRelS d (relLe g (≤′-refl {n})) (sdesc [] [] core★))
 
   δtg : Interp (suc Δ) Δ′ (ΔL w₁) (ΔR w₁)
   δtg = extOnlyI ★ Lt (srcI h) ↑ᴵ e₁
 
   subI : SubI (singleOˢ (★⊑★ {Φ = Φs})) d (onlyBound d (n ∸ g)) w
     (extOnlyI ★ Lt (srcI h)) (srcI h)
-  subI = SubI★ d (leafLe g (≤′-refl {n})) w (srcI h)
+  subI = SubI★ d (relLe g (≤′-refl {n})) w (srcI h)
 
-  -- the source's leaves are closed under conversions
+  -- the source's relations are closed under conversions
   fδ : FreshI Φs d (n ∸ g) both w (srcI h) (σR h)
   fgood fδ = goodS h
   fP fδ = freshPS h
@@ -466,8 +466,8 @@ module InstL {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
     oc″ : OnlyS c″
     oc″ = ((λ ()) , (λ ())) , refl
 
-    Ls : Leaf (ΔL w₁) (ΔR w₁)
-    Ls = sem (onlyLeafS d (leafLe g le_s) c″)
+    Ls : VarRel (ΔL w₁) (ΔR w₁)
+    Ls = sem (onlyRelS d (relLe g le_s) c″)
 
     δsβ : Interp (suc Δ) Δ′ (ΔL w₁) (ΔR w₁)
     δsβ = extOnlyI (＇ zero) Ls (srcI h ↑ᴵ e₁)
@@ -475,11 +475,11 @@ module InstL {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {B : Ty Δ}
     hβ : ConvI d (s ∸ g) both w₁ (m-left {Φ = only Φs} {X = zero}) zero
       δsβ δtg (σR h ↑ˢ e₁) (σR h ↑ˢ e₁)
     hβ = ConvI-newO e₁ (new-bind ★) {Ls = Ls} {Lt = Lt} {Tl = ★}
-      (∸-mono g s≤n) fδ (onlyLeafS-good d (leafLe g le_s) c″)
-      (onlyLeafS-good d (leafLe g (≤′-refl {n})) (sdesc [] [] core★))
-      (proj₂ (oracle-all d (n ∸ g)) (leafLe g (≤′-refl {n})) ≤-refl
+      (∸-mono g s≤n) fδ (onlyRelS-good d (relLe g le_s) c″)
+      (onlyRelS-good d (relLe g (≤′-refl {n})) (sdesc [] [] core★))
+      (proj₂ (oracle-all d (n ∸ g)) (relLe g (≤′-refl {n})) ≤-refl
         (sdesc [] [] core★))
-      (SealNewO.sealNewO d (leafLe g le_s) (leafLe g (≤′-refl {n}))
+      (SealNewO.sealNewO d (relLe g le_s) (relLe g (≤′-refl {n}))
         (∸-mono g s≤n) e₁ [] [] core★ zero {Φ = Φs} {δt = srcI h}
         {σt = σR h} (UpB-∸ d g (LStage-up d ls₀)))
 

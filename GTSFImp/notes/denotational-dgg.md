@@ -143,12 +143,12 @@ lemma false (Section 8b explains why).
   * A typing derivation becomes a descriptor by erasing the right type at
     variable leaves: `X ⊑ X′` and `X ⊑ ★` both become `X`.
 * **Environments.** A relational environment `η` maps each left type
-  variable to a closed descriptor, its *leaf relation*:
+  variable to a closed descriptor, its *relation*:
   * `X` paired, instantiated at seals `σ`, `σ′` with contents relation
     `q`: `◁σ ▷σ′ q`;
   * `X` left-only, instantiated at `σ`: `◁σ q`.
 
-  This is Reynolds' relational environment.  The leaf relation is not
+  This is Reynolds' relational environment.  The relation is not
   in the world.
 * **Worlds.** A world is a list of *tag relations*, one per left seal,
   plus the right counter.
@@ -175,7 +175,7 @@ Kripke closures, consistency on the set side), with these changes:
   there is a future world with left length `m` and some right length
   `m′` under which its values are related to the right set at `m′`.
   With consistency, the right set has one counter.
-* **Leaf `X`.** Relate at the leaf relation `η X`.
+* **Variable `X`.** Relate at X's relation `η X`.
 * **The seal descriptors.** `◁σ r`, `▷σ′ r` and `tag G r` as in
   Section 4.
 * **Clause for `★`.** Every left element is an injection.
@@ -203,8 +203,8 @@ Kripke closures, consistency on the set side), with these changes:
 ## 6. Paper checks of the new cases
 
 These were written before the revision of Section 4.  Read `left q` as
-the leaf relation `◁σ q` with a transparent tag relation, and
-`shared σ′ q` as the leaf relation `◁σ ▷σ′ q` with a shared tag relation.
+the relation `◁σ q` with a transparent tag relation, and
+`shared σ′ q` as the relation `◁σ ▷σ′ q` with a shared tag relation.
 
 * **A left-only `Λ` (`Λ⊑ᴳ`).** Left `(Λ X. λx:X. x) [𝔹] true`, right
   `(λx:★. x) (true⟨𝔹!⟩)`, at `∀X.X→X ⊑ ★→★` then `𝔹 ⊑ ★`.
@@ -466,7 +466,7 @@ This is an invariant, proved by induction on the source derivation.
 
 **Translating type precision.** `p̂` exists because, under the
 invariant, `μ ⊢ A ⊑ ⇑B` converts to `Φμ ⊢ A ⊑ B`:
-* the leaf `X ⊑ X` occurs only with `X` paired, since the right type
+* the variable case `X ⊑ X` occurs only with `X` paired, since the right type
   cannot mention a left-only `X`;
 * `X ⊑ ★` occurs only with `X` left-only.
 
@@ -508,7 +508,7 @@ is a *semantic* substitution lemma, not a syntactic one:
   `r : A[T] ⊑ B[T′]`;
 * it is proved by induction on `p`, inverting `r`, and is the
   type-application half of the conversion lemma;
-* at an `X` leaf the corresponding part of `r` is some derivation of
+* at a variable `X` the corresponding part of `r` is some derivation of
   `T ⊑ T′`, and the relation there agrees with the one at `q` only by
   uniqueness of two-context derivations.  This is the one use of
   uniqueness: the cast lemma quantifies over its derivations, and the
@@ -662,7 +662,7 @@ and `bot-intro`.  The cases:
      and `V [α]` creates `β`.
      * Use the hypothesis's `∀⊑` clause now, at seal `β`, with contents
        relation `◁α ★`.
-     * The left's reveals (unseal `β`, then `α`) take the leaf relation
+     * The left's reveals (unseal `β`, then `α`) take the relation
        `◁β ◁α ★` to `★`.  This is the left-hand counterpart of the
        world-change lemma.
      * Then the induction hypothesis for `c₁[★]` against the whole
@@ -690,7 +690,7 @@ and `bot-intro`.  The cases:
      extended up to `σ`.  Pair `σ` with `β′` at the contents relation
      `▷α′ q₀`.
    * The world-change lemma (Section 8b) goes through the right's
-     reveals: from the leaf relation `◁σ ▷β′ ▷α′ q₀` to the left-only
+     reveals: from the relation `◁σ ▷β′ ▷α′ q₀` to the left-only
      `◁σ q₀`.
    * The tag relation of `σ` is the one the hypothesis chose.  It may be
      time-shifted (Section 8b's example).
@@ -706,7 +706,7 @@ and `bot-intro`.  The cases:
      *unwrapped* value, which sees the left's `σ`-sealed contents as
      values tagged and sealed at `α′`.
    * `gen`'s body cast projects `?α′` and injects `α′!` at the `X`
-     positions.  The world-change lemma's leaf conditions, used inside
+     positions.  The world-change lemma's variable conditions, used inside
      the cast lemma, turn this into `σ` paired with `α′` at `q`.
    * Example: left `ΛX.λx:X.x`, right `(λx:★.x) ⟨gen (X! ↦ ?X)⟩`.  Both
      return the argument; a right `★→★` function that returns another
@@ -852,7 +852,7 @@ derivations of the same judgement to agree semantically.
 sketched.  Writing out its proof found two problems with keeping a
 seal's relation in the world.  The fix changes the design (Sections 4
 and 5 are revised):
-1. leaf relations move from the world to a relational environment `η`;
+1. variable relations move from the world to a relational environment `η`;
 2. the world keeps one *tag relation* per left seal, chosen
    existentially when the seal is created.
 
@@ -893,9 +893,9 @@ right.**
     left-only: the right did not instantiate when the left did.  The
     transparent reading compares `true` with the right's `β′`-tagged
     value at `𝔹 ⊑ ★`, and fails.
-* **Fix:** a tag relation per left seal, separate from the leaf
-  relation, chosen by the `∀` clause that creates the seal.  Here it is
-  `tag β′ (◁σ ▷β′ ▷α′ (tag 𝔹 ι))`.  The right's tag seal `β′` belongs
+* **Fix:** a tag relation per left seal, separate from the
+  variable's relation, chosen by the `∀` clause that creates the seal.  Here it
+  is `tag β′ (◁σ ▷β′ ▷α′ (tag 𝔹 ι))`.  The right's tag seal `β′` belongs
   to the right value, so only the clause that sees that value can name
   it.
 * The tag relation must be a descriptor, valid in any world, because
@@ -916,7 +916,7 @@ or `∀⊑★`.
   * at `∀⊑∀ r`: the `∀` proxy whose entries at `σ′` are
     `D′ ◆ σ′ ≫= Conv_r`;
   * at `∀⊑ r`: `Conv_r`, since the right has no binder there.
-* **Leaf conditions** for closed descriptors `ℓ₁`, `ℓ₂`, at every world
+* **Variable conditions** for closed descriptors `ℓ₁`, `ℓ₂`, at every world
   `W` (`L ▹ R` for a computation `R` means `L ▹` its values at the
   right counter):
   * `(u▹)`: `W ⊢ ℓ₁ ⊢ L ▹ D′` implies `W ⊢ ℓ₂ ⊢ L ▹ u D′`;
@@ -926,7 +926,7 @@ or `∀⊑★`.
     every finite list of its values is `◃`-related to `D` at `ℓ₂`.
     Likewise for `s`.
 
-**Lemma.** If `(u, s)` satisfies the leaf conditions for `ℓ₁`, `ℓ₂`, then
+**Lemma.** If `(u, s)` satisfies the variable conditions for `ℓ₁`, `ℓ₂`, then
 for every `W`, `η`, `L` and `D′`:
 
     W ⊢ η[X ↦ ℓ₁] ⊢ p ⊢ L ▹ D′
@@ -934,14 +934,14 @@ for every `W`, `η`, `L` and `D′`:
 
 and the mirror statement holds for preservation.
 
-The leaf conditions are symmetric under swapping `(ℓ₁, u)` with
+The variable conditions are symmetric under swapping `(ℓ₁, u)` with
 `(ℓ₂, s)`.  So the lemma for `(u, s)` and for `(s, u)` is proved
 together, as PolyG's cast cases are generic in the direction (`L▹⇒`,
 …).
 
 **Proof.** By induction on the fuel and on `p`, for both directions and
 both relations at once.
-* **Leaf `X`:** the leaf condition `(u▹)`.
+* **Variable `X`:** the variable condition `(u▹)`.
 * **`ι`, `★`, `tag G r`, other variables:** `X` does not occur.  The two
   environments agree on the free variables, and `Conv` is the identity.
   The `★` clause reads only tag relations, which the lemma does not
@@ -967,7 +967,7 @@ both relations at once.
     `(Conv D′) ◆ σ′ = D′ ◆ σ′ ≫= Conv_r`.
 * **`∀⊑ r`:** the same, against the right set itself, with `Conv_r`.
 * **Preservation:** the mirror.  A right error can come only from `u`
-  or `s` (for example `gen`'s projection), and the leaf condition
+  or `s` (for example `gen`'s projection), and the variable condition
   `(u◃)` rules it out.
 
 The proof never compares two worlds.  The change is all in `η` at `X`,
@@ -978,7 +978,7 @@ and both sides extend the world in the same way.
    * the descriptors are `ℓ₁ = ◁σ ▷β′ ▷α′ q₀` and `ℓ₂ = ◁σ q₀`;
    * the conversions are `u` = unseal `β′` then unseal `α′`, and
      `s` = seal `α′` then seal `β′`;
-   * the leaf conditions hold by definition, since unsealing after
+   * the variable conditions hold by definition, since unsealing after
      sealing is the identity, and unsealing never errs.
 
    The case, with its timing:
@@ -1008,8 +1008,8 @@ and both sides extend the world in the same way.
      generalized:
      * it takes a source and a target environment, `η_s` and `η_t`,
        which differ at the variables bound by `gen` on the right;
-     * the leaf conditions hold at those variables;
-     * this lemma's leaf case is that induction's leaf case.
+     * the variable conditions hold at those variables;
+     * this lemma's variable case is that induction's variable case.
    * Choose `t = t_h`.
 3. **The fundamental lemma's type application.** Both sides reveal:
    `σ → T` on the left and `σ′ → T′` on the right.  The reveals take
@@ -1291,7 +1291,7 @@ Found while planning the (D′) rework, before any proof changed.  Section
     flag trick does not apply, because the recursion is in the cast,
     not in a reveal.
 * **The two simple choices both break inclusion.**
-  * Read the leaf as plain identity.  Then the flag differs:
+  * Read the cast at `Z` as plain identity.  Then the flag differs:
     * the reduct's `∀ᶜ (refl∼ T)` proxy reveals on `T` itself and
       returns *done*;
     * the redex's bare value returns *pending*, and its caller later

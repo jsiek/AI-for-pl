@@ -197,13 +197,13 @@ value-sealed : ∀ {W : Term Δ} {A B} {s : Conv↓ Δ A B}
   → Value (W ↓ s) → Value W
 value-sealed (v CT.↓ cv) = v
 
--- the stage of a left-only leaf's contents: one down in `≺`, the same
+-- the stage of a left-only relation's contents: one down in `≺`, the same
 -- in `≻`
 onlyStage : Dir → ℕ → ℕ
 onlyStage ≺ k = pred k
 onlyStage ≻ k = k
 
--- the strict bound for sealing, inclusive for a left-only `≻` leaf
+-- the strict bound for sealing, inclusive for a left-only `≻` relation
 onlyBelow : Dir → ℕ → ℕ → Set
 onlyBelow ≺ k N = k < N
 onlyBelow ≻ k N = k ≤ N

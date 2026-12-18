@@ -14,18 +14,18 @@ module proof.LR.IdentityCast where
 --     two subderivations (`funId`, through `app-core`); a `∀` proxy
 --     instantiates by `β-∀` to its body cast by
 --     `(refl∼ A) [ T ]ᶜ = refl∼ (A [ T ]ᵗ)` (`refl-open`, `tyAppId`).
---   * Variables: the lemma at a leaf is a hypothesis on the
+--   * Variables: the lemma at a relation is a hypothesis on the
 --     interpretation (`IdI`, every future).  Descriptor entries satisfy
 --     it vacuously: their types are store variables, whose identity
---     casts are not inert.  The leaves the `∀` clauses build satisfy it
+--     casts are not inert.  The relations the `∀` clauses build satisfy it
 --     by the lemma on the descriptor's derivation, at lower stages
 --     (`Below`), or in `≻` at the same stage through `G`, whose content
 --     is one stage down (`idG`, `BelowG`).  The guarded left-only clause
 --     reads its body at the same stage, through `Gᵇ`, which reads the
 --     same stage only at a smaller body (`idB`).
 --   * `ora`: the lemma at every stage, by induction on the stage; so the
---     clause leaves are closed at every bound (`leafBelowS-closed`,
---     `onlyLeafS-closed`).
+--     clause relations are closed at every bound (`relBelowS-closed`,
+--     `onlyRelS-closed`).
 --   * `selfO`: the base case `VarI.selfO` (the left alone) of the cast
 --     lemma
 --     (`proof.LR.CastLemma`, whose `CastRel` and `ℰ-down` this file
@@ -69,14 +69,14 @@ open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; entryTy-rename;
 open import proof.LR.InterpProps
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extPairI;
   GoodI-extOnlyI; GoodI-extDeadI; good-envI; good-closedI;
-  leafBelowS-good; onlyLeafS-good; 𝒱≤-cast; 𝒱<→𝒱; 𝒱→𝒱<; G≤→G; G→G≤;
+  relBelowS-good; onlyRelS-good; 𝒱≤-cast; 𝒱<→𝒱; 𝒱→𝒱<; G≤→G; G→G≤;
   𝒱-down; funRel-mono; funRel-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-bind₂)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;
   app-core; ℰ-app-steps; funStar-map; ★★-δ)
 open import proof.LR.SubstLemma using (substᵗ-∘)
 open import proof.LR.CastLemma using (CastRel; ℰ-down)
-open import proof.LR.ConvLemma using (leafLe; OnlyCl; ∸-mono)
+open import proof.LR.ConvLemma using (relLe; OnlyCl; ∸-mono)
 open import proof.LR.ConvMain using (allOnlyG→Cl; Cl→allOnlyG)
 
 private
@@ -181,20 +181,20 @@ ren-refl ρ {μ} V T refl =
       (renameEnv∼-preserves ρ μ) T)
 
 ------------------------------------------------------------------------
--- Leaves closed under identity casts
+-- Relations closed under identity casts
 ------------------------------------------------------------------------
 
--- the left identity cast at T keeps values related by the leaf, when it
+-- the left identity cast at T keeps values related by the relation, when it
 -- is inert
-IdLeaf : Dir → (w : World) → Leaf (ΔL w) (ΔR w) → Ty (ΔL w) → Set
-IdLeaf d w l T = ∀ k {μ : Env∼ (ΔL w)} {Vl Vr} → Value Vl → Value Vr
-  → Inert (refl∼ {μ = μ} T) → leafRel d k w l Vl Vr
-  → leafRel d k w l (Vl ⟨ refl∼ {μ = μ} T ⟩) Vr
+IdRel : Dir → (w : World) → VarRel (ΔL w) (ΔR w) → Ty (ΔL w) → Set
+IdRel d w l T = ∀ k {μ : Env∼ (ΔL w)} {Vl Vr} → Value Vl → Value Vr
+  → Inert (refl∼ {μ = μ} T) → varRel d k w l Vl Vr
+  → varRel d k w l (Vl ⟨ refl∼ {μ = μ} T ⟩) Vr
 
--- every leaf of the interpretation, in every future
+-- every relation of the interpretation, in every future
 IdI : Dir → (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w) → Set
 IdI d w δ =
-  ∀ {w′} (e : w′ ⊒ w) X → IdLeaf d w′ (leaf (δ ↑ᴵ e) X) (δl (δ ↑ᴵ e) X)
+  ∀ {w′} (e : w′ ⊒ w) X → IdRel d w′ (rel (δ ↑ᴵ e) X) (δl (δ ↑ᴵ e) X)
 
 -- the same, for a relation read through embeddings
 IdΩ : Dir → RelΩ ΘL ΘR → Ty ΘL → Set
@@ -203,29 +203,29 @@ IdΩ d R T = ∀ k w τL τR {T′} → T′ ≡ renameᵗ (toRenameᵗ τL) T
   → Inert (refl∼ {μ = μ} T′) → R k w τL τR V V′
   → R k w τL τR (V ⟨ refl∼ {μ = μ} T′ ⟩) V′
 
-IdLeaf-resp : ∀ d {w} {l l′ : Leaf (ΔL w) (ΔR w)} {T T′}
-  → T ≡ T′ → l ≈ˡ l′ → IdLeaf d w l T → IdLeaf d w l′ T′
-IdLeaf-resp d {w} refl h c k {μ} vl vr i r =
-  leafRel-resp d k w h
-    (c k {μ = μ} vl vr i (leafRel-resp d k w (≈ˡ-sym h) r))
+IdRel-resp : ∀ d {w} {l l′ : VarRel (ΔL w) (ΔR w)} {T T′}
+  → T ≡ T′ → l ≈ˡ l′ → IdRel d w l T → IdRel d w l′ T′
+IdRel-resp d {w} refl h c k {μ} vl vr i r =
+  varRel-resp d k w h
+    (c k {μ = μ} vl vr i (varRel-resp d k w (≈ˡ-sym h) r))
 
 IdI-now : ∀ d {w} (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → IdI d w δ
-  → ∀ X → IdLeaf d w (leaf δ X) (δl δ X)
+  → ∀ X → IdRel d w (rel δ X) (δl δ X)
 IdI-now d {w} δ h X =
-  IdLeaf-resp d (δl≡ (↑ᴵ-refl {w = w} δ) X) (leaf≈ (↑ᴵ-refl {w = w} δ) X)
+  IdRel-resp d (δl≡ (↑ᴵ-refl {w = w} δ) X) (rel≈ (↑ᴵ-refl {w = w} δ) X)
     (h (⊒-refl w) X)
 
 IdI-↑ : ∀ d {w w′} (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → IdI d w δ
   → (e : w′ ⊒ w) → IdI d w′ (δ ↑ᴵ e)
 IdI-↑ d δ h e e′ X =
-  IdLeaf-resp d (δl≡ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X)
-    (leaf≈ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X) (h (⊒-trans e′ e) X)
+  IdRel-resp d (δl≡ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X)
+    (rel≈ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X) (h (⊒-trans e′ e) X)
 
--- a semantic leaf, moved to a world
-IdLeaf-transport : ∀ d {R : RelΩ ΘL ΘR} {T} → IdΩ d R T
+-- a semantic relation (`sem`), moved to a world
+IdRel-transport : ∀ d {R : RelΩ ΘL ΘR} {T} → IdΩ d R T
   → ∀ w (σL : ΘL ↪ᵗ ΔL w) (σR : ΘR ↪ᵗ ΔR w)
-  → IdLeaf d w (transportLeaf σL σR (sem R)) (renameᵗ (toRenameᵗ σL) T)
-IdLeaf-transport d {T = T} hR w σL σR k {μ} vl vr i r =
+  → IdRel d w (transportRel σL σR (sem R)) (renameᵗ (toRenameᵗ σL) T)
+IdRel-transport d {T = T} hR w σL σR k {μ} vl vr i r =
   hR k w (id↪ᵗ ∘↪ σL) (id↪ᵗ ∘↪ σR)
     (renameᵗ-cong T
       (λ X → sym (trans (toRenameᵗ-∘ id↪ᵗ σL X) (toRename-id-eq _))))
@@ -234,13 +234,13 @@ IdLeaf-transport d {T = T} hR w σL σR k {μ} vl vr i r =
 IdI-pair : ∀ d {w} {T T′} {R : RelΩ (ΔL w) (ΔR w)}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → IdΩ d R T → IdI d w δ → IdI d w (extPairI T T′ (sem R) δ)
-IdI-pair d hR h e zero = IdLeaf-transport d hR _ (ρL e) (ρR e)
+IdI-pair d hR h e zero = IdRel-transport d hR _ (ρL e) (ρR e)
 IdI-pair d hR h e (suc X) = h e X
 
 IdI-only : ∀ d {w} {T} {R : RelΩ (ΔL w) (ΔR w)}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → IdΩ d R T → IdI d w δ → IdI d w (extOnlyI T (sem R) δ)
-IdI-only d hR h e zero = IdLeaf-transport d hR _ (ρL e) (ρR e)
+IdI-only d hR h e zero = IdRel-transport d hR _ (ρL e) (ρR e)
 IdI-only d hR h e (suc X) = h e X
 
 IdI-dead : ∀ d {w} {T} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
@@ -249,17 +249,17 @@ IdI-dead d h e zero k vl vr i r = tt
 IdI-dead d h e (suc X) = h e X
 
 -- an entry's type is a store variable: its identity cast is not inert
-IdLeaf-syn : ∀ d w (en : Entry (ΔL w) (ΔR w))
-  → IdLeaf d w (syn en) (entryTy en)
-IdLeaf-syn d w (seals X Xs Ys c) k vl vr () r
+IdRel-syn : ∀ d w (en : Entry (ΔL w) (ΔR w))
+  → IdRel d w (syn en) (entryTy en)
+IdRel-syn d w (seals X Xs Ys c) k vl vr () r
 
 IdI-envI : ∀ d {w} (env : Vec (Entry (ΔL w) (ΔR w)) Δ)
     (envR : Vec (Ty (ΔR w)) Δ′)
   → IdI d w (envI env envR)
 IdI-envI d env envR {w′} e X =
-  IdLeaf-resp d {w′} {l = syn en} {l′ = syn en}
+  IdRel-resp d {w′} {l = syn en} {l′ = syn en}
     (entryTy-rename (ρL e) (ρR e) (lookup env X)) ≈ˡ-refl
-    (IdLeaf-syn d w′ en)
+    (IdRel-syn d w′ en)
   where
   en = renameEntry (ρL e) (ρR e) (lookup env X)
 
@@ -294,7 +294,7 @@ BelowG : ℕ → Set₁
 BelowG N = ∀ {k} → k < N → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
   (p : Φ ⊢ A ⊑ A′) → IdGp k p
 
--- `G` up to a stage, which the left-only leaves of `≻` read
+-- `G` up to a stage, which the left-only relations of `≻` read
 UpG : ℕ → Set₁
 UpG N = ∀ {k} → k ≤ N → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
   (p : Φ ⊢ A ⊑ A′) → IdGp k p
@@ -443,7 +443,7 @@ tyAppId d n′ {A = A} p rp w δ₁ g₁ h₁ {μ} A₁ T eqA vl inner =
               (GoodI-↑ {δ = δ₁} g₁ e″) (IdI-↑ d δ₁ h₁ e″) ql qr r)))
 
 ------------------------------------------------------------------------
--- The leaves the `∀` clauses build
+-- The relations the `∀` clauses build
 ------------------------------------------------------------------------
 
 -- a descriptor's relation, at a stage, and by `G`
@@ -455,7 +455,7 @@ descGv : ℕ → (w : World) → Desc (ΔL w) (ΔR w)
   → Term (ΔL w) → Term (storeR w) → Set
 descGv k w (desc p env envR) = G k p w (envI env envR)
 
--- the lemma on a descriptor's derivation, whose leaves are entries
+-- the lemma on a descriptor's derivation, whose relations are entries
 descId : ∀ d k {w} (c : Desc (ΔL w) (ΔR w))
   → (∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) → IdVp d k p)
   → ∀ {T′} → T′ ≡ leftTy c
@@ -499,14 +499,14 @@ peelSR-left ι (rtag Y ∷ Ys) c f (CT.$ k) ()
 peelSR-left ι (rtag Y ∷ Ys) c f (v CT.↑ rv) ()
 peelSR-left ι (rtag Y ∷ Ys) c f (v CT.↓ cv) ()
 
-leafBelow-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → Below d n′
+relBelow-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → Below d n′
   → ∀ k w τL τR {T′} → T′ ≡ renameᵗ (toRenameᵗ τL) (leftTy c)
   → ∀ {μ : Env∼ (ΔL w)} {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T′) → leafBelow d le c k w τL τR V V′
-  → leafBelow d le c k w τL τR (V ⟨ refl∼ {μ = μ} T′ ⟩) V′
-leafBelow-id d {n′} le (desc p env envR) bv k w τL τR eq vl vr i r
+  → Inert (refl∼ {μ = μ} T′) → relBelow d le c k w τL τR V V′
+  → relBelow d le c k w τL τR (V ⟨ refl∼ {μ = μ} T′ ⟩) V′
+relBelow-id d {n′} le (desc p env envR) bv k w τL τR eq vl vr i r
     with suc k ≤? n′
-leafBelow-id d {n′} le (desc p env envR) bv k w τL τR eq {μ} vl vr i r
+relBelow-id d {n′} le (desc p env envR) bv k w τL τR eq {μ} vl vr i r
     | yes lt =
   𝒱→𝒱< d lt′ p w
     (descId d k (renameDesc τL τR (desc p env envR)) (bv lt)
@@ -514,51 +514,51 @@ leafBelow-id d {n′} le (desc p env envR) bv k w τL τR eq {μ} vl vr i r
       {μ = μ} vl vr i (𝒱<→𝒱 d lt′ p w r))
   where
   lt′ = ≤′-trans (≤⇒≤′ lt) le
-leafBelow-id d {n′} le (desc p env envR) bv k w τL τR eq vl vr i ()
+relBelow-id d {n′} le (desc p env envR) bv k w τL τR eq vl vr i ()
     | no _
 
-leafG-id : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → UpG n′
+relG-id : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → UpG n′
   → ∀ k w τL τR {T′} → T′ ≡ renameᵗ (toRenameᵗ τL) (leftTy c)
   → ∀ {μ : Env∼ (ΔL w)} {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T′) → leafG le c k w τL τR V V′
-  → leafG le c k w τL τR (V ⟨ refl∼ {μ = μ} T′ ⟩) V′
-leafG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq vl vr i r
+  → Inert (refl∼ {μ = μ} T′) → relG le c k w τL τR V V′
+  → relG le c k w τL τR (V ⟨ refl∼ {μ = μ} T′ ⟩) V′
+relG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq vl vr i r
     with k ≤? n′
-leafG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq {μ} vl vr i r
+relG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq {μ} vl vr i r
     | yes k≤ =
   G→G≤ (≤′-trans (≤⇒≤′ k≤) le) p w
     (descGId k (renameDesc τL τR (desc p env envR)) (ug k≤)
       (trans eq (sym (leftTy-rename τL τR (desc p env envR))))
       {μ = μ} vl vr i (G≤→G (≤′-trans (≤⇒≤′ k≤) le) p w r))
-leafG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq vl vr i ()
+relG-id {n′ = n′} le (desc p env envR) ug k w τL τR eq vl vr i ()
     | no _
 
 -- a sealed left side is a store variable, whose identity cast is not
 -- inert
-leafBelowS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → Below d n′ → IdΩ d (leafBelowS d le c) (leftTyS c)
-leafBelowS-id d le (sdesc (X ∷ Xs) Ys c) bv k w τL τR refl vl vr () r
-leafBelowS-id d le (sdesc [] Ys c) bv k w τL τR eq {μ} vl vr i r =
+relBelowS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
+  → Below d n′ → IdΩ d (relBelowS d le c) (leftTyS c)
+relBelowS-id d le (sdesc (X ∷ Xs) Ys c) bv k w τL τR refl vl vr () r
+relBelowS-id d le (sdesc [] Ys c) bv k w τL τR eq {μ} vl vr i r =
   peelSR-left (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-    (λ v′ r′ → leafBelow-id d le c bv k w τL τR eq {μ = μ} vl v′ i r′)
+    (λ v′ r′ → relBelow-id d le c bv k w τL τR eq {μ = μ} vl v′ i r′)
     vr r
 
-onlyLeafS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → Below d n′ → UpD d n′ → IdΩ d (onlyLeafS d le c) (leftTyS c)
-onlyLeafS-id d le (sdesc (X ∷ Xs) Ys c) bv ud k w τL τR refl vl vr () r
-onlyLeafS-id ≺ le (sdesc [] Ys c) bv ud k w τL τR eq {μ} vl vr i r =
+onlyRelS-id : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
+  → Below d n′ → UpD d n′ → IdΩ d (onlyRelS d le c) (leftTyS c)
+onlyRelS-id d le (sdesc (X ∷ Xs) Ys c) bv ud k w τL τR refl vl vr () r
+onlyRelS-id ≺ le (sdesc [] Ys c) bv ud k w τL τR eq {μ} vl vr i r =
   peelSR-left (ιʷ w) (map (renameWrap τR) Ys) (renameDesc τL τR c)
-    (λ v′ r′ → leafBelow-id ≺ le c bv k w τL τR eq {μ = μ} vl v′ i r′)
+    (λ v′ r′ → relBelow-id ≺ le c bv k w τL τR eq {μ = μ} vl v′ i r′)
     vr r
-onlyLeafS-id ≻ le (sdesc [] [] c) bv ud k w τL τR eq {μ} vl vr i r =
-  leafG-id le c ud k w τL τR eq {μ = μ} vl vr i r
-onlyLeafS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud zero w τL τR eq vl vr i r =
+onlyRelS-id ≻ le (sdesc [] [] c) bv ud k w τL τR eq {μ} vl vr i r =
+  relG-id le c ud k w τL τR eq {μ = μ} vl vr i r
+onlyRelS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud zero w τL τR eq vl vr i r =
   peelSR-left (ιʷ w) (map (renameWrap τR) (W ∷ Ys)) (renameDesc τL τR c)
     (λ v′ r′ → r′) vr r
-onlyLeafS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud (suc j) w τL τR eq {μ} vl vr
+onlyRelS-id ≻ le (sdesc [] (W ∷ Ys) c) bv ud (suc j) w τL τR eq {μ} vl vr
     i r =
   peelSR-left (ιʷ w) (map (renameWrap τR) (W ∷ Ys)) (renameDesc τL τR c)
-    (λ v′ r′ → leafBelow-id ≻ le c bv j w τL τR eq {μ = μ} vl v′ i r′)
+    (λ v′ r′ → relBelow-id ≻ le c bv j w τL τR eq {μ = μ} vl v′ i r′)
     vr r
 
 allPairId : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
@@ -577,20 +577,20 @@ allPairId d n {A = A} p rp bv w δ g h {μ} {Vl} {Vr} vl vr f
     (fromℰ d le p w′
       (tyAppId d n′ p (λ m≤ → rp (≤-trans m≤ (≤′⇒≤ le))) w′ δ₁
         (GoodI-extPairI {T = leftTyS c} {T′ = rightTyS c}
-          {δ = δ ↑ᴵ e} (leafBelowS-good d le c)
+          {δ = δ ↑ᴵ e} (relBelowS-good d le c)
           (GoodI-↑ {δ = δ} g e))
-        (IdI-pair d {T′ = rightTyS c} {R = leafBelowS d le c}
-          {δ = δ ↑ᴵ e} (leafBelowS-id d le c (Below-≤ d (≤′⇒≤ le) bv))
+        (IdI-pair d {T′ = rightTyS c} {R = relBelowS d le c}
+          {δ = δ ↑ᴵ e} (relBelowS-id d le c (Below-≤ d (≤′⇒≤ le) bv))
           (IdI-↑ d δ h e))
         A₁ (leftTyS c) (open-• (δl (δ ↑ᴵ e)) (leftTyS c) A)
         (renameᵗᵐ-preserves-Value (ρL e) vl)
         (toℰ d le p w′ (f e le c wf T₀ eqT B₀ eqB))))
   where
   A₁ = substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A
-  δ₁ = extPairI (leftTyS c) (rightTyS c) (sem (leafBelowS d le c))
+  δ₁ = extPairI (leftTyS c) (rightTyS c) (sem (relBelowS d le c))
     (δ ↑ᴵ e)
 
--- the left-only clause, with the leaf bound n′ ∸ g′ (`OnlyCl`; g′ = 1
+-- the left-only clause, with the relation bound n′ ∸ g′ (`OnlyCl`; g′ = 1
 -- for the guarded clause)
 allOnlyId : ∀ d g′ n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B)
   → (∀ {m} → m ≤ n → IdVp d m p) → Below d (n ∸ g′) → UpD d (n ∸ g′)
@@ -609,10 +609,10 @@ allOnlyId d g′ n {A = A} p rp bv ud w δ g h {μ} {Vl} {Vr} vl vr f
     (fromℰ d le p w′
       (tyAppId d n′ p (λ m≤ → rp (≤-trans m≤ (≤′⇒≤ le))) w′ δ₁
         (GoodI-extOnlyI {T = leftTyS c} {δ = δ ↑ᴵ e}
-          (onlyLeafS-good d (leafLe g′ le) c)
+          (onlyRelS-good d (relLe g′ le) c)
           (GoodI-↑ {δ = δ} g e))
-        (IdI-only d {R = onlyLeafS d (leafLe g′ le) c} {δ = δ ↑ᴵ e}
-          (onlyLeafS-id d (leafLe g′ le) c
+        (IdI-only d {R = onlyRelS d (relLe g′ le) c} {δ = δ ↑ᴵ e}
+          (onlyRelS-id d (relLe g′ le) c
             (Below-≤ d (∸-mono g′ (≤′⇒≤ le)) bv)
             (UpD-≤ d (∸-mono g′ (≤′⇒≤ le)) ud))
           (IdI-↑ d δ h e))
@@ -621,7 +621,7 @@ allOnlyId d g′ n {A = A} p rp bv ud w δ g h {μ} {Vl} {Vr} vl vr f
         (toℰ d le p w′ (f e le c oc))))
   where
   A₁ = substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A
-  δ₁ = extOnlyI (leftTyS c) (sem (onlyLeafS d (leafLe g′ le) c)) (δ ↑ᴵ e)
+  δ₁ = extOnlyI (leftTyS c) (sem (onlyRelS d (relLe g′ le) c)) (δ ↑ᴵ e)
 
 allDeadId : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : dead Φ ⊢ A ⊑ ★)
   → (∀ {m} → m ≤ n → IdVp d m p)
@@ -676,7 +676,7 @@ allDeadStarId d n p rp w δ g h vl (v CT.↓ cv) ()
 
 -- `G` at the body of a left-only `∀` into `★` (not a variable, `Gᵇ`):
 -- as `idG`, but it reads the same stage only at a smaller body, so the
--- guarded clause's body at its own stage N needs no leaf at N
+-- guarded clause's body at its own stage N needs no relation at N
 idB : ∀ N → Below ≻ N → BelowG N → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
   (p : Φ ⊢ A ⊑ ★) → NonVar A → IdVp ≻ N p
 idB zero bv bg ★⊑★ nv w δ g h vl vr i r = tt
@@ -706,7 +706,7 @@ idB (suc k) bv bg (∀⊑★ p) nv w δ g h {μ} vl vr i r =
   allDeadStarId ≻ k p (λ m≤ → bv (s≤s m≤) p) w δ g h {μ = μ} vl vr r
 idB (suc k) bv bg bot⊑★ nv w δ g h vl vr i ()
 
--- `G` at stage N: its content is read below N, or is a leaf, or is the
+-- `G` at stage N: its content is read below N, or is a relation, or is the
 -- guarded left-only clause (`idB`)
 idG : ∀ N → Below ≻ N → BelowG N → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
   (p : Φ ⊢ A ⊑ A′) → IdGp N p
@@ -854,7 +854,7 @@ ora ≻ (suc N) =
   bv = proj₁ (ora ≻ N)
   bg = proj₂ (ora ≻ N)
 
--- The identity-cast lemma: under an interpretation whose leaves are
+-- The identity-cast lemma: under an interpretation whose relations are
 -- closed under identity casts, values related at p stay related after
 -- the left is cast by `refl∼` of p's left type.
 identityCast : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
@@ -865,40 +865,40 @@ identityCast : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A �
 identityCast d n p =
   idE d n p (idV d n (proj₁ (ora d n)) (proj₂ (ora d n)) p)
 
--- the leaves of the clauses are closed, at every bound
-leafBelowS-closed : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → IdΩ d (leafBelowS d le c) (leftTyS c)
-leafBelowS-closed d {n′} le c = leafBelowS-id d le c (proj₁ (ora d n′))
+-- the relations of the clauses are closed, at every bound
+relBelowS-closed : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
+  → IdΩ d (relBelowS d le c) (leftTyS c)
+relBelowS-closed d {n′} le c = relBelowS-id d le c (proj₁ (ora d n′))
 
-onlyLeafS-closed : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → IdΩ d (onlyLeafS d le c) (leftTyS c)
-onlyLeafS-closed d {n′} le c =
-  onlyLeafS-id d le c (proj₁ (ora d n′))
+onlyRelS-closed : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
+  → IdΩ d (onlyRelS d le c) (leftTyS c)
+onlyRelS-closed d {n′} le c =
+  onlyRelS-id d le c (proj₁ (ora d n′))
     (upD d n′ (proj₁ (ora d n′)) (proj₂ (ora d n′)))
 
 ------------------------------------------------------------------------
 -- The cast lemma's base case at a left-only variable
 ------------------------------------------------------------------------
 
--- the value relation at a left-only variable is its leaf
-X★→leaf : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
+-- the value relation at a left-only variable is its relation
+X★→rel : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d k (X⊑★ o) w δ Vl Vr → leafRel d k w (leaf δ Z) Vl Vr
-X★→leaf ≺ k o w r = r
-X★→leaf ≻ k o w r = r
+  → 𝒱 d k (X⊑★ o) w δ Vl Vr → varRel d k w (rel δ Z) Vl Vr
+X★→rel ≺ k o w r = r
+X★→rel ≻ k o w r = r
 
-leaf→X★ : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
+rel→X★ : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → leafRel d k w (leaf δ Z) Vl Vr → 𝒱 d k (X⊑★ o) w δ Vl Vr
-leaf→X★ ≺ k o w r = r
-leaf→X★ ≻ k o w r = r
+  → varRel d k w (rel δ Z) Vl Vr → 𝒱 d k (X⊑★ o) w δ Vl Vr
+rel→X★ ≺ k o w r = r
+rel→X★ ≻ k o w r = r
 
 -- `VarI.selfO`, when the variable's world cast is `refl∼` of its left
--- type and its leaf is closed under identity casts; the right value
+-- type and its relation is closed under identity casts; the right value
 -- does not move
 selfO : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z} (o : Φ ∋ Z only) w
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ
-  → IdLeaf d w (leaf δ Z) (δl δ Z)
+  → IdRel d w (rel δ Z) (δl δ Z)
   → ∀ {μ : Env∼ (ΔL w)}
   → CastRel d k (X⊑★ o) (X⊑★ o) w δ δ
       (λ V → V ⟨ refl∼ {μ = μ} (δl δ Z) ⟩) (λ V → V)
@@ -910,30 +910,30 @@ selfO d k {Z = Z} o w δ g hZ {μ} {Vl} {Vr} vl vr r
     (ℰ-steps? d k (X⊑★ o) w g (step (β-id vl)) stay vl vr r)
 selfO d k {Z = Z} o w δ g hZ {μ} {Vl} {Vr} vl vr r | inj₂ i =
   ℰ-steps? d k (X⊑★ o) w g stay stay (vl CT.《 i 》) vr
-    (leaf→X★ d k o w (hZ k {μ = μ} vl vr i (X★→leaf d k o w r)))
+    (rel→X★ d k o w (hZ k {μ = μ} vl vr i (X★→rel d k o w r)))
 
 -- the same at a paired variable
-XY→leaf : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
+XY→rel : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d k (X⊑Y x) w δ Vl Vr → leafRel d k w (leaf δ Z) Vl Vr
-XY→leaf ≺ k x w r = r
-XY→leaf ≻ k x w r = r
+  → 𝒱 d k (X⊑Y x) w δ Vl Vr → varRel d k w (rel δ Z) Vl Vr
+XY→rel ≺ k x w r = r
+XY→rel ≻ k x w r = r
 
-leaf→XY : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
+rel→XY : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {Z Y} (x : Φ ∋ Z ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → leafRel d k w (leaf δ Z) Vl Vr → 𝒱 d k (X⊑Y x) w δ Vl Vr
-leaf→XY ≺ k x w r = r
-leaf→XY ≻ k x w r = r
+  → varRel d k w (rel δ Z) Vl Vr → 𝒱 d k (X⊑Y x) w δ Vl Vr
+rel→XY ≺ k x w r = r
+rel→XY ≻ k x w r = r
 
 -- the left identity cast alone at a pair clause's new variable, from
--- the source's reading of it to the target's (the same leaf)
+-- the source's reading of it to the target's (the same relation)
 selfP-pair : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {n′ n} (le : n′ ≤′ n) {w}
     (cd : SDesc (ΔL w) (ΔR w)) (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
   → GoodI δt → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)}
   → CastRel d k (X⊑Y (↔-here {Φ = Φs})) (X⊑Y (↔-here {Φ = Φt})) w″
-      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δs
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd)) δs
         ↑ᴵ e″)
-      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd)) δt
         ↑ᴵ e″)
       (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd))
         ⟩)
@@ -944,42 +944,42 @@ selfP-pair d k le {w} cd δs δt gt {w″} e″ {μ} {Vl} {Vr} vl vr r
     | inj₁ (a , eq) =
   subst (λ c → ℰ d k (X⊑Y ↔-here) w″ δT (Vl ⟨ c ⟩) Vr) (sym eq)
     (ℰ-steps? d k (X⊑Y ↔-here) w″ gT (step (β-id vl)) stay vl vr
-      (leaf→XY d k ↔-here w″ (XY→leaf d k ↔-here w″ r)))
+      (rel→XY d k ↔-here w″ (XY→rel d k ↔-here w″ r)))
   where
-  δT = extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
+  δT = extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd)) δt
     ↑ᴵ e″
   gT : GoodI δT
   gT = GoodI-↑ {δ = extPairI (leftTyS cd) (rightTyS cd)
-                       (sem (leafBelowS d le cd)) δt}
+                       (sem (relBelowS d le cd)) δt}
     (GoodI-extPairI {T = leftTyS cd} {T′ = rightTyS cd} {δ = δt}
-      (leafBelowS-good d le cd) gt) e″
+      (relBelowS-good d le cd) gt) e″
 selfP-pair d k le {w} cd δs δt gt {w″} e″ {μ} {Vl} {Vr} vl vr r
     | inj₂ i =
   ℰ-steps? d k (X⊑Y ↔-here) w″ gT stay stay (vl CT.《 i 》) vr
-    (leaf→XY d k ↔-here w″
-      (IdLeaf-transport d (leafBelowS-closed d le cd) w″ (ρL e″) (ρR e″)
-        k {μ = μ} vl vr i (XY→leaf d k ↔-here w″ r)))
+    (rel→XY d k ↔-here w″
+      (IdRel-transport d (relBelowS-closed d le cd) w″ (ρL e″) (ρR e″)
+        k {μ = μ} vl vr i (XY→rel d k ↔-here w″ r)))
   where
   gT = GoodI-↑ {δ = extPairI (leftTyS cd) (rightTyS cd)
-                       (sem (leafBelowS d le cd)) δt}
+                       (sem (relBelowS d le cd)) δt}
     (GoodI-extPairI {T = leftTyS cd} {T′ = rightTyS cd} {δ = δt}
-      (leafBelowS-good d le cd) gt) e″
+      (relBelowS-good d le cd) gt) e″
 
 -- Case 6's new variable: a left-only clause's variable, at the
--- clause's leaf for a sealed descriptor c, read in a future w″
+-- clause's relation for a sealed descriptor c, read in a future w″
 selfO-only : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {n′ n} (le : n′ ≤′ n) {w}
     (c : SDesc (ΔL w) (ΔR w)) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δ
   → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)}
   → CastRel d k (X⊑★ (only-here {Φ = Φ})) (X⊑★ only-here) w″
-      (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ ↑ᴵ e″)
-      (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ ↑ᴵ e″)
+      (extOnlyI (leftTyS c) (sem (onlyRelS d le c)) δ ↑ᴵ e″)
+      (extOnlyI (leftTyS c) (sem (onlyRelS d le c)) δ ↑ᴵ e″)
       (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS c))
         ⟩)
       (λ V → V)
 selfO-only d k le {w} c δ g {w″} e″ =
-  selfO d k only-here w″ (extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ
+  selfO d k only-here w″ (extOnlyI (leftTyS c) (sem (onlyRelS d le c)) δ
     ↑ᴵ e″)
-    (GoodI-↑ {δ = extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) δ}
-      (GoodI-extOnlyI {T = leftTyS c} {δ = δ} (onlyLeafS-good d le c) g)
+    (GoodI-↑ {δ = extOnlyI (leftTyS c) (sem (onlyRelS d le c)) δ}
+      (GoodI-extOnlyI {T = leftTyS c} {δ = δ} (onlyRelS-good d le c) g)
       e″)
-    (IdLeaf-transport d (onlyLeafS-closed d le c) w″ (ρL e″) (ρR e″))
+    (IdRel-transport d (onlyRelS-closed d le c) w″ (ρL e″) (ρR e″))

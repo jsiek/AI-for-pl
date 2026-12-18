@@ -14,12 +14,12 @@ module proof.LR.CastLemma where
 --         `PreB` equations, for the cast's two types only.
 --   * The hypothesis is `𝒱ᵀ` (the right value typed); the conclusion is
 --     `ℰ` at the target precision.
---   * `CastHyp` also carries what the cases need of δ: its leaves are
+--   * `CastHyp` also carries what the cases need of δ: its relations are
 --     good and closed under later conversions on either side (the
 --     conversion lemmas, used by the `∀` cases), and the cast lemma
 --     holds at its variables (`VarI`, the base cases, which only the
 --     caller can discharge), in every future of w with the casts
---     renamed into it (`renSE`): a leaf may relate values that exist
+--     renamed into it (`renSE`): a relation may relate values that exist
 --     only in the future.  It also holds at the flipped environments
 --     (`varF`), which a function's domain cast reads.  A variable at
 --     which `Z!` or `？Z` can occur (mode not `X∼X`) is not read as
@@ -59,7 +59,7 @@ module proof.LR.CastLemma where
 --       - proved here: the right's allocation and the run to its value
 --         (`inst-cast-value`, determinism), the clause of the `∀⊑` value
 --         it arrives at, the left's `β-∀` step, the replay
---         (`ℰ-stepReplay`), the bound of the new variable's leaf in `≻`
+--         (`ℰ-stepReplay`), the bound of the new variable's relation in `≻`
 --         (`lowOnly`), and the bind around the casts (`coreFrom`); the
 --         replay's stage s has s + 1 ≤ n (`rstage-<`; in `≻` the
 --         right's allocation is counted, `antiR₁⁺`, `AllocB`), so the
@@ -111,8 +111,8 @@ open import proof.TypeSafety.InstValue using (inst-cast-value)
 open import proof.LR.WorldProps using (renameTy-id; ⊒-refl; ⊒-trans;
   stepExt; steps)
 open import proof.LR.InterpProps using (exts-cong; ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; _≈ˡ_;
-  ≈ˡ-sym; ≈ᴵ-sym; ≈ᴵ-refl; ↑ᴵ-refl; ↑ᴵ-trans; transportLeaf-resp;
-  leafRel-resp; 𝒱-resp; ℰ-resp)
+  ≈ˡ-sym; ≈ᴵ-sym; ≈ᴵ-refl; ↑ᴵ-refl; ↑ᴵ-trans; transportRel-resp;
+  varRel-resp; 𝒱-resp; ℰ-resp)
 open import proof.TermRename using (cast-id; renameEnv∼-id; renameEnv∼-∘;
   toRenameᵗ-∘′)
 open import proof.DGG.CenterRename using (_∘↪_)
@@ -121,13 +121,13 @@ open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
   agree-FLg; agree-FFg;
   renameEnv-flip; agree-ren; agree-flip; irr)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI; 𝒱≤-cast;
-  onlyLeafS-good; G≤→G; G→G≤; peelSL-map; peelS-map; 𝒱-down)
+  onlyRelS-good; G≤→G; G→G≤; peelSL-map; peelS-map; 𝒱-down)
 open import proof.LR.Expression using (runs-prefix; ℰ-value;
   ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-bind₂ᵀ)
 open import proof.LR.Frame using (cast)
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (FreshP; FreshO; both; ℰL; PreB;
-  leafBelow-bound;
+  relBelow-bound;
   pre-typed; ∀-inj; stᴬ; _↑ˢ_; FreshP-↑; FreshO-↑)
 open import proof.LR.ConvMain using (allOnly-from; 𝒱-∀⊑⇒; 𝒱-∀⊑∀;
   nv⊑var; ⊑ι-closed)
@@ -165,9 +165,9 @@ CastRel : Dir → ℕ → ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B�
 CastRel d k p r w δs δt fl fr = ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱 d k p w δs Vl Vr → ℰ d k r w δt (fl Vl) (fr Vr)
 
--- the source interpretation: the target's types, with other leaves
+-- the source interpretation: the target's types, with other relations
 -- (notes/logrel-dgg.md, "The cast lemma over two correspondences")
-_⟪_⟫ : ∀ {Δ Δ′ ΘL ΘR} → Interp Δ Δ′ ΘL ΘR → (TyVar Δ → Leaf ΘL ΘR)
+_⟪_⟫ : ∀ {Δ Δ′ ΘL ΘR} → Interp Δ Δ′ ΘL ΘR → (TyVar Δ → VarRel ΘL ΘR)
   → Interp Δ Δ′ ΘL ΘR
 δ ⟪ ls ⟫ = interp (δl δ) (δr δ) ls
 
@@ -181,7 +181,7 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
   -- The cast lemma at the variables, at every stage: the casts that
   -- `subst∼` puts at a variable's positions, against the right's cast
   -- there, from the source's reading of the variable to the target's.
-  -- These are its base cases, and only the caller knows the leaves
+  -- These are its base cases, and only the caller knows the relations
   -- well enough to prove them.
   record VarI {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {νL : Env∼ (ΔL w)}
       {νR : Env∼ (storeR w)} {σL : Δ ⇒ˢ ΔL w} {σR : Δ′ ⇒ˢ storeR w}
@@ -244,7 +244,7 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
 
   -- how the casts are read at w, and what the cases need of the two
   -- interpretations: the target δ, and the source `δ ⟪ ls ⟫`, which
-  -- reads the same types with other leaves
+  -- reads the same types with other relations
   record CastHyp (ν : Env∼ Δ) (ν′ : Env∼ Δ′) : Set₁ where
     field
       {νL} : Env∼ (ΔL w)
@@ -252,18 +252,18 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       {νR} : Env∼ (storeR w)
       σR : Δ′ ⇒ˢ storeR w
       sR : SubstEnv∼ ν′ νR σR
-      -- the source's leaves
-      ls : TyVar Δ → Leaf (ΔL w) (ΔR w)
-      -- the leaves are good, and closed under later conversions: the
+      -- the source's relations
+      ls : TyVar Δ → VarRel (ΔL w) (ΔR w)
+      -- the relations are good, and closed under later conversions: the
       -- left's and both sides' (`FreshP`, `FreshO`), and the right's
-      -- alone (`FreshR`); for the target's leaves at Φt, and for the
+      -- alone (`FreshR`); for the target's relations at Φt, and for the
       -- source's at Φs
       good : GoodI δ
       goodS : GoodI (δ ⟪ ls ⟫)
       freshP : ∀ {Z Y′} → Φt ∋ Z ↔ Y′
-        → FreshP d both w (leaf δ Z) (δl δ Z) (σR Y′)
-      freshO : ∀ {Z} → Φt ∋ Z only → FreshO d w (leaf δ Z) (δl δ Z)
-      freshR : ∀ {Z Y′} → Φt ∋ Z ↔ Y′ → FreshR d w (leaf δ Z) (σR Y′)
+        → FreshP d both w (rel δ Z) (δl δ Z) (σR Y′)
+      freshO : ∀ {Z} → Φt ∋ Z only → FreshO d w (rel δ Z) (δl δ Z)
+      freshR : ∀ {Z Y′} → Φt ∋ Z ↔ Y′ → FreshR d w (rel δ Z) (σR Y′)
       freshPS : ∀ {Z Y′} → Φs ∋ Z ↔ Y′
         → FreshP d both w (ls Z) (δl δ Z) (σR Y′)
       freshOS : ∀ {Z} → Φs ∋ Z only → FreshO d w (ls Z) (δl δ Z)
@@ -274,7 +274,7 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       -- the same on the right (notes/logrel-dgg.md, "Right starFree")
       starFreeR : ∀ Y → ν′ ‼ Y ≢ X∼X → σR Y ≢ ★
       -- the lemma at the variables, in every future (the casts renamed
-      -- into it): a leaf may relate values that exist only there.  Both
+      -- into it): a relation may relate values that exist only there.  Both
       -- sides' casts are read in any environment that keeps the modes
       -- of the store's variables: a `gen` body's casts give its new
       -- variable the mode `★∼X` (notes/logrel-dgg.md, "Case 7: the
@@ -386,7 +386,7 @@ fromW-≅ a X eq′ eq from★-cross = acfrom a X eq′ eq
 -- VarI under one more left-only variable on both sides, of any mode v
 -- (case 6: `X∼X`; a left `gen`: `★∼X`): at the old variables it is
 -- VarI before the variable, through agreeing environments and
--- equivalent leaves; at the new one it is `new`, `newTo`, `newFrom`
+-- equivalent relations; at the new one it is `new`, `newTo`, `newFrom`
 module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {δ₁s δ₁t : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {δ₂s δ₂t : Interp (suc Δ) Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {v : Var∼}
@@ -394,21 +394,21 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {σL₁ : Δ ⇒ˢ ΔL w} {σL₂ : suc Δ ⇒ˢ ΔL w} {σR₁ σR₂ : Δ′ ⇒ˢ storeR w}
     {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
     {sL₂ : SubstEnv∼ (v ∷ᵛ ν) νL₂ σL₂} {sR₂ : SubstEnv∼ ν′ νR₂ σR₂}
-    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
-    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
+    (lvs : ∀ Z → rel δ₁s Z ≈ˡ rel δ₂s (suc Z))
+    (lvt : ∀ Z → rel δ₁t Z ≈ˡ rel δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree (λ Y → Y) sR₁ sR₂)
   where
 
   private
     up : ∀ Z {m} w′ (e : w′ ⊒ w) {V V′}
-      → leafRel d m w′ (leaf (δ₁t ↑ᴵ e) Z) V V′
-      → leafRel d m w′ (leaf (δ₂t ↑ᴵ e) (suc Z)) V V′
+      → varRel d m w′ (rel (δ₁t ↑ᴵ e) Z) V V′
+      → varRel d m w′ (rel (δ₂t ↑ᴵ e) (suc Z)) V V′
     up Z w′ e =
-      leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lvt Z))
+      varRel-resp d _ w′ (transportRel-resp (ρL e) (ρR e) (lvt Z))
 
-    down : ∀ Z {m} {V V′} → leafRel d m w (leaf δ₂s (suc Z)) V V′
-      → leafRel d m w (leaf δ₁s Z) V V′
-    down Z = leafRel-resp d _ w (≈ˡ-sym (lvs Z))
+    down : ∀ Z {m} {V V′} → varRel d m w (rel δ₂s (suc Z)) V V′
+      → varRel d m w (rel δ₁s Z) V V′
+    down Z = varRel-resp d _ w (≈ˡ-sym (lvs Z))
 
     vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
       → 𝒱 d m (X⊑Y (↔-only x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
@@ -607,7 +607,7 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
   { sL = flip-SubstEnv∼ (sL h)
   ; σR = σR h
   ; sR = flip-SubstEnv∼ (sR h)
-  ; ls = leaf δ
+  ; ls = rel δ
   ; good = goodS h
   ; goodS = good h
   ; freshP = freshPS h
@@ -655,13 +655,13 @@ CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
   { sL = renSE (ρL e) (sL h)
   ; σR = σR h ↑ˢ e
   ; sR = renSE (ρS e) (sR h)
-  ; ls = λ Z → transportLeaf (ρL e) (ρR e) (ls h Z)
+  ; ls = λ Z → transportRel (ρL e) (ρR e) (ls h Z)
   ; good = GoodI-↑ {δ = δ} (good h) e
   ; goodS = GoodI-↑ {δ = srcI h} (goodS h) e
   ; freshP = λ {Z} x →
-      FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)
-  ; freshO = λ {Z} o → FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)
-  ; freshR = λ {Z} x → FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x)
+      FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)
+  ; freshO = λ {Z} o → FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o)
+  ; freshR = λ {Z} x → FreshR-↑ {d = d} e {L = rel δ Z} (freshR h x)
   ; freshPS = λ {Z} x →
       FreshP-↑ {d = d} e {L = ls h Z} {rk = both} (freshPS h x)
   ; freshOS = λ {Z} o → FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o)
@@ -1025,7 +1025,7 @@ rstage-< ≻ {k} r≻ le b le₀ up =
 -- w′ of w₂, the left takes a pure step; the rest is read at the replay
 -- world (w′'s left store, scope and tags, over w₁'s store), where the
 -- right runs Mr₁ again (`proof.LR.Replay`).
---   The interpretation δᵇ b has a leaf bounded by b.  At the replay the
+--   The interpretation δᵇ b has a relation bounded by b.  At the replay the
 -- bound is one above the replay's stage s: in `≺` that is the clause's
 -- stage n′, in `≻` it is above n′, because the right's counted run
 -- passes stages above n′.  So in `≻` the result is read back at the
@@ -1060,7 +1060,7 @@ rstage-< ≻ {k} r≻ le b le₀ up =
         (release-coh e (replayPre e)) hR (g (suc (k₀ + n′))) r v (k r≻)))
 
 ------------------------------------------------------------------------
--- A left-only leaf read back at a lower bound
+-- A left-only relation read back at a lower bound
 ------------------------------------------------------------------------
 
 -- derivations between equal types relate the same values
@@ -1078,46 +1078,46 @@ idOnlyˢ : ∀ {Δ Δ′} {Ψ : Corr Δ Δ′} → PSub (only Ψ) (only Ψ)
 σ↔ idOnlyˢ x = X⊑Y x
 σo idOnlyˢ x = X⊑★ x
 
--- the `≻` left-only leaf at two bounds agrees at the stages below both
-leafG-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
+-- the `≻` left-only relation at two bounds agrees at the stages below both
+relG-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
     (c : Desc ΘL ΘR) {k} → k ≤ a → k ≤ b → ∀ w τL τR {V V′}
-  → leafG la c k w τL τR V V′ → leafG lb c k w τL τR V V′
-leafG-lower {a} {b = b} la lb c {k} ka kb w τL τR r with k ≤? a | k ≤? b
-leafG-lower la lb (desc p env envR) ka kb w τL τR r | yes l₁ | yes l₂ =
+  → relG la c k w τL τR V V′ → relG lb c k w τL τR V V′
+relG-lower {a} {b = b} la lb c {k} ka kb w τL τR r with k ≤? a | k ≤? b
+relG-lower la lb (desc p env envR) ka kb w τL τR r | yes l₁ | yes l₂ =
   G→G≤ (≤′-trans (≤⇒≤′ l₂) lb) p w
     (G≤→G (≤′-trans (≤⇒≤′ l₁) la) p w r)
-leafG-lower la lb c ka kb w τL τR r | yes l₁ | no ¬l₂ = ⊥-elim (¬l₂ kb)
-leafG-lower la lb c ka kb w τL τR () | no ¬l₁ | yes l₂
-leafG-lower la lb c ka kb w τL τR () | no ¬l₁ | no ¬l₂
+relG-lower la lb c ka kb w τL τR r | yes l₁ | no ¬l₂ = ⊥-elim (¬l₂ kb)
+relG-lower la lb c ka kb w τL τR () | no ¬l₁ | yes l₂
+relG-lower la lb c ka kb w τL τR () | no ¬l₁ | no ¬l₂
 
-onlyLeaf-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
+onlyRel-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
     (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) {k} → k ≤ a → k ≤ b
   → ∀ w τL τR {V V′}
-  → onlyLeaf ≻ la Ys c k w τL τR V V′ → onlyLeaf ≻ lb Ys c k w τL τR V V′
-onlyLeaf-lower la lb [] c ka kb w τL τR = leafG-lower la lb c ka kb w τL τR
-onlyLeaf-lower la lb (W ∷ Ys) c {zero} ka kb w τL τR r = r
-onlyLeaf-lower la lb (W ∷ Ys) c {suc j} ka kb w τL τR r =
-  leafBelow-bound ≻ la lb c kb w τL τR r
+  → onlyRel ≻ la Ys c k w τL τR V V′ → onlyRel ≻ lb Ys c k w τL τR V V′
+onlyRel-lower la lb [] c ka kb w τL τR = relG-lower la lb c ka kb w τL τR
+onlyRel-lower la lb (W ∷ Ys) c {zero} ka kb w τL τR r = r
+onlyRel-lower la lb (W ∷ Ys) c {suc j} ka kb w τL τR r =
+  relBelow-bound ≻ la lb c kb w τL τR r
 
-onlyLeafS-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
+onlyRelS-lower : ∀ {a a′ b b′} (la : a ≤′ a′) (lb : b ≤′ b′) {ΘL ΘR}
     (c : SDesc ΘL ΘR) {k} → k ≤ a → k ≤ b → ∀ w τL τR {V V′}
-  → onlyLeafS ≻ la c k w τL τR V V′ → onlyLeafS ≻ lb c k w τL τR V V′
-onlyLeafS-lower la lb c ka kb w τL τR =
-  peelS-map c (onlyLeaf-lower la lb (sealsR c) (core c) ka kb w τL τR)
+  → onlyRelS ≻ la c k w τL τR V V′ → onlyRelS ≻ lb c k w τL τR V V′
+onlyRelS-lower la lb c ka kb w τL τR =
+  peelS-map c (onlyRel-lower la lb (sealsR c) (core c) ka kb w τL τR)
 
 -- the clause's interpretation at a bound a and at a lower bound b
 -- agree at the stages up to b
 SubI-lower : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {a b} {w : World} (T : Ty (ΔL w))
     (c : SDesc (ΔL w) (ΔR w)) (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) → b ≤ a
   → SubI (idOnlyˢ {Ψ = Φ}) ≻ (suc b) w
-      (extOnlyI T (sem (onlyLeafS ≻ (≤′-refl {a}) c)) δ)
-      (extOnlyI T (sem (onlyLeafS ≻ (≤′-refl {b}) c)) δ)
+      (extOnlyI T (sem (onlyRelS ≻ (≤′-refl {a}) c)) δ)
+      (extOnlyI T (sem (onlyRelS ≻ (≤′-refl {b}) c)) δ)
 sl≡ (SubI-lower T c δ ba) zero = refl
 sl≡ (SubI-lower T c δ ba) (suc X) = refl
 sr≡ (SubI-lower T c δ ba) Y = refl
 sonly (SubI-lower T c δ ba) only-here e {k} pos (s≤s kb) =
-  iff (onlyLeafS-lower ≤′-refl ≤′-refl c (≤-trans kb ba) kb _ _ _)
-      (onlyLeafS-lower ≤′-refl ≤′-refl c kb (≤-trans kb ba) _ _ _)
+  iff (onlyRelS-lower ≤′-refl ≤′-refl c (≤-trans kb ba) kb _ _ _)
+      (onlyRelS-lower ≤′-refl ≤′-refl c kb (≤-trans kb ba) _ _ _)
 sonly (SubI-lower T c δ ba) (only-only x) e {k} pos lt =
   iff (λ r → r) (λ r → r)
 spair (SubI-lower T c δ ba) (↔-only x) e {k} lt =
@@ -1131,9 +1131,9 @@ lowOnly : ∀ d {k₀ n′ s} → RStage d k₀ n′ s
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {w″} (e″ : w″ ⊒ w) {m}
   → 0 < m → m ≤ n′ → ∀ {V V′}
   → 𝒱 d m q w″
-      (extOnlyI T (sem (onlyLeafS d (≤′-refl {suc s}) c)) δ ↑ᴵ e″) V V′
+      (extOnlyI T (sem (onlyRelS d (≤′-refl {suc s}) c)) δ ↑ᴵ e″) V V′
   → 𝒱 d m q w″
-      (extOnlyI T (sem (onlyLeafS d (≤′-refl {n′}) c)) δ ↑ᴵ e″) V V′
+      (extOnlyI T (sem (onlyRelS d (≤′-refl {n′}) c)) δ ↑ᴵ e″) V V′
 lowOnly ≺ r≺ q T c δ e″ pos le r = r
 lowOnly ≻ {k₀} {n′} r≻ {A = A} {B} q {w} T c δ {w″} e″ {m} pos le r =
   𝒱-at ≻ m (substᵗ-id A) (substᵗ-id B) (substᵖ idOnlyˢ q) q w″
@@ -1244,12 +1244,12 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       (sym (∀-inj (renameᵗ-subst (toRenameᵗ ρ) (δl δ) (`∀ A₁))))
 
   -- the clause's interpretation in a future w′ of the right's arrival,
-  -- with the new variable's leaf bounded by b
+  -- with the new variable's relation bounded by b
   δᵇ : ∀ {Θ₂ Δ₂} {χs₀ : StoreChanges (suc (storeR w)) Θ₂}
       {p₂ : Prefix Θ₂ Δ₂} {ρ₂} (st : Steps (pre w₁) χs₀ p₂ ρ₂)
       {w′} (e : w′ ⊒ arrW w₁ st) (c : SDesc (ΔL w′) (ΔR w′)) → ℕ
     → Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
-  δᵇ st e c b = extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {b}) c))
+  δᵇ st e c b = extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {b}) c))
     (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e)
 
   -- The core of case 6, at the replay world: the left's instantiation
@@ -1266,7 +1266,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     → ℰ d s r₁ (replayW w′ (replayPre (⊒-trans e (arrE w₁ st))) (ΣR w₁))
         (δᵇ st e c (suc s)) (Ml₁ (ρL e) (leftTyS c)) Mr₁
 
-  -- the leaf at the replay's bound read back at the clause's bound, at
+  -- the relation at the replay's bound read back at the clause's bound, at
   -- the clause's stages (only `≻` raises the bound)
   Low6 : Set
   Low6 =
@@ -1295,7 +1295,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
       → ∀ {w′} (e : w′ ⊒ arrW w₁ st) {n′} → n′ ≤ m
       → (c : SDesc (ΔL w′) (ΔR w′)) → OnlyS c
       → ℰ d n′ r₁ w′
-          (extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {n′}) c))
+          (extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {n′}) c))
             (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e))
           (renameᵗᵐ (ρL e) (Vl ⟨ ∀ᶜ cl₁ ⟩)
              ⦂∀ substᵗ (extsᵗ (δl (((δ ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e))) A₁
@@ -1304,7 +1304,7 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     clause {U = U} run vU st b s₀≤n up {w′} e {n′} le c oc =
       ℰ-stepReplay d r₁ (arrE w₁ st) e (δᵇ st e c)
         (λ b′ → GoodI-extOnlyI {T = T} {δ = δ₂ ↑ᴵ e}
-          (onlyLeafS-good d (≤′-refl {b′}) c)
+          (onlyRelS-good d (≤′-refl {b′}) c)
           (GoodI-↑ {δ = δ₂}
             (GoodI-↑ {δ = δ ↑ᴵ e₁} (GoodI-↑ {δ = δ} (good h) e₁)
               (arrE w₁ st)) e))
@@ -1393,13 +1393,13 @@ module Case6 {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ A₁ : Ty 
     T : Ty (ΔL w′)
     T = leftTyS c
 
-    -- the new variable's leaf is bounded one above the replay's stage
+    -- the new variable's relation is bounded one above the replay's stage
     δ₃ : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
     δ₃ = δᵇ st e c (suc s)
 
-    -- the source's: the same new leaf, the old leaves the source's
+    -- the source's: the same new relation, the old relations the source's
     δ₃s : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
-    δ₃s = extOnlyI (leftTyS c) (sem (onlyLeafS d (≤′-refl {suc s}) c))
+    δ₃s = extOnlyI (leftTyS c) (sem (onlyRelS d (≤′-refl {suc s}) c))
       (((srcI h ↑ᴵ e₁) ↑ᴵ arrE w₁ st) ↑ᴵ e)
 
     -- the two sides inside their casts

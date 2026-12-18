@@ -68,7 +68,7 @@ design work.  Its section numbers are cited here and in the charters.
   * A left-only `Λ` or a left `inst` creates a left-only one.
   * A right `inst` while the left stays `∀` creates a right-only one,
     which never reaches the boundary.
-* **Leaf relations and tag relations** (Section 4).
+* **Variable relations and tag relations** (Section 4).
   * The relation for a variable's contents belongs in a Reynolds
     environment.
   * The relation for values *tagged* with a variable at `★` belongs in
@@ -140,8 +140,11 @@ type of `R` in 6.5.  The rest stands.
 
 * **Two kinds of relation are needed** (Section 3 above, and
   `notes/denotational-dgg.md`, Section 8b):
-  * a *leaf relation* for each type variable of the precision
-    derivation, in a Reynolds environment `δ`;
+  * a *relation* for each type variable of the precision
+    derivation, in `δ`.  This is the relational interpretation of a
+    type variable in a Reynolds environment (Ahmed's `R` in
+    `ρ(α) = (τ₁, τ₂, R)`, with `𝒱⟦α⟧ρ = ρ(α).R`); in Agda it is
+    `rel δ X : VarRel`;
   * a *tag relation* for each left store variable, in the world, read
     by the `★` clause.
 * **Both are semantic**, as in PolyGν: families of sets of
@@ -151,10 +154,10 @@ type of `R` in 6.5.  The rest stands.
   definition:
   * a `∀⊑` clause in `≻` relates a left-only instantiation while the
     right takes no step, so the stage does not drop;
-  * the body's leaf for the new variable would then be interpreted at
+  * the body's relation for the new variable would then be interpreted at
     the same stage by a descriptor of arbitrary size.
-* **With semantic leaves**, the value relation is defined by recursion
-  on the precision derivation.  The stage drops only at the `★`
+* **With semantic relations (`sem`)**, the value relation is defined by
+  recursion on the precision derivation.  The stage drops only at the `★`
   clause's function and `∀★` grounds, which are guarded.
 * **Worlds are staged.**  Semantic tag relations make worlds contain
   relations about worlds.  As in PolyGν, a world of stage `n` holds
@@ -187,7 +190,7 @@ type of `R` in 6.5.  The rest stands.
   Strict extension `w′ ⊐ w` adds `n′ < n`.
 * **`RelΩ`** is a relation at every stage, `(k : ℕ) → Rel k`.  It is
   *monotone* when it is closed under extension, with the terms renamed
-  by `ρL`, `ρR`.  Every leaf and tag relation is required to be
+  by `ρL`, `ρR`.  Every relation and tag relation is required to be
   monotone.
 * **Later.**  `(▷ R)` at stage `0` is everything, and at stage `k + 1`
   in world `w` it is `R` at stage `k` in `⌊ w ⌋ₖ`.
@@ -197,7 +200,7 @@ type of `R` in 6.5.  The rest stands.
 For `Φ : Corr Δ Δ′` and a world with stores `ΔL`, `ΔR`, an
 interpretation `δ` has:
 * `δl : TyVar Δ → Ty ΔL` and `δr : TyVar Δ′ → Ty ΔR`;
-* `ρ : TyVar Δ → RelΩ`, the leaf relation of each left variable.  It
+* `ρ : TyVar Δ → RelΩ`, the relation of each left variable.  It
   is ignored for `dead` variables.
 
 An entry is of one of two kinds; the kind matters only for validity:
@@ -208,12 +211,12 @@ An entry is of one of two kinds; the kind matters only for validity:
   its reveal.
 
 **Validity of `δ` in `w`** ties store-variable entries to the world's
-tag relations, so that projections at those variables read the leaf
+tag relations, so that projections at those variables read the relation
 relation back:
 * **paired `X ↔ Y`:** `tag Xl` relates `(Wl , Vr)` exactly when
   `Vr = Wr ⟨ (＇ Xr) ! ⟩` and `ρ X` relates `(Wl , Wr)`;
 * **left-only `X`, in `≺`:** `tag Xl = ρ X`;
-* **left-only `X`, in `≻`:** `ρ X = ▷ (tag Xl)`.  The leaf is guarded
+* **left-only `X`, in `≻`:** `ρ X = ▷ (tag Xl)`.  The relation is guarded
   (Section 6.6).
 
 The fundamental lemma is stated for interpretations of store-variable
@@ -230,7 +233,7 @@ By recursion on `p : Φ ⊢ A ⊑ A′`.  `↑` transports along an
 extension; `δ[0 ↦ e]` extends the interpretation.
 
 * **`ι⊑ι`:** `Vl = Vr = $ κ`.
-* **`X⊑Y`, `X⊑★`:** the leaf, `ρ X n w Vl Vr`.
+* **`X⊑Y`, `X⊑★`:** the relation, `ρ X n w Vl Vr`.
 * **`★⊑★`:** both are ground injections, `Vl = Wl ⟨ Gl ! ⟩` and
   `Vr = Wr ⟨ Gr ! ⟩`, and by `Gl`:
   * `‵ ι`: `Gr = ‵ ι` and `Wl = Wr = $ κ`;
@@ -251,7 +254,7 @@ extension; `δ[0 ↦ e]` extends the interpretation.
   * `R` ranges over guarded relations `▷ R′`;
   * when `B = ★`, the extension is strict.  (Superseded as
     mechanized: the clause is read at the same stage and the new
-    variable's leaf one stage down; and it says which ground the right
+    variable's relation one stage down; and it says which ground the right
     is injected at.  Section 7, "F1 and F2".)
 * **`∀★⊑★` and `∀⊑★ p`:** `Vr = Wr ⟨ ∀★ ! ⟩`, and the `∀⊑∀` clause
   (with a `dead` variable for `∀⊑★`) relates `(Vl , Wr)`.  In `≻`,
@@ -297,15 +300,15 @@ related pair at stage `n`.
 * Left `(f ⟨ gen (X! ↦ ?X) ⟩) [C]` against right `f : ★ → ★`, related
   by `∀⊑` and `•⊑`, with `q : C ⊑ ★`.
 * The left creates a left-only `Xl` and chooses `tag Xl = R′`, where
-  `R′` is the guarded core of `R = 𝒱≻⟦ q ⟧ = ▷ R′`.  The leaf of `X`
+  `R′` is the guarded core of `R = 𝒱≻⟦ q ⟧ = ▷ R′`.  The relation for `X`
   is `R` (validity in `≻`).
-* An argument related at the leaf, in stage `n`, is tagged by the left
+* An argument related at the relation, in stage `n`, is tagged by the left
   alone with `X!`.  The `★⊑★` clause at stage `n` reads `tag Xl` at
   `n − 1`, that is `R′` at `n − 1`, which is `R` at `n`: the same.  No
   step was needed.
 * `f` runs on both sides (the right's steps lower the stage).  The
-  left's `?X` turns the `★⊑★` relation at some `m` back into the leaf
-  at `m`, again without a step.  The left's reveal leaves the leaf
+  left's `?X` turns the `★⊑★` relation at some `m` back into the relation
+  at `m`, again without a step.  The left's reveal leaves the relation
   unchanged.
 * If `f` returns some other `★` value, the left's `?X` blames, which
   `ℰ≻` allows.
@@ -313,8 +316,8 @@ related pair at stage `n`.
 **`R = 𝒱≻⟦ q ⟧` is guarded for every `q : T ⊑ ★`**, case by case:
 * `★⊑★`: every ground reads stage `n − 1`; constants have no content;
 * `ι⊑★`, `⇒⊑★`, `∀★⊑★`, `∀⊑★`: guarded by Section 6.5;
-* `X⊑★`: the leaf is guarded by validity, or quantified guarded;
-* `∀⊑` into `★`: the new variable's leaf is read one stage down
+* `X⊑★`: the relation is guarded by validity, or quantified guarded;
+* `∀⊑` into `★`: the new variable's relation is read one stage down
   (Section 7, "F1 and F2");
 * `bot⊑★`: empty.
 
@@ -366,7 +369,7 @@ take any number of steps.
 1. **Worlds:** restriction composes; extension is reflexive and
    transitive.
 2. **Monotonicity:** `𝒱` and `ℰ` are Kripke-monotone (including
-   downward closure in the stage), given monotone leaf and tag
+   downward closure in the stage), given monotone relation and tag
    relations.
 3. **Expression lemmas:**
    * values are expressions;
@@ -435,9 +438,9 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
     contents.
   * Descriptors are first-order syntax in `Set`.
   * They express everything the old note's descriptors did (`◁σ`,
-    `▷σ′`, `tag`), for example the case-6 leaf `seals σ [] [β′, α′] q₀`.
+    `▷σ′`, `tag`), for example the case-6 relation `seals σ [] [β′, α′] q₀`.
 * **The `∀` clauses quantify over descriptors.**  The new variable's
-  leaf is *semantic*: the clause builds it from the descriptor, by calls
+  relation is *semantic*: the clause builds it from the descriptor, by calls
   at stages below the clause's own, and it is empty at the stages above.
   It is never read there, because the counted side steps before the body
   is compared.  Empty rather than trivial keeps the relation downward
@@ -445,14 +448,14 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
 * **Interpretations** give each left variable either:
   * a syntactic entry, read on demand: the program's store variables,
     and the variables inside descriptors;
-  * a semantic leaf: a type application's bound variable after its
+  * a semantic relation (`sem`): a type application's bound variable after its
     reveal.
 * **Worlds are unstaged** (`proof.LR.World`).  A world has the two store sizes
   and a *tag descriptor* per left store variable: the right tag
   variable, if the right tags too, and an entry for the payloads.
   `World : Set`.
-* **Leaves are store-relative.**  A semantic leaf built in one world is
-  read in a later one through the embeddings of the stores (`RelΩ`).
+* **Relations are store-relative.**  A semantic relation (`sem`) built in one
+  world is read in a later one through the embeddings of the stores (`RelΩ`).
 
 **Well-foundedness** (the order Agda's termination checker accepts):
 * Every entry has a left seal.  So it is read one stage down, or, in
@@ -465,8 +468,8 @@ fundamental lemma instantiates them with `𝒱⟦ q ⟧`.
 * Within one stage, `𝒱` recurses on the precision derivation.  The
   generic expression closure `ℰᵍ` takes the value relation as an
   argument, so these calls are visible to the checker.
-* The semantic leaves and the stage-bounded helpers (`𝒱≤`, `𝒱<`, `G≤`,
-  `Gᵇ≤`) recurse on `≤′` proofs.
+* The semantic relations (`sem`) and the stage-bounded helpers (`𝒱≤`, `𝒱<`,
+  `G≤`, `Gᵇ≤`) recurse on `≤′` proofs.
 
 **What stays the same:**
 * the clauses of Section 6.5, except the type of `R`;
@@ -492,7 +495,7 @@ only strengthens the clauses.
 | `proof/LR/WorldProps.agda` | the lemmas about worlds: prefixes and runs (`steps`, `Steps-grows`), store contents (`StoreRen-steps`), the world after two reductions (`stepExt`); renaming laws for descriptors and tags; extension is reflexive and transitive |
 | `proof/TermRename.agda` | `renameᵗᵐ π (renameᵗᵐ η M) ≡ renameᵗᵐ (π ∘↪ η) M` and `renameᵗᵐ id↪ᵗ M ≡ M`, without funext |
 | `proof/LR/InterpProps.agda` | equivalence of interpretations `≈ᴵ`; transport along `⊒-refl` and `⊒-trans`; `𝒱`, `G` and `ℰ` respect `≈ᴵ` |
-| `proof/LR/Monotone.agda` | world monotonicity and downward closure of `𝒱`, `G` and their helpers; the relation's own semantic leaves are good |
+| `proof/LR/Monotone.agda` | world monotonicity and downward closure of `𝒱`, `G` and their helpers; the relation's own semantic relations (`sem`) are good |
 | `proof/LR/Frame.agda`, `proof/LR/FrameProps.agda` | evaluation frames; reduction under a frame carries the frame along the store embedding |
 | `proof/LR/Expression.agda` | values and left blame are related expressions; backward reduction; the bind lemma |
 | `proof/LR/PrecisionUnique.agda` | two-context precision derivations are unique |
@@ -549,11 +552,11 @@ only strengthens the clauses.
   which proof each side carries.
 
 **Interpretations: how it is done.**
-* `δ ≈ᴵ δ′`: the types agree pointwise; entry leaves are equal; semantic
-  leaves imply each other at every stage, world and pair of embeddings.
+* `δ ≈ᴵ δ′`: the types agree pointwise; entry relations are equal; semantic
+  relations imply each other at every stage, world and pair of embeddings.
 * `(δ ↑ᴵ e) ↑ᴵ e′ ≈ᴵ δ ↑ᴵ ⊒-trans e′ e` and `δ ↑ᴵ ⊒-refl w ≈ᴵ δ`.  The
-  semantic leaves need associativity and right unit of `∘↪`, which is
-  why embeddings had to be canonical.
+  semantic relations (`sem`) need associativity and right unit of `∘↪`, which
+  is why embeddings had to be canonical.
 * `𝒱-resp` and its helpers: one mutual induction mirroring `𝒱` and `G`,
   on the precision derivation and the stage.  Function arguments flip
   the equivalence (`≈ᴵ-sym`).  `ℰᵍ-map` shows the expression closure
@@ -567,13 +570,13 @@ only strengthens the clauses.
 * The function and `∀` clauses need no induction: they quantify over
   futures and stages already, and composing extensions (`⊒-trans`,
   `↑ᴵ-trans`, `renameᵗᵐ-∘`) or re-proving the stage bound (the `≤′`
-  proofs are irrelevant: `𝒱≤-cast`, `leafBelow-≈`) does the rest.
+  proofs are irrelevant: `𝒱≤-cast`, `relBelow-≈`) does the rest.
 * The rest is one mutual induction on the stage and the left term,
   mirroring the termination argument of the definitions (Section 6.11).
-* Hypothesis `GoodI δ`: every semantic leaf of `δ` is monotone and
-  downward closed.  The leaves the relation builds (`leafBelow`,
-  `leafG`, `⊤Ω`) are good, by the two lemmas on the descriptors' own
-  interpretations, which have only entry leaves; so this is not a
+* Hypothesis `GoodI δ`: every semantic relation (`sem`) of `δ` is monotone and
+  downward closed.  The relations the relation builds (`relBelow`,
+  `relG`, `⊤Ω`) are good, by the two lemmas on the descriptors' own
+  interpretations, which have only entry relations; so this is not a
   mutual induction after all.  `GoodI` is kept by transport and by
   the `ext*I` extensions.
 * Not done: world monotonicity of `ℰᵍ`.  It needs renaming of
@@ -630,14 +633,14 @@ only strengthens the clauses.
   `δ₁` agrees with `δ₂` (`SubI`):
   * on the types, through the substitution;
   * at every variable, in every future world and below `N` (positive
-    stages only, for a left-only variable): the leaf of `X` under `δ₁`
+    stages only, for a left-only variable): the relation for `X` under `δ₁`
     is `𝒱` at the substituted derivation under `δ₂`.
 
-  The bound is needed because the bound variable's semantic leaf
-  (`leafBelow`) is empty from the clause's stage on.  Both lemmas are
+  The bound is needed because the bound variable's semantic relation (`sem`)
+  (`relBelow`) is empty from the clause's stage on.  Both lemmas are
   one induction mirroring `𝒱-resp`, giving both directions at once
   (`_⇔_`).
-* **Stage 0.**  In `≻` a left-only variable's guarded leaf (`leafG`) is
+* **Stage 0.**  In `≻` a left-only variable's guarded relation (`relG`) is
   `G 0 = ⊤`, while `𝒱 ≻ 0` at its substitute may be empty (a left-only
   store variable needs a seal).  So the lemma is stated at positive
   stages.  This costs nothing: the expression relation at stage 0 holds
@@ -652,8 +655,8 @@ only strengthens the clauses.
   extension is related exactly when it is related at the rule's premise
   `r`, and uniqueness turns the substituted derivation into `r`:
   * `•⊑•` (`𝒱-tyapp`, `singleˢ`): below the `∀⊑∀` clause's stage `n′`.
-  * `•⊑` (`𝒱-tyappO`, `singleOˢ`): below `n′` in `≺` (`leafBelow`),
-    up to `n′` in `≻` (`leafG`); `onlyBound` gives the bound.  The
+  * `•⊑` (`𝒱-tyappO`, `singleOˢ`): below `n′` in `≺` (`relBelow`),
+    up to `n′` in `≻` (`relG`); `onlyBound` gives the bound.  The
     right substitution is the identity, so the derivation is moved
     along `substᵗ-id`.
 
@@ -685,7 +688,7 @@ only strengthens the clauses.
     * at derivations into `★`, where the right is not converted;
     * at the others. At a right type `★`, the right takes an identity
       step and the first lemma takes over.
-  * Hypotheses (`ConvI`): `SealI` ties X's two leaves. A sealed value
+  * Hypotheses (`ConvI`): `SealI` ties X's two relations. A sealed value
     is read below the bound; a value is sealed below the bound, or up
     to it in `≻` for a left-only X. The conceal needs the strict bound
     exactly when the counted side converts (`ConB`).
@@ -699,20 +702,20 @@ only strengthens the clauses.
   reveals β over the first one's representation. In the lemma's `∀`
   cases, the bound variable's reveal passes over X's representation
   `R`, so a variable other than the converted one can have any type.
-  * So every leaf other than X's carries a closure hypothesis: it is
+  * So every relation other than X's carries a closure hypothesis: it is
     closed under conversions at store variables fresh for its type.
-    X's target leaf carries one too, for the conversions of variables
+    X's target relation carries one too, for the conversions of variables
     bound inside.
-  * A store-variable leaf is closed by one identity step. A descriptor
-    leaf (`leafBelow`, `leafG`) is closed by the lemma itself, in mode
+  * A store-variable relation is closed by one identity step. A descriptor
+    relation (`relBelow`, `relG`) is closed by the lemma itself, in mode
     none, on the descriptor's derivation under its own interpretation,
     at a lower stage.
   * Well-foundedness: the lemma at stage `n` takes as an argument the
     closure of descriptor relations at every stage below `n` (an
     oracle), and the closure at all stages comes from strong
     induction on the stage (`<-rec`).
-    * `leafBelow` is read strictly below its clause's stage.
-    * `leafG` (`≻`, left-only) is read up to the clause's stage. `G`
+    * `relBelow` is read strictly below its clause's stage.
+    * `relG` (`≻`, left-only) is read up to the clause's stage. `G`
       at stage `k + 1` reads its clauses at stage `k`, except at `★`,
       at a base type and at variables, where the conversion is an
       identity step. So closing `G` at stage `n` needs the oracle
@@ -738,7 +741,7 @@ only strengthens the clauses.
     `Tr`. The only descriptor of that shape has the entry
     `seals β [] [] c₀`. In `≻` an entry with no right seal reads its
     contents by `G`, which for a non-`★` derivation is one stage down.
-  * The target leaf (`leafBelow c₀`) reads at the same stage, and the
+  * The target relation (`relBelow c₀`) reads at the same stage, and the
     left's steps are not counted. The stage is lost, and the lemma
     fails for function contents.
   * The paper design quantified over semantic relations and could pick
@@ -747,8 +750,8 @@ only strengthens the clauses.
     definition's termination.
   * Fix: `allPair` quantifies over *sealed descriptors* `sdesc Xs Ys c`,
     lists of left and right seals around a descriptor. Their semantic
-    leaf peels the seals and then reads `leafBelow c` at the same
-    stage, which is well-founded because `leafBelow` is stage-bounded.
+    relation peels the seals and then reads `relBelow c` at the same
+    stage, which is well-founded because `relBelow` is stage-bounded.
     Empty lists give the old clause, so the substitution lemma's
     instances are unchanged.
   * The fundamental lemma's `Λ⊑Λ` case already handles prefixes: the
@@ -781,7 +784,7 @@ only strengthens the clauses.
 
   * the instances for the fundamental lemma's `Λ` cases (below).
 * **Gap in the oracle: right-only closure.** The oracle must close every
-  descriptor leaf `leafBelowS d le (sdesc Xs Ys c)` under fresh
+  descriptor relation `relBelowS d le (sdesc Xs Ys c)` under fresh
   conversions on both sides (`FreshP d both`).
   * With both seal lists empty, this is the main lemma in mode none.
     With both nonempty, both sides take an identity step.
@@ -793,8 +796,8 @@ only strengthens the clauses.
     right converts the core's right type. This needs the core relation
     closed under a conversion of the right alone, which neither lemma
     above gives: both always convert the left.
-  * It is needed: in `ConvI-newP`, every other paired leaf meets the new
-    pair conversion (`fresh→convP` from `genP`), and a left-sealed leaf
+  * It is needed: in `ConvI-newP`, every other paired relation meets the new
+    pair conversion (`fresh→convP` from `genP`), and a left-sealed relation
     there has a structural right type.
 * **The right-only lemma** (`proof/LR/ConvRight.agda`, with
   `proof/LR/StarAgree.agda`). The right converts and the left does not
@@ -807,11 +810,11 @@ only strengthens the clauses.
   * Modes: `r-pair` (X paired with Y, the right converts Y's store
     variable) and `r-none` (a fresh store variable, the closure case).
     The hypotheses `RConvI` mirror `ConvI` with the sides swapped; the
-    other leaves are closed under later right conversions (`FreshR`),
-    and the clauses' leaves through `OracleR`.
+    other relations are closed under later right conversions (`FreshR`),
+    and the clauses' relations through `OracleR`.
   * Into `★` the right takes an identity step, and the relation at a
     derivation into `★` reads only the left types and the left-only
-    leaves (`𝒱★-agree`), on which the two interpretations agree.
+    relations (`𝒱★-agree`), on which the two interpretations agree.
   * At `∀⊑∀` the right instantiates its proxy (one right store step,
     `antiR₁`) and the left's instantiation is read from the clause at
     the right-sealed descriptor `sdesc Xs (zero ∷ Ys) c`: the mirror of
@@ -820,13 +823,13 @@ only strengthens the clauses.
   * At `∀⊑` the left instantiates and the clause relates the
     instantiation to the right value itself, so the right's conversion
     is one more frame (`OnlyVR`).
-  * The oracle then has a third part: `FreshR` for clause leaves, from
+  * The oracle then has a third part: `FreshR` for clause relations, from
     `revR` on the core when the right is not sealed, and from the right's
     identity step when it is.
 * **Two fixes to the definitions, found while proving the oracle.**
   * Well-formed descriptors. As first stated, the oracle was false. Take
     `c = desc (X⊑Y ↔-here) [ seals γ [] [] (desc ι⊑ι [] []) ] [ ι ⇒ ι ]`.
-    Its leaf relates `$3 ↓ seal γ ι` to `$3`, but a fresh right
+    Its relation relates `$3 ↓ seal γ ι` to `$3`, but a fresh right
     conversion at the right type `ι ⇒ ι` turns `$3` into the proxy
     `$3 ↑ (id ↦ id)`, which the contents `ι⊑ι` do not relate. So
     `allPair` now quantifies over well-formed descriptors only
@@ -835,15 +838,15 @@ only strengthens the clauses.
     Entries never have an unsealed paired right side, so this is no
     loss: the fundamental lemma's `Λ⊑Λ` entries are
     `seals α Xs (α′ ∷ Ys) c` at right type `＇ α′`. `allOnly` needs no
-    such condition, because its leaves are only converted on the left.
+    such condition, because its relations are only converted on the left.
   * The conceal's bound by mode (`ConM`, `ConRm`). The conceal lemmas
     asked for a strict bound, `k < N`, whenever the counted side
     converts. Only the converted variable's seal hypothesis needs that;
     in mode none no variable is converted, and the bound is now `k ≤ N`.
-    With the strict bound, closing a clause leaf at stage `k` needed
-    the lemma at bound `k + 1`, whose oracle covers that same leaf.
+    With the strict bound, closing a clause relation at stage `k` needed
+    the lemma at bound `k + 1`, whose oracle covers that same relation.
 * **The closure oracle** (`proof/LR/ConvClose.agda`).
-  * A descriptor's own leaves are entries at store variables, so both
+  * A descriptor's own relations are entries at store variables, so both
     lemmas apply to its derivation in mode none, and every hypothesis is
     an identity step (`Core`). The lemmas need a converted variable, so
     the derivation is first weakened by a dead one (`wk-deadᴿ`,
@@ -851,31 +854,31 @@ only strengthens the clauses.
   * A sealed side takes an identity step (`idL-rev`, `idR-rev`); seals
     on the other side are peeled one at a time around the descriptor's
     relation, by binding a seal frame (`wrapL`, `wrapR`).
-  * In every future: a transported clause leaf is the clause leaf of the
-    renamed descriptor (`leafS-tr`), whose seals and entries are fresh
+  * In every future: a transported clause relation is the clause relation of
+    the renamed descriptor (`relS-tr`), whose seals and entries are fresh
     for the new store variables (`FreshFor`).
-  * The left-only leaf in `≻` is `G` up to the clause's own stage
+  * The left-only relation in `≻` is `G` up to the clause's own stage
     (`GClose`). At stage `k + 1`, `G` at a derivation into `★` reads the
     clauses at stage `k`, which the lemmas' clauses convert at bound `k`
     (`StarG`); elsewhere `G` is the value relation at stage `k`, read by
     the main lemma at bound `k` (`shiftG`, using that the right, a
     value, takes no step), and stage 1 is a direct argument.
-  * Induction on the bound (`oracle-all`): the leaf at stage `k` uses
+  * Induction on the bound (`oracle-all`): the relation at stage `k` uses
     the lemmas at bound `k`, whose oracle covers the stages below `k`.
 * **The `Λ` instances** (`proof/LR/ConvLambda.agda`).
   * `(Λ V) ⦂∀ B [ T ]` allocates β and steps to `V ↑ 〖 β , T ↑ B 〗`.
     The fundamental lemma relates the bodies with the bound variable
-    the store variable β, whose leaf is its store entry: for `Λ⊑Λ` the
+    the store variable β, whose relation is its store entry: for `Λ⊑Λ` the
     entry `seals β Xs (β′ ∷ Ys) c`, for a left-only `Λ` the entry
     `seals β Xs [] c`, where `sdesc Xs Ys c` is the clause's descriptor.
   * `lamPair` and `lamOnly` turn that relation into the clause's: the
     main lemma's reveal at β (mode pair or left), with the hypotheses
     `ConvI-newP` and `ConvI-newO`. The world's new tags are parameters,
     for the fundamental lemma to choose.
-  * The entry is the clause's leaf with the new seals in front, read
+  * The entry is the clause's relation with the new seals in front, read
     one stage up when its contents are read later (`entryP⇔`,
     `entryO⇔`). So its seal hypotheses (`SealEntryP`, `SealEntryO`) need
-    no downward step, unlike the clause leaves of `SealNewP`.
+    no downward step, unlike the clause relations of `SealNewP`.
   * The fundamental lemma's interpretations, whose types are store
     variables, are closed under conversions (`FreshI-store`).
 * **Plan for a `∀` case** (`∀⊑∀`, reveal; the others are alike).
@@ -893,17 +896,17 @@ only strengthens the clauses.
     * Inner bind: the α-conversion, from `ConvI-↑ (ConvI-extPair …)`.
     * Outer bind: the β-conversion, mode `m-pair ↔-here β′` or `m-left`.
       Its other variables' closure comes from `genP`/`genO`, using that β
-      is new; its target leaf's closure comes from the oracle.
+      is new; its target relation's closure comes from the oracle.
   * When the right does not convert, first weaken the record to
-    `rk = left`, because the new leaf's right type `Tr` is arbitrary.
+    `rk = left`, because the new relation's right type `Tr` is arbitrary.
   * Finish by backward reduction (`ℰ-anti-≺`/`ℰ-anti-≻`) with the new
     tags.
 * **Seal hypotheses, uniformly.**
-  * Reveal: X's converted leaf at stage k gives sealed values whose
-    contents are related by its target leaf at k − 1 when the counted
+  * Reveal: X's converted relation at stage k gives sealed values whose
+    contents are related by its target relation at k − 1 when the counted
     side unseals (`≺`, or `≻` with the right converting), and at k
     otherwise.
-  * Conceal: the target leaf at k gives the converted leaf at k, at
+  * Conceal: the target relation at k gives the converted relation at k, at
     the stages `ConB` allows.  Exception: in the right-only lemma in
     `≻`, at k − 1 (`SealR`; "The wrapper rule" below).
   * Modes: pair (the right converts), left (only the left converts; X
@@ -928,7 +931,7 @@ the terms of the descriptors.
   * At the cast, use the hypothesis's `∀⊑` clause at
     `sdesc [ α ] [] (desc ★⊑★ [] [])`.
   * The main lemma, mode left, reveals α as `★`. The substitution lemma
-    turns `X ⊑ ★` at X's leaf into `★ ⊑ ★`.
+    turns `X ⊑ ★` at X's relation into `★ ⊑ ★`.
   * Then the induction hypothesis for `c [★/0]ᶜ` against the right cast.
   * In `≻` the left's termination comes from the clause, since the right
     is a value and takes no steps.
@@ -936,7 +939,7 @@ the terms of the descriptors.
   lemma.
   * The left allocates α with the tag `(nothing , seals α Xs [] c)`.
   * The body cast's `?α` reads that tag: a tag without a right variable
-    is its entry, which is X's leaf.
+    is its entry, which is X's relation.
   * Then `lamOnly` reveals α.
   * `gen` against `gen` (case 1) is the same with the tag
     `(just α′ , seals α Xs (α′ ∷ Ys) c)` and `lamPair`.
@@ -945,7 +948,7 @@ the terms of the descriptors.
   missing.
   * The hypothesis is the `∀⊑` clause, with X left-only. The right
     values at X's positions are `(Wr ↓ seal α′) ⟨ ＇ α′ ! ⟩`, so its
-    leaf must be "tagged α′, sealed α′, then the goal's descriptor".
+    relation must be "tagged α′, sealed α′, then the goal's descriptor".
   * **Gap D2: no descriptor peels a right tag.** Entries peel right
     seals. A right tag is read only through a world tag, and only when
     the left value is tagged too. Here the left value is not tagged.
@@ -954,9 +957,9 @@ the terms of the descriptors.
     `sdesc Xs (tag α′ ∷ seal α′ ∷ Ys) c`, at right type `★`.
   * The cast lemma takes two interpretations, for its source and its
     target. They differ at the variables that `gen` binds on the right.
-  * Its leaf case at such a variable: `?α′` takes the tagged leaf to
+  * Its relation case at such a variable: `?α′` takes the tagged relation to
     `sdesc Xs (α′ ∷ Ys) c`. The right-only lemma, in mode `r-pair`, then
-    reveals α′ as `Tr` and gives the goal's leaf.
+    reveals α′ as `Tr` and gives the goal's relation.
 * **Case 6: left `∀ᶜ`, right `inst`.** The right instantiates at the
   cast, and the left only at each later type application.
   * **Obstacle O1: the right creates its variables before the left.**
@@ -1007,9 +1010,9 @@ the terms of the descriptors.
     * The right-only lemma, mode `r-pair`, reveals α′ as `★`, which
       leaves `sdesc Xs [] c`.
     * An instance of the substitution lemma reads "X paired with right
-      type `★`" as "X left-only", at the same leaf.
-    * In `≺` that leaf is the goal's `onlyLeafS`. In `≻`, `leafBelow`
-      and `leafG` agree below the bound at derivations into `★`, where
+      type `★`" as "X left-only", at the same relation.
+    * In `≺` that relation is the goal's `onlyRelS`. In `≻`, `relBelow`
+      and `relG` agree below the bound at derivations into `★`, where
       `𝒱≻ = G`. So the hypothesis is used at bound `n + 1`, which the
       right's counted steps at the cast allow.
     * Then the induction hypothesis for `c [ T ]ᶜ` against `c′ [★/0]ᶜ`.
@@ -1051,7 +1054,7 @@ the terms of the descriptors.
   Ordinary worlds reserve nothing (`ΘR = ΔR`).
 * **Right terms are store terms; everything else is in the scope.**
   * `𝒱` and `ℰ` relate a left term with a right term over the right
-    store `ΘR`. Tags, descriptors, leaves and interpretations are over
+    store `ΘR`. Tags, descriptors, relations and interpretations are over
     the scope, as before.
   * A right seal or tag is read through `ι` (`IsSealᴿ`, `IsInjVarᴿ`):
     the store conversion's variable, embedded, is the scope variable
@@ -1113,17 +1116,17 @@ the terms of the descriptors.
   * New: determinism of reduction, and the replay world with its
     release.
 * **Risk R1: newness of the right's allocated variable.** The conversion
-  lemmas assume that a converted right variable is new for the leaves
+  lemmas assume that a converted right variable is new for the relations
   it passes over (`NewRC`, and `nb′` in `ConvI-newP`).
-  * Newness relative to the *leaf's own world* still holds after a
-    replay. The leaves of the interpretation come from the hypothesis's
+  * Newness relative to the *relation's own world* still holds after a
+    replay. The relations of the interpretation come from the hypothesis's
     world, older than every reserved variable. `ConvI-newP` uses only
-    those, and the clause leaf's closure under *later* conversions.
-  * It can fail for a leaf created in a replay world, which may name a
+    those, and the clause relation's closure under *later* conversions.
+  * It can fail for a relation created in a replay world, which may name a
     reserved variable. That happens in a chain: the goal's descriptor
     for the outer binder, chosen at w′, may name the variable that the
     inner replay then allocates.
-  * Expected way out: such a leaf is passed over at the variable's
+  * Expected way out: such a relation is passed over at the variable's
     right type, which is a store variable (`＇ α′`), where a conversion
     is an identity step. Checked below.
 * **R1 on paper: the chain `inst (inst c″)`.**
@@ -1142,10 +1145,10 @@ the terms of the descriptors.
     right store after the outer replay. It is a future of the world
     where the inner hypothesis holds.
   * The conversions at reserved variables (α₂′, γ, β₂′) pass over X's
-    leaf, built from c₁, which may name them. X's right type there is
+    relation, built from c₁, which may name them. X's right type there is
     `＇ α₁′` (a store variable), and `★` after the reveal of α₁′. A right
     conversion at another variable is an identity step at both, so the
-    leaf needs no freshness. The left's part of the closure is the
+    relation needs no freshness. The left's part of the closure is the
     oracle at `rc = nothing`; the left never converts at a reserved
     variable.
   * So R1 holds, with two rules that keep reserved variables out of the
@@ -1153,10 +1156,10 @@ the terms of the descriptors.
 * **Rule 1: the clauses' right types are in the right store.** The
   `∀⊑∀` clause's `rightTyS c` and the dead clause's `T′` must name no
   reserved variable. In the definitions: `PreTy` and `T′ : Ty ΘR`.
-  * Why: a right conversion at a reserved γ over a leaf whose right type
-    contains γ is not an identity. It would reveal γ inside the leaf's
+  * Why: a right conversion at a reserved γ over a relation whose right type
+    contains γ is not an identity. It would reveal γ inside the relation's
     values, and the clause could be false.
-  * Then every leaf's right type is in the store of the world where it
+  * Then every relation's right type is in the store of the world where it
     was created, so it is older than every reserved variable of a later
     world.
   * The uses comply: case 6 uses `＇ α′`, `•⊑•` uses the program's types,
@@ -1164,7 +1167,7 @@ the terms of the descriptors.
 * **Rule 2: a type application at a type that names a reserved variable
   is vacuous.** In the definitions: `PreTy` in the pair clause.
   * Such a term cannot be the right program's yet. It arises only inside
-    a leaf built from a descriptor that names a reserved variable.
+    a relation built from a descriptor that names a reserved variable.
 * **Store invariant for the conversion lemmas.** When the right
   allocates, the new store variable is the oldest reserved scope
   variable γ. The conversion lemmas assume it is new for the
@@ -1341,15 +1344,15 @@ the terms of the descriptors.
   * `sL h : SubstEnv∼ ν νL (δl δ)`; `sR h : SubstEnv∼ ν′ νR (σR h)`
     with σR a store substitution, tied to δr only at C′ and A′.
   * `CastHyp` also carries what the cases need of δ, found by checking
-    each case: GoodI (monotonicity, replay); closure of the leaves under
+    each case: GoodI (monotonicity, replay); closure of the relations under
     later conversions, left and both (`FreshP`, `FreshO`; the `∀` cases
     through the conversion lemmas) and right alone (`FreshR`; case 6's
     right-only reveal); and `VarI`, the lemma at the variables, in every
     future w″ of w (`CastHyp.var : ∀ e″ → VarI` at `δ ↑ᴵ e″`, with the
     environments renamed into w″ by `renAfter`, `renSE`).
   * Why in every future.  `VarI` at w alone quantifies over values
-    related at w, and a leaf may relate values that exist only later:
-    a pair clause's leaf whose descriptor seals with a left store
+    related at w, and a relation may relate values that exist only later:
+    a pair clause's relation whose descriptor seals with a left store
     variable β allocated after w relates `V ↑ 〖 β , … 〗` at w″ and
     nothing of that form at w.  Case 6 needs `VarI` at the old variables
     in the futures of its replay world, which is past such allocations.
@@ -1359,7 +1362,7 @@ the terms of the descriptors.
     fundamental lemma's δ has store variables (identity casts, one
     `β-id` step); a `∀` case's induction hypothesis extends δ with an
     instantiated binder, whose `self` is `refl∼ T`: that is the
-    identity-cast lemma (6.9, item 6) for the clause leaf.
+    identity-cast lemma (6.9, item 6) for the clause relation.
   * Induction measure for the assembly (not done): case 6's hypothesis
     is at `c₁` against `c₁′ [★/0]ᶜ`, so the measure is the sum of the
     two casts' sizes (`castSize-close-inst-≤`).
@@ -1391,15 +1394,15 @@ the terms of the descriptors.
     by the induction hypothesis.
 * **Two stage facts found while assembling it.**
   * `≻`: the replay is read at stage `s = k₀ + n′` (the right's k₀
-    steps counted), above the clause's n′.  The new variable's leaf must
+    steps counted), above the clause's n′.  The new variable's relation must
     then be bounded by `s + 1`, not n′: at stages in `(n′, s]` the
-    leaf with bound n′ is empty, and a function in the body returning
+    relation with bound n′ is empty, and a function in the body returning
     X-values would not be related.  The bound is lowered back to n′
     after the replay, at the stages up to n′ (`lowOnly`, the
     substitution lemma at an identity substitution).  The hypothesis is
     used at `s + 1 ≤ n`, which the right's allocation step allows.
   * `≺`: the left's `β-∀` step is counted, so the replay is at
-    `s = n′ − 1` while the leaf's bound is n′.  The right-only lemma's
+    `s = n′ − 1` while the relation's bound is n′.  The right-only lemma's
     seal hypotheses need the source clause's bound at least the
     target's (`UpBR ≺`), so the hypothesis's clause is used at n′ and
     its expression relation brought down to `n′ − 1` (`ℰ-down`, done;
@@ -1412,8 +1415,8 @@ the terms of the descriptors.
     whose frame is the right-only lemma (`revR`, mode `r-pair`, its
     hypotheses from `RConvI-newR` at the replay world over the cast's
     store, with `SealNewR`), followed by the substitution lemma at
-    `pairStarˢ` (leaves: `leafBelowS (sdesc Xs [] c)` against the goal's
-    `onlyLeafS`, equal in `≺`, `𝒱≻★-G` in `≻`);
+    `pairStarˢ` (relations: `relBelowS (sdesc Xs [] c)` against the goal's
+    `onlyRelS`, equal in `≺`, `𝒱≻★-G` in `≻`);
   * `typed`: the right's instantiation is typed at `C₁′ [ ★ ]` (the
     store binds α′ to `★`);
   * `hyp₂`, `preC₂`, `preA₂`, `castL₂`, `castR₂`: the reduced casts are
@@ -1427,14 +1430,14 @@ the terms of the descriptors.
   * `hyp₂`: `sL = CastL.envL`, `sR = CastR.envR`, `σR = CastR.σC`;
     `good`; `FreshP`/`FreshO`/`FreshR` at the old variables moved along
     the composite extension `E e″ : w″ ⊒ w` (through the replay,
-    `replay-⊒`) and transported to δ₃'s leaves (`FreshP-resp` etc.,
-    the leaves equivalent by `↑ᴵ-trans`); `FreshO` at the new variable
+    `replay-⊒`) and transported to δ₃'s relations (`FreshP-resp` etc.,
+    the relations equivalent by `↑ᴵ-trans`); `FreshO` at the new variable
     from `oracle-all`; `VarI` in every future of every future of the
     replay world (`Var.var₂`, by `VarI-ext`): at the old variables from
     `CastHyp.var` along the composite extension, the casts equal through
     `CastL.envL-old`/`CastR.envR-old` (`subst-⇑`: substitution after
     the shift at an environment that renames is the renaming, from
-    `subst-id`) and `agree-ren`, the leaves equivalent along `D`; at the
+    `subst-id`) and `agree-ren`, the relations equivalent along `D`; at the
     new variable from `selfO-only` (with `refl-rename`; its `to`/`from`
     fields are vacuous, the new variable has mode `X∼X`);
   * `preC₂`, `preA₂` (`PreB-↑` along `E e″`, opened at `★`:
@@ -1452,13 +1455,13 @@ the terms of the descriptors.
     from `OnlyS`), right type `＇ α′` (store variable 0), annotation the
     preimage `substᵗ (extsᵗ (σR ↑ˢ E₀)) C₁′`, read at stage s + 1 and
     brought down to s (`ℰ-down`).  Interpretation `δP`: X paired at α′,
-    leaf `leafBelowS d (s+1 ≤′ n) cP`.
+    relation `relBelowS d (s+1 ≤′ n) cP`.
   * `starOnly` (done): after the reveal the interpretation is `δQ`: X
-    paired at `★` with the goal's own leaf `onlyLeafS d (suc s) c`.  The
-    substitution lemma at `pairStarˢ` then holds with identical leaves
-    (`subI`), at every stage below s + 1.  Choosing the goal's leaf here
-    (rather than `leafBelowS (sdesc Xs [] (core c))`) matters at stage 0
-    in `≻`: with core `bot⊑★` the latter is `⊥` while `onlyLeafS`'s is
+    paired at `★` with the goal's own relation `onlyRelS d (suc s) c`.  The
+    substitution lemma at `pairStarˢ` then holds with identical relations
+    (`subI`), at every stage below s + 1.  Choosing the goal's relation here
+    (rather than `relBelowS (sdesc Xs [] (core c))`) matters at stage 0
+    in `≻`: with core `bot⊑★` the latter is `⊥` while `onlyRelS`'s is
     `G 0 = ⊤`, and `SubI.spair` asks for the equivalence at stage 0.
     The two agree at positive stages (`𝒱≻★-G`), which is all the seal
     hypotheses of the reveal ask for.
@@ -1474,21 +1477,21 @@ the terms of the descriptors.
   * `RConvI-newR E₁ (new-bind ★)` at Tl = T, Tr = `★`, bound s + 1:
     `FreshIR` at W₀ from `CastHyp.freshR` moved along `replay-⊒ E″`
     and `oracleR-all`.
-  * The target leaf `onlyLeafS d (s+1) c` at right store type `★`:
-    every good leaf is closed under right conversions there, since the
-    conversion at `★` is an identity step (`leafFreshR★`,
+  * The target relation `onlyRelS d (s+1) c` at right store type `★`:
+    every good relation is closed under right conversions there, since the
+    conversion at `★` is an identity step (`relFreshR★`,
     `proof/LR/ConvClose.agda`).  The oracle would give this only for
-    `leafBelowS (sdesc Xs [] (core c))`, which differs from the goal's
-    leaf at stage 0 in `≻`.
+    `relBelowS (sdesc Xs [] (core c))`, which differs from the goal's
+    relation at stage 0 in `≻`.
   * `SealR` from `SealNewR.sealNewR` (source bound s + 1, target
-    `leafBelowS ≤′-refl (sdesc Xs [] (core c))` at s + 1; `UpBR` is
-    `≤-refl`/`tt`, `hTr` from `CoreStar`), moved to the goal's leaf
+    `relBelowS ≤′-refl (sdesc Xs [] (core c))` at s + 1; `UpBR` is
+    `≤-refl`/`tt`, `hTr` from `CoreStar`), moved to the goal's relation
     (`SealR-tgt`).  The reveal reads the target at stage `rStage d k`,
-    the conceal at `0 < k`, `rBelow d k (s+1)`: in `≺` the leaves are
+    the conceal at `0 < k`, `rBelow d k (s+1)`: in `≺` the relations are
     the same term; in `≻` they agree at positive stages up to s
-    (`leafBelow-⇔`, `𝒱≻★-G`, `leafG-⇔`), and at the reveal's stage 0
-    the goal's leaf is `G 0 = ⊤` (`leafRev`, `leafCon`).
-  * The source leaf as `SealNewR` writes it (seals renamed along
+    (`relBelow-⇔`, `𝒱≻★-G`, `relG-⇔`), and at the reveal's stage 0
+    the goal's relation is `G 0 = ⊤` (`relRev`, `relCon`).
+  * The source relation as `SealNewR` writes it (seals renamed along
     `id↪ᵗ`) equals `cP`'s (`map-renameVar-id`, `renameDesc-id`).
   * `revR` at p₁ (mode `r-pair ↔-here 0`), interpretations moved to
     `δP ↑ e₂`, `δQ ↑ e₂` (`transportI-id`, `𝒱-resp`, `ℰ-resp`), the
@@ -1622,12 +1625,12 @@ open", at the end of this note).
   cast is `from-★ (flip sL) X : ★ ∼ ★`, i.e. `id ★`, so the left is
   `Vl ⟨ (id ★ ↦ id ★) ! ⟩`, an injection: no step.  The goal is then
   `★`'s `★⇒★` payload, `Vl`'s domain at `★⊑★`, while the hypothesis
-  gives it at X's leaf.  `VarI.fromO` relates `V ⟨ id ★ ⟩` to
-  `V ⟨ id ★ ⟩` from `★⊑★` to X's leaf: an expression with one step on
+  gives it at X's relation.  `VarI.fromO` relates `V ⟨ id ★ ⟩` to
+  `V ⟨ id ★ ⟩` from `★⊑★` to X's relation: an expression with one step on
   each side, which loses a stage that the real run does not take.  The
-  leaf the clause builds there is `★⊑★` at the same stage, but
+  relation the clause builds there is `★⊑★` at the same stage, but
   `CastHyp` does not say so.  Candidate fix (a `VarI` field, in
-  `CastLemma.agda`): at a variable with `δl δ Z ≡ ★`, the leaf and
+  `CastLemma.agda`): at a variable with `δl δ Z ≡ ★`, the relation and
   `★⊑★` relate the same values at every stage.
 * **The ★ field of VarI: not dischargeable as stated**
   (`proof/LR/VarStarProbe.agda`, deleted; in git history).
@@ -1638,19 +1641,19 @@ open", at the end of this note).
   * Counterexample to the field at every variable: case 6's induction
     hypothesis δ₃ maps its new variable X, of mode `X∼X`, to the goal
     clause's descriptor.  Take `sdesc [] [] (desc ★⊑★ [] [])` (it is
-    `OnlyS`) and s = 0, so `δl X = ★` and the leaf has bound 1.  At
-    stage 1, `★⊑★` relates `$1 ⟨ℕ!⟩` to itself (`star1`) and the leaf
-    relates nothing (`leaf1`).  `VarI` quantifies over every stage, so
+    `OnlyS`) and s = 0, so `δl X = ★` and the relation has bound 1.  At
+    stage 1, `★⊑★` relates `$1 ⟨ℕ!⟩` to itself (`star1`) and the relation
+    relates nothing (`rel1`).  `VarI` quantifies over every stage, so
     case 6 cannot give the field.  With Gap D2's wrappers it fails below
     the bound too: at `sdesc [] [tag α′ , seal α′] (desc ★⊑★ [] [])`
-    the leaf relates `$1 ⟨ℕ!⟩` to `($1 ⟨ℕ!⟩ ↓ seal α′ ★) ⟨α′!⟩`, which
+    the relation relates `$1 ⟨ℕ!⟩` to `($1 ⟨ℕ!⟩ ↓ seal α′ ★) ⟨α′!⟩`, which
     `★⊑★` does not.
   * A form that is dischargeable: the field only at variables whose
     mode is not `X∼X`, the only ones at which `？Z` or `Z!` occur, so the
     only ones the collapse reads.  If X has mode `X∼X` then the field
     is not asked.  Every such variable is a left store variable (the
     fundamental lemma, a left `gen`), where `δl Z ≡ ★` is false, or the
-    variable of case 4 kept unsubstituted, whose leaf can be chosen as
+    variable of case 4 kept unsubstituted, whose relation can be chosen as
     `★⊑★` itself (the substitution lemma at `X ↦ ★`), where the field
     holds at every stage.
   * **Chosen (mechanized): `CastHyp.starFree`.**  Case 4 is planned
@@ -1695,7 +1698,7 @@ open", at the end of this note).
     `∀★⊑★` clause agreed, the two-context precision needed only one
     of the two rules.  `∀★⊑★` is deleted and `∀⊑★` has no side
     condition, so `∀X.★ ⊑ ★` is `∀⊑★ ★⊑★`, read by `allDeadStar` (at
-    `★⊑★` the dead clause is the pair clause: a dead variable's leaf
+    `★⊑★` the dead clause is the pair clause: a dead variable's relation
     is never read).  `★`'s `∀★` payload is `allDeadStar` at `★⊑★` one
     stage down (`starGround`), as its `★⇒★` payload is `funStar` at
     `★⊑★`; both pass the termination checker because the stage drops.
@@ -1826,14 +1829,14 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     of an `inst` casts into one, `instTgt` by `castVar`).
   * The left's `β-inst` allocates α := `★` (`allocL`: counted in `≺`,
     so the rest is read at s < n; free in `≻`, s = n).  The world is
-    `worldL`, whose new tag `newTag` is exactly the clause leaf's entry
+    `worldL`, whose new tag `newTag` is exactly the clause relation's entry
     `seals α [] [] (desc ★⊑★ [] [])`.
   * The hypothesis's clause (slack g: 0, or 1 for the guarded clause
     into `★` in `≻`, `allOnlyG→Cl`) at `sdesc [α] [] (desc ★⊑★ [] [])`
     relates `⇑Vl ⦂∀ … [α]` to the right; the main conversion lemma in
     mode left reveals α as `★` (`ConvI-newO` with `SealNewO`, as in
     `onlyRev`; `revC`, or `rev★G` with slack 1); the substitution
-    X := `★` (`SubI★`: the revealed leaf is `★⊑★`, bounded by n ∸ g;
+    X := `★` (`SubI★`: the revealed relation is `★⊑★`, bounded by n ∸ g;
     `𝒱-subst`, or `Gᵇ-subst` at slack 1, `subG₀`, `subG₁`) gives the
     body at `A [★]`.
   * The induction hypothesis at `c [ ★/0 ]ᶜ` (`eager-close`,
@@ -1845,26 +1848,26 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     the mode `X∼X` there (`renameEnv∼` at a skipped variable), as the
     closed body cast never mentions it.
   * Wrapper rule: the clause's descriptor has no right wrapper, so in
-    `≻` its leaf is read by `G` at the same stage, and the revealed leaf
-    `★⊑★` is `G` at the same stage (`leafG-⇔`).
+    `≻` its relation is read by `G` at the same stage, and the revealed
+    relation `★⊑★` is `G` at the same stage (`relG-⇔`).
   * No new hypothesis: `CastHyp`, `VarI` and the relation are
     unchanged; `allocL`, `SubI★`, `subG₀`, `subG₁` are lemmas.
 * **`LamOnly` generalized** (`proof/LR/ConvLambda.agda`; used by no
   proof yet, it is for the fundamental lemma's left-only `Λ` and the
   left `gen`).
-  * The clause's leaf at any bound n (by `le₀ : n ≤′ M`), the
+  * The clause's relation at any bound n (by `le₀ : n ≤′ M`), the
     conversion's bound N ≤ n, the body read at stages up to g + N
     (`RevL d g rk p`, a parameter: `revL₀ = revC`, `revL₁ = rev★G` for
     a body into `★` in `≻`).  Slack 1, paper check of "F1 and F2": in
     `≻` the left's step is free; the guarded clause at stage k + 1
-    bounds the leaf by k, and `rev★G` at stage k + 1 needs the
-    conversion bound k only.  `SealEntryO` takes the leaf bound `le₀`.
+    bounds the relation by k, and `rev★G` at stage k + 1 needs the
+    conversion bound k only.  `SealEntryO` takes the relation bound `le₀`.
   * The new store variable's tag is a parameter (`worldLE w t`,
     `extLE`): the fundamental lemma and the left `gen` take β's entry
     `(nothing , seals β Xs [] c)`, so that `★` reads an argument
-    concealed by β and injected by `β!` at X's leaf (`VarI.toO` at β,
+    concealed by β and injected by `β!` at X's relation (`VarI.toO` at β,
     "The `VarI` change" below).  With `worldL`'s `newTag` (a `★⊑★`
-    entry) `toO` fails at a leaf whose core is not `★⊑★`.
+    entry) `toO` fails at a relation whose core is not `★⊑★`.
   * Dischargeability: these are parameters, not hypotheses of the
     relation; the fundamental lemma's `Λ` case instantiates them with
     g = 0 (or g = 1 into `★` in `≻`), `le₀ = ≤′-refl`, and the entry
@@ -1905,7 +1908,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     every variable to a store variable α and the world casts are
     `id α`, `α!`, `？α`.  Their `VarI` is `β-id` (`selfP`, `selfPL`,
     `selfO`), a value read at `★` through α's tag (`toO`, `toP`), and
-    `tag-untag` or blame (`fromO`, `fromP`); the leaves read the
+    `tag-untag` or blame (`fromO`, `fromP`); the relations read the
     values, never the cast's environment index.  So the proof at the
     store's environment is a proof at every νL′ (and νR′).  No
     counterexample; the stop rule did not fire.
@@ -1917,7 +1920,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     allocates α := T; applied to an argument a, the left reveals and
     seals a at α, tags it `α!`, `ƛ x` returns it, `？α` untags it
     (`tag-untag`), the reveal unseals it: a.  The right returns its
-    argument.  Related at X's leaf in both directions.
+    argument.  Related at X's relation in both directions.
   * The source is not read as `★` (`genSrc★`): a `gen`'s source is not
     a variable (`var-to-nonstar-nonvar-impossible` at the body), so the
     world cast is a `gen` (`cwG`), a value (`genValueL`).
@@ -1926,7 +1929,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     `worldLE w′ tg` with α's tag `tg = (nothing , seals α Xs Ys c₀)`
     (renamed past α); `LamOnly` reveals α (slack g = 1 into `★` in
     `≻`); inside, the induction hypothesis at the body cast c.  Its
-    interpretation reads X as α with α's entry as the leaf, both
+    interpretation reads X as α with α's entry as the relation, both
     sides (`δ′`, equivalent to `LamOnly`'s `δβ`; `δl δ′` is literally
     `extsᵗ`, so the left environment is
     `gen-SubstEnv∼ (renSE ρ sL)` and the cast equation `castL₂` is
@@ -1952,28 +1955,28 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     the old variables as before; at a new left-only variable
     `selfO-only` (`proof/LR/IdentityCast.agda`) now with the right
     unmoved; at a new paired variable `selfP-pair` (the left
-    identity-cast lemma, `leafBelowS-closed`).  Their equation
+    identity-cast lemma, `relBelowS-closed`).  Their equation
     `νR₁ ≡ νR₂` is gone: it only moved the right `id ★`.
   * Dischargeability by the fundamental lemma (paper check).  There
     Φs = Φt, δ maps every variable to a store variable α, and the
     world casts are `id α`, `α!`, `？α`.
     * `selfPL`, `selfO`: `Vl ⟨id α⟩` takes `β-id` (a left step:
       counted in `≺`, where `𝒱` is downward closed; free in `≻`), then
-      the leaf relates `Vl` to `Vr` unchanged.
+      the relation relates `Vl` to `Vr` unchanged.
     * `toO`: `Vl ⟨α!⟩` is a value; at `★⊑★` it reads
       `starGround (＇ α) = tagRel (tag w α)`, which for a left-only α
-      is `(nothing , e)`, so `entry e` at the same stage: the leaf of α
+      is `(nothing , e)`, so `entry e` at the same stage: the relation for α
       itself.  No stage is lost (the old form, with the right's `β-id`,
       was weaker).
     * `fromO`: `Vl` related at `★` is `W ⟨G!⟩`; if G = α, the left's
-      `tag-untag` (counted in `≺`: `entry` at k gives the leaf at
+      `tag-untag` (counted in `≺`: `entry` at k gives the relation at
       k − 1 by downward closure; free in `≻`); otherwise the left
       blames.  Stage 0 is `ℰ-zero`.
     None reads the right's environment.  No counterexample; the stop
     rule did not fire.
 
-**Case 7 probe** (`proof/LR/Case7Probe.agda`, deleted; in git history, a leaf gate of
-`All.agda`).  Left `∀ᶜ`, right `gen`, from `∀⊑` to `∀⊑∀`.
+**Case 7 probe** (`proof/LR/Case7Probe.agda`, deleted; in git history, a
+relation gate of `All.agda`).  Left `∀ᶜ`, right `gen`, from `∀⊑` to `∀⊑∀`.
 
 * **The example** (checked: eager casts, precisions, runs by `Eval`).
   * Casts: left `cl = ∀ᶜ (id X ↦ id X) : ∀X.X→X ∼ ∀X.X→X`; right
@@ -2000,8 +2003,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     `(Y!) ↦ (？Y)`.  `CastCase` at them needs one `Ψ : Corr 1 1` with
     `Ψ ⊢ X→X ⊑ ★→★` and `Ψ ⊢ X→X ⊑ Y→Y`.  The first needs X left-only,
     the second X paired.  No Ψ derives the first.
-  * **Obstruction 2: Gap D2** (`noLeaf`, `noExample`).  In `≺`, at every
-    positive stage, no left-only clause leaf (`onlyLeafS` of an `OnlyS`
+  * **Obstruction 2: Gap D2** (`noRel`, `noExample`).  In `≺`, at every
+    positive stage, no left-only clause relation (`onlyRelS` of an `OnlyS`
     descriptor) relates a constant to a right value injected at a store
     variable.  A constant is unsealed and untagged; every core into `★`
     needs a left seal, a left tag, or a right injection at a base type,
@@ -2025,34 +2028,34 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     `($3 , ($3 ↓ seal α′ ℕ) ⟨α′!⟩)`.  So the lemma is stated for both
     orientations of `≼` (all gen-bound variables flip together), and
     `flipHyp` swaps them.
-  * **Leaves.** At a `≼gen` variable X with δt's right type `＇ α′`,
-    δs's leaf is δt's leaf under a right tag:
-    `tagΩ α′ (leaf δt X)`, which relates `(V , W ⟨α′!⟩)` when δt's leaf
+  * **Relations.** At a `≼gen` variable X with δt's right type `＇ α′`,
+    δs's relation is δt's relation under a right tag:
+    `tagΩ α′ (rel δt X)`, which relates `(V , W ⟨α′!⟩)` when δt's relation
     relates `(V , W)`.  On the example it relates
     `($3 , ($3 ↓ seal α′ ℕ) ⟨α′!⟩)` at every stage below the clause's
-    (`leafS-ex`).  In `≻` it should read δt's leaf one stage down
+    (`relS-ex`).  In `≻` it should read δt's relation one stage down
     (guarded, as entries with right seals are, `modeOf`): a left `gen`
     (case 5) projects `?β` without a counted step.
   * **Base cases** (new `VarI` fields at `≼gen` variables): left
     `self` (`refl∼ T`, the identity-cast lemma); right `？α′` from
-    `tagΩ` to δt's leaf (one counted right step, `tag-untag`, which
-    pays for the `≻` guard), and `α′!` from δt's leaf to `tagΩ` (a
+    `tagΩ` to δt's relation (one counted right step, `tag-untag`, which
+    pays for the `≻` guard), and `α′!` from δt's relation to `tagΩ` (a
     value at once; downward closure in `≻`).
   * **Relation: Gap D2's wrappers.** The right list of a sealed
     descriptor holds wrappers, `seal Y` or `tag Y` (`repR` after a
     tag is `★`, `peelSR` peels a tag by `IsInjVarᴿ`).  `OnlyS` becomes
     "well formed with right type `★`", which is `CoreStar` when there
-    are no wrappers (Gap D1 is that case).  `onlyLeafS` peels the right
+    are no wrappers (Gap D1 is that case).  `onlyRelS` peels the right
     wrappers too.  The hypothesis's clause is then read at
-    `sdesc Xs (tag α′ ∷ seal α′ ∷ Ys) c`, whose leaf is δs's.
+    `sdesc Xs (tag α′ ∷ seal α′ ∷ Ys) c`, whose relation is δs's.
 * **Proof plan for case 7 with the change** (no replay: both sides act
   at the type application).
   1. Left `β-∀` to `(Vl ⦂∀ [Tl]) ⟨c₁ [Tl]ᶜ⟩`; right `β-gen`
      (`bind Tr`, counted in `≻`) to `(⇑Vr ⟨c₁′⟩) ↑ 〖α′ , Tr ↑ B′〗`.
      The world gains α′ on the right and no left tag.
   2. Bind around the right's reveal frame: `revR`, mode `r-pair` at
-     α′, from `leafBelowS (sdesc Xs (α′ ∷ Ys) c)` to the goal's
-     `leafBelowS c`, as in case 6's `innerFrom` (`RConvI-newR`,
+     α′, from `relBelowS (sdesc Xs (α′ ∷ Ys) c)` to the goal's
+     `relBelowS c`, as in case 6's `innerFrom` (`RConvI-newR`,
      `SealNewR`).
   3. Inside, the hypothesis's `allOnly` clause at the wrapper
      descriptor, in the world after α′.
@@ -2075,11 +2078,11 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     the entry `seals β Xs Ys c` built from the clause's descriptor
     `sdesc Xs Ys c`; once `allOnly` quantifies over descriptors with a
     right tag, that entry must hold the tag.
-  * With right wrappers, `onlyLeafS` should read the core by
-    `leafBelow` (as the pair clause does), not by `leafG`.  Then the
-    source leaf at the example's descriptor
+  * With right wrappers, `onlyRelS` should read the core by
+    `relBelow` (as the pair clause does), not by `relG`.  Then the
+    source relation at the example's descriptor
     `sdesc Xs (tag α′ ∷ seal α′ ∷ Ys) c` is exactly `tagΩ α′` of the
-    target leaf `leafBelowS (sdesc Xs (seal α′ ∷ Ys) c)`, at the same
+    target relation `relBelowS (sdesc Xs (seal α′ ∷ Ys) c)`, at the same
     stage, in both directions.  The base case `α′!` (no right step)
     then needs no downward step, and `？α′` costs the right one counted
     step (`tag-untag`).
@@ -2103,23 +2106,23 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
     `sdesc Xs (tag α′ ∷ seal α′ ∷ Ys) c` too.  Its producer is `lamOnly`
     (left-only `Λ V` against `Vr`): the right does not move, and β's
     store entry `seals β Xs (tag α′ ∷ seal α′ ∷ Ys) c` peels the same
-    right wrappers as the clause leaf, then reads the core one stage
-    down (a nonempty right list is `later` in `modeOf`), as `leafBelow`
-    does.  So the reveal of β (mode left) relates entry and clause leaf
+    right wrappers as the clause relation, then reads the core one stage
+    down (a nonempty right list is `later` in `modeOf`), as `relBelow`
+    does.  So the reveal of β (mode left) relates entry and clause relation
     as now, with one more peeling step on the right (`IsInjVarᴿ` for
     `tag`).  The other producer, `•⊑`, instantiates at `desc q env envR`
     (no wrappers), unchanged.
   * Forcing example of the wrappers (repeated from above): case 7 at
     `[ℕ]·3`, the right's argument `($3 ↓ seal α′ ℕ) ⟨α′!⟩` against the
-    left's `$3`; no wrapper-free `OnlyS` leaf relates them (`noLeaf`).
+    left's `$3`; no wrapper-free `OnlyS` relation relates them (`noRel`).
   * Forcing example of the two correspondences: the body casts
     `id X ↦ id X` and `(Y!) ↦ (？Y)` need X left-only at the source and
     paired at the target (`no-body-source`).
-  * One adjustment found while checking: if `onlyLeafS` reads its core by
-    `leafBelow` (strictly below its bound), then the guarded clause
-    `allOnlyG` must bound its leaf by n′, not n′ − 1.  With `leafG`, the
-    bound n′ − 1 gives the leaf at every stage ≤ n′ − 1; with
-    `leafBelow`, the bound n′ − 1 loses stage n′ − 1, which a body at
+  * One adjustment found while checking: if `onlyRelS` reads its core by
+    `relBelow` (strictly below its bound), then the guarded clause
+    `allOnlyG` must bound its relation by n′, not n′ − 1.  With `relG`, the
+    bound n′ − 1 gives the relation at every stage ≤ n′ − 1; with
+    `relBelow`, the bound n′ − 1 loses stage n′ − 1, which a body at
     stage n′ reads (`funStar` at n′ − 1).  With the bound n′ the two
     agree at positive stages up to n′ − 1 (`𝒱≻ = G` into `★`); they
     differ only at stage 0 (`G 0 = ⊤`), where the substitution lemma
@@ -2127,8 +2130,8 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
 * **Status of the port: done up to the two correspondences** (see "The
   D2 wrappers" below).  Order planned: `proof.LR.Desc` (wrappers in
   `SDesc` and `Entry` right lists, `repR` after a tag is `★`), then
-  `proof.LR.Relation` (`peelSR`/`peelR` peel tags, `onlyLeafS` by
-  `leafBelow`, `allOnlyG`'s bound), then `WorldProps`, `Monotone`,
+  `proof.LR.Relation` (`peelSR`/`peelR` peel tags, `onlyRelS` by
+  `relBelow`, `allOnlyG`'s bound), then `WorldProps`, `Monotone`,
   `InterpProps`, `SubstLemma`, the conversion lemmas and the oracle,
   `IdentityCast`, then the cast lemma's statement with `Φs ≼ Φt`
   (`CastLemma`, `CastCases`–`CastCases4`, `Case6`, `CastInduction`), then
@@ -2137,7 +2140,7 @@ for the `gen` head; `proof/LR/DropId.agda`, `proof/LR/CaseLAll.agda`,
   seal.
 
 **Part B: stopped before the port.**  The definitions are unchanged.
-The refinement "`onlyLeafS` reads its core by `leafBelow`" (above)
+The refinement "`onlyRelS` reads its core by `relBelow`" (above)
 breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
 
 * **The crux, checked in Agda** (a temporary probe, not kept).  Take
@@ -2157,8 +2160,8 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
     (desc q [] [])`.  Its right list is not empty, so it is read
     `later`: at stage 2 its contents are `𝒱 ≻ 1 q`, which holds.
   * Conclusion: the left's reveal of β, which `≻` does not count,
-    gives f, and the right is a value.  The clause leaf at stage 2
-    reads `𝒱 ≻ 2 q` by `leafBelow`, which fails.
+    gives f, and the right is a value.  The clause relation at stage 2
+    reads `𝒱 ≻ 2 q` by `relBelow`, which fails.
   * No entry can do better.  An entry reads its core one stage down
     (Section 6.11), and in `≻` a left-only reveal does not pay for
     that stage.
@@ -2166,43 +2169,43 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
     Its world tag `(nothing , seals α Xs Ys c)` must be syntactic,
     and its `？α` is not counted in `≻`.
   * The paper check above says that an entry "reads the core one stage
-    down ..., as `leafBelow` does".  That is wrong, because `leafBelow`
+    down ..., as `relBelow` does".  That is wrong, because `relBelow`
     reads the core at the same stage.  The check holds only where the
     reveal is counted: in `≺`, and for `Λ⊑Λ`.
 * **Also found.**  In `≻`, the unguarded `allOnly` would need its
-  `leafBelow` bound at n′ + 1, not n′.  At the bound the leaf is
+  `relBelow` bound at n′ + 1, not n′.  At the bound the relation is
   empty, and `•⊑` reads it there: a function argument at the clause's
   own stage.
-* **Proposed fix (not applied): guard the wrapped leaves in `≻`.**
+* **Proposed fix (not applied): guard the wrapped relations in `≻`.**
   This is what Section 6.6 asks of every relation into `★`.
-  `onlyLeafS` peels the left seals and the right wrappers, then reads
+  `onlyRelS` peels the left seals and the right wrappers, then reads
   the core as follows:
-  * in `≺`, by `leafBelow`, as now;
-  * in `≻` with no right wrapper, by `leafG`, as now;
+  * in `≺`, by `relBelow`, as now;
+  * in `≻` with no right wrapper, by `relG`, as now;
   * in `≻` with a right wrapper, one stage down: `⊤` at stage 0, and
-    `leafBelow` at k at stage k + 1.  This is exactly how an entry with
+    `relBelow` at k at stage k + 1.  This is exactly how an entry with
     the same wrappers reads it (`modeOf`).
 
   `allOnlyG` keeps its bound n′ − 1.
   * Paper check for the fundamental lemma.  In `lamOnly` with the entry
-    `seals β Xs Ys c`, the entry and the leaf both read the core at
+    `seals β Xs Ys c`, the entry and the relation both read the core at
     stage k − 1 when used at stage k in `≻`.  Case 5's tag entry is the
     same.  Nothing changes in `≺`.
   * Cost 1, case 6 (proved).  Take a goal descriptor with a right tag.
-    In the reveal's conceal direction, the goal's leaf (core at k − 1)
-    must give the hypothesis's pair leaf (core at k).  This is `SealR`
+    In the reveal's conceal direction, the goal's relation (core at k − 1)
+    must give the hypothesis's pair relation (core at k).  This is `SealR`
     in `proof/LR/ConvRight.agda`, from target at k to source at k.  On
     the crux pair at k = 2 it fails.  In `≻`, however, the conceal only
     has to give the source at k − 1: the right's argument reaches the
     unconverted function only after the proxy's counted `β` step.  So
     `SealR`'s conceal in `≻` should be weakened to stage k − 1, and
     `revR` re-proved with that slack.
-  * Cost 2, case 7.  In `≻` the source leaf is the tag wrapper around
-    δt's leaf one stage down.  `？α′` takes it to δt's leaf with the
+  * Cost 2, case 7.  In `≻` the source relation is the tag wrapper around
+    δt's relation one stage down.  `？α′` takes it to δt's relation with the
     right's counted `tag-untag` step; `α′!` uses downward closure.  In
     `≺` the wrapper is at the same stage, as planned.
 * **Decision: adopted.**  The rule behind it and the audit are in "The
-  wrapper rule" below.  The weakening of `SealR` is done; the leaf
+  wrapper rule" below.  The weakening of `SealR` is done; the relation
   itself waits for the D2 wrappers.
 
 **F1 and F2: the `∀⊑`-into-`★` clause** (done;
@@ -2228,27 +2231,27 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
           ∀ e {n′} (le : n′ ≤′ suc k) c → OnlyS c
           → ℰᵍ d n′ w′
               (λ le′ w″ e′ → Gᵇ≤ d (≤′-trans le′ le) p w″
-                (extOnlyI (leftTyS c) (sem (onlyLeafS d (∸1-≤′ le) c))
+                (extOnlyI (leftTyS c) (sem (onlyRelS d (∸1-≤′ le) c))
                   (δ ↑ᴵ e) ↑ᴵ e′))
               (Vl ⦂∀ … [ leftTyS c ]) Vr
 
-    The body is read at every stage n′ ≤ k + 1; the new variable's leaf
+    The body is read at every stage n′ ≤ k + 1; the new variable's relation
     is bounded by n′ − 1 ≤ k.  The bound loses nothing: a body is not a
-    variable, so at stage n′ it reads its leaves below n′ only.
+    variable, so at stage n′ it reads its relations below n′ only.
   * Why `Gᵇ`, not `𝒱` or `G`, reads the body: with either, the
     termination checker rejects the cycle "`𝒱 n` at a `∀⊑` not into
-    `★`, its leaf at n, `G n` at the leaf descriptor's derivation (any
+    `★`, its relation at n, `G n` at the relation descriptor's derivation (any
     derivation), this clause at n, the body at n", in which no argument
     decreases.  `Gᵇ` is `G` at bodies only (it is `⊥` at `★`, a base
     type and a variable, which are not bodies), so at a given stage it
     calls itself only on a smaller body.  At positive stages it is `𝒱`
-    at a body (`Gᵇ⇔𝒱`).  The leaf's upper bound k must also be visible:
+    at a body (`Gᵇ⇔𝒱`).  The relation's upper bound k must also be visible:
     `allOnlyG` matches the clause stage `suc k`.
 * **The matching guardedness refinement** (done).
   * Conversion lemmas: in `≻`, at a body into `★`, the lemma at stage
     k + 1 needs the bound k only (`rev★G`, `con★G`).  The left-only
     cases take a slack g (`OnlyRev`, `OnlyCon` over `OnlyCl d g`: the
-    stage may exceed the bound by g, the new variable's leaf is bounded
+    stage may exceed the bound by g, the new variable's relation is bounded
     by the stage minus g, its conversion hypotheses are at bound
     s ∸ g).  g = 0 is the old `allOnly`, g = 1 the guarded clause.  The
     closure oracle uses it: `StarG` closes `G (k + 1)` at bound k.
@@ -2265,7 +2268,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
   * C2.  Left `gen (∀ᶜ (id Z ↦ ？X)) : ∀Z.Z→★ ∼ ∀X.∀Z.Z→X`, values
     `Λ ƛ (0!)` against `0!`; the same failure (`goalG`).
   * New conjunct `injOf p Vr`, stage-free: at every stage in `≺`, and
-    in `G (suc k)` in `≻` (`G 0 = ⊤` is kept, so that every leaf is
+    in `G (suc k)` in `≻` (`G 0 = ⊤` is kept, so that every relation is
     `⊤` at stage 0).  The body predicts the ground:
 
         injOf (⇒⊑★ p q) V = injFun V      -- V = W ⟨ c ⟩, c injects at ★→★
@@ -2303,14 +2306,14 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
     `injOf-sf`, not yet stated).
   * F2 by `lamOnly` in `≻`: the left steps without a count; the body's
     store entry `seals β Xs [] c` is read by `G` at the same stage,
-    while the clause's leaf is bounded one stage down.  So `lamOnly`'s
+    while the clause's relation is bounded one stage down.  So `lamOnly`'s
     conversion takes slack 1: β's conversion hypotheses at bound
-    s − 1 (entry and clause leaf agree there), the body converted at
-    stage s by `rev★G`, the leaf's oracle at s − 1.  All pieces exist;
+    s − 1 (entry and clause relation agree there), the body converted at
+    stage s by `rev★G`, the relation's oracle at s − 1.  All pieces exist;
     `LamOnly` itself is still stated for `allOnly` (g = 0).
   * F2 by `•⊑` in `≻` at `B = ★`: the clause at the value's stage n′
     gives the body at n′ (probe B needs `funStar 2` at 3, and gets it);
-    `Gᵇ-subst` needs the substitution up to n′, which the leaf bounded
+    `Gᵇ-subst` needs the substitution up to n′, which the relation bounded
     by n′ − 1 gives in `≻` (`onlyBound`).
   * F2 by case 4 (left `inst`) and case 5 (left `gen`): the hypothesis's
     clause is read at the goal's stage, its body at that stage after
@@ -2414,7 +2417,7 @@ breaks the proved lemma `lamOnly` in `≻`, so the stop rule fired.
   * **Done since:** the right's ground `∀★`, and target `∀⊑` into `★`
     (left `inst` whose target is a `∀` over a left-only variable, e.g.
     `∀X.★→X`): the hypothesis at the lifted target, then the injection
-    with the leaf bound lowered (`proof/LR/CaseBInj.agda`, below,
+    with the relation bound lowered (`proof/LR/CaseBInj.agda`, below,
     "Two-sided rows").
 
 **The wrapper rule** (stage bookkeeping of wrappers, audited; done for
@@ -2423,8 +2426,8 @@ everything that needs no new descriptor syntax).
 * **The crux, again.**  At `q = ℕ→ℕ ⊑ ℕ→ℕ`, `f = λx.x` and
   `g = λy.7` are related by `𝒱 ≻ 1 q` (every right application runs its
   one counted step) but not by `𝒱 ≻ 2 q` (the argument 3 gives 3
-  against 7 at stage 1).  F2, the `allOnlyG` leaf bound, the case-7
-  leaf and `SealR` were all this pair read at the wrong one of the two
+  against 7 at stage 1).  F2, the `allOnlyG` relation bound, the case-7
+  relation and `SealR` were all this pair read at the wrong one of the two
   stages.
 * **Wrappers.**  A *right wrapper* is a seal `V ↓ seal Y R` or an
   injection `V ⟨ G ! ⟩` (G a store variable, `★⇒★`, `∀★` or a base
@@ -2439,13 +2442,13 @@ everything that needs no new descriptor syntax).
   * (R1) A relation that peels a nonempty run of counted wrappers reads
     its core one stage down: `⊤` at stage 0, the core at k at stage
     k + 1.  One stage for the whole run, however long.
-  * (R2) Exception: a pair-clause leaf (`leafBelowS`) reads its core at
+  * (R2) Exception: a pair-clause relation (`relBelowS`) reads its core at
     the same stage, but only strictly below its clause's stage n′.  The
     clause's strict bound is the stage that R1 would charge.
   * (R3) A relation that peels only uncounted wrappers reads its core at
     the same stage; in `≻` with a core into `★`, by `G` (guarded,
     Section 6.6).
-  * (R4) A lemma that turns an R1 relation into an R2 leaf must take a
+  * (R4) A lemma that turns an R1 relation into an R2 relation must take a
     counted step of the counted side in between, or borrow one that its
     caller has already taken.
 * **Why R1, from the reduction rules.**  Consumers: in `≻` the right's
@@ -2461,11 +2464,11 @@ everything that needs no new descriptor syntax).
   in `≻`.  Every relation they produce behind the same right wrappers
   must read the same stage as the entry: one down.  That is the Part B
   counterexample.
-* **Why R2 is consistent.**  A pair-clause leaf is produced only by a
+* **Why R2 is consistent.**  A pair-clause relation is produced only by a
   conversion in which the counted side steps, or as the clause's body
-  leaf, read below the clause's stage.  Its one crossing with an R1
+  relation, read below the clause's stage.  Its one crossing with an R1
   relation and no step is the right-only conceal (`SealR`), fixed below.
-  The alternative, making `leafBelowS` itself R1 in `≻`, also works on
+  The alternative, making `relBelowS` itself R1 in `≻`, also works on
   paper, but it changes `sealS→`, `sealSR→`, `entryP⇔`, the oracle's
   `wrapR` and `Case6` at once; R2 with the `SealR` fix touches only
   `ConvRight` and `Case6`.
@@ -2475,7 +2478,7 @@ everything that needs no new descriptor syntax).
   injections of `funStar ≺` and `allDeadStar ≺` are uncounted and read
   at the same stage (R3).
 
-**The audit** (every place where `≻` reads a leaf, entry, core or clause
+**The audit** (every place where `≻` reads a relation, entry, core or clause
 body; "consistent" means a convention other than R1 that no proved or
 planned lemma crosses without a step):
 
@@ -2487,56 +2490,56 @@ planned lemma crosses without a step):
 | `tagRel (nothing , e)` | `entry` at the same stage | R3 | agrees |
 | `G (k+1) ι⊑★` | no contents | — | agrees |
 | `G (k+1) (⇒⊑★ p q)` | `funStar ≻ k` | R1 (right `★⇒★!`) | agrees |
-| `G (k+1) (X⊑★ x)` | the leaf at k + 1 | R3 (no wrapper peeled here) | agrees |
-| `G (k+1)` at `∀⊑` into `★` | clause at k + 1, body by `Gᵇ`, leaf bound n′ − 1 | R1, charged once by the body's `funStar k`, `allDeadStar k` | agrees (F2 fixed the double charge) |
+| `G (k+1) (X⊑★ x)` | the relation at k + 1 | R3 (no wrapper peeled here) | agrees |
+| `G (k+1)` at `∀⊑` into `★` | clause at k + 1, body by `Gᵇ`, relation bound n′ − 1 | R1, charged once by the body's `funStar k`, `allDeadStar k` | agrees (F2 fixed the double charge) |
 | `G (k+1) (∀⊑★ p)` | `allDeadStar ≻ k` | R1 (right `∀★!`) | agrees |
 | `G (k+1) p`, p not into `★` | `𝒱 ≻ k p` | guard | agrees |
 | `entry`, right list empty | `G` at the same stage | R3 | agrees |
 | `entry`, right list nonempty | contents at k − 1 (`later`) | R1 | agrees |
-| `leafBelow` (no seals) | same stage, below n′ | — | agrees |
-| `leafBelowS`, right seals | same stage, below n′ | R2 | consistent; crossed by `SealR` (fixed) |
-| `leafG`, `onlyLeafS ≻`, no right wrapper | `G` at the same stage, up to n′ | R3 | agrees |
-| `onlyLeafS ≻` behind right wrappers | the wrappers peeled, then the core one stage down (`laterΩ`: `⊤` at 0, `leafBelow` at k at k + 1) | R1 | agrees (D-1, done) |
-| `allPair ≻` | body at n′ ≤ n, leaf below n′ | R2 | agrees |
-| `allOnly ≻` (right type not `★`) | body at n′, leaf up to n′ | R3 | agrees |
+| `relBelow` (no seals) | same stage, below n′ | — | agrees |
+| `relBelowS`, right seals | same stage, below n′ | R2 | consistent; crossed by `SealR` (fixed) |
+| `relG`, `onlyRelS ≻`, no right wrapper | `G` at the same stage, up to n′ | R3 | agrees |
+| `onlyRelS ≻` behind right wrappers | the wrappers peeled, then the core one stage down (`laterΩ`: `⊤` at 0, `relBelow` at k at k + 1) | R1 | agrees (D-1, done) |
+| `allPair ≻` | body at n′ ≤ n, relation below n′ | R2 | agrees |
+| `allOnly ≻` (right type not `★`) | body at n′, relation up to n′ | R3 | agrees |
 | `allDead ≻`; `funStar ≻`, `allDeadStar ≻` as `★`'s payloads | body or payload at the stage given | the callers charge R1 | agrees |
 | `Monotone`, `InterpProps`, `Replay` | stage-preserving | — | agrees |
-| `SubstLemma` (`onlyBound ≻ n′ = n′ + 1`, positive stages) | as the leaves | R3 | agrees |
+| `SubstLemma` (`onlyBound ≻ n′ = n′ + 1`, positive stages) | as the relations | R3 | agrees |
 | `ConvLemma`, `SealI` pair mode | reveal k to k − 1; conceal k to k (k < N) | R1 both sides; R2 both sides | agrees |
 | `ConvLemma`, `SealI` left mode | reveal and conceal at k (`onlyStage ≻`) | R3 | agrees |
 | `ConvRight`, `SealR` reveal | k to k − 1 (`rStage`) | R1 | agrees |
 | `ConvRight`, `SealR` conceal | was k to k (k < N) | R1 for the new right seal | **disagreed**; fixed: k to k − 1 (k ≤ N) |
 | `ConvClose` (`FreshR`, `GClose`, `StarG`) | identity steps counted; `G` at k + 1 closed at bound k | R1, guard | agrees |
-| `ConvLambda`, `entryP⇔` | entry at k + 1 ⇔ pair leaf at k | R1 ⇔ R2 across the counted reveal | agrees |
-| `ConvLambda`, `entryO⇔` (`≻`) | entry with the clause's wrappers ⇔ left-only leaf, same stage (`contentsO⇔`) | R3 without a wrapper, R1 with | agrees (D-1, done) |
+| `ConvLambda`, `entryP⇔` | entry at k + 1 ⇔ pair relation at k | R1 ⇔ R2 across the counted reveal | agrees |
+| `ConvLambda`, `entryO⇔` (`≻`) | entry with the clause's wrappers ⇔ left-only relation, same stage (`contentsO⇔`) | R3 without a wrapper, R1 with | agrees (D-1, done) |
 | the oracle (`oracle-all`, `oracleR-all`) | as `ConvClose` | — | agrees |
 | `IdentityCast` (`idB`, `idG`) | as `Gᵇ`, `G` | — | agrees |
-| `Case6` | hypothesis at bound n + 1 (the right's counted cast steps); `leafRev` k − 1 to k − 1 | R1 | agrees |
-| `Case6`, `leafCon` | was the left-only leaf at k to the pair leaf at k | R4 | changed with `SealR`: now k to k − 1 |
+| `Case6` | hypothesis at bound n + 1 (the right's counted cast steps); `relRev` k − 1 to k − 1 | R1 | agrees |
+| `Case6`, `relCon` | was the left-only relation at k to the pair relation at k | R4 | changed with `SealR`: now k to k − 1 |
 | `CastCases`–`CastCases4`, `CaseB*`, `CastLemma` (`lowOnly`, `bang⇒`, `bangι`, `bang∀`) | the right's `ground` step counted before the hypothesis | R1 | agrees |
 
 No place in the current definitions is actually wrong: both
 disagreements are latent until the D2 wrappers exist.
 
-* **D-1, the left-only leaf behind right wrappers (needs D2).**  Setting:
+* **D-1, the left-only relation behind right wrappers (needs D2).**  Setting:
   `≻`, stage 2, left store `[β := ℕ→ℕ]`, right store `[α′ := ℕ→ℕ]`,
   descriptor `sdesc [] [tag α′ , seal α′] (desc q [] [])`, left
   `f ↓ seal β`, right `(g ↓ seal α′) ⟨α′!⟩`.  β's entry reads q at
-  stage 1, which holds; a leaf that read q at stage 2 fails, and
+  stage 1, which holds; a relation that read q at stage 2 fails, and
   `lamOnly`'s left reveal cannot pay for the difference.  Fix (R1):
-  `onlyLeafS` peels the right wrappers and, in `≻` with a nonempty run,
-  reads the core one stage down (`⊤` at 0, `leafBelow` at k at stage
-  k + 1); `allOnlyG` keeps its bound n′ − 1.  Applied (`onlyLeaf`,
+  `onlyRelS` peels the right wrappers and, in `≻` with a nonempty run,
+  reads the core one stage down (`⊤` at 0, `relBelow` at k at stage
+  k + 1); `allOnlyG` keeps its bound n′ − 1.  Applied (`onlyRel`,
   `laterΩ` in `proof/LR/Relation.agda`).
 * **D-2, `SealR`'s conceal (fixed).**  Forcing example (with D-1's
-  leaf): case 6 at the goal descriptor
+  relation): case 6 at the goal descriptor
   `sdesc [] [tag γ′ , seal γ′] (desc q [] [])`.  The conceal must turn
-  the goal's leaf at stage 2 (q read at 1, so `(f , g)` passes) into the
-  hypothesis's pair leaf `sdesc [] [seal α′ , tag γ′ , seal γ′]
+  the goal's relation at stage 2 (q read at 1, so `(f , g)` passes) into the
+  hypothesis's pair relation `sdesc [] [seal α′ , tag γ′ , seal γ′]
   (desc q [] [])` at stage 2, which reads q at 2 (R2): `(f , g)` fails.
   By R1 the source needs q only at 1.
-  * New `SealR` conceal: the target leaf at k (0 < k ≤ N) gives the
-    source leaf, sealed, at `rStage d k` (k − 1 in `≻`, k in `≺`).  Both
+  * New `SealR` conceal: the target relation at k (0 < k ≤ N) gives the
+    source relation, sealed, at `rStage d k` (k − 1 in `≻`, k in `≺`).  Both
     halves of `SealR` now have the same shape.
   * The stage is borrowed (R4): the right uses a concealed value only
     after a counted step of its own, the β step of a function proxy
@@ -2554,7 +2557,7 @@ disagreements are latent until the D2 wrappers exist.
     left took more than s right steps, so it runs out.
   * Producers: `SealNewR.sealNewR` reads the target one stage down and
     seals strictly below the bound (`conS`); case 6's `SealR-tgt` reads
-    the goal's leaf at k into the clause leaf at k − 1 (`leafCon`,
+    the goal's relation at k into the clause relation at k − 1 (`relCon`,
     through `𝒱≻★-G` and `𝒱-down`) and then uses `conS`.
 * **Dischargeability (checked on paper).**  No counterexample; the stop
   rule did not fire.
@@ -2565,12 +2568,12 @@ disagreements are latent until the D2 wrappers exist.
   * The producers of `SealR` are the callers of `RConvI-newR`: `PairR`
     (`SealNewR`, proved), case 6 (proved), and case 7 as planned.  In
     case 7, after the right's counted `？α′` (`tag-untag`), the source
-    is the hypothesis's leaf `sdesc Xs (seal α′ ∷ Ys) c` and the target
-    the goal's pair leaf `sdesc Xs Ys c`; the new conceal there is the
-    goal's leaf at k to the hypothesis's at k − 1, by downward closure.
-  * With D-1 applied, case 6's `leafCon` (goal leaf at k, core at
-    k − 1, to the clause leaf at k − 1, core at k − 1) holds as is.  The
-    old shape (to the clause leaf at k, core at k) fails on `(f , g)` at
+    is the hypothesis's relation `sdesc Xs (seal α′ ∷ Ys) c` and the target
+    the goal's pair relation `sdesc Xs Ys c`; the new conceal there is the
+    goal's relation at k to the hypothesis's at k − 1, by downward closure.
+  * With D-1 applied, case 6's `relCon` (goal relation at k, core at
+    k − 1, to the clause relation at k − 1, core at k − 1) holds as is.  The
+    old shape (to the clause relation at k, core at k) fails on `(f , g)` at
     k = 2.
 * **What remained** (all done; "The D2 wrappers" below):
   * the D2 wrappers (`data Wrap Δ = rseal Y | rtag Y` in the right lists
@@ -2578,7 +2581,7 @@ disagreements are latent until the D2 wrappers exist.
     `peelR` peel a tag by `IsInjVarᴿ`), touching `proof.LR.Desc`,
     `proof.LR.Relation`, `WorldProps`, `Monotone`, `InterpProps`, `SubstLemma`,
     the conversion lemmas and the oracle;
-  * D-1 in `onlyLeafS`, then `lamOnly` keeping the clause's right
+  * D-1 in `onlyRelS`, then `lamOnly` keeping the clause's right
     wrappers in β's entry (`seals β Xs Ys c`, R1 on both sides);
   * case 6 keeping the goal's right wrappers in the hypothesis's
     descriptor (`sdesc Xs (seal α′ ∷ Ys) c` instead of dropping Ys).
@@ -2606,23 +2609,23 @@ check` passes).
         peelW (ιʷ w) W (repR Ys c) (peelR d n w g Ys c V) V′
       modeOf ≻ (W ∷ Ys) = later
       laterΩ R zero … = ⊤ ;  laterΩ R (suc k) … = R k …
-      onlyLeaf ≺ le Ys c = leafBelow ≺ le c
-      onlyLeaf ≻ le [] c = leafG le c
-      onlyLeaf ≻ le (W ∷ Ys) c = laterΩ (leafBelow ≻ le c)
-      onlyLeafS d le (sdesc Xs Ys c) m w τL τR =
-        peelSL Xs′ c′ (peelSR (ιʷ w) Ys′ c′ (onlyLeaf d le Ys c m w τL τR))
+      onlyRel ≺ le Ys c = relBelow ≺ le c
+      onlyRel ≻ le [] c = relG le c
+      onlyRel ≻ le (W ∷ Ys) c = laterΩ (relBelow ≻ le c)
+      onlyRelS d le (sdesc Xs Ys c) m w τL τR =
+        peelSL Xs′ c′ (peelSR (ιʷ w) Ys′ c′ (onlyRel d le Ys c m w τL τR))
 
   `RSealed` asks for an outer `rseal`.  World tags are unchanged.
 * **Ported.**  `WorldProps` (`renameWrap`, `RightStar-rename`),
   `Monotone` (`peelW-map`, `peelW-ren`, `peelSL-W→`/`←`, the `laterΩ`
-  leaf lemmas), `InterpProps`, `SubstLemma` (the `•⊑` leaf has no
-  wrapper), `ConvLemma` (the left-only leaf lemmas take the wrappers),
+  relation lemmas), `InterpProps`, `SubstLemma` (the `•⊑` relation has no
+  wrapper), `ConvLemma` (the left-only relation lemmas take the wrappers),
   `ConvMain`, `ConvRight`, `ConvClose`, `ConvLambda`, `CastLemma`
-  (`onlyLeaf-lower`), `IdentityCast`, `Case6`.
+  (`onlyRel-lower`), `IdentityCast`, `Case6`.
 * **New lemmas in the oracle** (`ConvClose`): a right tag passes a left
   conversion (`wrapTR`, by the cast frame); at a right tag the right's
   conversion at `★` is an identity step (`idR★-rev`/`con`); the left-only
-  leaf behind wrappers in `≻` is closed under left conversions
+  relation behind wrappers in `≻` is closed under left conversions
   (`LaterClose`: at stage j + 2 the lemma at bound j + 1 read one stage
   up, the right being a value; at stage 1 an identity step or a proxy
   value, every clause being trivial at stage 0).  These are lemmas
@@ -2630,14 +2633,14 @@ check` passes).
   for them.
 * **D-1 and `lamOnly`** (`ConvLambda`).  β's entry is
   `seals β Xs Ys c`, keeping the clause's wrappers; `entryO⇔` relates it
-  to the clause leaf for every Ys (`contentsO⇔`: in `≻` both read the
+  to the clause relation for every Ys (`contentsO⇔`: in `≻` both read the
   core one stage down behind a wrapper, by `G` at the same stage
   without one; in `≺` the entry one stage up).
 * **Case 6** (`Case6.agda`).  The hypothesis's descriptor is
   `sdesc Xs (rseal α′ ∷ Ys) c` (`cP`), the goal's wrappers kept.
-  `leafRev`/`leafCon` read the clause leaf at `c` itself: equal in `≺`;
-  in `≻` with no wrapper as before; behind a tag, `leafCon` is the
-  identity (both read the core at k − 1) and `leafRev` is downward
+  `relRev`/`relCon` read the clause relation at `c` itself: equal in `≺`;
+  in `≻` with no wrapper as before; behind a tag, `relCon` is the
+  identity (both read the core at k − 1) and `relRev` is downward
   closure.  An outer right seal is excluded by `OnlyS`.
 * **Dischargeability (checked on paper).**  No counterexample.
   * `allOnly`/`allOnlyG` now quantify over descriptors with an outer
@@ -2645,13 +2648,13 @@ check` passes).
     proved for every such descriptor (above).  The consumer `•⊑`
     instantiates at `desc q env envR`, no wrapper, unchanged.
   * Case 6 is proved at every goal descriptor.
-  * Forcing example (case 7, `[ℕ]·3`): `leafH-ex` in
-    `proof/LR/Case7Probe.agda`, deleted; in git history checks that the clause leaf at
-    `sdesc [] [rtag α′ , rseal α′] (ι⊑ι)` relates `$3` to
+  * Forcing example (case 7, `[ℕ]·3`): `relH-ex` in
+    `proof/LR/Case7Probe.agda`, deleted; in git history checks that the clause
+    relation at `sdesc [] [rtag α′ , rseal α′] (ι⊑ι)` relates `$3` to
     `($3 ↓ seal α′ ℕ) ⟨α′!⟩`; `clauseIsTag` checks that this clause
-    leaf is, at positive stages in both directions, the planned source
-    leaf: the tag wrapper around the target's leaf
-    `leafBelowS (sdesc Xs (rseal α′ ∷ Ys) c)`, one stage down in `≻`.
+    relation is, at positive stages in both directions, the planned source
+    relation: the tag wrapper around the target's relation
+    `relBelowS (sdesc Xs (rseal α′ ∷ Ys) c)`, one stage down in `≻`.
 
 **Case 7: status** (done; a `∀` source is impossible, see "Case 7:
 done" and "Positions" below).
@@ -2685,7 +2688,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
   `[★/0]ᶜ` and `extsᵗ`); E1 changed about 150 lines in the case files.
 * **Definitions, exactly** (`proof/LR/CastLemma.agda`).
 
-      _⟪_⟫ : Interp Δ Δ′ ΘL ΘR → (TyVar Δ → Leaf ΘL ΘR) → Interp Δ Δ′ ΘL ΘR
+      _⟪_⟫ : Interp Δ Δ′ ΘL ΘR → (TyVar Δ → Relation ΘL ΘR) → Interp Δ Δ′ ΘL ΘR
       δ ⟪ ls ⟫ = interp (δl δ) (δr δ) ls
 
       CastRel d k (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′) w δs δt fl fr =
@@ -2704,9 +2707,9 @@ and every proved case; `proof/LR/CastLemma.agda`).
 
       record CastHyp Φs Φt d w δ ν ν′   -- target δ, source δ ⟪ ls ⟫
         sL, σR, sR                     -- as before (δl, δr are shared)
-        ls     : TyVar Δ → Leaf (ΔL w) (ΔR w)
+        ls     : TyVar Δ → Relation (ΔL w) (ΔR w)
         good   : GoodI δ ;  goodS : GoodI (δ ⟪ ls ⟫)
-        freshP, freshO, freshR    -- δ's leaves, at Φt
+        freshP, freshO, freshR    -- δ's relations, at Φt
         freshPS, freshOS, freshRS -- ls, at Φs
         starFree, starFreeR       -- as before
         var  : ∀ e″ → VarI Φs Φt d w″ ((δ ⟪ ls ⟫) ↑ᴵ e″) (δ ↑ᴵ e″) …
@@ -2723,7 +2726,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
   The source shares the target's δl and δr definitionally, so the left
   cast `subst∼ (sL h) c` and the right's `PreB` are read the same way on
   both sides, and `flipHyp h : CastHyp Φt Φs d w (srcI h) …` with
-  `ls = leaf δ`: its source `(δ ⟪ ls ⟫) ⟪ leaf δ ⟫` is δ by η.
+  `ls = rel δ`: its source `(δ ⟪ ls ⟫) ⟪ rel δ ⟫` is δ by η.
 * **The new base cases** are `genTo` (case 7's domain, `α′!`) and
   `genFrom` (its codomain, `？α′`); `rowId` uses them where it used to
   refute `X ⊑ Y` against `X ⊑ ★` by `↔-only-⊥`.
@@ -2736,7 +2739,7 @@ and every proved case; `proof/LR/CastLemma.agda`).
   `CastCases4` (a `★⊑★` result moved from Φs to Φt by `★-at`),
   `Case6` (the replay's inner part is the source's: `Side`, `FreshAt`),
   `CastInduction`, `IdentityCast` (`selfO` at δ δ).
-* **The fundamental lemma** uses `Φs = Φt = Φ` and `ls = leaf δ`.
+* **The fundamental lemma** uses `Φs = Φt = Φ` and `ls = rel δ`.
   Then `srcI h` is δ by η, `goodS`, `fresh*S` are the target's fields,
   and the new fields are trivial: `genTo`/`genFrom` ask for
   `Φ ∋ Z ↔ Y′` and `Φ ∋ Z only` at once (`↔-only-⊥`), and
@@ -2803,8 +2806,8 @@ a `∀⊑∀` source is impossible (below, "Positions").
      world.
   2. A bind around the right's reveal frame: `revR`, mode `r-pair` at
      α′, its hypotheses `RConvI-newR` at T₀ with `SealNewR.sealNewR`
-     (as `PairR.pairRevR` does).  The source leaf of X is
-     `Ls = leafBelowS (sdesc Xs (rseal α′ ∷ Ys) c)`, bounded by n′ (the
+     (as `PairR.pairRevR` does).  The source relation for X is
+     `Ls = relBelowS (sdesc Xs (rseal α′ ∷ Ys) c)`, bounded by n′ (the
      same bound as the hypothesis's clause; both `UpBR` hold by `≤-refl`).
   3. Inside: a bind with the casts (`ℰ-bind₂ᵀ`), the inner pair from the
      hypothesis's left-only clause at
@@ -2819,10 +2822,10 @@ a `∀⊑∀` source is impossible (below, "Positions").
      `ren-sl`); X's closure from `oracle-all` (both sides) and
      `storeFreshR` (target, a store variable on the right); `VarI` by
      `VarI-extG` / `VarI-extGF` (old variables as `VarI-ext`).
-  6. The base cases at X (`GenLeaves`, through `clauseIsTag`):
+  6. The base cases at X (`GenRels`, through `clauseIsTag`):
      `genFromBase` (`？α′`: the right's `tag-untag`, the left's identity
-     cast by `leafBelowS-closed`), `genToBase` (`α′!`: a value; the tag
-     added, `leafBelowS-down` in `≻`).
+     cast by `relBelowS-closed`), `genToBase` (`α′!`: a value; the tag
+     added, `relBelowS-down` in `≻`).
 * **A statement change was needed: the right's environment in `VarI`.**
   * Forcing example: Δ = Δ′ = 1 with an outer paired variable Z, left
     `∀ᶜ (id X ↦ id Z)`, right `gen ((Y!) ↦ id Z)`, from
@@ -2841,7 +2844,7 @@ a `∀⊑∀` source is impossible (below, "Positions").
     `CastHyp-↑` and case 6's `Var` use `agree-ren`.
   * Dischargeability (paper): the fundamental lemma's world casts are
     identity casts and `α!`, `?α` at store variables; their `VarI` is by
-    `β-id`, `tag-untag` and the leaves, none of which reads the
+    `β-id`, `tag-untag` and the relations, none of which reads the
     environment index.  So the same proof gives every νR′.  The cast
     lemma's own producers (`flipHyp`, `CastHyp-↑`, case 6, case 7) are
     mechanized.  No counterexample.
@@ -2853,7 +2856,7 @@ a `∀⊑∀` source is impossible (below, "Positions").
   the left instantiates.  Proof (`MainO`): the target's left-only
   clause at a descriptor c; the left's `β-∀` (`oneStepL`); the
   hypothesis's left-only clause at c (both X left-only with the same
-  leaf, so `VarI-ext` and `selfO-only` as in case 6); a bind with the
+  relation, so `VarI-ext` and `selfO-only` as in case 6); a bind with the
   induction hypothesis at the left's body against the whole `gen c′`,
   whose right is a value (no step, no replay).  Its measure:
   `castSize c + castSize (gen c′) < castSize (∀ᶜ c) + castSize (gen c′)`.
@@ -2936,10 +2939,10 @@ done).
   hypothesis at `c₁` against the whole `inst c₁′`.  `MainO` needed one
   change: its argument that the right's cast gives a value moved from
   the module to `goal`, the only place that uses it.
-* The leaf bound at the replay (`bnd`, `stepReplayB`).  In `≻` the
+* The relation bound at the replay (`bnd`, `stepReplayB`).  In `≻` the
   replay's stage is s = K + n′ (K the run's counted steps, n′ the
   clause's stage), and `ℰ-runR` gives K + m ≤ n for the clause's m ≥ n′.
-  Case 6 bounds the new leaf by s + 1, paid by its allocation, counted
+  Case 6 bounds the new relation by s + 1, paid by its allocation, counted
   before the replay (`AllocB`).  Here the allocation is inside the
   replayed run, so s + 1 may exceed n by one (n′ = m = n − K), and
   `MainO` reads the hypothesis's clause up to the bound.  So in `≻` the
@@ -2979,7 +2982,7 @@ done).
 * **`∀⊑∀` to `∀⊑∀`** (`caseAllPair`, done from `SelfPair`).  At a clause
   (descriptor cd, store type T₀): both sides take `β-∀` (`twoPure`), the
   hypothesis's pair clause at the same cd and le (`clauseH`, the same
-  leaf L on both sides), the right's type application typed by `⊢•`
+  relation L on both sides), the right's type application typed by `⊢•`
   (`typedH`), then `ℰ-bind₂ᵀ` with the induction hypothesis at the
   bodies under `extPairI T TR L`.  `CastHyp` (`IH.hyp₂`): both sides'
   environments by `CastL.envL` (the right's at T₀); `FreshP`, `FreshR`
@@ -2996,13 +2999,13 @@ done).
       CastRel d k (X⊑Y here) (X⊑Y here) w″ δS δT
         (λ V → V ⟨ refl∼ T ⟩) (λ V → V ⟨ refl∼ T₀ ⟩)
 
-  with the leaf `leafBelowS d le cd` at the variable on both sides.
+  with the relation `relBelowS d le cd` at the variable on both sides.
   Example: both casts `∀ᶜ (id X ↦ id X)` at `∀X.X→X ⊑ ∀Y.Y→Y`, the
   clause at `ℕ → ℕ`: the right's body is `(id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id
   ℕ)`, so the right's argument is wrapped in the proxy
   `⟨ id ℕ ↦ id ℕ ⟩`.  The left half is the identity-cast lemma
-  (`leafBelowS-closed`); the right half needs the same lemma for right
-  casts (a right proxy over a value related by the clause's leaf), which
+  (`relBelowS-closed`); the right half needs the same lemma for right
+  casts (a right proxy over a value related by the clause's relation), which
   is not mechanized.  It holds on paper: in `≺` the right's steps are
   free, in `≻` they are counted and the relation is downward closed
   (unlike dropping a proxy, `proof/LR/DropId.agda`); at the clause's
@@ -3068,10 +3071,10 @@ done).
     `𝒱 d k r′ w δ Vl Vr` then `𝒱 d k r w δ Vl (Vr ⟨ c ⟩)`, for an
     inert injection c at the ground, at the **same stage** k.
     * The example in `≻`: at k = 2 the hypothesis is `allOnly ≻ 2`,
-      body `funRel n′` with the leaf bounded by n′ (n′ ≤ 2); the goal
-      is `allOnlyG ≻ 2`, body `Gᵇ n′ = funStar (n′ − 1)` with the leaf
+      body `funRel n′` with the relation bounded by n′ (n′ ≤ 2); the goal
+      is `allOnlyG ≻ 2`, body `Gᵇ n′ = funStar (n′ − 1)` with the relation
       bounded by n′ − 1.  At n′ = 2: `funRel 2` with bound 2 goes down
-      to `funRel 1`, whose leaves are read at stages ≤ 1 only, so the
+      to `funRel 1`, whose relations are read at stages ≤ 1 only, so the
       bound 2 lowers to 1 (`agreeV`, the substitution lemma at the
       identity, `Agree`).  The right `ƛ y ⟨(★→★)!⟩` is a value, wrapped
       in place (`ℰᵍ-frameR`).  At k = 1 the goal's body is
@@ -3091,12 +3094,12 @@ done).
       well-formed descriptor's two types, the right's annotation `★`
       both times, and the bodies related alike by the substitution
       lemma at `dead → pair` (`deadPairˢ`: X ↦ X, Y ↦ Y + 1; a dead
-      variable has no leaf condition).  Example: `∀X.★→★ ⊑ ★` with X
+      variable has no relation condition).  Example: `∀X.★→★ ⊑ ★` with X
       dead, lifted to `∀X.★→★ ⊑ ∀★`.
   * The converses (`projTop`): if `𝒱 d (tickR d k) r w δ Vl (W ⟨ c ⟩)`
     then `𝒱 d k r′ w δ Vl W`, one stage down in `≻` (the right's
     untag is counted).  On the example at stage 2: `allOnlyG ≻ 2` at
-    n′ + 1 = 2 gives the body `funStar 1` with the leaf bounded by 1,
+    n′ + 1 = 2 gives the body `funStar 1` with the relation bounded by 1,
     which is `allOnly ≻ 1`'s body at n′ = 1 exactly; the value inside
     the right's `ℰᵍ` takes no step, so the stage drops by one
     (`ℰᵍ-unframe≻`).  In `≺` the same stage.
@@ -3146,7 +3149,7 @@ done).
     (well formed; right type α′) relates the two instantiations at
     stage s (`clause`, annotations by `annot`); the main conversion
     lemma in pair mode reveals both as `★` (`ConvI-newP`, the seal
-    hypotheses `SealNewP.sealNewP` with the target leaf `★⊑★` bounded
+    hypotheses `SealNewP.sealNewP` with the target relation `★⊑★` bounded
     by s + 1); X := `★` on both sides (`SubI★★`, `𝒱-subst` at
     `singleˢ ★⊑★`); `ℰ-bind₂ᵀ` with the two casts (the right's
     instantiation typed as in preservation, `typedI`) and the
@@ -3185,7 +3188,7 @@ is gone; `stepGen` in `proof/LR/CastInduction.agda`; the open field is
   * Example (checked on paper in both directions, then mechanized):
     both `gen((Y!) ↦ (？Y)) : ★→★ ∼ ∀Y.Y→Y` on `ƛ y`.  At the pair
     clause (types T, T₀) both take `β-gen` (α := T, α′ := T₀).
-    Applied to arguments related at X's leaf, each side conceals at its
+    Applied to arguments related at X's relation, each side conceals at its
     variable and tags it, `ƛ y` returns it, `？` untags it, the reveal
     unseals it: the arguments.
   * Proof (at clause stage s + 1; stage 0 is `ℰ-zero`): `anti₁₁` takes
@@ -3194,7 +3197,7 @@ is gone; `stepGen` in `proof/LR/CastInduction.agda`; the open field is
     tagged by α′; `LamPair`, now with the tag as a parameter
     (`proof/LR/ConvLambda.agda`, `worldLRT`, `extLRT`), reveals both;
     inside, the hypothesis at `(c , c′)` under `pair Φs`/`pair Φt`, X
-    read as α against α′ with the entry as its leaf.  The source is p
+    read as α against α′ with the entry as its relation.  The source is p
     weakened past X on both sides (`renᵖ wk-pairᴿ`, `𝒱-ren`).
   * X's base cases (`NewVarP`), from the tag: `id α` against `id α′`,
     one `β-id` each; `？α` against `？α′`, `tag-untag` on both sides
@@ -3225,7 +3228,7 @@ is gone; `stepGen` in `proof/LR/CastInduction.agda`; the open field is
     is replayed at the replay world, where `MainGB`'s clause applies to
     the cast-time term.  The left's `β-gen` is inside `MainGB`, so the
     replay takes no left step first (`replay0`): in `≺` at the clause's
-    stage, in `≻` at K + n′ (K the run's counted steps), its leaf bound
+    stage, in `≻` at K + n′ (K the run's counted steps), its relation bound
     read back at n′ by `lowB` (`lowStg`).
   * A right `c′ !` (into `★`): `bangO⇒`, `bangO∀` (generic in the left
     cast) by the ground, whose shape is the left target's (`genShape`);
@@ -3289,7 +3292,7 @@ against Section 6.5, before the switch to descriptors):
 * the shared type application;
 * the cast lemma's cases 4–8.
 
-The descriptor version should not change them, because every leaf the
+The descriptor version should not change them, because every relation the
 paper proofs use is a descriptor (Section 6.11).
 
 **The right cast alone** (the rule `⊑⟨⟩`; `proof/LR/CastLemmaR.agda`,
@@ -3361,7 +3364,7 @@ the semantic judgment, by induction on the derivation).  The guarantee
     are renamed into the store (Section 6.4: they are the store
     variables of the enclosing `Λ`s), then values are substituted.
   * `FundI Φ w ηL ηR δ`: δ reads X as `＇ ηL X` and Y as the store
-    variable `ηR Y` in the scope; every leaf is an entry `ent X`, whose
+    variable `ηR Y` in the scope; every relation is an entry `ent X`, whose
     outermost seal is `ηL X` (`entL`) and which, for a paired X ↔ Y, is
     right-sealed by `ηR Y` (`rsealP`); X's tag is its entry, tagged by
     its partner (`tagP`) or by nothing (`tagO`); no orphan
@@ -3387,10 +3390,10 @@ the semantic judgment, by induction on the derivation).  The guarantee
   * `⟨⟩⊑⟨⟩` via `castLemma`, `⊑⟨⟩` via `castLemmaR`
     (`proof/LR/CompatCast.agda`).  The cast lemma's hypotheses
     (`hypF`), checked against the paper check of "`gonly`" above:
-    `Φs = Φt = Φ`, `ls = leaf δ`; `sL`, `sR` are the store renamings
+    `Φs = Φt = Φ`, `ls = rel δ`; `sL`, `sR` are the store renamings
     `renAfter (ηL) … idE`, so `subst∼ sL c` is the program's renamed
     cast (`subst-ren`); `starFree`/`starFreeR` hold because every type
-    is a store variable; the leaves are entries (`good-syn`,
+    is a store variable; the relations are entries (`good-syn`,
     `storeFreshP/O/R`).  `var`/`varF`: every world cast at Z is
     `id α`, `α!` or `？α` at Z's store variable α, in any environment
     (`Shape`, read off `renAfter` and its flip), and α's tag is Z's
@@ -3400,7 +3403,7 @@ the semantic judgment, by induction on the derivation).  The guarantee
   * `Λ⊑Λ` (`proof/LR/CompatLam.agda`): at a clause (descriptor
     `sdesc Xs Ys c₀`, types T, T₀) both sides take `β-Λ` (`anti₁₁`);
     the body's judgment at `keep ηL`, `keep ηR`, the bound variable's
-    leaf its store entry `seals β Xs (β′ ∷ Ys) c₀`, tagged by β′
+    relation its store entry `seals β Xs (β′ ∷ Ys) c₀`, tagged by β′
     (`FundI-pair`); `LamPair` turns it into the clause's relation.  The
     substitutions move by `𝒱-ren` at `wk-pairᴿ` (`LiftPair` weakens
     their precisions).
@@ -3427,7 +3430,7 @@ the semantic judgment, by induction on the derivation).  The guarantee
   * The core (`Main.Core.out`): at a future and a descriptor
     `sdesc Xs Ys c₀`, the left takes `β-Λ` (`allocL`), allocating β
     with tag `(nothing , seals β Xs Ys c₀)`; `LamOnly` reveals β; inside,
-    the premise's judgment at the body, β's leaf its store entry
+    the premise's judgment at the body, β's relation its store entry
     (`FundI-only`), the substitutions moved by `𝒱-ren` at `wk-onlyᴿ`,
     against the right term unchanged.
   * The right's run, from the core at the reflexive extension: there
@@ -3443,10 +3446,10 @@ the semantic judgment, by induction on the derivation).  The guarantee
     In `≻` the arrival at a positive stage m is read by `G`: the
     injection the same way (the core's arrival stage is at least m,
     `posArr`), and the guarded clause from the clause with slack 1
-    (`Cl→allOnlyG`, `revL₁`), whose replayed leaf, bounded at
+    (`Cl→allOnlyG`, `revL₁`), whose replayed relation, bounded at
     `(K + n′) ∸ 1`, is read back at `n′ ∸ 1` by `lowG`: `Gᵇ-subst` at
     the identity with `SubI-lower`, at stages up to n′ (the body `Gᵇ`
-    reads its leaf one stage down, so the bound n′ ∸ 1 suffices at
+    reads its relation one stage down, so the bound n′ ∸ 1 suffices at
     stage n′).  At stage 0, `G 0` is `⊤`.
   * No definition or statement changed; no counterexample.
 * **Compiled program pair** (`LamOnlyProbe`, example 2): the source

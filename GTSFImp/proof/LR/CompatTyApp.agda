@@ -11,7 +11,7 @@ module proof.LR.CompatTyApp where
 --     type arguments, and it is well formed because the fundamental
 --     lemma's entries are right-sealed by their partners (`FundI`).
 --   * The substitution lemma's instance `𝒱-tyapp` turns the body at p,
---     with the bound variable's leaf the descriptor's, into r.  It holds
+--     with the bound variable's relation the descriptor's, into r.  It holds
 --     at positive stages below the clause's; both sides' type
 --     applications take a counted step before a value is reached, so the
 --     values are read below the clause's stage (`ℰᵍ-map<`).
@@ -19,7 +19,7 @@ module proof.LR.CompatTyApp where
 --     `𝒱-tyappO`.  In `≺` the left steps first (`ℰᵍ-mapL<`); in `≻`
 --     the right takes no step, so a value is read at the clause's own
 --     stage, which `𝒱-tyappO` covers (its bound is one above).  Into
---     `★` in `≻` the clause is the guarded one (`allOnlyG`), its leaf
+--     `★` in `≻` the clause is the guarded one (`allOnlyG`), its relation
 --     one stage down; its body `Gᵇ` reads one stage down too, so the
 --     substitution lemma `Gᵇ-subst` applies at the clause's stage.
 
@@ -52,7 +52,7 @@ open import proof.LR.Frame using (tyApp)
 open import proof.LR.Semantic
 open import proof.LR.WorldProps using (⊒-refl; renameTy-∘)
 open import proof.LR.CastSubst using (subst-varᵗ)
-open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≈; _≈ˡ_;
+open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; rel≈; _≈ˡ_;
   syn≈; ↑ᴵ-resp; ↑ᴵ-refl; ≈ᴵ-sym; 𝒱-resp; ℰᵍ-≡)
 open import proof.LR.Monotone using (𝒱≤-cast; Gᵇ≤→Gᵇ)
 open import proof.LR.Expression using (ℰ-bind₂)
@@ -166,8 +166,8 @@ module Inst {Φ : Corr Δ Δ′} {T T′} (q : Φ ⊢ T ⊑ T′) {w : World} {�
   δl≡ hδ X = trans (δl≡ f′ X)
     (trans (cong ＇_ (id∘ ηL X)) (sym (entL′ X)))
   δr≡ hδ Y = sym (lookup-tab (δr δ′) Y)
-  leaf≈ hδ X =
-    subst (_≈ˡ syn (lookup env X)) (sym (leaf≡ f′ X))
+  rel≈ hδ X =
+    subst (_≈ˡ syn (lookup env X)) (sym (rel≡ f′ X))
       (syn≈ (sym (lookup-tab (ent f′) X)))
 
   wf : WFDesc cd
@@ -225,7 +225,7 @@ module _ (d : Dir) (n : ℕ) {Φ : Corr Δ Δ′} {T T′ A B}
       V V′
       → 𝒱≤ d (≤′-trans le ≤′-refl) p w″
           (extPairI (leftTyS (plain cd)) (rightTyS (plain cd))
-            (sem (leafBelowS d (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
+            (sem (relBelowS d (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
       → 𝒱≤ d le r w″ (δ ↑ᴵ e″) V V′
     conv {k} le pos lt w″ e″ V V′ x =
       𝒱≤-cast d ≤′-refl le r w″
@@ -337,7 +337,7 @@ module _ {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}
         V V′
         → 𝒱≤ ≺ (≤′-trans le ≤′-refl) p w″
             (extOnlyI (leftTyS (plain cd))
-              (sem (onlyLeafS ≺ (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
+              (sem (onlyRelS ≺ (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
         → 𝒱≤ ≺ le r w″ (δ ↑ᴵ e″) V V′
       conv {k} le pos lt w″ e″ V V′ x =
         𝒱≤-cast ≺ ≤′-refl le r w″
@@ -359,7 +359,7 @@ module _ {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}
       conv : ∀ {k} (le : k ≤′ n) → zeroℕ < k → ∀ w″ (e″ : w″ ⊒ w) V V′
         → 𝒱≤ ≻ (≤′-trans le ≤′-refl) p w″
             (extOnlyI (leftTyS (plain cd))
-              (sem (onlyLeafS ≻ (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
+              (sem (onlyRelS ≻ (≤′-refl {n}) (plain cd))) δ′ ↑ᴵ e″) V V′
         → 𝒱≤ ≻ le r w″ (δ ↑ᴵ e″) V V′
       conv {k} le pos w″ e″ V V′ x =
         𝒱≤-cast ≻ ≤′-refl le r w″
@@ -368,7 +368,7 @@ module _ {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}
                   pos (s≤s (≤′⇒≤ le)))
               (𝒱≤-cast ≻ (≤′-trans le ≤′-refl) ≤′-refl p w″ x)))
 
-    -- `≻` into `★`: the guarded clause, its leaf one stage down
+    -- `≻` into `★`: the guarded clause, its relation one stage down
     onlyG : ∀ j {A} (a : NonVar A) (p : only Φ ⊢ A ⊑ ★)
         (r : Φ ⊢ A [ T ]ᵗ ⊑ ★) {Vl Vr}
       → allOnlyG ≻ (sucℕ j) p w δ Vl Vr
@@ -383,7 +383,7 @@ module _ {Φ : Corr Δ Δ′} {T} (q : Φ ⊢ T ⊑ ★) {w : World} {ηL ηR}
         V V′
         → Gᵇ≤ ≻ (≤′-trans le ≤′-refl) p w″
             (extOnlyI (leftTyS (plain cd))
-              (sem (onlyLeafS ≻ (≤′-refl {j}) (plain cd))) δ′ ↑ᴵ e″) V V′
+              (sem (onlyRelS ≻ (≤′-refl {j}) (plain cd))) δ′ ↑ᴵ e″) V V′
         → 𝒱≤ ≻ le r w″ (δ ↑ᴵ e″) V V′
       conv {zeroℕ} le () w″ e″ V V′ x
       conv {sucℕ i} le (s≤s z≤n) w″ e″ V V′ x =

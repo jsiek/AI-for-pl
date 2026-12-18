@@ -12,7 +12,7 @@ module proof.LR.ConvMain where
 --   * The guarded clause (`allOnlyG`) is the clause with slack 1 read by
 --     `𝒱` (`allOnlyG→Cl`, `Cl→allOnlyG`).  In `≻` at a body into `★`
 --     (not a variable) the lemma at stage k + 1 needs the bound k only
---     (`rev★G`, `con★G`): `G` there reads its leaves at stage k.
+--     (`rev★G`, `con★G`): `G` there reads its relations at stage k.
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
@@ -67,7 +67,7 @@ allPair-from : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
        → PreTy (ιʷ w′) (rightTyS c) λ T₀ →
          PreTy (keepᵗ (ιʷ w′)) (substᵗ (extsᵗ (δr (δ ↑ᴵ e))) B) λ B₀ →
          ℰ d n′ p w′ (extPairI (leftTyS c) (rightTyS c)
-             (sem (leafBelowS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
+             (sem (relBelowS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
            (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A
              [ leftTyS c ])
            (renameᵗᵐ (ρS e) Vr ⦂∀ B₀ [ T₀ ]))
@@ -76,7 +76,7 @@ allPair-from d n p w f e le c wf T₀ eqT B₀ eqB =
   ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ r →
       𝒱≤-resp d (≤′-trans le′ le) p w″
-        (↑ᴵ-resp (extPairI-resp (leafBelowS-≈ d ≤′-refl le c) ≈ᴵ-refl) e′)
+        (↑ᴵ-resp (extPairI-resp (relBelowS-≈ d ≤′-refl le c) ≈ᴵ-refl) e′)
         (𝒱≤-cast d le′ (≤′-trans le′ le) p w″ r))
     (f e (≤′⇒≤ le) c wf T₀ eqT B₀ eqB)
 
@@ -84,7 +84,7 @@ OnlyCl-from : ∀ d g n {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → (∀ {w′} (e : w′ ⊒ w) {n′} → n′ ≤ n → (c : SDesc (ΔL w′) (ΔR w′))
        → OnlyS c → ℰ d n′ p w′ (extOnlyI (leftTyS c)
-             (sem (onlyLeafS d (leafLe g (≤′-refl {n′})) c)) (δ ↑ᴵ e))
+             (sem (onlyRelS d (relLe g (≤′-refl {n′})) c)) (δ ↑ᴵ e))
            (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A
              [ leftTyS c ])
            (renameᵗᵐ (ρS e) Vr))
@@ -94,7 +94,7 @@ OnlyCl-from d g n p w f e le c oc =
     (λ le′ w″ e′ V V′ r →
       𝒱≤-resp d (≤′-trans le′ le) p w″
         (↑ᴵ-resp (extOnlyI-resp
-          (onlyLeafS-≈ d (leafLe g ≤′-refl) (leafLe g le) c) ≈ᴵ-refl) e′)
+          (onlyRelS-≈ d (relLe g ≤′-refl) (relLe g le) c) ≈ᴵ-refl) e′)
         (𝒱≤-cast d le′ (≤′-trans le′ le) p w″ r))
     (f e (≤′⇒≤ le) c oc)
 
@@ -102,7 +102,7 @@ allOnly-from : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → (∀ {w′} (e : w′ ⊒ w) {n′} → n′ ≤ n → (c : SDesc (ΔL w′) (ΔR w′))
        → OnlyS c → ℰ d n′ p w′ (extOnlyI (leftTyS c)
-             (sem (onlyLeafS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
+             (sem (onlyRelS d (≤′-refl {n′}) c)) (δ ↑ᴵ e))
            (renameᵗᵐ (ρL e) Vl ⦂∀ substᵗ (extsᵗ (δl (δ ↑ᴵ e))) A
              [ leftTyS c ])
            (renameᵗᵐ (ρS e) Vr))
@@ -134,7 +134,7 @@ OnlyCl-down d g le p w f e le₁ c oc =
     (λ le′ w″ e′ V V′ r →
       𝒱≤-resp d (≤′-trans le′ le₁) p w″
         (↑ᴵ-resp (extOnlyI-resp
-          (onlyLeafS-≈ d (leafLe g le₂) (leafLe g le₁) c) ≈ᴵ-refl) e′)
+          (onlyRelS-≈ d (relLe g le₂) (relLe g le₁) c) ≈ᴵ-refl) e′)
         (𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″ r))
     (f e le₂ c oc)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
@@ -180,15 +180,15 @@ module _ {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
   allOnlyG→Cl k w {δ} f e {n′} le c oc =
     ℰᵍ-map⁺ ≻ n′ _
       {VR = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ le) p w″
-        (extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (∸1-≤′ le) c)) (δ ↑ᴵ e)
+        (extOnlyI (leftTyS c) (sem (onlyRelS ≻ (∸1-≤′ le) c)) (δ ↑ᴵ e)
           ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → 𝒱≤ ≻ (≤′-trans le′ le) p w″
-        (extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (leafLe 1 le) c)) (δ ↑ᴵ e)
+        (extOnlyI (leftTyS c) (sem (onlyRelS ≻ (relLe 1 le) c)) (δ ↑ᴵ e)
           ↑ᴵ e′)}
       (λ le′ pos w″ e′ V V′ r →
         𝒱≤-resp ≻ (≤′-trans le′ le) p w″
           (↑ᴵ-resp (extOnlyI-resp
-            (onlyLeafS-≈ ≻ (∸1-≤′ le) (leafLe 1 le) c) ≈ᴵ-refl) e′)
+            (onlyRelS-≈ ≻ (∸1-≤′ le) (relLe 1 le) c) ≈ᴵ-refl) e′)
           (toV (≤′-trans le′ le) pos w″ r))
       (f e le c oc)
 
@@ -197,16 +197,16 @@ module _ {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
   Cl→allOnlyG k w {δ} f e {n′} le c oc =
     ℰᵍ-map⁺ ≻ n′ _
       {VR = λ le′ w″ e′ → 𝒱≤ ≻ (≤′-trans le′ le) p w″
-        (extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (leafLe 1 le) c)) (δ ↑ᴵ e)
+        (extOnlyI (leftTyS c) (sem (onlyRelS ≻ (relLe 1 le) c)) (δ ↑ᴵ e)
           ↑ᴵ e′)}
       {VR′ = λ le′ w″ e′ → Gᵇ≤ ≻ (≤′-trans le′ le) p w″
-        (extOnlyI (leftTyS c) (sem (onlyLeafS ≻ (∸1-≤′ le) c)) (δ ↑ᴵ e)
+        (extOnlyI (leftTyS c) (sem (onlyRelS ≻ (∸1-≤′ le) c)) (δ ↑ᴵ e)
           ↑ᴵ e′)}
       (λ le′ pos w″ e′ V V′ r →
         fromV (≤′-trans le′ le) pos w″
           (𝒱≤-resp ≻ (≤′-trans le′ le) p w″
             (↑ᴵ-resp (extOnlyI-resp
-              (onlyLeafS-≈ ≻ (leafLe 1 le) (∸1-≤′ le) c) ≈ᴵ-refl) e′) r))
+              (onlyRelS-≈ ≻ (relLe 1 le) (∸1-≤′ le) c) ≈ᴵ-refl) e′) r))
       (f e le c oc)
 
 allDead-from : ∀ d n {Φ : Corr Δ Δ′} {A} (p : dead Φ ⊢ A ⊑ ★) w
@@ -698,7 +698,7 @@ mutual
   con★ ≻ bot⊑★ h {suc k} cb wl wr ()
 
   -- `≻` at a body into `★` (not a variable): `G` at stage k + 1 reads
-  -- the leaves at stage k only, so the bound k suffices (slack 1,
+  -- the relations at stage k only, so the bound k suffices (slack 1,
   -- notes/logrel-dgg.md, F2)
   rev★G : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) → NonVar A
     → ∀ {N rk w X} {m : CMode Φ X (ΔL w) (storeR w)} {α δs δt σs σt}

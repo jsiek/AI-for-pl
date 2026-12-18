@@ -8,7 +8,7 @@ module proof.Param.CompatConv (res : Resizing) where
 --   * Compatibility for conversions in source-shaped terms
 --     (notes/parametricity.md, Section 8): in a store with no bound
 --     name (`liftsᵗ Δ`, every variable bound by a `Λ`), a well-typed
---     conversion has no `seal`/`unseal` leaf (`sealFree↑`,
+--     conversion contains no `seal`/`unseal` (`sealFree↑`,
 --     `sealFree↓`), so it is an identity wrapper, and the closure lemma
 --     on both sides relates `M ↑ c` to itself (`compat-↑`, `compat-↓`).
 

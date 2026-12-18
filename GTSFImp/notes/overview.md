@@ -243,7 +243,7 @@ Operations on casts used by reduction:
 * `refl∼ A`: the identity cast at `A`, built from `id`, `↦`, `∀ᶜ`.
   `refl∼` [Consistency.agda:668](../Consistency.agda)
 * `c[X:=C]`, for the body `c` of `∀ᶜX. c` (`X` at `X∼X`): substitute
-  the type `C` for `X`; each leaf `id X` becomes `refl∼ C`.  Example:
+  the type `C` for `X`; each `id X` becomes `refl∼ C`.  Example:
   `(id X ↦ id X)[X:=ℕ ⇒ ℕ] = (id ℕ ↦ id ℕ) ↦ (id ℕ ↦ id ℕ)`.
   `_[_]ᶜ` [Consistency.agda:1449](../Consistency.agda)
 * `c[X:=★]`, for the body `c` of `inst X. c` (`X` at `X∼★`): close
@@ -1564,7 +1564,7 @@ outermost first, around the core:
     leftTy(S), rightTy(S)         leftTyS, rightTyS (by repL, repR);
                                     entryTy for an entry
     ⊑ᴾ⟦ S ⟧                       peelL then peelR in an entry,
-                                    peelSL then peelSR in a leaf
+                                    peelSL then peelSR in a relation
 
 * `Wrap` [proof/LR/Desc.agda:56](../proof/LR/Desc.agda)
 * `Desc` [proof/LR/Desc.agda:60](../proof/LR/Desc.agda)
@@ -1592,17 +1592,17 @@ has three parts:
 
     δl(X)      a type over ΔL(w), for each X ∈ Δ
     δr(Y)      a type over ΔR(w), ΘR(w), for each Y ∈ Δ′
-    leaf(X)    a leaf, for each X ∈ Δ
+    rel(X)     X's relation, for each X ∈ Δ
 
-    Leaf  l  ::=  syn e | sem R     (R : RelΩ ΔL(w) (ΔR(w), ΘR(w)))
+    VarRel  l  ::=  syn e | sem R     (R : RelΩ ΔL(w) (ΔR(w), ΘR(w)))
 
 `δl(A)` substitutes `δl(X)` for every `X` in `A`, and `δr(B)` likewise.
-A `syn` leaf is a store variable's entry, read on demand; a `sem` leaf
+A `syn` relation is a store variable's entry, read on demand; a `sem` relation
 is built by a `∀` clause for its bound variable.
 
 *Why:* `δl` and `δr` give the type annotations of instantiations and
-the types at which right arguments are typed; the leaf says which
-values the variable relates.  There are two kinds of leaf because
+the types at which right arguments are typed; the relation says which
+values the variable relates.  There are two kinds of relation because
 there are two kinds of variable.  The fundamental lemma closes a term's
 type variables with store names, whose values are sealed, so an entry
 describes them.  A `∀` clause's bound variable is instantiated at a
@@ -1614,12 +1614,12 @@ The interpretations used below:
 
     ∅                     for Φ = ∅
     envI(env, envR)       δl(X) = leftTy(env(X)), δr = envR and
-                          leaf(X) = syn(env(X)): a core's own
-    δ, X⊑Y ↦ (T, T′, l)   extends δl, δr and leaf
-    δ, X⊑★ ↦ (T, l)       extends δl and leaf
-    δ, X dead ↦ T         extends δl; the leaf is sem ⊤, never read
+                          rel(X) = syn(env(X)): a core's own
+    δ, X⊑Y ↦ (T, T′, l)   extends δl, δr and rel
+    δ, X⊑★ ↦ (T, l)       extends δl and rel
+    δ, X dead ↦ T         extends δl; the relation is sem ⊤, never read
     δ↑e                   for e : w′ ⊒ w: ρL applied to δl and to each
-                          syn leaf, and sem R to sem R′ where
+                          syn relation, and sem R to sem R′ where
                           R′ k w″ τL τR = R k w″ (τL ∘ ρL) τR
 
 ## Shapes of values
@@ -1660,10 +1660,11 @@ program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
 a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΔR(w)`,
 `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below, mutually with the clauses at
 `★` (`𝒮`), the guarded relations `G` and `Gᵇ`, entries and the
-semantic leaves (`𝒱` [proof/LR/Relation.agda:353](../proof/LR/Relation.agda)).
-A clause leaves `w` and `δ` implicit when it does not change them, and
-"everything" and "nothing" are the full and the empty relation.
-`ℰᵈₙ⟦ p ⟧` and `ℰᵈₙ[ 𝒲 ]` are the expression relation (next section).
+semantic relations (`sem`) (`𝒱`
+[proof/LR/Relation.agda:353](../proof/LR/Relation.agda)). A clause leaves
+`w` and `δ` implicit when it does not change them, and "everything" and
+"nothing" are the full and the empty relation. `ℰᵈₙ⟦ p ⟧` and `ℰᵈₙ[ 𝒲 ]` are
+the expression relation (next section).
 
 The clauses for `⇒` read their arguments, and the clauses for `∀`
 instantiate, in every future: they quantify over an extension
@@ -1682,8 +1683,8 @@ allocated yet, so it cannot be one the right program performs.
     𝒱ᵈₙ⟦ ι⊑ι ⟧ Vl Vr  iff  Vl = Vr = $κ for some κ
 
     𝒱ᵈₙ⟦ X⊑Y ⟧ Vl Vr and 𝒱ᵈₙ⟦ X⊑★ ⟧ Vl Vr  iff
-        entryᵈₙ(e) Vl Vr           if leaf(X) = syn e
-        R n w id id Vl Vr          if leaf(X) = sem R
+        entryᵈₙ(e) Vl Vr           if rel(X) = syn e
+        R n w id id Vl Vr          if rel(X) = sem R
 
     𝒱ᵈₙ⟦ ⇒⊑⇒ p q ⟧ Vl Vr, for p : Φ ⊢ A ⊑ A′ and q : Φ ⊢ B ⊑ B′,  iff
       for all e, n′, and values Wl, Wr with 𝒱ᵈₙ′⟦ p ⟧ w′ δ′ Wl Wr and
@@ -1692,13 +1693,13 @@ allocated yet, so it cannot be one the right program performs.
 
     𝒱ᵈₙ⟦ ∀⊑∀ p ⟧ Vl Vr, for p : Φ, X⊑Y ⊢ A ⊑ B,  iff  for all e, n′,
       and S with WF(S), if T′ and ∀Y. δr(B) name only names of ΔR(w′),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(leafBelowSᵈₙ′(S))))
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑Y ↦ (T, T′, sem(relBelowSᵈₙ′(S))))
           (Vl′ ⦂∀X.δl′(A) [T])  (Vr ⦂∀Y.δr(B) [T′])
 
     𝒱ᵈₙ⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ B and d = ≺ or B ≠ ★,
       iff  if B = ★ then injOf(p, Vr), and
       for all e, n′, and S with OnlyS(S),
-        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyLeafSᵈₙ′(S))))
+        ℰᵈₙ′⟦ p ⟧ w′ (δ′, X⊑★ ↦ (T, sem(onlyRelSᵈₙ′(S))))
           (Vl′ ⦂∀X.δl′(A) [T])  Vr
 
     𝒱ᵈₙ⟦ bot-elim ⟧ = 𝒱ᵈₙ⟦ bot⊑★ ⟧ = nothing
@@ -1752,7 +1753,7 @@ stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
     G₀⟦ p ⟧            =  everything
     Gₖ₊₁⟦ ★⊑★ ⟧        =  𝒮≻ₖ₊₁⟦ ★⊑★ ⟧    (its payloads drop a stage)
     Gₖ₊₁⟦ ι⊑★ ⟧        =  𝒮≻ₖ₊₁⟦ ι⊑★ ⟧
-    Gₖ₊₁⟦ X⊑★ ⟧        =  𝒱≻ₖ₊₁⟦ X⊑★ ⟧    (the leaf)
+    Gₖ₊₁⟦ X⊑★ ⟧        =  𝒱≻ₖ₊₁⟦ X⊑★ ⟧    (the relation)
     Gₖ₊₁⟦ p ⟧          =  𝒮≻ₖ⟦ p ⟧         for p = ⇒⊑★ q r, ∀⊑★ q
     Gₖ₊₁⟦ bot⊑★ ⟧      =  nothing
     Gₖ₊₁⟦ p ⟧          =  𝒱≻ₖ⟦ p ⟧         for every other p, except
@@ -1760,11 +1761,11 @@ stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
 
     Gₖ₊₁⟦ ∀⊑ p ⟧ Vl Vr, for p : Φ, X⊑★ ⊢ A ⊑ ★,  iff  injOf(p, Vr),
       and for all e, n′ ≤ k + 1, and S with OnlyS(S),
-        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyLeafS≻ₙ′₋₁(S)))) ]
+        ℰ≻ₙ′[ Gᵇ⟦ p ⟧ (δ′, X⊑★ ↦ (T, sem(onlyRelS≻ₙ′₋₁(S)))) ]
           (Vl′ ⦂∀X.δl′(A) [T])  Vr
 
 The last clause is the guarded `∀⊑` clause: its body is read by `Gᵇ`
-at stage `n′`, and the new variable's leaf one stage down
+at stage `n′`, and the new variable's relation one stage down
 (`n′ − 1`).  *Why not one stage down, as the other rules into `★`:*
 the body, say `X ⇒ X ⊑ ★`, is itself read through the guard, so the
 stage would drop twice for one guard, and the fundamental lemma's `•⊑`
@@ -1775,7 +1776,7 @@ variable and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑�
 and `bot⊑★` are not bodies.  *Why a separate `Gᵇ`:* at one stage
 `Gᵇ` calls itself only on a smaller body, which the termination checker
 accepts; reading the body by `G` or `𝒱` allows a cycle at one stage
-through a leaf (F2).
+through a relation (F2).
 
     Gᵇ₀⟦ p ⟧           =  everything
     Gᵇₖ₊₁⟦ p ⟧         =  Gₖ₊₁⟦ p ⟧        for p = ⇒⊑★ q r, ∀⊑ q, ∀⊑★ q
@@ -1832,60 +1833,61 @@ The left ground is `α` and its partner is `(none, e)`, so `e` relates
 the left's payload `42 ↓ seal α ℕ` to the whole right value
 `42 ⟨ ℕ! ⟩`, by the derivation of example 2.
 
-**Semantic leaves.**  A `∀` clause gives its bound variable a `sem`
-leaf, built from the code `S` it instantiates at and defined only
+**Semantic relations (`sem`).**  A `∀` clause gives its bound variable a `sem`
+relation, built from the code `S` it instantiates at and defined only
 below the instantiation stage `n′`.  At stage `k`, world `w″` and
 renamings `τL`, `τR`, write `τ(S)` for `S` renamed, and for a core
 `D = desc(p, env, envR)` write `δ_D = envI(env, envR)`:
 
-    leafBelowᵈₙ′ k w″ D        =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
+    relBelowᵈₙ′ k w″ D        =  𝒱ᵈₖ⟦ p ⟧ w″ δ_D  if k < n′,
                                   nothing otherwise
-    leafGₙ′ k w″ D             =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
+    relGₙ′ k w″ D             =  Gₖ⟦ p ⟧ w″ δ_D   if k ≤ n′,
                                   nothing otherwise
     laterΩ(R) 0 w″ τL τR       =  everything
     laterΩ(R) (k+1) w″ τL τR   =  R k w″ τL τR
 
 *Why below `n′`:* in the counted direction the instantiation takes a
-counted step before the body's values are compared, so the leaf is
+counted step before the body's values are compared, so the relation is
 read only below `n′`.  It is empty above `n′`, not full, so that the
 relation stays downward closed in the stage.
 
-The leaves decode the layers of `τ(S)` by the rules for `⊑ᴾ⟦ S ⟧`, and
-read the core as follows.  A paired variable's leaf reads the core
-below `n′`.  A left-only variable's leaf does too in `≺`; in `≻` it
+The relations decode the layers of `τ(S)` by the rules for `⊑ᴾ⟦ S ⟧`, and
+read the core as follows.  A paired variable's relation reads the core
+below `n′`.  A left-only variable's relation does too in `≺`; in `≻` it
 reads the core by `G` up to `n′` if `S` has no right layer, and one
 stage down if it has one, for the reasons of the two modes of an
 entry:
 
-    leafBelowSᵈₙ′(S) k w″ τL τR  iff  ⊑ᴾ⟦ τ(S) ⟧,
-        with P = leafBelowᵈₙ′ k w″
-    onlyLeafSᵈₙ′(S) k w″ τL τR   iff  ⊑ᴾ⟦ τ(S) ⟧,  with
-        P = leafBelow≺ₙ′ k w″           if d = ≺
-        P = leafGₙ′ k w″                if d = ≻, S has no right layer
-        P = laterΩ(leafBelow≻ₙ′) k w″   if d = ≻, S has a right layer
+    relBelowSᵈₙ′(S) k w″ τL τR  iff  ⊑ᴾ⟦ τ(S) ⟧,
+        with P = relBelowᵈₙ′ k w″
+    onlyRelSᵈₙ′(S) k w″ τL τR   iff  ⊑ᴾ⟦ τ(S) ⟧,  with
+        P = relBelow≺ₙ′ k w″           if d = ≺
+        P = relGₙ′ k w″                if d = ≻, S has no right layer
+        P = laterΩ(relBelow≻ₙ′) k w″   if d = ≻, S has a right layer
 
 **Well-foundedness.**  `𝒱` recurses on `p` at one stage.  Every entry
 has a left seal, so it is read one stage down (`later`), or by `G` at
 the entry's own stage after peeling a seal (`guarded`).  `G` reads its
 own stage only through partners and entries, which peel the left term,
 or through the guarded `∀⊑` clause, whose body `Gᵇ` reads its own stage
-only at a smaller body and whose leaf is bounded one stage down; every
-other call drops the stage.  The semantic leaves recurse on the bound `n′`.
+only at a smaller body and whose relation is bounded one stage down; every
+other call drops the stage.  The semantic relations (`sem`) recurse on the
+bound `n′`.
 
 In the Agda the clauses above are split into the functions below:
 the `⇒⊑⇒` clause is `funRel`, the `∀⊑∀` clause `allPair`, the `∀⊑`
 clause `allOnly` (guarded, `allOnlyG`), the clauses at `★` are `star`
 (with `starGround` for the cases on `G`, `tagRel` for `G = α`, and
-`baseInj`), `funStar` and `allDeadStar` (with `allDead`), and a leaf is
-read by `leafRel`.  The signatures use `Rel w`, a relation between left
+`baseInj`), `funStar` and `allDeadStar` (with `allDead`), and a relation is
+read by `varRel`.  The signatures use `Rel w`, a relation between left
 terms over `ΔL(w)` and right terms over `ΘR(w)`, and `IRel Δ Δ′`, such
 a relation at every world `w` and interpretation at `w`.
 Decoding `⊑ᴾ⟦ S ⟧` is `peelL` then `peelR` in an entry, and `peelSL`
-then `peelSR` in a leaf.
+then `peelSR` in a relation.
 
 * `peelSL` [proof/LR/Relation.agda:250](../proof/LR/Relation.agda)
 * `peelSR` [proof/LR/Relation.agda:264](../proof/LR/Relation.agda)
-* `leafRel` [proof/LR/Relation.agda:429](../proof/LR/Relation.agda)
+* `varRel` [proof/LR/Relation.agda:429](../proof/LR/Relation.agda)
 * `entry` [proof/LR/Relation.agda:434](../proof/LR/Relation.agda)
 * `peelL` [proof/LR/Relation.agda:439](../proof/LR/Relation.agda)
 * `peelR` [proof/LR/Relation.agda:446](../proof/LR/Relation.agda)
@@ -1895,12 +1897,12 @@ then `peelSR` in a leaf.
 * `tagRel` [proof/LR/Relation.agda:474](../proof/LR/Relation.agda)
 * `funRel` [proof/LR/Relation.agda:482](../proof/LR/Relation.agda)
 * `funStar` [proof/LR/Relation.agda:492](../proof/LR/Relation.agda)
-* `leafBelow` [proof/LR/Relation.agda:498](../proof/LR/Relation.agda)
-* `leafG` [proof/LR/Relation.agda:510](../proof/LR/Relation.agda)
-* `onlyLeaf` [proof/LR/Relation.agda:521](../proof/LR/Relation.agda)
-* `leafBelowS` [proof/LR/Relation.agda:529](../proof/LR/Relation.agda)
+* `relBelow` [proof/LR/Relation.agda:498](../proof/LR/Relation.agda)
+* `relG` [proof/LR/Relation.agda:510](../proof/LR/Relation.agda)
+* `onlyRel` [proof/LR/Relation.agda:521](../proof/LR/Relation.agda)
+* `relBelowS` [proof/LR/Relation.agda:529](../proof/LR/Relation.agda)
 * `allPair` [proof/LR/Relation.agda:537](../proof/LR/Relation.agda)
-* `onlyLeafS` [proof/LR/Relation.agda:554](../proof/LR/Relation.agda)
+* `onlyRelS` [proof/LR/Relation.agda:554](../proof/LR/Relation.agda)
 * `allOnly` [proof/LR/Relation.agda:563](../proof/LR/Relation.agda)
 * `allOnlyG` [proof/LR/Relation.agda:578](../proof/LR/Relation.agda)
 * `allDead` [proof/LR/Relation.agda:597](../proof/LR/Relation.agda)
@@ -1980,8 +1982,8 @@ interpretation `δ` satisfying `FundI`, and closing substitutions related by `�
 
 `FundI` (`FundI` [proof/LR/Semantic.agda:63](../proof/LR/Semantic.agda)) fixes
 the fundamental lemma's interpretations: every type variable is a store
-variable, every leaf a syntactic entry, a paired variable's store variable has
-its right variable as partner, a left-only one has none. `𝒢`
+variable, every relation a syntactic entry, a paired variable's store variable
+has its right variable as partner, a left-only one has none. `𝒢`
 (`𝒢` [proof/LR/Semantic.agda:89](../proof/LR/Semantic.agda)) relates the
 substitutions pointwise, right values typed.
 
@@ -2082,12 +2084,12 @@ by induction on `p`
 right is not converted (`rev★`, `con★`). The converted variable can be paired,
 left-only, dead, or none (a store variable no variable of `Φ` stands for).
 Because generated conversions leave identity proxies where the variable does not
-occur, every other leaf must be closed under such conversions; this closure (the
-"oracle", `Oracle` [proof/LR/ConvLemma.agda:369](../proof/LR/ConvLemma.agda),
-established at every bound by
-`oracle-all` [proof/LR/ConvClose.agda:2132](../proof/LR/ConvClose.agda)) and the
-lemma are proved together by induction on the stage bound. The identity-cast
-lemma
+occur, every other relation must be closed under such conversions; this closure
+(the "oracle", `Oracle`
+[proof/LR/ConvLemma.agda:369](../proof/LR/ConvLemma.agda), established at every
+bound by `oracle-all`
+[proof/LR/ConvClose.agda:2132](../proof/LR/ConvClose.agda)) and the lemma are
+proved together by induction on the stage bound. The identity-cast lemma
 (`identityCast` [proof/LR/IdentityCast.agda:860](../proof/LR/IdentityCast.agda))
 says `refl∼ T` is related to the identity.
 
@@ -2295,7 +2297,7 @@ The second run, from [parametricity.md](parametricity.md), Section 1:
     —→  (((λx. x) ↑ (seal α ↦↑ unseal α)) · (g ⟨ c ⟩)) ⟨ c ⟩  β-⇒
     —↠  (g ⟨ c ⟩) ⟨ c ⟩                       reveal, β, unseal
 
-`β-∀` substitutes `ℕ ⇒ ℕ` for `X`, turning each leaf `id X` into
+`β-∀` substitutes `ℕ ⇒ ℕ` for `X`, turning each `id X` into
 `refl∼ (ℕ ⇒ ℕ) = c`, so the cast
 becomes `c ↦ c`; `c` is an inert function cast, so `g` comes back
 wrapped twice.  This is checked in
@@ -2476,7 +2478,7 @@ Each point with the place in the Agda or notes that supports it.
   The DGG relation therefore quantifies over **codes** (descriptors
   in the Agda), first
   order syntax (a precision derivation plus an environment of seal
-  lists), and builds the new variable's semantic leaf from the
+  lists), and builds the new variable's semantic relation (`sem`) from the
   code at stages below the clause's own.  Worlds then hold
   partners' codes and need no staging ([logrel-dgg.md](logrel-dgg.md),
   Section 6.11).

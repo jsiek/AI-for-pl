@@ -14,7 +14,7 @@ module proof.LR.CaseLGen where
 --     as α (`IH.hyp₂`; the source p weakened by `wk-onlyᵖ`).
 --   * `IH.hyp₂`'s base cases at X (`NewVar`): its world casts are
 --     `id α`, `？α` and, flipped, `α!`; `★` at the ground α reads α's
---     tag, which is X's leaf, at the same stage.  The old variables by
+--     tag, which is X's relation, at the same stage.  The old variables by
 --     `VarI-ext` at the mode `★∼X` of a `gen` body, from `CastHyp.var`
 --     at the body's left environment.
 
@@ -52,7 +52,7 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
 open import proof.Consistency using (gen-safe; renameGenSafe;
   subst-left-gen-safe)
 open import proof.LR.WorldProps using (⊒-trans)
-open import proof.LR.InterpProps using (_≈ᴵ_; _≈ˡ_; δl≡; δr≡; leaf≈; ≈ˡ-refl;
+open import proof.LR.InterpProps using (_≈ᴵ_; _≈ˡ_; δl≡; δr≡; rel≈; ≈ˡ-refl;
   ≈ˡ-sym; ≈ˡ-trans; ↑ᴵ-trans; ℰᵍ-≡; ℰᵍ-map; ℰ-resp; Typedᴿ-≡)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extOnlyI;
   good-syn; 𝒱≤-cast; 𝒱-mono; 𝒱-down; entry-down)
@@ -60,10 +60,10 @@ open import proof.LR.Expression using (ℰ-value; ℰ-stepL; Typedᴿ-mono;
   tickR)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step)
 open import proof.LR.SubstLemma using (to; from; 𝒱-X★; 𝒱-substR; 𝒱-ren;
-  RenI; rl≡; rr≡; rleaf)
+  RenI; rl≡; rr≡; rrel)
 open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; wk-onlyᵖ)
 open import proof.LR.ConvLemma using (PreB; PreB-↑; _↑ˢ_; FreshI; fgood;
-  fP; fO; forc; FreshP; FreshO; FreshP-↑; FreshO-↑; both; OnlyCl; leafLe;
+  fP; fO; forc; FreshP; FreshO; FreshP-↑; FreshO-↑; both; OnlyCl; relLe;
   ∀-inj;
   storeFreshO; shift-term; shift-ty; embed-var)
 open import proof.LR.ConvRight using (FreshR-↑)
@@ -144,22 +144,22 @@ injSame d n {A = A} p r eq w vr a = go (shapeOf A) refl eq
 ------------------------------------------------------------------------
 
 -- X left-only on both sides, read as a store variable β whose tag is
--- X's leaf, an entry E: its world casts `id β`, `？β`, `β!`
+-- X's relation, an entry E: its world casts `id β`, `？β`, `β!`
 module NewVar (d : Dir) (w : World) {Δ Δ′} {Ψs Ψt : Corr Δ Δ′}
     {X : TyVar Δ} (os : Ψs ∋ X only) (ot : Ψt ∋ X only)
     {δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)} (gs : GoodI δs) (gt : GoodI δt)
     {β : TyVar (ΔL w)} {E : Entry (ΔL w) (ΔR w)}
     (eqT : tag w β ≡ (nothing , E))
-    (eqs : leaf δs X ≡ syn E) (eqt : leaf δt X ≡ syn E) where
+    (eqs : rel δs X ≡ syn E) (eqt : rel δt X ≡ syn E) where
 
   private
     fromS : ∀ {k V V′} → 𝒱 d k (X⊑★ os) w δs V V′ → entry d k w E V V′
     fromS {k} {V} {V′} a =
-      subst (λ l → leafRel d k w l V V′) eqs (from (𝒱-X★ d k os w) a)
+      subst (λ l → varRel d k w l V V′) eqs (from (𝒱-X★ d k os w) a)
 
     toT : ∀ {k V V′} → entry d k w E V V′ → 𝒱 d k (X⊑★ ot) w δt V V′
     toT {k} {V} {V′} a =
-      to (𝒱-X★ d k ot w) (subst (λ l → leafRel d k w l V V′) (sym eqt) a)
+      to (𝒱-X★ d k ot w) (subst (λ l → varRel d k w l V V′) (sym eqt) a)
 
     tagE : ∀ {k W V′} → entry d k w E W V′
       → tagRel d k w (tag w β) W V′
@@ -323,14 +323,14 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     tg : Tag (suc (ΔL w′)) (ΔR w′)
     tg = nothing , E₁
 
-    -- the target's leaves are closed under conversions
+    -- the target's relations are closed under conversions
     fδ : FreshI Φt d (n′ ∸ g) both w′ δe (σR h ↑ˢ e)
     fgood fδ = GoodI-↑ {δ = δ} (good h) e
-    fP fδ {Z} x = FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)
-    fO fδ {Z} o = FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)
+    fP fδ {Z} x = FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)
+    fO fδ {Z} o = FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o)
     forc fδ = oracle-all d (n′ ∸ g)
 
-    module L = LamOnly d g {N = n′ ∸ g} ≤-refl (leafLe g le) r₁ RV w′
+    module L = LamOnly d g {N = n′ ∸ g} ≤-refl (relLe g le) r₁ RV w′
       {δ = δe} {σ = σR h ↑ˢ e} fδ Xs Ys c₀ tg
 
     w₁ = L.w₁
@@ -338,14 +338,14 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
 
     -- the body's interpretation, X read as α, and its source
     δ′ δS′ : Interp (suc Δ) Δ′ (ΔL w₁) (ΔR w₁)
-    δ′ = interp (extsᵗ (δl δe)) (δr L.δβ) (leaf L.δβ)
+    δ′ = interp (extsᵗ (δl δe)) (δr L.δβ) (rel L.δβ)
     δS′ = extOnlyI (＇ zero) L.Ls ((srcI h ↑ᴵ e) ↑ᴵ e₁)
 
     δ′≈ : δ′ ≈ᴵ L.δβ
     δl≡ δ′≈ zero = refl
     δl≡ δ′≈ (suc X) = sym (shift-ty T (δl δe X))
     δr≡ δ′≈ Y = refl
-    leaf≈ δ′≈ X = ≈ˡ-refl
+    rel≈ δ′≈ X = ≈ˡ-refl
 
     gt′ : GoodI δ′
     gt′ = GoodI-extOnlyI {T = ＇ zero} {δ = δe ↑ᴵ e₁} good-syn
@@ -382,15 +382,15 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
 
       δ₂t δ₂s : Interp (suc Δ) Δ′ (ΔL w‴) (ΔR w‴)
       δ₂t = δ′ ↑ᴵ e‴
-      δ₂s = (δ′ ⟪ leaf δS′ ⟫) ↑ᴵ e‴
+      δ₂s = (δ′ ⟪ rel δS′ ⟫) ↑ᴵ e‴
 
-      lv : ∀ Z → leaf (δ ↑ᴵ E′) Z ≈ˡ leaf δ₂t (suc Z)
-      lv Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δe e‴ e₁) Z)
-        (leaf≈ (↑ᴵ-trans δ e₃ e) Z))
+      lv : ∀ Z → rel (δ ↑ᴵ E′) Z ≈ˡ rel δ₂t (suc Z)
+      lv Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δe e‴ e₁) Z)
+        (rel≈ (↑ᴵ-trans δ e₃ e) Z))
 
-      lvs : ∀ Z → leaf (srcI h ↑ᴵ E′) Z ≈ˡ leaf δ₂s (suc Z)
-      lvs Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e₁) Z)
-        (leaf≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
+      lvs : ∀ Z → rel (srcI h ↑ᴵ E′) Z ≈ˡ rel δ₂s (suc Z)
+      lvs Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e₁) Z)
+        (rel≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
 
       -- the left's old variables: the `gen` body's environment has the
       -- cast's, shifted past α
@@ -465,7 +465,7 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
       aR = agree-ren {ν₂ = νR′} {νR′} π₃ (toRenameᵗ (ρS e‴))
         (toRenameᵗ (ρS E′)) e₃′ eν eν′ refl pw₂ a₁
 
-      -- X: the store variable α, its tag its leaf
+      -- X: the store variable α, its tag its relation
       gt₂ : GoodI δ₂t
       gt₂ = GoodI-↑ {δ = δ′} gt′ e‴
 
@@ -499,43 +499,43 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
       { sL = sL₂
       ; σR = (σR h ↑ˢ e) ↑ˢ e₁
       ; sR = sR₂
-      ; ls = leaf δS′
+      ; ls = rel δS′
       ; good = gt′
       ; goodS = gs′
       ; freshP = λ
           { (↔-only {X = Z} {Y = Y′} x) →
-              subst (λ U → FreshP d both w₁ (leaf δ′ (suc Z)) U
+              subst (λ U → FreshP d both w₁ (rel δ′ (suc Z)) U
                        (((σR h ↑ˢ e) ↑ˢ e₁) Y′)) (shL Z)
-              (FreshP-↑ {d = d} e₁ {L = leaf δe Z} {rk = both}
-                (FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)))
+              (FreshP-↑ {d = d} e₁ {L = rel δe Z} {rk = both}
+                (FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)))
           }
       ; freshO = λ
           { only-here → storeFreshO {d = d} {w = w₁} {L = L.Ls} good-syn
               {γ = zero}
           ; (only-only {X = Z} o) →
-              subst (FreshO d w₁ (leaf δ′ (suc Z))) (shL Z)
-              (FreshO-↑ {d = d} e₁ {L = leaf δe Z}
-                (FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o))) }
+              subst (FreshO d w₁ (rel δ′ (suc Z))) (shL Z)
+              (FreshO-↑ {d = d} e₁ {L = rel δe Z}
+                (FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o))) }
       ; freshR = λ
-          { (↔-only {X = Z} x) → FreshR-↑ {d = d} e₁ {L = leaf δe Z}
-              (FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x)) }
+          { (↔-only {X = Z} x) → FreshR-↑ {d = d} e₁ {L = rel δe Z}
+              (FreshR-↑ {d = d} e {L = rel δ Z} (freshR h x)) }
       ; freshPS = λ
           { (↔-only {X = Z} {Y = Y′} x) →
-              subst (λ U → FreshP d both w₁ (leaf δS′ (suc Z)) U
+              subst (λ U → FreshP d both w₁ (rel δS′ (suc Z)) U
                        (((σR h ↑ˢ e) ↑ˢ e₁) Y′)) (shL Z)
-              (FreshP-↑ {d = d} e₁ {L = leaf (srcI h ↑ᴵ e) Z} {rk = both}
+              (FreshP-↑ {d = d} e₁ {L = rel (srcI h ↑ᴵ e) Z} {rk = both}
                 (FreshP-↑ {d = d} e {L = ls h Z} {rk = both}
                   (freshPS h x))) }
       ; freshOS = λ
           { only-here → storeFreshO {d = d} {w = w₁} {L = L.Ls} good-syn
               {γ = zero}
           ; (only-only {X = Z} o) →
-              subst (FreshO d w₁ (leaf δS′ (suc Z))) (shL Z)
-              (FreshO-↑ {d = d} e₁ {L = leaf (srcI h ↑ᴵ e) Z}
+              subst (FreshO d w₁ (rel δS′ (suc Z))) (shL Z)
+              (FreshO-↑ {d = d} e₁ {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o))) }
       ; freshRS = λ
           { (↔-only {X = Z} x) → FreshR-↑ {d = d} e₁
-              {L = leaf (srcI h ↑ᴵ e) Z}
+              {L = rel (srcI h ↑ᴵ e) Z}
               (FreshR-↑ {d = d} e {L = ls h Z} (freshRS h x)) }
       ; starFree = λ
           { zero ne′ ()
@@ -562,7 +562,7 @@ module MainGL {Δ} {ν : Env∼ Δ} {A : Ty Δ} {B : Ty (suc Δ)}
     renI : RenI (wk-onlyᴿ {Ψ = Φs}) ((srcI h ↑ᴵ e) ↑ᴵ e₁) (srcI hyp₂)
     rl≡ renI X = shL X
     rr≡ renI Y = refl
-    rleaf renI X = ≈ˡ-refl
+    rrel renI X = ≈ˡ-refl
 
     p₁ : only Φs ⊢ ⇑ᵗ A ⊑ C′
     p₁ = wk-onlyᵖ p

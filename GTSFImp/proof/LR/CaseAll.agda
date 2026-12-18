@@ -12,7 +12,7 @@ module proof.LR.CaseAll where
 --     value, both sides take `β-∀` (`twoPure`), the hypothesis's pair
 --     clause at the same descriptor, then the induction hypothesis at
 --     the bodies under the extended interpretations (`MainP`).  The new
---     variable is paired on both sides, with the clause's leaf on both;
+--     variable is paired on both sides, with the clause's relation on both;
 --     the old variables are moved by `VarI-extP`.
 --   * The new variable's base cases: both sides cast by `refl∼` of the
 --     clause's types (`proof.LR.IdentityCastR`, `selfPairW`, at a
@@ -41,10 +41,10 @@ open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
-open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; ≈ˡ-trans; leaf≈;
+open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; ≈ˡ-trans; rel≈;
   ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡; ≈ᴵ-sym; ↑ᴵ-trans)
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extPairI;
-  leafBelowS-good; 𝒱≤-cast)
+  relBelowS-good; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
   ℰ-bind₂ᵀ; mplug; renameMFrame; Typedᴿ-mono)
 open import proof.LR.ConvBase using (ℰ-zero)
@@ -137,8 +137,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {σR₂ : suc Δ′ ⇒ˢ storeR w}
     {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
     {sL₂ : SubstEnv∼ (extᵐ ν) νL₂ σL₂} {sR₂ : SubstEnv∼ (extᵐ ν′) νR₂ σR₂}
-    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
-    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
+    (lvs : ∀ Z → rel δ₁s Z ≈ˡ rel δ₂s (suc Z))
+    (lvt : ∀ Z → rel δ₁t Z ≈ˡ rel δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
   where
 
@@ -277,11 +277,11 @@ module MainP {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     σe : Δ′ ⇒ˢ storeR w′
     σe = σ₀ ↑ˢ e
 
-    L : Leaf (ΔL w′) (ΔR w′)
-    L = sem (leafBelowS d le cd)
+    L : VarRel (ΔL w′) (ΔR w′)
+    L = sem (relBelowS d le cd)
 
     -- the target's and the source's interpretation of the bodies: the
-    -- same new leaf, paired
+    -- same new relation, paired
     δt₁ δS₁ : Interp (suc Δ) (suc Δ′) (ΔL w′) (ΔR w′)
     δt₁ = extPairI T TR L δe
     δS₁ = extPairI T TR L (srcI h ↑ᴵ e)
@@ -294,11 +294,11 @@ module MainP {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
     gt₁ : GoodI δt₁
     gt₁ = GoodI-extPairI {T = T} {T′ = TR} {δ = δe}
-      (leafBelowS-good d le cd) gt₀
+      (relBelowS-good d le cd) gt₀
 
     gS₁ : GoodI δS₁
     gS₁ = GoodI-extPairI {T = T} {T′ = TR} {δ = srcI h ↑ᴵ e}
-      (leafBelowS-good d le cd) gs₀
+      (relBelowS-good d le cd) gs₀
 
     Vl′ : Term (ΔL w′)
     Vl′ = renameᵗᵐ ρ Vl
@@ -406,35 +406,35 @@ module MainP {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
         { sL = sL₂
         ; σR = σ₂
         ; sR = sR₂
-        ; ls = leaf (δS₁ ↑ᴵ e″)
+        ; ls = rel (δS₁ ↑ᴵ e″)
         ; good = GoodI-↑ {δ = δt₁} gt₁ e″
         ; goodS = GoodI-↑ {δ = δS₁} gS₁ e″
         ; freshP = λ
             { ↔-here → FreshP-↑ {d = d} e″ {L = L} {rk = both} fPX
-            ; (↔-pair {X = Z} x) → FreshP-↑ {d = d} e″ {L = leaf δe Z}
+            ; (↔-pair {X = Z} x) → FreshP-↑ {d = d} e″ {L = rel δe Z}
                 {rk = both}
-                (FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)) }
+                (FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)) }
         ; freshO = λ
-            { (only-pair {X = Z} o) → FreshO-↑ {d = d} e″ {L = leaf δe Z}
-                (FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)) }
+            { (only-pair {X = Z} o) → FreshO-↑ {d = d} e″ {L = rel δe Z}
+                (FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o)) }
         ; freshR = λ
             { ↔-here → FreshR-↑ {d = d} e″ {L = L} fRX
-            ; (↔-pair {X = Z} x) → FreshR-↑ {d = d} e″ {L = leaf δe Z}
-                (FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x)) }
+            ; (↔-pair {X = Z} x) → FreshR-↑ {d = d} e″ {L = rel δe Z}
+                (FreshR-↑ {d = d} e {L = rel δ Z} (freshR h x)) }
         ; freshPS = λ
             { ↔-here → FreshP-↑ {d = d} e″ {L = L} {rk = both} fPX
             ; (↔-pair {X = Z} x) → FreshP-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z} {rk = both}
+                {L = rel (srcI h ↑ᴵ e) Z} {rk = both}
                 (FreshP-↑ {d = d} e {L = ls h Z} {rk = both}
                   (freshPS h x)) }
         ; freshOS = λ
             { (only-pair {X = Z} o) → FreshO-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z}
+                {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o)) }
         ; freshRS = λ
             { ↔-here → FreshR-↑ {d = d} e″ {L = L} fRX
             ; (↔-pair {X = Z} x) → FreshR-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z}
+                {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshR-↑ {d = d} e {L = ls h Z} (freshRS h x)) }
         ; starFree = λ
             { zero ne′ eq → ne′ refl
@@ -468,15 +468,15 @@ module MainP {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
           δ₂t δ₂s : Interp (suc Δ) (suc Δ′) (ΔL w‴) (ΔR w‴)
           δ₂t = (δt₁ ↑ᴵ e″) ↑ᴵ e‴
-          δ₂s = ((δt₁ ↑ᴵ e″) ⟪ leaf (δS₁ ↑ᴵ e″) ⟫) ↑ᴵ e‴
+          δ₂s = ((δt₁ ↑ᴵ e″) ⟪ rel (δS₁ ↑ᴵ e″) ⟫) ↑ᴵ e‴
 
-          lv : ∀ Z → leaf (δ ↑ᴵ E′) Z ≈ˡ leaf δ₂t (suc Z)
-          lv Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δe e‴ e″) Z)
-            (leaf≈ (↑ᴵ-trans δ e₃ e) Z))
+          lv : ∀ Z → rel (δ ↑ᴵ E′) Z ≈ˡ rel δ₂t (suc Z)
+          lv Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δe e‴ e″) Z)
+            (rel≈ (↑ᴵ-trans δ e₃ e) Z))
 
-          lvs : ∀ Z → leaf (srcI h ↑ᴵ E′) Z ≈ˡ leaf δ₂s (suc Z)
-          lvs Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e″) Z)
-            (leaf≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
+          lvs : ∀ Z → rel (srcI h ↑ᴵ E′) Z ≈ˡ rel δ₂s (suc Z)
+          lvs Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e″) Z)
+            (rel≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
 
           ρLeq : ∀ X → toRenameᵗ (ρL e‴) (CastL.πL (sL h) ρ T (ρL e″) X)
             ≡ toRenameᵗ (ρL E′) X

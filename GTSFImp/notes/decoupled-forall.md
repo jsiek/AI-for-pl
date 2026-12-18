@@ -67,7 +67,7 @@ and stage n:
               * reaches U in k ≤ n′ steps, arriving at a_r (right-only
                 arrival), and for every wl ⊒ a_r and well-formed c at wl
                 with rightTyS c the image of T₀:
-                  ℰᵍ ≻ (n′ − k) wl (body at the leaf of c)
+                  ℰᵍ ≻ (n′ − k) wl (body at the relation of c)
                      (Vl ⦂∀ [leftTyS c]) U
       d = ≺:  the same with the right's run uncounted, plus: if the left
               (from some wl ⊒ wr) reaches a value within n′ then the
@@ -144,10 +144,10 @@ run from wl give different names, even for a bare `Λ`.
 * **`Λ⊑Λ`.**  The fundamental lemma's body hypothesis holds at every
   world, so it holds with Y ↦ β′ (allocated early, from wr) and X ↦ β
   (allocated late, from wl).  The gap is the conversion lemma:
-  `ConvI-newP` takes one base world w for the old leaves and the clause
-  leaf `Lt`, and asks β′ to be new for it (`∀ Y → ρs Y ≢ β′`).  The
+  `ConvI-newP` takes one base world w for the old relations and the clause
+  relation `Lt`, and asks β′ to be new for it (`∀ Y → ρs Y ≢ β′`).  The
   decoupled clause puts `Lt` at wl, where β′ already exists.  A variant
-  with two base worlds is needed: old leaves at the clause's world (β′ is
+  with two base worlds is needed: old relations at the clause's world (β′ is
   new there), `Lt` at wl (only later conversions, from the oracle).  No
   counterexample found.  Example of a descriptor that names β′, now
   allowed: right type T₀ = ★,
@@ -192,7 +192,7 @@ at the replay world, where γ′ is reserved.  Instead:
 4. At wR relate the left's `(Vl ⦂∀ [ℕ]) ⟨inst cl[ℕ]⟩` with Mr₁ at an
    *ad hoc* `VRel` (`ℰᵍ` takes any): "the left value is `Q″ ⟨body⟩`, the
    right value is `P₁ ⟨gen c″⟩`, and `𝒱ᵀ` at `X→★ ⊑ ★→★` (X left-only,
-   leaf `c_src`) relates Q″ and P₁".  Proof: the source's `allOnly` at
+   relation `c_src`) relates Q″ and P₁".  Proof: the source's `allOnly` at
    `c_src`; the left's `inst` allocates α; the source's pair clause at
    `sdesc [α] [rseal α′] (★⊑★)` (right type ＇α′, in the store); the pair
    reveal of α and α′ as ★, with α′ made new by the replay world over
@@ -211,8 +211,8 @@ at the replay world, where γ′ is reserved.  Instead:
 where the left finally instantiates W (inside the target's `allOnly`
 body), after the right's `β-gen`.
 
-Still to check: the leaf bounds in `≻` (the replay is read at stage
-`k₀ + n′ − 1`; lower X's left-only leaf to the clause's bound as
+Still to check: the relation bounds in `≻` (the replay is read at stage
+`k₀ + n′ − 1`; lower X's left-only relation to the clause's bound as
 `lowB`/`lowOnly` do), and an `ℰᵍ` bind at an ad hoc `VRel` (`ℰ-bind₂` is
 stated at derivations).
 
@@ -222,12 +222,12 @@ stated at derivations).
   the futures of w.  Downward closed: n′ ≤ n, as now.
 * `≻` steps: the clause pays for the early run (body at n′ − k).  A
   caller pays it the way case 6 pays the replay now (`RStage r≻`:
-  hypothesis at `k₀ + n′ ≤ n`).  The pair leaf stays R2 (same stage,
+  hypothesis at `k₀ + n′ ≤ n`).  The pair relation stays R2 (same stage,
   below the clause's n′); the stages in (n′ − k, n′) are never read.
 * `≺`: the extra conjunct of Section 2, which needs typing of the right.
 * Conversions (`ConvLemma`, `ConvMain`, `ConvRight`) and the oracle
   (`ConvClose`): each `∀` case converts a clause; with the right's
-  converted variable older than the clause leaf's world, all need the
+  converted variable older than the clause relation's world, all need the
   two-base-world newness of Section 5.
 
 ## 8. Q5: scope

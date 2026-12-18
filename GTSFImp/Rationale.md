@@ -462,9 +462,9 @@ the same time by making the pivot index optional:
 
 A composite conversion joins the pivots of its halves with `PivotJoin`:
 identity halves contribute `nothing`, variable halves must agree, so a
-conversion has pivot `just X` exactly when some leaf seals or unseals
-`X` and no leaf mentions another variable. An all-identity conversion
-has pivot `nothing` and no other typing.
+conversion has pivot `just X` exactly when some `seal`/`unseal` in it
+acts on `X` and no part of it mentions another variable. An
+all-identity conversion has pivot `nothing` and no other typing.
 
 The one-sided wrapper rules take a `RebaseAtᴸ` or `RebaseAtᴿ` premise
 indexed by the optional pivot. Its `rebase-var` case wraps an ordinary
@@ -747,7 +747,7 @@ derivable with an interior world moving `X₂` off its `W`-center, and the
 required output is derivable only by rebuilding: the paired
 `conceal⊑conceal²` at `(Xᴸ, Y)` over a premise world that parks `Y` at
 a third center (so the deeper seal's `rebase-onlyᴸ` disalignment
-holds), with the leaf relation reconstructed from scratch.
+holds), with the relation reconstructed from scratch.
 
 Two constraints shape the world-support lemma itself.  First,
 embeddings are order-preserving injections built from `keep`/`skip`,

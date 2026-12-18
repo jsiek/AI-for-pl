@@ -275,15 +275,15 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
     rc = proj₂ (↠→^ r)
 
     fin : RightRes 0 V → _
-    fin (Δᴿ , χs′ , V′ , sr₀ , vr₀ , _) = Δᴿ , χs′ , V′ , sr₀ , vr₀ , rel
+    fin (Δᴿ , χs′ , V′ , sr₀ , vr₀ , _) = Δᴿ , χs′ , V′ , sr₀ , vr₀ , relV
       where
       same : ∀ n → RightRes n V → RelAt ≺ n χs′ V V′
       same n (Δ₂ , χs₂ , V₂ , sr₂ , vr₂ , rl)
           with det-value-↠ (proj₂ (↠→^ sr₀)) vr₀ sr₂ vr₂
       same n (Δ₂ , χs₂ , V₂ , sr₂ , vr₂ , rl) | refl = rl
 
-      rel : ∀ n → RelAt ≺ n χs′ V V′
-      rel n = same n (rightOf rc v n)
+      relV : ∀ n → RelAt ≺ n χs′ V V′
+      relV n = same n (rightOf rc v n)
 
   -- part 3: the right reaches a value
   part3 : ∀ {Δᴿ} (V′ : Term Δᴿ) (χs′ : StoreChanges zero Δᴿ)
@@ -298,7 +298,7 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
     fin : LeftRes 0 χs′ V′ → _
     fin (inj₂ b) = inj₂ b
     fin (inj₁ (Δᴸ , χs , V , sl₀ , vl₀ , _)) =
-      inj₁ (Δᴸ , χs , V , sl₀ , vl₀ , rel)
+      inj₁ (Δᴸ , χs , V , sl₀ , vl₀ , relV)
       where
       same : ∀ n → LeftRes n χs′ V′ → RelAt ≻ n χs′ V V′
       same n (inj₂ (Δ₂ , χs₂ , b)) =
@@ -307,8 +307,8 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
           with det-value-↠ (proj₂ (↠→^ sl₀)) vl₀ sl₂ vl₂
       same n (inj₁ (Δ₂ , χs₂ , V₂ , sl₂ , vl₂ , rl)) | refl = rl
 
-      rel : ∀ n → RelAt ≻ n χs′ V V′
-      rel n = same n (leftOf rc v n)
+      relV : ∀ n → RelAt ≻ n χs′ V V′
+      relV n = same n (leftOf rc v n)
 
   -- part 1, observed at a base type
   obs1 : ∀ {Δᴸ} (V : Term Δᴸ) (χs : StoreChanges zero Δᴸ)
@@ -317,11 +317,11 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
         ((R —↠[ χs′ ] V′) × Value V′
          × (∀ {ι} → A ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)))
   obs1 V χs r v with part1 V χs r v
-  obs1 V χs r v | Δᴿ , χs′ , V′ , r′ , v′ , rel =
+  obs1 V χs r v | Δᴿ , χs′ , V′ , r′ , v′ , relV =
     Δᴿ , χs′ , V′ , r′ , v′ , at
     where
     at : ∀ {ι} → A ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
-    at refl = obsBase≺ q v v′ (proj₂ (proj₂ (proj₂ (proj₂ (rel 0)))))
+    at refl = obsBase≺ q v v′ (proj₂ (proj₂ (proj₂ (proj₂ (relV 0)))))
 
   -- part 3, observed at a base type
   obs3 : ∀ {Δᴿ} (V′ : Term Δᴿ) (χs′ : StoreChanges zero Δᴿ)
@@ -332,17 +332,17 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
       ⊎ (∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] (L —↠[ χs ] blame))
   obs3 V′ χs′ r v with part3 V′ χs′ r v
   obs3 V′ χs′ r v | inj₂ b = inj₂ b
-  obs3 V′ χs′ r v | inj₁ (Δᴸ , χs , V , l , vl , rel) =
+  obs3 V′ χs′ r v | inj₁ (Δᴸ , χs , V , l , vl , relV) =
     inj₁ (Δᴸ , χs , V , l , vl , at)
     where
     at : ∀ {ι} → B ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
-    at refl = obsBase≻ q (proj₂ (proj₂ (proj₂ (proj₂ (rel 0)))))
+    at refl = obsBase≻ q (proj₂ (proj₂ (proj₂ (proj₂ (relV 0)))))
 
   -- part 2: the left diverges, so does the right
   part2 : Divergesᶜ L → Divergesᶜ R
   part2 divL (Δ′ , N , χs , r , inj₁ v) with part3 N χs r v
   part2 divL (Δ′ , N , χs , r , inj₁ v)
-      | inj₁ (Δᴸ , χsl , V , sl , vl , rel) =
+      | inj₁ (Δᴸ , χsl , V , sl , vl , relV) =
     divL (Δᴸ , V , χsl , sl , inj₁ vl)
   part2 divL (Δ′ , N , χs , r , inj₁ v) | inj₂ (Δᴸ , χsl , b) =
     divL (Δᴸ , blame , χsl , b , inj₂ refl)

@@ -11,12 +11,12 @@ module proof.LR.Semantic where
 --     its term variables.
 --   * The fundamental lemma's interpretations (`FundI`, Section 6.4):
 --     every type variable is a store variable, `＇ ηL X` on the left and
---     the store variable `ηR Y` read in the right scope; every leaf is a
+--     the store variable `ηR Y` read in the right scope; every relation is a
 --     syntactic entry; a paired variable's store variable is tagged by
 --     its right partner with that entry, a left-only one by no right
 --     variable (`(nothing , entry)`, notes/logrel-dgg.md, "`LamOnly`
 --     generalized").  So `★` reads a value injected at X's store
---     variable through X's own leaf.
+--     variable through X's own relation.
 --   * Related closing substitutions (`𝒢`): at every variable of γ, two
 --     values related at its precision, the right one typed.
 --   * The judgment also types the right term (`typedR`), in the right
@@ -66,7 +66,7 @@ record FundI (Φ : Corr Δ Δ′) (w : World) (ηL : Δ ↪ᵗ ΔL w)
     ent : TyVar Δ → Entry (ΔL w) (ΔR w)
     δl≡ : ∀ X → δl δ X ≡ ＇ toRenameᵗ ηL X
     δr≡ : ∀ Y → δr δ Y ≡ ＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)
-    leaf≡ : ∀ X → leaf δ X ≡ syn (ent X)
+    rel≡ : ∀ X → rel δ X ≡ syn (ent X)
     tagP : ∀ {X Y} → Φ ∋ X ↔ Y
       → tag w (toRenameᵗ ηL X)
         ≡ (just (toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) , ent X)

@@ -45,7 +45,7 @@ fund₀ : FundI [] w₀ empty empty closedI
 ent fund₀ ()
 δl≡ fund₀ ()
 δr≡ fund₀ ()
-leaf≡ fund₀ ()
+rel≡ fund₀ ()
 tagP fund₀ ()
 tagO fund₀ ()
 entL fund₀ ()

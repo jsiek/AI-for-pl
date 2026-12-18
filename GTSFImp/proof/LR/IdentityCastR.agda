@@ -21,8 +21,8 @@ module proof.LR.IdentityCastR where
 --     interpretation indexed by the correspondence (`IdIR`).  A
 --     well-formed descriptor's paired variables have store variables as
 --     right types (`WFDesc`), so its entries satisfy it vacuously.  The
---     pair clauses' leaves satisfy it by the lemma below their stage
---     (`leafBelowS-closedR`), because they quantify over well-formed
+--     pair clauses' relations satisfy it by the lemma below their stage
+--     (`relBelowS-closedR`), because they quantify over well-formed
 --     descriptors.
 --   * `selfPairW`: the base case at the new paired variable of the cast
 --     lemma's `∀ᶜ`/`∀ᶜ` row (`proof.LR.CaseAll`, `SelfPair`), with the
@@ -64,15 +64,15 @@ open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; rightTy-rename;
   WFDesc-rename)
 open import proof.LR.InterpProps
 open import proof.LR.Monotone using (GoodI; GoodI-↑; GoodI-extPairI;
-  GoodI-extOnlyI; good-envI; leafBelowS-good; onlyLeafS-good; 𝒱<→𝒱;
+  GoodI-extOnlyI; good-envI; relBelowS-good; onlyRelS-good; 𝒱<→𝒱;
   𝒱→𝒱<; 𝒱-down; funRel-mono; funRel-down; CohE-ty; 𝒱≤-cast)
 open import proof.LR.Expression using (ℰ-value; ℰ-bind₂; ℰ-stepR)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;
   app-core)
 open import proof.LR.CastLemma using (CastRel; ℰ-down)
 open import proof.LR.IdentityCast using (reflShape; ren-refl; refl-open;
-  open-•; toℰ; fromℰ; ≤-split; descV; IdLeaf-transport;
-  leafBelowS-closed)
+  open-•; toℰ; fromℰ; ≤-split; descV; IdRel-transport;
+  relBelowS-closed)
 
 private
   variable
@@ -180,23 +180,23 @@ keep-ext ι (suc X) = refl
 ℰ-stepR≤ ≻ (suc n) p w sr k = ℰ-stepR ≻ n p w sr (k (n≤1+n n))
 
 ------------------------------------------------------------------------
--- Leaves closed under right identity casts
+-- Relations closed under right identity casts
 ------------------------------------------------------------------------
 
 -- the right identity cast at a store preimage of T keeps values related
--- by the leaf, when it is inert
-IdLeafR : Dir → (w : World) → Leaf (ΔL w) (ΔR w) → Ty (ΔR w) → Set
-IdLeafR d w l T = ∀ k {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
+-- by the relation, when it is inert
+IdRelR : Dir → (w : World) → VarRel (ΔL w) (ΔR w) → Ty (ΔR w) → Set
+IdRelR d w l T = ∀ k {μ : Env∼ (storeR w)} (T₀ : Ty (storeR w))
   → T ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {Vl Vr} → Value Vl → Value Vr
-  → Inert (refl∼ {μ = μ} T₀) → leafRel d k w l Vl Vr
-  → leafRel d k w l Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
+  → Inert (refl∼ {μ = μ} T₀) → varRel d k w l Vl Vr
+  → varRel d k w l Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
 
 -- every paired variable of the interpretation, in every future
 IdIR : ∀ {Δ Δ′} → Corr Δ Δ′ → Dir → (w : World)
   → Interp Δ Δ′ (ΔL w) (ΔR w) → Set
 IdIR Φ d w δ = ∀ {w′} (e : w′ ⊒ w) {X Y} → Φ ∋ X ↔ Y
-  → IdLeafR d w′ (leaf (δ ↑ᴵ e) X) (δr (δ ↑ᴵ e) Y)
+  → IdRelR d w′ (rel (δ ↑ᴵ e) X) (δr (δ ↑ᴵ e) Y)
 
 -- the same, for a relation read through embeddings
 IdΩR : Dir → RelΩ ΘL ΘR → Ty ΘR → Set
@@ -206,30 +206,30 @@ IdΩR d R T = ∀ k w τL τR (T₀ : Ty (storeR w))
   → Inert (refl∼ {μ = μ} T₀) → R k w τL τR V V′
   → R k w τL τR V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
 
-IdLeafR-resp : ∀ d {w} {l l′ : Leaf (ΔL w) (ΔR w)} {T T′}
-  → T ≡ T′ → l ≈ˡ l′ → IdLeafR d w l T → IdLeafR d w l′ T′
-IdLeafR-resp d {w} refl h c k {μ} T₀ eq vl vr i r =
-  leafRel-resp d k w h
-    (c k {μ = μ} T₀ eq vl vr i (leafRel-resp d k w (≈ˡ-sym h) r))
+IdRelR-resp : ∀ d {w} {l l′ : VarRel (ΔL w) (ΔR w)} {T T′}
+  → T ≡ T′ → l ≈ˡ l′ → IdRelR d w l T → IdRelR d w l′ T′
+IdRelR-resp d {w} refl h c k {μ} T₀ eq vl vr i r =
+  varRel-resp d k w h
+    (c k {μ = μ} T₀ eq vl vr i (varRel-resp d k w (≈ˡ-sym h) r))
 
 IdIR-now : ∀ {Φ : Corr Δ Δ′} d {w} (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → IdIR Φ d w δ → ∀ {X Y} → Φ ∋ X ↔ Y
-  → IdLeafR d w (leaf δ X) (δr δ Y)
+  → IdRelR d w (rel δ X) (δr δ Y)
 IdIR-now d {w} δ h {X} {Y} x =
-  IdLeafR-resp d (δr≡ (↑ᴵ-refl {w = w} δ) Y)
-    (leaf≈ (↑ᴵ-refl {w = w} δ) X) (h (⊒-refl w) x)
+  IdRelR-resp d (δr≡ (↑ᴵ-refl {w = w} δ) Y)
+    (rel≈ (↑ᴵ-refl {w = w} δ) X) (h (⊒-refl w) x)
 
 IdIR-↑ : ∀ {Φ : Corr Δ Δ′} d {w w′} (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → IdIR Φ d w δ → (e : w′ ⊒ w) → IdIR Φ d w′ (δ ↑ᴵ e)
 IdIR-↑ d δ h e e′ {X} {Y} x =
-  IdLeafR-resp d (δr≡ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) Y)
-    (leaf≈ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X) (h (⊒-trans e′ e) x)
+  IdRelR-resp d (δr≡ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) Y)
+    (rel≈ (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) X) (h (⊒-trans e′ e) x)
 
--- a semantic leaf, moved to a world
-IdLeafR-transport : ∀ d {R : RelΩ ΘL ΘR} {T} → IdΩR d R T
+-- a semantic relation (`sem`), moved to a world
+IdRelR-transport : ∀ d {R : RelΩ ΘL ΘR} {T} → IdΩR d R T
   → ∀ w (σL : ΘL ↪ᵗ ΔL w) (σR : ΘR ↪ᵗ ΔR w)
-  → IdLeafR d w (transportLeaf σL σR (sem R)) (renameᵗ (toRenameᵗ σR) T)
-IdLeafR-transport d {T = T} hR w σL σR k {μ} T₀ eq vl vr i r =
+  → IdRelR d w (transportRel σL σR (sem R)) (renameᵗ (toRenameᵗ σR) T)
+IdRelR-transport d {T = T} hR w σL σR k {μ} T₀ eq vl vr i r =
   hR k w (id↪ᵗ ∘↪ σL) (id↪ᵗ ∘↪ σR) T₀
     (trans (renameᵗ-cong T
       (λ X → trans (toRenameᵗ-∘ id↪ᵗ σR X) (toRename-id-eq _))) eq)
@@ -238,10 +238,10 @@ IdLeafR-transport d {T = T} hR w σL σR k {μ} T₀ eq vl vr i r =
 IdIR-pair : ∀ {Φ : Corr Δ Δ′} d {w} {T T′} {R : RelΩ (ΔL w) (ΔR w)}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → IdΩR d R T′ → IdIR Φ d w δ → IdIR (pair Φ) d w (extPairI T T′ (sem R) δ)
-IdIR-pair d hR h e ↔-here = IdLeafR-transport d hR _ (ρL e) (ρR e)
+IdIR-pair d hR h e ↔-here = IdRelR-transport d hR _ (ρL e) (ρR e)
 IdIR-pair d hR h e (↔-pair x) = h e x
 
-IdIR-only : ∀ {Φ : Corr Δ Δ′} d {w} {T} {l : Leaf (ΔL w) (ΔR w)}
+IdIR-only : ∀ {Φ : Corr Δ Δ′} d {w} {T} {l : VarRel (ΔL w) (ΔR w)}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → IdIR Φ d w δ → IdIR (only Φ) d w (extOnlyI T l δ)
 IdIR-only d h e (↔-only x) = h e x
@@ -371,7 +371,7 @@ funCase d n p q rp rq w δ g h {μ} (T₁ ⇒ T₂) eq vl vr i f =
 funCase d n p q rp rq w δ g h (`∀ T) () vl vr i f
 
 ------------------------------------------------------------------------
--- The leaves the pair clauses build
+-- The relations the pair clauses build
 ------------------------------------------------------------------------
 
 -- the lemma on a well-formed descriptor's derivation
@@ -400,16 +400,16 @@ peelSL-right (X ∷ Xs) c f (CT.$ k) ()
 peelSL-right (X ∷ Xs) c f (v CT.《 i 》) ()
 peelSL-right (X ∷ Xs) c f (v CT.↑ rv) ()
 
-leafBelow-idR : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → WFDesc c
+relBelow-idR : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR) → WFDesc c
   → BelowR d n′
   → ∀ k w τL τR (T₀ : Ty (storeR w))
   → renameᵗ (toRenameᵗ τR) (rightTy c) ≡ renameᵗ (toRenameᵗ (ιʷ w)) T₀
   → ∀ {μ : Env∼ (storeR w)} {V V′} → Value V → Value V′
-  → Inert (refl∼ {μ = μ} T₀) → leafBelow d le c k w τL τR V V′
-  → leafBelow d le c k w τL τR V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
-leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq vl vr i r
+  → Inert (refl∼ {μ = μ} T₀) → relBelow d le c k w τL τR V V′
+  → relBelow d le c k w τL τR V (V′ ⟨ refl∼ {μ = μ} T₀ ⟩)
+relBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq vl vr i r
     with suc k ≤? n′
-leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq {μ} vl vr
+relBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq {μ} vl vr
     i r | yes lt =
   𝒱→𝒱< d lt′ p w
     (descIdR d k {w = w} (renameDesc τL τR (desc p env envR))
@@ -418,20 +418,20 @@ leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq {μ} vl vr
       vl vr i (𝒱<→𝒱 d lt′ p w r))
   where
   lt′ = ≤′-trans (≤⇒≤′ lt) le
-leafBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq vl vr i ()
+relBelow-idR d {n′} le (desc p env envR) wf bv k w τL τR T₀ eq vl vr i ()
     | no _
 
 -- a right-wrapped value has a store variable or `★` as its type, whose
 -- identity cast is not inert
-leafBelowS-idR : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR) → WFS c
-  → BelowR d n′ → IdΩR d (leafBelowS d le c) (rightTyS c)
-leafBelowS-idR d le (sdesc Xs (rseal Y ∷ Ys) c) wf bv k w τL τR T₀ eq vl vr
+relBelowS-idR : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR) → WFS c
+  → BelowR d n′ → IdΩR d (relBelowS d le c) (rightTyS c)
+relBelowS-idR d le (sdesc Xs (rseal Y ∷ Ys) c) wf bv k w τL τR T₀ eq vl vr
     i r = ⊥-elim (noInertVar T₀ eq i)
-leafBelowS-idR d le (sdesc Xs (rtag Y ∷ Ys) c) wf bv k w τL τR T₀ eq vl vr
+relBelowS-idR d le (sdesc Xs (rtag Y ∷ Ys) c) wf bv k w τL τR T₀ eq vl vr
     i r = ⊥-elim (noInert★ T₀ eq i)
-leafBelowS-idR d le (sdesc Xs [] c) wf bv k w τL τR T₀ eq {μ} vl vr i r =
+relBelowS-idR d le (sdesc Xs [] c) wf bv k w τL τR T₀ eq {μ} vl vr i r =
   peelSL-right (map (renameVar τL) Xs) (renameDesc τL τR c)
-    (λ v r′ → leafBelow-idR d le c wf bv k w τL τR T₀ eq {μ = μ} v vr i r′)
+    (λ v r′ → relBelow-idR d le c wf bv k w τL τR T₀ eq {μ = μ} v vr i r′)
     vl r
 
 ------------------------------------------------------------------------
@@ -475,14 +475,14 @@ allPairIdR d n {A = A} {B = B} p rp bv w δ g h {μ} (`∀ B₁) eq {Vl} {Vr}
   μ′ = renameEnv∼ (ρS e) μ
   ι′ = ιʷ w′
   vr′ = renameᵗᵐ-preserves-Value (ρS e) vr
-  δ₁ = extPairI (leftTyS c) (rightTyS c) (sem (leafBelowS d le c))
+  δ₁ = extPairI (leftTyS c) (rightTyS c) (sem (relBelowS d le c))
     (δ ↑ᴵ e)
   g₁ : GoodI δ₁
   g₁ = GoodI-extPairI {T = leftTyS c} {T′ = rightTyS c} {δ = δ ↑ᴵ e}
-    (leafBelowS-good d le c) (GoodI-↑ {δ = δ} g e)
+    (relBelowS-good d le c) (GoodI-↑ {δ = δ} g e)
   h₁ : IdIR (pair _) d w′ δ₁
-  h₁ = IdIR-pair d {T = leftTyS c} {R = leafBelowS d le c} {δ = δ ↑ᴵ e}
-    (leafBelowS-idR d le c wf (BelowR-≤ d (≤′⇒≤ le) bv)) (IdIR-↑ d δ h e)
+  h₁ = IdIR-pair d {T = leftTyS c} {R = relBelowS d le c} {δ = δ ↑ᴵ e}
+    (relBelowS-idR d le c wf (BelowR-≤ d (≤′⇒≤ le) bv)) (IdIR-↑ d δ h e)
   -- the proxy's body type is the clause's annotation
   body≡ : `∀ B₀ ≡ renameᵗ (toRenameᵗ (ρS e)) (`∀ B₁)
   body≡ =
@@ -524,10 +524,10 @@ allOnlyIdR d n {B = B} p rp w δ g h {μ} T₀ eq {Vl} {Vr} vl vr f
   where
   μ′ = renameEnv∼ (ρS e) μ
   T₀′ = renameᵗ (toRenameᵗ (ρS e)) T₀
-  δ₁ = extOnlyI (leftTyS c) (sem (onlyLeafS d le c)) (δ ↑ᴵ e)
+  δ₁ = extOnlyI (leftTyS c) (sem (onlyRelS d le c)) (δ ↑ᴵ e)
   g₁ : GoodI δ₁
   g₁ = GoodI-extOnlyI {T = leftTyS c} {δ = δ ↑ᴵ e}
-    (onlyLeafS-good d le c) (GoodI-↑ {δ = δ} g e)
+    (onlyRelS-good d le c) (GoodI-↑ {δ = δ} g e)
   h₁ : IdIR (only _) d w′ δ₁
   h₁ = IdIR-only d {T = leftTyS c} {δ = δ ↑ᴵ e} (IdIR-↑ d δ h e)
 
@@ -611,7 +611,7 @@ oraR d zero ()
 oraR d (suc N) = extBR d N (oraR d N) (idVR d N (oraR d N))
 
 -- The right identity-cast lemma: under an interpretation whose paired
--- leaves are closed under right identity casts, values related at p stay
+-- relations are closed under right identity casts, values related at p stay
 -- related after the right is cast by `refl∼` of a store preimage of p's
 -- right type.
 identityCastR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
@@ -623,37 +623,37 @@ identityCastR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A �
   → ℰ d n p w δ Vl (Vr ⟨ refl∼ {μ = μ} T₀ ⟩)
 identityCastR d n p = idER d n p (idVR d n (oraR d n) p)
 
--- the leaves of the pair clauses are closed, at every bound
-leafBelowS-closedR : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR) → WFS c
-  → IdΩR d (leafBelowS d le c) (rightTyS c)
-leafBelowS-closedR d {n′} le c wf = leafBelowS-idR d le c wf (oraR d n′)
+-- the relations of the pair clauses are closed, at every bound
+relBelowS-closedR : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR) → WFS c
+  → IdΩR d (relBelowS d le c) (rightTyS c)
+relBelowS-closedR d {n′} le c wf = relBelowS-idR d le c wf (oraR d n′)
 
 ------------------------------------------------------------------------
 -- The cast lemma's base case at a new paired variable
 ------------------------------------------------------------------------
 
--- the value relation at a paired variable is its leaf
-XY→leaf : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w
+-- the value relation at a paired variable is its relation
+XY→rel : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d k (X⊑Y x) w δ Vl Vr → leafRel d k w (leaf δ X) Vl Vr
-XY→leaf ≺ k x w r = r
-XY→leaf ≻ k x w r = r
+  → 𝒱 d k (X⊑Y x) w δ Vl Vr → varRel d k w (rel δ X) Vl Vr
+XY→rel ≺ k x w r = r
+XY→rel ≻ k x w r = r
 
-leaf→XY : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w
+rel→XY : ∀ d k {Δ Δ′} {Φ : Corr Δ Δ′} {X Y} (x : Φ ∋ X ↔ Y) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → leafRel d k w (leaf δ X) Vl Vr → 𝒱 d k (X⊑Y x) w δ Vl Vr
-leaf→XY ≺ k x w r = r
-leaf→XY ≻ k x w r = r
+  → varRel d k w (rel δ X) Vl Vr → 𝒱 d k (X⊑Y x) w δ Vl Vr
+rel→XY ≺ k x w r = r
+rel→XY ≻ k x w r = r
 
 -- `SelfPair` (proof.LR.CaseAll) with the clause's descriptor well
 -- formed (`WFS cd`, which `caseAllPair` has as `wf` at both uses).
 -- Without it the statement is false.  Example, in `≻` at k = 1 with
 -- n′ = 2: cd = sdesc [] [] (desc (X⊑Y ↔-here) [ seals β [] [] c′ ]
 -- [ ℕ ⇒ ℕ ]), c′ = desc ι⊑ι [] [], T₀ = ℕ ⇒ ℕ.  The paired variable's
--- entry has no right seal, so cd is not well formed.  The leaf relates
+-- entry has no right seal, so cd is not well formed.  The relation relates
 -- Vl = $3 ↓ seal β ℕ to Vr = $3 (c′ at stage 0).  The left cast is
 -- `id (＇ β)`, an uncounted step to Vl; the right cast is the inert
--- `id ℕ ↦ id ℕ`.  The goal then needs the leaf at stage 1 at
+-- `id ℕ ↦ id ℕ`.  The goal then needs the relation at stage 1 at
 -- (Vl , $3 ⟨ id ℕ ↦ id ℕ ⟩), that is c′ at stage 0, which asks the
 -- right to be `$ 3`.  (In `≺` the same fails at k = 2.)
 SelfPairW : Set₁
@@ -664,9 +664,9 @@ SelfPairW = ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {n′ n} (le : n′ ≤
   → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δs → GoodI δt
   → ∀ {w″} (e″ : w″ ⊒ w) {μ : Env∼ (ΔL w″)} {μ′ : Env∼ (storeR w″)}
   → CastRel d k (X⊑Y (↔-here {Φ = Φs})) (X⊑Y (↔-here {Φ = Φt})) w″
-      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δs
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd)) δs
         ↑ᴵ e″)
-      (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd)) δt
+      (extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd)) δt
         ↑ᴵ e″)
       (λ V → V ⟨ refl∼ {μ = μ} (renameᵗ (toRenameᵗ (ρL e″)) (leftTyS cd))
         ⟩)
@@ -676,13 +676,13 @@ SelfPairW = ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {n′ n} (le : n′ ≤
 goodT : ∀ d {Δ Δ′} {n′ n} (le : n′ ≤′ n) {w} (cd : SDesc (ΔL w) (ΔR w))
     (δt : Interp Δ Δ′ (ΔL w) (ΔR w)) → GoodI δt
   → ∀ {w″} (e″ : w″ ⊒ w)
-  → GoodI (extPairI (leftTyS cd) (rightTyS cd) (sem (leafBelowS d le cd))
+  → GoodI (extPairI (leftTyS cd) (rightTyS cd) (sem (relBelowS d le cd))
       δt ↑ᴵ e″)
 goodT d le cd δt gt e″ =
   GoodI-↑ {δ = extPairI (leftTyS cd) (rightTyS cd)
-      (sem (leafBelowS d le cd)) δt}
+      (sem (relBelowS d le cd)) δt}
     (GoodI-extPairI {T = leftTyS cd} {T′ = rightTyS cd} {δ = δt}
-      (leafBelowS-good d le cd) gt) e″
+      (relBelowS-good d le cd) gt) e″
 
 selfPairW : SelfPairW
 selfPairW d k le {w} cd T₀ eqT wf δs δt gs gt {w″} e″ {μ} {μ′} {Vl} {Vr}
@@ -695,32 +695,32 @@ selfPairW d k le {w} cd T₀ eqT wf δs δt gs gt {w″} e″ {μ} {μ′} {Vl} 
     (sym eqa) (sym eqb)
     (ℰ-steps? d k (X⊑Y ↔-here) w″ (goodT d le cd δt gt e″)
       (step (β-id vl)) (step (β-id vr))
-      vl vr (leaf→XY d k ↔-here w″ (XY→leaf d k ↔-here w″ r)))
+      vl vr (rel→XY d k ↔-here w″ (XY→rel d k ↔-here w″ r)))
 selfPairW d k le {w} cd T₀ eqT wf δs δt gs gt {w″} e″ {μ} {μ′} {Vl} {Vr}
     vl vr r | inj₂ i | inj₁ (b , eqb) =
   subst (λ c′ → ℰ d k (X⊑Y ↔-here) w″ _ (Vl ⟨ _ ⟩) (Vr ⟨ c′ ⟩))
     (sym eqb)
     (ℰ-steps? d k (X⊑Y ↔-here) w″ (goodT d le cd δt gt e″)
       stay (step (β-id vr)) (vl CT.《 i 》) vr
-      (leaf→XY d k ↔-here w″
-        (IdLeaf-transport d (leafBelowS-closed d le cd) w″ (ρL e″) (ρR e″)
-          k {μ = μ} vl vr i (XY→leaf d k ↔-here w″ r))))
+      (rel→XY d k ↔-here w″
+        (IdRel-transport d (relBelowS-closed d le cd) w″ (ρL e″) (ρR e″)
+          k {μ = μ} vl vr i (XY→rel d k ↔-here w″ r))))
 selfPairW d k le {w} cd T₀ eqT wf δs δt gs gt {w″} e″ {μ} {μ′} {Vl} {Vr}
     vl vr r | inj₁ (a , eqa) | inj₂ i′ =
   subst (λ c → ℰ d k (X⊑Y ↔-here) w″ _ (Vl ⟨ c ⟩) (Vr ⟨ _ ⟩))
     (sym eqa)
     (ℰ-steps? d k (X⊑Y ↔-here) w″ (goodT d le cd δt gt e″)
       (step (β-id vl)) stay vl (vr CT.《 i′ 》)
-      (leaf→XY d k ↔-here w″
-        (IdLeafR-transport d (leafBelowS-closedR d le cd wf) w″ (ρL e″)
+      (rel→XY d k ↔-here w″
+        (IdRelR-transport d (relBelowS-closedR d le cd wf) w″ (ρL e″)
           (ρR e″) k {μ = μ′} (renameᵗ (toRenameᵗ (ρS e″)) T₀)
-          (pre↑ e″ T₀ eqT) vl vr i′ (XY→leaf d k ↔-here w″ r))))
+          (pre↑ e″ T₀ eqT) vl vr i′ (XY→rel d k ↔-here w″ r))))
 selfPairW d k le {w} cd T₀ eqT wf δs δt gs gt {w″} e″ {μ} {μ′} {Vl} {Vr}
     vl vr r | inj₂ i | inj₂ i′ =
   ℰ-value d k (X⊑Y ↔-here) w″ (vl CT.《 i 》) (vr CT.《 i′ 》)
-    (leaf→XY d k ↔-here w″
-      (IdLeafR-transport d (leafBelowS-closedR d le cd wf) w″ (ρL e″)
+    (rel→XY d k ↔-here w″
+      (IdRelR-transport d (relBelowS-closedR d le cd wf) w″ (ρL e″)
         (ρR e″) k {μ = μ′} (renameᵗ (toRenameᵗ (ρS e″)) T₀)
         (pre↑ e″ T₀ eqT) (vl CT.《 i 》) vr i′
-        (IdLeaf-transport d (leafBelowS-closed d le cd) w″ (ρL e″)
-          (ρR e″) k {μ = μ} vl vr i (XY→leaf d k ↔-here w″ r))))
+        (IdRel-transport d (relBelowS-closed d le cd) w″ (ρL e″)
+          (ρR e″) k {μ = μ} vl vr i (XY→rel d k ↔-here w″ r))))

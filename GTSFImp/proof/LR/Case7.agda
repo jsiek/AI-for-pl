@@ -20,14 +20,14 @@ module proof.LR.Case7 where
 --     `VarI-extG`, `VarI-extGF` (old variables as `VarI-ext` of
 --     `proof.LR.CastLemma`), at X by the base cases:
 --       - `genFromBase` (`VarI.genFrom`, the codomain's `？α′`): the
---         source leaf is the target's behind a right tag at α′
+--         source relation is the target's behind a right tag at α′
 --         (`clauseIsTag`); the right's `tag-untag` and the left's
---         identity cast (`leafBelowS-closed`);
+--         identity cast (`relBelowS-closed`);
 --       - `genToBase` (`VarI.genTo`, flipped, the domain's `α′!`): the
 --         right is a value; the tag is added, one stage down in `≻`.
 --   * `case7o`: the same casts from `∀⊑` to `∀⊑` (X left-only in the
 --     target too).  Only the left instantiates; the hypothesis's clause
---     at the goal's descriptor (the same leaf on both sides), then the
+--     at the goal's descriptor (the same relation on both sides), then the
 --     induction hypothesis at the left's body against the whole `gen`,
 --     whose right is a value (`MainO`, as case 6 without the replay;
 --     generic in the right value cast, also used for a right `∀ᶜ` by
@@ -59,9 +59,9 @@ open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
-open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; leafRel-resp;
-  transportLeaf-resp)
-open import proof.LR.Monotone using (GoodI; leafBelowS-down)
+open import proof.LR.InterpProps using (_≈ˡ_; ≈ˡ-sym; varRel-resp;
+  transportRel-resp)
+open import proof.LR.Monotone using (GoodI; relBelowS-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step)
 open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★)
@@ -97,11 +97,11 @@ open import proof.LR.WorldProps using (renameTy-id; repL-rename; ⊒-trans;
 open import proof.LR.InterpProps using (exts-cong; ℰᵍ-≡; ℰᵍ-map;
   Typedᴿ-≡; 𝒱-resp; _≈ᴵ_; ≈ᴵ-refl; ≈ᴵ-sym; ≈ᴵ-trans; ↑ᴵ-trans; ↑ᴵ-resp;
   δl≡;
-  leaf≈; ≈ˡ-trans)
+  rel≈; ≈ˡ-trans)
 open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; MFrame; mplug;
   renameMFrame; Typedᴿ-mono)
 open import proof.LR.Monotone using (GoodI-↑; GoodI-extOnlyI; GoodI-extPairI;
-  onlyLeafS-good; leafBelowS-good; 𝒱≤-cast)
+  onlyRelS-good; relBelowS-good; 𝒱≤-cast)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.Consistency using (gen-safe; renameGenSafe;
@@ -112,34 +112,34 @@ open import proof.LR.CastLemma using (𝒱-at)
 open import proof.LR.ConvMain using (𝒱-∀⊑⇒; 𝒱-∀⊑∀; nv⊑var; ⊑ι-closed)
 open import proof.LR.PrecisionSubst using (PSub; σl; σr; σ↔; σo; substᵖ)
 open import proof.LR.CastSubst using (subst-varᵗ)
-open import proof.LR.IdentityCast using (reflShape; leafBelowS-closed;
+open import proof.LR.IdentityCast using (reflShape; relBelowS-closed;
   refl-rename; selfO-only)
 open import proof.LR.Monotone using (peelW-R; peelSL-W→; peelSL-W←)
 open import proof.LR.SubstLemma using (_⇔_; iff)
 
 ------------------------------------------------------------------------
--- A left-only leaf behind a right tag
+-- A left-only relation behind a right tag
 ------------------------------------------------------------------------
 
--- The source leaf of the planned statement at a gen-bound variable:
--- the target's leaf behind a right tag at α′, one stage down in `≻`
+-- The source relation of the planned statement at a gen-bound variable:
+-- the target's relation behind a right tag at α′, one stage down in `≻`
 -- (R1; the right's counted `tag-untag` pays for it).
-tagLeaf : Dir → ∀ {ΘL ΘR} → TyVar ΘR → RelΩ ΘL ΘR → RelΩ ΘL ΘR
-tagLeaf ≺ α R k w τL τR V =
+taggedRel : Dir → ∀ {ΘL ΘR} → TyVar ΘR → RelΩ ΘL ΘR → RelΩ ΘL ΘR
+taggedRel ≺ α R k w τL τR V =
   peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
-tagLeaf ≻ α R zero w τL τR V V′ = ⊤
-tagLeaf ≻ α R (suc k) w τL τR V =
+taggedRel ≻ α R zero w τL τR V V′ = ⊤
+taggedRel ≻ α R (suc k) w τL τR V =
   peelW (ιʷ w) (rtag (renameVar τR α)) ★ (R k w τL τR V)
 
--- the hypothesis's clause leaf at the goal's descriptor behind the tag
--- and seal at α′ is that source leaf around the target's pair leaf, at
+-- the hypothesis's clause relation at the goal's descriptor behind the tag
+-- and seal at α′ is that source relation around the target's pair relation, at
 -- positive stages, in both directions (D-1 makes the `≻` stages agree)
 clauseIsTag : ∀ d {n′ N} (le : n′ ≤′ N) {ΘL ΘR} (Xs : List (TyVar ΘL))
     (α : TyVar ΘR) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR) k w τL τR
     {V V′}
-  → onlyLeafS d le (sdesc Xs (rtag α ∷ rseal α ∷ Ys) c) (suc k) w τL τR
+  → onlyRelS d le (sdesc Xs (rtag α ∷ rseal α ∷ Ys) c) (suc k) w τL τR
       V V′
-    ⇔ tagLeaf d α (leafBelowS d le (sdesc Xs (rseal α ∷ Ys) c)) (suc k)
+    ⇔ taggedRel d α (relBelowS d le (sdesc Xs (rseal α ∷ Ys) c)) (suc k)
         w τL τR V V′
 clauseIsTag ≺ le Xs α Ys c k w τL τR =
   iff (λ r → peelW-R (ιʷ w) (renameVar τR α)
@@ -165,10 +165,10 @@ clauseIsTag ≻ le Xs α Ys c k w τL τR =
 ------------------------------------------------------------------------
 
 -- the relations at a `gen` variable X, read in a world w through τL, τR:
--- the target's pair leaf at the descriptor behind a right seal at α
--- (`RT`), the source's left-only leaf behind a right tag and that seal
+-- the target's pair relation at the descriptor behind a right seal at α
+-- (`RT`), the source's left-only relation behind a right tag and that seal
 -- (`RH`)
-module GenLeaves {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
+module GenRels {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
     (Xs : List (TyVar ΘL)) (α : TyVar ΘR) (Ys : List (Wrap ΘR))
     (c₀ : Desc ΘL ΘR) {w : World} (τL : ΘL ↪ᵗ ΔL w) (τR : ΘR ↪ᵗ ΔR w)
     where
@@ -180,18 +180,18 @@ module GenLeaves {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
   cH = sdesc Xs (rtag α ∷ rseal α ∷ Ys) c₀
 
   RT : Dir → ℕ → Term (ΔL w) → Term (storeR w) → Set
-  RT d k = leafBelowS d le cT k w τL τR
+  RT d k = relBelowS d le cT k w τL τR
 
   RH : Dir → ℕ → Term (ΔL w) → Term (storeR w) → Set
-  RH d k = onlyLeafS d le cH k w τL τR
+  RH d k = onlyRelS d le cH k w τL τR
 
-  -- the left's identity cast at an inert type keeps the target leaf
+  -- the left's identity cast at an inert type keeps the target relation
   idT : ∀ d k {μ : Env∼ (ΔL w)} {T}
     → T ≡ renameᵗ (toRenameᵗ τL) (repL Xs c₀)
     → ∀ {V V′} → Value V → Value V′ → Inert (refl∼ {μ = μ} T)
     → RT d k V V′ → RT d k (V ⟨ refl∼ {μ = μ} T ⟩) V′
   idT d k eT vl vr i r =
-    leafBelowS-closed d le cT k w τL τR eT vl vr i r
+    relBelowS-closed d le cT k w τL τR eT vl vr i r
 
   -- the right's value tagged at α′, untagged in one step
   untagR : ∀ {μ′ : Env∼ (storeR w)} {αs} (s : μ′ ⊢★∼ ＇ αs)
@@ -212,8 +212,8 @@ module GenLeaves {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
 
     -- `？α′` against the left's identity: the right's `tag-untag`
     genFromBase : ∀ d → GoodI δt
-      → (∀ {m V V′} → leafRel d m w (leaf δs zero) V V′ → RH d m V V′)
-      → (∀ {m V V′} → RT d m V V′ → leafRel d m w (leaf δt zero) V V′)
+      → (∀ {m V V′} → varRel d m w (rel δs zero) V V′ → RH d m V V′)
+      → (∀ {m V V′} → RT d m V V′ → varRel d m w (rel δt zero) V V′)
       → ∀ {μ : Env∼ (ΔL w)} {T}
       → T ≡ renameᵗ (toRenameᵗ τL) (repL Xs c₀)
       → ∀ {μ′ : Env∼ (storeR w)} {αs} (s : μ′ ⊢★∼ ＇ αs)
@@ -259,8 +259,8 @@ module GenLeaves {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
 
     -- `α′!` against the left's identity: the right is a value
     genToBase : ∀ d → GoodI δs
-      → (∀ {m V V′} → leafRel d m w (leaf δt zero) V V′ → RT d m V V′)
-      → (∀ {m V V′} → RH d m V V′ → leafRel d m w (leaf δs zero) V V′)
+      → (∀ {m V V′} → varRel d m w (rel δt zero) V V′ → RT d m V V′)
+      → (∀ {m V V′} → RH d m V V′ → varRel d m w (rel δs zero) V V′)
       → ∀ {μ : Env∼ (ΔL w)} {T}
       → T ≡ renameᵗ (toRenameᵗ τL) (repL Xs c₀)
       → ∀ {μ′ : Env∼ (storeR w)} {αs} (s : μ′ ⊢ ＇ αs ∼★)
@@ -297,14 +297,14 @@ module GenLeaves {n′ N} (le : n′ ≤′ N) {ΘL ΘR}
         (ℰ-steps? ≻ (suc j) (X⊑★ only-gonly-here) w g (step (β-id vl))
           stay vl (vr 《 inj ⦃ ＇ αs ⦄ ⦃ s ⦄ ⦃ nonstar-X ⦄ 》)
           (hs (from (clauseIsTag ≻ le Xs α Ys c₀ j w τL τR)
-            (eα , leafBelowS-down ≻ le cT (n≤1+n j) w τL τR (ht a)))))
+            (eα , relBelowS-down ≻ le cT (n≤1+n j) w τL τR (ht a)))))
     genToBase ≻ g ht hs {μ} {T} eT {αs = αs} s eα (suc j) {Vl} vl vr a
         | inj₂ i =
       ℰ-steps? ≻ (suc j) (X⊑★ only-gonly-here) w g stay stay (vl 《 i 》)
         (vr 《 inj ⦃ ＇ αs ⦄ ⦃ s ⦄ ⦃ nonstar-X ⦄ 》)
         (hs (from (clauseIsTag ≻ le Xs α Ys c₀ j w τL τR)
           (eα , idT ≻ j eT vl vr i
-            (leafBelowS-down ≻ le cT (n≤1+n j) w τL τR (ht a)))))
+            (relBelowS-down ≻ le cT (n≤1+n j) w τL τR (ht a)))))
 
 ------------------------------------------------------------------------
 -- VarI under the `gen` variable
@@ -325,7 +325,7 @@ private
 module OldVars (d : Dir) (w : World) {Δ Δ′}
     {δ₁ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {δ₂ : Interp (suc Δ) (suc Δ′) (ΔL w) (ΔR w)}
-    (lv : ∀ Z → leaf δ₁ Z ≈ˡ leaf δ₂ (suc Z)) where
+    (lv : ∀ Z → rel δ₁ Z ≈ˡ rel δ₂ (suc Z)) where
 
   -- at w, from the extension
   dnP : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z Y Y₂}
@@ -333,14 +333,14 @@ module OldVars (d : Dir) (w : World) {Δ Δ′}
     → 𝒱 d m (X⊑Y x₂) w δ₂ V V′ → 𝒱 d m (X⊑Y x₁) w δ₁ V V′
   dnP x₁ x₂ a =
     to (𝒱-XY d _ x₁ w)
-      (leafRel-resp d _ w (≈ˡ-sym (lv _)) (from (𝒱-XY d _ x₂ w) a))
+      (varRel-resp d _ w (≈ˡ-sym (lv _)) (from (𝒱-XY d _ x₂ w) a))
 
   dnO : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z}
       (o₁ : Ψ₁ ∋ Z only) (o₂ : Ψ₂ ∋ suc Z only) {m V V′}
     → 𝒱 d m (X⊑★ o₂) w δ₂ V V′ → 𝒱 d m (X⊑★ o₁) w δ₁ V V′
   dnO o₁ o₂ a =
     to (𝒱-X★ d _ o₁ w)
-      (leafRel-resp d _ w (≈ˡ-sym (lv _)) (from (𝒱-X★ d _ o₂ w) a))
+      (varRel-resp d _ w (≈ˡ-sym (lv _)) (from (𝒱-X★ d _ o₂ w) a))
 
   -- in a future, into the extension
   upP : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z Y Y₂}
@@ -350,7 +350,7 @@ module OldVars (d : Dir) (w : World) {Δ Δ′}
     → 𝒱 d m (X⊑Y x₂) w′ (δ₂ ↑ᴵ e) V V′
   upP x₁ x₂ w′ e a =
     to (𝒱-XY d _ x₂ w′)
-      (leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lv _))
+      (varRel-resp d _ w′ (transportRel-resp (ρL e) (ρR e) (lv _))
         (from (𝒱-XY d _ x₁ w′) a))
 
   upO : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z}
@@ -360,7 +360,7 @@ module OldVars (d : Dir) (w : World) {Δ Δ′}
     → 𝒱 d m (X⊑★ o₂) w′ (δ₂ ↑ᴵ e) V V′
   upO o₁ o₂ w′ e a =
     to (𝒱-X★ d _ o₂ w′)
-      (leafRel-resp d _ w′ (transportLeaf-resp (ρL e) (ρR e) (lv _))
+      (varRel-resp d _ w′ (transportRel-resp (ρL e) (ρR e) (lv _))
         (from (𝒱-X★ d _ o₁ w′) a))
 
 -- The world casts of the old variables agree, along `suc`, with the
@@ -409,8 +409,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {σR₂ : suc Δ′ ⇒ˢ storeR w}
     {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
     {sL₂ : SubstEnv∼ (extᵐ ν) νL₂ σL₂} {sR₂ : SubstEnv∼ (genᵐ ν′) νR₂ σR₂}
-    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
-    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
+    (lvs : ∀ Z → rel δ₁s Z ≈ˡ rel δ₂s (suc Z))
+    (lvt : ∀ Z → rel δ₁t Z ≈ˡ rel δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
   where
 
@@ -472,8 +472,8 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {sR₁ : SubstEnv∼ (flipᵐ ν′) νR₁ σR₁}
     {sL₂ : SubstEnv∼ (flipᵐ (extᵐ ν)) νL₂ σL₂}
     {sR₂ : SubstEnv∼ (flipᵐ (genᵐ ν′)) νR₂ σR₂}
-    (lvs : ∀ Z → leaf δ₁s Z ≈ˡ leaf δ₂s (suc Z))
-    (lvt : ∀ Z → leaf δ₁t Z ≈ˡ leaf δ₂t (suc Z))
+    (lvs : ∀ Z → rel δ₁s Z ≈ˡ rel δ₂s (suc Z))
+    (lvt : ∀ Z → rel δ₁t Z ≈ˡ rel δ₂t (suc Z))
     (aL : Agree suc sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
   where
 
@@ -740,7 +740,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
     Ys₁ = map (renameWrap (ρR e₁)) Ys
     c₁ = renameDesc (ρL e₁) (ρR e₁) cc
 
-    -- X's leaves: the target's behind a seal at α′, the source's behind
+    -- X's relations: the target's behind a seal at α′, the source's behind
     -- a tag and that seal, the goal's
     cT₁ : SDesc (ΔL w₁) (ΔR w₁)
     cT₁ = sdesc Xs₁ (rseal β″ ∷ Ys₁) c₁
@@ -751,12 +751,12 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
     ocH : OnlyS cH₁
     ocH = WFDesc-rename (ρL e₁) (ρR e₁) cc wf , tt
 
-    Ls Lh : Leaf (ΔL w₁) (ΔR w₁)
-    Ls = sem (leafBelowS d le′ cT₁)
-    Lh = sem (onlyLeafS d le′ cH₁)
+    Ls Lh : VarRel (ΔL w₁) (ΔR w₁)
+    Ls = sem (relBelowS d le′ cT₁)
+    Lh = sem (onlyRelS d le′ cH₁)
 
-    Lt : Leaf (ΔL w′) (ΔR w′)
-    Lt = sem (leafBelowS d (≤′-refl {n′}) cd)
+    Lt : VarRel (ΔL w′) (ΔR w′)
+    Lt = sem (relBelowS d (≤′-refl {n′}) cd)
 
     δ₁ δ₁s : Interp Δ Δ′ (ΔL w₁) (ΔR w₁)
     δ₁ = δe ↑ᴵ e₁
@@ -783,7 +783,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
     eqRep = trans (repL-rename (ρL e₁) (ρR e₁) Xs cc) (renameTy-id T)
 
     gH : GoodI δH
-    gH = GoodI-extOnlyI {T = repL Xs₁ c₁} {δ = δ₁s} (onlyLeafS-good d le′ cH₁)
+    gH = GoodI-extOnlyI {T = repL Xs₁ c₁} {δ = δ₁s} (onlyRelS-good d le′ cH₁)
       (GoodI-↑ {δ = srcI h ↑ᴵ e} (GoodI-↑ {δ = srcI h} (goodS h) e) e₁)
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ w₁ δH (Vl′ ⦂∀ AL [ T ]) (⇑ᵗᵐ Vr′)
@@ -889,48 +889,48 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
             (renameᵗ-comp (λ X → suc (toRenameᵗ ρs X))
               (toRenameᵗ (ρS e″)) (σR h Y))))
 
-      -- the closure of the old leaves, moved to w″
+      -- the closure of the old relations, moved to w″
       module FreshAt (δX : Interp Δ Δ′ (ΔL w) (ΔR w))
           (DX : ∀ {w₃} (e₃ : w₃ ⊒ w₁)
             → ((δX ↑ᴵ e) ↑ᴵ e₁) ↑ᴵ e₃ ≈ᴵ δX ↑ᴵ E e₃)
           {Ψ : Corr Δ Δ′}
           (hP : ∀ {Z Y′} → Ψ ∋ Z ↔ Y′
-            → FreshP d both w (leaf δX Z) (δl δ Z) (σR h Y′))
-          (hO : ∀ {Z} → Ψ ∋ Z only → FreshO d w (leaf δX Z) (δl δ Z))
-          (hR : ∀ {Z Y′} → Ψ ∋ Z ↔ Y′ → FreshR d w (leaf δX Z) (σR h Y′))
+            → FreshP d both w (rel δX Z) (δl δ Z) (σR h Y′))
+          (hO : ∀ {Z} → Ψ ∋ Z only → FreshO d w (rel δX Z) (δl δ Z))
+          (hR : ∀ {Z Y′} → Ψ ∋ Z ↔ Y′ → FreshR d w (rel δX Z) (σR h Y′))
         where
 
         δ₁X = (δX ↑ᴵ e) ↑ᴵ e₁
 
         fP : ∀ {Z Y′} → Ψ ∋ Z ↔ Y′
-          → FreshP d both w″ (leaf (δ₁X ↑ᴵ e″) Z) (δl (δ₁ ↑ᴵ e″) Z)
+          → FreshP d both w″ (rel (δ₁X ↑ᴵ e″) Z) (δl (δ₁ ↑ᴵ e″) Z)
               (σ₂ (suc Y′))
         fP {Z} {Y′} x =
-          subst₂ (FreshP d both _ (leaf (δ₁X ↑ᴵ e″) Z))
+          subst₂ (FreshP d both _ (rel (δ₁X ↑ᴵ e″) Z))
             (sym (δl≡ (Dt e″) Z)) (σeq Y′)
-            (FreshP-resp {rk = both} (≈ˡ-sym (leaf≈ (DX e″) Z))
-              (FreshP-↑ {d = d} (E e″) {L = leaf δX Z} {rk = both} (hP x)))
+            (FreshP-resp {rk = both} (≈ˡ-sym (rel≈ (DX e″) Z))
+              (FreshP-↑ {d = d} (E e″) {L = rel δX Z} {rk = both} (hP x)))
 
         fO : ∀ {Z} → Ψ ∋ Z only
-          → FreshO d w″ (leaf (δ₁X ↑ᴵ e″) Z) (δl (δ₁ ↑ᴵ e″) Z)
+          → FreshO d w″ (rel (δ₁X ↑ᴵ e″) Z) (δl (δ₁ ↑ᴵ e″) Z)
         fO {Z} o =
-          subst (FreshO d _ (leaf (δ₁X ↑ᴵ e″) Z)) (sym (δl≡ (Dt e″) Z))
-            (FreshO-resp (≈ˡ-sym (leaf≈ (DX e″) Z))
-              (FreshO-↑ {d = d} (E e″) {L = leaf δX Z} (hO o)))
+          subst (FreshO d _ (rel (δ₁X ↑ᴵ e″) Z)) (sym (δl≡ (Dt e″) Z))
+            (FreshO-resp (≈ˡ-sym (rel≈ (DX e″) Z))
+              (FreshO-↑ {d = d} (E e″) {L = rel δX Z} (hO o)))
 
         fR : ∀ {Z Y′} → Ψ ∋ Z ↔ Y′
-          → FreshR d w″ (leaf (δ₁X ↑ᴵ e″) Z) (σ₂ (suc Y′))
+          → FreshR d w″ (rel (δ₁X ↑ᴵ e″) Z) (σ₂ (suc Y′))
         fR {Z} {Y′} x =
-          subst (FreshR d _ (leaf (δ₁X ↑ᴵ e″) Z)) (σeq Y′)
-            (FreshR-resp (≈ˡ-sym (leaf≈ (DX e″) Z))
-              (FreshR-↑ {d = d} (E e″) {L = leaf δX Z} (hR x)))
+          subst (FreshR d _ (rel (δ₁X ↑ᴵ e″) Z)) (σeq Y′)
+            (FreshR-resp (≈ˡ-sym (rel≈ (DX e″) Z))
+              (FreshR-↑ {d = d} (E e″) {L = rel δX Z} (hR x)))
 
       module Tg = FreshAt δ Dt (freshP h) (freshO h) (freshR h)
       module Sc = FreshAt (srcI h) Ds (freshPS h) (freshOS h) (freshRS h)
 
-      gLs = leafBelowS-good d le′ cT₁
+      gLs = relBelowS-good d le′ cT₁
 
-      -- X's own leaves: the clause leaves' closure (the oracle), and a
+      -- X's own relations: the clause relations' closure (the oracle), and a
       -- store variable on the right
       fPX : FreshP d both w₁ Ls T (＇ zero)
       fPX = subst (λ U → FreshP d both w₁ Ls U (＇ zero)) eqRep
@@ -947,7 +947,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
 
       gS : GoodI δS
       gS = GoodI-extPairI {T = T} {T′ = ιT w₁ (＇ zero)} {δ = δ₁s}
-        (onlyLeafS-good d le′ cH₁)
+        (onlyRelS-good d le′ cH₁)
         (GoodI-↑ {δ = srcI h ↑ᴵ e} (GoodI-↑ {δ = srcI h} (goodS h) e) e₁)
 
       hyp₂ : CastHyp (gonly Φs) (pair Φt) d w″ (δtβ ↑ᴵ e″) (extᵐ ν)
@@ -956,7 +956,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
         { sL = sL₂
         ; σR = σ₂
         ; sR = sR₂
-        ; ls = leaf (δS ↑ᴵ e″)
+        ; ls = rel (δS ↑ᴵ e″)
         ; good = GoodI-↑ {δ = δtβ} gtβ e″
         ; goodS = GoodI-↑ {δ = δS} gS e″
         ; freshP = λ
@@ -1000,15 +1000,15 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
 
           δ₂t δ₂s : Interp (suc Δ) (suc Δ′) (ΔL w‴) (ΔR w‴)
           δ₂t = (δtβ ↑ᴵ e″) ↑ᴵ e‴
-          δ₂s = ((δtβ ↑ᴵ e″) ⟪ leaf (δS ↑ᴵ e″) ⟫) ↑ᴵ e‴
+          δ₂s = ((δtβ ↑ᴵ e″) ⟪ rel (δS ↑ᴵ e″) ⟫) ↑ᴵ e‴
 
-          lv : ∀ Z → leaf (δ ↑ᴵ E′) Z ≈ˡ leaf δ₂t (suc Z)
-          lv Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δ₁ e‴ e″) Z)
-            (leaf≈ (Dt e₃) Z))
+          lv : ∀ Z → rel (δ ↑ᴵ E′) Z ≈ˡ rel δ₂t (suc Z)
+          lv Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δ₁ e‴ e″) Z)
+            (rel≈ (Dt e₃) Z))
 
-          lvs : ∀ Z → leaf (srcI h ↑ᴵ E′) Z ≈ˡ leaf δ₂s (suc Z)
-          lvs Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δ₁s e‴ e″) Z)
-            (leaf≈ (Ds e₃) Z))
+          lvs : ∀ Z → rel (srcI h ↑ᴵ E′) Z ≈ˡ rel δ₂s (suc Z)
+          lvs Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δ₁s e‴ e″) Z)
+            (rel≈ (Ds e₃) Z))
 
           ρLeq : ∀ X → toRenameᵗ (ρL e‴) (CastL.πL (sL h) ρ T (ρL e″) X)
             ≡ toRenameᵗ (ρL E′) X
@@ -1144,7 +1144,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
           new k refl from★-dynamic =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
               (λ V → sym (selfZ V)) (λ V → refl)
-              (GenLeaves.genFromBase le′ Xs₁ β″ Ys₁ c₁ τL τR d g₂t
+              (GenRels.genFromBase le′ Xs₁ β″ Ys₁ c₁ τL τR d g₂t
                 (λ r → r) (λ r → r) eT _ eα k)
 
           newF : ∀ k {v′} (eq′ : flipᵐ (genᵐ ν′) ‼ zero ≡ v′)
@@ -1159,7 +1159,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
           newF k refl to★-dynamic =
             CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a)
               (λ V → sym (selfZF V)) (λ V → refl)
-              (GenLeaves.genToBase le′ Xs₁ β″ Ys₁ c₁ τL τR d g₂s
+              (GenRels.genToBase le′ Xs₁ β″ Ys₁ c₁ τL τR d g₂s
                 (λ r → r) (λ r → r) eT _ eα k)
 
           var₂ : VarI (gonly Φs) (pair Φt) d w‴ δ₂s δ₂t
@@ -1263,15 +1263,15 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
     fIR : FreshIR Φt d n′ w′ δe σe
     fIR = record
       { fgoodR = GoodI-↑ {δ = δ} (good h) e
-      ; fR = λ {Z} z → FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h z)
+      ; fR = λ {Z} z → FreshR-↑ {d = d} e {L = rel δ Z} (freshR h z)
       ; forcR = oracleR-all d n′
       }
 
     hβ : RConvI d n′ w₁ (r-pair {Φ = pair Φt} {X = zero} ↔-here zero)
       δtβ δtg σtβ σtg
     hβ = RConvI-newR e₁ (new-bind T₀) {Ls = Ls} {Lt = Lt} {Tr = T₀} {Tl = T}
-      {T = T} (sym (renameTy-id T)) ≤-refl fIR (leafBelowS-good d le′ cT₁)
-      (leafBelowS-good d (≤′-refl {n′}) cd)
+      {T = T} (sym (renameTy-id T)) ≤-refl fIR (relBelowS-good d le′ cT₁)
+      (relBelowS-good d (≤′-refl {n′}) cd)
       (oracleR-all d n′ (≤′-refl {n′}) ≤-refl cd wf T₀ eqT)
       (SealNewR.sealNewR d le′ (≤′-refl {n′}) ≤-refl e₁ Xs Ys cc {Φ = Φt}
         {δt = δe} {σt = σe} {T = T} zero eqT (upRefl d n′))
@@ -1309,7 +1309,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
     ------------------------------------------------------------------
 
     out : ℰ d n′ r₁ w′
-      (extPairI T (rightTyS cd) (sem (leafBelowS d (≤′-refl {n′}) cd)) δe)
+      (extPairI T (rightTyS cd) (sem (relBelowS d (≤′-refl {n′}) cd)) δe)
       (renameᵗᵐ ρ (Vl ⟨ ∀ᶜ cl₁ ⟩) ⦂∀ substᵗ (extsᵗ (δl δe)) B [ T ])
       (renameᵗᵐ ρs (Vr ⟨ crW ⟩) ⦂∀ B₀ [ T₀ ])
     out =
@@ -1421,11 +1421,11 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
     δe : Interp Δ Δ′ (ΔL w′) (ΔR w′)
     δe = δ ↑ᴵ e
 
-    L : Leaf (ΔL w′) (ΔR w′)
-    L = sem (onlyLeafS d le cd)
+    L : VarRel (ΔL w′) (ΔR w′)
+    L = sem (onlyRelS d le cd)
 
     -- the target's and the source's interpretation of the bodies: the
-    -- same new leaf
+    -- same new relation
     δt₁ δS₁ : Interp (suc Δ) Δ′ (ΔL w′) (ΔR w′)
     δt₁ = extOnlyI T L δe
     δS₁ = extOnlyI T L (srcI h ↑ᴵ e)
@@ -1450,11 +1450,11 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         (β-∀ (renameᵗᵐ-preserves-Value ρ vl) refl)
 
     gS₁ : GoodI δS₁
-    gS₁ = GoodI-extOnlyI {T = T} {δ = srcI h ↑ᴵ e} (onlyLeafS-good d le cd)
+    gS₁ = GoodI-extOnlyI {T = T} {δ = srcI h ↑ᴵ e} (onlyRelS-good d le cd)
       (GoodI-↑ {δ = srcI h} (goodS h) e)
 
     gt₁ : GoodI δt₁
-    gt₁ = GoodI-extOnlyI {T = T} {δ = δe} (onlyLeafS-good d le cd)
+    gt₁ = GoodI-extOnlyI {T = T} {δ = δe} (onlyRelS-good d le cd)
       (GoodI-↑ {δ = δ} (good h) e)
 
     -- the hypothesis's clause at the same descriptor
@@ -1497,35 +1497,35 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         { sL = sL₂
         ; σR = (σR h ↑ˢ e) ↑ˢ e″
         ; sR = sR₂
-        ; ls = leaf (δS₁ ↑ᴵ e″)
+        ; ls = rel (δS₁ ↑ᴵ e″)
         ; good = GoodI-↑ {δ = δt₁} gt₁ e″
         ; goodS = GoodI-↑ {δ = δS₁} gS₁ e″
         ; freshP = λ
-            { (↔-only {X = Z} x) → FreshP-↑ {d = d} e″ {L = leaf δe Z}
+            { (↔-only {X = Z} x) → FreshP-↑ {d = d} e″ {L = rel δe Z}
                 {rk = both}
-                (FreshP-↑ {d = d} e {L = leaf δ Z} {rk = both} (freshP h x)) }
+                (FreshP-↑ {d = d} e {L = rel δ Z} {rk = both} (freshP h x)) }
         ; freshO = λ
             { only-here → FreshO-↑ {d = d} e″ {L = L}
                 (proj₂ (oracle-all d n′) le ≤-refl cd)
-            ; (only-only {X = Z} o) → FreshO-↑ {d = d} e″ {L = leaf δe Z}
-                (FreshO-↑ {d = d} e {L = leaf δ Z} (freshO h o)) }
+            ; (only-only {X = Z} o) → FreshO-↑ {d = d} e″ {L = rel δe Z}
+                (FreshO-↑ {d = d} e {L = rel δ Z} (freshO h o)) }
         ; freshR = λ
-            { (↔-only {X = Z} x) → FreshR-↑ {d = d} e″ {L = leaf δe Z}
-                (FreshR-↑ {d = d} e {L = leaf δ Z} (freshR h x)) }
+            { (↔-only {X = Z} x) → FreshR-↑ {d = d} e″ {L = rel δe Z}
+                (FreshR-↑ {d = d} e {L = rel δ Z} (freshR h x)) }
         ; freshPS = λ
             { (↔-only {X = Z} x) → FreshP-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z} {rk = both}
+                {L = rel (srcI h ↑ᴵ e) Z} {rk = both}
                 (FreshP-↑ {d = d} e {L = ls h Z} {rk = both}
                   (freshPS h x)) }
         ; freshOS = λ
             { only-here → FreshO-↑ {d = d} e″ {L = L}
                 (proj₂ (oracle-all d n′) le ≤-refl cd)
             ; (only-only {X = Z} o) → FreshO-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z}
+                {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshO-↑ {d = d} e {L = ls h Z} (freshOS h o)) }
         ; freshRS = λ
             { (↔-only {X = Z} x) → FreshR-↑ {d = d} e″
-                {L = leaf (srcI h ↑ᴵ e) Z}
+                {L = rel (srcI h ↑ᴵ e) Z}
                 (FreshR-↑ {d = d} e {L = ls h Z} (freshRS h x)) }
         ; starFree = λ
             { zero ne′ eq → ne′ refl
@@ -1555,15 +1555,15 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
 
           δ₂t δ₂s : Interp (suc Δ) Δ′ (ΔL w‴) (ΔR w‴)
           δ₂t = (δt₁ ↑ᴵ e″) ↑ᴵ e‴
-          δ₂s = ((δt₁ ↑ᴵ e″) ⟪ leaf (δS₁ ↑ᴵ e″) ⟫) ↑ᴵ e‴
+          δ₂s = ((δt₁ ↑ᴵ e″) ⟪ rel (δS₁ ↑ᴵ e″) ⟫) ↑ᴵ e‴
 
-          lv : ∀ Z → leaf (δ ↑ᴵ E′) Z ≈ˡ leaf δ₂t (suc Z)
-          lv Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans δe e‴ e″) Z)
-            (leaf≈ (↑ᴵ-trans δ e₃ e) Z))
+          lv : ∀ Z → rel (δ ↑ᴵ E′) Z ≈ˡ rel δ₂t (suc Z)
+          lv Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans δe e‴ e″) Z)
+            (rel≈ (↑ᴵ-trans δ e₃ e) Z))
 
-          lvs : ∀ Z → leaf (srcI h ↑ᴵ E′) Z ≈ˡ leaf δ₂s (suc Z)
-          lvs Z = ≈ˡ-sym (≈ˡ-trans (leaf≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e″) Z)
-            (leaf≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
+          lvs : ∀ Z → rel (srcI h ↑ᴵ E′) Z ≈ˡ rel δ₂s (suc Z)
+          lvs Z = ≈ˡ-sym (≈ˡ-trans (rel≈ (↑ᴵ-trans (srcI h ↑ᴵ e) e‴ e″) Z)
+            (rel≈ (↑ᴵ-trans (srcI h) e₃ e) Z))
 
           ρLeq : ∀ X → toRenameᵗ (ρL e‴) (CastL.πL (sL h) ρ T (ρL e″) X)
             ≡ toRenameᵗ (ρL E′) X

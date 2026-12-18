@@ -105,6 +105,38 @@ value≢blame () refl
   , (λ χ M₁ s → absurdₚ (blame-no-step s))
 
 ------------------------------------------------------------------------
+-- Downward closure
+------------------------------------------------------------------------
+
+mutual
+  ℰ-down : ∀ k {w : World (suc k) m n} {ρ : Interp Δ m n} {A M M′}
+    → ℰ (suc k) w ρ A M M′ → ℰ k ⌊ w ⌋ ρ A M M′
+  ℰ-down zero h = tt
+  ℰ-down (suc k) {w = w} {ρ} {A} {M} {M′} (val , (bl , st)) =
+    (λ v → up (go (down (val v))))
+    , bl
+    , (λ χ M₁ s → ℰ-downStep k {w = w} χ (st χ M₁ s))
+    where
+    go : ∃ₚ[ n′ ∈ ℕ ] ∃ₚ[ χs ∈ StoreChanges _ n′ ] ∃ₚ[ V′ ∈ Term n′ ]
+         ∃ₚ[ w′ ∈ World (suc (suc k)) _ n′ ] ∃ₚ[ e ∈ w′ ⊒ w ]
+          (∥ M′ —↠[ χs ] V′ ∥ ∧ ∥ Value V′ ∥
+           ∧ 𝒱 (suc (suc k)) w′ (ρ ↑ᴵ e) A M V′)
+      → ∃ₚ[ n′ ∈ ℕ ] ∃ₚ[ χs ∈ StoreChanges _ n′ ] ∃ₚ[ V′ ∈ Term n′ ]
+         ∃ₚ[ w′ ∈ World (suc k) _ n′ ] ∃ₚ[ e ∈ w′ ⊒ ⌊ w ⌋ ]
+          (∥ M′ —↠[ χs ] V′ ∥ ∧ ∥ Value V′ ∥
+           ∧ 𝒱 (suc k) w′ (ρ ↑ᴵ e) A M V′)
+    go (n′ , (χs , (V′ , (w′ , (e , (r , (v′ , rel))))))) =
+      n′ , (χs , (V′ , (⌊ w′ ⌋ , (⌊ e ⌋ᵉ , (r , (v′ , 𝒱-down A rel))))))
+
+  -- one stage down after a left step
+  ℰ-downStep : ∀ k {m₁} {w : World (suc (suc k)) m n} {ρ : Interp Δ m n}
+    {A} (χ : StoreChange m m₁) {M₁ M′}
+    → ℰ (suc k) (stepW χ ⌊ w ⌋) (stepᴵ χ ρ) A M₁ M′
+    → ℰ k (stepW χ ⌊ ⌊ w ⌋ ⌋) (stepᴵ χ ρ) A M₁ M′
+  ℰ-downStep k keep h = ℰ-down k h
+  ℰ-downStep k (bind B) h = ℰ-down k h
+
+------------------------------------------------------------------------
 -- Prepending steps
 ------------------------------------------------------------------------
 

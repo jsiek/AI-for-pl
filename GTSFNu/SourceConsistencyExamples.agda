@@ -13,7 +13,6 @@ import Data.Fin as Fin
 open import Data.List using ([])
 open import Data.Maybe using (just)
 open import Data.Nat using (suc)
-open import Data.Product using (Σ-syntax; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Types
@@ -26,7 +25,8 @@ open import CastTerms
   using (Term; ⟨_,_,_⟩; _⊢_⦂_; _⟨_⟩; blame)
   renaming ($ to $ᶜ)
 open import Reduction using (_—→_; tag-untag; tag-untag-bad)
-open import Compile using (compile)
+open import Elaborate using (compileᴱ)
+open import CompileTyping using (compileᴱ-⊢-closed)
 open import Primitives using (κℕ)
 import Example as Ex
 
@@ -141,9 +141,8 @@ minter-⊢ =
       (total-from-★ (from★-★∼X∼★ refl))))
 
 minter-compile :
-  Σ[ N ∈ Term 0 ]
-    ⟨ 0 , store-empty , [] ⟩ ⊢ N ⦂ `∀ (＇ Fin.zero ⇒ ★)
-minter-compile = compile {Σ = store-empty} minter-⊢
+  ⟨ 0 , store-empty , [] ⟩ ⊢ compileᴱ minter-⊢ ⦂ `∀ (＇ Fin.zero ⇒ ★)
+minter-compile = compileᴱ-⊢-closed minter-⊢
 
 ℕᵗ : Ty 0
 ℕᵗ = ‵ `ℕ
@@ -159,16 +158,12 @@ minter-run-⊢ =
     (⊢· (⊢• minter-⊢) (⊢$ (κℕ 42)) (id (‵ `ℕ)))
     (total-to-★ to★-ι)
 
-minter-run-compile :
-  Σ[ N ∈ Term 0 ] ⟨ 0 , store-empty , [] ⟩ ⊢ N ⦂ ℕᵗ
-minter-run-compile = compile {Σ = store-empty} minter-run-⊢
-
 minter-run-term : Term 0
-minter-run-term = proj₁ minter-run-compile
+minter-run-term = compileᴱ minter-run-⊢
 
 minter-run-term-⊢ :
   ⟨ 0 , store-empty , [] ⟩ ⊢ minter-run-term ⦂ ℕᵗ
-minter-run-term-⊢ = proj₂ minter-run-compile
+minter-run-term-⊢ = compileᴱ-⊢-closed minter-run-⊢
 
 minter-run-blames :
   Ex.evalBlame Ex.gas minter-run-term-⊢ ≡ just true
@@ -205,16 +200,12 @@ roundtrip-run-⊢ : 0 ∣ [] ⊢ roundtrip-run ⦂ ℕᵗ
 roundtrip-run-⊢ =
   ⊢· (⊢• roundtrip-⊢) (⊢$ (κℕ 42)) (id (‵ `ℕ))
 
-roundtrip-run-compile :
-  Σ[ N ∈ Term 0 ] ⟨ 0 , store-empty , [] ⟩ ⊢ N ⦂ ℕᵗ
-roundtrip-run-compile = compile {Σ = store-empty} roundtrip-run-⊢
-
 roundtrip-run-term : Term 0
-roundtrip-run-term = proj₁ roundtrip-run-compile
+roundtrip-run-term = compileᴱ roundtrip-run-⊢
 
 roundtrip-run-term-⊢ :
   ⟨ 0 , store-empty , [] ⟩ ⊢ roundtrip-run-term ⦂ ℕᵗ
-roundtrip-run-term-⊢ = proj₂ roundtrip-run-compile
+roundtrip-run-term-⊢ = compileᴱ-⊢-closed roundtrip-run-⊢
 
 roundtrip-run-eval :
   Ex.evalNat Ex.gas roundtrip-run-term-⊢ ≡ just 42

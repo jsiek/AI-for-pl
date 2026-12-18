@@ -1,8 +1,8 @@
 module proof.LR.CastSubst where
 
 -- File Charter:
---   * Cast substitution laws, for case 6 of the cast lemma
---     (proof/LR/CastLemma.agda, `Case6`, `AtReplay.Ob`).
+--   * Cast substitution laws for the cast lemma's rows (written for
+--     Step 1a's case 6, now `proof.LR.RightInst`).
 --   * `_≅ᶜ_`: equality of casts across their indices (mode
 --     environment and types); `≅ᶜ-⟨⟩` turns it into equality of cast
 --     terms.  The side conditions inside a cast (Ground, NonStar,
@@ -40,6 +40,10 @@ module proof.LR.CastSubst where
 --     commutes with renaming into any environment that keeps the
 --     modes), `agree-FFg` (flipping twice around a renaming);
 --     `⟨⟩-inj`, `irr` (casts indexed by equations).
+--   * `⟨⟩-inj` (the embedding is injective) reads the evidence back
+--     from the coercion (`⌊_⌋ˢ`, through the `SealEnv` of `⌈_⌉ˢ`: an
+--     unseal or seal at `★` of an `inst`-bound variable reads back as
+--     its tag or projection), and `⌊⌈⌉⌋ˢ` reads back what was embedded.
 --   * Environments built from others: `seqE` (composite, `seq-fuse`),
 --     `preRen` (read before a renaming, `pre-rel`), `renAfter` (followed
 --     by a renaming, `ren-after`), `openE` (the opening `_[_]ᶜ`).
@@ -52,7 +56,9 @@ module proof.LR.CastSubst where
 --         those environments have the casts of sL, sR renamed into the
 --         future (for `VarI` there);
 --       - `eager-close`: `c [ ★/0 ]ᶜ` is eager when c is (`subst-eager`,
---         at environments whose fields have no `inst`/`gen`, `NoIGEnv`);
+--         at environments whose fields have no `inst`/`gen`, `NoIGEnv`,
+--         closed under `ext`, `inst`, `gen`, `flip`, `renAfter`
+--         (`ig-ren`) and holding at `idE` (`ig-idE`));
 --       - `castSize-case6`: the induction measure decreases.
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -71,8 +77,11 @@ open import Types
 open import Consistency
 open import Data.Maybe using (Maybe; just; nothing; _>>=_)
 import Data.Maybe as Maybe
-open import Coercion using (_⊢_⇝_; ⌈_⌉; id; _↦_; ∀ᶜ_; _!; ？_; inst_;
-  gen_; bot-elim; bot-intro; _♯_; _♭_; ∀♯_)
+open import Coercion using (_⊢_⇝_; ⌈_⌉; ⌈_⌉ˢ; tagVar; projVar; id;
+  _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_; bot-elim; bot-intro; _♯_; _♭_; Sealed;
+  kept; sealed⁺; sealed⁻; SealEnv; none; _∷_; _‼ˢ_; flipˢ; keepˢ;
+  sealed-cross;
+  ev-var-target; ev-var-source)
 open import CastTerms using (Term; _⟨_⟩)
 open import proof.LR.EagerCast using (Eager; NotInst; e-id; e-↦; e-∀; e-!; e-？;
   e-inst; e-gen; e-bot-elim; e-bot-intro)
@@ -1804,31 +1813,174 @@ renameEnv-flip empty [] = refl
 renameEnv-flip (keep ρ) (v ∷ μ) = cong (flipVar∼ v ∷_) (renameEnv-flip ρ μ)
 renameEnv-flip (skip ρ) μ = cong (X∼X ∷_) (renameEnv-flip ρ μ)
 
--- the evidence a coercion embeds, if any
+-- The evidence a coercion embeds, if any, read back through the
+-- `SealEnv` of the embedding `⌈_⌉ˢ`: inside an `inst` body an unseal
+-- (seal) at `★` of the bound variable is read back as its tag
+-- (projection).  Example: `⌈ inst X. (？X ↦ X!) ⌉ = ν̅α. α♯ → α♭`, and
+-- `⌊ α♭ ★ ⌋ˢ (sealed⁺ ∷ none)` is `(id α) !`.
+
+-- a variable's mode in the evidence, from its mode in the coercion
+tagBack : ∀ {u v} → Sealed u v → v ≡ X∼★ → u ≡ X∼★
+tagBack kept e = e
+tagBack sealed⁺ ()
+tagBack sealed⁻ ()
+
+projBack : ∀ {u v} → Sealed u v → v ≡ ★∼X → u ≡ ★∼X
+projBack kept e = e
+projBack sealed⁺ ()
+projBack sealed⁻ ()
+
+crossBack : ∀ {u v} → Sealed u v → v ≡ ★∼X∼★ → u ≡ ★∼X∼★
+crossBack kept e = e
+crossBack sealed⁺ ()
+crossBack sealed⁻ ()
+
+back∼★ : ∀ {Δ} {μ ν : Env∼ Δ} {G} → SealEnv μ ν → ν ⊢ G ∼★ → μ ⊢ G ∼★
+back∼★ s ⇒∼★ = ⇒∼★
+back∼★ s ι∼★ = ι∼★
+back∼★ s (X∼★ᵍ {X = X} e) = X∼★ᵍ (tagBack (s ‼ˢ X) e)
+back∼★ s (X∼★ᶜ {X = X} e) = X∼★ᶜ (crossBack (s ‼ˢ X) e)
+back∼★ s ∀∼★ = ∀∼★
+
+back★∼ : ∀ {Δ} {μ ν : Env∼ Δ} {G} → SealEnv μ ν → ν ⊢★∼ G → μ ⊢★∼ G
+back★∼ s ★∼⇒ = ★∼⇒
+back★∼ s ★∼ι = ★∼ι
+back★∼ s (★∼Xᵍ {X = X} e) = ★∼Xᵍ (projBack (s ‼ˢ X) e)
+back★∼ s (★∼Xᶜ {X = X} e) = ★∼Xᶜ (crossBack (s ‼ˢ X) e)
+back★∼ s ★∼∀ = ★∼∀
+
+-- an unseal at `★` of an `inst`-bound variable is its tag
+unsealBack : ∀ {Δ} {μ : Env∼ Δ} {X u v} → Sealed u v → μ ‼ X ≡ u
+  → (R : Ty Δ) → Maybe (μ ⊢ ＇ X ∼ R)
+unsealBack {X = X} sealed⁺ uX ★ =
+  just (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ uX ⦄ (id (＇ X)) ⦃ nonstar-X ⦄)
+unsealBack sealed⁺ uX (＇ Y) = nothing
+unsealBack sealed⁺ uX (‵ ι) = nothing
+unsealBack sealed⁺ uX (A ⇒ B) = nothing
+unsealBack sealed⁺ uX (`∀ A) = nothing
+unsealBack kept uX R = nothing
+unsealBack sealed⁻ uX R = nothing
+
+-- a seal at `★` of an `inst`-bound variable is its projection
+sealBack : ∀ {Δ} {μ : Env∼ Δ} {X u v} → Sealed u v → μ ‼ X ≡ u
+  → (R : Ty Δ) → Maybe (μ ⊢ R ∼ ＇ X)
+sealBack {X = X} sealed⁻ uX ★ =
+  just (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ uX ⦄ (id (＇ X)) ⦃ nonstar-X ⦄)
+sealBack sealed⁻ uX (＇ Y) = nothing
+sealBack sealed⁻ uX (‵ ι) = nothing
+sealBack sealed⁻ uX (A ⇒ B) = nothing
+sealBack sealed⁻ uX (`∀ A) = nothing
+sealBack kept uX R = nothing
+sealBack sealed⁺ uX R = nothing
+
+⌊_⌋ˢ : ∀ {Δ} {μ ν : Env∼ Δ} {A B}
+  → ν ⊢ A ⇝ B → SealEnv μ ν → Maybe (μ ⊢ A ∼ B)
+⌊ id a ⌋ˢ s = just (id a)
+⌊ c ↦ d ⌋ˢ s =
+  ⌊ c ⌋ˢ (flipˢ s) >>= λ c′ → ⌊ d ⌋ˢ s >>= λ d′ → just (c′ ↦ d′)
+⌊ ∀ᶜ c ⌋ˢ s = Maybe.map ∀ᶜ_ (⌊ c ⌋ˢ (keepˢ s))
+⌊ _! ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ˢ s =
+  Maybe.map (λ c′ → _! ⦃ g ⦄ ⦃ back∼★ s e ⦄ c′ ⦃ a ⦄) (⌊ c ⌋ˢ s)
+⌊ ？_ ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ˢ s =
+  Maybe.map (λ c′ → ？_ ⦃ g ⦄ ⦃ back★∼ s e ⦄ c′ ⦃ a ⦄) (⌊ c ⌋ˢ s)
+⌊ ν̅ᶜ_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ˢ s =
+  Maybe.map (λ c′ → inst_ ⦃ n ⦄ ⦃ z ⦄ c′ h) (⌊ c ⌋ˢ (sealed⁺ ∷ s))
+⌊ νᶜ_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ˢ s =
+  Maybe.map (λ c′ → gen_ ⦃ n ⦄ ⦃ z ⦄ c′ h) (⌊ c ⌋ˢ (keepˢ s))
+⌊ bot-elim ⌋ˢ s = just bot-elim
+⌊ bot-intro ⌋ˢ s = just bot-intro
+⌊ _♯_ X R ⌋ˢ s = sealBack (s ‼ˢ X) refl R
+⌊ _♭_ X R ⌋ˢ s = unsealBack (s ‼ˢ X) refl R
+
+-- the unseal of a variable sealed by `inst`
+unsealBack-⁺ : ∀ {Δ} {μ : Env∼ Δ} {X u v} (sx : Sealed u v)
+    (uX : μ ‼ X ≡ u) (q : μ ‼ X ≡ X∼★) → v ≡ X♯
+  → unsealBack {μ = μ} sx uX ★
+    ≡ just (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ q ⦄ (id (＇ X)) ⦃ nonstar-X ⦄)
+unsealBack-⁺ {μ = μ} {X = X} sealed⁺ uX q vX =
+  cong (λ r → just (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ {μ = μ} r ⦄ (id (＇ X))
+                      ⦃ nonstar-X ⦄))
+    (uip uX q)
+unsealBack-⁺ kept uX q vX with trans (sym vX) (trans (sym uX) q)
+unsealBack-⁺ kept uX q vX | ()
+unsealBack-⁺ sealed⁻ uX q vX with trans (sym uX) q
+unsealBack-⁺ sealed⁻ uX q vX | ()
+
+-- the seal of a variable sealed by `inst`'s flip
+sealBack-⁻ : ∀ {Δ} {μ : Env∼ Δ} {X u v} (sx : Sealed u v)
+    (uX : μ ‼ X ≡ u) (q : μ ‼ X ≡ ★∼X) → v ≡ X♯
+  → sealBack {μ = μ} sx uX ★
+    ≡ just (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ q ⦄ (id (＇ X)) ⦃ nonstar-X ⦄)
+sealBack-⁻ {μ = μ} {X = X} sealed⁻ uX q vX =
+  cong (λ r → just (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ {μ = μ} r ⦄ (id (＇ X))
+                      ⦃ nonstar-X ⦄))
+    (uip uX q)
+sealBack-⁻ kept uX q vX with trans (sym vX) (trans (sym uX) q)
+sealBack-⁻ kept uX q vX | ()
+sealBack-⁻ sealed⁺ uX q vX with trans (sym uX) q
+sealBack-⁻ sealed⁺ uX q vX | ()
+
+-- a tag at a variable, embedded and read back
+tag-rt : ∀ {Δ} {μ ν : Env∼ Δ} {A X u v} (s : SealEnv μ ν)
+    (sx : Sealed u v) (eq : u ≡ X∼★) (νX : ν ‼ X ≡ v) (uX : μ ‼ X ≡ u)
+    (c : μ ⊢ A ∼ ＇ X) (a : NonStar A)
+  → ⌊ ⌈ c ⌉ˢ s ⌋ˢ s ≡ just c
+  → ⌊ tagVar s sx eq νX c a ⌋ˢ s
+    ≡ just (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ (trans uX eq) ⦄ c ⦃ a ⦄)
+tag-rt {X = X} s kept eq νX uX c a ih rewrite ih =
+  cong (λ r → just (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ r ⦄ c ⦃ a ⦄)) (uip _ _)
+tag-rt {μ = μ} {X = X} s sealed⁺ eq νX uX (id (＇ X)) nonstar-X ih =
+  unsealBack-⁺ {μ = μ} (s ‼ˢ X) refl (trans uX eq) νX
+tag-rt s sealed⁺ eq νX uX (？ c) () ih
+tag-rt s sealed⁺ eq νX uX c@(inst_ d B≢★) a ih =
+  ⊥-elim (ev-var-target c a nonvar-all)
+tag-rt s sealed⁻ () νX uX c a ih
+
+-- a projection at a variable, embedded and read back
+proj-rt : ∀ {Δ} {μ ν : Env∼ Δ} {B X u v} (s : SealEnv μ ν)
+    (sx : Sealed u v) (eq : u ≡ ★∼X) (νX : ν ‼ X ≡ v) (uX : μ ‼ X ≡ u)
+    (c : μ ⊢ ＇ X ∼ B) (b : NonStar B)
+  → ⌊ ⌈ c ⌉ˢ s ⌋ˢ s ≡ just c
+  → ⌊ projVar s sx eq νX c b ⌋ˢ s
+    ≡ just (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ (trans uX eq) ⦄ c ⦃ b ⦄)
+proj-rt {X = X} s kept eq νX uX c b ih rewrite ih =
+  cong (λ r → just (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ r ⦄ c ⦃ b ⦄)) (uip _ _)
+proj-rt {μ = μ} {X = X} s sealed⁻ eq νX uX (id (＇ X)) nonstar-X ih =
+  sealBack-⁻ {μ = μ} (s ‼ˢ X) refl (trans uX eq) νX
+proj-rt s sealed⁻ eq νX uX (c !) () ih
+proj-rt s sealed⁻ eq νX uX c@(gen_ d A≢★) b ih =
+  ⊥-elim (ev-var-source c b nonvar-all)
+proj-rt s sealed⁺ () νX uX c b ih
+
+⌊⌈⌉⌋ˢ : ∀ {Δ} {μ ν : Env∼ Δ} {A B} (c : μ ⊢ A ∼ B) (s : SealEnv μ ν)
+  → ⌊ ⌈ c ⌉ˢ s ⌋ˢ s ≡ just c
+⌊⌈⌉⌋ˢ (id a) s = refl
+⌊⌈⌉⌋ˢ (c ↦ d) s rewrite ⌊⌈⌉⌋ˢ c (flipˢ s) | ⌊⌈⌉⌋ˢ d s = refl
+⌊⌈⌉⌋ˢ (∀ᶜ c) s rewrite ⌊⌈⌉⌋ˢ c (keepˢ s) = refl
+⌊⌈⌉⌋ˢ (_! ⦃ g ⦄ ⦃ ⇒∼★ ⦄ c ⦃ a ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (_! ⦃ g ⦄ ⦃ ι∼★ ⦄ c ⦃ a ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (_! ⦃ g ⦄ ⦃ ∀∼★ ⦄ c ⦃ a ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (_! ⦃ g ⦄ ⦃ X∼★ᶜ e ⦄ c ⦃ a ⦄) s rewrite ⌊⌈⌉⌋ˢ c s =
+  cong (λ r → just (_! ⦃ g ⦄ ⦃ X∼★ᶜ r ⦄ c ⦃ a ⦄)) (uip _ _)
+⌊⌈⌉⌋ˢ (_! ⦃ ＇ X ⦄ ⦃ X∼★ᵍ e ⦄ c ⦃ a ⦄) s =
+  tag-rt s (s ‼ˢ X) e refl refl c a (⌊⌈⌉⌋ˢ c s)
+⌊⌈⌉⌋ˢ (？_ ⦃ g ⦄ ⦃ ★∼⇒ ⦄ c ⦃ b ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (？_ ⦃ g ⦄ ⦃ ★∼ι ⦄ c ⦃ b ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (？_ ⦃ g ⦄ ⦃ ★∼∀ ⦄ c ⦃ b ⦄) s rewrite ⌊⌈⌉⌋ˢ c s = refl
+⌊⌈⌉⌋ˢ (？_ ⦃ g ⦄ ⦃ ★∼Xᶜ e ⦄ c ⦃ b ⦄) s rewrite ⌊⌈⌉⌋ˢ c s =
+  cong (λ r → just (？_ ⦃ g ⦄ ⦃ ★∼Xᶜ r ⦄ c ⦃ b ⦄)) (uip _ _)
+⌊⌈⌉⌋ˢ (？_ ⦃ ＇ X ⦄ ⦃ ★∼Xᵍ e ⦄ c ⦃ b ⦄) s =
+  proj-rt s (s ‼ˢ X) e refl refl c b (⌊⌈⌉⌋ˢ c s)
+⌊⌈⌉⌋ˢ (inst_ c h) s rewrite ⌊⌈⌉⌋ˢ c (sealed⁺ ∷ s) = refl
+⌊⌈⌉⌋ˢ (gen_ c h) s rewrite ⌊⌈⌉⌋ˢ c (keepˢ s) = refl
+⌊⌈⌉⌋ˢ bot-elim s = refl
+⌊⌈⌉⌋ˢ bot-intro s = refl
+
 ⌊_⌋ : ∀ {Δ} {μ : Env∼ Δ} {A B} → μ ⊢ A ⇝ B → Maybe (μ ⊢ A ∼ B)
-⌊ id a ⌋ = just (id a)
-⌊ c ↦ d ⌋ = ⌊ c ⌋ >>= λ c′ → ⌊ d ⌋ >>= λ d′ → just (c′ ↦ d′)
-⌊ ∀ᶜ c ⌋ = Maybe.map ∀ᶜ_ ⌊ c ⌋
-⌊ _! ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ = Maybe.map (λ c′ → _! ⦃ g ⦄ ⦃ e ⦄ c′ ⦃ a ⦄) ⌊ c ⌋
-⌊ ？_ ⦃ g ⦄ ⦃ e ⦄ c ⦃ a ⦄ ⌋ = Maybe.map (λ c′ → ？_ ⦃ g ⦄ ⦃ e ⦄ c′ ⦃ a ⦄) ⌊ c ⌋
-⌊ inst_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ = Maybe.map (λ c′ → inst_ ⦃ n ⦄ ⦃ z ⦄ c′ h) ⌊ c ⌋
-⌊ gen_ ⦃ n ⦄ ⦃ z ⦄ c h ⌋ = Maybe.map (λ c′ → gen_ ⦃ n ⦄ ⦃ z ⦄ c′ h) ⌊ c ⌋
-⌊ bot-elim ⌋ = just bot-elim
-⌊ bot-intro ⌋ = just bot-intro
-⌊ X ♯ R ⌋ = nothing
-⌊ X ♭ R ⌋ = nothing
-⌊ ∀♯ c ⌋ = nothing
+⌊ c ⌋ = ⌊ c ⌋ˢ none
 
 ⌊⌈⌉⌋ : ∀ {Δ} {μ : Env∼ Δ} {A B} (c : μ ⊢ A ∼ B) → ⌊ ⌈ c ⌉ ⌋ ≡ just c
-⌊⌈⌉⌋ (id a) = refl
-⌊⌈⌉⌋ (c ↦ d) rewrite ⌊⌈⌉⌋ c | ⌊⌈⌉⌋ d = refl
-⌊⌈⌉⌋ (∀ᶜ c) rewrite ⌊⌈⌉⌋ c = refl
-⌊⌈⌉⌋ (c !) rewrite ⌊⌈⌉⌋ c = refl
-⌊⌈⌉⌋ (？ c) rewrite ⌊⌈⌉⌋ c = refl
-⌊⌈⌉⌋ (inst_ c h) rewrite ⌊⌈⌉⌋ c = refl
-⌊⌈⌉⌋ (gen_ c h) rewrite ⌊⌈⌉⌋ c = refl
-⌊⌈⌉⌋ bot-elim = refl
-⌊⌈⌉⌋ bot-intro = refl
+⌊⌈⌉⌋ c = ⌊⌈⌉⌋ˢ c none
 
 -- the evidence of a cast term, packed with its indices
 record PackedEv (Δ : TyCtx) : Set where
@@ -2468,6 +2620,29 @@ module _ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
     where P = flipVar∼-to-★∼X∼★ (flipᵐ-‼⁻ μ X e)
   gcfrom (ig-flip g) X e = noig-sym (cross-to-★ s X P) (gcto g X P)
     where P = flipVar∼-to-★∼X∼★ (flipᵐ-‼⁻ μ X e)
+
+-- a renaming after s keeps its fields free of `inst` and `gen`
+ig-ren : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {ν′ : Env∼ Θ′}
+    {σ : Δ ⇒ˢ Θ} (ρ : Θ ⇒ʳ Θ′) (eν : ∀ X → ν′ ‼ ρ X ≡ ν ‼ X)
+    {s : SubstEnv∼ μ ν σ}
+  → NoIGEnv s → NoIGEnv (renAfter {ν′ = ν′} ρ eν s)
+gself (ig-ren ρ eν {s} g) X = noig-rename ρ eν (self s X) (gself g X)
+gto (ig-ren ρ eν {s} g) X e = noig-rename ρ eν (to-★ s X e) (gto g X e)
+gfrom (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (from-★ s X e) (gfrom g X e)
+gcto (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (cross-to-★ s X e) (gcto g X e)
+gcfrom (ig-ren ρ eν {s} g) X e =
+  noig-rename ρ eν (cross-from-★ s X e) (gcfrom g X e)
+
+-- the identity environment's fields are identities, tags and
+-- projections
+ig-idE : ∀ {Δ} {μ : Env∼ Δ} → NoIGEnv (idE {μ = μ})
+gself ig-idE X = tt
+gto ig-idE X e = tt
+gfrom ig-idE X e = tt
+gcto ig-idE X e = tt
+gcfrom ig-idE X e = tt
 
 -- substitution keeps a head that is not `inst`
 subst-notinst : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}

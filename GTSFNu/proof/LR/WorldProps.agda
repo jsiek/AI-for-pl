@@ -4,7 +4,8 @@ module proof.LR.WorldProps where
 --   * Properties of worlds (notes/logrel-dgg.md, Section 6.9, lemma 1):
 --     renaming descriptors, entries and tags along store embeddings is
 --     the identity at the identity embedding and respects composition,
---     so world extension is reflexive and transitive.
+--     so world extension is reflexive and transitive.  The worlds with
+--     new names extend the world (`pairW⊒`, `onlyW⊒`).
 --   * Composition of embeddings is associative with the identity as
 --     unit; this holds on the nose because embeddings are canonical
 --     (the left unit law, `∘↪-idˡ`, is in `proof.LR.World`).
@@ -26,7 +27,7 @@ open import Relation.Binary.PropositionalEquality
 
 open import Types
 open import Consistency
-  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; _∘↪_;
+  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_;
          toRenameᵗ-∘)
 open import proof.TypeInTermSubst using (toRename-id-eq; renameᵗ-id;
   StoreRename-wk-bind; renameᵗ-pointwise-id)
@@ -452,6 +453,36 @@ renameTag-∘ πL ηL πR ηR (nothing , e)
       (trans (tags≡ e′ (toRenameᵗ (ρL e) X))
         (trans (cong (renameTag (ρL e′) (ρR e′)) (tags≡ e X))
           (renameTag-∘ (ρL e′) (ρL e) (ρR e′) (ρR e) (tag w X))))
+
+------------------------------------------------------------------------
+-- The worlds with new names extend the world
+------------------------------------------------------------------------
+
+-- `δ ↑ᴵ pairW⊒ w np` is `δ ↑ᴾ np`, and `δ ↑ᴵ onlyW⊒ w no` is
+-- `δ ↑ᴼ no`, by definition
+-- (the new left name's tag t is free: `tags≡` concerns the old names)
+pairW⊒ : ∀ (w : World) (np : NewPair w) t → pairW w np t ⊒ w
+pairW⊒ w np t =
+  ext wk↪ᵗ (ρᴺ np) wk↪ᵗ (coh-step (stepᴺ np)) (Step1-grows (stepᴺ np))
+    (λ X → cong (λ Y → renameTag wk↪ᵗ (ρᴺ np) (tag w Y))
+      (toRename-id-eq X))
+    StoreRename-wk-bind
+
+leftW⊒ : ∀ (w : World) t → leftW w t ⊒ w
+leftW⊒ w t =
+  ext wk↪ᵗ id↪ᵗ id↪ᵗ (coh-id (pre w)) Grows-id
+    (λ X → cong (λ Y → renameTag wk↪ᵗ id↪ᵗ (tag w Y)) (toRename-id-eq X))
+    StoreRen-id
+
+onlyW⊒ : ∀ (w : World) (no : NewOnly w) t → onlyW w no t ⊒ w
+onlyW⊒ w no t = leftW⊒ w t
+
+-- a new link for a right type is one for an equal type, with the same
+-- entry
+NewLink-≡ : ∀ {w : World} {T T′ : Ty (ΔR w)}
+  → T ≡ T′ → NewLink w T → NewLink w T′
+NewLink-≡ eq nl =
+  newLink (βᴸ nl) (trans (sym eq) (isName nl)) (entryᴸ nl) (link-ok nl)
 
 ------------------------------------------------------------------------
 -- The right run's steps

@@ -50,7 +50,8 @@ open import Primitives using (Const; Prim; constTy; primArgTy; primResultTy)
 open import CastTerms
   using
     (Term; Value; ⟨_,_,_⟩; _⊢_⦂_; `_ ; ƛ_; _·_; Λ_;
-     _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; blame)
+     $; _⊕[_]_; _⟨_⟩; blame)
+open import Elaborate using (tyApp)
 
 open import proof.DGG.CtxImp
 
@@ -128,13 +129,15 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
       -------------------------------------------
     → W ∣ γ ⊢² Λ V ⊑ M ∶ q
 
+  -- A type application is the binder the compiler produces
+  -- (`Elaborate.tyApp`): both sides instantiate, or the left only.
   •⊑•² : ∀ {M M′ C C′ A A′}
     → (p∀ : `∀ C ⊑ᵂ⟨ W ⟩ `∀ C′)
     → W ∣ γ ⊢² M ⊑ M′ ∶ p∀
     → (q : A ⊑ᵂ⟨ W ⟩ A′)
     → (r : (C [ A ]ᵗ) ⊑ᵂ⟨ W ⟩ (C′ [ A′ ]ᵗ))
       --------------------------------------------------
-    → W ∣ γ ⊢² M ⦂∀ C [ A ] ⊑ M′ ⦂∀ C′ [ A′ ] ∶ r
+    → W ∣ γ ⊢² tyApp M C A ⊑ tyApp M′ C′ A′ ∶ r
 
   •⊑² : ∀ {M M′ C A B}
     → (p∀ : `∀ C ⊑ᵂ⟨ W ⟩ B)
@@ -142,7 +145,7 @@ data _∣_⊢²_⊑_∶_ {Δᴸ Δᴿ Δ}
     → (q : A ⊑ᵂ⟨ W ⟩ ★)
     → (r : (C [ A ]ᵗ) ⊑ᵂ⟨ W ⟩ B)
       ----------------------------------------
-    → W ∣ γ ⊢² M ⦂∀ C [ A ] ⊑ M′ ∶ r
+    → W ∣ γ ⊢² tyApp M C A ⊑ M′ ∶ r
 
   κ⊑κ² : ∀ (κ : Const)
     → (p : constTy κ ⊑ᵂ⟨ W ⟩ constTy κ)

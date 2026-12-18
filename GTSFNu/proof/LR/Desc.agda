@@ -30,11 +30,17 @@ module proof.LR.Desc where
 --     (no function extensionality).
 --   * Renaming along order-preserving embeddings of the stores.
 --   * Well-formedness (`WFDesc`): paired variables are right-sealed.
---     `OnlyS` adds that the right values have type `★`: the outermost
---     right wrapper is a tag, or there is none and the core relates
---     into `★` (the descriptors a left-only `∀` clause quantifies over,
---     notes/logrel-dgg.md, Gaps D1 and D2).
+--   * The entries a `∀` clause tags its new left name with
+--     (notes/overview.md, "New names"): for a new
+--     pair of names, sealed outermost by the left name on the left and
+--     by the right name on the right, with the right name's binding as
+--     representation (`PairEntry`); for a left name only, sealed
+--     outermost by it, with right values of type `★`: the outermost
+--     right wrapper is a tag, or there is none and the core relates into
+--     `★` (`OnlyEntry`, notes/logrel-dgg.md, Gaps D1 and D2).
 
+open import Data.Fin using () renaming (zero to fzero)
+open import Data.Nat using (suc)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
 import Data.Vec as Vec
@@ -136,36 +142,6 @@ renameTag σL σR (just Y , e) = just (renameVar σR Y) , renameEntry σL σR e
 renameTag σL σR (nothing , e) = nothing , renameEntry σL σR e
 
 ------------------------------------------------------------------------
--- Sealed descriptors
-------------------------------------------------------------------------
-
--- a descriptor under seals: the left values are sealed by Xs and the
--- right values wrapped by Ys (outermost first), around values related
--- by the descriptor
-record SDesc (ΔL ΔR : TyCtx) : Set where
-  constructor sdesc
-  field
-    sealsL : List (TyVar ΔL)
-    sealsR : List (Wrap ΔR)
-    core : Desc ΔL ΔR
-
-open SDesc public
-
-plain : ∀ {ΔL ΔR} → Desc ΔL ΔR → SDesc ΔL ΔR
-plain c = sdesc [] [] c
-
-leftTyS : ∀ {ΔL ΔR} → SDesc ΔL ΔR → Ty ΔL
-leftTyS (sdesc Xs Ys c) = repL Xs c
-
-rightTyS : ∀ {ΔL ΔR} → SDesc ΔL ΔR → Ty ΔR
-rightTyS (sdesc Xs Ys c) = repR Ys c
-
-renameSDesc : ∀ {ΔL ΔL′ ΔR ΔR′}
-  → ΔL ↪ᵗ ΔL′ → ΔR ↪ᵗ ΔR′ → SDesc ΔL ΔR → SDesc ΔL′ ΔR′
-renameSDesc σL σR (sdesc Xs Ys c) =
-  sdesc (map (renameVar σL) Xs) (map (renameWrap σR) Ys) (renameDesc σL σR c)
-
-------------------------------------------------------------------------
 -- Well-formed descriptors
 ------------------------------------------------------------------------
 
@@ -183,9 +159,6 @@ WFDesc (desc {Φ = Φ} p env envR) =
   (∀ {Z Y′} → Φ ∋ Z ↔ Y′ → RSealed (lookup env Z) (lookup envR Y′))
   × (∀ {Y′} → Φ ∋ Y′ orphan → lookup envR Y′ ≡ ★)
 
-WFS : ∀ {ΔL ΔR} → SDesc ΔL ΔR → Set
-WFS c = WFDesc (core c)
-
 -- the core's derivation relates into `★`
 CoreStar : ∀ {ΔL ΔR} → Desc ΔL ΔR → Set
 CoreStar (desc {A′ = A′} p env envR) = A′ ≡ ★
@@ -197,7 +170,20 @@ RightStar [] c = CoreStar c
 RightStar (rseal Y ∷ Ys) c = ⊥
 RightStar (rtag Y ∷ Ys) c = ⊤
 
--- the descriptors a left-only clause quantifies over: well formed, with
--- right type `★` (notes/logrel-dgg.md, Gaps D1 and D2)
-OnlyS : ∀ {ΔL ΔR} → SDesc ΔL ΔR → Set
-OnlyS c = WFS c × RightStar (sealsR c) (core c)
+-- the entry of a new pair of names: sealed outermost by the left name
+-- (variable 0) and by the right name β, whose contents have β's binding
+-- R as type
+data PairEntry {ΔL ΔR} (β : TyVar ΔR) (R : Ty ΔR) :
+    Entry (suc ΔL) ΔR → Set where
+  pair-entry : ∀ {Xs Ys c}
+    → WFDesc c
+    → repR Ys c ≡ R
+    → PairEntry β R (seals fzero Xs (rseal β ∷ Ys) c)
+
+-- the entry of a new left name only: sealed outermost by it, with right
+-- values of type `★` (notes/logrel-dgg.md, Gaps D1 and D2)
+data OnlyEntry {ΔL ΔR} : Entry (suc ΔL) ΔR → Set where
+  only-entry : ∀ {Xs Ys c}
+    → WFDesc c
+    → RightStar Ys c
+    → OnlyEntry (seals fzero Xs Ys c)

@@ -24,6 +24,7 @@ module proof.LR.GroundAgree where
 --         against `(inst)!`).
 
 open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Product using (_×_; _,_)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using () renaming (suc to sucℕ)
 open import Data.Unit using (tt)
@@ -39,6 +40,7 @@ open import proof.ImprecisionConsistency using (shift-occurs; unshift-occurs)
 open import TypeRenaming
   using (rename-occurs; unrename-occurs; ext-injective; fin-suc-injective)
 open import proof.LR.ConvBase using (↔-only-⊥)
+open import proof.LR.PrecisionSubst using (only★; ∀⊑ᴸ★⊥)
 
 private
   variable
@@ -241,6 +243,32 @@ shape-cast bot-intro na nb = refl
 -- Precision relates the shapes
 ------------------------------------------------------------------------
 
+down-sv : ∀ (s : Shape (sucℕ Δ)) {X} → down s ≡ sv X → s ≡ sv (suc X)
+down-sv (sb ι) ()
+down-sv (sv zero) ()
+down-sv (sv (suc Y)) refl = refl
+down-sv sf ()
+down-sv sa ()
+down-sv sn ()
+
+noZero : ∀ {X : TyVar Δ} → zero ∈ᵗ ＇ (suc X) → ⊥
+noZero ()
+
+-- only a variable has a variable shape
+shape-sv : ∀ (A : Ty Δ) {X} → shapeOf A ≡ sv X → A ≡ ＇ X
+shape-sv (＇ Y) refl = refl
+shape-sv (‵ ι) ()
+shape-sv ★ ()
+shape-sv (A ⇒ B) ()
+shape-sv (`∀ A) eq with occurs? zero A
+shape-sv (`∀ A) eq | present i with shape-sv A (down-sv (shapeOf A) eq)
+shape-sv (`∀ A) eq | present i | refl = ⊥-elim (noZero i)
+shape-sv (`∀ A) () | absent n
+
+nv-sv : ∀ {A : Ty Δ} {X} → NonVar A → shapeOf A ≢ sv X
+nv-sv {A = A} nv eq with shape-sv A eq
+nv-sv {A = .(＇ _)} () eq | refl
+
 data ShapeRel {Δ Δ′} (Φ : Corr Δ Δ′) : Shape Δ → Shape Δ′ → Set where
   rb : ∀ {ι} → ShapeRel Φ (sb ι) (sb ι)
   rv : ∀ {X Y} → Φ ∋ X ↔ Y → ShapeRel Φ (sv X) (sv Y)
@@ -248,31 +276,39 @@ data ShapeRel {Δ Δ′} (Φ : Corr Δ Δ′) : Shape Δ → Shape Δ′ → Set
   ra : ShapeRel Φ sa sa
 
 -- a variable below `★` is left-only
-only★ : ∀ {Φ : Corr Δ Δ′} {A X} → Φ ⊢ A ⊑ ★ → X ∈ᵗ A → Φ ∋ X only
-only★ ★⊑★ ()
-only★ (⇒⊑★ p q) (∈-fun-left i) = only★ p i
-only★ (⇒⊑★ p q) (∈-fun-right n i) = only★ q i
-only★ ι⊑★ ()
-only★ (X⊑★ o) var-∈ = o
-only★ (∀⊑ a z p) (∈-all i) with only★ p i
-only★ (∀⊑ a z p) (∈-all i) | only-only o = o
-only★ (∀⊑★ p) (∈-all i) with only★ p i
-only★ (∀⊑★ p) (∈-all i) | only-dead o = o
-only★ bot⊑★ (∈-all ())
-
 ↔-fun : ∀ {Φ : Corr Δ Δ′} {X Y Y′} → Φ ∋ X ↔ Y → Φ ∋ X ↔ Y′ → Y ≡ Y′
 ↔-fun ↔-here ↔-here = refl
 ↔-fun (↔-pair x) (↔-pair y) = cong suc (↔-fun x y)
 ↔-fun (↔-only x) (↔-only y) = ↔-fun x y
 ↔-fun (↔-dead x) (↔-dead y) = ↔-fun x y
 ↔-fun (↔-gonly x) (↔-gonly y) = cong suc (↔-fun x y)
+↔-fun (↔-rvar x) (↔-rvar y) = cong suc (↔-fun x y)
+↔-fun ↔-link-here ↔-link-here = refl
+↔-fun (↔-link x) (↔-link y) = ↔-fun x y
 
-↔-inj : ∀ {Φ : Corr Δ Δ′} {X X′ Y} → Φ ∋ X ↔ Y → Φ ∋ X′ ↔ Y → X ≡ X′
-↔-inj ↔-here ↔-here = refl
-↔-inj (↔-pair x) (↔-pair y) = cong suc (↔-inj x y)
-↔-inj (↔-only x) (↔-only y) = cong suc (↔-inj x y)
-↔-inj (↔-dead x) (↔-dead y) = cong suc (↔-inj x y)
-↔-inj (↔-gonly x) (↔-gonly y) = cong suc (↔-inj x y)
+-- Y's only partner is X, and Y is not an `rvar` (two links may target
+-- one `rvar`).  Example: under `link Y (link Y Φ)` both 0 and 1 are
+-- partners of Y, so a right occurrence of Y does not say which.
+Sole : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → TyVar Δ′ → Set
+Sole Φ X Y = (∀ {X′} → Φ ∋ X′ ↔ Y → X′ ≡ X) × (Φ ∋ Y rv → ⊥)
+
+sole-here : ∀ {Φ : Corr Δ Δ′} → Sole (pair Φ) zero zero
+sole-here = (λ { ↔-here → refl }) , (λ ())
+
+sole-pair : ∀ {Φ : Corr Δ Δ′} {X Y} → Sole Φ X Y
+  → Sole (pair Φ) (suc X) (suc Y)
+sole-pair (u , nr) =
+  (λ { (↔-pair x) → cong suc (u x) }) , (λ { (rv-pair y) → nr y })
+
+sole-only : ∀ {Φ : Corr Δ Δ′} {X Y} → Sole Φ X Y → Sole (only Φ) (suc X) Y
+sole-only (u , nr) =
+  (λ { (↔-only x) → cong suc (u x) }) , (λ { (rv-only y) → nr y })
+
+sole-link : ∀ {Φ : Corr Δ Δ′} {X Y Y′} → Φ ∋ Y′ rv → Sole Φ X Y
+  → Sole (link Y′ Φ) (suc X) Y
+sole-link y (u , nr) =
+  (λ { ↔-link-here → ⊥-elim (nr y) ; (↔-link x) → cong suc (u x) }) ,
+  (λ { (rv-link y′) → nr y′ })
 
 -- a paired variable occurs on the left exactly when its partner occurs
 -- on the right
@@ -289,22 +325,24 @@ mutual
   pair→ ι⊑★ x ()
   pair→ (X⊑★ o) x var-∈ = ⊥-elim (↔-only-⊥ x o)
   pair→ (∀⊑ a z p) x (∈-all i) = pair→ p (↔-only x) i
+  pair→ (∀⊑ᴸ y a z p) x (∈-all i) = pair→ p (↔-link x) i
   pair→ r@(∀⊑★ p) x i = ⊥-elim (↔-only-⊥ x (only★ r i))
   pair→ bot-elim x (∈-all ())
   pair→ bot⊑★ x (∈-all ())
 
-  pair← : ∀ {Φ : Corr Δ Δ′} {A B X Y} → Φ ⊢ A ⊑ B → Φ ∋ X ↔ Y
+  pair← : ∀ {Φ : Corr Δ Δ′} {A B X Y} → Φ ⊢ A ⊑ B → Sole Φ X Y
     → Y ∈ᵗ B → X ∈ᵗ A
   pair← ★⊑★ x ()
   pair← ι⊑ι x ()
-  pair← (X⊑Y x′) x var-∈ rewrite ↔-inj x x′ = var-∈
+  pair← (X⊑Y x′) (u , nr) var-∈ rewrite u x′ = var-∈
   pair← (⇒⊑⇒ p q) x (∈-fun-left i) = ∈-fun-left (pair← p x i)
   pair← (⇒⊑⇒ p q) x (∈-fun-right n i) = ∈⇒R (pair← q x i)
-  pair← (∀⊑∀ p) x (∈-all i) = ∈-all (pair← p (↔-pair x) i)
+  pair← (∀⊑∀ p) x (∈-all i) = ∈-all (pair← p (sole-pair x) i)
   pair← (⇒⊑★ p q) x ()
   pair← ι⊑★ x ()
   pair← (X⊑★ o) x ()
-  pair← (∀⊑ a z p) x i = ∈-all (pair← p (↔-only x) i)
+  pair← (∀⊑ a z p) x i = ∈-all (pair← p (sole-only x) i)
+  pair← (∀⊑ᴸ y a z p) x i = ∈-all (pair← p (sole-link y x) i)
   pair← (∀⊑★ p) x ()
   pair← bot-elim x (∈-all ())
   pair← bot⊑★ x ()
@@ -316,6 +354,14 @@ downP (rv ↔-here) = ra
 downP (rv (↔-pair x)) = rv x
 downP rf = rf
 downP ra = ra
+
+downL : ∀ {Φ : Corr Δ Δ′} {Y s s′} → ShapeRel (link Y Φ) s s′
+  → s ≢ sv zero → ShapeRel Φ (down s) s′
+downL rb ne = rb
+downL (rv ↔-link-here) ne = ⊥-elim (ne refl)
+downL (rv (↔-link x)) ne = rv x
+downL rf ne = rf
+downL ra ne = ra
 
 downO : ∀ {Φ : Corr Δ Δ′} {s s′} → ShapeRel (only Φ) s s′
   → ShapeRel Φ (down s) s′
@@ -337,7 +383,7 @@ shape-prec {C = `∀ A} {`∀ B} (∀⊑∀ p) ne | present i =
   where j = pair→ p ↔-here i
 shape-prec {C = `∀ A} {`∀ B} (∀⊑∀ p) ne | absent n with occurs? zero B
 shape-prec {C = `∀ A} {`∀ B} (∀⊑∀ p) ne | absent n | present j =
-  ⊥-elim (∈∉ (pair← p ↔-here j) n)
+  ⊥-elim (∈∉ (pair← p sole-here j) n)
 shape-prec {C = `∀ A} {`∀ B} (∀⊑∀ p) ne | absent n | absent m = ra
 shape-prec (⇒⊑★ p q) ne = ⊥-elim (ne refl)
 shape-prec ι⊑★ ne = ⊥-elim (ne refl)
@@ -345,6 +391,9 @@ shape-prec (X⊑★ o) ne = ⊥-elim (ne refl)
 shape-prec {C = `∀ A} {C′} (∀⊑ a z p) ne =
   subst (λ s → ShapeRel _ s (shapeOf C′)) (sym (shape-in z))
     (downO (shape-prec p ne))
+shape-prec {C = `∀ A} {C′} (∀⊑ᴸ y a z p) ne =
+  subst (λ s → ShapeRel _ s (shapeOf C′)) (sym (shape-in z))
+    (downL (shape-prec p ne) (nv-sv a))
 shape-prec (∀⊑★ p) ne = ⊥-elim (ne refl)
 shape-prec bot-elim ne = ra
 shape-prec bot⊑★ ne = ⊥-elim (ne refl)
@@ -407,32 +456,6 @@ down≡sa sf () ne
 down≡sa sa refl ne = refl
 down≡sa sn () ne
 
-down-sv : ∀ (s : Shape (sucℕ Δ)) {X} → down s ≡ sv X → s ≡ sv (suc X)
-down-sv (sb ι) ()
-down-sv (sv zero) ()
-down-sv (sv (suc Y)) refl = refl
-down-sv sf ()
-down-sv sa ()
-down-sv sn ()
-
-noZero : ∀ {X : TyVar Δ} → zero ∈ᵗ ＇ (suc X) → ⊥
-noZero ()
-
--- only a variable has a variable shape
-shape-sv : ∀ (A : Ty Δ) {X} → shapeOf A ≡ sv X → A ≡ ＇ X
-shape-sv (＇ Y) refl = refl
-shape-sv (‵ ι) ()
-shape-sv ★ ()
-shape-sv (A ⇒ B) ()
-shape-sv (`∀ A) eq with occurs? zero A
-shape-sv (`∀ A) eq | present i with shape-sv A (down-sv (shapeOf A) eq)
-shape-sv (`∀ A) eq | present i | refl = ⊥-elim (noZero i)
-shape-sv (`∀ A) () | absent n
-
-nv-sv : ∀ {A : Ty Δ} {X} → NonVar A → shapeOf A ≢ sv X
-nv-sv {A = A} nv eq with shape-sv A eq
-nv-sv {A = .(＇ _)} () eq | refl
-
 -- the body of a `∀` over a dead variable does not mention it
 deadShape : ∀ {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → shapeOf (`∀ A) ≡ sa
 deadShape {A = A} p with occurs? zero A
@@ -450,6 +473,7 @@ injOf-sf ι⊑★ () i
 injOf-sf (X⊑★ o) () i
 injOf-sf {B = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf-sf p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)) {V = V} i
+injOf-sf (∀⊑ᴸ y a z p) eq i = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf-sf (∀⊑★ p) eq i with trans (sym (deadShape p)) eq
 injOf-sf (∀⊑★ p) eq i | ()
 injOf-sf bot⊑★ () i
@@ -463,6 +487,7 @@ injOf-sa (X⊑★ o) () i
 injOf-sa {B = `∀ A} (∀⊑ a z p) eq {V = V} i =
   injOf-sa p
     (down≡sa (shapeOf A) (trans (sym (shape-in z)) eq) (nv-sv a)) {V = V} i
+injOf-sa (∀⊑ᴸ y a z p) eq i = ⊥-elim (∀⊑ᴸ★⊥ z p)
 injOf-sa (∀⊑★ p) eq i = i
 injOf-sa bot⊑★ eq i = tt
 
@@ -488,6 +513,7 @@ injOf-all {B = B} r ra | sa = injOf-sa r eq
 ⊑★⇒★ (X⊑★ o) ()
 ⊑★⇒★ {B = `∀ A} (∀⊑ a z p) eq =
   ∀⊑ a z (⊑★⇒★ p (down≡sf (shapeOf A) (trans (sym (shape-in z)) eq)))
+⊑★⇒★ (∀⊑ᴸ y a z p) eq = ⊥-elim (∀⊑ᴸ★⊥ z p)
 ⊑★⇒★ (∀⊑★ p) eq with trans (sym (deadShape p)) eq
 ⊑★⇒★ (∀⊑★ p) eq | ()
 ⊑★⇒★ bot⊑★ ()

@@ -60,8 +60,7 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps using (𝒱-resp; transportI-id)
-open import proof.LR.Monotone using (𝒱-mono; GoodI; GoodI-↑;
-  𝒱≤-cast)
+open import proof.LR.Monotone using (𝒱-mono; 𝒱≤-cast)
 
 ------------------------------------------------------------------------
 -- Prefixes
@@ -195,12 +194,12 @@ release-coh {w₂} {w′} e p X =
     (σ : Θ ↪ᵗ storeR w)
     (c : Coh p (pre w) σ id↪ᵗ) (h : StoreRen σ Σ (ΣR w))
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → GoodI δ → 𝒱 d n q (replayW w p Σ) δ Vl Vr
+  → 𝒱 d n q (replayW w p Σ) δ Vl Vr
   → 𝒱 d n q w δ Vl (renameᵗᵐ σ Vr)
-𝒱-release d n q w p σ c h {δ} {Vl} g r =
+𝒱-release d n q w p σ c h {δ} {Vl} r =
   subst (λ V → 𝒱 d n q w δ V _) (renameᵗᵐ-id Vl)
     (𝒱-resp d n q w (transportI-id δ)
-      (𝒱-mono d n q (release w p σ c h) g r))
+      (𝒱-mono d n q (release w p σ c h) r))
 
 ------------------------------------------------------------------------
 -- The expression relation across a replay
@@ -346,11 +345,10 @@ releaseExt {w′} {χsL = χsL} ok =
     {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
     {δ : Interp Δ Δ′ (ΔL w′) (ΔR w′)} {Ml : Term (ΔL w′)}
   → Coh room (pre w′) σ id↪ᵗ → StoreRen σ (applyStores χs₀ Σ₁) (ΣR w′)
-  → GoodI δ
   → Mr —→^ k₀ [ χs₀ ] W → Value W
   → ℰ ≻ (k₀ + n) q (replayW w′ p₀ Σ₁) δ Ml Mr
   → ℰ ≻ n q w′ δ Ml (renameᵗᵐ σ W)
-ℰ-replay≻ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR g r v =
+ℰ-replay≻ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≻ p₀ room σ
     {VR = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)}
     {VR′ = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)} r v
@@ -368,7 +366,6 @@ releaseExt {w′} {χsL = χsL} ok =
   mv {χsL = χsL} st {tags} ok le Vl rel =
     𝒱-release ≻ _ q (releaseArr w′ tags) room σ c hR
       {δ = δ ↑ᴵ e′}
-      (GoodI-↑ {δ = δ} g e′)
       (𝒱≤-cast ≻ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         {δ = δ ↑ᴵ e′} rel)
     where
@@ -381,11 +378,10 @@ releaseExt {w′} {χsL = χsL} ok =
     {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
     {δ : Interp Δ Δ′ (ΔL w′) (ΔR w′)} {Ml : Term (ΔL w′)}
   → Coh room (pre w′) σ id↪ᵗ → StoreRen σ (applyStores χs₀ Σ₁) (ΣR w′)
-  → GoodI δ
   → Mr —→^ k₀ [ χs₀ ] W → Value W
   → ℰ ≺ n q (replayW w′ p₀ Σ₁) δ Ml Mr
   → ℰ ≺ n q w′ δ Ml (renameᵗᵐ σ W)
-ℰ-replay≺ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR g r v =
+ℰ-replay≺ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≺ p₀ room σ
     {VR = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)}
     {VR′ = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)} r v
@@ -404,7 +400,6 @@ releaseExt {w′} {χsL = χsL} ok =
     𝒱≤-cast ≺ ≤′-refl le q (releaseArr w′ tags) {δ = δ ↑ᴵ e′}
       (𝒱-release ≺ n′ q (releaseArr w′ tags) room σ c hR
       {δ = δ ↑ᴵ e′}
-        (GoodI-↑ {δ = δ} g e′)
         (𝒱≤-cast ≺ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
           {δ = δ ↑ᴵ e′} rel))
     where

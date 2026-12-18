@@ -36,16 +36,15 @@ open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; $; _《_》; inj; blame)
 open import Reduction using (_—→_; β-id; tag-untag; blame-bot-intro)
 open import proof.LR.Precision
+open import proof.LR.Positions using (nvVar)
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.TypeSafety.Progress using (no-bot-value)
 open import proof.LR.Expression using (ℰ-stepL; ℰᵍ-blame)
 open import proof.LR.ConvBase using (ℰ-zero; ℰ-steps?; stay; step;
   ↔-only-⊥)
-open import proof.LR.CastLemma using (CastCase; good; ℰ-ids; varR;
-  caseId★; caseIdι; caseVarP; caseVarO; ren-refl; varAt; VarI; sL; sR;
-  νL; νR; toW; fromW; ι★-at)
-open import proof.LR.WorldProps using (⊒-refl)
+open import proof.LR.CastLemma using (CastCase; ℰ-ids; varW; caseId★;
+  caseIdι; caseVarP; caseVarO; VarI; ι★-at)
 
 ------------------------------------------------------------------------
 -- A source `∀X.X`: the hypothesis is empty
@@ -118,11 +117,13 @@ onlyNotIn : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A Y}
   → Φ ∋ X only → Φ ⊢ A ⊑ ＇ Y → X ∈ᵗ A → ⊥
 onlyNotIn o (X⊑Y x) var-∈ = ↔-only-⊥ x o
 onlyNotIn o (∀⊑ nv z q) (∈-all i) = onlyNotIn (only-only o) q i
+onlyNotIn o (∀⊑ᴸ y nv z q) (∈-all i) = onlyNotIn (only-link o) q i
 
 -- no variable occurs in a type below a base type
 onlyNotInι : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {X A ι}
   → Φ ⊢ A ⊑ ‵ ι → X ∈ᵗ A → ⊥
 onlyNotInι (∀⊑ nv z q) (∈-all i) = onlyNotInι q i
+onlyNotInι (∀⊑ᴸ y nv z q) (∈-all i) = onlyNotInι q i
 
 -- an `inst` never targets a variable (`castVar` at its body)
 instNotVar : ∀ {Δ} {ν : Env∼ Δ} {A : Ty (suc Δ)} {Z : TyVar Δ}
@@ -162,7 +163,9 @@ belowBot : ∀ {Δ Δ′} {Ψ : Corr Δ Δ′} {A X}
   → Ψ ⊢ A ⊑ `∀ (＇ zero) → X ∈ᵗ A → ⊥
 belowBot (∀⊑∀ (X⊑Y ↔-here)) (∈-all ())
 belowBot (∀⊑∀ (∀⊑ nv z q)) i = onlyNotIn only-here q z
+belowBot (∀⊑∀ (∀⊑ᴸ y nv z q)) i = ⊥-elim (nvVar nv q)
 belowBot (∀⊑ nv z q) (∈-all i) = belowBot q i
+belowBot (∀⊑ᴸ y nv z q) (∈-all i) = belowBot q i
 
 -- left `∀ᶜ` into `∀X.X ⊑ ∀Y.Y`: the left source is `∀X.X` (empty)
 caseAllVar : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₁ : Ty (suc Δ)}
@@ -181,7 +184,9 @@ caseAllBotIntro c₁ d n p (∀⊑∀ (X⊑Y ↔-here)) =
   caseAllVar c₁ bot-intro d n p (∀⊑∀ (X⊑Y ↔-here))
 caseAllBotIntro c₁ d n p (∀⊑∀ (∀⊑ nv z q)) =
   ⊥-elim (onlyNotIn only-here q z)
+caseAllBotIntro c₁ d n p (∀⊑∀ (∀⊑ᴸ y nv z q)) = ⊥-elim (nvVar nv q)
 caseAllBotIntro c₁ d n p (∀⊑ nv z q) = ⊥-elim (belowBot q z)
+caseAllBotIntro c₁ d n p (∀⊑ᴸ y nv z q) = ⊥-elim (belowBot q z)
 
 ------------------------------------------------------------------------
 -- A left `bot-intro` blames
@@ -212,7 +217,7 @@ caseBotIntroL c′ d n p r w h pC pA vl vr hyp =
 caseIdι★ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
   → CastCase (id {μ = ν} (‵ ι)) (id {μ = ν′} ★)
 caseIdι★ {ι = ι} d n ι⊑★ ι⊑★ w h pC pA vl vr (t , r) =
-  ℰ-ids d n ι⊑★ w (‵ ι) ★ (good h) vl vr (ι★-at d n w r)
+  ℰ-ids d n ι⊑★ w (‵ ι) ★ vl vr (ι★-at d n w r)
 
 -- against the injection `ι!`: the right is already a value
 caseIdιInj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
@@ -221,11 +226,11 @@ caseIdιInj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
       (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (id (‵ ι)) ⦃ Ans = ns ⦄)
 caseIdιInj ≺ zero ι⊑ι ι⊑★ w h pC pA vl vr hyp = ℰ-zero ≺ ι⊑★ w
 caseIdιInj ≺ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , κ , refl , refl) =
-  ℰ-steps? ≺ (suc m) ι⊑★ w (good h) (step (β-id ($ κ))) stay ($ κ)
+  ℰ-steps? ≺ (suc m) ι⊑★ w (step (β-id ($ κ))) stay ($ κ)
     (($ κ) 《 inj 》) (refl , refl)
 caseIdιInj ≻ zero ι⊑ι ι⊑★ w h pC pA vl vr hyp = ℰ-zero ≻ ι⊑★ w
 caseIdιInj ≻ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , κ , refl , refl) =
-  ℰ-steps? ≻ (suc m) ι⊑★ w (good h) (step (β-id ($ κ))) stay ($ κ)
+  ℰ-steps? ≻ (suc m) ι⊑★ w (step (β-id ($ κ))) stay ($ κ)
     (($ κ) 《 inj 》) (refl , refl)
 
 -- the projection after the injection, when the proofs that the ground
@@ -236,8 +241,8 @@ untag : ∀ {Δ} {μ ν : Env∼ Δ} {ι} {V : Term Δ}
   → V ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (id (‵ ι)) ⦃ Ans = ns ⦄ ⌉ ⟩
       ⟨ ⌈ ？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = g′ ⦄ (id (‵ ι)) ⦃ Bns = ns′ ⦄ ⌉ ⟩
     —→ V
-untag ⦃ g ⦄ ⦃ g′ ⦄ nonstar-ι nonstar-ι v =
-  tag-untag ⦃ G∼★ = g ⦄ ⦃ ★∼G = g′ ⦄ ⦃ Gns = nonstar-ι ⦄ v
+untag ⦃ ι∼★ ⦄ ⦃ ★∼ι ⦄ nonstar-ι nonstar-ι v =
+  tag-untag ⦃ G∼★ = ι∼★ ⦄ ⦃ ★∼G = ★∼ι ⦄ ⦃ Gns = nonstar-ι ⦄ v
 
 -- against the projection `？ι`: the right takes the projection step
 caseIdιProj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
@@ -246,17 +251,17 @@ caseIdιProj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
       (？_ ⦃ Gᵍ = ‵ ι ⦄ ⦃ ★∼G = g ⦄ (id (‵ ι)) ⦃ Bns = ns ⦄)
 caseIdιProj ≺ zero ι⊑★ ι⊑ι w h pC pA vl vr hyp = ℰ-zero ≺ ι⊑ι w
 caseIdιProj ≺ (suc m) ι⊑★ ι⊑ι w h pC pA ($ κ)
-    (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g₀ ⦄ ⦃ Gns = ns₀ ⦄))
+    (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Gns = ns₀ ⦄))
     (t , refl , refl) =
-  ℰ-steps? ≺ (suc m) ι⊑ι w (good h) (step (β-id ($ κ)))
-    (step (untag ⦃ g = g₀ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
+  ℰ-steps? ≺ (suc m) ι⊑ι w (step (β-id ($ κ)))
+    (step (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
     (κ , refl , refl)
 caseIdιProj ≻ zero ι⊑★ ι⊑ι w h pC pA vl vr hyp = ℰ-zero ≻ ι⊑ι w
 caseIdιProj ≻ (suc m) ι⊑★ ι⊑ι w h pC pA ($ κ)
-    (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g₀ ⦄ ⦃ Gns = ns₀ ⦄))
+    (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Gns = ns₀ ⦄))
     (t , refl , refl) =
-  ℰ-steps? ≻ (suc m) ι⊑ι w (good h) (step (β-id ($ κ)))
-    (step (untag ⦃ g = g₀ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
+  ℰ-steps? ≻ (suc m) ι⊑ι w (step (β-id ($ κ)))
+    (step (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
     (κ , refl , refl)
 
 ------------------------------------------------------------------------
@@ -289,32 +294,20 @@ rowId (＇ X) (id ★) d n (X⊑★ o) (X⊑★ o′) = caseVarO d n (X⊑★ o)
 -- domain), and the other way: `？Y` (case 7's codomain)
 rowId (＇ X) (_! ⦃ Gᵍ = ＇ Y ⦄ ⦃ G∼★ = X∼★ᵍ eq ⦄ (id (＇ _))) d n
     (X⊑Y x) (X⊑★ o) w h pC pA vl vr (t , r) =
-  varAt h (X⊑Y x) (X⊑★ o)
-    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
-    (ren-refl {μ = νR h} (toW (sR h) Y eq to★-dynamic))
-    (VarI.genTo (varR h (⊒-refl w)) x o eq to★-dynamic n) vl vr r
+  VarI.genTo (varW h) x o eq to★-dynamic n vl vr r
 rowId (＇ X) (_! ⦃ Gᵍ = ＇ Y ⦄ ⦃ G∼★ = X∼★ᶜ eq ⦄ (id (＇ _))) d n
     (X⊑Y x) (X⊑★ o) w h pC pA vl vr (t , r) =
-  varAt h (X⊑Y x) (X⊑★ o)
-    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
-    (ren-refl {μ = νR h} (toW (sR h) Y eq to★-cross))
-    (VarI.genTo (varR h (⊒-refl w)) x o eq to★-cross n) vl vr r
+  VarI.genTo (varW h) x o eq to★-cross n vl vr r
 rowId (＇ X) (_! ⦃ Gᵍ = ‵ ι ⦄ ()) d n (X⊑Y x) (X⊑★ o)
 rowId (＇ X) (_! ⦃ Gᵍ = ★⇒★ ⦄ ()) d n (X⊑Y x) (X⊑★ o)
 rowId (＇ X) (_! ⦃ Gᵍ = ∀★ ⦄ ((gen_ ⦃ z∈B = () ⦄ c) ne)) d n (X⊑Y x)
     (X⊑★ o)
 rowId (＇ X) (？_ ⦃ Gᵍ = ＇ Y ⦄ ⦃ ★∼G = ★∼Xᵍ eq ⦄ (id (＇ _))) d n
     (X⊑★ o) (X⊑Y x) w h pC pA vl vr (t , r) =
-  varAt h (X⊑★ o) (X⊑Y x)
-    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
-    (ren-refl {μ = νR h} (fromW (sR h) Y eq from★-dynamic))
-    (VarI.genFrom (varR h (⊒-refl w)) o x eq from★-dynamic n) vl vr r
+  VarI.genFrom (varW h) o x eq from★-dynamic n vl vr r
 rowId (＇ X) (？_ ⦃ Gᵍ = ＇ Y ⦄ ⦃ ★∼G = ★∼Xᶜ eq ⦄ (id (＇ _))) d n
     (X⊑★ o) (X⊑Y x) w h pC pA vl vr (t , r) =
-  varAt h (X⊑★ o) (X⊑Y x)
-    (ren-refl {μ = νL h} (SubstEnv∼.self (sL h) X))
-    (ren-refl {μ = νR h} (fromW (sR h) Y eq from★-cross))
-    (VarI.genFrom (varR h (⊒-refl w)) o x eq from★-cross n) vl vr r
+  VarI.genFrom (varW h) o x eq from★-cross n vl vr r
 rowId (＇ X) (？_ ⦃ Gᵍ = ‵ ι ⦄ ()) d n (X⊑★ o) (X⊑Y x)
 rowId (＇ X) (？_ ⦃ Gᵍ = ★⇒★ ⦄ ()) d n (X⊑★ o) (X⊑Y x)
 rowId (＇ X) (？_ ⦃ Gᵍ = ∀★ ⦄ ((inst_ ⦃ z∈A = () ⦄ c) ne)) d n (X⊑★ o)

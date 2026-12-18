@@ -6,41 +6,36 @@ module proof.LR.Monotone where
 --   * Monotonicity: values related in a world stay related, renamed, in
 --     every future world under the transported interpretation.  The
 --     function and `∀` clauses are monotone by their own quantification
---     over futures; `★`, tags, entries and contents by induction on the
---     stage and the left term, following the definitions.
+--     over futures (composing the extensions, `⊒-trans`); `★`, tags,
+--     entries and contents by induction on the stage and the left term,
+--     following the definitions.
 --   * Downward closure: values related at a stage are related at every
 --     lower stage.
---   * Both need the semantic leaves of the interpretation to be monotone
---     and downward closed (`GoodI`).  The leaves the relation builds
---     itself (`leafBelow`, `leafG`, `⊤Ω`) are, by these lemmas at lower
---     stages on the descriptors' own interpretations, which have no
---     semantic leaves.
+--   * Every leaf of an interpretation is an entry, so both hold for
+--     every interpretation.
 --   * The absurd clauses spell out the catch-all clauses of the
 --     definitions, one per term or cast constructor.
 
-open import Data.Empty using (⊥; ⊥-elim)
-import Data.Fin as Fin
 open import Data.List using (List; []; _∷_; map)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
-  ≤′-step; _≤?_)
-open import Data.Nat.Properties using (≤⇒≤′; ≤-trans)
-open import Data.Product using (_,_; _×_)
+open import Data.Nat using (zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
+  ≤′-step)
+open import Data.Nat.Properties using (≤⇒≤′)
+open import Data.Product using (_,_; map₂)
 open import Data.Unit using (tt)
-open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
+open import Data.Vec using (Vec; lookup)
 import Data.Vec as Vec
 open import Data.Vec.Properties using (lookup-map)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
-open import Relation.Nullary using (yes; no)
+  using (_≡_; refl; sym; trans; cong; subst)
 
 open import Types
 open import Consistency using (Env∼; _‼_; renameGround; _↪ᵗ_;
-  toRenameᵗ; id↪ᵗ; _∘↪_)
-open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; inst_; gen_;
-  bot-elim; bot-intro; _♯_; _♭_; ∀♯_; rename⇝)
-open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; _⦂∀_[_];
-  $; _⊕[_]_; _⟨_⟩; blame)
+  toRenameᵗ; wk↪ᵗ; id↪ᵗ)
+open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_;
+  bot-elim; bot-intro; _♯_; _♭_; rename⇝)
+open import CastTerms using (Term; renameᵗᵐ; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩;
+  _•; $; _⊕[_]_; _⟨_⟩; blame)
 open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
@@ -68,12 +63,11 @@ IsSeal-rename σ eqμ (c₀ ↦ d₀) eq ()
 IsSeal-rename σ eqμ (∀ᶜ c₀) eq ()
 IsSeal-rename σ eqμ (c₀ !) eq ()
 IsSeal-rename σ eqμ (？ c₀) eq ()
-IsSeal-rename σ eqμ (inst_ c₀ h₀) eq ()
-IsSeal-rename σ eqμ (gen_ c₀ h₀) eq ()
+IsSeal-rename σ eqμ (ν̅ᶜ_ c₀ h₀) eq ()
+IsSeal-rename σ eqμ (νᶜ_ c₀ h₀) eq ()
 IsSeal-rename σ eqμ bot-elim eq ()
 IsSeal-rename σ eqμ bot-intro eq ()
 IsSeal-rename σ eqμ (_♭_ X₀ R₀) eq ()
-IsSeal-rename σ eqμ (∀♯ c₀) eq ()
 
 -- a store embedding and a scope embedding commute with two others (the
 -- shape of `Coh`, for arbitrary store embeddings)
@@ -104,12 +98,11 @@ IsSealᴿ-rename h eqμ (c₀ ↦ d₀) eq ()
 IsSealᴿ-rename h eqμ (∀ᶜ c₀) eq ()
 IsSealᴿ-rename h eqμ (c₀ !) eq ()
 IsSealᴿ-rename h eqμ (？ c₀) eq ()
-IsSealᴿ-rename h eqμ (inst_ c₀ h₀) eq ()
-IsSealᴿ-rename h eqμ (gen_ c₀ h₀) eq ()
+IsSealᴿ-rename h eqμ (ν̅ᶜ_ c₀ h₀) eq ()
+IsSealᴿ-rename h eqμ (νᶜ_ c₀ h₀) eq ()
 IsSealᴿ-rename h eqμ bot-elim eq ()
 IsSealᴿ-rename h eqμ bot-intro eq ()
 IsSealᴿ-rename h eqμ (_♭_ X₀ R₀) eq ()
-IsSealᴿ-rename h eqμ (∀♯ c₀) eq ()
 
 IsInjVarᴿ-rename : ∀ {Θ Θ′} {ι : Θ ↪ᵗ Δ} {ι′ : Θ′ ↪ᵗ Δ′} {σS σR}
     → CohE ι ι′ σS σR
@@ -123,13 +116,12 @@ IsInjVarᴿ-rename h eq (id a₀) ()
 IsInjVarᴿ-rename h eq (c₀ ↦ d₀) ()
 IsInjVarᴿ-rename h eq (∀ᶜ c₀) ()
 IsInjVarᴿ-rename h eq (？ c₀) ()
-IsInjVarᴿ-rename h eq (inst_ c₀ h₀) ()
-IsInjVarᴿ-rename h eq (gen_ c₀ h₀) ()
+IsInjVarᴿ-rename h eq (ν̅ᶜ_ c₀ h₀) ()
+IsInjVarᴿ-rename h eq (νᶜ_ c₀ h₀) ()
 IsInjVarᴿ-rename h eq (bot-elim) ()
 IsInjVarᴿ-rename h eq (bot-intro) ()
 IsInjVarᴿ-rename h eq (_♯_ X₀ R₀) ()
 IsInjVarᴿ-rename h eq (_♭_ X₀ R₀) ()
-IsInjVarᴿ-rename h eq (∀♯ c₀) ()
 IsInjVarᴿ-rename h eq (_! ⦃ Gᵍ = ‵ ι₀ ⦄ c₀) ()
 IsInjVarᴿ-rename h eq (_! ⦃ Gᵍ = ★⇒★ ⦄ c₀) ()
 IsInjVarᴿ-rename h eq (_! ⦃ Gᵍ = ∀★ ⦄ c₀) ()
@@ -142,13 +134,12 @@ IsInjBase-rename ρ eq (id a₀) ()
 IsInjBase-rename ρ eq (c₀ ↦ d₀) ()
 IsInjBase-rename ρ eq (∀ᶜ c₀) ()
 IsInjBase-rename ρ eq (？ c₀) ()
-IsInjBase-rename ρ eq (inst_ c₀ h₀) ()
-IsInjBase-rename ρ eq (gen_ c₀ h₀) ()
+IsInjBase-rename ρ eq (ν̅ᶜ_ c₀ h₀) ()
+IsInjBase-rename ρ eq (νᶜ_ c₀ h₀) ()
 IsInjBase-rename ρ eq (bot-elim) ()
 IsInjBase-rename ρ eq (bot-intro) ()
 IsInjBase-rename ρ eq (_♯_ X₀ R₀) ()
 IsInjBase-rename ρ eq (_♭_ X₀ R₀) ()
-IsInjBase-rename ρ eq (∀♯ c₀) ()
 IsInjBase-rename ρ eq (_! ⦃ Gᵍ = ＇ Y₀ ⦄ c₀) ()
 IsInjBase-rename ρ eq (_! ⦃ Gᵍ = ★⇒★ ⦄ c₀) ()
 IsInjBase-rename ρ eq (_! ⦃ Gᵍ = ∀★ ⦄ c₀) ()
@@ -161,13 +152,12 @@ IsInj⇒-rename ρ eq (id a₀) ()
 IsInj⇒-rename ρ eq (c₀ ↦ d₀) ()
 IsInj⇒-rename ρ eq (∀ᶜ c₀) ()
 IsInj⇒-rename ρ eq (？ c₀) ()
-IsInj⇒-rename ρ eq (inst_ c₀ h₀) ()
-IsInj⇒-rename ρ eq (gen_ c₀ h₀) ()
+IsInj⇒-rename ρ eq (ν̅ᶜ_ c₀ h₀) ()
+IsInj⇒-rename ρ eq (νᶜ_ c₀ h₀) ()
 IsInj⇒-rename ρ eq (bot-elim) ()
 IsInj⇒-rename ρ eq (bot-intro) ()
 IsInj⇒-rename ρ eq (_♯_ X₀ R₀) ()
 IsInj⇒-rename ρ eq (_♭_ X₀ R₀) ()
-IsInj⇒-rename ρ eq (∀♯ c₀) ()
 IsInj⇒-rename ρ eq (_! ⦃ Gᵍ = ＇ Y₀ ⦄ c₀) ()
 IsInj⇒-rename ρ eq (_! ⦃ Gᵍ = ‵ ι₀ ⦄ c₀) ()
 IsInj⇒-rename ρ eq (_! ⦃ Gᵍ = ∀★ ⦄ c₀) ()
@@ -180,13 +170,12 @@ IsInj∀-rename ρ eq (id a₀) ()
 IsInj∀-rename ρ eq (c₀ ↦ d₀) ()
 IsInj∀-rename ρ eq (∀ᶜ c₀) ()
 IsInj∀-rename ρ eq (？ c₀) ()
-IsInj∀-rename ρ eq (inst_ c₀ h₀) ()
-IsInj∀-rename ρ eq (gen_ c₀ h₀) ()
+IsInj∀-rename ρ eq (ν̅ᶜ_ c₀ h₀) ()
+IsInj∀-rename ρ eq (νᶜ_ c₀ h₀) ()
 IsInj∀-rename ρ eq (bot-elim) ()
 IsInj∀-rename ρ eq (bot-intro) ()
 IsInj∀-rename ρ eq (_♯_ X₀ R₀) ()
 IsInj∀-rename ρ eq (_♭_ X₀ R₀) ()
-IsInj∀-rename ρ eq (∀♯ c₀) ()
 IsInj∀-rename ρ eq (_! ⦃ Gᵍ = ＇ Y₀ ⦄ c₀) ()
 IsInj∀-rename ρ eq (_! ⦃ Gᵍ = ‵ ι₀ ⦄ c₀) ()
 IsInj∀-rename ρ eq (_! ⦃ Gᵍ = ★⇒★ ⦄ c₀) ()
@@ -199,7 +188,8 @@ injFun-rename σ {V = ` x₀} ()
 injFun-rename σ {V = ƛ M₀} ()
 injFun-rename σ {V = L₀ · M₀} ()
 injFun-rename σ {V = Λ M₀} ()
-injFun-rename σ {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+injFun-rename σ {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+injFun-rename σ {V = V₀ •} ()
 injFun-rename σ {V = $ κ₀} ()
 injFun-rename σ {V = L₀ ⊕[ op₀ ] M₀} ()
 injFun-rename σ {V = blame} ()
@@ -211,7 +201,8 @@ injAll-rename σ {V = ` x₀} ()
 injAll-rename σ {V = ƛ M₀} ()
 injAll-rename σ {V = L₀ · M₀} ()
 injAll-rename σ {V = Λ M₀} ()
-injAll-rename σ {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+injAll-rename σ {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+injAll-rename σ {V = V₀ •} ()
 injAll-rename σ {V = $ κ₀} ()
 injAll-rename σ {V = L₀ ⊕[ op₀ ] M₀} ()
 injAll-rename σ {V = blame} ()
@@ -229,6 +220,7 @@ injOf-rename (⇒⊑⇒ p q) σ i = i
 injOf-rename (∀⊑∀ p) σ i = i
 injOf-rename ι⊑★ σ i = i
 injOf-rename (X⊑★ x) σ i = i
+injOf-rename (∀⊑ᴸ y Anv z p) σ i = i
 injOf-rename bot-elim σ i = i
 injOf-rename bot⊑★ σ i = i
 
@@ -252,42 +244,19 @@ envI-transport : ∀ {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ
              (entryTy-rename σL σR (lookup env X)))
 δr≡ (envI-transport σL σR env envR) Y =
   sym (lookup-map Y (renameᵗ (toRenameᵗ σR)) envR)
-leaf≈ (envI-transport σL σR env envR) X =
-  syn≈ (sym (lookup-renameEntries σL σR env X))
+leaf≡ (envI-transport σL σR env envR) X =
+  sym (lookup-renameEntries σL σR env X)
 
 closedI-transport : ∀ {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
   → transportI σL σR closedI ≈ᴵ closedI
 δl≡ (closedI-transport σL σR) ()
 δr≡ (closedI-transport σL σR) ()
-leaf≈ (closedI-transport σL σR) ()
+leaf≡ (closedI-transport σL σR) ()
+
 
 ------------------------------------------------------------------------
--- Good leaves: monotone and downward closed
+-- Stage-bounded helpers depend only on the stage
 ------------------------------------------------------------------------
-
-MonoΩ : RelΩ ΘL ΘR → Set
-MonoΩ R = ∀ k w τL τR {w′} (e : w′ ⊒ w) {V V′}
-  → R k w τL τR V V′
-  → R k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR)
-      (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′)
-
-DownΩ : RelΩ ΘL ΘR → Set
-DownΩ R = ∀ {k k′} → k′ ≤ k → ∀ w τL τR {V V′}
-  → R k w τL τR V V′ → R k′ w τL τR V V′
-
-data GoodLeaf {ΘL ΘR} : Leaf ΘL ΘR → Set₁ where
-  good-syn : ∀ {en} → GoodLeaf (syn en)
-  good-sem : ∀ {R} → MonoΩ R → DownΩ R → GoodLeaf (sem R)
-
-GoodI : Interp Δ Δ′ ΘL ΘR → Set₁
-GoodI δ = ∀ X → GoodLeaf (leaf δ X)
-
-good-envI : ∀ {env : Vec (Entry ΘL ΘR) Δ} {envR : Vec (Ty ΘR) Δ′}
-  → GoodI (envI env envR)
-good-envI X = good-syn
-
-good-closedI : GoodI (closedI {ΘL} {ΘR})
-good-closedI ()
 
 ------------------------------------------------------------------------
 -- Stage-bounded helpers depend only on the stage
@@ -300,17 +269,6 @@ good-closedI ()
 𝒱≤-cast d ≤′-refl (≤′-step le₂) p w r = 𝒱≤-cast d ≤′-refl le₂ p w r
 𝒱≤-cast d ≤′-refl ≤′-refl p w r = r
 
-𝒱<→𝒱 : ∀ d {m n} (lt : suc m ≤′ n) {Φ : Corr Δ Δ′} {A A′}
-    (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱< d lt p w δ V V′ → 𝒱 d m p w δ V V′
-𝒱<→𝒱 d ≤′-refl p w r = r
-𝒱<→𝒱 d (≤′-step lt) p w r = 𝒱<→𝒱 d lt p w r
-
-𝒱→𝒱< : ∀ d {m n} (lt : suc m ≤′ n) {Φ : Corr Δ Δ′} {A A′}
-    (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d m p w δ V V′ → 𝒱< d lt p w δ V V′
-𝒱→𝒱< d ≤′-refl p w r = r
-𝒱→𝒱< d (≤′-step lt) p w r = 𝒱→𝒱< d lt p w r
 
 G≤→G : ∀ {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A A′}
     (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
@@ -341,75 +299,10 @@ Gᵇ≤-cast : ∀ d {m a b} (le₁ : m ≤′ a) (le₂ : m ≤′ b) {Φ : Cor
   → Gᵇ≤ d le₁ p w δ V V′ → Gᵇ≤ d le₂ p w δ V V′
 Gᵇ≤-cast d le₁ le₂ p w r = Gᵇ→Gᵇ≤ d le₂ p w (Gᵇ≤→Gᵇ d le₁ p w r)
 
--- the semantic leaves depend on the bound, not on its proof
-leafBelow-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
-    (c : Desc ΘL ΘR)
-  → sem (leafBelow d le₁ c) ≈ˡ sem (leafBelow d le₂ c)
-leafBelow-≈ d {n′} le₁ le₂ c = sem≈ (to le₁ le₂) (to le₂ le₁)
-  where
-  cast : ∀ {m x y} (lt₁ : suc m ≤′ x) (lt₂ : suc m ≤′ y) w
-      (c′ : Desc (ΔL w) (ΔR w)) {V V′}
-    → descBelow d lt₁ w c′ V V′ → descBelow d lt₂ w c′ V V′
-  cast lt₁ lt₂ w (desc p env envR) r =
-    𝒱→𝒱< d lt₂ p w (𝒱<→𝒱 d lt₁ p w r)
-
-  to : ∀ {x y} (l₁ : n′ ≤′ x) (l₂ : n′ ≤′ y) k w τL τR V V′
-    → leafBelow d l₁ c k w τL τR V V′ → leafBelow d l₂ c k w τL τR V V′
-  to l₁ l₂ k w τL τR V V′ r with suc k ≤? n′
-  ... | yes lt = cast _ _ w (renameDesc τL τR c) r
-  ... | no _ = r
-
-leafG-≈ : ∀ {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b) (c : Desc ΘL ΘR)
-  → sem (leafG le₁ c) ≈ˡ sem (leafG le₂ c)
-leafG-≈ {n′ = n′} le₁ le₂ c = sem≈ (to le₁ le₂) (to le₂ le₁)
-  where
-  cast : ∀ {m x y} (l₁ : m ≤′ x) (l₂ : m ≤′ y) w
-      (c′ : Desc (ΔL w) (ΔR w)) {V V′}
-    → descG l₁ w c′ V V′ → descG l₂ w c′ V V′
-  cast l₁ l₂ w (desc p env envR) r = G→G≤ l₂ p w (G≤→G l₁ p w r)
-
-  to : ∀ {x y} (l₁ : n′ ≤′ x) (l₂ : n′ ≤′ y) k w τL τR V V′
-    → leafG l₁ c k w τL τR V V′ → leafG l₂ c k w τL τR V V′
-  to l₁ l₂ k w τL τR V V′ r with k ≤? n′
-  ... | yes le = cast _ _ w (renameDesc τL τR c) r
-  ... | no _ = r
-
-laterΩ-≈ : ∀ {R R′ : RelΩ ΘL ΘR} → sem R ≈ˡ sem R′
-  → sem (laterΩ R) ≈ˡ sem (laterΩ R′)
-laterΩ-≈ (sem≈ to from) = sem≈ (go to) (go from)
-  where
-  go : ∀ {R R′ : RelΩ ΘL ΘR}
-    → (∀ k w τL τR V V′ → R k w τL τR V V′ → R′ k w τL τR V V′)
-    → ∀ k w τL τR V V′ → laterΩ R k w τL τR V V′
-    → laterΩ R′ k w τL τR V V′
-  go t zero w τL τR V V′ r = r
-  go t (suc k) w τL τR V V′ r = t k w τL τR V V′ r
-
-onlyLeaf-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
-    (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
-  → sem (onlyLeaf d le₁ Ys c) ≈ˡ sem (onlyLeaf d le₂ Ys c)
-onlyLeaf-≈ ≺ le₁ le₂ Ys c = leafBelow-≈ ≺ le₁ le₂ c
-onlyLeaf-≈ ≻ le₁ le₂ [] c = leafG-≈ le₁ le₂ c
-onlyLeaf-≈ ≻ le₁ le₂ (W ∷ Ys) c = laterΩ-≈ (leafBelow-≈ ≻ le₁ le₂ c)
 
 ------------------------------------------------------------------------
--- Peeling a list of seals
+-- Peeling a right wrapper
 ------------------------------------------------------------------------
-
-peelSL-map : ∀ {Θ} (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR)
-    {P P′ : Term ΘL → Term Θ → Set}
-  → (∀ {V V′} → P V V′ → P′ V V′)
-  → ∀ {V V′} → peelSL Xs c P V V′ → peelSL Xs c P′ V V′
-peelSL-map [] c f r = f r
-peelSL-map (X ∷ Xs) c f {V = V ⟨ s ⟩} (is , r) = is , peelSL-map Xs c f r
-peelSL-map (X ∷ Xs) c f {V = ` x₀} ()
-peelSL-map (X ∷ Xs) c f {V = ƛ M₀} ()
-peelSL-map (X ∷ Xs) c f {V = L₀ · M₀} ()
-peelSL-map (X ∷ Xs) c f {V = Λ M₀} ()
-peelSL-map (X ∷ Xs) c f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelSL-map (X ∷ Xs) c f {V = $ κ₀} ()
-peelSL-map (X ∷ Xs) c f {V = L₀ ⊕[ op₀ ] M₀} ()
-peelSL-map (X ∷ Xs) c f {V = blame} ()
 
 -- one right wrapper
 peelW-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
@@ -420,7 +313,8 @@ peelW-map ι (rseal Y) R f {V = ` x₀} ()
 peelW-map ι (rseal Y) R f {V = ƛ M₀} ()
 peelW-map ι (rseal Y) R f {V = L₀ · M₀} ()
 peelW-map ι (rseal Y) R f {V = Λ M₀} ()
-peelW-map ι (rseal Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-map ι (rseal Y) R f {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+peelW-map ι (rseal Y) R f {V = V₀ •} ()
 peelW-map ι (rseal Y) R f {V = $ κ₀} ()
 peelW-map ι (rseal Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
 peelW-map ι (rseal Y) R f {V = blame} ()
@@ -429,7 +323,8 @@ peelW-map ι (rtag Y) R f {V = ` x₀} ()
 peelW-map ι (rtag Y) R f {V = ƛ M₀} ()
 peelW-map ι (rtag Y) R f {V = L₀ · M₀} ()
 peelW-map ι (rtag Y) R f {V = Λ M₀} ()
-peelW-map ι (rtag Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-map ι (rtag Y) R f {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+peelW-map ι (rtag Y) R f {V = V₀ •} ()
 peelW-map ι (rtag Y) R f {V = $ κ₀} ()
 peelW-map ι (rtag Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
 peelW-map ι (rtag Y) R f {V = blame} ()
@@ -448,7 +343,8 @@ peelW-ren σS h (rseal Y) eq f {V = ` x₀} ()
 peelW-ren σS h (rseal Y) eq f {V = ƛ M₀} ()
 peelW-ren σS h (rseal Y) eq f {V = L₀ · M₀} ()
 peelW-ren σS h (rseal Y) eq f {V = Λ M₀} ()
-peelW-ren σS h (rseal Y) eq f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-ren σS h (rseal Y) eq f {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+peelW-ren σS h (rseal Y) eq f {V = V₀ •} ()
 peelW-ren σS h (rseal Y) eq f {V = $ κ₀} ()
 peelW-ren σS h (rseal Y) eq f {V = L₀ ⊕[ op₀ ] M₀} ()
 peelW-ren σS h (rseal Y) eq f {V = blame} ()
@@ -458,54 +354,11 @@ peelW-ren σS h (rtag Y) eq f {V = ` x₀} ()
 peelW-ren σS h (rtag Y) eq f {V = ƛ M₀} ()
 peelW-ren σS h (rtag Y) eq f {V = L₀ · M₀} ()
 peelW-ren σS h (rtag Y) eq f {V = Λ M₀} ()
-peelW-ren σS h (rtag Y) eq f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-ren σS h (rtag Y) eq f {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+peelW-ren σS h (rtag Y) eq f {V = V₀ •} ()
 peelW-ren σS h (rtag Y) eq f {V = $ κ₀} ()
 peelW-ren σS h (rtag Y) eq f {V = L₀ ⊕[ op₀ ] M₀} ()
 peelW-ren σS h (rtag Y) eq f {V = blame} ()
-
--- the parts of one right wrapper
-peelW-pair : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR) {A : Set}
-    {Q : Term Θ → Set} {V}
-  → peelW ι W R (λ V₁ → A × Q V₁) V → A × peelW ι W R Q V
-peelW-pair ι (rseal Y) R {V = V ⟨ s ⟩} (is , a , q) = a , is , q
-peelW-pair ι (rseal Y) R {V = ` x₀} ()
-peelW-pair ι (rseal Y) R {V = ƛ M₀} ()
-peelW-pair ι (rseal Y) R {V = L₀ · M₀} ()
-peelW-pair ι (rseal Y) R {V = Λ M₀} ()
-peelW-pair ι (rseal Y) R {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelW-pair ι (rseal Y) R {V = $ κ₀} ()
-peelW-pair ι (rseal Y) R {V = L₀ ⊕[ op₀ ] M₀} ()
-peelW-pair ι (rseal Y) R {V = blame} ()
-peelW-pair ι (rtag Y) R {V = V ⟨ c ⟩} (is , a , q) = a , is , q
-peelW-pair ι (rtag Y) R {V = ` x₀} ()
-peelW-pair ι (rtag Y) R {V = ƛ M₀} ()
-peelW-pair ι (rtag Y) R {V = L₀ · M₀} ()
-peelW-pair ι (rtag Y) R {V = Λ M₀} ()
-peelW-pair ι (rtag Y) R {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelW-pair ι (rtag Y) R {V = $ κ₀} ()
-peelW-pair ι (rtag Y) R {V = L₀ ⊕[ op₀ ] M₀} ()
-peelW-pair ι (rtag Y) R {V = blame} ()
-
-peelW-⊥ : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
-    {Q : Term Θ → Set} → (∀ {V} → Q V → ⊥) → ∀ {V} → peelW ι W R Q V → ⊥
-peelW-⊥ ι (rseal Y) R f {V = V ⟨ s ⟩} (is , q) = f q
-peelW-⊥ ι (rseal Y) R f {V = ` x₀} ()
-peelW-⊥ ι (rseal Y) R f {V = ƛ M₀} ()
-peelW-⊥ ι (rseal Y) R f {V = L₀ · M₀} ()
-peelW-⊥ ι (rseal Y) R f {V = Λ M₀} ()
-peelW-⊥ ι (rseal Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelW-⊥ ι (rseal Y) R f {V = $ κ₀} ()
-peelW-⊥ ι (rseal Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
-peelW-⊥ ι (rseal Y) R f {V = blame} ()
-peelW-⊥ ι (rtag Y) R f {V = V ⟨ c ⟩} (is , q) = f q
-peelW-⊥ ι (rtag Y) R f {V = ` x₀} ()
-peelW-⊥ ι (rtag Y) R f {V = ƛ M₀} ()
-peelW-⊥ ι (rtag Y) R f {V = L₀ · M₀} ()
-peelW-⊥ ι (rtag Y) R f {V = Λ M₀} ()
-peelW-⊥ ι (rtag Y) R f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelW-⊥ ι (rtag Y) R f {V = $ κ₀} ()
-peelW-⊥ ι (rtag Y) R f {V = L₀ ⊕[ op₀ ] M₀} ()
-peelW-⊥ ι (rtag Y) R f {V = blame} ()
 
 -- a tag does not read its representation type
 peelW-R : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Y : TyVar ΘR) {R R′ : Ty ΘR}
@@ -516,130 +369,11 @@ peelW-R ι Y {V = ` x₀} ()
 peelW-R ι Y {V = ƛ M₀} ()
 peelW-R ι Y {V = L₀ · M₀} ()
 peelW-R ι Y {V = Λ M₀} ()
-peelW-R ι Y {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
+peelW-R ι Y {V = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+peelW-R ι Y {V = V₀ •} ()
 peelW-R ι Y {V = $ κ₀} ()
 peelW-R ι Y {V = L₀ ⊕[ op₀ ] M₀} ()
 peelW-R ι Y {V = blame} ()
-
--- a right wrapper commutes with peeling left seals
-peelSL-W→ : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
-    (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR) {P : Term ΘL → Term Θ → Set}
-    {V V′}
-  → peelSL Xs c (λ V₁ → peelW ι W R (P V₁)) V V′
-  → peelW ι W R (peelSL Xs c P V) V′
-peelSL-W→ ι W R [] c r = r
-peelSL-W→ ι W R (X ∷ Xs) c {V = V ⟨ s ⟩} (is , r) =
-  peelW-map ι W R (λ q → is , q) (peelSL-W→ ι W R Xs c r)
-peelSL-W→ ι W R (X ∷ Xs) c {V = ` x₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = ƛ M₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ · M₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = Λ M₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = $ κ₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = L₀ ⊕[ op₀ ] M₀} ()
-peelSL-W→ ι W R (X ∷ Xs) c {V = blame} ()
-
-peelSL-W← : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
-    (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR) {P : Term ΘL → Term Θ → Set}
-    {V V′}
-  → peelW ι W R (peelSL Xs c P V) V′
-  → peelSL Xs c (λ V₁ → peelW ι W R (P V₁)) V V′
-peelSL-W← ι W R [] c r = r
-peelSL-W← ι W R (X ∷ Xs) c {V = V ⟨ s ⟩} r with peelW-pair ι W R r
-peelSL-W← ι W R (X ∷ Xs) c {V = V ⟨ s ⟩} r | is , q =
-  is , peelSL-W← ι W R Xs c q
-peelSL-W← ι W R (X ∷ Xs) c {V = ` x₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = ƛ M₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = L₀ · M₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = Λ M₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = L₀ ⦂∀ C₀ [ T₀ ]} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = $ κ₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = L₀ ⊕[ op₀ ] M₀} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-peelSL-W← ι W R (X ∷ Xs) c {V = blame} r =
-  ⊥-elim (peelW-⊥ ι W R (λ ()) r)
-
-peelSR-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
-    {P P′ : Term ΘL → Term Θ → Set}
-  → (∀ {V V′} → P V V′ → P′ V V′)
-  → ∀ {V V′} → peelSR ι Ys c P V V′ → peelSR ι Ys c P′ V V′
-peelSR-map ι [] c f r = f r
-peelSR-map ι (W ∷ Ys) c f r =
-  peelW-map ι W (repR Ys c) (peelSR-map ι Ys c f) r
-
--- renaming the values, the seals and the descriptor
-peelSL-ren : ∀ {ΘL′ ΘR′ Θ Θ′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
-    (σS : Θ ↪ᵗ Θ′) (Xs : List (TyVar ΘL)) (c : Desc ΘL ΘR)
-    {P : Term ΘL → Term Θ → Set} {P′ : Term ΘL′ → Term Θ′ → Set}
-  → (∀ {V V′} → P V V′ → P′ (renameᵗᵐ σL V) (renameᵗᵐ σS V′))
-  → ∀ {V V′} → peelSL Xs c P V V′
-  → peelSL (map (renameVar σL) Xs) (renameDesc σL σR c) P′
-      (renameᵗᵐ σL V) (renameᵗᵐ σS V′)
-peelSL-ren σL σR σS [] c f r = f r
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = V ⟨ s ⟩} (is , r) =
-  IsSeal-rename (toRenameᵗ σL) _ s (repL-rename σL σR Xs c) is ,
-  peelSL-ren σL σR σS Xs c f r
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = ` x₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = ƛ M₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = L₀ · M₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = Λ M₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = L₀ ⦂∀ C₀ [ T₀ ]} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = $ κ₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = L₀ ⊕[ op₀ ] M₀} ()
-peelSL-ren σL σR σS (X ∷ Xs) c f {V = blame} ()
-
-peelSR-ren : ∀ {ΘL′ ΘR′ Θ Θ′} {ι : Θ ↪ᵗ ΘR} {ι′ : Θ′ ↪ᵗ ΘR′}
-    (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′) (σS : Θ ↪ᵗ Θ′)
-  → CohE ι ι′ σS σR
-  → (Ys : List (Wrap ΘR)) (c : Desc ΘL ΘR)
-    {P : Term ΘL → Term Θ → Set} {P′ : Term ΘL′ → Term Θ′ → Set}
-  → (∀ {V V′} → P V V′ → P′ (renameᵗᵐ σL V) (renameᵗᵐ σS V′))
-  → ∀ {V V′} → peelSR ι Ys c P V V′
-  → peelSR ι′ (map (renameWrap σR) Ys) (renameDesc σL σR c) P′
-      (renameᵗᵐ σL V) (renameᵗᵐ σS V′)
-peelSR-ren σL σR σS h [] c f r = f r
-peelSR-ren σL σR σS h (W ∷ Ys) c f r =
-  peelW-ren σS h W (repR-rename σL σR Ys c)
-    (peelSR-ren σL σR σS h Ys c f) r
-
--- the sealed descriptor's leaf, with its peeling made explicit
-peelS-map : ∀ (s : SDesc ΘL ΘR) {ΘL′ ΘR′ Θ} {ι : Θ ↪ᵗ ΘR′}
-    {τL : ΘL ↪ᵗ ΘL′} {τR : ΘR ↪ᵗ ΘR′} {P P′ : Term ΘL′ → Term Θ → Set}
-  → (∀ {V V′} → P V V′ → P′ V V′)
-  → ∀ {V V′}
-  → peelSL (map (renameVar τL) (sealsL s)) (renameDesc τL τR (core s))
-      (peelSR ι (map (renameWrap τR) (sealsR s))
-        (renameDesc τL τR (core s)) P)
-      V V′
-  → peelSL (map (renameVar τL) (sealsL s)) (renameDesc τL τR (core s))
-      (peelSR ι (map (renameWrap τR) (sealsR s))
-        (renameDesc τL τR (core s)) P′)
-      V V′
-peelS-map (sdesc Xs Ys c) {ι = ι} {τL = τL} {τR = τR} f =
-  peelSL-map (map (renameVar τL) Xs) (renameDesc τL τR c)
-    (peelSR-map ι (map (renameWrap τR) Ys) (renameDesc τL τR c) f)
-
-leafBelowS-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
-    (s : SDesc ΘL ΘR)
-  → sem (leafBelowS d le₁ s) ≈ˡ sem (leafBelowS d le₂ s)
-leafBelowS-≈ d le₁ le₂ s@(sdesc Xs Ys c) with leafBelow-≈ d le₁ le₂ c
-leafBelowS-≈ d le₁ le₂ s@(sdesc Xs Ys c) | sem≈ to from =
-  sem≈ (λ k w τL τR V V′ → peelS-map s (to k w τL τR _ _))
-       (λ k w τL τR V V′ → peelS-map s (from k w τL τR _ _))
-
-onlyLeafS-≈ : ∀ d {n′ a b} (le₁ : n′ ≤′ a) (le₂ : n′ ≤′ b)
-    (c : SDesc ΘL ΘR)
-  → sem (onlyLeafS d le₁ c) ≈ˡ sem (onlyLeafS d le₂ c)
-onlyLeafS-≈ d le₁ le₂ s@(sdesc Xs Ys c) with onlyLeaf-≈ d le₁ le₂ Ys c
-onlyLeafS-≈ d le₁ le₂ s@(sdesc Xs Ys c) | sem≈ to from =
-  sem≈ (λ k w τL τR V V′ → peelS-map s (to k w τL τR _ _))
-       (λ k w τL τR V V′ → peelS-map s (from k w τL τR _ _))
 
 ------------------------------------------------------------------------
 -- Monotonicity: the clauses that quantify over futures
@@ -665,71 +399,77 @@ allPair-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allPair d n p w δ Vl Vr
   → allPair d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allPair-mono d n {A = A} {B = B} p e {δ} {Vl} {Vr} f e′ le c wf
-    T₀ eqT B₀ eqB =
-  ℰᵍ-≡
-    (cong₂ (λ M C → M ⦂∀ C [ leftTyS c ])
-      (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl))
-      (substᵗ-cong A (exts-cong (λ X → sym (δl≡ (↑ᴵ-trans δ e′ e) X)))))
-    (cong (λ M → M ⦂∀ B₀ [ T₀ ]) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+allPair-mono d n p e {δ} {Vl} {Vr} f e′ le np =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+    (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
-          (↑ᴵ-resp (extPairI-resp ≈ˡ-refl (≈ᴵ-sym (↑ᴵ-trans δ e′ e))) e″))
-      (f (⊒-trans e′ e) le c wf T₀ eqT B₀
-        (trans
-          (substᵗ-cong B
-            (exts-cong (λ Y → sym (δr≡ (↑ᴵ-trans δ e′ e) Y))))
-          eqB)))
+          (↑ᴵ-resp (extPairI-resp
+            (↑ᴾ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) np)) e″))
+      h))
+    (f (⊒-trans e′ e) le np)
 
 allOnly-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnly d n p w δ Vl Vr
   → allOnly d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allOnly-mono d n {A = A} p e {δ} {Vl} {Vr} f e′ le c oc =
-  ℰᵍ-≡
-    (cong₂ (λ M C → M ⦂∀ C [ leftTyS c ])
-      (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl))
-      (substᵗ-cong A (exts-cong (λ X → sym (δl≡ (↑ᴵ-trans δ e′ e) X)))))
+allOnly-mono d n p e {δ} {Vl} {Vr} f e′ le no =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
-          (↑ᴵ-resp (extOnlyI-resp ≈ˡ-refl (≈ᴵ-sym (↑ᴵ-trans δ e′ e))) e″))
-      (f (⊒-trans e′ e) le c oc))
+          (↑ᴵ-resp (extOnlyI-resp
+            (↑ᴼ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) no)) e″))
+      h))
+    (f (⊒-trans e′ e) le no)
+
+allLink-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} {Y} (p : link Y Φ ⊢ A ⊑ B)
+    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr
+  → allLink d n Y p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
+allLink-mono d n {Y = Y} p e {δ} {Vl} {Vr} f e′ le nl =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+    (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
+    (ℰᵍ-map d _ _
+      (λ le′ w″ e″ V V′ →
+        𝒱≤-resp d (≤′-trans le′ le) p w″
+          (↑ᴵ-resp (extOnlyI-resp (transportI-resp wk↪ᵗ id↪ᵗ
+            (≈ᴵ-sym (↑ᴵ-trans δ e′ e)))) e″))
+      h))
+    (f (⊒-trans e′ e) le (NewLink-≡ (δr≡ (↑ᴵ-trans δ e′ e) Y) nl))
 
 allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnlyG d n p w δ Vl Vr
   → allOnlyG d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
 allOnlyG-mono d zero p e f = f
-allOnlyG-mono d (suc k) {A = A} p e {δ} {Vl} {Vr} f e′ le c oc =
-  ℰᵍ-≡
-    (cong₂ (λ M C → M ⦂∀ C [ leftTyS c ])
-      (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl))
-      (substᵗ-cong A (exts-cong (λ X → sym (δl≡ (↑ᴵ-trans δ e′ e) X)))))
+allOnlyG-mono d (suc k) p e {δ} {Vl} {Vr} f e′ le no =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         Gᵇ≤-resp d (≤′-trans le′ le) p w″
-          (↑ᴵ-resp (extOnlyI-resp ≈ˡ-refl (≈ᴵ-sym (↑ᴵ-trans δ e′ e))) e″))
-      (f (⊒-trans e′ e) le c oc))
+          (↑ᴵ-resp (extOnlyI-resp
+            (↑ᴼ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) no)) e″))
+      h))
+    (f (⊒-trans e′ e) le no)
 
 allDead-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : dead Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr
   → allDead d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allDead-mono d n {A = A} p e {δ} {Vl} {Vr} f e′ le c wf T₀ eqT =
-  ℰᵍ-≡
-    (cong₂ (λ M C → M ⦂∀ C [ leftTyS c ])
-      (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl))
-      (substᵗ-cong A (exts-cong (λ X → sym (δl≡ (↑ᴵ-trans δ e′ e) X)))))
-    (cong (λ M → M ⦂∀ ★ [ T₀ ]) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+allDead-mono d n p e {δ} {Vl} {Vr} f e′ le np =
+  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+    (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
         𝒱≤-resp d (≤′-trans le′ le) p w″
-          (↑ᴵ-resp (extOnlyI-resp ≈ˡ-refl (≈ᴵ-sym (↑ᴵ-trans δ e′ e))) e″))
-      (f (⊒-trans e′ e) le c wf T₀ eqT))
+          (↑ᴵ-resp (extOnlyI-resp
+            (↑ᴾ-resp (≈ᴵ-sym (↑ᴵ-trans δ e′ e)) np)) e″))
+      h))
+    (f (⊒-trans e′ e) le np)
 
 funStar-mono : ∀ d n {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) {w w′} (e : w′ ⊒ w)
@@ -742,7 +482,8 @@ funStar-mono d n p q e {Vr = ` x₀} ()
 funStar-mono d n p q e {Vr = ƛ M₀} ()
 funStar-mono d n p q e {Vr = L₀ · M₀} ()
 funStar-mono d n p q e {Vr = Λ M₀} ()
-funStar-mono d n p q e {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+funStar-mono d n p q e {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+funStar-mono d n p q e {Vr = V₀ •} ()
 funStar-mono d n p q e {Vr = $ κ₀} ()
 funStar-mono d n p q e {Vr = L₀ ⊕[ op₀ ] M₀} ()
 funStar-mono d n p q e {Vr = blame} ()
@@ -758,7 +499,8 @@ allDeadStar-mono d n p e {Vr = ` x₀} ()
 allDeadStar-mono d n p e {Vr = ƛ M₀} ()
 allDeadStar-mono d n p e {Vr = L₀ · M₀} ()
 allDeadStar-mono d n p e {Vr = Λ M₀} ()
-allDeadStar-mono d n p e {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+allDeadStar-mono d n p e {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+allDeadStar-mono d n p e {Vr = V₀ •} ()
 allDeadStar-mono d n p e {Vr = $ κ₀} ()
 allDeadStar-mono d n p e {Vr = L₀ ⊕[ op₀ ] M₀} ()
 allDeadStar-mono d n p e {Vr = blame} ()
@@ -772,7 +514,8 @@ baseInj-mono ι σL σR {Vl = $ κ} {Vr = ` x₀} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = ƛ M₀} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = L₀ · M₀} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = Λ M₀} ()
-baseInj-mono ι σL σR {Vl = $ κ} {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+baseInj-mono ι σL σR {Vl = $ κ} {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+baseInj-mono ι σL σR {Vl = $ κ} {Vr = V₀ •} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = $ κ₀} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = L₀ ⊕[ op₀ ] M₀} ()
 baseInj-mono ι σL σR {Vl = $ κ} {Vr = blame} ()
@@ -780,7 +523,8 @@ baseInj-mono ι σL σR {Vl = ` x₀} ()
 baseInj-mono ι σL σR {Vl = ƛ M₀} ()
 baseInj-mono ι σL σR {Vl = L₀ · M₀} ()
 baseInj-mono ι σL σR {Vl = Λ M₀} ()
-baseInj-mono ι σL σR {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+baseInj-mono ι σL σR {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+baseInj-mono ι σL σR {Vl = V₀ •} ()
 baseInj-mono ι σL σR {Vl = L₀ ⊕[ op₀ ] M₀} ()
 baseInj-mono ι σL σR {Vl = W₀ ⟨ c₀ ⟩} ()
 baseInj-mono ι σL σR {Vl = blame} ()
@@ -801,7 +545,8 @@ starFun-mono ≺ k e {Vr = ` x₀} ()
 starFun-mono ≺ k e {Vr = ƛ M₀} ()
 starFun-mono ≺ k e {Vr = L₀ · M₀} ()
 starFun-mono ≺ k e {Vr = Λ M₀} ()
-starFun-mono ≺ k e {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+starFun-mono ≺ k e {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+starFun-mono ≺ k e {Vr = V₀ •} ()
 starFun-mono ≺ k e {Vr = $ κ₀} ()
 starFun-mono ≺ k e {Vr = L₀ ⊕[ op₀ ] M₀} ()
 starFun-mono ≺ k e {Vr = blame} ()
@@ -809,7 +554,8 @@ starFun-mono ≻ k e {Vr = ` x₀} ()
 starFun-mono ≻ k e {Vr = ƛ M₀} ()
 starFun-mono ≻ k e {Vr = L₀ · M₀} ()
 starFun-mono ≻ k e {Vr = Λ M₀} ()
-starFun-mono ≻ k e {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+starFun-mono ≻ k e {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+starFun-mono ≻ k e {Vr = V₀ •} ()
 starFun-mono ≻ k e {Vr = $ κ₀} ()
 starFun-mono ≻ k e {Vr = L₀ ⊕[ op₀ ] M₀} ()
 starFun-mono ≻ k e {Vr = blame} ()
@@ -828,6 +574,7 @@ Gᵇ-mono d (suc k) ★⊑★ e ()
 Gᵇ-mono d (suc k) ι⊑★ e ()
 Gᵇ-mono d (suc k) (X⊑★ x) e ()
 Gᵇ-mono d (suc k) bot⊑★ e ()
+Gᵇ-mono d (suc k) (∀⊑ᴸ y Anv z p) e ()
 
 ------------------------------------------------------------------------
 -- Monotonicity: induction on the stage and the left term
@@ -836,82 +583,74 @@ Gᵇ-mono d (suc k) bot⊑★ e ()
 mutual
   𝒱-mono : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
       {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → GoodI δ → 𝒱 d n p w δ Vl Vr
+    → 𝒱 d n p w δ Vl Vr
     → 𝒱 d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-  𝒱-mono ≺ n ★⊑★ e {Vl = Vl} {Vr} g r = star-mono ≺ n e {Vl} {Vr} r
-  𝒱-mono ≻ n ★⊑★ e g r = G-mono n ★⊑★ e g r
-  𝒱-mono ≺ n ι⊑ι e g (κ , refl , refl) = κ , refl , refl
-  𝒱-mono ≻ n ι⊑ι e g (κ , refl , refl) = κ , refl , refl
-  𝒱-mono ≺ n (X⊑Y {X = X} x) e g r = leafRel-mono ≺ n e (g X) r
-  𝒱-mono ≻ n (X⊑Y {X = X} x) e g r = leafRel-mono ≻ n e (g X) r
-  𝒱-mono ≺ n (⇒⊑⇒ p q) e g r = funRel-mono ≺ n p q e r
-  𝒱-mono ≻ n (⇒⊑⇒ p q) e g r = funRel-mono ≻ n p q e r
-  𝒱-mono ≺ n (∀⊑∀ p) e g r = allPair-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑∀ p) e g r = allPair-mono ≻ n p e r
-  𝒱-mono ≺ n (⇒⊑★ p q) e g r = funStar-mono ≺ n p q e r
-  𝒱-mono ≻ n (⇒⊑★ p q) e g r = G-mono n (⇒⊑★ p q) e g r
-  𝒱-mono ≺ n (ι⊑★ {ι = ι}) e g r = baseInj-mono ι (ρL e) (ρS e) r
-  𝒱-mono ≻ n ι⊑★ e g r = G-mono n ι⊑★ e g r
-  𝒱-mono ≺ n (X⊑★ {X = X} x) e g r = leafRel-mono ≺ n e (g X) r
-  𝒱-mono ≻ n (X⊑★ {X = X} x) e g r = leafRel-mono ≻ n e (g X) r
-  𝒱-mono ≺ n (∀⊑ {B = ★} Anv z p) e g (i , r) =
+  𝒱-mono ≺ n ★⊑★ e {Vl = Vl} {Vr} r = star-mono ≺ n e {Vl} {Vr} r
+  𝒱-mono ≻ n ★⊑★ e r = G-mono n ★⊑★ e r
+  𝒱-mono ≺ n ι⊑ι e (κ , refl , refl) = κ , refl , refl
+  𝒱-mono ≻ n ι⊑ι e (κ , refl , refl) = κ , refl , refl
+  𝒱-mono ≺ n (X⊑Y {X = X} x) e {δ} r = entry-mono ≺ n e (leaf δ X) r
+  𝒱-mono ≻ n (X⊑Y {X = X} x) e {δ} r = entry-mono ≻ n e (leaf δ X) r
+  𝒱-mono ≺ n (⇒⊑⇒ p q) e r = funRel-mono ≺ n p q e r
+  𝒱-mono ≻ n (⇒⊑⇒ p q) e r = funRel-mono ≻ n p q e r
+  𝒱-mono ≺ n (∀⊑∀ p) e r = allPair-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑∀ p) e r = allPair-mono ≻ n p e r
+  𝒱-mono ≺ n (⇒⊑★ p q) e r = funStar-mono ≺ n p q e r
+  𝒱-mono ≻ n (⇒⊑★ p q) e r = G-mono n (⇒⊑★ p q) e r
+  𝒱-mono ≺ n (ι⊑★ {ι = ι}) e r = baseInj-mono ι (ρL e) (ρS e) r
+  𝒱-mono ≻ n ι⊑★ e r = G-mono n ι⊑★ e r
+  𝒱-mono ≺ n (X⊑★ {X = X} x) e {δ} r = entry-mono ≺ n e (leaf δ X) r
+  𝒱-mono ≻ n (X⊑★ {X = X} x) e {δ} r = entry-mono ≻ n e (leaf δ X) r
+  𝒱-mono ≺ n (∀⊑ {B = ★} Anv z p) e (i , r) =
     injOf-rename p (ρS e) i , allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = ＇ Y} Anv z p) e g r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = ‵ ι} Anv z p) e g r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = B ⇒ C} Anv z p) e g r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = `∀ B} Anv z p) e g r = allOnly-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = ★} Anv z p) e g r = G-mono n (∀⊑ Anv z p) e g r
-  𝒱-mono ≻ n (∀⊑ {B = ＇ Y} Anv z p) e g r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = ‵ ι} Anv z p) e g r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = B ⇒ C} Anv z p) e g r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = `∀ B} Anv z p) e g r = allOnly-mono ≻ n p e r
-  𝒱-mono ≺ n (∀⊑★ p) e g r = allDeadStar-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑★ p) e g r = G-mono n (∀⊑★ p) e g r
-  𝒱-mono ≺ n bot-elim e g ()
-  𝒱-mono ≻ n bot-elim e g ()
-  𝒱-mono ≺ n bot⊑★ e g ()
-  𝒱-mono ≻ n bot⊑★ e g ()
+  𝒱-mono ≺ n (∀⊑ {B = ＇ Y} Anv z p) e r = allOnly-mono ≺ n p e r
+  𝒱-mono ≺ n (∀⊑ {B = ‵ ι} Anv z p) e r = allOnly-mono ≺ n p e r
+  𝒱-mono ≺ n (∀⊑ {B = B ⇒ C} Anv z p) e r = allOnly-mono ≺ n p e r
+  𝒱-mono ≺ n (∀⊑ {B = `∀ B} Anv z p) e r = allOnly-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑ {B = ★} Anv z p) e r = G-mono n (∀⊑ Anv z p) e r
+  𝒱-mono ≻ n (∀⊑ {B = ＇ Y} Anv z p) e r = allOnly-mono ≻ n p e r
+  𝒱-mono ≻ n (∀⊑ {B = ‵ ι} Anv z p) e r = allOnly-mono ≻ n p e r
+  𝒱-mono ≻ n (∀⊑ {B = B ⇒ C} Anv z p) e r = allOnly-mono ≻ n p e r
+  𝒱-mono ≻ n (∀⊑ {B = `∀ B} Anv z p) e r = allOnly-mono ≻ n p e r
+  𝒱-mono ≺ n (∀⊑★ p) e r = allDeadStar-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑★ p) e r = G-mono n (∀⊑★ p) e r
+  𝒱-mono ≺ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≺ n p e r
+  𝒱-mono ≻ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ n p e r
+  𝒱-mono ≺ n bot-elim e ()
+  𝒱-mono ≻ n bot-elim e ()
+  𝒱-mono ≺ n bot⊑★ e ()
+  𝒱-mono ≻ n bot⊑★ e ()
 
   G-mono : ∀ n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
       {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → GoodI δ → G n p w δ Vl Vr
+    → G n p w δ Vl Vr
     → G n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-  G-mono zero p e g r = r
-  G-mono (suc k) ★⊑★ e {Vl = Vl} {Vr} g r =
+  G-mono zero p e r = r
+  G-mono (suc k) ★⊑★ e {Vl = Vl} {Vr} r =
     star-mono ≻ (suc k) e {Vl} {Vr} r
-  G-mono (suc k) ι⊑ι e g (κ , refl , refl) = κ , refl , refl
-  G-mono (suc k) (X⊑Y {X = X} x) e g r = leafRel-mono ≻ k e (g X) r
-  G-mono (suc k) (⇒⊑⇒ p q) e g r = funRel-mono ≻ k p q e r
-  G-mono (suc k) (∀⊑∀ p) e g r = allPair-mono ≻ k p e r
-  G-mono (suc k) (⇒⊑★ p q) e g r = funStar-mono ≻ k p q e r
-  G-mono (suc k) (ι⊑★ {ι = ι}) e g r = baseInj-mono ι (ρL e) (ρS e) r
-  G-mono (suc k) (X⊑★ {X = X} x) e g r =
-    leafRel-mono ≻ (suc k) e (g X) r
-  G-mono (suc k) (∀⊑ {B = ★} Anv z p) e g (i , r) =
+  G-mono (suc k) ι⊑ι e (κ , refl , refl) = κ , refl , refl
+  G-mono (suc k) (X⊑Y {X = X} x) e {δ} r =
+    entry-mono ≻ k e (leaf δ X) r
+  G-mono (suc k) (⇒⊑⇒ p q) e r = funRel-mono ≻ k p q e r
+  G-mono (suc k) (∀⊑∀ p) e r = allPair-mono ≻ k p e r
+  G-mono (suc k) (⇒⊑★ p q) e r = funStar-mono ≻ k p q e r
+  G-mono (suc k) (ι⊑★ {ι = ι}) e r = baseInj-mono ι (ρL e) (ρS e) r
+  G-mono (suc k) (X⊑★ {X = X} x) e {δ} r =
+    entry-mono ≻ (suc k) e (leaf δ X) r
+  G-mono (suc k) (∀⊑ {B = ★} Anv z p) e (i , r) =
     injOf-rename p (ρS e) i , allOnlyG-mono ≻ (suc k) p e r
-  G-mono (suc k) (∀⊑ {B = ＇ Y} Anv z p) e {Vl = Vl} {Vr} g r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
-  G-mono (suc k) (∀⊑ {B = ‵ ι} Anv z p) e {Vl = Vl} {Vr} g r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
-  G-mono (suc k) (∀⊑ {B = B ⇒ C} Anv z p) e {Vl = Vl} {Vr} g r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
-  G-mono (suc k) (∀⊑ {B = `∀ B} Anv z p) e {Vl = Vl} {Vr} g r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} g r
-  G-mono (suc k) (∀⊑★ p) e g r = allDeadStar-mono ≻ k p e r
-  G-mono (suc k) bot-elim e g ()
-  G-mono (suc k) bot⊑★ e g ()
-
-  leafRel-mono : ∀ d n {w w′} (e : w′ ⊒ w) {l : Leaf (ΔL w) (ΔR w)}
-      {Vl Vr}
-    → GoodLeaf l → leafRel d n w l Vl Vr
-    → leafRel d n w′ (transportLeaf (ρL e) (ρR e) l)
-        (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-  leafRel-mono d n e (good-syn {en = en}) r = entry-mono d n e en r
-  leafRel-mono d n {w′ = w′} e {Vl = Vl} {Vr} (good-sem {R = R} mono down) r =
-    subst₂ (λ a b → R n w′ a b (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr))
-      (trans (∘↪-idʳ (ρL e)) (sym (∘↪-idˡ (ρL e))))
-      (trans (∘↪-idʳ (ρR e)) (sym (∘↪-idˡ (ρR e))))
-      (mono n _ id↪ᵗ id↪ᵗ e r)
+  G-mono (suc k) (∀⊑ {B = ＇ Y} Anv z p) e {Vl = Vl} {Vr} r =
+    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
+  G-mono (suc k) (∀⊑ {B = ‵ ι} Anv z p) e {Vl = Vl} {Vr} r =
+    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
+  G-mono (suc k) (∀⊑ {B = B ⇒ C} Anv z p) e {Vl = Vl} {Vr} r =
+    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
+  G-mono (suc k) (∀⊑ {B = `∀ B} Anv z p) e {Vl = Vl} {Vr} r =
+    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
+  G-mono (suc k) (∀⊑★ p) e r = allDeadStar-mono ≻ k p e r
+  G-mono (suc k) (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ k p e r
+  G-mono (suc k) bot-elim e ()
+  G-mono (suc k) bot⊑★ e ()
 
   entry-mono : ∀ d n {w w′} (e : w′ ⊒ w) (en : Entry (ΔL w) (ΔR w))
       {Vl Vr}
@@ -930,7 +669,8 @@ mutual
   entry-mono d n e (seals X Xs Ys c) {Vl = ƛ M₀} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = L₀ · M₀} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = Λ M₀} ()
-  entry-mono d n e (seals X Xs Ys c) {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  entry-mono d n e (seals X Xs Ys c) {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  entry-mono d n e (seals X Xs Ys c) {Vl = V₀ •} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = $ κ₀} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = L₀ ⊕[ op₀ ] M₀} ()
   entry-mono d n e (seals X Xs Ys c) {Vl = blame} ()
@@ -950,7 +690,8 @@ mutual
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = ƛ M₀} ()
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = L₀ · M₀} ()
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = Λ M₀} ()
-  peelL-mono d n e m (X ∷ Xs) Ys c {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  peelL-mono d n e m (X ∷ Xs) Ys c {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  peelL-mono d n e m (X ∷ Xs) Ys c {Vl = V₀ •} ()
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = $ κ₀} ()
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = L₀ ⊕[ op₀ ] M₀} ()
   peelL-mono d n e m (X ∷ Xs) Ys c {Vl = blame} ()
@@ -974,11 +715,11 @@ mutual
   contents-mono d zero e later c r = r
   contents-mono d (suc k) e later (desc p env envR) r =
     𝒱-resp d k p _ (envI-transport (ρL e) (ρR e) env envR)
-      (𝒱-mono d k p e (good-envI {env = env} {envR = envR}) r)
+      (𝒱-mono d k p e r)
   contents-mono d zero e guarded (desc p env envR) r = r
   contents-mono d (suc k) e guarded (desc p env envR) r =
     G-resp (suc k) p _ (envI-transport (ρL e) (ρR e) env envR)
-      (G-mono (suc k) p e (good-envI {env = env} {envR = envR}) r)
+      (G-mono (suc k) p e r)
 
   star-mono : ∀ d n {w w′} (e : w′ ⊒ w) {Vl Vr}
     → star d n w Vl Vr
@@ -989,7 +730,8 @@ mutual
   star-mono d n e {Vl = ƛ M₀} ()
   star-mono d n e {Vl = L₀ · M₀} ()
   star-mono d n e {Vl = Λ M₀} ()
-  star-mono d n e {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  star-mono d n e {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  star-mono d n e {Vl = V₀ •} ()
   star-mono d n e {Vl = $ κ₀} ()
   star-mono d n e {Vl = L₀ ⊕[ op₀ ] M₀} ()
   star-mono d n e {Vl = blame} ()
@@ -997,13 +739,12 @@ mutual
   star-mono d n e {Vl = W₀ ⟨ c₀ ↦ d₀ ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ ∀ᶜ c₀ ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ ？ c₀ ⟩} ()
-  star-mono d n e {Vl = W₀ ⟨ inst_ c₀ h₀ ⟩} ()
-  star-mono d n e {Vl = W₀ ⟨ gen_ c₀ h₀ ⟩} ()
+  star-mono d n e {Vl = W₀ ⟨ ν̅ᶜ_ c₀ h₀ ⟩} ()
+  star-mono d n e {Vl = W₀ ⟨ νᶜ_ c₀ h₀ ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ bot-elim ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ bot-intro ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ _♯_ X₀ R₀ ⟩} ()
   star-mono d n e {Vl = W₀ ⟨ _♭_ X₀ R₀ ⟩} ()
-  star-mono d n e {Vl = W₀ ⟨ ∀♯ c₀ ⟩} ()
 
   starGround-mono : ∀ d n {w w′} (e : w′ ⊒ w) {G} (g : Ground G) {W Vr}
     → starGround d n w g W Vr
@@ -1032,7 +773,8 @@ mutual
   tagRel-mono d n e (just Y , en) {Vr = ƛ M₀} ()
   tagRel-mono d n e (just Y , en) {Vr = L₀ · M₀} ()
   tagRel-mono d n e (just Y , en) {Vr = Λ M₀} ()
-  tagRel-mono d n e (just Y , en) {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  tagRel-mono d n e (just Y , en) {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  tagRel-mono d n e (just Y , en) {Vr = V₀ •} ()
   tagRel-mono d n e (just Y , en) {Vr = $ κ₀} ()
   tagRel-mono d n e (just Y , en) {Vr = L₀ ⊕[ op₀ ] M₀} ()
   tagRel-mono d n e (just Y , en) {Vr = blame} ()
@@ -1056,49 +798,52 @@ funRel-down d le p q w f e le₁ Wl Wr vl vr a t =
 allPair-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : pair Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allPair d n p w δ Vl Vr → allPair d n′ p w δ Vl Vr
-allPair-down d le p w f e le₁ c wf T₀ eqT B₀ eqB =
-  ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ r →
-      𝒱≤-resp d (≤′-trans le′ le₁) p w″
-        (↑ᴵ-resp (extPairI-resp (leafBelowS-≈ d le₂ le₁ c) ≈ᴵ-refl) e′)
-        (𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″ r))
-    (f e le₂ c wf T₀ eqT B₀ eqB)
+allPair-down d le p w f e le₁ np =
+  map₂ (ℰᵍ-map d _ _
+    (λ le′ w″ e′ V V′ →
+      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
+    ) (f e le₂ np)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 allOnly-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : only Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnly d n p w δ Vl Vr → allOnly d n′ p w δ Vl Vr
-allOnly-down d le p w f e le₁ c oc =
-  ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ r →
-      𝒱≤-resp d (≤′-trans le′ le₁) p w″
-        (↑ᴵ-resp (extOnlyI-resp (onlyLeafS-≈ d le₂ le₁ c) ≈ᴵ-refl) e′)
-        (𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″ r))
-    (f e le₂ c oc)
+allOnly-down d le p w f e le₁ no =
+  map₂ (ℰᵍ-map d _ _
+    (λ le′ w″ e′ V V′ →
+      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
+    ) (f e le₂ no)
+  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
+
+allLink-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B} {Y}
+    (p : link Y Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr → allLink d n′ Y p w δ Vl Vr
+allLink-down d le p w f e le₁ nl =
+  map₂ (ℰᵍ-map d _ _
+    (λ le′ w″ e′ V V′ →
+      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
+    ) (f e le₂ nl)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 allOnlyG-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : only Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allOnlyG d n p w δ Vl Vr → allOnlyG d n′ p w δ Vl Vr
 allOnlyG-down d z≤n p w f = tt
-allOnlyG-down d (s≤s le) p w f e le₁ c oc =
-  ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ r →
-      Gᵇ≤-resp d (≤′-trans le′ le₁) p w″
-        (↑ᴵ-resp (extOnlyI-resp
-          (onlyLeafS-≈ d (∸1-≤′ le₂) (∸1-≤′ le₁) c) ≈ᴵ-refl) e′)
-        (Gᵇ≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″ r))
-    (f e le₂ c oc)
+allOnlyG-down d (s≤s le) p w f e le₁ no =
+  map₂ (ℰᵍ-map d _ _
+    (λ le′ w″ e′ V V′ →
+      Gᵇ≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
+    ) (f e le₂ no)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ (s≤s le))
 
 allDead-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : dead Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr → allDead d n′ p w δ Vl Vr
-allDead-down d le p w f e le₁ c wf T₀ eqT =
-  ℰᵍ-map d _ _
+allDead-down d le p w f e le₁ np =
+  map₂ (ℰᵍ-map d _ _
     (λ le′ w″ e′ V V′ →
       𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    (f e le₂ c wf T₀ eqT)
+    ) (f e le₂ np)
   where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
 
 funStar-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
@@ -1111,7 +856,8 @@ funStar-down d le p q w {Vr = ` x₀} ()
 funStar-down d le p q w {Vr = ƛ M₀} ()
 funStar-down d le p q w {Vr = L₀ · M₀} ()
 funStar-down d le p q w {Vr = Λ M₀} ()
-funStar-down d le p q w {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+funStar-down d le p q w {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+funStar-down d le p q w {Vr = V₀ •} ()
 funStar-down d le p q w {Vr = $ κ₀} ()
 funStar-down d le p q w {Vr = L₀ ⊕[ op₀ ] M₀} ()
 funStar-down d le p q w {Vr = blame} ()
@@ -1125,7 +871,8 @@ allDeadStar-down d le p w {Vr = ` x₀} ()
 allDeadStar-down d le p w {Vr = ƛ M₀} ()
 allDeadStar-down d le p w {Vr = L₀ · M₀} ()
 allDeadStar-down d le p w {Vr = Λ M₀} ()
-allDeadStar-down d le p w {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+allDeadStar-down d le p w {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+allDeadStar-down d le p w {Vr = V₀ •} ()
 allDeadStar-down d le p w {Vr = $ κ₀} ()
 allDeadStar-down d le p w {Vr = L₀ ⊕[ op₀ ] M₀} ()
 allDeadStar-down d le p w {Vr = blame} ()
@@ -1142,6 +889,7 @@ Gᵇ-down d (s≤s le) ★⊑★ w ()
 Gᵇ-down d (s≤s le) ι⊑★ w ()
 Gᵇ-down d (s≤s le) (X⊑★ x) w ()
 Gᵇ-down d (s≤s le) bot⊑★ w ()
+Gᵇ-down d (s≤s le) (∀⊑ᴸ y Anv z p) w ()
 
 ------------------------------------------------------------------------
 -- Downward closure: induction on the stage and the left term
@@ -1150,74 +898,72 @@ Gᵇ-down d (s≤s le) bot⊑★ w ()
 mutual
   𝒱-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′}
       (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → GoodI δ → 𝒱 d n p w δ Vl Vr → 𝒱 d n′ p w δ Vl Vr
-  𝒱-down ≺ le ★⊑★ w {Vl = Vl} {Vr} g r = star-down ≺ le w {Vl} {Vr} r
-  𝒱-down ≻ le ★⊑★ w g r = G-down le ★⊑★ w g r
-  𝒱-down ≺ le ι⊑ι w g r = r
-  𝒱-down ≻ le ι⊑ι w g r = r
-  𝒱-down ≺ le (X⊑Y {X = X} x) w g r = leafRel-down ≺ le w (g X) r
-  𝒱-down ≻ le (X⊑Y {X = X} x) w g r = leafRel-down ≻ le w (g X) r
-  𝒱-down ≺ le (⇒⊑⇒ p q) w g r = funRel-down ≺ le p q w r
-  𝒱-down ≻ le (⇒⊑⇒ p q) w g r = funRel-down ≻ le p q w r
-  𝒱-down ≺ le (∀⊑∀ p) w g r = allPair-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑∀ p) w g r = allPair-down ≻ le p w r
-  𝒱-down ≺ le (⇒⊑★ p q) w g r = funStar-down ≺ le p q w r
-  𝒱-down ≻ le (⇒⊑★ p q) w g r = G-down le (⇒⊑★ p q) w g r
-  𝒱-down ≺ le ι⊑★ w g r = r
-  𝒱-down ≻ le ι⊑★ w g r = G-down le ι⊑★ w g r
-  𝒱-down ≺ le (X⊑★ {X = X} x) w g r = leafRel-down ≺ le w (g X) r
-  𝒱-down ≻ le (X⊑★ {X = X} x) w g r = leafRel-down ≻ le w (g X) r
-  𝒱-down ≺ le (∀⊑ {B = ★} Anv z p) w g (i , r) =
+    → 𝒱 d n p w δ Vl Vr → 𝒱 d n′ p w δ Vl Vr
+  𝒱-down ≺ le ★⊑★ w {Vl = Vl} {Vr} r = star-down ≺ le w {Vl} {Vr} r
+  𝒱-down ≻ le ★⊑★ w r = G-down le ★⊑★ w r
+  𝒱-down ≺ le ι⊑ι w r = r
+  𝒱-down ≻ le ι⊑ι w r = r
+  𝒱-down ≺ le (X⊑Y {X = X} x) w {δ} r = entry-down ≺ le w (leaf δ X) r
+  𝒱-down ≻ le (X⊑Y {X = X} x) w {δ} r = entry-down ≻ le w (leaf δ X) r
+  𝒱-down ≺ le (⇒⊑⇒ p q) w r = funRel-down ≺ le p q w r
+  𝒱-down ≻ le (⇒⊑⇒ p q) w r = funRel-down ≻ le p q w r
+  𝒱-down ≺ le (∀⊑∀ p) w r = allPair-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑∀ p) w r = allPair-down ≻ le p w r
+  𝒱-down ≺ le (⇒⊑★ p q) w r = funStar-down ≺ le p q w r
+  𝒱-down ≻ le (⇒⊑★ p q) w r = G-down le (⇒⊑★ p q) w r
+  𝒱-down ≺ le ι⊑★ w r = r
+  𝒱-down ≻ le ι⊑★ w r = G-down le ι⊑★ w r
+  𝒱-down ≺ le (X⊑★ {X = X} x) w {δ} r = entry-down ≺ le w (leaf δ X) r
+  𝒱-down ≻ le (X⊑★ {X = X} x) w {δ} r = entry-down ≻ le w (leaf δ X) r
+  𝒱-down ≺ le (∀⊑ {B = ★} Anv z p) w (i , r) =
     i , allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = ＇ Y} Anv z p) w g r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = ‵ ι} Anv z p) w g r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = B ⇒ C} Anv z p) w g r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = `∀ B} Anv z p) w g r = allOnly-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑ {B = ★} Anv z p) w g r = G-down le (∀⊑ Anv z p) w g r
-  𝒱-down ≻ le (∀⊑ {B = ＇ Y} Anv z p) w g r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = ‵ ι} Anv z p) w g r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = B ⇒ C} Anv z p) w g r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = `∀ B} Anv z p) w g r = allOnly-down ≻ le p w r
-  𝒱-down ≺ le (∀⊑★ p) w g r = allDeadStar-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑★ p) w g r = G-down le (∀⊑★ p) w g r
-  𝒱-down ≺ le bot-elim w g ()
-  𝒱-down ≻ le bot-elim w g ()
-  𝒱-down ≺ le bot⊑★ w g ()
-  𝒱-down ≻ le bot⊑★ w g ()
+  𝒱-down ≺ le (∀⊑ {B = ＇ Y} Anv z p) w r = allOnly-down ≺ le p w r
+  𝒱-down ≺ le (∀⊑ {B = ‵ ι} Anv z p) w r = allOnly-down ≺ le p w r
+  𝒱-down ≺ le (∀⊑ {B = B ⇒ C} Anv z p) w r = allOnly-down ≺ le p w r
+  𝒱-down ≺ le (∀⊑ {B = `∀ B} Anv z p) w r = allOnly-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑ {B = ★} Anv z p) w r = G-down le (∀⊑ Anv z p) w r
+  𝒱-down ≻ le (∀⊑ {B = ＇ Y} Anv z p) w r = allOnly-down ≻ le p w r
+  𝒱-down ≻ le (∀⊑ {B = ‵ ι} Anv z p) w r = allOnly-down ≻ le p w r
+  𝒱-down ≻ le (∀⊑ {B = B ⇒ C} Anv z p) w r = allOnly-down ≻ le p w r
+  𝒱-down ≻ le (∀⊑ {B = `∀ B} Anv z p) w r = allOnly-down ≻ le p w r
+  𝒱-down ≺ le (∀⊑★ p) w r = allDeadStar-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑★ p) w r = G-down le (∀⊑★ p) w r
+  𝒱-down ≺ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≺ le p w r
+  𝒱-down ≻ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
+  𝒱-down ≺ le bot-elim w ()
+  𝒱-down ≻ le bot-elim w ()
+  𝒱-down ≺ le bot⊑★ w ()
+  𝒱-down ≻ le bot⊑★ w ()
 
   G-down : ∀ {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′}
       (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → GoodI δ → G n p w δ Vl Vr → G n′ p w δ Vl Vr
-  G-down z≤n p w g r = tt
-  G-down (s≤s le) ★⊑★ w {Vl = Vl} {Vr} g r =
+    → G n p w δ Vl Vr → G n′ p w δ Vl Vr
+  G-down z≤n p w r = tt
+  G-down (s≤s le) ★⊑★ w {Vl = Vl} {Vr} r =
     star-down ≻ (s≤s le) w {Vl} {Vr} r
-  G-down (s≤s le) ι⊑ι w g r = r
-  G-down (s≤s le) (X⊑Y {X = X} x) w g r = leafRel-down ≻ le w (g X) r
-  G-down (s≤s le) (⇒⊑⇒ p q) w g r = funRel-down ≻ le p q w r
-  G-down (s≤s le) (∀⊑∀ p) w g r = allPair-down ≻ le p w r
-  G-down (s≤s le) (⇒⊑★ p q) w g r = funStar-down ≻ le p q w r
-  G-down (s≤s le) ι⊑★ w g r = r
-  G-down (s≤s le) (X⊑★ {X = X} x) w g r =
-    leafRel-down ≻ (s≤s le) w (g X) r
-  G-down (s≤s le) (∀⊑ {B = ★} Anv z p) w g (i , r) =
+  G-down (s≤s le) ι⊑ι w r = r
+  G-down (s≤s le) (X⊑Y {X = X} x) w {δ} r =
+    entry-down ≻ le w (leaf δ X) r
+  G-down (s≤s le) (⇒⊑⇒ p q) w r = funRel-down ≻ le p q w r
+  G-down (s≤s le) (∀⊑∀ p) w r = allPair-down ≻ le p w r
+  G-down (s≤s le) (⇒⊑★ p q) w r = funStar-down ≻ le p q w r
+  G-down (s≤s le) ι⊑★ w r = r
+  G-down (s≤s le) (X⊑★ {X = X} x) w {δ} r =
+    entry-down ≻ (s≤s le) w (leaf δ X) r
+  G-down (s≤s le) (∀⊑ {B = ★} Anv z p) w (i , r) =
     i , allOnlyG-down ≻ (s≤s le) p w r
-  G-down (s≤s le) (∀⊑ {B = ＇ Y} Anv z p) w {Vl = Vl} {Vr} g r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
-  G-down (s≤s le) (∀⊑ {B = ‵ ι} Anv z p) w {Vl = Vl} {Vr} g r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
-  G-down (s≤s le) (∀⊑ {B = B ⇒ C} Anv z p) w {Vl = Vl} {Vr} g r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
-  G-down (s≤s le) (∀⊑ {B = `∀ B} Anv z p) w {Vl = Vl} {Vr} g r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} g r
-  G-down (s≤s le) (∀⊑★ p) w g r = allDeadStar-down ≻ le p w r
-  G-down (s≤s le) bot-elim w g ()
-  G-down (s≤s le) bot⊑★ w g ()
-
-  leafRel-down : ∀ d {n n′} (le : n′ ≤ n) w {l : Leaf (ΔL w) (ΔR w)}
-      {Vl Vr}
-    → GoodLeaf l → leafRel d n w l Vl Vr → leafRel d n′ w l Vl Vr
-  leafRel-down d le w (good-syn {en = en}) r = entry-down d le w en r
-  leafRel-down d le w (good-sem mono down) r = down le w id↪ᵗ id↪ᵗ r
+  G-down (s≤s le) (∀⊑ {B = ＇ Y} Anv z p) w {Vl = Vl} {Vr} r =
+    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
+  G-down (s≤s le) (∀⊑ {B = ‵ ι} Anv z p) w {Vl = Vl} {Vr} r =
+    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
+  G-down (s≤s le) (∀⊑ {B = B ⇒ C} Anv z p) w {Vl = Vl} {Vr} r =
+    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
+  G-down (s≤s le) (∀⊑ {B = `∀ B} Anv z p) w {Vl = Vl} {Vr} r =
+    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
+  G-down (s≤s le) (∀⊑★ p) w r = allDeadStar-down ≻ le p w r
+  G-down (s≤s le) (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
+  G-down (s≤s le) bot-elim w ()
+  G-down (s≤s le) bot⊑★ w ()
 
   entry-down : ∀ d {n n′} (le : n′ ≤ n) w (en : Entry (ΔL w) (ΔR w))
       {Vl Vr}
@@ -1228,7 +974,8 @@ mutual
   entry-down d le w (seals X Xs Ys c) {Vl = ƛ M₀} ()
   entry-down d le w (seals X Xs Ys c) {Vl = L₀ · M₀} ()
   entry-down d le w (seals X Xs Ys c) {Vl = Λ M₀} ()
-  entry-down d le w (seals X Xs Ys c) {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  entry-down d le w (seals X Xs Ys c) {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  entry-down d le w (seals X Xs Ys c) {Vl = V₀ •} ()
   entry-down d le w (seals X Xs Ys c) {Vl = $ κ₀} ()
   entry-down d le w (seals X Xs Ys c) {Vl = L₀ ⊕[ op₀ ] M₀} ()
   entry-down d le w (seals X Xs Ys c) {Vl = blame} ()
@@ -1243,7 +990,8 @@ mutual
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = ƛ M₀} ()
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = L₀ · M₀} ()
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = Λ M₀} ()
-  peelL-down d le w m (X ∷ Xs) Ys c {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  peelL-down d le w m (X ∷ Xs) Ys c {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  peelL-down d le w m (X ∷ Xs) Ys c {Vl = V₀ •} ()
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = $ κ₀} ()
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = L₀ ⊕[ op₀ ] M₀} ()
   peelL-down d le w m (X ∷ Xs) Ys c {Vl = blame} ()
@@ -1262,11 +1010,11 @@ mutual
   contents-down d (z≤n {zero}) w later c r = r
   contents-down d (z≤n {suc k}) w later c r = tt
   contents-down d (s≤s le) w later (desc p env envR) r =
-    𝒱-down d le p w (good-envI {env = env} {envR = envR}) r
+    𝒱-down d le p w r
   contents-down d (z≤n {zero}) w guarded (desc p env envR) r = r
   contents-down d (z≤n {suc k}) w guarded (desc p env envR) r = tt
   contents-down d (s≤s le) w guarded (desc p env envR) r =
-    G-down (s≤s le) p w (good-envI {env = env} {envR = envR}) r
+    G-down (s≤s le) p w r
 
   star-down : ∀ d {n n′} (le : n′ ≤ n) w {Vl Vr}
     → star d n w Vl Vr → star d n′ w Vl Vr
@@ -1276,7 +1024,8 @@ mutual
   star-down d le w {Vl = ƛ M₀} ()
   star-down d le w {Vl = L₀ · M₀} ()
   star-down d le w {Vl = Λ M₀} ()
-  star-down d le w {Vl = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  star-down d le w {Vl = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  star-down d le w {Vl = V₀ •} ()
   star-down d le w {Vl = $ κ₀} ()
   star-down d le w {Vl = L₀ ⊕[ op₀ ] M₀} ()
   star-down d le w {Vl = blame} ()
@@ -1284,13 +1033,12 @@ mutual
   star-down d le w {Vl = W₀ ⟨ c₀ ↦ d₀ ⟩} ()
   star-down d le w {Vl = W₀ ⟨ ∀ᶜ c₀ ⟩} ()
   star-down d le w {Vl = W₀ ⟨ ？ c₀ ⟩} ()
-  star-down d le w {Vl = W₀ ⟨ inst_ c₀ h₀ ⟩} ()
-  star-down d le w {Vl = W₀ ⟨ gen_ c₀ h₀ ⟩} ()
+  star-down d le w {Vl = W₀ ⟨ ν̅ᶜ_ c₀ h₀ ⟩} ()
+  star-down d le w {Vl = W₀ ⟨ νᶜ_ c₀ h₀ ⟩} ()
   star-down d le w {Vl = W₀ ⟨ bot-elim ⟩} ()
   star-down d le w {Vl = W₀ ⟨ bot-intro ⟩} ()
   star-down d le w {Vl = W₀ ⟨ _♯_ X₀ R₀ ⟩} ()
   star-down d le w {Vl = W₀ ⟨ _♭_ X₀ R₀ ⟩} ()
-  star-down d le w {Vl = W₀ ⟨ ∀♯ c₀ ⟩} ()
 
   starGround-down : ∀ d {n n′} (le : n′ ≤ n) w {G} (g : Ground G) {W Vr}
     → starGround d n w g W Vr → starGround d n′ w g W Vr
@@ -1309,231 +1057,10 @@ mutual
   tagRel-down d le w (just Y , en) {Vr = ƛ M₀} ()
   tagRel-down d le w (just Y , en) {Vr = L₀ · M₀} ()
   tagRel-down d le w (just Y , en) {Vr = Λ M₀} ()
-  tagRel-down d le w (just Y , en) {Vr = L₀ ⦂∀ C₀ [ T₀ ]} ()
+  tagRel-down d le w (just Y , en) {Vr = ν:= T₀ ∙ L₀ ⟨ c₀ ⟩} ()
+  tagRel-down d le w (just Y , en) {Vr = V₀ •} ()
   tagRel-down d le w (just Y , en) {Vr = $ κ₀} ()
   tagRel-down d le w (just Y , en) {Vr = L₀ ⊕[ op₀ ] M₀} ()
   tagRel-down d le w (just Y , en) {Vr = blame} ()
   tagRel-down d le w (nothing , en) r = entry-down d le w en r
 
-------------------------------------------------------------------------
--- The leaves the relation builds are good
-------------------------------------------------------------------------
-
-descBelow-mono : ∀ d {m n} (lt : suc m ≤′ n) {w w′} (e : w′ ⊒ w)
-    (c : Desc (ΔL w) (ΔR w)) {V V′}
-  → descBelow d lt w c V V′
-  → descBelow d lt w′ (renameDesc (ρL e) (ρR e) c)
-      (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′)
-descBelow-mono d {m} lt e (desc p env envR) r =
-  𝒱→𝒱< d lt p _
-    (𝒱-resp d m p _ (envI-transport (ρL e) (ρR e) env envR)
-      (𝒱-mono d m p e (good-envI {env = env} {envR = envR}) (𝒱<→𝒱 d lt p _ r)))
-
-descBelow-down : ∀ d {m n m′ n′} (lt : suc m ≤′ n) (lt′ : suc m′ ≤′ n′)
-  → m′ ≤ m → ∀ w (c : Desc (ΔL w) (ΔR w)) {V V′}
-  → descBelow d lt w c V V′ → descBelow d lt′ w c V V′
-descBelow-down d lt lt′ le w (desc p env envR) r =
-  𝒱→𝒱< d lt′ p w
-    (𝒱-down d le p w (good-envI {env = env} {envR = envR})
-      (𝒱<→𝒱 d lt p w r))
-
-leafBelow-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → MonoΩ (leafBelow d le c)
-leafBelow-mono d {n′} le c k w τL τR {w′} e {V} {V′} r with suc k ≤? n′
-... | yes lt =
-  subst (λ c′ → descBelow d (≤′-trans (≤⇒≤′ lt) le) w′ c′
-                  (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
-    (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-    (descBelow-mono d _ e (renameDesc τL τR c) r)
-... | no _ = r
-
-leafBelow-down : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → DownΩ (leafBelow d le c)
-leafBelow-down d {n′} le c {k} {k′} k′≤k w τL τR r
-    with suc k ≤? n′ | suc k′ ≤? n′
-... | yes lt | yes lt′ =
-  descBelow-down d _ _ k′≤k w (renameDesc τL τR c) r
-... | yes lt | no ¬lt′ = ⊥-elim (¬lt′ (≤-trans (s≤s k′≤k) lt))
-... | no _ | _ = ⊥-elim r
-
-descG-mono : ∀ {m n} (le : m ≤′ n) {w w′} (e : w′ ⊒ w)
-    (c : Desc (ΔL w) (ΔR w)) {V V′}
-  → descG le w c V V′
-  → descG le w′ (renameDesc (ρL e) (ρR e) c)
-      (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′)
-descG-mono {m} le e (desc p env envR) r =
-  G→G≤ le p _
-    (G-resp m p _ (envI-transport (ρL e) (ρR e) env envR)
-      (G-mono m p e (good-envI {env = env} {envR = envR}) (G≤→G le p _ r)))
-
-descG-down : ∀ {m n m′ n′} (le : m ≤′ n) (le′ : m′ ≤′ n′)
-  → m′ ≤ m → ∀ w (c : Desc (ΔL w) (ΔR w)) {V V′}
-  → descG le w c V V′ → descG le′ w c V V′
-descG-down le le′ m′≤m w (desc p env envR) r =
-  G→G≤ le′ p w
-    (G-down m′≤m p w (good-envI {env = env} {envR = envR})
-      (G≤→G le p w r))
-
-leafG-mono : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → MonoΩ (leafG le c)
-leafG-mono {n′ = n′} le c k w τL τR {w′} e {V} {V′} r with k ≤? n′
-... | yes k≤n′ =
-  subst (λ c′ → descG (≤′-trans (≤⇒≤′ k≤n′) le) w′ c′
-                  (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
-    (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-    (descG-mono _ e (renameDesc τL τR c) r)
-... | no _ = r
-
-leafG-down : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → DownΩ (leafG le c)
-leafG-down {n′ = n′} le c {k} {k′} k′≤k w τL τR r with k ≤? n′ | k′ ≤? n′
-... | yes k≤n′ | yes k′≤n′ =
-  descG-down _ _ k′≤k w (renameDesc τL τR c) r
-... | yes k≤n′ | no ¬k′≤n′ = ⊥-elim (¬k′≤n′ (≤-trans k′≤k k≤n′))
-... | no _ | _ = ⊥-elim r
-
-leafBelow-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → GoodLeaf (sem (leafBelow d le c))
-leafBelow-good d le c =
-  good-sem (leafBelow-mono d le c) (leafBelow-down d le c)
-
-leafG-good : ∀ {n′ n} (le : n′ ≤′ n) (c : Desc ΘL ΘR)
-  → GoodLeaf (sem (leafG le c))
-leafG-good le c = good-sem (leafG-mono le c) (leafG-down le c)
-
-
-leafBelowS-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → MonoΩ (leafBelowS d le c)
-leafBelowS-mono d le (sdesc Xs Ys c) k w τL τR {w′} e {V} {V′} r =
-  subst₂ (λ Xs′ c′ →
-           peelSL Xs′ c′
-             (peelSR (ιʷ w′) (map (renameWrap (ρR e ∘↪ τR)) Ys)
-               (renameDesc (ρL e ∘↪ τL) (ρR e ∘↪ τR) c)
-               (leafBelow d le c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR)))
-             (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
-    (map-renameVar-∘ (ρL e) τL Xs)
-    (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-    (peelSL-ren (ρL e) (ρR e) (ρS e) (map (renameVar τL) Xs)
-      (renameDesc τL τR c)
-      (λ {W} {W′} r′ →
-        subst₂ (λ Ys′ c′ →
-                 peelSR (ιʷ w′) Ys′ c′
-                   (leafBelow d le c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR))
-                   (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) W′))
-          (map-renameWrap-∘ (ρR e) τR Ys)
-          (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-          (peelSR-ren (ρL e) (ρR e) (ρS e) (coh e) (map (renameWrap τR) Ys)
-            (renameDesc τL τR c)
-            (λ r″ → leafBelow-mono d le c k w τL τR e r″) r′))
-      r)
-
-leafBelowS-down : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → DownΩ (leafBelowS d le c)
-leafBelowS-down d le c k′≤k w τL τR r =
-  peelS-map c (leafBelow-down d le (core c) k′≤k w τL τR) r
-
-leafBelowS-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → GoodLeaf (sem (leafBelowS d le c))
-leafBelowS-good d le c =
-  good-sem (leafBelowS-mono d le c) (leafBelowS-down d le c)
-
-laterΩ-mono : ∀ {R : RelΩ ΘL ΘR} → MonoΩ R → MonoΩ (laterΩ R)
-laterΩ-mono m zero w τL τR e r = r
-laterΩ-mono m (suc k) w τL τR e r = m k w τL τR e r
-
-laterΩ-down : ∀ {R : RelΩ ΘL ΘR} → DownΩ R → DownΩ (laterΩ R)
-laterΩ-down dn {k} {zero} k′≤k w τL τR r = tt
-laterΩ-down dn {suc k} {suc k′} (s≤s k′≤k) w τL τR r = dn k′≤k w τL τR r
-
-onlyLeaf-mono : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
-    (c : Desc ΘL ΘR)
-  → MonoΩ (onlyLeaf d le Ys c)
-onlyLeaf-mono ≺ le Ys c = leafBelow-mono ≺ le c
-onlyLeaf-mono ≻ le [] c = leafG-mono le c
-onlyLeaf-mono ≻ le (W ∷ Ys) c = laterΩ-mono (leafBelow-mono ≻ le c)
-
-onlyLeaf-down : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
-    (c : Desc ΘL ΘR)
-  → DownΩ (onlyLeaf d le Ys c)
-onlyLeaf-down ≺ le Ys c = leafBelow-down ≺ le c
-onlyLeaf-down ≻ le [] c = leafG-down le c
-onlyLeaf-down ≻ le (W ∷ Ys) c = laterΩ-down (leafBelow-down ≻ le c)
-
-onlyLeaf-good : ∀ d {n′ n} (le : n′ ≤′ n) (Ys : List (Wrap ΘR))
-    (c : Desc ΘL ΘR)
-  → GoodLeaf (sem (onlyLeaf d le Ys c))
-onlyLeaf-good d le Ys c =
-  good-sem (onlyLeaf-mono d le Ys c) (onlyLeaf-down d le Ys c)
-
-onlyLeafS-mono : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → MonoΩ (onlyLeafS d le c)
-onlyLeafS-mono d le (sdesc Xs Ys c) k w τL τR {w′} e {V} {V′} r =
-  subst₂ (λ Xs′ c′ →
-           peelSL Xs′ c′
-             (peelSR (ιʷ w′) (map (renameWrap (ρR e ∘↪ τR)) Ys)
-               (renameDesc (ρL e ∘↪ τL) (ρR e ∘↪ τR) c)
-               (onlyLeaf d le Ys c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR)))
-             (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
-    (map-renameVar-∘ (ρL e) τL Xs)
-    (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-    (peelSL-ren (ρL e) (ρR e) (ρS e) (map (renameVar τL) Xs)
-      (renameDesc τL τR c)
-      (λ {W} {W′} r′ →
-        subst₂ (λ Ys′ c′ →
-                 peelSR (ιʷ w′) Ys′ c′
-                   (onlyLeaf d le Ys c k w′ (ρL e ∘↪ τL) (ρR e ∘↪ τR))
-                   (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) W′))
-          (map-renameWrap-∘ (ρR e) τR Ys)
-          (renameDesc-∘ (ρL e) τL (ρR e) τR c)
-          (peelSR-ren (ρL e) (ρR e) (ρS e) (coh e) (map (renameWrap τR) Ys)
-            (renameDesc τL τR c)
-            (λ r″ → onlyLeaf-mono d le Ys c k w τL τR e r″) r′))
-      r)
-
-onlyLeafS-down : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → DownΩ (onlyLeafS d le c)
-onlyLeafS-down d le c k′≤k w τL τR r =
-  peelS-map c (onlyLeaf-down d le (sealsR c) (core c) k′≤k w τL τR) r
-
-onlyLeafS-good : ∀ d {n′ n} (le : n′ ≤′ n) (c : SDesc ΘL ΘR)
-  → GoodLeaf (sem (onlyLeafS d le c))
-onlyLeafS-good d le c =
-  good-sem (onlyLeafS-mono d le c) (onlyLeafS-down d le c)
-
-⊤Ω-good : GoodLeaf (sem (⊤Ω {ΘL} {ΘR}))
-⊤Ω-good = good-sem (λ k w τL τR e r → r) (λ le w τL τR r → r)
-
-------------------------------------------------------------------------
--- Good interpretations stay good
-------------------------------------------------------------------------
-
-GoodLeaf-transport : ∀ {ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR ↪ᵗ ΘR′)
-    {l : Leaf ΘL ΘR}
-  → GoodLeaf l → GoodLeaf (transportLeaf σL σR l)
-GoodLeaf-transport σL σR good-syn = good-syn
-GoodLeaf-transport σL σR (good-sem {R = R} mono down) =
-  good-sem
-    (λ k w τL τR {w′} e {V} {V′} r →
-      subst₂ (λ a b → R k w′ a b (renameᵗᵐ (ρL e) V) (renameᵗᵐ (ρS e) V′))
-        (sym (∘↪-assoc (ρL e) τL σL)) (sym (∘↪-assoc (ρR e) τR σR))
-        (mono k w (τL ∘↪ σL) (τR ∘↪ σR) e r))
-    (λ le w τL τR r → down le w (τL ∘↪ σL) (τR ∘↪ σR) r)
-
-GoodI-↑ : ∀ {w w′ : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → GoodI δ → (e : w′ ⊒ w) → GoodI (δ ↑ᴵ e)
-GoodI-↑ g e X = GoodLeaf-transport (ρL e) (ρR e) (g X)
-
-GoodI-extPairI : ∀ {T T′} {l : Leaf ΘL ΘR} {δ : Interp Δ Δ′ ΘL ΘR}
-  → GoodLeaf l → GoodI δ → GoodI (extPairI T T′ l δ)
-GoodI-extPairI gl g Fin.zero = gl
-GoodI-extPairI gl g (Fin.suc X) = g X
-
-GoodI-extOnlyI : ∀ {T} {l : Leaf ΘL ΘR} {δ : Interp Δ Δ′ ΘL ΘR}
-  → GoodLeaf l → GoodI δ → GoodI (extOnlyI T l δ)
-GoodI-extOnlyI gl g Fin.zero = gl
-GoodI-extOnlyI gl g (Fin.suc X) = g X
-
-GoodI-extDeadI : ∀ {T} {δ : Interp Δ Δ′ ΘL ΘR}
-  → GoodI δ → GoodI (extDeadI T δ)
-GoodI-extDeadI g Fin.zero = ⊤Ω-good
-GoodI-extDeadI g (Fin.suc X) = g X

@@ -19,16 +19,21 @@ module proof.LR.Expression where
 --     values a typed right term runs to are typed at the arrival
 --     (`ℰᵍ-typed`, by preservation); the bind lemma with typed plugs
 --     (`ℰ-bind₂ᵀ`).
+--   * The expression relation is downward closed in the stage
+--     (`ℰ-down`): a `∀` clause's producer reads its hypothesis at one
+--     stage, under one tag, and its body at every lower stage.
 
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; s≤s; z≤n; _≤′_;
-  ≤′-refl; ≤′-step)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _≤?_; s≤s; z≤n;
+  _≤′_; ≤′-refl; ≤′-step)
 open import Data.Nat.Properties using (≤⇒≤′; ≤′⇒≤; +-assoc; m≤n+m;
-  +-monoʳ-<; n≤1+n; +-identityʳ; +-suc; suc-injective)
+  +-monoʳ-<; n≤1+n; +-identityʳ; +-suc; suc-injective; ≤-trans;
+  ≤-reflexive; <⇒≤; ≰⇒>; m+[n∸m]≡n; ∸-monoˡ-≤; m+n∸m≡n; m∸n≤m)
 open import Data.Product using (_,_; _×_)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst; subst₂)
+open import Relation.Nullary using (yes; no; ¬_)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
@@ -49,7 +54,7 @@ open import proof.LR.Relation
 open import proof.LR.Frame
 open import proof.LR.WorldProps
 open import proof.LR.InterpProps
-open import proof.LR.Monotone using (𝒱≤-cast; CohE-ty)
+open import proof.LR.Monotone using (𝒱≤-cast; CohE-ty; 𝒱-down)
 open import proof.LR.FrameProps
 
 ------------------------------------------------------------------------
@@ -486,3 +491,70 @@ arriveTyped w T {χsR = χsR} {Vr = Vr} (typedᴿ T₀ refl t) sr st =
            (plug (renameFrame (ρS e) Fr) Vr))
   → ℰ d n q w δ (plug Fl Ml) (plug Fr Mr)
 ℰ-bind d n p q w Fl Fr r K = ℰ-bind₂ d n p q w (just Fl) (just Fr) r K
+
+------------------------------------------------------------------------
+-- The expression relation is downward closed in the stage
+------------------------------------------------------------------------
+
+private
+  ∸-arr : ∀ {k m n n′} → k + m ≡ n → n′ ≤ n → n′ ∸ k ≤ m
+  ∸-arr {k} {m} refl le =
+    ≤-trans (∸-monoˡ-≤ k le) (≤-reflexive (m+n∸m≡n k m))
+
+  ≰→≥ : ∀ {a b} → ¬ (suc a ≤ b) → b ≤ a
+  ≰→≥ {a} {b} ¬lt with ≰⇒> ¬lt
+  ≰→≥ {a} {b} ¬lt | s≤s le = le
+
+  -- the value at the arrival, at a lower stage
+  𝒱≤-down : ∀ d {m m′ n n′} (lm : m ≤′ n) (lm′ : m′ ≤′ n′) → m′ ≤ m
+    → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+    → 𝒱≤ d lm p w δ V V′ → 𝒱≤ d lm′ p w δ V V′
+  𝒱≤-down d lm lm′ le p w r =
+    𝒱≤-cast d ≤′-refl lm′ p w
+      (𝒱-down d le p w (𝒱≤-cast d lm ≤′-refl p w r))
+
+ℰ-down : ∀ d {n′ n} → n′ ≤ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+    (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr}
+  → ℰ d n p w δ Ml Mr → ℰ d n′ p w δ Ml Mr
+ℰ-down ≺ le p w (inj₁ (Δ″ , χs , N , ss)) = inj₁ (runs-prefix ss le)
+ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
+    with suc k ≤? n′
+ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
+    | yes lt = inj₂ (inj₁ (k , Δ″ , χs , lt , ss))
+ℰ-down ≺ {n′} le p w (inj₂ (inj₁ (k , Δ″ , χs , k<n , ss)))
+    | no ¬lt = inj₁ (runs-prefix ss (≰→≥ ¬lt))
+ℰ-down ≺ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    with k ≤? n′
+ℰ-down ≺ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    | yes k≤ =
+  inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
+    χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
+    tags , ok ,
+    𝒱≤-down ≺ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
+ℰ-down ≺ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    | no k≰ = inj₁ (runs-prefix sl (<⇒≤ (≰⇒> k≰)))
+ℰ-down ≻ le p w (inj₁ (Δ″ , χs , N , ss)) = inj₁ (runs-prefix ss le)
+ℰ-down ≻ le p w (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
+ℰ-down ≻ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    with k ≤? n′
+ℰ-down ≻ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    | yes k≤ =
+  inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
+    χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
+    tags , ok ,
+    𝒱≤-down ≻ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
+ℰ-down ≻ {n′} le p w
+    (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
+      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
+    | no k≰ = inj₁ (runs-prefix sr (<⇒≤ (≰⇒> k≰)))

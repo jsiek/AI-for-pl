@@ -29,10 +29,9 @@ value-no-pure-step (vV 《 inj 》) (ground vV′ G≢G) = G≢G refl
 value-no-pure-step (vV 《 inj 》) blame-⟨⟩ = blame-not-value vV
 value-no-pure-step (vV 《 fun 》) blame-⟨⟩ = blame-not-value vV
 value-no-pure-step (vV 《 all 》) blame-⟨⟩ = blame-not-value vV
-value-no-pure-step (vV 《 genᵥ A≠★ safe 》) blame-⟨⟩ =
+value-no-pure-step (vV 《 νᵥ A≠★ safe 》) blame-⟨⟩ =
   blame-not-value vV
 value-no-pure-step (vV 《 seal 》) blame-⟨⟩ = blame-not-value vV
-value-no-pure-step (vV 《 all♯ 》) blame-⟨⟩ = blame-not-value vV
 
 
 value-no-step : ∀ {Δ Δ′} {V : Term Δ} {N : Term Δ′}
@@ -51,16 +50,13 @@ value-no-step (vV 《 fun 》) (ξ-⟨⟩ step refl) = value-no-step vV step
 value-no-step (vV 《 all 》) (pure-step step) =
   value-no-pure-step (vV 《 all 》) step
 value-no-step (vV 《 all 》) (ξ-⟨⟩ step refl) = value-no-step vV step
-value-no-step (vV 《 genᵥ A≠★ safe 》) (pure-step step) =
-  value-no-pure-step (vV 《 genᵥ A≠★ safe 》) step
-value-no-step (vV 《 genᵥ A≠★ safe 》) (ξ-⟨⟩ step refl) =
+value-no-step (vV 《 νᵥ A≠★ safe 》) (pure-step step) =
+  value-no-pure-step (vV 《 νᵥ A≠★ safe 》) step
+value-no-step (vV 《 νᵥ A≠★ safe 》) (ξ-⟨⟩ step refl) =
   value-no-step vV step
 value-no-step (vV 《 seal 》) (pure-step step) =
   value-no-pure-step (vV 《 seal 》) step
 value-no-step (vV 《 seal 》) (ξ-⟨⟩ step refl) = value-no-step vV step
-value-no-step (vV 《 all♯ 》) (pure-step step) =
-  value-no-pure-step (vV 《 all♯ 》) step
-value-no-step (vV 《 all♯ 》) (ξ-⟨⟩ step refl) = value-no-step vV step
 
 
 value-irreducible* : ValueIrreducible*ᵀ

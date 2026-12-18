@@ -3,8 +3,9 @@ module proof.LR.CompatBase where
 -- File Charter:
 --   * What every compatibility lemma uses (notes/logrel-dgg.md, Section 7,
 --     "Compatibility lemmas"):
---       - the fundamental lemma's interpretations are good (`goodF`) and
---         move to every future (`FundI-↑`);
+--       - the fundamental lemma's interpretations move to every future
+--         (`FundI-↑`) and extend by a paired or a left-only variable
+--         (`FundI-pair`, `FundI-only`);
 --       - related closing substitutions move to futures and down in the
 --         stage (`𝒢-mono`, `𝒢-down`), and extend by a related pair
 --         (`𝒢-ext`);
@@ -44,8 +45,7 @@ open import proof.LR.Desc using (Entry; renameEntry; renameTag; entryTy;
 open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Semantic
-open import proof.LR.Monotone using (GoodI; GoodLeaf; good-syn; 𝒱-mono;
-  𝒱-down)
+open import proof.LR.Monotone using (𝒱-mono; 𝒱-down)
 open import proof.LR.InterpProps using (Typedᴿ-≡)
 open import proof.LR.Expression using (Typedᴿ-mono)
 
@@ -56,10 +56,6 @@ private
 ------------------------------------------------------------------------
 -- The fundamental lemma's interpretations
 ------------------------------------------------------------------------
-
-goodF : ∀ {Φ : Corr Δ Δ′} {w ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-  → FundI Φ w ηL ηR δ → GoodI δ
-goodF f X = subst GoodLeaf (sym (leaf≡ f X)) good-syn
 
 -- the right store variable of Y, read in the scope, along an extension
 ιη-↑ : ∀ {w w′ : World} (e : w′ ⊒ w) {Δ′} (ηR : Δ′ ↪ᵗ storeR w) Y
@@ -92,7 +88,7 @@ ent (FundI-↑ f e) X = renameEntry (ρL e) (ρR e) (ent f X)
 δr≡ (FundI-↑ {ηR = ηR} f e) Y =
   trans (cong (renameᵗ (toRenameᵗ (ρR e))) (δr≡ f Y))
     (cong ＇_ (ιη-↑ e ηR Y))
-leaf≡ (FundI-↑ f e) X = cong (transportLeaf (ρL e) (ρR e)) (leaf≡ f X)
+leaf≡ (FundI-↑ f e) X = cong (renameEntry (ρL e) (ρR e)) (leaf≡ f X)
 tagP (FundI-↑ {w′ = w′} {ηL} {ηR} f e) {X} {Y} x =
   trans (cong (tag w′) (toRenameᵗ-∘ (ρL e) ηL X))
     (trans (tags≡ e (toRenameᵗ ηL X))
@@ -126,7 +122,7 @@ FundI-pair : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR₁} {δ₁ : Interp Δ Δ′
   → RSealed E (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero))
   → FundI (pair Φ) w ηL₂ ηR₂
       (extPairI (＇ toRenameᵗ ηL₂ Fin.zero)
-        (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero)) (syn E) δ₁)
+        (＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR₂ Fin.zero)) E δ₁)
 ent (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = E
 ent (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) (Fin.suc X) = ent f X
 δl≡ (FundI-pair f ηL₂ ηR₂ hL hR E tE eE sE) Fin.zero = refl
@@ -165,7 +161,7 @@ FundI-only : ∀ {Φ : Corr Δ Δ′} {w ηL₁ ηR} {δ₁ : Interp Δ Δ′ (�
   → tag w (toRenameᵗ ηL₂ Fin.zero) ≡ (nothing , E)
   → entryTy E ≡ ＇ toRenameᵗ ηL₂ Fin.zero
   → FundI (only Φ) w ηL₂ ηR
-      (extOnlyI (＇ toRenameᵗ ηL₂ Fin.zero) (syn E) δ₁)
+      (extOnlyI (＇ toRenameᵗ ηL₂ Fin.zero) E δ₁)
 ent (FundI-only f ηL₂ hL E tE eE) Fin.zero = E
 ent (FundI-only f ηL₂ hL E tE eE) (Fin.suc X) = ent f X
 δl≡ (FundI-only f ηL₂ hL E tE eE) Fin.zero = refl
@@ -198,21 +194,21 @@ typed-↑ e {δ = δ} B t =
   Typedᴿ-≡ (renameᵗ-subst (toRenameᵗ (ρR e)) (δr δ) B) (Typedᴿ-mono e t)
 
 𝒢-mono : ∀ d n {Φ : Corr Δ Δ′} {γ : PrecCtx Φ} {w w′ : World}
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} → GoodI δ → (e : w′ ⊒ w)
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} → (e : w′ ⊒ w)
   → 𝒢 d n γ w δ σL σR
   → 𝒢 d n γ w′ (δ ↑ᴵ e) (λ x → renameᵗᵐ (ρL e) (σL x))
       (λ x → renameᵗᵐ (ρS e) (σR x))
-𝒢-mono d n {δ = δ} g e G {x} {A} {B} {p} x∈ with G x∈
-𝒢-mono d n {δ = δ} g e G {x} {A} {B} {p} x∈ | vl , vr , t , r =
+𝒢-mono d n {δ = δ} e G {x} {A} {B} {p} x∈ with G x∈
+𝒢-mono d n {δ = δ} e G {x} {A} {B} {p} x∈ | vl , vr , t , r =
   renameᵗᵐ-preserves-Value (ρL e) vl , renameᵗᵐ-preserves-Value (ρS e) vr ,
-  typed-↑ e {δ = δ} B t , 𝒱-mono d n p e g r
+  typed-↑ e {δ = δ} B t , 𝒱-mono d n p e r
 
 𝒢-down : ∀ d {n n′} → n′ ≤ n → ∀ {Φ : Corr Δ Δ′} {γ : PrecCtx Φ}
-    {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR} → GoodI δ
+    {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {σL σR}
   → 𝒢 d n γ w δ σL σR → 𝒢 d n′ γ w δ σL σR
-𝒢-down d le g G {p = p} x∈ with G x∈
-𝒢-down d le g G {p = p} x∈ | vl , vr , t , r =
-  vl , vr , t , 𝒱-down d le p _ g r
+𝒢-down d le G {p = p} x∈ with G x∈
+𝒢-down d le G {p = p} x∈ | vl , vr , t , r =
+  vl , vr , t , 𝒱-down d le p _ r
 
 ------------------------------------------------------------------------
 -- Typing the closed right term

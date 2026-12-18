@@ -33,9 +33,10 @@ open import Relation.Nullary using (yes; no)
 
 open import Types
 open import Consistency
-open import Coercion using (⌈_⌉)
+open import Coercion using (⌈_⌉; ⌈_⌉ˢ; _⊢_⇝_; ♯-？; ♯-↦; ♯-id)
+import Coercion as C
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; fun; all;
-  genᵥ; seal; all♯; ƛ_; Λ_; $)
+  νᵥ; seal; ƛ_; Λ_; $)
 open import Reduction using (_—→_; ground; expand; tag-untag)
 open import proof.LR.Precision
 open import proof.LR.World
@@ -50,7 +51,7 @@ open import proof.LR.Expression using (ℰ-value; ℰ-stepR; ℰ-bind₂;
 open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB; PreB-↑)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
-  sR; σR; νR; goodS; CastHyp-↑; starFreeR; srcI)
+  sR; σR; eL; eR; νCR; castˢ; CastHyp-↑; starFreeR; srcI)
 open import proof.LR.CastCases2 using (castRen; typedCast)
 open import proof.LR.CastCases3 using (collapse!⇒; collapse？⇒)
 open import proof.LR.CastCases4 using (injR⇒)
@@ -79,11 +80,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   -- the right's `ground` step at `★ ⇒ ★`, then its injection
   groundR⇒ : ∀ d n {A B} (q₁ : Φ ⊢ A ⊑ ★) (q₂ : Φ ⊢ B ⊑ ★) w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)} {C}
-      {c′ : μ′ ⊢ C ∼ ★ ⇒ ★} {Cns : NonStar C} {Ml Vr}
+      {c′ : μ′ ⊢ C ⇝ ★ ⇒ ★} {Cns : NonStar C} {Ml Vr}
     → Value Vr → C ≢ ★ ⇒ ★
-    → (∀ {s} → s ≤ n → ℰ d s (⇒⊑⇒ q₁ q₂) w δ Ml (Vr ⟨ ⌈ c′ ⌉ ⟩))
+    → (∀ {s} → s ≤ n → ℰ d s (⇒⊑⇒ q₁ q₂) w δ Ml (Vr ⟨ c′ ⟩))
     → ℰ d n (⇒⊑★ q₁ q₂) w δ Ml
-        (Vr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄ ⌉ ⟩)
+        (Vr ⟨ C._! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄ ⟩)
   groundR⇒ ≺ n q₁ q₂ w vr ne k =
     ℰ-stepR ≺ n (⇒⊑★ q₁ q₂) w
       (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
@@ -116,9 +117,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   projR⇒ ≺ n w vl (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) (() , f)
   projR⇒ ≺ n w vl (wr 《 fun 》) (() , f)
   projR⇒ ≺ n w vl (wr 《 all 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 genᵥ A≢★ gs 》) (() , f)
+  projR⇒ ≺ n w vl (wr 《 νᵥ A≢★ gs 》) (() , f)
   projR⇒ ≺ n w vl (wr 《 seal 》) ()
-  projR⇒ ≺ n w vl (wr 《 all♯ 》) ()
   projR⇒ ≺ n w vl (ƛ N) ()
   projR⇒ ≺ n w vl (Λ v) ()
   projR⇒ ≺ n w vl ($ κ) ()
@@ -135,9 +135,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   projR⇒ ≻ (suc k) w vl (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) (() , f)
   projR⇒ ≻ (suc k) w vl (wr 《 fun 》) (() , f)
   projR⇒ ≻ (suc k) w vl (wr 《 all 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 genᵥ A≢★ gs 》) (() , f)
+  projR⇒ ≻ (suc k) w vl (wr 《 νᵥ A≢★ gs 》) (() , f)
   projR⇒ ≻ (suc k) w vl (wr 《 seal 》) ()
-  projR⇒ ≻ (suc k) w vl (wr 《 all♯ 》) ()
   projR⇒ ≻ (suc k) w vl (ƛ N) ()
   projR⇒ ≻ (suc k) w vl (Λ v) ()
   projR⇒ ≻ (suc k) w vl ($ κ) ()
@@ -158,9 +157,10 @@ bang⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B₁ B₂ : 
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
-      (Vr ⟨ ⌈ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
+  → ℰ dr n (⇒⊑★ r₁ r₂) w δ (castˢ (eL h) (subst∼ (sL h) cl) Vl)
+      (castˢ (eR h)
+        (subst∼ (sR h) (_! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄))
+        Vr)
 bang⇒ cl c′ ih L dr n p r₁ r₂ w h pC vl vr hyp
     with to-ground ★⇒★ c′
 bang⇒ cl .(id ★ ↦ id ★) ih L dr n p r₁ r₂ w h pC vl vr hyp
@@ -175,7 +175,7 @@ bang⇒ {C′ = C′} cl c′ ih L dr n p r₁ r₂ w h pC vl vr (t , a)
     | other C≢ | no ne =
   groundR⇒ dr n r₁ r₂ w vr ne (λ s≤ →
     ih dr _ p (⇒⊑⇒ r₁ r₂) w h pC (preB refl) vl vr
-      (t , 𝒱-down dr s≤ p w (goodS h) a))
+      (t , 𝒱-down dr s≤ p w a))
 
 ------------------------------------------------------------------------
 -- A left `↦` against a right `c′ !`
@@ -200,6 +200,11 @@ case↦! c d ∀★ (gen_ ⦃ z∈B = () ⦄ c₀ n′) ih L dr n (⇒⊑⇒ p�
 -- A left `↦` against a right `？ c′`
 ------------------------------------------------------------------------
 
+-- the right's projection at `★ ⇒ ★`
+projC : ∀ {Θ} {μ : Env∼ Θ} → μ ⊢ ★ ⇝ ★ ⇒ ★
+projC {μ = μ} =
+  ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ} ★⇒★) ⦃ Bns = nonstar-⇒ ⦄ ⌉
+
 -- after the right's `expand`: its projection, then the hypothesis at
 -- the left against c′ in the projection's future
 projThen : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}
@@ -212,21 +217,20 @@ projThen : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′
   → PreB w (δr δ) (σR h) D′
   → ∀ {Vl Vr} → Value Vl → Value Vr → Typedᴿ w ★ Vr
   → 𝒱 dr s (⇒⊑★ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr s r w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩)
-      (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νR h} ★⇒★)
-              ⦃ Bns = nonstar-⇒ ⦄ ⌉ ⟩
-          ⟨ ⌈ subst∼ (sR h) c′ ⌉ ⟩)
+  → ℰ dr s r w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
+      (castˢ (eR h) (subst∼ (sR h) c′)
+        (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = νCR h} ★⇒★)
+                ⦃ Bns = nonstar-⇒ ⦄ ⌉ ⟩))
 projThen c d c′ ih dr s p₁ p₂ r w {δ} h pA vl vr t a =
   ℰ-bind₂ᵀ dr s (⇒⊑⇒ p₁ p₂) r w {δ₁ = srcI h} {δ₂ = δ}
-    (just (cast ⌈ subst∼ (sL h) (c ↦ d) ⌉))
-    (just (cast ⌈ subst∼ (sR h) c′ ⌉))
+    (just (cast (⌈ subst∼ (sL h) (c ↦ d) ⌉ˢ (eL h))))
+    (just (cast (⌈ subst∼ (sR h) c′ ⌉ˢ (eR h))))
     (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
-      (preB refl) (preB refl) t
-      (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))
+      (preB refl) (preB refl) t projC (♯-？ (♯-↦ ♯-id ♯-id)))
     (projR⇒ dr s w vl vr a)
     (λ e {k} k≤ {Ql} {Qr} ql qr a′ tq →
-      ℰᵍ-≡ (sym (castRen (ρL e) (sL h) (c ↦ d) Ql))
-        (sym (castRen (ρS e) (sR h) c′ Qr))
+      ℰᵍ-≡ (sym (castRen (ρL e) (sL h) (eL h) (c ↦ d) Ql))
+        (sym (castRen (ρS e) (sR h) (eR h) c′ Qr))
         (ih dr k (⇒⊑⇒ p₁ p₂) r _ (CastHyp-↑ h e) (preB refl)
           (PreB-↑ pA e) ql qr (tq , a′)))
 
@@ -240,21 +244,21 @@ case↦？⇒ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B
   → PreB w (δr δ) (σR h) D′
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ dr n (⇒⊑★ p₁ p₂) w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) (c ↦ d) ⌉ ⟩)
-      (Vr ⟨ ⌈ subst∼ (sR h)
-              (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄) ⌉ ⟩)
+  → ℰ dr n r w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
+      (castˢ (eR h)
+        (subst∼ (sR h) (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ c′ ⦃ Bns = Dns ⦄))
+        Vr)
 case↦？⇒ c d c′ ih L dr n p₁ p₂ r w h pA vl vr hyp
     with from-ground ★⇒★ c′
 case↦？⇒ c d .(id ★ ↦ id ★) ih L dr n p₁ p₂ r w {δ} h pA {Vl} {Vr}
     vl vr (t , a) | same =
   ℰ-bind₂ᵀ dr n (⇒⊑⇒ p₁ p₂) r w {δ₁ = srcI h} {δ₂ = δ}
-    (just (cast ⌈ subst∼ (sL h) (c ↦ d) ⌉)) nothing
+    (just (cast (⌈ subst∼ (sL h) (c ↦ d) ⌉ˢ (eL h)))) nothing
     (typedCast {ρ = δr δ} {σ = σR h} {A = ★} {B = ★ ⇒ ★}
-      (preB refl) (preB refl) t
-      (？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ ★⇒★) ⦃ Bns = nonstar-⇒ ⦄))
+      (preB refl) (preB refl) t projC (♯-？ (♯-↦ ♯-id ♯-id)))
     (projR⇒ dr n w vl vr a)
     (λ e {k} k≤ {Ql} {Qr} ql qr a′ tq →
-      ℰᵍ-≡ (sym (castRen (ρL e) (sL h) (c ↦ d) Ql)) refl
+      ℰᵍ-≡ (sym (castRen (ρL e) (sL h) (eL h) (c ↦ d) Ql)) refl
         (L dr k (⇒⊑⇒ p₁ p₂) r _ (CastHyp-↑ h e) (preB refl) ql qr
           (tq , a′)))
 case↦？⇒ {D′ = D′} c d c′ ih L dr n p₁ p₂ r w h pA vl vr hyp
@@ -276,7 +280,7 @@ case↦？⇒ {D′ = D′} c d c′ ih L ≻ (suc m) p₁ p₂ r w h pA vl vr (
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
       vr (λ eq → ne (sym eq)))
     (projThen c d c′ ih ≻ m p₁ p₂ r w h pA vl vr t
-      (𝒱-down ≻ (n≤1+n m) (⇒⊑★ p₁ p₂) w (goodS h) a))
+      (𝒱-down ≻ (n≤1+n m) (⇒⊑★ p₁ p₂) w a))
 
 -- by precision the ground is `★ ⇒ ★`
 case↦？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}

@@ -32,13 +32,14 @@ import proof.LR.EagerCast as P-E
 import proof.LR.PrecisionImp as P-P
 import proof.LR.Elaboration as P-El
 open import TypeRenaming using (renameᵗ-id)
-open import proof.DGG.Elab using (Grenameᵐ-id)
+open import proof.DGG.Elab using (Grenameᵐ-id; compileᴱ-elab)
 
 eager-normal-form : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ}
   → (c : μ ⊢ A ∼ B) → Eager (eager c)
 eager-normal-form = P-E.eager-eager
 
-precision-in-imprecision : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A : Ty Δ} {B : Ty Δ′}
+precision-in-imprecision : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄
+    {A : Ty Δ} {B : Ty Δ′}
   → Φ ⊢ A ⊑ B
   → impEnvᶜ Φ I.⊢ A ⊑ renameᵗ (P-P.embed Φ) B
 precision-in-imprecision = P-P.forget
@@ -63,4 +64,4 @@ elaboration-preserves-precision : ∀ {μ : I.ImpEnv 0} {M M′ : GTerm 0}
 elaboration-preserves-precision {μ = μ} {M′ = M′} {B = B} {p = p} M⊑ M⊢ M′⊢ =
   _ , P-El.elab-prec (closed-env μ) P-El.rel-[] M⊑
         (sym (Grenameᵐ-id M′)) (closed-ty B)
-        (P-El.compileᴱ-elab M⊢) (P-El.compileᴱ-elab M′⊢)
+        (compileᴱ-elab M⊢) (compileᴱ-elab M′⊢)

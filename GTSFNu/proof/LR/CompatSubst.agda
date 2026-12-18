@@ -45,7 +45,9 @@ rename-cong h (` x) = cong `_ (h x)
 rename-cong h (ƛ M) = cong ƛ_ (rename-cong (ext-cong h) M)
 rename-cong h (L · M) = cong₂ _·_ (rename-cong h L) (rename-cong h M)
 rename-cong h (Λ M) = cong Λ_ (rename-cong h M)
-rename-cong h (L ⦂∀ C [ A ]) = cong (λ L′ → L′ ⦂∀ C [ A ]) (rename-cong h L)
+rename-cong h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (rename-cong h L)
+rename-cong h (V •) = refl
 rename-cong h ($ κ) = refl
 rename-cong h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (rename-cong h L) (rename-cong h M)
@@ -63,7 +65,9 @@ subst-cong h (` x) = h x
 subst-cong h (ƛ M) = cong ƛ_ (subst-cong (exts-cong h) M)
 subst-cong h (L · M) = cong₂ _·_ (subst-cong h L) (subst-cong h M)
 subst-cong h (Λ M) = cong Λ_ (subst-cong (λ x → cong ⇑ᵗᵐ (h x)) M)
-subst-cong h (L ⦂∀ C [ A ]) = cong (λ L′ → L′ ⦂∀ C [ A ]) (subst-cong h L)
+subst-cong h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (subst-cong h L)
+subst-cong h (V •) = refl
 subst-cong h ($ κ) = refl
 subst-cong h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (subst-cong h L) (subst-cong h M)
@@ -80,8 +84,10 @@ renᵗ-rename ρ r (` x) = refl
 renᵗ-rename ρ r (ƛ M) = cong ƛ_ (renᵗ-rename ρ (ext r) M)
 renᵗ-rename ρ r (L · M) = cong₂ _·_ (renᵗ-rename ρ r L) (renᵗ-rename ρ r M)
 renᵗ-rename ρ r (Λ M) = cong Λ_ (renᵗ-rename (keep ρ) r M)
-renᵗ-rename ρ r (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ _ [ _ ]) (renᵗ-rename ρ r L)
+renᵗ-rename ρ r (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= _ ∙ L′ ⟨ _ ⟩) (renᵗ-rename ρ r L)
+renᵗ-rename (keep ρ) r (V •) = refl
+renᵗ-rename (skip ρ) r (V •) = refl
 renᵗ-rename ρ r ($ κ) = refl
 renᵗ-rename ρ r (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renᵗ-rename ρ r L) (renᵗ-rename ρ r M)
@@ -116,8 +122,10 @@ renᵗ-subst ρ {σ} {σ′} h (Λ M) = cong Λ_ (renᵗ-subst (keep ρ) h′ M)
   where
   h′ : ∀ x → liftˢ σ′ x ≡ renameᵗᵐ (keep ρ) (liftˢ σ x)
   h′ x = trans (cong ⇑ᵗᵐ (h x)) (sym (renᵗ-⇑ ρ (σ x)))
-renᵗ-subst ρ h (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ _ [ _ ]) (renᵗ-subst ρ h L)
+renᵗ-subst ρ h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= _ ∙ L′ ⟨ _ ⟩) (renᵗ-subst ρ h L)
+renᵗ-subst (keep ρ) h (V •) = refl
+renᵗ-subst (skip ρ) h (V •) = refl
 renᵗ-subst ρ h ($ κ) = refl
 renᵗ-subst ρ h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renᵗ-subst ρ h L) (renᵗ-subst ρ h M)
@@ -140,8 +148,9 @@ rename-rename r s t h (ƛ M) =
 rename-rename r s t h (L · M) =
   cong₂ _·_ (rename-rename r s t h L) (rename-rename r s t h M)
 rename-rename r s t h (Λ M) = cong Λ_ (rename-rename r s t h M)
-rename-rename r s t h (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ C [ A ]) (rename-rename r s t h L)
+rename-rename r s t h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (rename-rename r s t h L)
+rename-rename r s t h (V •) = refl
 rename-rename r s t h ($ κ) = refl
 rename-rename r s t h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (rename-rename r s t h L)
@@ -163,8 +172,9 @@ subst-rename σ τ r h (L · M) =
   cong₂ _·_ (subst-rename σ τ r h L) (subst-rename σ τ r h M)
 subst-rename σ τ r h (Λ M) =
   cong Λ_ (subst-rename (liftˢ σ) (liftˢ τ) r (λ x → cong ⇑ᵗᵐ (h x)) M)
-subst-rename σ τ r h (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ C [ A ]) (subst-rename σ τ r h L)
+subst-rename σ τ r h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (subst-rename σ τ r h L)
+subst-rename σ τ r h (V •) = refl
 subst-rename σ τ r h ($ κ) = refl
 subst-rename σ τ r h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (subst-rename σ τ r h L)
@@ -191,8 +201,9 @@ rename-subst r σ τ h (Λ M) = cong Λ_ (rename-subst r (liftˢ σ) (liftˢ τ)
   where
   h′ : ∀ x → rename r (liftˢ σ x) ≡ liftˢ τ x
   h′ x = trans (sym (renᵗ-rename wk↪ᵗ r (σ x))) (cong ⇑ᵗᵐ (h x))
-rename-subst r σ τ h (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ C [ A ]) (rename-subst r σ τ h L)
+rename-subst r σ τ h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (rename-subst r σ τ h L)
+rename-subst r σ τ h (V •) = refl
 rename-subst r σ τ h ($ κ) = refl
 rename-subst r σ τ h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (rename-subst r σ τ h L)
@@ -222,8 +233,9 @@ subst-subst τ σ υ h (Λ M) =
   where
   h′ : ∀ x → subst (liftˢ τ) (liftˢ σ x) ≡ liftˢ υ x
   h′ x = trans (sym (renᵗ-subst wk↪ᵗ (λ y → refl) (σ x))) (cong ⇑ᵗᵐ (h x))
-subst-subst τ σ υ h (L ⦂∀ C [ A ]) =
-  cong (λ L′ → L′ ⦂∀ C [ A ]) (subst-subst τ σ υ h L)
+subst-subst τ σ υ h (ν:= A ∙ L ⟨ c ⟩) =
+  cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (subst-subst τ σ υ h L)
+subst-subst τ σ υ h (V •) = refl
 subst-subst τ σ υ h ($ κ) = refl
 subst-subst τ σ υ h (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (subst-subst τ σ υ h L)
@@ -245,7 +257,8 @@ subst-id σ h M = trans (subst-cong h M) (go M)
     ex (suc x) = refl
   go (L · N) = cong₂ _·_ (go L) (go N)
   go (Λ N) = cong Λ_ (go N)
-  go (L ⦂∀ C [ A ]) = cong (λ L′ → L′ ⦂∀ C [ A ]) (go L)
+  go (ν:= A ∙ L ⟨ c ⟩) = cong (λ L′ → ν:= A ∙ L′ ⟨ c ⟩) (go L)
+  go (V •) = refl
   go ($ κ) = refl
   go (L ⊕[ op ] N) = cong₂ (λ L′ N′ → L′ ⊕[ op ] N′) (go L) (go N)
   go (N ⟨ c ⟩) = cong (λ N′ → N′ ⟨ c ⟩) (go N)

@@ -33,8 +33,8 @@ open import proof.TypeInTermSubst using (toRename-id-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
 open import Coercion
-open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_;
-  _⟨_⟩; blame; Value; renameᵗᵐ)
+open import CastTerms using (Term; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; _•; $;
+  _⊕[_]_; _⟨_⟩; blame; Value; renameᵗᵐ)
 import CastTerms as CT
 open import Reduction using (_—→_; β-⇒)
 open import proof.LR.Frame using (Frame; cast; app₂; plug; renameFrame)
@@ -78,14 +78,9 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-functional (↔-only x) (↔-only y) = ↔-functional x y
 ↔-functional (↔-dead x) (↔-dead y) = ↔-functional x y
 ↔-functional (↔-gonly x) (↔-gonly y) = cong suc (↔-functional x y)
-
-↔-injective : ∀ {Φ : Corr Δ Δ′} {X X′ Y}
-  → Φ ∋ X ↔ Y → Φ ∋ X′ ↔ Y → X ≡ X′
-↔-injective ↔-here ↔-here = refl
-↔-injective (↔-pair x) (↔-pair y) = cong suc (↔-injective x y)
-↔-injective (↔-only x) (↔-only y) = cong suc (↔-injective x y)
-↔-injective (↔-dead x) (↔-dead y) = cong suc (↔-injective x y)
-↔-injective (↔-gonly x) (↔-gonly y) = cong suc (↔-injective x y)
+↔-functional (↔-rvar x) (↔-rvar y) = cong suc (↔-functional x y)
+↔-functional ↔-link-here ↔-link-here = refl
+↔-functional (↔-link x) (↔-link y) = ↔-functional x y
 
 ↔-only-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X only → ⊥
 ↔-only-⊥ ↔-here ()
@@ -93,6 +88,9 @@ data _∋_dead : ∀ {Δ Δ′} → Corr Δ Δ′ → TyVar Δ → Set where
 ↔-only-⊥ (↔-only x) (only-only y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-dead x) (only-dead y) = ↔-only-⊥ x y
 ↔-only-⊥ (↔-gonly x) (only-gonly y) = ↔-only-⊥ x y
+↔-only-⊥ (↔-rvar x) (only-rvar y) = ↔-only-⊥ x y
+↔-only-⊥ ↔-link-here ()
+↔-only-⊥ (↔-link x) (only-link y) = ↔-only-⊥ x y
 
 ↔-dead-⊥ : ∀ {Φ : Corr Δ Δ′} {X Y} → Φ ∋ X ↔ Y → Φ ∋ X dead → ⊥
 ↔-dead-⊥ ↔-here ()
@@ -186,17 +184,17 @@ sealedL-inv {Vl = W ⟨ c₀ ↦ d₀ ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ ∀ᶜ c₀ ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ c₀ ! ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ ？ c₀ ⟩} (() , r)
-sealedL-inv {Vl = W ⟨ inst_ c₀ h₀ ⟩} (() , r)
-sealedL-inv {Vl = W ⟨ gen_ c₀ h₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ ν̅ᶜ_ c₀ h₀ ⟩} (() , r)
+sealedL-inv {Vl = W ⟨ νᶜ_ c₀ h₀ ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ bot-elim ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ bot-intro ⟩} (() , r)
 sealedL-inv {Vl = W ⟨ _♭_ X₀ R₀ ⟩} (() , r)
-sealedL-inv {Vl = W ⟨ ∀♯ c₀ ⟩} (() , r)
 sealedL-inv {Vl = ` x} ()
 sealedL-inv {Vl = ƛ M} ()
 sealedL-inv {Vl = L · M} ()
 sealedL-inv {Vl = Λ M} ()
-sealedL-inv {Vl = L ⦂∀ C [ T ]} ()
+sealedL-inv {Vl = ν:= T ∙ L ⟨ c ⟩} ()
+sealedL-inv {Vl = V •} ()
 sealedL-inv {Vl = $ κ} ()
 sealedL-inv {Vl = L ⊕[ op ] M} ()
 sealedL-inv {Vl = blame} ()
@@ -210,17 +208,17 @@ sealedR-inv {Vr = W ⟨ c₀ ↦ d₀ ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ ∀ᶜ c₀ ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ c₀ ! ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ ？ c₀ ⟩} (() , r)
-sealedR-inv {Vr = W ⟨ inst_ c₀ h₀ ⟩} (() , r)
-sealedR-inv {Vr = W ⟨ gen_ c₀ h₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ ν̅ᶜ_ c₀ h₀ ⟩} (() , r)
+sealedR-inv {Vr = W ⟨ νᶜ_ c₀ h₀ ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ bot-elim ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ bot-intro ⟩} (() , r)
 sealedR-inv {Vr = W ⟨ _♭_ X₀ R₀ ⟩} (() , r)
-sealedR-inv {Vr = W ⟨ ∀♯ c₀ ⟩} (() , r)
 sealedR-inv {Vr = ` x} ()
 sealedR-inv {Vr = ƛ M} ()
 sealedR-inv {Vr = L · M} ()
 sealedR-inv {Vr = Λ M} ()
-sealedR-inv {Vr = L ⦂∀ C [ T ]} ()
+sealedR-inv {Vr = ν:= T ∙ L ⟨ c ⟩} ()
+sealedR-inv {Vr = V •} ()
 sealedR-inv {Vr = $ κ} ()
 sealedR-inv {Vr = L ⊕[ op ] M} ()
 sealedR-inv {Vr = blame} ()
@@ -282,27 +280,27 @@ data _—→?_ {Δ} : Term Δ → Term Δ → Set where
 
 -- the left is already a value
 ℰ-stepR? : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} → GoodI δ
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → ∀ {Vl Mr Vr} → Mr —→? Vr → Value Vl → Value Vr
   → 𝒱 d n p w δ Vl Vr → ℰ d n p w δ Vl Mr
-ℰ-stepR? d n p w g stay vl vr r = ℰ-value d n p w vl vr r
-ℰ-stepR? ≺ n p w g (step s) vl vr r =
+ℰ-stepR? d n p w stay vl vr r = ℰ-value d n p w vl vr r
+ℰ-stepR? ≺ n p w (step s) vl vr r =
   ℰ-stepR ≺ n p w s (ℰ-value ≺ n p w vl vr r)
-ℰ-stepR? ≻ zero p w g (step s) vl vr r = ℰ-zero ≻ p w
-ℰ-stepR? ≻ (suc k) p w g (step s) vl vr r =
-  ℰ-stepR ≻ k p w s (ℰ-value ≻ k p w vl vr (𝒱-down ≻ (n≤1+n k) p w g r))
+ℰ-stepR? ≻ zero p w (step s) vl vr r = ℰ-zero ≻ p w
+ℰ-stepR? ≻ (suc k) p w (step s) vl vr r =
+  ℰ-stepR ≻ k p w s (ℰ-value ≻ k p w vl vr (𝒱-down ≻ (n≤1+n k) p w r))
 
 ℰ-steps? : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} → GoodI δ
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → ∀ {Ml Mr Vl Vr} → Ml —→? Vl → Mr —→? Vr → Value Vl → Value Vr
   → 𝒱 d n p w δ Vl Vr → ℰ d n p w δ Ml Mr
-ℰ-steps? d n p w g stay sr vl vr r = ℰ-stepR? d n p w g sr vl vr r
-ℰ-steps? ≺ zero p w g (step s) sr vl vr r = ℰ-zero ≺ p w
-ℰ-steps? ≺ (suc k) p w g (step s) sr vl vr r =
+ℰ-steps? d n p w stay sr vl vr r = ℰ-stepR? d n p w sr vl vr r
+ℰ-steps? ≺ zero p w (step s) sr vl vr r = ℰ-zero ≺ p w
+ℰ-steps? ≺ (suc k) p w (step s) sr vl vr r =
   ℰ-stepL ≺ k p w s
-    (ℰ-stepR? ≺ k p w g sr vl vr (𝒱-down ≺ (n≤1+n k) p w g r))
-ℰ-steps? ≻ n p w g (step s) sr vl vr r =
-  ℰ-stepL ≻ n p w s (ℰ-stepR? ≻ n p w g sr vl vr r)
+    (ℰ-stepR? ≺ k p w sr vl vr (𝒱-down ≺ (n≤1+n k) p w r))
+ℰ-steps? ≻ n p w (step s) sr vl vr r =
+  ℰ-stepL ≻ n p w s (ℰ-stepR? ≻ n p w sr vl vr r)
 
 ------------------------------------------------------------------------
 -- Renaming the coercions of a reveal and of a conceal

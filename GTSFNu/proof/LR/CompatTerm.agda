@@ -39,7 +39,7 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (app₁; app₂; prim₁; prim₂)
 open import proof.LR.Semantic
-open import proof.LR.Monotone using (GoodI-↑; 𝒱≤-cast; 𝒱-down)
+open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
 open import proof.LR.InterpProps using (ℰᵍ-map; ℰᵍ-≡)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
   ℰ-bind₂ᵀ)
@@ -127,10 +127,9 @@ run (compat-ƛ {γ = γ} {N} {N′} {A} {A′} {pA = pA} {pB} h)
           (Wl •ᵗ σL′) (Wr •ᵗ σR′) G′)
       where
       G′ : 𝒢 d m (⟪ A , A′ , pA ⟫ ∷ γ) w′ (δ ↑ᴵ e) (Wl •ᵗ σL′) (Wr •ᵗ σR′)
-      G′ Zᵖ = wl , wr , t , 𝒱-down d (n≤1+n m) pA w′ (goodF f′) a₁
+      G′ Zᵖ = wl , wr , t , 𝒱-down d (n≤1+n m) pA w′ a₁
       G′ (Sᵖ x∈) =
-        𝒢-down d (≤-trans (n≤1+n m) le₁) (goodF f′)
-          (𝒢-mono d n (goodF f) e G) x∈
+        𝒢-down d (≤-trans (n≤1+n m) le₁) (𝒢-mono d n e G) x∈
 
 
 ------------------------------------------------------------------------
@@ -164,7 +163,7 @@ run (compat-· {M = M} {M′} {A′ = A′} {B′ = B′} {pA = pA} {pB} hL hM)
     f′ = FundI-↑ f e
     σL′ = λ x → renameᵗᵐ (ρL e) (σL x)
     σR′ = λ x → renameᵗᵐ (ρS e) (σR x)
-    G′ = 𝒢-down d le (goodF f′) (𝒢-mono d n (goodF f) e G)
+    G′ = 𝒢-down d le (𝒢-mono d n e G)
 
     K₂ : ∀ {w″} (e₂ : w″ ⊒ w′) {n″} → n″ ≤ n′ → ∀ {Wl Wr}
       → Value Wl → Value Wr → 𝒱 d n″ pA w″ ((δ ↑ᴵ e) ↑ᴵ e₂) Wl Wr
@@ -249,7 +248,7 @@ run (compat-⊕ {M = M} {M′} op hL hM) d n w ηL ηR δ f σL σR G =
     f′ = FundI-↑ f e
     σL′ = λ x → renameᵗᵐ (ρL e) (σL x)
     σR′ = λ x → renameᵗᵐ (ρS e) (σR x)
-    G′ = 𝒢-down d le (goodF f′) (𝒢-mono d n (goodF f) e G)
+    G′ = 𝒢-down d le (𝒢-mono d n e G)
     aκ = argOf op κ (substᵗ-prim op) tV
 
     K₂ : ∀ {w″} (e₂ : w″ ⊒ w′) {n″} → n″ ≤ n′ → ∀ {Wl Wr}
@@ -263,5 +262,5 @@ run (compat-⊕ {M = M} {M′} op hL hM) d n w ηL ηR δ f σL σR G =
         with primStep op κ κ′ aκ (argOf op κ′ (substᵗ-prim op) t₂)
     K₂ {w″} e₂ {n″} le₂ wl wr a₂ t₂ | κ′ , refl , refl | κ″ , dk =
       ℰ-steps? d n″ (primResultTy-⊑ op) w″
-        (GoodI-↑ {δ = δ ↑ᴵ e} (goodF f′) e₂) (step (δ-⊕ dk)) (step (δ-⊕ dk))
+        (step (δ-⊕ dk)) (step (δ-⊕ dk))
         ($ κ″) ($ κ″) (resRel d n″ op w″ κ″)

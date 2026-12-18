@@ -1,10 +1,14 @@
 module CastTerms where
 
 -- File Charter:
---   * Intrinsically type-scoped terms for the cast calculus.
+--   * Intrinsically type-scoped terms for the cast calculus, with
+--     c26's binder `να:=A. L α ⟨ c ⟩` (`ν:= A ∙ L ⟨ c ⟩`) and the
+--     run-time application `V •` of a value to the newest name.
 --   * Values, typing, and type- and term-variable structural operations.
+--     `V •` is typed only in a store whose newest entry is the name,
+--     with `V` closed; so the typing judgment's context is an index.
 
-open import Data.List using (_∷_)
+open import Data.List using ([]; _∷_)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Fin using (zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
@@ -23,7 +27,7 @@ open import Coercion
 infix  5 ƛ_
 infixl 7 _·_
 infix  5 Λ_
-infixl 7 _⦂∀_[_]
+infixl 8 _•
 infixl 7 _⟨_⟩
 infixl 6 _⊕[_]_
 infix  9 `_
@@ -41,7 +45,11 @@ data Term : (Δ : TyCtx) → Set where
   ƛ_      : Term Δ → Term Δ
   _·_     : Term Δ → Term Δ → Term Δ
   Λ_      : Term (suc Δ) → Term Δ
-  _⦂∀_[_] : Term Δ → Ty (suc Δ) → Ty Δ → Term Δ
+  -- c26's `να:=A. L α ⟨ c ⟩`: c's variable 0 is α
+  ν:=_∙_⟨_⟩ : Ty Δ → Term Δ → {μ : Env∼ (suc Δ)} {C B : Ty (suc Δ)}
+    → (c : μ ⊢ C ⇝ B) → Term Δ
+  -- `V α` for the newest name α (variable 0); V was formed before α
+  _•      : Term Δ → Term (suc Δ)
   $       : Const → Term Δ
   _⊕[_]_  : Term Δ → Prim → Term Δ → Term Δ
   _⟨_⟩    : Term Δ → {μ : Env∼ Δ} {A B : Ty Δ}
@@ -55,29 +63,6 @@ private
 ------------------------------------------------------------------------
 -- Values
 ------------------------------------------------------------------------
-
-data GenSafe : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
-    → μ ⊢ A ⇝ B → Set where
-  safe-⇒ : ∀ {Δ μ} {A A′ B B′ : Ty Δ}
-      {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
-    → GenSafe (c ↦ d)
-
-  safe-∀ : ∀ {Δ μ} {A B : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ⇝ B}
-    → GenSafe (∀ᶜ c)
-
-  safe-inst : ∀ {Δ μ} {A : Ty (suc Δ)} {B : Ty Δ}
-      {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B}
-      ⦃ Anv : NonVar A ⦄ ⦃ z∈A : zero ∈ᵗ A ⦄
-    → (B≢★ : B ≢ ★)
-    → GenSafe ((inst c) B≢★)
-
-  safe-gen : ∀ {Δ μ} {A : Ty Δ} {B : Ty (suc Δ)}
-      {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
-      ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
-    → (A≢★ : A ≢ ★)
-    → GenSafe c
-    → GenSafe ((gen c) A≢★)
 
 data Inert : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
     → μ ⊢ A ⇝ B → Set where
@@ -94,22 +79,18 @@ data Inert : ∀ {Δ : TyCtx} {μ : Env∼ Δ} {A B : Ty Δ}
       {c : extᵐ μ ⊢ A ⇝ B}
     → Inert (∀ᶜ c)
 
-  genᵥ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
+  -- c26's `V⟨να.c⟩`
+  νᵥ : ∀ {Δ} {μ : Env∼ Δ} {A : Ty Δ}
       {B : Ty (suc Δ)} {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B}
       ⦃ Bnv : NonVar B ⦄ ⦃ z∈B : zero ∈ᵗ B ⦄
     → (A≢★ : A ≢ ★)
     → GenSafe c
-    → Inert ((gen c) A≢★)
+    → Inert ((νᶜ c) A≢★)
 
   -- a sealed value (c26's `V⟨α♯⟩`)
   seal : ∀ {Δ} {μ : Env∼ Δ} {X : TyVar Δ} {R : Ty Δ}
       ⦃ m : μ ‼ X ≡ X♯ ⦄
     → Inert (_♯_ {μ = μ} X R ⦃ m ⦄)
-
-  -- the generated `∀` of a reveal or conceal
-  all♯ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty (suc Δ)}
-      {c : extᵐ μ ⊢ A ⇝ B}
-    → Inert (∀♯ c)
 
 data Value {Δ : TyCtx} : Term Δ → Set where
   ƛ_ : (N : Term Δ) → Value (ƛ N)
@@ -155,54 +136,65 @@ _∋ˢ_⦂_ : (Γ : Ctx) → TyVar (Δᵉ Γ) → Ty (Δᵉ Γ) → Set
 
 infix 4 _⊢_⦂_
 
-data _⊢_⦂_ (Γ : Ctx) : Term (Δᵉ Γ) → Ty (Δᵉ Γ) → Set where
+data _⊢_⦂_ : (Γ : Ctx) → Term (Δᵉ Γ) → Ty (Δᵉ Γ) → Set where
 
-  ⊢` : ∀ {x A}
+  ⊢` : ∀ {Γ x A}
      → Γ ∋ᵗ x ⦂ A
       ----------------
      → Γ ⊢ (` x) ⦂ A
 
-  ⊢ƛ : ∀ {A B M}
+  ⊢ƛ : ∀ {Γ A B M}
      → Γ ,ᶜ A ⊢ M ⦂ B
       --------------------
      → Γ ⊢ (ƛ M) ⦂ (A ⇒ B)
 
-  ⊢· : ∀ {A B L M}
+  ⊢· : ∀ {Γ A B L M}
      → Γ ⊢ L ⦂ (A ⇒ B)
      → Γ ⊢ M ⦂ A
       -----------------
      → Γ ⊢ (L · M) ⦂ B
 
-  ⊢Λ : ∀ {A M}
+  ⊢Λ : ∀ {Γ A M}
      → Value M
      → ⇑ᵉᵗ Γ ⊢ M ⦂ A
       --------------------
      → Γ ⊢ (Λ M) ⦂ (`∀ A)
 
-  ⊢• : ∀ {C A L}
+  -- c26's `να:=A. L α ⟨ c ⟩`
+  ⊢ν : ∀ {Γ A B C D L μ}
      → Γ ⊢ L ⦂ `∀ C
-      ----------------------
-     → Γ ⊢ L ⦂∀ C [ A ] ⦂ C [ A ]ᵗ
+     → (c : μ ⊢ C ⇝ D)
+     → D ≡ ⇑ᵗ B
+     → store-bind (Σᵉ Γ) A ⊢♯ c
+      ---------------------------
+     → Γ ⊢ (ν:= A ∙ L ⟨ c ⟩) ⦂ B
 
-  ⊢$ : ∀ (κ : Const)
+  -- `V α`, at the newest name α := A, for a closed value V
+  ⊢• : ∀ {Δ Σ Γ A C V}
+     → ⟨ Δ , Σ , [] ⟩ ⊢ V ⦂ `∀ C
+     → Value V
+      -------------------------------------
+     → ⟨ suc Δ , store-bind Σ A , Γ ⟩ ⊢ V • ⦂ C
+
+  ⊢$ : ∀ {Γ} (κ : Const)
       -----------------------
      → Γ ⊢ ($ κ) ⦂ constTy κ
 
-  ⊢⊕ : ∀ {L M}
+  ⊢⊕ : ∀ {Γ L M}
      → (op : Prim)
      → Γ ⊢ L ⦂ primArgTy op
      → Γ ⊢ M ⦂ primArgTy op
       -------------------------------------
      → Γ ⊢ (L ⊕[ op ] M) ⦂ primResultTy op
 
-  ⊢⟨⟩ : ∀ {M A B μ}
+  ⊢⟨⟩ : ∀ {Γ M A B μ}
       → Γ ⊢ M ⦂ A
       → (c : μ ⊢ A ⇝ B)
       → Σᵉ Γ ⊢♯ c
       ---------------------
       → Γ ⊢ M ⟨ c ⟩ ⦂ B
 
-  ⊢blame : ∀ {A}
+  ⊢blame : ∀ {Γ A}
       ---------------
     → Γ ⊢ blame ⦂ A
 
@@ -215,9 +207,12 @@ renameᵗᵐ ρ (` x) = ` x
 renameᵗᵐ ρ (ƛ M) = ƛ renameᵗᵐ ρ M
 renameᵗᵐ ρ (L · M) = renameᵗᵐ ρ L · renameᵗᵐ ρ M
 renameᵗᵐ ρ (Λ M) = Λ (renameᵗᵐ (keep ρ) M)
-renameᵗᵐ ρ (L ⦂∀ C [ A ]) =
-  renameᵗᵐ ρ L ⦂∀ renameᵗ (toRenameᵗ (keep ρ)) C
-    [ renameᵗ (toRenameᵗ ρ) A ]
+renameᵗᵐ ρ (ν:= A ∙ L ⟨ c ⟩) =
+  (ν:= renameᵗ (toRenameᵗ ρ) A ∙ renameᵗᵐ ρ L ⟨ renameᵐ⇝ (keep ρ) c ⟩)
+renameᵗᵐ (keep ρ) (V •) = renameᵗᵐ ρ V •
+-- junk: an embedding that skips the newest name (`V •` occurs only at
+-- the top of the store, `RuntimeOK`, and is never renamed so)
+renameᵗᵐ (skip ρ) (V •) = blame
 renameᵗᵐ ρ ($ κ) = $ κ
 renameᵗᵐ ρ (L ⊕[ op ] M) =
   renameᵗᵐ ρ L ⊕[ op ] renameᵗᵐ ρ M
@@ -243,7 +238,8 @@ rename ρ (` x) = ` (ρ x)
 rename ρ (ƛ M) = ƛ rename (ext ρ) M
 rename ρ (L · M) = rename ρ L · rename ρ M
 rename ρ (Λ M) = Λ (rename ρ M)
-rename ρ (L ⦂∀ C [ A ]) = rename ρ L ⦂∀ C [ A ]
+rename ρ (ν:= A ∙ L ⟨ c ⟩) = (ν:= A ∙ rename ρ L ⟨ c ⟩)
+rename ρ (V •) = V •
 rename ρ ($ κ) = $ κ
 rename ρ (L ⊕[ op ] M) = rename ρ L ⊕[ op ] rename ρ M
 rename ρ (M ⟨ c ⟩) = rename ρ M ⟨ c ⟩
@@ -268,7 +264,8 @@ subst σ (` x) = σ x
 subst σ (ƛ M) = ƛ subst (exts σ) M
 subst σ (L · M) = subst σ L · subst σ M
 subst σ (Λ M) = Λ (subst (liftˢ σ) M)
-subst σ (L ⦂∀ C [ A ]) = subst σ L ⦂∀ C [ A ]
+subst σ (ν:= A ∙ L ⟨ c ⟩) = (ν:= A ∙ subst σ L ⟨ c ⟩)
+subst σ (V •) = V •
 subst σ ($ κ) = $ κ
 subst σ (L ⊕[ op ] M) = subst σ L ⊕[ op ] subst σ M
 subst σ (M ⟨ c ⟩) = subst σ M ⟨ c ⟩

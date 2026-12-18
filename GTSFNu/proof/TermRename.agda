@@ -145,27 +145,27 @@ id-var-≈ refl = refl
   rewrite ground-unique g g′ | ★∼-unique s s′ | nonStar-unique n n′ =
   refl
 
-inst-≈ : ∀ {μ : Env∼ Δ} {A A′ : Ty (suc Δ)} {B B′ : Ty Δ}
+ν̅-≈ : ∀ {μ : Env∼ Δ} {A A′ : Ty (suc Δ)} {B B′ : Ty Δ}
     {v : NonVar A} {v′ : NonVar A′}
     {z : Fin.zero ∈ᵗ A} {z′ : Fin.zero ∈ᵗ A′}
-    {c : instᵐ μ ⊢ A ⇝ ⇑ᵗ B} {c′ : instᵐ μ ⊢ A′ ⇝ ⇑ᵗ B′}
+    {c : ν̅ᵐ μ ⊢ A ⇝ ⇑ᵗ B} {c′ : ν̅ᵐ μ ⊢ A′ ⇝ ⇑ᵗ B′}
     {h : B ≢ ★} {h′ : B′ ≢ ★}
   → B ≡ B′
   → c ≈ᶜ c′
-  → (inst_ ⦃ v ⦄ ⦃ z ⦄ c h) ≈ᶜ (inst_ ⦃ v′ ⦄ ⦃ z′ ⦄ c′ h′)
-inst-≈ {v = v} {v′} {z} {z′} refl refl
+  → (ν̅ᶜ_ ⦃ v ⦄ ⦃ z ⦄ c h) ≈ᶜ (ν̅ᶜ_ ⦃ v′ ⦄ ⦃ z′ ⦄ c′ h′)
+ν̅-≈ {v = v} {v′} {z} {z′} refl refl
   rewrite nonVar-unique v v′ | ∈ᵗ-unique z z′ =
   refl
 
-gen-≈ : ∀ {μ : Env∼ Δ} {A A′ : Ty Δ} {B B′ : Ty (suc Δ)}
+ν-≈ : ∀ {μ : Env∼ Δ} {A A′ : Ty Δ} {B B′ : Ty (suc Δ)}
     {v : NonVar B} {v′ : NonVar B′}
     {z : Fin.zero ∈ᵗ B} {z′ : Fin.zero ∈ᵗ B′}
     {c : genᵐ μ ⊢ ⇑ᵗ A ⇝ B} {c′ : genᵐ μ ⊢ ⇑ᵗ A′ ⇝ B′}
     {h : A ≢ ★} {h′ : A′ ≢ ★}
   → A ≡ A′
   → c ≈ᶜ c′
-  → (gen_ ⦃ v ⦄ ⦃ z ⦄ c h) ≈ᶜ (gen_ ⦃ v′ ⦄ ⦃ z′ ⦄ c′ h′)
-gen-≈ {v = v} {v′} {z} {z′} refl refl
+  → (νᶜ_ ⦃ v ⦄ ⦃ z ⦄ c h) ≈ᶜ (νᶜ_ ⦃ v′ ⦄ ⦃ z′ ⦄ c′ h′)
+ν-≈ {v = v} {v′} {z} {z′} refl refl
   rewrite nonVar-unique v v′ | ∈ᵗ-unique z z′ =
   refl
 
@@ -178,11 +178,6 @@ gen-≈ {v = v} {v′} {z} {z′} refl refl
     {m : μ ‼ X ≡ X♯} {m′ : μ ‼ Y ≡ X♯}
   → X ≡ Y → R ≡ S → (_♭_ {μ = μ} X R ⦃ m ⦄) ≈ᶜ (_♭_ Y S ⦃ m′ ⦄)
 ♭-≈ {m = m} {m′} refl refl rewrite uip m m′ = refl
-
-∀♯-≈ : ∀ {μ : Env∼ Δ} {A B A′ B′ : Ty (suc Δ)}
-    {c : extᵐ μ ⊢ A ⇝ B} {c′ : extᵐ μ ⊢ A′ ⇝ B′}
-  → c ≈ᶜ c′ → (∀♯ c) ≈ᶜ (∀♯ c′)
-∀♯-≈ refl = refl
 
 subst-right-≈ : ∀ {μ : Env∼ Δ} {A B B′ : Ty Δ}
   → (e : B ≡ B′) (c : μ ⊢ A ⇝ B)
@@ -233,16 +228,16 @@ rename⇝-∘ ρ₁ ρ₂ ρ eq₁ eq₂ eq h (c !) =
 rename⇝-∘ ρ₁ ρ₂ ρ eq₁ eq₂ eq h (？ c) =
   ？-≈ (rename⇝-∘ ρ₁ ρ₂ ρ _ _ _ h c)
 rename⇝-∘ {μ₃ = μ₃} ρ₁ ρ₂ ρ eq₁ eq₂ eq h
-    (inst_ {B = B} c B≢★) =
-  inst-≈ (ty-∘ h B)
+    (ν̅ᶜ_ {B = B} c B≢★) =
+  ν̅-≈ (ty-∘ h B)
     (trans (subst-right-≈ (renameᵗ-shift ρ₂ (renameᵗ ρ₁ B)) _)
-    (trans (rename-subst-right-≈ (extᵗ ρ₂) (instᵐ-rename ρ₂ eq₂)
+    (trans (rename-subst-right-≈ (extᵗ ρ₂) (ν̅ᵐ-rename ρ₂ eq₂)
               (renameᵗ-shift ρ₁ B) _)
     (trans (rename⇝-∘ (extᵗ ρ₁) (extᵗ ρ₂) (extᵗ ρ) _ _ _ (ext-∘ h) c)
       (sym (subst-right-≈ (renameᵗ-shift ρ B) _)))))
 rename⇝-∘ {μ₃ = μ₃} ρ₁ ρ₂ ρ eq₁ eq₂ eq h
-    (gen_ {A = A} c A≢★) =
-  gen-≈ (ty-∘ h A)
+    (νᶜ_ {A = A} c A≢★) =
+  ν-≈ (ty-∘ h A)
     (trans (subst-left-≈ (renameᵗ-shift ρ₂ (renameᵗ ρ₁ A)) _)
     (trans (rename-subst-left-≈ (extᵗ ρ₂) (genᵐ-rename ρ₂ eq₂)
               (renameᵗ-shift ρ₁ A) _)
@@ -254,8 +249,6 @@ rename⇝-∘ {μ₃ = μ₃} ρ₁ ρ₂ ρ eq₁ eq₂ eq h (_♯_ X R) =
   ♯-≈ {μ = μ₃} (h X) (ty-∘ h R)
 rename⇝-∘ {μ₃ = μ₃} ρ₁ ρ₂ ρ eq₁ eq₂ eq h (_♭_ X R) =
   ♭-≈ {μ = μ₃} (h X) (ty-∘ h R)
-rename⇝-∘ ρ₁ ρ₂ ρ eq₁ eq₂ eq h (∀♯ c) =
-  ∀♯-≈ (rename⇝-∘ (extᵗ ρ₁) (extᵗ ρ₂) (extᵗ ρ) _ _ _ (ext-∘ h) c)
 
 rename⇝-id : ∀ {μ : Env∼ Δ} {A B}
     (ρ : Δ ⇒ʳ Δ) (eq : ∀ X → μ ‼ (ρ X) ≡ μ ‼ X)
@@ -270,19 +263,18 @@ rename⇝-id ρ eq h (c ↦ d) =
 rename⇝-id ρ eq h (∀ᶜ c) = ∀-≈ (rename⇝-id (extᵗ ρ) _ (ext-id h) c)
 rename⇝-id ρ eq h (c !) = !-≈ (rename⇝-id ρ _ h c)
 rename⇝-id ρ eq h (？ c) = ？-≈ (rename⇝-id ρ _ h c)
-rename⇝-id ρ eq h (inst_ {B = B} c B≢★) =
-  inst-≈ (ty-id h B)
+rename⇝-id ρ eq h (ν̅ᶜ_ {B = B} c B≢★) =
+  ν̅-≈ (ty-id h B)
     (trans (subst-right-≈ (renameᵗ-shift ρ B) _)
       (rename⇝-id (extᵗ ρ) _ (ext-id h) c))
-rename⇝-id ρ eq h (gen_ {A = A} c A≢★) =
-  gen-≈ (ty-id h A)
+rename⇝-id ρ eq h (νᶜ_ {A = A} c A≢★) =
+  ν-≈ (ty-id h A)
     (trans (subst-left-≈ (renameᵗ-shift ρ A) _)
       (rename⇝-id (extᵗ ρ) _ (ext-id h) c))
 rename⇝-id ρ eq h bot-elim = refl
 rename⇝-id ρ eq h bot-intro = refl
 rename⇝-id {μ = μ} ρ eq h (_♯_ X R) = ♯-≈ {μ = μ} (h X) (ty-id h R)
 rename⇝-id {μ = μ} ρ eq h (_♭_ X R) = ♭-≈ {μ = μ} (h X) (ty-id h R)
-rename⇝-id ρ eq h (∀♯ c) = ∀♯-≈ (rename⇝-id (extᵗ ρ) _ (ext-id h) c)
 
 ------------------------------------------------------------------------
 -- Environments
@@ -335,9 +327,37 @@ cast-id : ∀ {μ ν : Env∼ Δ} {A B} {M M′ : Term Δ}
 cast-id {μ = μ} {M = M} ρ eq refl refl h c =
   cong (castPacked {μ = μ} M) (rename⇝-id ρ eq h c)
 
-⦂∀-cong : ∀ {L L′ : Term Δ} {C C′ : Ty (suc Δ)} {A A′ : Ty Δ}
-  → L ≡ L′ → C ≡ C′ → A ≡ A′ → (L ⦂∀ C [ A ]) ≡ (L′ ⦂∀ C′ [ A′ ])
-⦂∀-cong refl refl refl = refl
+νPacked : ∀ {μ : Env∼ (suc Δ)} → Ty Δ → Term Δ → Packed (μ ⊢_⇝_)
+  → Term Δ
+νPacked A L ⟪ c ⟫ = (ν:= A ∙ L ⟨ c ⟩)
+
+ν-∘ : ∀ {μ₁ : Env∼ (suc Δ₁)} {μ₂ : Env∼ (suc Δ₂)}
+    {ν ν′ : Env∼ (suc Δ₃)} {A B} {T T′ : Ty Δ₃} {M M′ : Term Δ₃}
+    (ρ₁ : suc Δ₁ ⇒ʳ suc Δ₂) (ρ₂ : suc Δ₂ ⇒ʳ suc Δ₃)
+    (ρ : suc Δ₁ ⇒ʳ suc Δ₃)
+    (eq₁ : ∀ X → μ₂ ‼ (ρ₁ X) ≡ μ₁ ‼ X)
+    (eq₂ : ∀ X → ν ‼ (ρ₂ X) ≡ μ₂ ‼ X)
+    (eq : ∀ X → ν′ ‼ (ρ X) ≡ μ₁ ‼ X)
+  → T ≡ T′
+  → M ≡ M′
+  → ν ≡ ν′
+  → (∀ X → ρ₂ (ρ₁ X) ≡ ρ X)
+  → (c : μ₁ ⊢ A ⇝ B)
+  → (ν:= T ∙ M ⟨ rename⇝ {μ′ = ν} ρ₂ eq₂ (rename⇝ {μ′ = μ₂} ρ₁ eq₁ c) ⟩)
+    ≡ (ν:= T′ ∙ M′ ⟨ rename⇝ {μ′ = ν′} ρ eq c ⟩)
+ν-∘ {ν = ν} {T = T} {M = M} ρ₁ ρ₂ ρ eq₁ eq₂ eq refl refl refl h c =
+  cong (νPacked {μ = ν} T M) (rename⇝-∘ ρ₁ ρ₂ ρ eq₁ eq₂ eq h c)
+
+ν-id : ∀ {μ ν : Env∼ (suc Δ)} {A B} {T T′ : Ty Δ} {M M′ : Term Δ}
+    (ρ : suc Δ ⇒ʳ suc Δ) (eq : ∀ X → ν ‼ (ρ X) ≡ μ ‼ X)
+  → T ≡ T′
+  → M ≡ M′
+  → ν ≡ μ
+  → (∀ X → ρ X ≡ X)
+  → (c : μ ⊢ A ⇝ B)
+  → (ν:= T ∙ M ⟨ rename⇝ {μ′ = ν} ρ eq c ⟩) ≡ (ν:= T′ ∙ M′ ⟨ c ⟩)
+ν-id {μ = μ} {T = T} {M = M} ρ eq refl refl refl h c =
+  cong (νPacked {μ = μ} T M) (rename⇝-id ρ eq h c)
 
 toRenameᵗ-∘′ : (π : Δ₂ ↪ᵗ Δ₃) (η : Δ₁ ↪ᵗ Δ₂)
   → ∀ X → toRenameᵗ π (toRenameᵗ η X) ≡ toRenameᵗ (π ∘↪ η) X
@@ -349,10 +369,21 @@ renameᵗᵐ-∘ π η (` x) = refl
 renameᵗᵐ-∘ π η (ƛ M) = cong ƛ_ (renameᵗᵐ-∘ π η M)
 renameᵗᵐ-∘ π η (L · M) = cong₂ _·_ (renameᵗᵐ-∘ π η L) (renameᵗᵐ-∘ π η M)
 renameᵗᵐ-∘ π η (Λ M) = cong Λ_ (renameᵗᵐ-∘ (keep π) (keep η) M)
-renameᵗᵐ-∘ π η (L ⦂∀ C [ A ]) =
-  ⦂∀-cong (renameᵗᵐ-∘ π η L)
-    (ty-∘ (toRenameᵗ-∘′ (keep π) (keep η)) C)
-    (ty-∘ (toRenameᵗ-∘′ π η) A)
+renameᵗᵐ-∘ π η (ν:=_∙_⟨_⟩ A L {μ = μ} c) =
+  ν-∘ {μ₂ = renameEnv∼ (keep η) μ}
+    {ν = renameEnv∼ (keep π) (renameEnv∼ (keep η) μ)}
+    {ν′ = renameEnv∼ (keep (π ∘↪ η)) μ}
+    (toRenameᵗ (keep η)) (toRenameᵗ (keep π)) (toRenameᵗ (keep (π ∘↪ η)))
+    (renameEnv∼-preserves (keep η) μ)
+    (renameEnv∼-preserves (keep π) (renameEnv∼ (keep η) μ))
+    (renameEnv∼-preserves (keep (π ∘↪ η)) μ)
+    (ty-∘ (toRenameᵗ-∘′ π η) A) (renameᵗᵐ-∘ π η L)
+    (renameEnv∼-∘ (keep π) (keep η) μ)
+    (toRenameᵗ-∘′ (keep π) (keep η)) c
+renameᵗᵐ-∘ (keep π) (keep η) (V •) = cong _• (renameᵗᵐ-∘ π η V)
+renameᵗᵐ-∘ (keep π) (skip η) (V •) = refl
+renameᵗᵐ-∘ (skip π) (keep η) (V •) = refl
+renameᵗᵐ-∘ (skip π) (skip η) (V •) = refl
 renameᵗᵐ-∘ π η ($ κ) = refl
 renameᵗᵐ-∘ π η (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renameᵗᵐ-∘ π η L) (renameᵗᵐ-∘ π η M)
@@ -371,9 +402,11 @@ renameᵗᵐ-id (` x) = refl
 renameᵗᵐ-id (ƛ M) = cong ƛ_ (renameᵗᵐ-id M)
 renameᵗᵐ-id (L · M) = cong₂ _·_ (renameᵗᵐ-id L) (renameᵗᵐ-id M)
 renameᵗᵐ-id (Λ M) = cong Λ_ (renameᵗᵐ-id M)
-renameᵗᵐ-id (L ⦂∀ C [ A ]) =
-  ⦂∀-cong (renameᵗᵐ-id L) (ty-id toRename-id-eq C)
-    (ty-id toRename-id-eq A)
+renameᵗᵐ-id (ν:=_∙_⟨_⟩ A L {μ = μ} c) =
+  ν-id {ν = renameEnv∼ (keep id↪ᵗ) μ} (toRenameᵗ (keep id↪ᵗ))
+    (renameEnv∼-preserves (keep id↪ᵗ) μ) (ty-id toRename-id-eq A)
+    (renameᵗᵐ-id L) (renameEnv∼-id μ) toRename-id-eq c
+renameᵗᵐ-id (V •) = cong _• (renameᵗᵐ-id V)
 renameᵗᵐ-id ($ κ) = refl
 renameᵗᵐ-id (L ⊕[ op ] M) =
   cong₂ (λ L′ M′ → L′ ⊕[ op ] M′) (renameᵗᵐ-id L) (renameᵗᵐ-id M)

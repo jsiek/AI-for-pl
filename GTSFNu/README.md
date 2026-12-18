@@ -6,9 +6,17 @@ guarantee toward the calculus of cambridge26
 plan, with every departure from cambridge26 and its reason, is
 `notes/plan.md`.
 
-**Status: Step 0.**  The development is a copy of the part of
+**Status: Step 2.**  The development started as a copy of the part of
 `GTSFImp/` that the guarantee uses (parametricity, `alt/` and
-`experimental/` left out), so the language below is still GTSFImp's.
+`experimental/` left out).  Step 2 replaced GTSFImp's instantiation by
+cambridge26's binder: a type application compiles to
+`να:=A. L α ⟨ c ⟩`, the only construct that allocates a type name, and
+instantiating a value at a name allocates nothing.  The logical
+relation's `∀` clauses quantify over new names instead of codes, and
+its correspondences can link a left variable to a right name that a
+right `ν̅` already allocated.  Step 2 is complete: `make check` passes,
+and `dynamic-gradual-guarantee` is proved with no premise.
+`notes/overview.md` describes the current development.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results.
@@ -39,21 +47,24 @@ in the precision of their type annotations.
 
 **Cast calculus** (`CastTerms.agda`, `Coercion.agda`): the target
 language adds casts `M ⟨ c ⟩` carrying coercions `c : μ ⊢ A ⇝ B`
-(embedded consistency evidence, plus the seal `X ♯ R`, the unseal
-`X ♭ R` and the generated `∀♯` that seal and unseal values at runtime
-type variables), and `blame`.
+(evidence embedded by `⌈_⌉`, plus the seal `α ♯ R`, the unseal
+`α ♭ R`, and `νX. c` and `ν̅X. c` that bind a name for the body of a
+cast), the binder `να:=A. L α ⟨ c ⟩`, the instantiation `V α` of a
+value at a name, and `blame`.
 
-**Compilation** (`Compile.agda`, `Elaborate.agda`): `compileᴱ`
-translates a typed source program into the cast calculus, inserting a
-cast in normal form wherever consistency was used.
+**Compilation** (`Elaborate.agda`): `compileᴱ` translates a typed
+source program into the cast calculus, inserting a cast in normal form
+wherever consistency was used; a type application `M [A]` becomes the
+binder `tyApp`, `να:=A. M α ⟨ B⟪α↑A⟫ ⟩`.
 `CompileTyping.agda` proves that it preserves typing.
 
 **Reduction** (`Reduction.agda`, `TyStore.agda`): call-by-value
-reduction `M —→[ χ ] N` over a type store.  A type application
-allocates a fresh type variable bound to its argument in the store
-(the store change `χ`), so a polymorphic body sees an abstract type
-and its values are sealed and unsealed at the boundary.  Instantiation
-does no other computation and never blames.  `Reduction.agda` also
+reduction `M —→[ χ ] N` over a type store.  The binder
+`να:=A. L α ⟨ c ⟩` allocates a fresh type name bound to `A` in the
+store (the store change `χ`, rule `ν-step`); no other rule allocates.
+The polymorphic body sees an abstract name, and the cast `c` seals and
+unseals its values at the boundary.  Instantiating a value at a name
+substitutes nothing and never blames.  `Reduction.agda` also
 defines what a run can observe: convergence, divergence (`Divergesᶜ`),
 "diverges or blames", and `ConstOrInj`.  `Eval.agda` is a fuel-bounded
 evaluator.  `GTSFImp/Rationale.md` explains the design decisions.
@@ -114,10 +125,9 @@ Language definitions:
 | `Coercion.agda` | Coercions `μ ⊢ A ⇝ B`: embedded evidence, seals, unseals |
 | `CastTerms.agda` | Cast-calculus syntax, values and typing |
 | `Reduction.agda` | Store-changing reduction and run observations |
-| `Compile.agda` | Compilation of source programs to the cast calculus |
 | `EagerCast.agda` | Normal form of casts used by `compileᴱ` |
 | `TypeRenaming.agda` | Type-renaming operations that `EagerCast` computes with |
-| `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for |
+| `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for, and `tyApp` |
 | `Eval.agda` | Fuel-bounded evaluator; reads a run back as its rules and terms |
 
 Theorem statements: `GradualGuarantee.agda`, `CompileTyping.agda`,
@@ -145,4 +155,5 @@ make check    # agda --safe All.agda, plus a scan for postulates,
               # holes and unsafe pragmas
 ```
 
-`All.agda` imports every top-level module.
+`All.agda` imports every top-level module.  `make check` passes
+(`--safe`, no postulates, no holes); a clean build takes 171 s.

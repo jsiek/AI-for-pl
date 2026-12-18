@@ -6,6 +6,8 @@ module Example where
 --     non-parametric function.
 --   * Each example includes a typing derivation and an executable evaluation
 --     check; three also check the rule fired at every step of their run.
+--   * Casts are embedded eager evidence (`⌈ eager c ⌉`), and a type
+--     application is compiled as `Elaborate.tyApp` compiles it.
 
 open import Data.Bool using (Bool; false; true)
 open import Data.List using ([]; _∷_)
@@ -16,7 +18,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Types
 open import TyStore using (store-empty)
 open import Consistency
-open import Coercion using (⌈_⌉; ♯-⌈⌉)
+open import Coercion using (⌈_⌉)
+open import EagerCast using (eager)
+open import Elaborate using (tyApp)
+open import proof.CompileTyping using (⊢cast; ⊢tyApp)
 open import Primitives
 open import CastTerms
 open import Reduction
@@ -73,15 +78,8 @@ bool-⊢ b = ⊢$ (κ𝔹 b)
 ℕ? : ★ ∼ ℕᵗ
 ℕ? = ？ (id (‵ `ℕ))
 
--- a cast by embedded evidence, valid in every store
-⊢cast : ∀ {Γ : Ctx} {M A B} {μ : Env∼ (Δᵉ Γ)}
-  → Γ ⊢ M ⦂ A
-  → (c : μ ⊢ A ∼ B)
-  → Γ ⊢ M ⟨ ⌈ c ⌉ ⟩ ⦂ B
-⊢cast M⊢ c = ⊢⟨⟩ M⊢ ⌈ c ⌉ (♯-⌈⌉ c refl)
-
 nat★ : ℕ → Term 0
-nat★ n = nat n ⟨ ⌈ ℕ! ⌉ ⟩
+nat★ n = nat n ⟨ ⌈ eager ℕ! ⌉ ⟩
 
 nat★-⊢ : ∀ n → ∅ ⊢ nat★ n ⦂ ★
 nat★-⊢ n = ⊢cast (nat-⊢ n) ℕ!
@@ -100,7 +98,7 @@ Bottom = `∀ (＇ 0)
 ℕ!¹ = id (‵ `ℕ) !
 
 universalDynamic : Term 0
-universalDynamic = Λ (($ (κℕ 0)) ⟨ ⌈ ℕ!¹ ⌉ ⟩)
+universalDynamic = Λ (($ (κℕ 0)) ⟨ ⌈ eager ℕ!¹ ⌉ ⟩)
 
 universalDynamic-⊢ : ∅ ⊢ universalDynamic ⦂ UniversalGround
 universalDynamic-⊢ =
@@ -108,7 +106,7 @@ universalDynamic-⊢ =
 
 botIntroExample : Term 0
 botIntroExample =
-  universalDynamic ⟨ ⌈ bot-intro {μ = idᶜ {Δ = 0}} ⌉ ⟩
+  universalDynamic ⟨ ⌈ eager (bot-intro {μ = idᶜ {Δ = 0}}) ⌉ ⟩
 
 botIntroExample-⊢ : ∅ ⊢ botIntroExample ⦂ Bottom
 botIntroExample-⊢ = ⊢cast universalDynamic-⊢ bot-intro
@@ -126,7 +124,7 @@ star∼Bottom = ？ bot-intro
 
 botFromStarExample : Term 0
 botFromStarExample =
-  (universalDynamic ⟨ ⌈ UniversalGround! ⌉ ⟩) ⟨ ⌈ star∼Bottom ⌉ ⟩
+  (universalDynamic ⟨ ⌈ eager UniversalGround! ⌉ ⟩) ⟨ ⌈ eager star∼Bottom ⌉ ⟩
 
 botFromStarExample-⊢ : ∅ ⊢ botFromStarExample ⦂ Bottom
 botFromStarExample-⊢ =
@@ -147,7 +145,7 @@ instId = (inst (?X-inst-domain ↦ X!)) (λ ())
 
 instExample : Term 0
 instExample =
-  ((polyId ⟨ ⌈ instId ⌉ ⟩) · nat★ 42) ⟨ ⌈ ℕ? ⌉ ⟩
+  ((polyId ⟨ ⌈ eager instId ⌉ ⟩) · nat★ 42) ⟨ ⌈ eager ℕ? ⌉ ⟩
 
 instExample-⊢ : ∅ ⊢ instExample ⦂ ℕᵗ
 instExample-⊢ =
@@ -170,11 +168,11 @@ genId = (gen (X!-gen-domain ↦ ?X)) (λ ())
 
 genExample : Term 0
 genExample =
-  ((id★ ⟨ ⌈ genId ⌉ ⟩) ⦂∀ X⇒X [ ℕᵗ ]) · nat 42
+  tyApp (id★ ⟨ ⌈ eager genId ⌉ ⟩) X⇒X ℕᵗ · nat 42
 
 genExample-⊢ : ∅ ⊢ genExample ⦂ ℕᵗ
 genExample-⊢ =
-  ⊢· (⊢• (⊢cast id★-⊢ genId)) (nat-⊢ 42)
+  ⊢· (⊢tyApp (⊢cast id★-⊢ genId)) (nat-⊢ 42)
 
 ------------------------------------------------------------------------
 -- A non-parametric function cast to a polymorphic first projection
@@ -222,8 +220,8 @@ second★-⊢ = ⊢ƛ (⊢ƛ (⊢` TermCtx.Z))
 
 blameExample : Term 0
 blameExample =
-  ((((second★ ⟨ ⌈ genFirst ⌉ ⟩) ⦂∀ polyFirstBody [ ℕᵗ ])
-      ⦂∀ natFirstBody [ 𝔹ᵗ ])
+  (tyApp (tyApp (second★ ⟨ ⌈ eager genFirst ⌉ ⟩) polyFirstBody ℕᵗ)
+      natFirstBody 𝔹ᵗ
     · nat 42)
     · bool true
 
@@ -231,7 +229,7 @@ blameExample-⊢ : ∅ ⊢ blameExample ⦂ ℕᵗ
 blameExample-⊢ =
   ⊢·
     (⊢·
-      (⊢• (⊢• (⊢cast second★-⊢ genFirst)))
+      (⊢tyApp (⊢tyApp (⊢cast second★-⊢ genFirst)))
       (nat-⊢ 42))
     (bool-⊢ true)
 
@@ -287,17 +285,15 @@ botFromStarExample-test = refl
 ------------------------------------------------------------------------
 
 genExample-rules : evalRules gas genExample ≡ just
-  (β-gen ∷ β-⇒ ∷ β-⇒ ∷ β ∷ tag-untag ∷ seal-unseal ∷ [])
+  (ν-step ∷ β-ν• ∷ β-⇒ ∷ β-⇒ ∷ β ∷ tag-untag ∷ seal-unseal ∷ [])
 genExample-rules = refl
 
 instExample-rules : evalRules gas instExample ≡ just
-  (β-inst ∷ β-Λ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β-⇒ ∷ β
-    ∷ seal-unseal ∷ seal-unseal ∷ β-id ∷ tag-untag ∷ [])
+  (β-ν̅ ∷ ν-step ∷ β-Λ• ∷ β-⇒ ∷ β ∷ seal-unseal ∷ tag-untag ∷ [])
 instExample-rules = refl
 
 blameExample-rules : evalRules gas blameExample ≡ just
-  (β-gen ∷ β-∀♯ ∷ β-gen ∷ β-⇒ ∷ β-id
+  (ν-step ∷ β-ν• ∷ ν-step ∷ β-∀• ∷ β-ν• ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β-⇒ ∷ β
     ∷ β-⇒ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β
-    ∷ β-⇒ ∷ β-⇒ ∷ β-id ∷ β-⇒ ∷ β-⇒ ∷ β
-    ∷ tag-untag-bad ∷ blame-⟨⟩ ∷ blame-⟨⟩ ∷ blame-⟨⟩ ∷ [])
+    ∷ tag-untag-bad ∷ blame-⟨⟩ ∷ blame-⟨⟩ ∷ [])
 blameExample-rules = refl

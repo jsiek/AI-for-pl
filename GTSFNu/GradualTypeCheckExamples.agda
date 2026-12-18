@@ -11,15 +11,13 @@ import Data.Fin as Fin
 open import Data.Bool using (true)
 open import Data.List using ([])
 open import Data.Maybe using (just; nothing)
-open import Data.Product using (proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Types
 open import GradualTerms
 open import GradualTypeCheck
 open import Primitives
-open import TyStore using (store-empty)
-open import Compile using (compile)
+open import CompileTyping using (compileᴱ-⊢-closed)
 import Example as Ex
 
 ℕᵗ : Ty 0
@@ -50,7 +48,7 @@ polyIdNat-⊢ =
 
 polyIdNat-eval :
   Ex.evalNat Ex.gas
-    (proj₂ (compile {Σ = store-empty} polyIdNat-⊢)) ≡ just 42
+    (compileᴱ-⊢-closed (polyIdNat-⊢)) ≡ just 42
 polyIdNat-eval = refl
 
 dynamicIdNat : GTerm 0
@@ -68,7 +66,7 @@ dynamicIdNat-⊢ =
 
 dynamicIdNat-eval :
   Ex.evalNat Ex.gas
-    (proj₂ (compile {Σ = store-empty} dynamicIdNat-⊢)) ≡ just 42
+    (compileᴱ-⊢-closed (dynamicIdNat-⊢)) ≡ just 42
 dynamicIdNat-eval = refl
 
 add-example : GTerm 0
@@ -83,7 +81,7 @@ add-example-⊢ =
 
 add-example-eval :
   Ex.evalNat Ex.gas
-    (proj₂ (compile {Σ = store-empty} add-example-⊢)) ≡ just 42
+    (compileᴱ-⊢-closed (add-example-⊢)) ≡ just 42
 add-example-eval = refl
 
 bad-application : GTerm 0

@@ -28,7 +28,7 @@ open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl; ≤′-step)
 open import Data.Nat.Properties using (n≤1+n)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; map₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; _≢_; refl; sym; subst)
@@ -44,8 +44,7 @@ open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
 open import proof.TypeSafety.Progress using (to-ground; same; other)
-open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; ℰ-resp; 𝒱-resp;
-  ↑ᴵ-refl; ≈ᴵ-sym)
+open import proof.LR.InterpProps using (ℰᵍ-map)
 open import proof.LR.Monotone using (𝒱-down; funRel-down; allPair-down)
 open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
   ℰ-bind₂)
@@ -53,10 +52,8 @@ open import proof.LR.ConvBase using (ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB)
 open import proof.LR.IdentityCast using (ℰ-stepL≤)
 open import proof.LR.PrecisionUnique using (⊑-unique)
-open import proof.LR.WorldProps using (⊒-refl)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
-  sR; σR; νL; varR; νR; good; goodS; var; ren-refl; toW; VarI; starFree;
-  starFreeR; srcI)
+  sR; σR; eL; eR; castˢ; varW; toW; VarI; starFree; starFreeR; srcI)
 open import proof.LR.CastCases3 using (★-at; ★≤-at; fun★-at; collapse!ι;
   collapse!⇒; collapse!∀)
 open import proof.LR.GroundAgree using (groundAgree; ShapeRel; shapeOf; rb; rv;
@@ -113,9 +110,9 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       {Φ₂ : Corr Δ₂ Δ₂′} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {W Wr}
     → allPair d k (★⊑★ {Φ = pair Φ}) w δ W Wr
     → allDead d k (★⊑★ {Φ = dead Φ₂}) w δ₂ W Wr
-  pair→dead★ d k w f e le c₀ wf T₀ eqT =
-    ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″)
-      (f e le c₀ wf T₀ eqT ★ refl)
+  pair→dead★ d k w f e le c₀ =
+    map₂ (ℰᵍ-map d _ _ (λ le′ w″ e′ V V′ → ★≤-at d (≤′-trans le′ le) w″))
+      (f e le c₀)
 
   injPair∀ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {W Wr}
     → 𝒱 d k (∀⊑∀ (★⊑★ {Φ = pair Φ})) w δ W Wr
@@ -170,11 +167,13 @@ above∀ (∀⊑★ p) ne = ⊥-elim (ne refl)
 noOccι : ∀ {Φ : Corr Δ Δ′} {B ι} {X} → Φ ⊢ B ⊑ ‵ ι → X ∈ᵗ B → ⊥
 noOccι ι⊑ι ()
 noOccι (∀⊑ a z p) (∈-all i) = noOccι p i
+noOccι (∀⊑ᴸ y a z p) (∈-all i) = noOccι p i
 
 -- below a base type is that type only
 belowι : ∀ {Φ : Corr Δ Δ′} {B ι} → Φ ⊢ B ⊑ ‵ ι → B ≡ ‵ ι
 belowι ι⊑ι = refl
 belowι (∀⊑ a z p) = ⊥-elim (noOccι p z)
+belowι (∀⊑ᴸ y a z p) = ⊥-elim (noOccι p z)
 
 ------------------------------------------------------------------------
 -- A left `c !` against a right `c′ !`
@@ -213,36 +212,10 @@ varCase : ∀ d n {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Φs Φt : 
     (h : CastHyp Φs Φt d w δ ν ν′) {v v′} (eq : ν ‼ X ≡ v)
     (t : VarTo★ v) (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′) {Vl Vr}
   → Value Vl → Value Vr → 𝒱 d n (X⊑Y x) w (srcI h) Vl Vr
-  → ℰ d n (★⊑★ {Φ = Φt}) w δ (Vl ⟨ ⌈ toW (sL h) X eq t ⌉ ⟩)
-      (Vr ⟨ ⌈ toW (sR h) Y eq′ t′ ⌉ ⟩)
-varCase d n x w {δ} h eq to★-dynamic eq′ to★-dynamic vl vr a =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-dynamic) _)
-    (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-dynamic) _)
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (varR h (⊒-refl w)) x eq to★-dynamic eq′ to★-dynamic n vl vr
-        (𝒱-resp d n (X⊑Y x) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
-varCase d n x w {δ} h eq to★-dynamic eq′ to★-cross vl vr a =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-dynamic) _)
-    (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-cross) _)
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (varR h (⊒-refl w)) x eq to★-dynamic eq′ to★-cross n vl vr
-        (𝒱-resp d n (X⊑Y x) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
-varCase d n x w {δ} h eq to★-cross eq′ to★-dynamic vl vr a =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-cross) _)
-    (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-dynamic) _)
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (varR h (⊒-refl w)) x eq to★-cross eq′ to★-dynamic n vl vr
-        (𝒱-resp d n (X⊑Y x) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
-varCase d n x w {δ} h eq to★-cross eq′ to★-cross vl vr a =
-  ℰᵍ-≡ (ren-refl {μ = νL h} (toW (sL h) _ eq to★-cross) _)
-    (ren-refl {μ = νR h} (toW (sR h) _ eq′ to★-cross) _)
-    (ℰ-resp d n ★⊑★ w (↑ᴵ-refl {w = w} δ)
-      (VarI.toP (varR h (⊒-refl w)) x eq to★-cross eq′ to★-cross n vl vr
-        (𝒱-resp d n (X⊑Y x) w
-          (≈ᴵ-sym (↑ᴵ-refl {w = w} (srcI h))) a)))
+  → ℰ d n (★⊑★ {Φ = Φt}) w δ (castˢ (eL h) (toW (sL h) X eq t) Vl)
+      (castˢ (eR h) (toW (sR h) Y eq′ t′) Vr)
+varCase d n x w h eq t eq′ t′ vl vr a =
+  VarI.toP (varW h) x eq t eq′ t′ n vl vr a
 
 caseV : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ} {C′ : Ty Δ′}
     {X Y} ⦃ G∼★ : ν ⊢ ＇ X ∼★ ⦄ (c : ν ⊢ A ∼ ＇ X) ⦃ Ans : NonStar A ⦄
@@ -318,7 +291,7 @@ caseι {A = A} {C′} {ι} ⦃ G∼★ = ι∼★ ⦄ c ⦃ H∼★ = ι∼★ �
       (just (cast ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (id (‵ ι))
         ⦃ Ans = nonstar-ι ⦄ ⌉))
       (ih d s p ι⊑ι w h pC (preB refl) vl vr
-        (t , 𝒱-down d s≤ p w (goodS h) a))
+        (t , 𝒱-down d s≤ p w a))
       (λ e k≤ ql qr r →
         ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》) (injPairι d _ _ r)))
 
@@ -348,7 +321,7 @@ row⇒ {A = A} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄ A≢ L 
       (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
         ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       (L d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC vl vr
-        (t , 𝒱-down d s≤ p w (goodS h) a))
+        (t , 𝒱-down d s≤ p w a))
       (λ e k≤ ql qr r →
         ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
           (injPair⇒ d _ _ r)))
@@ -376,7 +349,7 @@ row∀ {A = A} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄ A≢ L 
       (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
         ⦃ Ans = nonstar-∀ ⦄ ⌉))
       (L d s p (∀⊑∀ ★⊑★) w h pC vl vr
-        (t , 𝒱-down d s≤ p w (goodS h) a))
+        (t , 𝒱-down d s≤ p w a))
       (λ e k≤ ql qr r →
         ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
           (injPair∀ d _ _ r)))
@@ -433,7 +406,7 @@ case⇒ {A = A} {C′} ⦃ G∼★ = ⇒∼★ ⦄ c ⦃ H∼★ = ⇒∼★ ⦄
       (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (id ★ ↦ id ★)
         ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       (ih d s p (⇒⊑⇒ ★⊑★ ★⊑★) w h pC (preB refl) vl vr
-        (t , 𝒱-down d s≤ p w (goodS h) a))
+        (t , 𝒱-down d s≤ p w a))
       (λ e k≤ ql qr r →
         ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
           (injPair⇒ d _ _ r)))
@@ -490,7 +463,7 @@ case∀ {A = A} {C′} ⦃ G∼★ = ∀∼★ ⦄ c ⦃ H∼★ = ∀∼★ ⦄
       (just (cast ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (∀ᶜ (id ★))
         ⦃ Ans = nonstar-∀ ⦄ ⌉))
       (ih d s p (∀⊑∀ ★⊑★) w h pC (preB refl) vl vr
-        (t , 𝒱-down d s≤ p w (goodS h) a))
+        (t , 𝒱-down d s≤ p w a))
       (λ e k≤ ql qr r →
         ℰ-value d _ ★⊑★ _ (ql 《 inj 》) (qr 《 inj 》)
           (injPair∀ d _ _ r)))

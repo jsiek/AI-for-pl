@@ -28,10 +28,11 @@ open import Consistency using
   (Env∼; _‼_; X♯; flipᵐ; _⊢_∼★; _↪ᵗ_; empty; keep; skip;
    toRenameᵗ)
   renaming (extᵐ to extᵐ∼)
-open import Coercion using (_⊢_⇝_; id; _↦_; _!; _♯_; _♭_; ∀♯_)
+open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; _♯_; _♭_)
 open import Imprecision
 open import CastTerms
-  using (Term; Var; `_ ; ƛ_; _·_; Λ_; _⦂∀_[_]; $; _⊕[_]_; _⟨_⟩; blame)
+  using (Term; Var; `_ ; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; $; _⊕[_]_; _⟨_⟩;
+         blame)
 
 ------------------------------------------------------------------------
 -- Seal coercions typed with an optional pivot
@@ -39,7 +40,7 @@ open import CastTerms
 
 -- The reveal-shaped (`⊢↑[_]`) and conceal-shaped (`⊢↓[_]`) seal
 -- coercions: unseals at positive and seals at negative positions, or
--- the reverse, under `↦`, `∀♯` and identities.  The pivot of a
+-- the reverse, under `↦`, `∀` and identities.  The pivot of a
 -- composite coercion is the join of the pivots of its halves: an
 -- identity half contributes nothing, and two variable halves must
 -- agree.  An all-identity coercion therefore has pivot nothing and
@@ -84,12 +85,12 @@ mutual
     ⊢↑-∀ˣ : ∀ {μ : Env∼ Δ} {X A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
       → store-lift Σ ⊢↑[ just (Fin.suc X) ] c
         -------------------------
-      → Σ ⊢↑[ just X ] ∀♯ c
+      → Σ ⊢↑[ just X ] ∀ᶜ c
 
     ⊢↑-∀-idˣ : ∀ {μ : Env∼ Δ} {A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
       → store-lift Σ ⊢↑[ nothing ] c
         -------------------------
-      → Σ ⊢↑[ nothing ] ∀♯ c
+      → Σ ⊢↑[ nothing ] ∀ᶜ c
 
     ⊢↑-idˣ : ∀ {μ : Env∼ Δ} {A} {a : Atom A}
         -----------------------
@@ -113,12 +114,12 @@ mutual
     ⊢↓-∀ˣ : ∀ {μ : Env∼ Δ} {X A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
       → store-lift Σ ⊢↓[ just (Fin.suc X) ] c
         -------------------------
-      → Σ ⊢↓[ just X ] ∀♯ c
+      → Σ ⊢↓[ just X ] ∀ᶜ c
 
     ⊢↓-∀-idˣ : ∀ {μ : Env∼ Δ} {A B} {c : extᵐ∼ μ ⊢ A ⇝ B}
       → store-lift Σ ⊢↓[ nothing ] c
         -------------------------
-      → Σ ⊢↓[ nothing ] ∀♯ c
+      → Σ ⊢↓[ nothing ] ∀ᶜ c
 
     ⊢↓-idˣ : ∀ {μ : Env∼ Δ} {A} {a : Atom A}
         -----------------------
@@ -542,7 +543,8 @@ data NotTopTag {Δ : TyCtx} : Term Δ → Set where
   not-ƛ : ∀ {M} → NotTopTag (ƛ M)
   not-· : ∀ {L M} → NotTopTag (L · M)
   not-Λ : ∀ {M} → NotTopTag (Λ M)
-  not-⦂∀ : ∀ {M A B} → NotTopTag (M ⦂∀ A [ B ])
+  not-ν : ∀ {A L μ C B} {c : μ ⊢ C ⇝ B}
+    → NotTopTag (ν:= A ∙ L ⟨ c ⟩)
   not-$ : ∀ κ → NotTopTag ($ κ)
   not-⊕ : ∀ {L M} op → NotTopTag (L ⊕[ op ] M)
   not-↑ : ∀ {Σ X? M μ A B} {c : μ ⊢ A ⇝ B}
@@ -662,7 +664,7 @@ data SourceConcealOK {Δᴸ Δᴿ Δ}
   all-conceal-ok : ∀ {P μ A B Xᴿ? M′}
       {c : extᵐ∼ μ ⊢ A ⇝ B}
       ----------------------------------------------------
-    → SourceConcealOK W P (∀♯ c) Xᴿ? M′
+    → SourceConcealOK W P (∀ᶜ c) Xᴿ? M′
 
   id-conceal-ok : ∀ {P μ A Xᴿ? M′} {a : Atom A}
       ----------------------------------------------------
@@ -690,7 +692,7 @@ data MatchedConcealPartnerOK {Δᴸ Δᴿ Δ}
   matched-all-conceal-target : ∀ {P μ A B Xᴿ? M′}
       {c : extᵐ∼ μ ⊢ A ⇝ B}
       ----------------------------------------------------
-    → MatchedConcealPartnerOK W P (∀♯ c) Xᴿ? M′
+    → MatchedConcealPartnerOK W P (∀ᶜ c) Xᴿ? M′
 
   matched-id-conceal-target : ∀ {P μ A Xᴿ? M′} {a : Atom A}
       ----------------------------------------------------

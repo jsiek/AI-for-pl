@@ -48,7 +48,7 @@ open import proof.LR.ConvLemma using (PreB; preB)
 open import proof.LR.GroundAgree using (Shape; ShapeRel; shapeOf; sb; sv;
   sf; sa; sn; down; shape-in; groundAgree; rb; rf; ra)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
-  sR; σR; goodS; starFreeR; srcI)
+  sR; σR; eL; eR; castˢ; starFreeR; srcI)
 open import proof.LR.CastCases3 using (★-at; collapse!ι; collapse!∀)
 
 -- the right's injections at `ι` and `∀★`
@@ -167,9 +167,10 @@ bangι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
-      (Vr ⟨ ⌈ subst∼ (sR h)
-              (_! ⦃ Gᵍ = (‵ ι) ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
+  → ℰ dr n r w δ (castˢ (eL h) (subst∼ (sL h) cl) Vl)
+      (castˢ (eR h)
+        (subst∼ (sR h) (_! ⦃ Gᵍ = (‵ ι) ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄))
+        Vr)
 bangι cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     with to-ground (‵ _) c′
 bangι cl .(id _) ih L dr n p r′ r f w h pC vl vr hyp | same =
@@ -193,7 +194,7 @@ bangι {C′ = C′} {ι = ι} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr 
     (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr ne)
     (injAfterι ≻ m r′ r w f
       (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w (goodS h) a)))
+        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
 
 ------------------------------------------------------------------------
 -- A left cast against a right `c′ !` at `∀★`
@@ -225,9 +226,10 @@ bang∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
   → PreB w (δr δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
-  → ℰ dr n r w δ (Vl ⟨ ⌈ subst∼ (sL h) cl ⌉ ⟩)
-      (Vr ⟨ ⌈ subst∼ (sR h)
-              (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄) ⌉ ⟩)
+  → ℰ dr n r w δ (castˢ (eL h) (subst∼ (sL h) cl) Vl)
+      (castˢ (eR h)
+        (subst∼ (sR h) (_! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c′ ⦃ Ans = Cns ⦄))
+        Vr)
 bang∀ cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     with to-ground ∀★ c′
 bang∀ cl .(∀ᶜ (id ★)) ih L dr n p r′ r f w h pC vl vr hyp | same =
@@ -251,7 +253,7 @@ bang∀ {C′ = C′} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr ne)
     (injAfter∀ ≻ m r′ r w f
       (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w (goodS h) a)))
+        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
 
 ------------------------------------------------------------------------
 -- A left `inst` against a right `!`, by the ground and the target

@@ -6,10 +6,16 @@ module proof.LR.CastRows where
 --     pair of eager casts whose sizes sum below k (the induction
 --     hypothesis); `CaseAt c c′ p r`, the lemma at given casts and
 --     given derivations; `IsLink p`, a derivation whose head is `∀⊑ᴸ`
---     (option Q's link rows, `proof.LR.LinkRows`).
+--     (option Q's link rows, `proof.LR.LinkRows`); `Step c c′`, the
+--     lemma at c, c′ from the hypothesis below their sizes; the
+--     measures at bodies (`lt-bodies`, `lt!`, `lt？`); two empty
+--     shapes (`noZero★`, `pairNotOnly`).
 
+open import Data.Empty using (⊥)
 open import Data.Fin using (zero)
-open import Data.Nat using (ℕ; _+_; _<_)
+open import Data.Nat using (ℕ; suc; _+_; _<_; s≤s)
+open import Data.Nat.Properties using (+-monoʳ-≤; +-monoʳ-<; n≤1+n;
+  n<1+n)
 
 open import Types
 open import Consistency
@@ -44,3 +50,35 @@ CaseAt {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ {Φs} {Φt} p r =
 data IsLink {Δ Δ′} {Φ : Corr Δ Δ′} : ∀ {A B} → Φ ⊢ A ⊑ B → Set where
   isLink : ∀ {A B Y} {y : Φ ∋ Y rv} {a : NonVar A} {z : zero ∈ᵗ A}
     {p : link Y Φ ⊢ A ⊑ B} → IsLink (∀⊑ᴸ y a z p)
+
+-- the lemma at two given casts, from the hypothesis below their sizes
+Step : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C′ A′ : Ty Δ′} → ν ⊢ C ∼ A → ν′ ⊢ C′ ∼ A′ → Set₁
+Step c c′ =
+  Eager c → Eager c′ → Below (castSize c + castSize c′) → CastCase c c′
+
+-- the hypothesis at two binders' bodies is at a smaller pair of casts
+lt-bodies : ∀ a a′ → a + a′ < suc a + suc a′
+lt-bodies a a′ = s≤s (+-monoʳ-≤ a (n≤1+n a′))
+
+-- the measure at a right injection's cast
+lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C′ G′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
+    ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
+  → castSize c + castSize c′ < castSize c + castSize (c′ !)
+lt! c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
+
+-- the measure at a right projection's cast
+lt？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {G′ D′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
+    ⦃ ★∼H : ν′ ⊢★∼ G′ ⦄ (c′ : ν′ ⊢ G′ ∼ D′) ⦃ Dns : NonStar D′ ⦄
+  → castSize c + castSize c′ < castSize c + castSize (？ c′)
+lt？ c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
+
+-- a `gen`'s target body has its variable, so it is not `★`
+noZero★ : ∀ {Δ} → zero ∈ᵗ (★ {suc Δ}) → ⊥
+noZero★ ()
+
+-- a paired variable is not left-only
+pairNotOnly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → pair Φ ∋ zero only → ⊥
+pairNotOnly ()

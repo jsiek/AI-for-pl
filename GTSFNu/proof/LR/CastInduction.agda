@@ -5,9 +5,8 @@ module proof.LR.CastInduction where
 --     `CastLemma`): well-founded recursion on the sum of the two casts'
 --     sizes (`castSize`), dispatched on the left cast's head
 --     (notes/logrel-dgg.md, "The cast lemma: the case table").
---   * `Below k` (the induction hypothesis) and `CaseAt c c′ p r` are in
---     `proof.LR.CastRows`; `Step c c′`: the lemma at c, c′ from the
---     hypothesis below their sizes.
+--   * `Below k` (the induction hypothesis), `CaseAt c c′ p r`,
+--     `Step c c′` and the measures are in `proof.LR.CastRows`.
 --   * `castLemma : F3Rows → CastLemma`: option Q's two open link rows
 --     (`F3Rows.linkOpen`, notes/step2-design.md) are a premise; every
 --     other row is proved.
@@ -47,7 +46,7 @@ module proof.LR.CastInduction where
 --       - a left `inst` (`rowInst`, `stepInst!`): from `∀⊑` case 4
 --         (`proof.LR.CaseInstInst`, `caseInstOnly`, its hypothesis at
 --         the body against the whole right cast), from `∀⊑∀` against
---         `inst` (`caseInstInst`, its hypothesis at the bodies), other
+--         `inst` (`rightInstRow`), other
 --         right heads impossible (`instPair`, `pairNotOnly`) or empty
 --         (`caseBotR`); against `c′ !` by `instι!`, `bang⇒`, `bang∀`,
 --         `bangO⇒`, `bangO∀`;
@@ -78,7 +77,8 @@ open import proof.Consistency using (castSize)
 open import proof.LR.CastLemma using (CastCase; CastLemma; CastCaseL;
   dropIdR; validAt; nv⊑var)
 open import Data.Sum using (inj₁; inj₂)
-open import proof.LR.CastRows using (Below; CaseAt; isLink)
+open import proof.LR.CastRows using (Below; CaseAt; isLink; Step;
+  lt-bodies; lt!; lt？; noZero★; pairNotOnly)
 open import proof.LR.F3Rows using (F3Rows)
 open import proof.LR.LinkRows using (LinkRow; linkRows)
 open import proof.LR.LinkLL using (linkLL)
@@ -105,29 +105,15 @@ open import proof.LR.PrecisionSubst using (only★)
 open import proof.LR.CaseBInj using (lift⇒; lift∀)
 open import proof.LR.CaseBRows using (bangO⇒; bangO∀; proj？F; proj？A;
   allProjShape; noVarShape)
-open import proof.LR.CaseInstInst using (caseInstInst; caseInstOnly)
+open import proof.LR.CaseInstInst using (caseInstOnly)
 open import proof.LR.CaseLGen using (shapeG; genValueL)
 open import proof.LR.CaseGen using (genShape; projShape; genAllPairR;
   caseGenVal)
 open import proof.LR.CaseGenGen using (caseGenGen)
 
 ------------------------------------------------------------------------
--- The shape of a step
+-- Impossible shapes
 ------------------------------------------------------------------------
-
--- the lemma at two given casts, from the hypothesis below their sizes
-Step : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-    {C′ A′ : Ty Δ′} → ν ⊢ C ∼ A → ν′ ⊢ C′ ∼ A′ → Set₁
-Step c c′ =
-  Eager c → Eager c′ → Below (castSize c + castSize c′) → CastCase c c′
-
-------------------------------------------------------------------------
--- Measures and impossible shapes
-------------------------------------------------------------------------
-
--- the hypothesis at two binders' bodies is at a smaller pair of casts
-lt-bodies : ∀ a a′ → a + a′ < suc a + suc a′
-lt-bodies a a′ = s≤s (+-monoʳ-≤ a (n≤1+n a′))
 
 -- the right casts other than an injection and `id ★` (`dropIdR`)
 NotBang : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
@@ -143,14 +129,6 @@ NotBang ((gen c) A≢★) = ⊤
 NotBang bot-elim = ⊤
 NotBang bot-intro = ⊤
 
--- a `gen`'s target body has its variable, so it is not `★`
-noZero★ : ∀ {Δ} → zero ∈ᵗ (★ {suc Δ}) → ⊥
-noZero★ ()
-
--- a paired variable is not left-only
-pairNotOnly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → pair Φ ∋ zero only → ⊥
-pairNotOnly ()
-
 -- the link rows (`proof.LR.LinkRows`), from the open ones
 linkRow : F3Rows → LinkRow
 linkRow f3 = linkRows (F3Rows.linkOpen f3)
@@ -158,7 +136,7 @@ linkRow f3 = linkRows (F3Rows.linkOpen f3)
 -- a left `inst` against a right cast other than an injection and
 -- `id ★`, by the source: from `∀⊑` (X left-only) case 4 against the
 -- whole right cast (`caseInstOnly`); from `∀⊑∀` a right `inst`
--- (`caseInstInst`), the other right heads impossible (`instPair`) or a
+-- (`rightInstRow`), the other right heads impossible (`instPair`) or a
 -- right source `∀Y.Y` (`caseBotR`); the other sources contradict
 -- `NonVar A` or `zero ∈ᵗ A`
 rowInst : F3Rows → ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
@@ -176,10 +154,9 @@ rowInst f3 ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot-elim r
 rowInst f3 ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot⊑★ r
 rowInst f3 ⦃ z∈A = zA ⦄ c B≢★ c′ nb e e′ ih (∀⊑★ q) r d n w h pC pA vl vr
     hyp = ⊥-elim (deadZ q zA)
-rowInst f3 c B≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) n′) nb (e-inst e₀)
-    (e-inst e₀′) ih (∀⊑∀ p₁) r =
-  caseInstInst c B≢★ c₁′ n′
-    (ih c c₁′ e₀ e₀′ (lt-bodies (castSize c) (castSize c₁′))) p₁ r
+rowInst f3 c B≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) n′) nb e e′ ih
+    p@(∀⊑∀ p₁) r d n =
+  rightInstRow ((inst c) B≢★) c₁′ n′ e e′ ih p r d n
 rowInst f3 ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@(∀ᶜ c₁′) nb e e′ ih (∀⊑∀ p₁) r
     d n w h pC pA vl vr hyp = ⊥-elim (instPair Anv zA c c′ e′ tt (λ ()) p₁ r)
 rowInst f3 ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ c B≢★ c′@((gen c₁′) n′) nb e e′ ih
@@ -190,20 +167,6 @@ rowInst f3 c B≢★ bot-elim nb e e′ ih p@(∀⊑∀ p₁) r d n =
 rowInst f3 ⦃ z∈A = zA ⦄ c B≢★ bot-intro nb e e′ ih (∀⊑∀ p₁) r d n w h pC pA vl
     vr hyp = ⊥-elim (pairNotOnly (only★ p₁ zA))
 rowInst f3 c B≢★ (c₁′ !) () e e′ ih (∀⊑∀ p₁) r
-
--- the measure at a right injection's cast
-lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-    {C′ G′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
-    ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
-  → castSize c + castSize c′ < castSize c + castSize (c′ !)
-lt! c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
-
--- the measure at a right projection's cast
-lt？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-    {G′ D′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
-    ⦃ ★∼H : ν′ ⊢★∼ G′ ⦄ (c′ : ν′ ⊢ G′ ∼ D′) ⦃ Dns : NonStar D′ ⦄
-  → castSize c + castSize c′ < castSize c + castSize (？ c′)
-lt？ c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
 
 ------------------------------------------------------------------------
 -- The induction, from Finding F3's two rows

@@ -46,7 +46,8 @@ open import proof.LR.EagerCast using (Eager; NotInst; e-↦; e-∀; e-!; e-？;
 open import proof.Consistency using (castSize)
 open import proof.LR.CastLemma using (CastCase; CastCaseL; dropIdR;
   nv⊑var)
-open import proof.LR.CastRows using (Below; CaseAt; IsLink; isLink)
+open import proof.LR.CastRows using (Below; CaseAt; IsLink; isLink;
+  Step; lt-bodies; lt!; lt？; noZero★; pairNotOnly)
 open import proof.LR.CastInductionL using (castLemmaL)
 open import proof.LR.RightInst using (rightInstRow)
 open import proof.LR.LinkLL using (linkLL; linkToLink)
@@ -117,32 +118,6 @@ open LinkOpen
 ------------------------------------------------------------------------
 
 private
-  Step : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-      {C′ A′ : Ty Δ′} → ν ⊢ C ∼ A → ν′ ⊢ C′ ∼ A′ → Set₁
-  Step c c′ =
-    Eager c → Eager c′ → Below (castSize c + castSize c′) → CastCase c c′
-
-  lt-bodies : ∀ a a′ → a + a′ < suc a + suc a′
-  lt-bodies a a′ = s≤s (+-monoʳ-≤ a (n≤1+n a′))
-
-  lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-      {C′ G′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
-      ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
-    → castSize c + castSize c′ < castSize c + castSize (c′ !)
-  lt! c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
-
-  lt？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-      {G′ D′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
-      ⦃ ★∼H : ν′ ⊢★∼ G′ ⦄ (c′ : ν′ ⊢ G′ ∼ D′) ⦃ Dns : NonStar D′ ⦄
-    → castSize c + castSize c′ < castSize c + castSize (？ c′)
-  lt？ c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
-
-  noZero★ : ∀ {Δ} → zero ∈ᵗ (★ {suc Δ}) → ⊥
-  noZero★ ()
-
-  pairNotOnly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → pair Φ ∋ zero only → ⊥
-  pairNotOnly ()
-
   -- the right heads of `rowInstL`: not an injection, `id ★` or `inst`
   NotBI : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ∼ B → Set
   NotBI (id ★) = ⊥

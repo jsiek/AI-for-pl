@@ -739,6 +739,31 @@ The port's choices (stage 4, after A+):
   (X linked to Y) to the same: both clauses are read at
   `seals α [] [rseal β] (★⊑★)` with β Y's name.
 
+* `gonly` is kept, not merged into `only (rvar Φ)`.  Measured: the
+  relation's definition files are 615 code lines and 172 definitions
+  (main: 601 and 166; Q's estimate: about 600 and 168).  `gonly` and
+  what exists only for it (`↔-gonly`, `only-gonly-here`, `only-gonly`,
+  `rv-gonly`, the `orphan` membership with its 7 constructors, two
+  `NoRv` clauses, and `Desc`'s orphan condition) are 26 of those code
+  lines, so the merge would give about 589.  It is not a renaming:
+  `gonly`'s right variable reads as `★` (`Desc`: an orphan Y has
+  `lookup envR Y ≡ ★`), an `rvar` as a sealed store name (`rvN`).
+  Example: in case 7 (left `∀ᶜ`, right `gen`), the right body's
+  variable is bound by the right's `gen` with mode `★∼X`, which
+  `rvN`'s `νCR ‼ β₀ ≡ X♯` does not hold for; merging would mean
+  re-proving `Case7Gen`'s variable rows against a different
+  invariant, a redesign that the size gain does not pay for.
+* `caseInstInst` is dropped: `inst` against `inst` from `∀⊑∀` is
+  `rightInstRow` with the left `inst` as the left cast (path `here`).
+  The relation's size does not change (615 and 172); the proof loses
+  318 lines of `CaseInstInst` (`np₀`, `hypII`, `allocII`, `MainII`,
+  `caseInstInst`).  Example: both sides `inst (？X ↦ X!)` on `Λ ƛ x`,
+  from `∀X.X→X ⊑ ∀X.X→X` to `★→★ ⊑ ★→★`: the right's `ν̅` runs first
+  (lemma L reads the left value against the right's body at the link
+  of X to the new β), then the hypothesis relates the whole left
+  `inst` against the right's body `？X ↦ X!`.  `toNewP` and
+  `fromNewP` stay (the link rows use them).
+
 ## Findings
 
 ### F1. The reveal of a type application cannot land at an interpretation

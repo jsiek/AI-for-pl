@@ -1,7 +1,9 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
 Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
-off.
+off; Step 3 (parametricity) started 2026-12-18; its paper check is
+done (`notes/param-paper-check.md`: no counterexample; next, the Agda
+port).
 
 Sources:
 
@@ -321,6 +323,86 @@ Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
 (to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.
 
 
+## Step 3: relational parametricity
+
+**Status (2026-12-18).**  Paper check done
+(`notes/param-paper-check.md`, runs checked in
+`notes/ParamNuRuns.agda`); no lemma the port needs is false.  Stop case
+1 is gone (the run below, checked, returns `g`).  Stop case 2 has an
+analogue only at non-atomic types:
+`k2 [ℕ⇒ℕ] [𝔹] g true` returns `g ⟨id_ℕ→id_ℕ⟩ ⟨id_ℕ→id_ℕ⟩`.  So
+`R≈`, `Close` and `sem` entries leave the relation, and `free-id` is
+exact at every closed `A`.  `free-k` is not exact; three alternatives
+are recorded there (Section 3) for a decision.  The binder's case is
+the cast lemma plus weakening, with no reveal lemma, closure lemma or
+compositionality.  The Agda port followed; its result is below.
+
+**Result (2026-12-18), draft PR #272.**  `make check` passes
+(`--safe`, no postulates, no holes; clean build 184 s).  Design
+note: `notes/parametricity.md`.
+* Proved: the open fundamental property (`fundamental`, contexts
+  `liftsᵗ Δ`), `parametricity` for closed terms,
+  `parametricity-compileᴱ`, and the free theorems in binder form,
+  exact for every closed type and every value argument: `free-id`
+  (`W ≐ V`), `free-id-compileᴱ`, `free-choice`, `free-const`,
+  `free-empty`, `free-iter-id`.
+* Not done: `free-k` (alternative (a)); what it needs is in the design
+  note, Section 10.  No lemma was found false.
+* Size: 5,310 lines in 24 files (top-level `ParamWorld`,
+  `ParamRelation`, `Parametricity`, `FreeTheorems`, `Resizing`, and
+  `proof/Param/`), against GTSFImp's 9,847 lines in 37 files; the free
+  theorems are 1,149 of them.
+* Deleted relative to GTSFImp's `proof/Param`: `Reveal`, `RevealKit`,
+  `RevealPair`, `RevealR`, `RevealSyntax`, `Closure`, `ClosureR`,
+  `Comp`, `CompatConv`, `CompatTyApp`, `CompatTyAbs`, `CastInst`,
+  `CastGen`, `BindSide`; from the relation, `R≈`, `Close`, `IdStep`,
+  `Refl`, `SealFree` and the semantic entries.  Added: `CastBind` (the
+  binder, shared by `compat-ν` and the cast lemma's `ν̅` row).
+
+**Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
+PR #247) for GTSFNu: the fundamental property of a relational
+interpretation for cast-calculus terms typed in a source-shaped
+context, its corollary for `compileᴱ`, and the free theorems.  Judged
+by the general fundamental property; the free theorems are a barometer.
+
+**Why it may come out simpler than GTSFImp's.**  GTSFImp's two stop
+cases came from substitution into casts (`β-∀`, Section 1 there) and
+from identity conversions (Section 9), and its relation reads a type
+variable up to identity wrappers (`R≈`, `IdWrap`).  GTSFNu has neither
+mechanism: instantiation substitutes nothing and conversions are gone.
+GTSFImp's Section 1 program, run in GTSFNu (hand trace):
+
+    f = (ΛX. λx. x) ⟨ ∀X. (id_X → id_X) ⟩     g = λy. y : ℕ ⇒ ℕ
+
+    (να:=ℕ⇒ℕ. f α ⟨α♯ → α♭⟩) · g
+    —→[α:=ℕ⇒ℕ]  (f α) ⟨α♯→α♭⟩ · g                          ν-step
+    —→          ((ΛX.λx.x) α) ⟨id_α→id_α⟩ ⟨α♯→α♭⟩ · g      β-∀•
+    —→          (λx.x) ⟨id_α→id_α⟩ ⟨α♯→α♭⟩ · g             β-Λ•
+    —↠          g ⟨α♯⟩ ⟨α♭⟩                                β-⇒, β, β-id
+    —→          g                                          seal-unseal
+
+returns exactly `g`, where GTSFImp returns `g ⟨c⟩ ⟨c⟩`.
+
+**Route.**
+1. Paper check (`notes/param-paper-check.md`), before any Agda: re-run
+   GTSFImp's stop cases and its paper check of the cast cases on GTSFNu's
+   rules; decide whether `R≈` and `IdWrap` can go; design the `∀`
+   clause over a new name pair carrying an arbitrary relation; check
+   `ν̅` (a pair carrying `𝒱⟦★⟧`), tags at names (partial bijection),
+   the binder's compatibility case and the reveal lemma for
+   `B⟪α↑R⟫`.  A counterexample stops the step for a decision.
+2. Port `GTSFImp/proof/Param` (with `ParamWorld`, `ParamRelation`,
+   `Parametricity`, `FreeTheorems`, `Resizing`; 9,847 lines in 37
+   files) as a relation separate from the DGG's, keeping the
+   one-direction relation, the stage-indexed worlds that store
+   relations, and `Resizing` as a module parameter (`--safe`).
+3. Free theorems restated for the binder; aim at `free-id` exactly.
+
+**Not done:** one relation for both the DGG and parametricity (as in
+PolyGν): arbitrary relations at `∀` would put semantic relations back
+into the DGG's worlds, which Step 2 removed.
+
+
 ## Later: allocating a `ν̅` under `∀X` once
 
 Fix A of the paper check: `V⟨∀X.ν̅γ.i̅⟩ —→ νγ:=★. V⟨∀X.(@γ ; i̅)⟩`,
@@ -390,6 +472,6 @@ their cost measured on the Step 2 development.
 
 ## Out of scope
 
-Parametricity (`GTSFImp/proof/Param`); c26's narrowing, term
+c26's narrowing, term
 narrowing, simulation and Catchup; `GTSF/`'s simulation proof of the
 DGG (only its ν calculus and type safety are used); space efficiency.

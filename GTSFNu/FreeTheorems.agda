@@ -1,0 +1,72 @@
+{-# OPTIONS --prop #-}
+
+module FreeTheorems where
+
+-- File Charter:
+--   * Public free theorems of closed terms (notes/parametricity.md,
+--     Section 9), each a thin wrapper around its proof in
+--     `proof.Param.FreeTheorems`.  The identity is in
+--     `Parametricity.agda` (`free-id`).
+--   * A type application is the elaborator's binder
+--     `tyApp F B A = να:=A. F α ⟨c⟩`.  Every theorem holds for every
+--     type A and every value argument, and is exact: no wrappers.
+--   * `free-choice` (`∀X. X ⇒ X ⇒ X`): the result is one of the two
+--     arguments.
+--   * `free-const` (`∀X. X ⇒ ι`): at any two types and any two
+--     arguments, both runs return one constant of base type ι.
+--   * `free-empty` (`∀X. X`): no type application returns a value.
+--   * `free-iter-id` (`∀X. (X ⇒ X) ⇒ X ⇒ X`): at the identity and z, the
+--     result is z.
+
+open import Data.Empty using (⊥)
+open import Data.Fin using (zero)
+open import Data.List using ([])
+open import Data.Nat using (ℕ)
+
+open import Types using (Ty; Base; ＇_; ‵_; _⇒_; `∀)
+open import TyStore using (store-empty)
+open import Primitives using (Const; constTy)
+open import CastTerms
+  using (Term; Value; ⟨_,_,_⟩; _⊢_⦂_; _·_; ƛ_; `_; $)
+open import Reduction using (StoreChanges; _—↠[_]_)
+open import Resizing using (Resizing; _≐_; _∨_; _∧_; ∥_∥; ∃ₚ-syntax)
+open import ParamWorld using (wkTm; 0≼)
+open import Elaborate using (tyApp)
+import proof.Param.FreeTheorems as Free
+
+free-choice : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F a b : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero ⇒ ＇ zero)
+  → Value a → Value b
+  → tyApp F (＇ zero ⇒ ＇ zero ⇒ ＇ zero) A · a · b —↠[ χs ] W
+  → Value W
+  → W ≐ wkTm (0≼ m) a ∨ W ≐ wkTm (0≼ m) b
+free-choice res d va vb = Free.choice res d va vb
+
+free-const : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F a a′ : Term 0} {A A′ : Ty 0} {ι : Base}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ‵ ι)
+  → Value a → Value a′
+  → tyApp F (＇ zero ⇒ ‵ ι) A · a —↠[ χs ] W → Value W
+  → ∃ₚ[ n ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n ] ∃ₚ[ W′ ∈ Term n ]
+      (∥ tyApp F (＇ zero ⇒ ‵ ι) A′ · a′ —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥
+       ∧ ∃ₚ[ κ ∈ Const ]
+           (W ≐ $ κ ∧ W′ ≐ $ κ ∧ constTy {0} κ ≐ ‵ ι))
+free-const res d va va′ = Free.const res d va va′
+
+free-empty : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero)
+  → tyApp F (＇ zero) A —↠[ χs ] W → Value W → ⊥
+free-empty res d = Free.empty res d
+
+free-iter-id : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F z : Term 0} {A : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ ((＇ zero ⇒ ＇ zero) ⇒ ＇ zero ⇒ ＇ zero)
+  → Value z
+  → tyApp F ((＇ zero ⇒ ＇ zero) ⇒ ＇ zero ⇒ ＇ zero) A · (ƛ (` 0)) · z
+      —↠[ χs ] W
+  → Value W
+  → W ≐ wkTm (0≼ m) z
+free-iter-id res d vz = Free.iter res d vz

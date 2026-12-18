@@ -55,6 +55,8 @@ open import proof.LR.Guarantee using (↠→^)
 open import proof.Reduction using (composeReduction; _++χ_)
 open import proof.Reduction.ValueIrreducibleProof using (value-no-step)
 open import proof.TermRename using (renameᵗᵐ-id; castPacked; rename⇝-∘)
+open import proof.TypeInTermSubst
+  using (renameᵗ-id; renameᵗᵐ-preserves-Value)
 
 open Resizing.Resizing res
 
@@ -269,36 +271,69 @@ closedTy A f = renameᵗ-cong A (λ ())
 closed⇑ : (A : Ty 0) (f : 1 ⇒ʳ m) → renameᵗ f (⇑ᵗ A) ≡ wkTy (0≼ m) A
 closed⇑ A f = trans (renameᵗ-comp suc f A) (closedTy A _)
 
+-- a representation that is the closed type B in every store
+IsA : Ty 0 → Ty m → Set
+IsA {m} B R = ∀ {m₃} (f : m ⇒ʳ m₃) → renameᵗ f R ≡ wkTy (0≼ m₃) B
+
+isA⇑ : (B : Ty 0) (π : 1 ⇒ʳ m) → IsA B (renameᵗ π (⇑ᵗ B))
+isA⇑ B π f = trans (renameᵗ-comp π f (⇑ᵗ B)) (closed⇑ B _)
+
+IsA-ren : ∀ {B : Ty 0} {R : Ty m} → IsA B R → (g : m ⇒ʳ n)
+  → IsA B (renameᵗ g R)
+IsA-ren {R = R} iR g f = trans (renameᵗ-comp g f R) (iR _)
+
+-- the representation itself
+isA-at : ∀ {B : Ty 0} {R : Ty m} → IsA B R → R ≡ wkTy (0≼ m) B
+isA-at {R = R} iR = trans (sym (renameᵗ-id R)) (iR (λ X → X))
+
+wkValue : (p : m ≼ n) {V : Term m} → Value V → Value (wkTm p V)
+wkValue p v = renameᵗᵐ-preserves-Value (emb p) v
+
 ------------------------------------------------------------------------
 -- The chosen relation of a binder's pair
 ------------------------------------------------------------------------
 
--- a relation between payloads at any stores, kept by weakening
-Payload : Set₁
-Payload = ∀ {m n} → Term m → Term n → Prop
+-- a relation between closed values
+CRel : Set₁
+CRel = Term 0 → Term 0 → Prop
 
-PKripke : Payload → Prop
-PKripke L = ∀ {m n m′ n′} (p : m ≼ m′) (q : n ≼ n′) {U : Term m}
-  {U′ : Term n} → L U U′ → L (wkTm p U) (wkTm q U′)
+-- weakenings of closed values related by P
+Lift : CRel → ∀ {m n} → Term m → Term n → Prop
+Lift P {m} {n} U U′ = ∃ₚ[ V ∈ Term 0 ] ∃ₚ[ V′ ∈ Term 0 ]
+  (P V V′ ∧ U ≐ wkTm (0≼ m) V ∧ U′ ≐ wkTm (0≼ n) V′)
 
--- sealed at the closed types A, A′, with payloads related by L
-SealR : Ty 0 → Ty 0 → Payload → SemRel
-SealR A A′ L k {m} {n} w T T′ U U′ =
-  T ≐ wkTy (0≼ m) A ∧ T′ ≐ wkTy (0≼ n) A′ ∧ L U U′
+lift : ∀ {P : CRel} {V V′} → P V V′ → (p : 0 ≼ m) (q : 0 ≼ n)
+  → Lift P (wkTm p V) (wkTm q V′)
+lift {m = m} {n} {V = V} {V′} pv p q =
+  V , (V′ , (pv , (≡→≐ (cong (λ r → wkTm r V) (≼-unique p (0≼ m)))
+    , ≡→≐ (cong (λ r → wkTm r V′) (≼-unique q (0≼ n))))))
 
-SealR-kripke : ∀ {A A′ : Ty 0} {L : Payload} → PKripke L
-  → Kripke (SealR A A′ L)
-SealR-kripke {A} {A′} Lk k e (refl , (refl , l)) =
-  ≡→≐ (wk0 (leL e) A) , (≡→≐ (wk0 (leR e) A′) , Lk (leL e) (leR e) l)
+Lift-wk : ∀ {P : CRel} (p : m ≼ m′) (q : n ≼ n′) {U : Term m}
+  {U′ : Term n} → Lift P U U′ → Lift P (wkTm p U) (wkTm q U′)
+Lift-wk p q (V , (V′ , (pv , (refl , refl)))) =
+  V , (V′ , (pv , (≡→≐ (wk0ᵗᵐ p V) , ≡→≐ (wk0ᵗᵐ q V′))))
+
+-- the results are related by P
+LiftQ : CRel → Post
+LiftQ P j U U′ = Lift P U U′
+
+-- sealed at the closed types A, A′, with payloads related by P
+SealR : Ty 0 → Ty 0 → CRel → SemRel
+SealR A A′ P k {m} {n} w T T′ U U′ =
+  T ≐ wkTy (0≼ m) A ∧ T′ ≐ wkTy (0≼ n) A′ ∧ Lift P U U′
+
+SealR-kripke : ∀ {A A′ : Ty 0} {P : CRel} → Kripke (SealR A A′ P)
+SealR-kripke {A} {A′} k e (refl , (refl , l)) =
+  ≡→≐ (wk0 (leL e) A) , (≡→≐ (wk0 (leR e) A′) , Lift-wk (leL e) (leR e) l)
 
 -- an interpretation of one variable
 vec1 : (ρ : Interp 1 m n) → ρ ≡ (σL ρ zero ,ₛ σR ρ zero) ∷ []
 vec1 (x ∷ []) = refl
 
-module Chosen {A A′ : Ty 0} {L : Payload} (Lk : PKripke L) where
+module Chosen (A A′ : Ty 0) (P : CRel) where
 
   rS : ∀ j → Rel j
-  rS = restrictS (SealR A A′ L) (SealR-kripke Lk)
+  rS = restrictS (SealR A A′ P) SealR-kripke
 
   -- variable 0 is read as the pair carrying rS, at the names α₀, α₀′,
   -- weakened
@@ -347,7 +382,7 @@ module Chosen {A A′ : Ty 0} {L : Payload} (Lk : PKripke L) where
     → PairIn w α α′ (rS j)
     → ∀ {νL νR T T′} ⦃ md : νL ‼ α ≡ X♯ ⦄ ⦃ md′ : νR ‼ α′ ≡ X♯ ⦄
       {U : Term m} {U′ : Term n}
-    → T ≡ wkTy (0≼ m) A → T′ ≡ wkTy (0≼ n) A′ → L U U′
+    → T ≡ wkTy (0≼ m) A → T′ ≡ wkTy (0≼ n) A′ → Lift P U U′
     → 𝒱 j w ((α ,ₛ α′) ∷ []) (＇ zero)
         (U ⟨ _♯_ {μ = νL} α T ⦃ md ⦄ ⟩) (U′ ⟨ _♯_ {μ = νR} α′ T′ ⦃ md′ ⦄ ⟩)
   seal𝒱 zero pin eT eT′ l = tt
@@ -357,22 +392,23 @@ module Chosen {A A′ : Ty 0} {L : Payload} (Lk : PKripke L) where
         , (seal-view T′ U′ md′ refl , (≡→≐ eT , (≡→≐ eT′ , l))))))
 
   -- an unseal at the pair opens a value related at variable 0
-  unseal𝒪 : ∀ j {m n} {w : World (suc j) m n} {α α′} {Q : Post}
-    → PairIn w α α′ (rS (suc j))
-    → (∀ {U : Term m} {U′ : Term n} → Value U → Value U′ → L U U′
-       → Q j U U′)
+  unseal𝒪 : ∀ j {m n} {w : World j m n} {α α′} {Q : Post}
+    → PairIn w α α′ (rS j)
+    → (∀ {j₀} {U : Term m} {U′ : Term n} → Value U → Value U′
+       → Lift P U U′ → Q j₀ U U′)
     → ∀ {νL νR R R′} ⦃ md : νL ‼ α ≡ X♯ ⦄ ⦃ md′ : νR ‼ α′ ≡ X♯ ⦄
     → R ≡ wkTy (0≼ m) A → R′ ≡ wkTy (0≼ n) A′
     → ∀ {U₀ U₀′} → Value U₀ → Value U₀′
-    → 𝒱 (suc j) w ((α ,ₛ α′) ∷ []) (＇ zero) U₀ U₀′
-    → 𝒪 (suc j) Q (U₀ ⟨ _♭_ {μ = νL} α R ⦃ md ⦄ ⟩)
+    → 𝒱 j w ((α ,ₛ α′) ∷ []) (＇ zero) U₀ U₀′
+    → 𝒪 j Q (U₀ ⟨ _♭_ {μ = νL} α R ⦃ md ⦄ ⟩)
         (U₀′ ⟨ _♭_ {μ = νR} α′ R′ ⦃ md′ ⦄ ⟩)
-  unseal𝒪 j {m} {n} {w} {α} {α′} {Q} pin f {νL} {νR} {R} {R′} ⦃ md ⦄ ⦃ md′ ⦄
-      eR eR′ v v′ (h₀ , s) = go v v′ (down s)
+  unseal𝒪 zero pin f eR eR′ v v′ h = tt
+  unseal𝒪 (suc j) {m} {n} {w} {α} {α′} {Q} pin f {νL} {νR} {R} {R′}
+      ⦃ md ⦄ ⦃ md′ ⦄ eR eR′ v v′ (h₀ , s) = go v v′ (down s)
     where
     fin : ∀ {μs μs′ T T′} {U : Term m} {U′ : Term n}
       ⦃ a : μs ‼ α ≡ X♯ ⦄ ⦃ a′ : μs′ ‼ α′ ≡ X♯ ⦄
-      → Value U → Value U′ → SealR A A′ L j ⌊ w ⌋ T T′ U U′
+      → Value U → Value U′ → SealR A A′ P j ⌊ w ⌋ T T′ U U′
       → 𝒪 (suc j) Q
           (U ⟨ _♯_ {μ = μs} α T ⦃ a ⦄ ⟩ ⟨ _♭_ {μ = νL} α R ⦃ md ⦄ ⟩)
           (U′ ⟨ _♯_ {μ = μs′} α′ T′ ⦃ a′ ⦄ ⟩ ⟨ _♭_ {μ = νR} α′ R′ ⦃ md′ ⦄ ⟩)
@@ -396,6 +432,91 @@ module Chosen {A A′ : Ty 0} {L : Payload} (Lk : PKripke L) where
       fin ⦃ a = a ⦄ ⦃ a′ = a′ ⦄ u u′
         (substₚ (λ r₀ → it (proj₂ r₀) ⌊ w ⌋ T T′ U U′)
           (pair-unique {w = w} pin₀ pin) rel)
+
+  atPin : ∀ {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀} {j m n}
+    {w : World j m n} {ρ} → At α₀ α₀′ j w ρ → (p : m₀ ≼ m) (q : n₀ ≼ n)
+    → PairIn w (wkFin p α₀) (wkFin q α₀′) (rS j)
+  atPin {j = j} {w = w} a p q =
+    subst (λ ρ₀ → PairIn w (σL ρ₀ zero) (σR ρ₀ zero) (rS j))
+      (atNames a p q) (At.pin a)
+
+  at𝒱 : ∀ {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀} {j m n}
+    {w : World j m n} {ρ} (a : At α₀ α₀′ j w ρ) (p : m₀ ≼ m)
+    (q : n₀ ≼ n) {B U U′} → 𝒱 j w ρ B U U′
+    → 𝒱 j w ((wkFin p α₀ ,ₛ wkFin q α₀′) ∷ []) B U U′
+  at𝒱 a p q h = 𝒱-cong (atNames a p q) refl refl h
+
+  -- an unseal frame, around values related at variable 0
+  unsealAt : ∀ {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀} {Q : Post}
+    → (∀ {j₀ m n} {U : Term m} {U′ : Term n} → Value U → Value U′
+       → Lift P U U′ → Q j₀ U U′)
+    → ∀ {νL νR R R′} ⦃ md : νL ‼ α₀ ≡ X♯ ⦄ ⦃ md′ : νR ‼ α₀′ ≡ X♯ ⦄
+    → IsA A R → IsA A′ R′
+    → ∀ j {m n} {w : World j m n} {ρ} → At α₀ α₀′ j w ρ
+    → ∀ {U U′} → Value U → Value U′ → 𝒱 j w ρ (＇ zero) U U′
+    → Plug (cast (_♭_ {μ = νL} α₀ R ⦃ md ⦄))
+        (cast (_♭_ {μ = νR} α₀′ R′ ⦃ md′ ⦄)) Q j U U′
+  unsealAt {Q = Q} f {νL} {νR} iR iR′ j {w = w} a u u′ h p q =
+    unseal𝒪 j {w = w} {Q = Q} (atPin a p q) f ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
+      (iR _) (iR′ _) u u′ (at𝒱 a p q h)
+
+  -- a function proxy, applied: the hole's result in the proxy's
+  -- codomain frame
+  apply𝒪 : ∀ j {m n} {w : World (suc j) m n} {α α′} {D B : Ty 1}
+    {Q : Post}
+    → PairIn w α α′ (rS (suc j))
+    → ∀ {W W′} → Value W → Value W′
+    → 𝒱 (suc j) w ((α ,ₛ α′) ∷ []) (D ⇒ B) W W′
+    → ∀ {νL νR DL DL′ BL BL′ DR DR′ BR BR′}
+      {c : flipᵐ νL ⊢ DL′ ⇝ DL} {d : νL ⊢ BL ⇝ BL′}
+      {c′ : flipᵐ νR ⊢ DR′ ⇝ DR} {d′ : νR ⊢ BR ⇝ BR′}
+    → ∀ {a a′} → Value a → Value a′
+    → Value (a ⟨ c ⟩) → Value (a′ ⟨ c′ ⟩)
+    → 𝒱 (suc j) w ((α ,ₛ α′) ∷ []) D (a ⟨ c ⟩) (a′ ⟨ c′ ⟩)
+    → (∀ j₂ {m₂ n₂} {w₂ : World j₂ m₂ n₂} {ρ₂} → At α α′ j₂ w₂ ρ₂
+       → ∀ {U U′} → Value U → Value U′ → 𝒱 j₂ w₂ ρ₂ B U U′
+       → Plug (cast d) (cast d′) Q j₂ U U′)
+    → 𝒪 (suc j) Q ((W ⟨ c ↦ d ⟩) · a) ((W′ ⟨ c′ ↦ d′ ⟩) · a′)
+  apply𝒪 j {w = w} {α} {α′} {D} {B} {Q} pin {W} {W′} u u′ (h₀ , hf)
+      {d = d} {d′ = d′} va va′ vc vc′ harg hres =
+    𝒪-antiL {Q = Q} (pure-step (β-⇒ u va))
+      (𝒪-antiR j {Q = Q} (↠-step (pure-step (β-⇒ u′ va′)) ↠-refl)
+        (𝒪-frame j {Q = Q} (cast d) (cast d′)
+          (ℰ-𝒪 {A = B} (At α α′) At-down At-ext hres j
+            (At-down {w = w} (at ≼-refl ≼-refl (sym (wkFin-refl α))
+              (sym (wkFin-refl α′)) pin))
+            (ℰ-down j
+              (ℰ-cong (wkᴵ-refl ρ) (cong (_· _) (renameᵗᵐ-id W))
+                (cong (_· _) (renameᵗᵐ-id W′))
+                (down hf w (⊒-refl {w = w}) _ _ vc vc′
+                  (𝒱-cong {k = suc j} {w = w} {A = D}
+                    (sym (wkᴵ-refl ρ)) refl refl harg)))))))
+    where
+    ρ = (α ,ₛ α′) ∷ []
+
+  -- a function proxy that seals its argument, applied
+  applySeal : ∀ j {m n} {w : World (suc j) m n} {α α′} {B : Ty 1}
+    {Q : Post}
+    → PairIn w α α′ (rS (suc j))
+    → ∀ {W W′} → Value W → Value W′
+    → 𝒱 (suc j) w ((α ,ₛ α′) ∷ []) (＇ zero ⇒ B) W W′
+    → ∀ {νL νR T T′ BL BL′ BR BR′} ⦃ md : flipᵐ νL ‼ α ≡ X♯ ⦄
+      ⦃ md′ : flipᵐ νR ‼ α′ ≡ X♯ ⦄
+      {d : νL ⊢ BL ⇝ BL′} {d′ : νR ⊢ BR ⇝ BR′}
+    → IsA A T → IsA A′ T′
+    → ∀ {a a′} → Value a → Value a′ → Lift P a a′
+    → (∀ j₂ {m₂ n₂} {w₂ : World j₂ m₂ n₂} {ρ₂} → At α α′ j₂ w₂ ρ₂
+       → ∀ {U U′} → Value U → Value U′ → 𝒱 j₂ w₂ ρ₂ B U U′
+       → Plug (cast d) (cast d′) Q j₂ U U′)
+    → 𝒪 (suc j) Q
+        ((W ⟨ _♯_ {μ = flipᵐ νL} α T ⦃ md ⦄ ↦ d ⟩) · a)
+        ((W′ ⟨ _♯_ {μ = flipᵐ νR} α′ T′ ⦃ md′ ⦄ ↦ d′ ⟩) · a′)
+  applySeal j {w = w} pin u u′ hW ⦃ md ⦄ ⦃ md′ ⦄ iT iT′ va va′ l hres =
+    apply𝒪 j pin u u′ hW va va′ (va 《 seal ⦃ md ⦄ 》)
+      (va′ 《 seal ⦃ md′ ⦄ 》)
+      (seal𝒱 (suc j) {w = w} pin ⦃ md = md ⦄ ⦃ md′ = md′ ⦄ (isA-at iT)
+        (isA-at iT′) l)
+      hres
 
   ----------------------------------------------------------------------
   -- The binder at the chosen pair

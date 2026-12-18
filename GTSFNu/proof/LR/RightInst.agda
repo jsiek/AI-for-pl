@@ -1,16 +1,18 @@
 module proof.LR.RightInst where
 
 -- File Charter:
---   * The row `rightInst` of option Q (notes/step2-q-check.md, "How the
---     cast lemma produces the clause"): any left cast c from `∀ C₀`
---     against the right's `inst c′` (embedded as `ν̅`), from a source
---     `∀⊑∀ q` (the right binder's partner at `here`) to any target r.
+--   * The row `rightInstAll` of option Q (notes/step2-q-check.md, "The
+--     one row for a right `ν̅`"): any left cast c against the right's
+--     `inst c′` (embedded as `ν̅`), from any source p into the right's
+--     `∀` to any target r.  `path` finds the right binder's partner in
+--     p: `∀⊑∀` (`here`), below left-only (`∀⊑`) and linked (`∀⊑ᴸ`)
+--     binders; `bot-elim` is impossible (its body `★` has no variable).
 --   * The right takes `β-ν̅`, then allocates β₁ := ★ (`alloc2`), arriving
 --     in w₁; the left does not move.  At w₁ the left value and `Vr •`
---     are related at `linkAt here` (lemma L, `L-here`, after the right
---     runs `Vr •` to a value, `ℰ-runR`), with the new `rvar` read as β₁.
+--     are related at `linkAt π` (lemma L, after the right runs `Vr •` to
+--     a value, `ℰ-runR`), with the new `rvar` read as β₁.
 --     The casts are bound around that (`ℰ-bind₂ᵀ`), and the induction
---     hypothesis at c against c′ is used from `linkAt here` to the target
+--     hypothesis at c against c′ is used from `linkAt π` to the target
 --     r read under the new `rvar` (`wkRv`), with the hypotheses `h₁`:
 --     the left as the cast's, the right's `inst` variable read as β₁
 --     (`inst-SubstEnv∼`, sealed by `sealed⁺`).  Example: at
@@ -20,11 +22,12 @@ module proof.LR.RightInst where
 --     on both sides, from VarI before it; no membership names the new
 --     variable, so every field is the old one moved.
 
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ; zero; suc; _≤_)
-open import Data.Nat.Properties using (≤-trans; n≤1+n)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _+_)
+open import Data.Nat.Properties using (≤-trans; n≤1+n; n<1+n;
+  +-monoʳ-<)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Vec using () renaming (_∷_ to _∷ᵛ_)
@@ -73,11 +76,14 @@ open import proof.LR.CastLemma using (CastCase; CastHyp; CastHyp-↑; sL;
   arrW; arrE; arrTags; arrOk; antiR₁⁺; ℰ-conv; 𝒱-at; _⟪_⟫)
 import proof.LR.CastLemma as CL
 open import proof.LR.CastCases2 using (castRen)
+open import proof.LR.CastRows using (Below; CaseAt)
+open import proof.LR.EagerCast using (Eager; e-inst)
+open import proof.Consistency using (castSize)
 open import proof.LR.CaseLInst using (instB★)
 open import proof.LR.Case6Var using (sucEnvAt; instAgree)
 open import proof.LR.GroundAgree using (pair←; sole-here)
-open import proof.LR.LemmaL using (Path; here; linkAt; LStage;
-  module Here)
+open import proof.LR.LemmaL using (Path; here; under-only; under-link;
+  linkAt; LStage; L; module Run)
 
 ------------------------------------------------------------------------
 -- VarI under one more `rvar`
@@ -236,6 +242,20 @@ nonVarL (∀⊑★ p) b z = nonvar-all
 nonVarL bot-elim b z = nonvar-all
 nonVarL bot⊑★ b z = nonvar-all
 
+-- `★` has no variable
+∈★ : ∀ {Δ} {X : TyVar Δ} → X ∈ᵗ ★ → ⊥
+∈★ ()
+
+-- the right binder's partner, when the binder's variable occurs: p is
+-- `∀⊑∀`, or a left-only or linked binder above such a p (`bot-elim`'s
+-- right body `★` has no variable)
+path : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {C B} (p : Φ ⊢ C ⊑ `∀ B)
+  → zero ∈ᵗ B → NonVar B → Path p
+path (∀⊑∀ q) z′ b = here (nonVarL q b z′) (pair← q sole-here z′)
+path (∀⊑ a z q) z′ b = under-only (path q z′ b)
+path (∀⊑ᴸ y a z q) z′ b = under-link (path q z′ b)
+path bot-elim () b
+
 -- casts under one term are equal
 private
   inj : ∀ {Θ} {μ : Env∼ Θ} {A B A′ B′} {M M′ : Term Θ}
@@ -271,41 +291,38 @@ lstage≤ ≻ b le = ≤-trans b le
 -- The row
 ------------------------------------------------------------------------
 
-module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₀ : Ty (suc Δ)} {A : Ty Δ}
+module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : Ty Δ}
     {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′}
-    (c : ν ⊢ `∀ C₀ ∼ A)
+    (c : ν ⊢ C ∼ A)
     ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
     (c′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
     (ih : CastCase c c′)
     (d : Dir) (n : ℕ) {Φs Φt : Corr Δ Δ′}
-    (q : pair Φs ⊢ C₀ ⊑ C₁′) (r : Φt ⊢ A ⊑ B′) (w : World)
+    (p : Φs ⊢ C ⊑ `∀ C₁′) (r : Φt ⊢ A ⊑ B′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
     (preC : PreB w (δr δ) (σR h) (`∀ C₁′))
     (preA : PreB w (δr δ) (σR h) B′)
     {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
     (vr : Value Vr)
-    (hyp : 𝒱ᵀ d n (∀⊑∀ q) w (srcI h) Vl Vr)
+    (hyp : 𝒱ᵀ d n p w (srcI h) Vl Vr)
   where
 
-  -- the premises of `here`
-  a : NonVar C₀
-  a = nonVarL q Anv′ z′
+  -- where the right binder's partner sits in p
+  π₀ : Path p
+  π₀ = path p z′ Anv′
 
-  z : zero ∈ᵗ C₀
-  z = pair← q sole-here z′
-
-  π₀ : Path (∀⊑∀ q)
-  π₀ = here a z
+  C₁′≢★ : C₁′ ≢ ★
+  C₁′≢★ eq = ∈★ (subst (zero ∈ᵗ_) eq z′)
 
   -- the source at the bodies, and the target under the new `rvar`
-  pL : rvar Φs ⊢ `∀ C₀ ⊑ C₁′
+  pL : rvar Φs ⊢ C ⊑ C₁′
   pL = linkAt π₀
 
   r′ : rvar Φt ⊢ A ⊑ ⇑ᵗ B′
   r′ = subst (λ T → rvar Φt ⊢ T ⊑ ⇑ᵗ B′) (renameᵗ-id A) (renᵖ wkRv r)
 
   -- the left's cast
-  cL : _ ⊢ substᵗ (δl δ) (`∀ C₀) ⇝ substᵗ (δl δ) A
+  cL : _ ⊢ substᵗ (δl δ) C ⇝ substᵗ (δl δ) A
   cL = ⌈ subst∼ (sL h) c ⌉ˢ (eL h)
 
   -- the right's body type and its `ν̅` cast
@@ -511,7 +528,7 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₀ : Ty (suc Δ
       module AtRun {Δ₂} {p₂ : Prefix Θ₂ Δ₂} {ρ₂ : Δ₁ ↪ᵗ Δ₂}
           (st₂ : Steps p₁ χs p₂ ρ₂) where
 
-        open Here q a z w st st₂ using (Gw; e₂; δG; L-here)
+        open Run w st st₂ using (Gw; e₂; δG)
 
         eqv : δG (srcI h) ≈ᴵ (srcI h₁ ↑ᴵ e₂)
         δl≡ eqv X =
@@ -525,8 +542,8 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₀ : Ty (suc Δ
           → 𝒱 d m pL Gw (srcI h₁ ↑ᴵ e₂) Vl P
         atRun {m} b s≤n =
           𝒱-resp d m pL Gw eqv
-            (L-here d m run vP
-              (𝒱-down d (lstage≤ d b s≤n) (∀⊑∀ q) w (proj₂ hyp)))
+            (L d m π₀ C₁′≢★ w st st₂ vr run vP
+              (𝒱-down d (lstage≤ d b s≤n) p w (proj₂ hyp)))
 
       -- the left value and `Vr •` at the bodies' source
       atBodies : ∀ {s} → s ≤ n → ℰ d s pL w₁ (srcI h₁) Vl (Vr •)
@@ -581,32 +598,46 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₀ : Ty (suc Δ
     main with steps (pre w) (bind ★ ∷ [])
     main | Δ₁ , p₁ , ρ₁ , st =
       alloc2 d n r w stepν̅ stepν st (Alloc.body st)
-
--- The row `rightInst` at `here`: a left cast c from `∀ C₀` against the
--- right's `inst c′`, from the source `∀⊑∀ q` to any target r (the shape
--- `CaseAt c ((inst c′) B≢★) (∀⊑∀ q) r` of `F3Rows`), from the induction
+-- The row for a right `ν̅`: any left cast c against the right's
+-- `inst c′`, from any source p into the right's `∀` (the right binder's
+-- partner found by `path`) to any target r, from the induction
 -- hypothesis at c against c′.
-rightInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C₀ : Ty (suc Δ)}
-    {A : Ty Δ} {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′}
-    (c : ν ⊢ `∀ C₀ ∼ A) ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+rightInstAll : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′}
+    (c : ν ⊢ C ∼ A) ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
     (c′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
   → CastCase c c′
-  → ∀ {Φs Φt : Corr Δ Δ′} (q : pair Φs ⊢ C₀ ⊑ C₁′) (r : Φt ⊢ A ⊑ B′)
+  → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ `∀ C₁′) (r : Φt ⊢ A ⊑ B′)
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
   → PreB w (δr δ) (σR h) (`∀ C₁′) → PreB w (δr δ) (σR h) B′
-  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n (∀⊑∀ q) w (srcI h) Vl Vr
+  → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → ℰ d n r w δ (castˢ (eL h) (subst∼ (sL h) c) Vl)
       (castˢ (eR h) (subst∼ (sR h) ((inst c′) B≢★)) Vr)
-rightInst {B′ = B′} c c′ B≢★ ih q r d n w h preC preA vl vr hyp
+rightInstAll {B′ = B′} c c′ B≢★ ih p r d n w h preC preA vl vr hyp
     with substᵗ (σR h) B′ ≟Ty ★
-rightInst {B′ = B′} c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c′ B≢★ ih q r d n w h preC preA vl
-    vr hyp | yes eq =
+rightInstAll {B′ = B′} c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c′ B≢★ ih p r d n w h preC preA
+    vl vr hyp | yes eq =
   ⊥-elim (instB★ Anv′ z′ c′ B≢★ (σR h) eq)
-rightInst {B′ = B′} c c′ B≢★ ih q r d n w h preC preA vl vr hyp | no ne
-    with inst-value vr (Row.typedVr c c′ B≢★ ih d n q r w h preC preA vl
+rightInstAll {B′ = B′} c c′ B≢★ ih p r d n w h preC preA vl vr hyp
+    | no ne
+    with inst-value vr (Row.typedVr c c′ B≢★ ih d n p r w h preC preA vl
            vr hyp)
-           (Row.nvA c c′ B≢★ ih d n q r w h preC preA vl vr hyp)
-           (Row.zA c c′ B≢★ ih d n q r w h preC preA vl vr hyp)
-rightInst {B′ = B′} c c′ B≢★ ih q r d n w h preC preA vl vr hyp | no ne
-    | K , Θ₂ , χs , P , run , vP =
-  Row.AtNo.main c c′ B≢★ ih d n q r w h preC preA vl vr hyp ne run vP
+           (Row.nvA c c′ B≢★ ih d n p r w h preC preA vl vr hyp)
+           (Row.zA c c′ B≢★ ih d n p r w h preC preA vl vr hyp)
+rightInstAll {B′ = B′} c c′ B≢★ ih p r d n w h preC preA vl vr hyp
+    | no ne | K , Θ₂ , χs , P , run , vP =
+  Row.AtNo.main c c′ B≢★ ih d n p r w h preC preA vl vr hyp ne run vP
+
+-- every row against a right `inst`: the hypothesis at the whole left
+-- cast against the right's body, by `rightInstAll`
+rightInstRow : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′} (c : ν ⊢ C ∼ A)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) (B≢★ : B′ ≢ ★)
+  → Eager c → Eager ((inst c′) B≢★)
+  → Below (castSize c + castSize ((inst c′) B≢★))
+  → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ `∀ C₁′) (r : Φt ⊢ A ⊑ B′)
+  → CaseAt c ((inst c′) B≢★) p r
+rightInstRow c c′ B≢★ e (e-inst e′) ih p r d n =
+  rightInstAll c c′ B≢★
+    (ih c c′ e e′ (+-monoʳ-< (castSize c) (n<1+n (castSize c′)))) p r d n

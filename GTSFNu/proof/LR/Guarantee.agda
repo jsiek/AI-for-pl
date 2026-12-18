@@ -3,7 +3,7 @@ module proof.LR.Guarantee where
 -- File Charter:
 --   * The dynamic gradual guarantee for closed programs, from the
 --     fundamental lemma (notes/logrel-dgg.md, Sections 1, 6.8; step 5).
---   * Finding F3's two open rows of the cast lemma (`proof.LR.F3Rows`,
+--   * option Q's two open link rows of the cast lemma (`proof.LR.F3Rows`,
 --     notes/step2-design.md) are a premise of `closedℰ` and `dgg`.
 --   * The closed instance (`closedℰ`): at Φ = [], γ = [], the initial
 --     world w₀ and the empty interpretation, `FundI` and `𝒢` are vacuous
@@ -432,8 +432,8 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
 ------------------------------------------------------------------------
 
 -- the dynamic gradual guarantee: closed programs related by source
--- precision, compiled from any typing derivations; Finding F3's two
--- open rows of the cast lemma are a premise
+-- precision, compiled from any typing derivations; option Q's two
+-- open link rows of the cast lemma are a premise
 dgg : F3Rows → ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     {p : μ I.⊢ A ⊑ B}
   → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p

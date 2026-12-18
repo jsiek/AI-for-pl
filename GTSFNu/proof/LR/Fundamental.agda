@@ -7,7 +7,7 @@ module proof.LR.Fundamental where
 --     (`proof.LR.Semantic`).  By induction on the derivation, one
 --     compatibility lemma per rule (`proof.LR.Compat*`).
 --   * The cast rule uses the cast lemma (`proof.LR.CastInduction`,
---     `castLemma`), which takes Finding F3's two open rows
+--     `castLemma`), which takes option Q's two open link rows
 --     (`proof.LR.F3Rows`, notes/step2-design.md) as a premise; so does
 --     `fundamental`.
 

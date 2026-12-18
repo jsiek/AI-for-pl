@@ -6,16 +6,15 @@ module proof.LR.CastInduction where
 --     sizes (`castSize`), dispatched on the left cast's head
 --     (notes/logrel-dgg.md, "The cast lemma: the case table").
 --   * `Below k` (the induction hypothesis) and `CaseAt c c′ p r` are in
---     `proof.LR.F3Rows`; `Step c c′`: the lemma at c, c′ from the
+--     `proof.LR.CastRows`; `Step c c′`: the lemma at c, c′ from the
 --     hypothesis below their sizes.
---   * `castLemma : F3Rows → CastLemma`: Finding F3's two rows
---     (notes/step2-design.md; left `∀ᶜ` against right `inst` from `∀⊑`
---     to `∀⊑∀`, and left `gen` against right `inst` into `∀⊑∀`) are a
---     premise; every other row is proved.
+--   * `castLemma : F3Rows → CastLemma`: option Q's two open link rows
+--     (`F3Rows.linkOpen`, notes/step2-design.md) are a premise; every
+--     other row is proved.
 --   * Every hypothesis at a binder's body is at the body itself (no
 --     closing at `★`).  A row that runs the right cast takes its
 --     validity in the right store from the hypotheses (`validAt`):
---     `case↦↦`, case 7, `∀instOnlyO`, `caseGenInstO`.
+--     `case↦↦`, case 7.
 --   * The rows:
 --       - a left `id` (`proof.LR.CastCases`, `rowId`), a left
 --         `bot-elim` (its source is `∀X.X`, `caseBotL`) and a left
@@ -38,17 +37,13 @@ module proof.LR.CastInduction where
 --         `proof.LR.CaseBInst`, `proof.LR.CaseBRows`), against `？ c′`
 --         (`proj？F`, `proj？A`), against `gen` (case 7,
 --         `proof.LR.Case7`, `case7` into `∀⊑∀`, `case7o` into `∀⊑`),
---         against `inst` (case 6, `proof.LR.RightInst`, `rightInst`,
---         from `∀⊑∀` to `∀⊑`: lemma L, then the hypothesis at the whole
---         left cast against the right's body, whose source is linked;
---         `proof.LR.CaseBAllInst`, `∀instOnlyO`, from
---         `∀⊑` to `∀⊑`; from `∀⊑` to `∀⊑∀` Finding F3's
---         `F3Rows.∀instOnly`; from `∀⊑∀` to `∀⊑∀` impossible,
---         `instAllAll`), against `bot-elim`, `bot-intro`, and the
+--         against `inst` (`proof.LR.RightInst`, `rightInstRow`:
+--         lemma L, then the hypothesis at the whole left cast against
+--         the right's body), against `bot-elim`, `bot-intro`, and the
 --         targets `∀X.X` (`caseAllVar`); a linked source (`∀⊑ᴸ`)
 --         against `↦` or `∀ᶜ` into `∀⊑` (`proof.LR.LinkToOnly`,
---         `linkToOnly↦`, `linkToOnly∀`), the other linked rows are
---         `F3Rows.linkRow`;
+--         `linkToOnly↦`, `linkToOnly∀`), the other linked rows by
+--         `proof.LR.LinkRows`, `linkRows`, from `F3Rows.linkOpen`;
 --       - a left `inst` (`rowInst`, `stepInst!`): from `∀⊑` case 4
 --         (`proof.LR.CaseInstInst`, `caseInstOnly`, its hypothesis at
 --         the body against the whole right cast), from `∀⊑∀` against
@@ -59,8 +54,7 @@ module proof.LR.CastInduction where
 --       - a left `gen` (`stepGen`, `stepGen!`): against `gen` into `∀⊑∀`
 --         case 1 (`proof.LR.CaseGenGen`, `caseGenGen`), into `∀⊑` case
 --         5 against a right value cast (`proof.LR.CaseGen`,
---         `caseGenVal`) or a right `inst` (`caseGenInstO`); against
---         `inst` into `∀⊑∀` Finding F3's `F3Rows.genInstPair`; against
+--         `caseGenVal`); against `inst` by `rightInstRow`; against
 --         `c′ !`, `？ c′` by `bangO⇒`, `bangO∀`, `proj？F`, `proj？A`;
 --         against `∀ᶜ` into `∀⊑∀` impossible (`genAllPairR`).
 
@@ -84,10 +78,12 @@ open import proof.Consistency using (castSize)
 open import proof.LR.CastLemma using (CastCase; CastLemma; CastCaseL;
   dropIdR; validAt; nv⊑var)
 open import Data.Sum using (inj₁; inj₂)
-open import proof.LR.F3Rows using (Below; CaseAt; F3Rows; isLink; notAllInst;
-  notAllGen)
+open import proof.LR.CastRows using (Below; CaseAt; isLink)
+open import proof.LR.F3Rows using (F3Rows)
+open import proof.LR.LinkRows using (LinkRow; linkRows)
+open import proof.LR.LinkLL using (linkLL)
 open import proof.LR.CastInductionL using (castLemmaL)
-open import proof.LR.RightInst using (rightInst)
+open import proof.LR.RightInst using (rightInstRow)
 open import proof.LR.LinkToOnly using (linkToOnly↦; linkToOnly∀)
 open import proof.LR.Case7 using (case7; case7o)
 open import proof.LR.CastCases using (rowId; caseBotL; caseBotR;
@@ -95,7 +91,7 @@ open import proof.LR.CastCases using (rowId; caseBotL; caseBotR;
   belowBot)
 open import proof.LR.CastCases2 using (case↦↦; ↦-lt₁; ↦-lt₂)
 open import proof.LR.CastCases4 using (case!!)
-open import proof.LR.Positions using (genAllPair; genAllOnly; instAllAll;
+open import proof.LR.Positions using (genAllPair; genAllOnly;
   crossPO; crossOP; instPair; nvVar)
 open import proof.LR.CaseLAllShapes using (deadZ)
 open import proof.LR.CaseAll using (caseAllPair; caseAllOnly; caseAllFun)
@@ -109,11 +105,10 @@ open import proof.LR.PrecisionSubst using (only★)
 open import proof.LR.CaseBInj using (lift⇒; lift∀)
 open import proof.LR.CaseBRows using (bangO⇒; bangO∀; proj？F; proj？A;
   allProjShape; noVarShape)
-open import proof.LR.CaseBAllInst using (∀instOnlyO)
 open import proof.LR.CaseInstInst using (caseInstInst; caseInstOnly)
 open import proof.LR.CaseLGen using (shapeG; genValueL)
 open import proof.LR.CaseGen using (genShape; projShape; genAllPairR;
-  caseGenVal; caseGenInstO)
+  caseGenVal)
 open import proof.LR.CaseGenGen using (caseGenGen)
 
 ------------------------------------------------------------------------
@@ -156,6 +151,10 @@ noZero★ ()
 pairNotOnly : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} → pair Φ ∋ zero only → ⊥
 pairNotOnly ()
 
+-- the link rows (`proof.LR.LinkRows`), from the open ones
+linkRow : F3Rows → LinkRow
+linkRow f3 = linkRows (F3Rows.linkOpen f3)
+
 -- a left `inst` against a right cast other than an injection and
 -- `id ★`, by the source: from `∀⊑` (X left-only) case 4 against the
 -- whole right cast (`caseInstOnly`); from `∀⊑∀` a right `inst`
@@ -170,7 +169,7 @@ rowInst : F3Rows → ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A :
   → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ `∀ A ⊑ C′) (r : Φt ⊢ B ⊑ D′)
   → CaseAt ((inst c) B≢★) c′ p r
 rowInst f3 c B≢★ c′ nb e e′ ih p@(∀⊑ᴸ y a z q) r =
-  F3Rows.linkRow f3 ((inst c) B≢★) c′ e e′ ih p r (inj₁ isLink)
+  linkRow f3 ((inst c) B≢★) c′ e e′ ih p r (inj₁ isLink)
 rowInst f3 c B≢★ c′ nb (e-inst e₀) e′ ih (∀⊑ a z q) r d n =
   caseInstOnly c B≢★ c′ (ih c c′ e₀ e′ ≤-refl) d n a z q r
 rowInst f3 ⦃ Anv = () ⦄ c B≢★ c′ nb e e′ ih bot-elim r
@@ -199,14 +198,6 @@ lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
   → castSize c + castSize c′ < castSize c + castSize (c′ !)
 lt! c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
 
--- the measure at a right `inst`'s body
-ltInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
-    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′} (c : ν ⊢ C ∼ A)
-    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
-    (c′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) {B≢★ : B′ ≢ ★}
-  → castSize c + castSize c′ < castSize c + castSize ((inst c′) B≢★)
-ltInst c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
-
 -- the measure at a right projection's cast
 lt？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
     {G′ D′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
@@ -223,7 +214,7 @@ module _ (f3 : F3Rows) where
   -- the left cast alone
   lemL : ∀ {Δ} {ν : Env∼ Δ} {C A : Ty Δ} (c : ν ⊢ C ∼ A) → Eager c
     → CastCaseL c
-  lemL = castLemmaL (F3Rows.linkLL f3)
+  lemL = castLemmaL linkLL
 
   -- a left `∀ᶜ` against a right injection, by its ground and the
   -- target precision
@@ -232,10 +223,10 @@ module _ (f3 : F3Rows) where
       ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
     → Step (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
   stepAll! c Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
-    F3Rows.linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+    linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₁ isLink) d n
   stepAll! c Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
-    F3Rows.linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
+    linkRow f3 (∀ᶜ c) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₂ isLink) d n
   -- a ground variable: below it no `∀` with its variable
   stepAll! c (＇ Y) (id (＇ _)) e e′ ih d n (∀⊑ a z q) r =
@@ -285,9 +276,9 @@ module _ (f3 : F3Rows) where
   step∀ c (∀ᶜ c₁′) (e-∀ e) e′ ih d n (∀⊑ᴸ y Anv z p₁) (∀⊑ Bnv zB r₁) =
     linkToOnly∀ c c₁′ (ih c (∀ᶜ c₁′) e e′ ≤-refl) y Anv z p₁ Bnv zB r₁ d n
   step∀ c c′ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
-    F3Rows.linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₁ isLink) d n
+    linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₁ isLink) d n
   step∀ c c′ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
-    F3Rows.linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₂ isLink) d n
+    linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₂ isLink) d n
   step∀ c (id ★) e e′ ih = dropIdR (∀ᶜ c) (lemL (∀ᶜ c) e)
   step∀ c (id (‵ ι)) e e′ ih d n (∀⊑ a z q) r = ⊥-elim (onlyNotInι q z)
   step∀ c (id (＇ Y)) e e′ ih d n (∀⊑ a z q) r =
@@ -358,42 +349,10 @@ module _ (f3 : F3Rows) where
   step∀ c ((gen c₁′) C≢★) e e′ ih d n bot⊑★ r = ⊥-elim (C≢★ refl)
   step∀ c c′@bot-elim e e′ ih = caseBotR (∀ᶜ c) c′
   step∀ c c′@bot-intro e e′ ih = caseAllBotIntro c
-  -- case 6: from `∀⊑∀` to `∀⊑`, the right's `ν̅` first (lemma L), then
-  -- the hypothesis at the whole left cast against the right's body
-  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e (e-inst e₁′) ih
-      d n (∀⊑∀ p₁) r@(∀⊑ Anv z r₁) =
-    rightInst (∀ᶜ c) c₁′ B≢★
-      (ih (∀ᶜ c) c₁′ e e₁′ (ltInst (∀ᶜ c) c₁′ {B≢★})) p₁ r d n
-  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih
-      d n (∀⊑∀ p₁) (∀⊑∀ r₁) =
-    ⊥-elim (instAllAll c c₁′ z′ p₁ r₁)
-  step∀ c c′@((inst c₁′) B≢★) e e′ ih d n (∀⊑∀ p₁) bot-elim =
-    caseAllVar c c′ d n (∀⊑∀ p₁) bot-elim
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑∀ p₁) (∀⊑★ r₁) =
-    ⊥-elim (B≢★ refl)
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑∀ p₁) bot⊑★ =
-    ⊥-elim (B≢★ refl)
-  -- from `∀⊑` to `∀⊑`: the hypothesis at the left's body against the
-  -- whole `inst`, after the right's run
-  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) (e-∀ e) e′ ih
-      d n (∀⊑ Cnv z q) (∀⊑ Bnv zB r₁) w h pC pA vl vr hyp =
-    ∀instOnlyO c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★ (ih c ((inst c₁′) B≢★) e e′ ≤-refl)
-      d n Cnv z q Bnv zB r₁ w h pC pA vl vr hyp
-      (validAt h ((inst c₁′) B≢★) e′)
-  -- from `∀⊑` to `∀⊑∀`: Finding F3's open row (a right body `∀ᶜ` is
-  -- impossible, `notAllInst`)
-  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih
-      d n (∀⊑ Cnv z q) (∀⊑∀ r₁) =
-    F3Rows.∀instOnly f3 c ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★
-      (notAllInst c c₁′ z q r₁) e e′ ih Cnv z q r₁ d n
-  step∀ c c′@((inst c₁′) B≢★) e e′ ih d n p@(∀⊑ Cnv z q) bot-elim =
-    caseAllVar c c′ d n p bot-elim
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) (∀⊑★ r₁) =
-    ⊥-elim (B≢★ refl)
-  step∀ c ((inst c₁′) B≢★) e e′ ih d n (∀⊑ Cnv z q) bot⊑★ =
-    ⊥-elim (B≢★ refl)
-  step∀ c c′@((inst c₁′) B≢★) e e′ ih d n p@bot-elim r =
-    caseBotL (∀ᶜ c) c′ d n p r
+  -- `inst`: the hypothesis at the whole left cast against the right's
+  -- body (lemma L, `proof.LR.RightInst`)
+  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih d n p r =
+    rightInstRow (∀ᶜ c) c₁′ B≢★ e e′ ih p r d n
 
   -- a left `↦`, by the right cast's head
   step↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}
@@ -476,11 +435,11 @@ module _ (f3 : F3Rows) where
       ⦃ H∼★ : ν′ ⊢ G′ ∼★ ⦄ (c′ : ν′ ⊢ C′ ∼ G′) ⦃ Cns : NonStar C′ ⦄
     → Step ((inst c) B≢★) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
   stepInst! c B≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
-    F3Rows.linkRow f3 ((inst c) B≢★)
+    linkRow f3 ((inst c) B≢★)
       (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₁ isLink) d n
   stepInst! c B≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
-    F3Rows.linkRow f3 ((inst c) B≢★)
+    linkRow f3 ((inst c) B≢★)
       (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₂ isLink) d n
   -- a ground variable: below it no `∀` with its variable
@@ -581,11 +540,11 @@ module _ (f3 : F3Rows) where
       ⦃ Cns : NonStar C′ ⦄
     → Step ((gen c) A≢★) (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
   stepGen! c A≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
-    F3Rows.linkRow f3 ((gen c) A≢★)
+    linkRow f3 ((gen c) A≢★)
       (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₁ isLink) d n
   stepGen! c A≢★ Hᵍ ⦃ H∼★ ⦄ c′ ⦃ Cns ⦄ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
-    F3Rows.linkRow f3 ((gen c) A≢★)
+    linkRow f3 ((gen c) A≢★)
       (_! ⦃ Gᵍ = Hᵍ ⦄ ⦃ G∼★ = H∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
       e e′ ih p r (inj₂ isLink) d n
   -- a ground variable or `ι`: a `gen` keeps the shape of `∀`
@@ -623,7 +582,7 @@ module _ (f3 : F3Rows) where
       (c′ : ν′ ⊢ C′ ∼ D′)
     → Step ((gen c) A≢★) c′
   stepGen c A≢★ c′ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
-    F3Rows.linkRow f3 ((gen c) A≢★) c′ e e′ ih p r (inj₂ isLink) d n
+    linkRow f3 ((gen c) A≢★) c′ e e′ ih p r (inj₂ isLink) d n
   stepGen c A≢★ (id ★) e e′ ih =
     dropIdR ((gen c) A≢★) (lemL ((gen c) A≢★) e)
   -- `id ι`, `id Y`: X would occur below `ι` or a variable
@@ -683,21 +642,10 @@ module _ (f3 : F3Rows) where
       | ()
   stepGen {B = B} c A≢★ (？_ ⦃ Gᵍ = ＇ Y ⦄ c₁′ ⦃ Bns = b′ ⦄) e e′ ih d n p
       r = ⊥-elim (noVarShape B (projShape (＇ Y) c₁′ b′ r))
-  -- `inst`: into `∀⊑` case 5 after the right's run (replayed); into
-  -- `∀⊑∀` Finding F3's open row
-  stepGen c A≢★ c′@((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) (e-gen e₀ ni) e′ ih
-      d n p (∀⊑ b z r₁) w h pC pA vl vr hyp =
-    caseGenInstO c A≢★ e₀ ni ⦃ Anv′ = Anv′ ⦄ ⦃ z′ = z′ ⦄ c₁′ B≢★
-      (ih c c′ e₀ e′ ≤-refl) d n p b z r₁ w h pC pA vl vr hyp
-      (validAt h c′ e′)
-  stepGen ⦃ z∈B = zB ⦄ c A≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih d
-      n p (∀⊑∀ r₁) =
-    F3Rows.genInstPair f3 c A≢★ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′ B≢★
-      (notAllGen c c₁′ zB p r₁) e e′ ih p r₁ d n
-  stepGen ⦃ Bnv = () ⦄ c A≢★ ((inst c₁′) B≢★) e e′ ih d n p bot-elim
-  stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p (∀⊑★ q) =
-    ⊥-elim (B≢★ refl)
-  stepGen c A≢★ ((inst c₁′) B≢★) e e′ ih d n p bot⊑★ = ⊥-elim (B≢★ refl)
+  -- `inst`: the hypothesis at the whole left cast against the right's
+  -- body (lemma L, `proof.LR.RightInst`)
+  stepGen c A≢★ ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih d n p r =
+    rightInstRow ((gen c) A≢★) c₁′ B≢★ e e′ ih p r d n
   -- `bot-elim`: a right source `∀Y.Y` is empty
   stepGen c A≢★ c′@bot-elim e e′ ih = caseBotR ((gen c) A≢★) c′
   -- `bot-intro`: X would occur below `∀Y.Y`

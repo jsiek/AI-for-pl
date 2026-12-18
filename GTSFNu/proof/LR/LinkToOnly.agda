@@ -73,7 +73,7 @@ open import proof.LR.Case7Body using (δB; δB≈; PreB-only; Typedᴿ-only;
 open import proof.LR.Case6Var using (unsealRel; sealRel; RightStar-ren)
 open import proof.LR.VarILink using (tagAt; projAt; VarI-extLink;
   VarI-extLinkF)
-open import proof.LR.F3Rows using (CaseAt)
+open import proof.LR.CastRows using (CaseAt)
 
 ------------------------------------------------------------------------
 -- The link entry

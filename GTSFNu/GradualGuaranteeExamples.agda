@@ -1,6 +1,6 @@
 open import proof.LR.F3Rows using (F3Rows)
 
--- the guarantee's premise F3Rows (Finding F3's two open rows of the
+-- the guarantee's premise F3Rows (option Q's two open link rows of the
 -- cast lemma) is this module's parameter
 module GradualGuaranteeExamples (f3 : F3Rows) where
 

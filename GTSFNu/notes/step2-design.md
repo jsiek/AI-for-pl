@@ -35,12 +35,32 @@ Q's second stage (case 6 as lemma L plus a link row) is done:
   (any left cast against a right `ν̅`, source `∀⊑∀`), which is case 6
   now.  `proof/LR/LinkToOnly.agda` (with `VarILink.agda`): the rows
   `linkToOnly↦`, `linkToOnly∀`.
-* `Case6Ob` is deleted; `Case6` keeps only the skeleton that
-  `∀instOnlyO` and `caseGenInstO` still use.
+* `Case6Ob` is deleted.
 
-Not done: L's prefix cases, `rightInst` for every path, the other
-link rows (`F3Rows.linkRow`, `linkLL`), and the deletions that follow
-(Q's third stage).
+Q's third stage is done except for two link rows:
+* L is proved for every `Path` (`LemmaL.L`; the prefix cases
+  `under-only`, `under-link` read the hypothesis's clause at a replay
+  world and recurse).  `RightInst.rightInstRow` is every row against a
+  right `ν̅`, whatever the left cast and the source: case 6, the old
+  F3 rows `∀instOnly` and `genInstPair`, `∀instOnlyO`, `caseGenInstO`,
+  and the link rows against `inst`.
+* The link rows are proved (`LinkRows.linkRows`, `LinkLL.linkLL`,
+  `linkToLink`, `LinkRowsOnly.onlyToLink`, `LinkPos`), except two.
+* Deleted: `Case6`, `CaseBAllInst` (`∀instOnlyO`), `caseGenInstO`,
+  `NotAllᶜ`, `notAllInst`, `notAllGen`, `Positions.instAllOP`,
+  `genAllOP`, `instAllAll`, and `Case6Var`'s `VarI-ext6`,
+  `VarI-ext6F`, `genToNew`, `genFromNew`, `PreB-σ`.
+  `Below`, `CaseAt` and `IsLink` moved to `proof/LR/CastRows.agda`.
+* `F3Rows` is narrowed to one field, `linkOpen : LinkRows.LinkOpen`,
+  the two open rows:
+  - `instLink`: left `inst c` from a linked source `∀⊑ᴸ`, against any
+    right cast but an injection, `id ★` and `inst`.  Example: left
+    `inst (？X ↦ X!)` on `Λ ƛ x`, right `id Y ↦ id Y`, from
+    `∀X.X→X ⊑ Y→Y` (X linked to Y) to `★→★ ⊑ Y→Y`.
+  - `genLinkVal`: left `gen c` against a right value cast, into a
+    linked target `∀⊑ᴸ`.  Example: left `gen ((X!) ↦ (？X))`, right
+    `id Y ↦ id Y`, from `★→★ ⊑ Y→Y` to `∀X.X→X ⊑ Y→Y`.
+  So `dynamic-gradual-guarantee` still takes the premise `F3Rows`.
 
 Deleted earlier in Step 2: the Step 1a modules `ConvMain`,
 `ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and `StarAgree`
@@ -621,12 +641,6 @@ The port's choices (stage 4, after A+):
 * `GenSafe` of a `gen` body comes from `Eager` and `NotInst`, which the
   callers pass (`CastHyp` carries neither).  Example: a `gen` body
   `inst c₀` embeds as `ν̅`, and `V⟨ν(ν̅ …)⟩` is not a value.
-* `∀instOnlyO` (source and target `∀⊑`) and `caseGenInstO` replay
-  from the right's cast-time term `Vr ⟨ inst … ⟩` over w's store, so
-  the whole right run, the allocation included, is inside the replayed
-  run.  Example: left `∀ᶜ (∀ᶜ (id Z ↦ id X))` against right
-  `inst (？Y ↦ id ★)`.  `∀instOnlyO` copies the source clause's tag;
-  `caseGenInstO` has no source clause and sets `(nothing , entryᴼ no)`.
 * `caseInstInst` allocates a new pair `np₀ w` with β bound to `★` and
   α's entry `seals α [] [rseal β] (★⊑★)` (`PairEntry` by `refl`), and
   copies the source clause's tag at `np₀ w`.  Example: `Λ ƛ x` against
@@ -667,10 +681,12 @@ The port's choices (stage 4, after A+):
 * `onlyW w no t` is defined as `leftW w t` (the left-only clause's
   world does not read `NewOnly`).  Example: `allLink` and `allOnly`
   extend w by the same left name, only the entry differs.
-* Q's unproved rows are one field each of `F3Rows` (`linkRow`,
-  `linkLL`), stated as the rows the induction calls, so that removing
-  them later only touches the dispatch.  Example: `step∀ c c′ … p r`
-  with `p = ∀⊑ᴸ …` calls `F3Rows.linkRow f3 (∀ᶜ c) c′ … (inj₁ isLink)`.
+* Q's unproved rows are fields of `F3Rows`, stated as the rows the
+  induction calls, so that removing them later only touches the
+  dispatch.  Now the one field is `linkOpen`; `linkRows` takes it.
+  Example: `step∀ c c′ … p r` with `p = ∀⊑ᴸ …` calls
+  `linkRow f3 (∀ᶜ c) c′ … (inj₁ isLink)`, which is
+  `linkRows (F3Rows.linkOpen f3)`.
 
 * `CastHyp`'s field `rvN`: the link clause's `NewLink` needs the right
   type of the rvar Y to be a name, and the variable rows at a linked
@@ -698,6 +714,30 @@ The port's choices (stage 4, after A+):
   rather than running the right first: `run-⟨⟩`'s coercion lives in a
   renamed environment that is not the cast's.  It needs no validity
   premise: `inst-value` runs `Vr •`.
+* L's conclusion stays at the world `Run.Gw` right after the right's
+  run (as at `here`), and a prefix case moves it to the goal's arrival
+  by `𝒱-mono` along a release extension, rather than stating L over
+  any future.  Example (path `under-only here`): the goal's left-only
+  α is read from the hypothesis's `allOnly` at the replay world R₀,
+  the left `K α` runs there, and L at `here` is called at that
+  arrival with β₁ taken from the reservation.
+* `rightInstRow` is one clause for every right `inst`, before
+  checking the source's shape: it computes the path (`RightInst.path`)
+  from any source `p : Φs ⊢ C ⊑ ∀C₁′`.  Example: left `∀ᶜ c` from `∀⊑`
+  (X left-only) to `∀⊑∀`, the old F3 row `∀instOnly`, takes path
+  `under-only here`; left `gen c` (old `genInstPair`) takes the path of
+  its source p, which is not a `∀` on the left.
+* The link-row dispatch (`LinkRows`) copies the induction's dispatch
+  (`instRow`, `bangRow`, `projRow`, `genRow`, …) rather than importing
+  it, since `CastInduction` imports `LinkRows`.  Example: a left `？ c`
+  against a right `？ c′` with target `∀⊑ᴸ` goes to `case？？` through
+  `LinkRows.projRow`.
+* `onlyToLink` (a left-only source to a linked target) takes `C′ ≢ ★`
+  and reads the source at the unsealed entry; `linkToLink` and `linkLL`
+  read the source at the target's `NewLink` once `Y ≡ Y′`.  Example:
+  left `∀ᶜ (id X ↦ id X)`, right `id Y ↦ id Y`, from `∀X.X→X ⊑ Y→Y`
+  (X linked to Y) to the same: both clauses are read at
+  `seals α [] [rseal β] (★⊑★)` with β Y's name.
 
 ## Findings
 
@@ -814,9 +854,10 @@ Related observations (no decision needed):
 
 ### F3. The value-level case 6 has no Step 2 route
 
-**Status: option P chosen (2026-12-18); the empty shape is proved;
-the rows are open, stopped on a design gap (below, "The rows' other
-shapes").**  Two rows of the cast induction
+**Status: closed by option Q (2026-12-18): both rows are
+`RightInst.rightInstRow` (lemma L, then the hypothesis at the left
+cast against the right's body), so the empty-shape lemmas below are
+deleted.  What follows is the history.**  Two rows of the cast induction
 were proved in Step 1a by closing the right's instantiation at `★`
 first, and Step 2's reduction has no such closing:
 

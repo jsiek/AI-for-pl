@@ -6,8 +6,10 @@ module proof.LR.VarILink where
 --     left-only in the target (option Q, notes/step2-q-check.md, the
 --     row `linkToOnly`): `VarI-extLink`, from VarI before the variable;
 --     `VarI-extLinkF` is its flip (a function's domain), the source
---     left-only and the target linked.  The old variables move as in
---     `VarI-ext` (`proof.LR.CastLemma`).
+--     left-only and the target linked; `VarI-extLL`: linked on both
+--     sides (`proof.LR.LinkLL`), its premises `selfP` and `selfPL` at
+--     the new variable.  The old variables move as in `VarI-ext`
+--     (`proof.LR.CastLemma`).
 --   * The new variable's one row that is not absurd is a premise:
 --     `genTo` (source `↔-link-here`, target `only-here`) in
 --     `VarI-extLink`, `genFrom` in the flip.  The left's cast at the new
@@ -218,6 +220,54 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (Y : TyVar Δ′) (d : Dir) (w : W
   VarI.genFrom (VarI-extLink v nT) (only-link {X = Z} o)
       (↔-only {Y = Y′} x) eq′ t′ k =
     CastRel-map d k w (vO (only-link o) o) (uP x (↔-only x)) (selfL Z)
+      (fromR Y′ eq′ t′) (VarI.genFrom v o x eq′ t′ k)
+
+  -- both link X to Y (the left cast alone, `LinkLL`, and `linkToLink`):
+  -- the new variable's rows are `selfP`, `selfPL`
+  VarI-extLL : VarI Φs Φt d w δ₁s δ₁t sL₁ eL₁ sR₁ eR₁
+    → (∀ k → CastRel d k (X⊑Y (↔-link-here {Φ = Φs} {Y = Y}))
+         (X⊑Y (↔-link-here {Φ = Φt} {Y = Y})) w δ₂s δ₂t
+         (castˢ eL₂ (SubstEnv∼.self sL₂ zero))
+         (castˢ eR₂ (SubstEnv∼.self sR₂ Y)))
+    → (∀ k → CastRel d k (X⊑Y (↔-link-here {Φ = Φs} {Y = Y}))
+         (X⊑Y (↔-link-here {Φ = Φt} {Y = Y})) w δ₂s δ₂t
+         (castˢ eL₂ (SubstEnv∼.self sL₂ zero)) (λ V → V))
+    → VarI (link Y Φs) (link Y Φt) d w δ₂s δ₂t sL₂ eL₂ sR₂ eR₂
+  VarI.selfP (VarI-extLL v nP nPL) ↔-link-here ↔-link-here k = nP k
+  VarI.selfP (VarI-extLL v nP nPL) (↔-link {X = Z} {Y = Y′} x) (↔-link x′)
+      k =
+    CastRel-map d k w (vP (↔-link x) x) (uP x′ (↔-link x′)) (selfL Z)
+      (selfR Y′) (VarI.selfP v x x′ k)
+  VarI.selfPL (VarI-extLL v nP nPL) ↔-link-here ↔-link-here k = nPL k
+  VarI.selfPL (VarI-extLL v nP nPL) (↔-link {X = Z} x) (↔-link x′) k =
+    CastRel-map d k w (vP (↔-link x) x) (uP x′ (↔-link x′)) (selfL Z)
+      (λ V → refl) (VarI.selfPL v x x′ k)
+  VarI.selfO (VarI-extLL v nP nPL) (only-link {X = Z} o) (only-link o′) k =
+    CastRel-map d k w (vO (only-link o) o) (uO o′ (only-link o′))
+      (selfL Z) (λ V → refl) (VarI.selfO v o o′ k)
+  VarI.toP (VarI-extLL v nP nPL) ↔-link-here refl () eq′ t′ k
+  VarI.toP (VarI-extLL v nP nPL) (↔-link {X = Z} {Y = Y′} x) eq t eq′ t′
+      k =
+    CastRel-map d k w (vP (↔-link x) x) starT (toL Z eq t) (toR Y′ eq′ t′)
+      (VarI.toP v x eq t eq′ t′ k)
+  VarI.toO (VarI-extLL v nP nPL) (only-link {X = Z} o) eq t k =
+    CastRel-map d k w (vO (only-link o) o) starT (toL Z eq t) (λ V → refl)
+      (VarI.toO v o eq t k)
+  VarI.fromP (VarI-extLL v nP nPL) ↔-link-here refl () eq′ t′ k
+  VarI.fromP (VarI-extLL v nP nPL) (↔-link {X = Z} {Y = Y′} x) eq t eq′ t′
+      k =
+    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x (↔-link x))
+      (fromL Z eq t) (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
+  VarI.fromO (VarI-extLL v nP nPL) (only-link {X = Z} o) eq t k =
+    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o (only-link o))
+      (fromL Z eq t) (λ V → refl) (VarI.fromO v o eq t k)
+  VarI.genTo (VarI-extLL v nP nPL) (↔-link {X = Z} {Y = Y′} x)
+      (only-link o) eq′ t′ k =
+    CastRel-map d k w (vP (↔-link x) x) (uO o (only-link o)) (selfL Z)
+      (toR Y′ eq′ t′) (VarI.genTo v x o eq′ t′ k)
+  VarI.genFrom (VarI-extLL v nP nPL) (only-link {X = Z} o)
+      (↔-link {Y = Y′} x) eq′ t′ k =
+    CastRel-map d k w (vO (only-link o) o) (uP x (↔-link x)) (selfL Z)
       (fromR Y′ eq′ t′) (VarI.genFrom v o x eq′ t′ k)
 
   -- the flip: the source has X left-only, the target links it to Y

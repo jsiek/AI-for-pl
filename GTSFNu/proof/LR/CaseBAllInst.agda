@@ -54,8 +54,8 @@ open import proof.LR.CastLemma using (CastCase; CastHyp; sL; eL; sR; eR;
 open import proof.LR.CastCases using (subst∼-inst)
 open import proof.LR.CastCases2 using (castRen)
 open import proof.LR.Case7Body using (module MainO; δB≈)
-open import proof.LR.Case6 using (module Skeleton; ℰ-world; clauseFrom;
-  rstage≤)
+open import proof.LR.Case6 using (module Skeleton; clauseFrom; rstage≤)
+open import proof.LR.LemmaL using (ℰ-world)
 open import proof.TypeSafety.InstValue using (inst-cast-value)
 
 private

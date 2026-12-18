@@ -2,7 +2,7 @@ module proof.LR.Case6Var where
 
 -- File Charter:
 --   * The cast lemma at the variables under case 6's bodies
---     (notes/step2-design.md, F2; `Case6`): the left binder X is paired
+--     (notes/step2-design.md, F2): the left binder X is paired
 --     with the right's new name α″ in the source (`pair Φs`), and
 --     left-only against the right's `inst` variable in the target
 --     (`gonly Φt`).  `VarI-ext6` is VarI under these binders from VarI
@@ -62,7 +62,7 @@ open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
 open import proof.LR.CastLemma using (castˢ; EnvAt; envAt; evE; evC;
   keepE; keepC; sealE; atE; VarI; CastRel; CastRel-map; ★⊑★-at; toW;
   fromW; toW-≅; fromW-≅; ≅ᶜ-⟨⟩ˢ; ren≡★)
-open import proof.LR.Case6 using (rightStar; pairEntryOf)
+open import proof.LR.LemmaL using (rightStar; pairEntryOf)
 
 ------------------------------------------------------------------------
 -- Entries: the left seals peeled, and the way back

@@ -27,8 +27,20 @@ every coverage clause, with `make check` passing.
 * Relation size (by `metrics_nu.py`): 615 code lines and 172
   definitions (main: 601 and 166; Q's estimate: about 600 and 168).
 
-Not done: lemma L, the row `rightInst`, the link-source rows, and the
-deletions that follow from them (Q's stages 2 and 3).
+Q's second stage (case 6 as lemma L plus a link row) is done:
+* `CastHyp` has a field `rvN`: every `rvar` Y reads as a right store
+  name that the right's casts seal (mode `X♯`).
+* `proof/LR/LemmaL.agda`: `Path`, `linkAt`, and L at `here`
+  (`Here.L-here`).  `proof/LR/RightInst.agda`: the row `rightInst`
+  (any left cast against a right `ν̅`, source `∀⊑∀`), which is case 6
+  now.  `proof/LR/LinkToOnly.agda` (with `VarILink.agda`): the rows
+  `linkToOnly↦`, `linkToOnly∀`.
+* `Case6Ob` is deleted; `Case6` keeps only the skeleton that
+  `∀instOnlyO` and `caseGenInstO` still use.
+
+Not done: L's prefix cases, `rightInst` for every path, the other
+link rows (`F3Rows.linkRow`, `linkLL`), and the deletions that follow
+(Q's third stage).
 
 Deleted earlier in Step 2: the Step 1a modules `ConvMain`,
 `ConvLambda`, `CaseBUnwrap`, `CaseBClose`, `CaseBV6`, and `StarAgree`
@@ -660,6 +672,32 @@ The port's choices (stage 4, after A+):
   them later only touches the dispatch.  Example: `step∀ c c′ … p r`
   with `p = ∀⊑ᴸ …` calls `F3Rows.linkRow f3 (∀ᶜ c) c′ … (inj₁ isLink)`.
 
+* `CastHyp`'s field `rvN`: the link clause's `NewLink` needs the right
+  type of the rvar Y to be a name, and the variable rows at a linked
+  variable need the right's cast at Y to seal; `CastHyp` recorded
+  neither.  Example: in `rightInst`'s hypotheses Y is 0, `σR 0 = ＇ 0`
+  (the allocated β₁), `δr 0 = ＇ β₁`, and the coercion environment
+  `ν̅ᵐ νC` has `X♯` at 0.  Where no rvar can occur (`CompatCast`'s
+  `hypF`), `CompatCast` takes `⦃ NoRv Φ ⦄`.
+* The right's cast at an rvar is read by cases on the evidence
+  (`VarILink.tagAt`, `projAt`): `VarI` sees only `to-★ sR Y eq`, and
+  with `σR Y = ＇ β₀` at mode `X♯` the one possibility is
+  `(id (＇ β₀)) !`, embedded as `β₀ ♭ ★`.
+* `linkToOnly` reads the source's link clause in the goal's own world
+  `leftW w′ t` (no replay: the right does not move), at the entry
+  `pairEntryOf β E` for the goal's left-only entry E.  Example (F2's
+  P1): target entry `seals α [] [] (ι⊑★)`, link entry
+  `seals α [] [rseal β₁] (ι⊑★)`.  It takes `ValueCast c′`; the
+  wrappers for `↦` and `∀ᶜ` give it by `fun`, `all`.
+* `Path`'s `here` takes `NonVar A` and `zero ∈ᵗ A` (the `∀⊑ᴸ` that
+  `linkAt` builds needs them); `rightInst` derives them from the right
+  body (`nonVarL`, `pair←`).  Example: `C₀ = ＇ zero` would make q
+  `X⊑Y` (C₁′ a variable) or `X⊑★` (C₁′ = ★), against the `ν̅` body.
+* `rightInst` builds the body hypotheses at the world right after the
+  allocation and uses L inside `ℰ-bind₂ᵀ` (by `ℰ-runR`), as case 6 did,
+  rather than running the right first: `run-⟨⟩`'s coercion lives in a
+  renamed environment that is not the cast's.  It needs no validity
+  premise: `inst-value` runs `Vr •`.
 
 ## Findings
 
@@ -852,3 +890,22 @@ check states N1 for any renaming, but neither the invariant nor the
 induction's statement; writing them is design, not a local choice, so
 the work stopped before the main shape's proof (about the size of
 case 6 plus case 7, which the general lemma would subsume).
+
+### F4. Links in the target are inhabited (Q's table lists sources only)
+
+Q's table of new rows has a linked source only.  With a right cast,
+the target can be linked too, through a function's domain (`flipHyp`
+swaps source and target):
+
+    Φs = Φt = rvar [],  left ∀ᶜ (id X ↦ id X),  right id Y ↦ id Y
+    source = target = ∀⊑ᴸ rv-here (X⊑Y ↔-link-here ⇒ X⊑Y ↔-link-here)
+
+and, the flip of `linkToOnly`, source `∀⊑ (X⊑★ ⇒ X⊑★)` against
+target `∀⊑ᴸ (X⊑Y ⇒ X⊑Y)` with right `Y! ↦ ？Y`.  These rows are
+by analogy (`caseAllOnly`, and `linkToOnly` read backwards); the
+second needs the link entry `seals α Xs (rseal β ∷ Ys) c` without its
+seal to be a left-only entry, which holds: `repR Ys c ≡ ★` gives
+`RightStar Ys c` (an `rseal` first is absurd; with no wrapper the core
+derivation into a variable has a paired left variable, which `WFDesc`
+seals on the right, so the core's right type is `★`).  Not a
+counterexample; recorded because the note's coverage is by sources.

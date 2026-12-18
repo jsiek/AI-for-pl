@@ -66,7 +66,8 @@ open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
   arrW; arrE)
 open import proof.LR.CastCases using (subst∼-inst)
 open import proof.LR.CastCases2 using (castRen)
-open import proof.LR.Case6 using (ℰ-world; clauseFrom; rstage≤)
+open import proof.LR.Case6 using (clauseFrom; rstage≤)
+open import proof.LR.LemmaL using (ℰ-world)
 open import proof.LR.Case7Body using (δT; δS; δB; δB≈; srcOnly≈;
   PreB-only; Typedᴿ-only)
 open import proof.LR.CaseLGen using (genValueL; stepG; tG; hypGen)

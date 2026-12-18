@@ -15,7 +15,7 @@ module proof.LR.CastInduction where
 --   * Every hypothesis at a binder's body is at the body itself (no
 --     closing at `★`).  A row that runs the right cast takes its
 --     validity in the right store from the hypotheses (`validAt`):
---     `case↦↦`, case 6, case 7, `∀instOnlyO`, `caseGenInstO`.
+--     `case↦↦`, case 7, `∀instOnlyO`, `caseGenInstO`.
 --   * The rows:
 --       - a left `id` (`proof.LR.CastCases`, `rowId`), a left
 --         `bot-elim` (its source is `∀X.X`, `caseBotL`) and a left
@@ -38,12 +38,17 @@ module proof.LR.CastInduction where
 --         `proof.LR.CaseBInst`, `proof.LR.CaseBRows`), against `？ c′`
 --         (`proj？F`, `proj？A`), against `gen` (case 7,
 --         `proof.LR.Case7`, `case7` into `∀⊑∀`, `case7o` into `∀⊑`),
---         against `inst` (case 6, `proof.LR.Case6Ob`, `case6R`, from
---         `∀⊑∀` to `∀⊑`; `proof.LR.CaseBAllInst`, `∀instOnlyO`, from
+--         against `inst` (case 6, `proof.LR.RightInst`, `rightInst`,
+--         from `∀⊑∀` to `∀⊑`: lemma L, then the hypothesis at the whole
+--         left cast against the right's body, whose source is linked;
+--         `proof.LR.CaseBAllInst`, `∀instOnlyO`, from
 --         `∀⊑` to `∀⊑`; from `∀⊑` to `∀⊑∀` Finding F3's
 --         `F3Rows.∀instOnly`; from `∀⊑∀` to `∀⊑∀` impossible,
 --         `instAllAll`), against `bot-elim`, `bot-intro`, and the
---         targets `∀X.X` (`caseAllVar`);
+--         targets `∀X.X` (`caseAllVar`); a linked source (`∀⊑ᴸ`)
+--         against `↦` or `∀ᶜ` into `∀⊑` (`proof.LR.LinkToOnly`,
+--         `linkToOnly↦`, `linkToOnly∀`), the other linked rows are
+--         `F3Rows.linkRow`;
 --       - a left `inst` (`rowInst`, `stepInst!`): from `∀⊑` case 4
 --         (`proof.LR.CaseInstInst`, `caseInstOnly`, its hypothesis at
 --         the body against the whole right cast), from `∀⊑∀` against
@@ -82,7 +87,8 @@ open import Data.Sum using (inj₁; inj₂)
 open import proof.LR.F3Rows using (Below; CaseAt; F3Rows; isLink; notAllInst;
   notAllGen)
 open import proof.LR.CastInductionL using (castLemmaL)
-open import proof.LR.Case6Ob using (case6R)
+open import proof.LR.RightInst using (rightInst)
+open import proof.LR.LinkToOnly using (linkToOnly↦; linkToOnly∀)
 open import proof.LR.Case7 using (case7; case7o)
 open import proof.LR.CastCases using (rowId; caseBotL; caseBotR;
   caseBotIntroL; caseAllVar; caseAllBotIntro; onlyNotIn; onlyNotInι;
@@ -193,6 +199,14 @@ lt! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
   → castSize c + castSize c′ < castSize c + castSize (c′ !)
 lt! c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
 
+-- the measure at a right `inst`'s body
+ltInst : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
+    {C₁′ : Ty (suc Δ′)} {B′ : Ty Δ′} (c : ν ⊢ C ∼ A)
+    ⦃ Anv′ : NonVar C₁′ ⦄ ⦃ z′ : zero ∈ᵗ C₁′ ⦄
+    (c′ : instᵐ ν′ ⊢ C₁′ ∼ ⇑ᵗ B′) {B≢★ : B′ ≢ ★}
+  → castSize c + castSize c′ < castSize c + castSize ((inst c′) B≢★)
+ltInst c c′ = +-monoʳ-< (castSize c) (n<1+n (castSize c′))
+
 -- the measure at a right projection's cast
 lt？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
     {G′ D′ : Ty Δ′} (c : ν ⊢ C ∼ A) ⦃ Hᵍ : Ground G′ ⦄
@@ -263,6 +277,13 @@ module _ (f3 : F3Rows) where
   step∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
       {C′ D′ : Ty Δ′} (c : extᵐ ν ⊢ A ∼ B) (c′ : ν′ ⊢ C′ ∼ D′)
     → Step (∀ᶜ c) c′
+  -- a linked source against a right value cast, into `∀⊑`
+  step∀ c (c₁′ ↦ c₂′) (e-∀ e) e′ ih d n (∀⊑ᴸ y Anv z p₁)
+      (∀⊑ Bnv zB r₁) =
+    linkToOnly↦ c c₁′ c₂′ (ih c (c₁′ ↦ c₂′) e e′ ≤-refl) y Anv z p₁ Bnv zB
+      r₁ d n
+  step∀ c (∀ᶜ c₁′) (e-∀ e) e′ ih d n (∀⊑ᴸ y Anv z p₁) (∀⊑ Bnv zB r₁) =
+    linkToOnly∀ c c₁′ (ih c (∀ᶜ c₁′) e e′ ≤-refl) y Anv z p₁ Bnv zB r₁ d n
   step∀ c c′ e e′ ih d n p@(∀⊑ᴸ y a z q) r =
     F3Rows.linkRow f3 (∀ᶜ c) c′ e e′ ih p r (inj₁ isLink) d n
   step∀ c c′ e e′ ih d n p r@(∀⊑ᴸ y a z q) =
@@ -337,13 +358,12 @@ module _ (f3 : F3Rows) where
   step∀ c ((gen c₁′) C≢★) e e′ ih d n bot⊑★ r = ⊥-elim (C≢★ refl)
   step∀ c c′@bot-elim e e′ ih = caseBotR (∀ᶜ c) c′
   step∀ c c′@bot-intro e e′ ih = caseAllBotIntro c
-  -- case 6: from `∀⊑∀` to `∀⊑`, the hypothesis at the bodies
-  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) (e-∀ e) e′@(e-inst e₁′) ih
-      d n (∀⊑∀ p₁) (∀⊑ Anv z r₁) w h pC pA vl vr hyp =
-    case6R c c₁′ B≢★
-      (ih c c₁′ e e₁′ (lt-bodies (castSize c) (castSize c₁′)))
-      d n p₁ Anv z r₁ w h pC pA vl vr hyp
-      (validAt h ((inst c₁′) B≢★) e′)
+  -- case 6: from `∀⊑∀` to `∀⊑`, the right's `ν̅` first (lemma L), then
+  -- the hypothesis at the whole left cast against the right's body
+  step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e (e-inst e₁′) ih
+      d n (∀⊑∀ p₁) r@(∀⊑ Anv z r₁) =
+    rightInst (∀ᶜ c) c₁′ B≢★
+      (ih (∀ᶜ c) c₁′ e e₁′ (ltInst (∀ᶜ c) c₁′ {B≢★})) p₁ r d n
   step∀ c ((inst_ ⦃ Anv′ ⦄ ⦃ z′ ⦄ c₁′) B≢★) e e′ ih
       d n (∀⊑∀ p₁) (∀⊑∀ r₁) =
     ⊥-elim (instAllAll c c₁′ z′ p₁ r₁)

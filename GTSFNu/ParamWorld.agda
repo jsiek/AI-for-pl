@@ -18,7 +18,10 @@ module ParamWorld where
 --   * A world's pairs always form a partial bijection (`wf`) and name
 --     existing variables (`bnd`), so the next allocated names are in no
 --     pair (`fresh-new`); `PairIn` finds a pair; `_⊒_` is world
---     extension: the stores grow and pairs are added.
+--     extension: the stores grow and pairs are added.  The evidence
+--     `wf`, `bnd` is in `Prop`, so two worlds with the same pairs are
+--     definitionally equal (truncation commutes with allocation and
+--     pairing by `refl`).
 --   * Names are de Bruijn indices of the stores, newest first, as in
 --     `TyStore`; an allocation shifts the older names by one.  Store
 --     growth `m ≼ m′` acts on names, types and terms by one renaming
@@ -99,19 +102,19 @@ record Pair (E : Set₁) : Set₁ where
 open Pair public
 
 -- the pairs form a partial bijection: no level occurs twice on a side
-data Fresh {E : Set₁} (ℓ ℓ′ : ℕ) : List (Pair E) → Set₁ where
+data Fresh {E : Set₁} (ℓ ℓ′ : ℕ) : List (Pair E) → Prop₁ where
   fresh-[] : Fresh ℓ ℓ′ []
   fresh-∷ : ∀ {p ps} → ℓ ≢ ℓL p → ℓ′ ≢ ℓR p → Fresh ℓ ℓ′ ps
     → Fresh ℓ ℓ′ (p ∷ ps)
 
-data WFPairs {E : Set₁} : List (Pair E) → Set₁ where
+data WFPairs {E : Set₁} : List (Pair E) → Prop₁ where
   wf-[] : WFPairs []
   wf-∷ : ∀ {p ps} → Fresh (ℓL p) (ℓR p) ps → WFPairs ps
     → WFPairs (p ∷ ps)
 
 -- the pairs name existing variables: their levels are below the
 -- store sizes, so a newly allocated name is in no pair (`fresh-new`)
-data Bounded {E : Set₁} (m n : ℕ) : List (Pair E) → Set₁ where
+data Bounded {E : Set₁} (m n : ℕ) : List (Pair E) → Prop₁ where
   bnd-[] : Bounded m n []
   bnd-∷ : ∀ {p ps} → ℓL p < m → ℓR p < n → Bounded m n ps
     → Bounded m n (p ∷ ps)

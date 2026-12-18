@@ -36,7 +36,8 @@ allocates `α := ℕ`, the argument `42` is sealed at `α`, tagged with
 **The two headline results.**
 
 1. The dynamic gradual guarantee:
-   `dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
+   `dynamic-gradual-guarantee` [GradualGuarantee.agda:34](../GradualGuarantee.agda),
+   whose conclusion is observational precision `⊑ᵒᵇˢ` (Section 9).
    Example: `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`; the left returns `3`, so the right must
    return `3` or `3` injected into `★` (it returns `3 ⟨ ℕ! ⟩`).
 2. Relational parametricity for the cast calculus, with free theorems:
@@ -768,21 +769,26 @@ properties are in Sections 2 and 3.
 
 ## Statement
 
-`dynamic-gradual-guarantee` [GradualGuarantee.agda:38](../GradualGuarantee.agda).
+`dynamic-gradual-guarantee` [GradualGuarantee.agda:34](../GradualGuarantee.agda).
 Let `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` be closed, and `M⊢`, `M′⊢` any typing
 derivations. Write `N = compileᴱ M⊢` and `N′ = compileᴱ M′⊢` (the
-prime marks the less precise side).
+prime marks the less precise side).  Then `N ⊑ᵒᵇˢ N′ ⦂ A ⊑ B`.
 
-    1. If N —↠ V and V is a value, then N′ —↠ V′ for some value V′,
-       and if A = ι then V = $κ and ConstOrInj ι κ V′.
-    2. If Divergesᶜ N then Divergesᶜ N′.
-    3. If N′ —↠ V′ and V′ is a value, then either N —↠ V for some
-       value V (and if B = ι then V = V′ = $κ for some κ), or
-       N —↠ blame.
-    4. If Divergesᶜ N′ then DivergeOrBlameᶜ N.
+*Observational precision* `N ⊑ᵒᵇˢ N′ ⦂ A ⊑ B`
+(`_⊑ᵒᵇˢ_⦂_⊑_` [ObservationalPrecision.agda:29](../ObservationalPrecision.agda)),
+for closed cast-calculus programs `N : A` and `N′ : B`, is a record
+with four fields:
 
-The statement observes constants only, not the logical relation, so
-the relation stays out of the audit surface.  The relation itself
+    1. (left-value) If N —↠ V and V is a value, then N′ —↠ V′ for
+       some value V′, and if A = ι then V = $κ and ConstOrInj ι κ V′.
+    2. (left-diverges) If Divergesᶜ N then Divergesᶜ N′.
+    3. (right-value) If N′ —↠ V′ and V′ is a value, then either
+       N —↠ V for some value V (and if B = ι then V = V′ = $κ for some
+       κ), or N —↠ blame.
+    4. (right-diverges) If Divergesᶜ N′ then DivergeOrBlameᶜ N.
+
+Observational precision observes constants only, not the logical
+relation, so the relation stays out of the audit surface.  The relation itself
 relates final values at every type (`RelAt` in the proof).  The
 guarantee is stated for every typing derivation of `M` and `M′`.
 
@@ -817,11 +823,16 @@ Agda defines.
 
     source precision  --(elaboration-preserves-precision)-->
     cast-calculus precision  --(fundamental)-->
-    semantic judgment  --(closedℰ, adequacy)-->  dgg
+    semantic judgment  --(closedℰ)-->
+    ℰ at the initial world  --(adequacy)-->  ⊑ᵒᵇˢ
+
+So `dgg` has three pieces: precision of compilation, the fundamental
+lemma, and adequacy.
 
 * `elaboration-preserves-precision` [proof/LR/Meta.agda:56](../proof/LR/Meta.agda)
 * `fundamental` [proof/LR/Fundamental.agda:21](../proof/LR/Fundamental.agda)
-* `dgg` [proof/LR/Guarantee.agda:434](../proof/LR/Guarantee.agda)
+* `adequacy` [proof/LR/Adequacy.agda:383](../proof/LR/Adequacy.agda)
+* `dgg` [proof/LR/Guarantee.agda:79](../proof/LR/Guarantee.agda)
 
 ## Two-context type precision (Φ ⊢ A ⊑ B)
 
@@ -2082,13 +2093,16 @@ says `refl∼ T` is related to the identity.
 
 ## From the fundamental lemma to the guarantee
 
-* `closedℰ` [proof/LR/Guarantee.agda:139](../proof/LR/Guarantee.agda): at
+* `closedℰ` [proof/LR/Guarantee.agda:62](../proof/LR/Guarantee.agda): at
   `Φ = []`, the initial world and the empty interpretation, related closed
   programs are in `ℰᵈₙ` for both directions and every `n`.
-* Adequacy, by determinism. If the left reaches `V` in `k` steps,
+* Adequacy (`adequacy` [proof/LR/Adequacy.agda:383](../proof/LR/Adequacy.agda)),
+  by determinism: if `ℰᵈₙ` relates two closed programs at the initial
+  world for both directions and every `n`, then they are related by
+  `⊑ᵒᵇˢ`.  If the left reaches `V` in `k` steps,
   `ℰ≺ (k + n + 1)` can only be its third disjunct, so the right reaches a value
   related at stage `n`
-  (`rightOf` [proof/LR/Guarantee.agda:270](../proof/LR/Guarantee.agda));
+  (`rightOf` [proof/LR/Adequacy.agda:223](../proof/LR/Adequacy.agda));
   `leftOf` is the mirror in `≻`, where the left may blame. Divergence (parts 2
   and 4) is the contrapositive of convergence on the other side.
 * The observation at a base type is read off `𝒱` at stage 0: at
@@ -2535,7 +2549,8 @@ Each point with the place in the Agda or notes that supports it.
    (to `_⊢_∼_` and `refl∼`), `CastTerms.agda`, `Conversion.agda`,
    `Reduction.agda`.  Run the examples in `Example.agda`.
 3. The compiler: `Elaborate.agda`, `EagerCast.agda`.
-4. The statements: `GradualGuarantee.agda`, `Parametricity.agda`,
+4. The statements: `ObservationalPrecision.agda`,
+   `GradualGuarantee.agda`, `Parametricity.agda`,
    `FreeTheorems.agda`, and their examples
    `GradualGuaranteeExamples.agda`, `ParametricityExamples.agda`.
 5. Parametricity relation: `Resizing.agda`, `ParamWorld.agda`,
@@ -2544,8 +2559,8 @@ Each point with the place in the Agda or notes that supports it.
 6. DGG relation: `proof/LR/Precision.agda`, `proof/LR/Desc.agda`,
    `proof/LR/World.agda`, `proof/LR/Relation.agda`,
    `proof/LR/Semantic.agda`, `proof/LR/Fundamental.agda`,
-   `proof/LR/Guarantee.agda`; the cast lemma's dispatch is
-   `proof/LR/CastInduction.agda`.
+   `proof/LR/Adequacy.agda`, `proof/LR/Guarantee.agda`; the cast
+   lemma's dispatch is `proof/LR/CastInduction.agda`.
 7. The two counterexamples: `notes/ParamCounterexample.agda`,
    `notes/ParamConvCounterexample.agda` (evaluation by `refl`).
 

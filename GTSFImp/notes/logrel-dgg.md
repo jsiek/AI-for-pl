@@ -45,7 +45,8 @@ charters.
 
 Only the compiler and what it computes with are at the top level: the
 logical relation is a proof device, so the whole of it lives under
-`proof/LR/` and the public statement (`GradualGuarantee.agda`) does not
+`proof/LR/` and the public statement (`GradualGuarantee.agda`, whose
+conclusion is defined in `ObservationalPrecision.agda`) does not
 mention it.
 
 `notes/denotational-dgg.md` is copied unchanged as the record of the
@@ -3457,28 +3458,33 @@ the semantic judgment, by induction on the derivation).  The guarantee
 
 **The guarantee** (step 5; the theorem is `GradualGuarantee.agda` at
 the top of `GTSFImp/`, imported by `All.agda`; proof
-`proof/LR/Guarantee.agda`; examples `GradualGuaranteeExamples.agda`).
+`proof/LR/Adequacy.agda` and `proof/LR/Guarantee.agda`; examples
+`GradualGuaranteeExamples.agda`).
 
+* **Observational precision** (`ObservationalPrecision.agda`): for
+  closed cast-calculus programs L : A and R : B, `L ⊑ᵒᵇˢ R ⦂ A ⊑ B` is
+  a record with four fields:
+  1. (`left-value`) L reaches a value V: R reaches a value V′, and if
+     A is a base type ι, then V is a constant κ and V′ is κ or κ
+     injected into ★ at ι (`Reduction.ConstOrInj`);
+  2. (`left-diverges`) L diverges: R diverges (`Divergesᶜ`: neither a
+     value nor `blame` is reached);
+  3. (`right-value`) R reaches a value V′: L reaches a value V, and if
+     B is a base type then V and V′ are the same constant; or L blames;
+  4. (`right-diverges`) R diverges: L never gets stuck
+     (`DivergeOrBlameᶜ`).
 * **Statement** (`dynamic-gradual-guarantee`): for closed source
   programs `μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ B ∶ p` and any typing derivations
-  `M⊢`, `M′⊢`, with L = `compileᴱ M⊢` and R = `compileᴱ M′⊢`:
-  1. L reaches a value V: R reaches a value V′, and if A is a base type
-     ι, then V is a constant κ and V′ is κ or κ injected into ★ at ι
-     (`Reduction.ConstOrInj`);
-  2. L diverges: R diverges (`Divergesᶜ`: neither a value nor `blame`
-     is reached);
-  3. R reaches a value V′: L reaches a value V, and if B is a base type
-     then V and V′ are the same constant; or L blames;
-  4. R diverges: L never gets stuck (`DivergeOrBlameᶜ`).
+  `M⊢`, `M′⊢`, `compileᴱ M⊢ ⊑ᵒᵇˢ compileᴱ M′⊢ ⦂ A ⊑ B`.
 
   Example (`GradualGuaranteeExamples`, `id-three`): L = `(λx:ℕ. x) 3`
   returns `3`; R = `(λx:★. x) 3` returns `3⟨ℕ!⟩`; part 1 says R's value
   is `3` or `3` injected, and it is the injection.
 
-  The statement observes constants only, so the logical relation stays
-  out of the audit surface.  The relation gives more: final values are
-  related by `𝒱 d n q` at every stage n, in a world over the two final
-  stores (`RelAt`, `part1`, `part3` in the proof), for the `q` that
+  Observational precision observes constants only, so the logical
+  relation stays out of the audit surface.  The relation gives more:
+  final values are related by `𝒱 d n q` at every stage n, in a world
+  over the two final stores (`RelAt`, `part1`, `part3` in the proof), for the `q` that
   elaboration gives.  The observation is read off `𝒱` at stage 0
   (`obsBase≺`, `obsBase≻`): at `ι⊑ι` both values are `$ κ`; at `ι⊑★`
   (`≺`) the right value is `$ κ` under an injection at ι (`baseInj`);
@@ -3486,7 +3492,11 @@ the top of `GTSFImp/`, imported by `All.agda`; proof
   type would need its variable to occur in it).  The condition is on
   the types, not on V being a constant: at a function type `𝒱` is
   `funRel`, which does not by itself refute a constant.
-* **Proof.**
+* **Proof** (`dgg`), in three pieces: compilation preserves precision
+  (`elaboration-preserves-precision`), the fundamental lemma at the
+  closed instance (`closedℰ`), and adequacy (`adequacy`, in
+  `proof/LR/Adequacy.agda`: programs in `ℰ d n` at `w₀` for both
+  directions and every n are related by `⊑ᵒᵇˢ`).
   * The closed instance (`closedℰ`): at Φ = [], γ = [], the initial
     world `w₀` and `closedI`, `FundI` and `𝒢` are vacuous and closing is
     the identity (`subst-id`, `renameᵗᵐ-id`); so the compiled programs
@@ -3515,5 +3525,5 @@ the top of `GTSFImp/`, imported by `All.agda`; proof
     `★` to `ℕ` fails); right `(λx:★. x) ((λy:★. y) true)` returns
     `true`.  Part 3 at the right's run must be the blame branch
     (`b-part3`), since the left reaches no value (`↠-value-blame`).
-* Nothing open.  The public statement observes constants instead of
-  `𝒱`; the relation and its proof are unchanged.
+* Nothing open.  The public statement, through `⊑ᵒᵇˢ`, observes
+  constants instead of `𝒱`; the relation and its proof are unchanged.

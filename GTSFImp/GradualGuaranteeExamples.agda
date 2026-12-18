@@ -2,7 +2,9 @@ module GradualGuaranteeExamples where
 
 -- File Charter:
 --   * The dynamic gradual guarantee (`GradualGuarantee`) at compiled
---     program pairs, run by `Eval.eval`.
+--     program pairs, run by `Eval.eval`.  Part 1 is the field
+--     `left-value` of observational precision (`ObservationalPrecision`),
+--     part 3 the field `right-value`.
 --   * idℕ: left `(λx:ℕ. x) 3 : ℕ`, right `(λx:★. x) 3 : ★`.  Part 1, at
 --     the left's run to 3, says the right returns 3 itself or 3
 --     injected into ★ (`ConstOrInj`); the right's run returns 3 under
@@ -24,8 +26,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.List using ([])
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero)
-open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁;
-  proj₂)
+open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
@@ -43,6 +44,8 @@ open import Eval using (eval; EvalOutcome; EvalResult; returned; blamed;
   term; changes; trace; value)
 open import Elaborate using (compileᴱ)
 open import Determinism using (det-↠-value; ↠-value-blame)
+open import ObservationalPrecision using (module _⊑ᵒᵇˢ_⦂_⊑_)
+open _⊑ᵒᵇˢ_⦂_⊑_ using (left-value; right-value)
 open import GradualGuarantee using (dynamic-gradual-guarantee)
 
 ------------------------------------------------------------------------
@@ -95,7 +98,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∀ {ι} → A ≡ ‵ ι
     → ∃[ κ ] (term l ≡ $ κ × ConstOrInj ι κ (term r))
   part1-at l r eq
-      with proj₁ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)
+      with left-value (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)
              (term l) (changes l) (trace l) (value l)
   part1-at l r eq | Δ , χs′ , V′ , sr , vr , obs
       with det-↠-value sr vr (trace r) (value r)
@@ -107,7 +110,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∀ {ι} → B ≡ ‵ ι
     → ∃[ κ ] (term l ≡ $ κ × term r ≡ $ κ)
   part3-at r l eq
-      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)))
+      with right-value (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)
              (term r) (changes r) (trace r) (value r)
   part3-at r l eq | inj₂ (Δ , χs , b) =
     ⊥-elim (↠-value-blame (trace l) (value l) b)
@@ -123,7 +126,7 @@ module _ {μ : ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
     → ∃[ Δ ] Σ[ χs ∈ StoreChanges zero Δ ]
         (compileᴱ M⊢ —↠[ χs ] blameᵀ)
   blames-at r lb
-      with proj₁ (proj₂ (proj₂ (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)))
+      with right-value (dynamic-gradual-guarantee M⊑ M⊢ M′⊢)
              (term r) (changes r) (trace r) (value r)
   blames-at r lb | inj₁ (Δ , χs , V , sl , vl , obs) =
     ⊥-elim (↠-value-blame sl vl (proj₂ (proj₂ lb)))

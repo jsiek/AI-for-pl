@@ -54,7 +54,7 @@ evaluator.  `Rationale.md` explains the design decisions.
 
 | File | Theorem |
 |---|---|
-| `GradualGuarantee.agda` | `dynamic-gradual-guarantee` (below) |
+| `GradualGuarantee.agda` | `dynamic-gradual-guarantee`: compiled programs related by source precision are related by observational precision `⊑ᵒᵇˢ` (below) |
 | `Parametricity.agda` | `parametricity`: a closed well-typed cast-calculus term is related to itself by the parametricity relation (`ParamRelation.agda`); `parametricity-compileᴱ`: so is every closed well-typed source program compiled by `compileᴱ`; `free-id` and `free-id-atom`: the free theorem for `∀X. X ⇒ X` (below); `free-id-compileᴱ`: the same for a compiled source program.  Each takes `Resizing` (`Resizing.agda`) as a hypothesis |
 | `FreeTheorems.agda` | Classic free theorems (below) for `∀X. X ⇒ X ⇒ X` (`free-choice`, relationally `free-choice-rel`), `∀X. ∀Y. X ⇒ Y ⇒ X` (`free-k`), `∀X. X ⇒ ι` (`free-const`), `∀X. X` (`free-empty`) and `∀X. (X ⇒ X) ⇒ X ⇒ X` (`free-iter-id`); each takes `Resizing` |
 | `CompileTyping.agda` | `compileᴱ-⊢`: `compileᴱ` preserves typing, `Δ ∣ Γ ⊢ M ⦂ A` gives `⟨ Δ , Σ , Γ ⟩ ⊢ compileᴱ M⊢ ⦂ A` for every type store `Σ`; `compileᴱ-⊢-closed`: the closed case in the empty store |
@@ -66,7 +66,9 @@ evaluator.  `Rationale.md` explains the design decisions.
 | `ConsistencyProperties.agda` | `consistent-star`: every closed type is `∼ ★`; `consistency↔consistency2`: algorithmic and declarative consistency agree |
 
 **The dynamic gradual guarantee.**  Let `M ⊑ M′` be closed source
-programs at types `A ⊑ B`, compiled by `compileᴱ`.
+programs at types `A ⊑ B`, compiled by `compileᴱ`.  Then they are
+related by *observational precision*, written `M ⊑ᵒᵇˢ M′ ⦂ A ⊑ B`
+(`ObservationalPrecision.agda`), which means:
 
 1. If `M` returns a value `V`, then `M′` returns a value `V′`; if `A`
    is a base type, `V` is a constant `κ` and `V′` is `κ` or `κ`
@@ -140,6 +142,7 @@ Language definitions:
 | `EagerCast.agda` | Normal form of casts used by `compileᴱ` |
 | `TypeRenaming.agda` | Type-renaming operations that `EagerCast` computes with |
 | `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for |
+| `ObservationalPrecision.agda` | Observational precision `L ⊑ᵒᵇˢ R ⦂ A ⊑ B`, the guarantee's conclusion |
 | `Eval.agda` | Fuel-bounded evaluator; reads a run back as its rules and terms |
 | `Resizing.agda` | The resizing hypothesis and the `Prop` connectives of the parametricity relation |
 | `ParamWorld.agda` | Worlds of the parametricity relation: stratified relations and pairs of names |

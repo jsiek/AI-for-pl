@@ -64,6 +64,20 @@ genAt {π = π} {μ₀} {μ} e =
 ⇑-wk : (p : m ≼ n) (M : Term m) → ⇑ᵗᵐ (wkTm p M) ≡ wkTm (≼-step p) M
 ⇑-wk p M = wkTm-∘ p (≼-step ≼-refl) (≼-step p) M
 
+-- related values, moved to a future world and shifted under a new pair
+𝒱-shift : ∀ k {m′ n′} {w : World (suc k) m n} {w′ : World (suc k) m′ n′}
+  (e : w′ ⊒ w) (r : Rel k) (ρ : Interp Δ m n) A {V V′}
+  → 𝒱 (suc k) w ρ A V V′
+  → 𝒱 k (newPair ⌊ w′ ⌋ r) (extᴵ (ρ ↑ᴵ e)) (⇑ᵗ A)
+      (⇑ᵗᵐ (wkTm (leL e) V)) (⇑ᵗᵐ (wkTm (leR e) V′))
+𝒱-shift k e r ρ A {V} {V′} h =
+  𝒱-cong refl (sym (⇑-wk (leL e) V)) (sym (⇑-wk (leR e) V′))
+    (fst (𝒱-ren k Fin.suc
+      (mkPt (λ X → cong (λ ρ₀ → lookup ρ₀ X)
+        (sym (extᴵ-wk (leL e) (leR e) ρ))))
+      A)
+      (mono𝒱 k (newPair-⊒ ⌊ e ⌋ᵉ r) ρ A (𝒱-down A h)))
+
 ------------------------------------------------------------------------
 -- ∀ᶜ
 ------------------------------------------------------------------------
@@ -161,7 +175,8 @@ module _ {μ : Env∼ Δ} {S : TyStore Δ} {A : Ty Δ} {B : Ty (suc Δ)}
             (envComp {π₂ = extᵗ (wkFin p)} {ν = genᵐ νL} hL eL₂ (genAt eL))
             (envComp {π₂ = extᵗ (wkFin q)} {ν = genᵐ νR} hR eR₂ (genAt eR))
             (renameᵗᵐ-preserves-Value wk↪ᵗ wv)
-            (renameᵗᵐ-preserves-Value wk↪ᵗ wv′) shifted))
+            (renameᵗᵐ-preserves-Value wk↪ᵗ wv′)
+            (𝒱-shift k e (proj₁ r) ρ A h)))
       where
       p = leL e
       q = leR e
@@ -175,14 +190,6 @@ module _ {μ : Env∼ Δ} {S : TyStore Δ} {A : Ty Δ} {B : Ty (suc Δ)}
         (renameEnv∼-preserves (emb p) μL)
       eR₂ = genᵐ-rename {μ = μR} {μ′ = νR} (wkFin q)
         (renameEnv∼-preserves (emb q) μR)
-      e₁ = newPair-⊒ ⌊ e ⌋ᵉ (proj₁ r)
-      shifted : 𝒱 k (newPair ⌊ w′ ⌋ (proj₁ r)) (extᴵ (ρ ↑ᴵ e)) (⇑ᵗ A)
-        (⇑ᵗᵐ (wkTm p V)) (⇑ᵗᵐ (wkTm q V′))
-      shifted = 𝒱-cong refl (sym (⇑-wk p V)) (sym (⇑-wk q V′))
-        (fst (𝒱-ren k Fin.suc
-          (mkPt (λ X → cong (λ ρ₀ → lookup ρ₀ X) (sym (extᴵ-wk p q ρ))))
-          A)
-          (mono𝒱 k e₁ ρ A (𝒱-down A h)))
 
   caseν : CastLemma S ((νᶜ c) A≢★)
   caseν k w ρ rd eL eR v v′ h =

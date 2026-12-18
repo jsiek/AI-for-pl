@@ -42,7 +42,7 @@ open import CastTerms using (Term; Value; _⦂∀_[_]; renameᵗᵐ; ⊢•)
 open import proof.DGG.CenterRename using (_∘↪_; toRenameᵗ-∘)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq)
-open import proof.LR.Precision hiding (back)
+open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.Desc
 open import proof.LR.World

@@ -66,7 +66,7 @@ open import proof.TypeInTermSubst using (toRename-id-eq;
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective;
   renameᵗ-injective)
 open import proof.DGG.CenterRename using (toRenameᵗ-∘)
-open import proof.LR.Precision hiding (back)
+open import proof.LR.Precision
 open import proof.LR.Desc
 open import proof.LR.World
 open import proof.LR.Relation

@@ -43,7 +43,8 @@ open import proof.Param.Bind res using (Cont)
 open import proof.Param.Ren res using (mkPt)
 open import proof.Param.Pairs res
 open import proof.LR.Frame using (cast)
-open import proof.TermRename using (cast-∘)
+open import proof.TermRename using (cast-∘; castPacked; subst-left-≈;
+  rename-subst-left-≈; rename⇝-∘)
 
 open Resizing.Resizing res
 
@@ -155,7 +156,7 @@ ren⇝ {π = π} {μ₀} e c = rename⇝ {μ′ = μ₀} π (at‼ e) c
 
 -- a renamed cast, renamed again along π₂, is renamed once
 module _ {μ : Env∼ Δ} {π : Δ ⇒ʳ m} {π₂ : m ⇒ʳ m′} {π′ : Δ ⇒ʳ m′}
-    (h : ∀ X → π₂ (π X) ≡ π′ X) {μ₀ : Env∼ m} {ν : Env∼ m′}
+    {μ₀ : Env∼ m} {ν : Env∼ m′} (h : ∀ X → π₂ (π X) ≡ π′ X)
     (e₂ : ∀ X → ν ‼ π₂ X ≡ μ₀ ‼ X) (e : EnvAt π μ₀ μ) where
 
   envComp : EnvAt π′ ν μ
@@ -165,6 +166,17 @@ module _ {μ : Env∼ Δ} {π : Δ ⇒ʳ m} {π₂ : m ⇒ʳ m′} {π′ : Δ �
   castComp : ∀ {A B} (V : Term m′) (c : μ ⊢ A ⇝ B)
     → V ⟨ rename⇝ {μ′ = ν} π₂ e₂ (ren⇝ e c) ⟩ ≡ V ⟨ ren⇝ envComp c ⟩
   castComp V c = cast-∘ π π₂ π′ (at‼ e) e₂ (at‼ envComp) refl refl h c
+
+  -- with the source retyped after each renaming (the body of `νᶜ`)
+  castCompˡ : ∀ {A A₁ A₂ B} (V : Term m′) (c : μ ⊢ A ⇝ B)
+    (q₁ : renameᵗ π A ≡ A₁) (q₂ : renameᵗ π₂ A₁ ≡ A₂)
+    → V ⟨ subst-left-⇝ q₂
+          (rename⇝ {μ′ = ν} π₂ e₂ (subst-left-⇝ q₁ (ren⇝ e c))) ⟩
+      ≡ V ⟨ ren⇝ envComp c ⟩
+  castCompˡ V c q₁ q₂ = cong (castPacked {μ = ν} V)
+    (trans (subst-left-≈ q₂ _)
+      (trans (rename-subst-left-≈ π₂ e₂ q₁ _)
+        (rename⇝-∘ π π₂ π′ (at‼ e) e₂ (at‼ envComp) h c)))
 
 -- along a store growth
 module _ {μ : Env∼ Δ} (p : m ≼ m′) {π : Δ ⇒ʳ m} {π′ : Δ ⇒ʳ m′}
@@ -186,6 +198,21 @@ wkL p q ρ X = sym (σL-wk p q ρ X)
 wkR : (p : m ≼ m′) (q : n ≼ n′) (ρ : Interp Δ m n)
   → ∀ X → wkFin q (σR ρ X) ≡ σR (wkᴵ p q ρ) X
 wkR p q ρ X = sym (σR-wk p q ρ X)
+
+-- the names of ρ, weakened and extended by the new pair
+extL : (p : m ≼ m′) (q : n ≼ n′) (ρ : Interp Δ m n)
+  → ∀ X → extᵗ (wkFin p) (extᵗ (σL ρ) X) ≡ σL (extᴵ (wkᴵ p q ρ)) X
+extL p q ρ zero = refl
+extL p q ρ (suc X) =
+  sym (trans (σL-wk (≼-step ≼-refl) (≼-step ≼-refl) (wkᴵ p q ρ) X)
+    (cong suc (trans (wkFin-refl _) (σL-wk p q ρ X))))
+
+extR : (p : m ≼ m′) (q : n ≼ n′) (ρ : Interp Δ m n)
+  → ∀ X → extᵗ (wkFin q) (extᵗ (σR ρ) X) ≡ σR (extᴵ (wkᴵ p q ρ)) X
+extR p q ρ zero = refl
+extR p q ρ (suc X) =
+  sym (trans (σR-wk (≼-step ≼-refl) (≼-step ≼-refl) (wkᴵ p q ρ) X)
+    (cong suc (trans (wkFin-refl _) (σR-wk p q ρ X))))
 
 ------------------------------------------------------------------------
 -- The statement, and its continuation form

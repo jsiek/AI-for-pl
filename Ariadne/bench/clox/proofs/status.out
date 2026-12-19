@@ -1,60 +1,54 @@
-Merged proof (2026-12-13/14): 148 of 164 bodies proved, 16 Admitted.
-Every file compiles (slowest: grp_compiler.v 851 s); the leak lint
-passes; coqchk lists only the Admitted bodies.
+Internal specs strengthened (2026-12-18, owner-approved; a Claude Code
+subagent, $110.87 booked in the ledger from its transcript): 162 of 164
+bodies proved, 2 Admitted.  Every file compiles (slowest: grp_run.v
+1160 s, grpA.v 1132 s, under load); the leak lint passes; coqchk lists
+only the Admitted bodies.  verif_clox.v needs more than 10 GB of memory.
 
-History: the four split runs (../notes/split4.toml, split3.toml) merged
-by hand, 130; the owner-approved spec changes, 134; the initString
-invariant (callValue proved; errorAt, counted as proved there, was still
-an Admitted stub), 134; split5 (compiler, objects) and split6 (VM)
-merged by hand, 148.
+History: the four split runs merged by hand, 130; the owner-approved
+spec changes, 134; the initString invariant, 134 (errorAt was still a
+stub); split5 (compiler, objects) and split6 (VM) merged, 148; the
+internal spec changes below, 162.
 
-split5/split6 (../notes/split5.toml, split6.toml): compiler 5/20 plus
-resolveUpvalue ($44.26), objects 4/4 ($22.24), VM 3/5 ($47.78).
-Merge repairs (by Claude, no paid run): allocateString and push take
-vmw_ni ni like copyString; copyString needs t < 16384 when ni = true
-(initVM has t = 0).  errorAt (grp_compiler2.v) and resolveUpvalue
-(grp_compiler3.v) replace their stubs.  grpB.v and grp_compiler.v are
-split (grpB2.v, grp_compiler2.v) to stay well under the 1800 s limit.
-The compiler group's internal spec changes: initCompiler takes the
-current-token flag cv; endCompiler's post has In (f, 3) U;
-parsePrecedence needs 1 <= pr.
-
-By group (proved / functions): compiler 45/65 ($46.26), objects 21/25
-($43.80; its proofs are in grpA.v, grpB.v, grpC.v, since one file took
-about 40 minutes to compile), vmhelp 14/22 ($47.69), run 5/7 ($31.79).
-
-Merge repairs (by Claude, no paid run): the objects group's constructor
-specs take the lent object headers hs with incl L (map fst hs).
-grp_vmhelp.v: initVM and defineNative call copyString with hs = [].
-grp_run.v: interpret lends the compiled function to newClosure, so it
-now passes that function's header (node3_ucount_hdr, lent_hdrs_one).
-
-Open (16):
-  compiler: identifier, advance, initCompiler, endScope,
-    identifierConstant, resolveLocal, declareVariable, markInitialized,
-    string, parsePrecedence, function, classDeclaration, forStatement,
-    statement
-  VM: captureUpvalue, run
-
-What they need (agents' reports):
-- markInitialized: localCount 0 with scope depth > 0 writes locals[-1];
-  initCompiler reserves slot 0, so the compiler chain can carry 1 <= lc.
-- endScope: the spec allows scope depth 0 (scopeDepth-- gives -1), and
-  emitByte's post hides localCount.
-- function, classDeclaration, forStatement, statement: match/consume
-  should say they advanced (i < i') on a non-EOF token.
-- parsePrecedence: advance should say the new previous is the old current.
-- advance: parser_in needs a bound on token length.
-- initCompiler, identifierConstant, string: copyString/newFunction while
-  objects are lent out (L <> []); string needs previous a TOKEN_STRING.
-- declareVariable: error_spec should keep the compiler chain.
-- identifier: identifierType returning something other than 38.
-- resolveLocal: token bytes split out of the source for identifiersEqual.
-- captureUpvalue: newUpvalue_spec's post says nothing about the new
-  upvalue's fields (location, closed, next).
+Open (2):
+- forStatement: no spec blocker known; a partial proof (through
+  beginScope, consume and the initializer clause) is in
+  ../notes/run_partial/forStatement_draft.v.
 - run: 11 of 37 opcode cases plus default proved in
   ../notes/run_partial/run_body.v (on run_lemmas.v; push calls there
-  still need the new `, false` argument).
+  still need the `, false` ni argument).
+
+Internal spec changes (2026-12-18), with the case each one covers:
+- The compiler chain's entries carry (depth, localCount, arity) with
+  1 <= localCount <= 256, depth and arity bounded by the scanner
+  position, and slot 0 at depth 0: endScope can show localCount > 0
+  before reading locals[localCount - 1].
+- cpost keeps the head compiler's pointer, depth and arity (cpost_e the
+  whole head); the allocating specs require nothing lent (L = []).
+- markInitialized / defineVariable require 0 < depth -> 2 <= localCount:
+  else depth 1 with localCount 1 would write slot 0's entry.
+- forStatement requires depth <= scanner position (credit for its
+  beginScope).
+- The class chain records hasSuperclass, which classDeclaration needs
+  to decide on endScope().
+- newUpvalue keeps the open-upvalue list, so captureUpvalue can link the
+  new upvalue in.
+- advance: if the current token's type k is in 0..39 and not 38/39
+  (error, EOF) then the scanner advanced (i < i').  Without the range,
+  k = 38 + 2^32 has vint k = vint 38, an error token.
+- newFunction returns the new function lent, with its fields (arity 0,
+  empty chunk), since initCompiler's spec promises them; re-proved in
+  grp_newfn.v.
+- identifier, advance, initCompiler, endScope, identifierConstant,
+  resolveLocal, declareVariable, markInitialized, string,
+  parsePrecedence, function, classDeclaration, statement (compiler) and
+  captureUpvalue proved; files grp_compiler1b..9, grp_capture.v,
+  grp_newfn.v, verif_ident.v.
+
+Merge of split5/split6 (2026-12-13/14): allocateString and push take
+vmw_ni ni like copyString; copyString needs t < 16384 when ni = true
+(initVM has t = 0).  The compiler group's spec changes: initCompiler
+takes the current-token flag cv; endCompiler's post has In (f, 3) U;
+parsePrecedence needs 1 <= pr.
 
 Owner-approved spec changes (2026-12-11), made by Claude (no paid run;
 newly proved: readUpvalue, invokeFromClass, bindMethod, invoke, the last

@@ -794,12 +794,93 @@ Proof.
   entailer!.
 Qed.
 
+(* a new header q is not an object of U *)
+Lemma vm_hdr_fresh : forall gv U os q h,
+  open_chain gv U os (head_ptr os) * objlist_l gv U ([] ++ map fst os) U *
+  data_at Ews tObj h q |-- !! (~ In q (map fst U)).
+Proof.
+  intros.
+  apply (prop_from _ _ (~ In q (map fst os))).
+  { sep_apply (open_chain_fresh gv U os (head_ptr os) q h). Intros. apply prop_right. auto. }
+  intros Hqo.
+  apply (prop_from _ _ (forall x k, In (x, k) U -> ~ In x ([] ++ map fst os) -> x <> q)).
+  { sep_apply (objlist_fresh gv U ([] ++ map fst os) U q h). Intros. apply prop_right. auto. }
+  intros Hqu. apply prop_right. intros X.
+  apply list_in_map_inv in X. destruct X as [[x k'] [E X]]. simpl in E. subst x.
+  destruct (in_dec Val.eq q (map fst os)) as [I|I];
+    [exact (Hqo I) | exact (Hqu q k' X I eq_refl)].
+Qed.
+
+Lemma vm_state_os_unfold : forall gv U L js t stk os,
+  vm_state_os gv U L js t stk os =
+  EX frs : list (reptype tFrame), EX gl : reptype tTable, EX st : reptype tTable,
+  EX ini : val,
+    !! vm_props gv U L js t stk frs ini os &&
+    vm_data gv frs js t stk gl st ini (head_ptr os) (head_ptr U) *
+     table_at U gl * table_at U st *
+     open_chain gv U os (head_ptr os) *
+     objlist_l gv U (L ++ map fst os) U.
+Proof. intros. reflexivity. Qed.
+
+(* the new upvalue q at the head of the list, lent out (L = [q]) *)
+Lemma vm_lend : forall gv U js t stk q frs gl st ini os,
+  isptr q -> ~ In q (map fst U) ->
+  vm_props gv U [] js t stk frs ini os ->
+  vm_data gv frs js t stk gl st ini (head_ptr os) q *
+  table_at U gl * table_at U st * open_chain gv U os (head_ptr os) *
+  objlist_l gv U ([] ++ map fst os) U
+  |-- vm_state_os gv ((q, 7) :: U) [q] js t stk os.
+Proof.
+  intros gv U js t stk q frs gl st ini os Hq Hfresh Hp.
+  apply (prop_from _ _ (Forall (fun e => In (fst e, 7) U) os)).
+  { sep_apply (open_chain_in gv U os (head_ptr os)). Intros. apply prop_right. auto. }
+  intros Hos.
+  assert (Hqo : ~ In q (map fst os)).
+  { intros X. apply list_in_map_inv in X. destruct X as [[x i] [E X]]. simpl in E. subst x.
+    pose proof (proj1 (Forall_forall _ _) Hos _ X) as H. simpl in H.
+    apply Hfresh. apply (in_map fst) in H. exact H. }
+  unfold vm_props in Hp.
+  destruct Hp as (H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8 & H9 & [Hnd Hfa] & _ & _).
+  assert (Hg : grows U ((q, 7) :: U)) by apply grows_cons.
+  assert (Hi : incl U ((q, 7) :: U)) by (apply grows_incl; auto).
+  assert (Hnd' : NoDup (map fst ((q, 7) :: U))) by (simpl; constructor; auto).
+  rewrite vm_state_os_unfold. Exists frs gl st ini.
+  rewrite (objlist_l_cons gv ((q, 7) :: U) ([q] ++ map fst os) q 7 U).
+  rewrite if_true by (left; reflexivity).
+  change ([q] ++ map fst os) with (q :: map fst os).
+  rewrite (objlist_l_notin gv ((q, 7) :: U) (map fst os) U q Hfresh).
+  change ([] ++ map fst os) with (map fst os).
+  sep_apply (objlist_l_mono gv U ((q, 7) :: U) (map fst os) U Hi).
+  sep_apply (open_chain_mono gv U ((q, 7) :: U) os (head_ptr os) Hg Hnd').
+  sep_apply (table_at_mono U ((q, 7) :: U) gl Hi).
+  sep_apply (table_at_mono U ((q, 7) :: U) st Hi).
+  change (head_ptr ((q, 7) :: U)) with q.
+  rewrite emp_sepcon.
+  rewrite ?sepcon_andp_prop'. apply andp_right; [apply prop_right | cancel].
+  unfold vm_props, U_ok, lent_ok.
+  refine (conj H1 (conj H2 (conj _ (conj H4 (conj H5 (conj H6 (conj _ (conj H8 (conj _
+           (conj (conj Hnd' _) (conj (conj _ _) _))))))))))).
+  - intros a Ha. eapply frame_in_mono; eauto.
+  - eapply Forall_impl; [|exact H7]. intros. eapply value_in_mono; eauto.
+  - apply Hi; auto.
+  - constructor; try assumption. simpl. split; auto. lia.
+  - constructor; [intro X; inv X | constructor].
+  - constructor; [exists 7; split; [lia | left; reflexivity] | constructor].
+  - constructor; auto.
+Qed.
+
 Lemma body_newUpvalue : semax_body Vprog Gprog f_newUpvalue newUpvalue_spec.
 Proof.
-  start_function. subst L. vm_open.
+  start_function. subst L.
+  rewrite vm_state_os_unfold. Intros frs gl st ini.
+  match goal with H : vm_props _ _ _ _ _ _ _ _ _ |- _ =>
+    pose proof (head_ptr_pon _ (vm_props_Uok _ _ _ _ _ _ _ _ _ H)) as Hh end.
+  sep_apply (vm_data_ramif gv frs js t stk gl st ini (head_ptr os) (head_ptr U)).
   forward_call (gv, 7, head_ptr U).
   { cancel. } Intros r.
   unfold obj_fields_. repeat flatten_sepcon_in_SEP.
+  assert_PROP (~ In r (map fst U)) as Hfr.
+  { sep_apply (vm_hdr_fresh gv U os r (vint 7, head_ptr U)). entailer!. }
   assert_PROP (field_compatible tUpvalue (DOT _closed) r) by entailer!. sep_apply (fa_closed' r).
   forward_call (field_address tUpvalue (DOT _closed) r, 1, false, Float.zero, nullval).
   sep_apply (closed_back' (vint 1, (Val.of_bool false, (Vfloat Float.zero, nullval))) r).
@@ -807,35 +888,11 @@ Proof.
   forward.
   forward.
   sep_apply (vm_data_back gv frs js t stk gl st ini (head_ptr os) r).
-  Exists r. unfold new_post, vmw.
-  sep_apply (upv_body gv ((r, 7) :: U) r k Float.zero); auto.
-  sep_apply (node_fold gv ((r, 7) :: U) r 7 (head_ptr U)).
-  sep_apply (vm_alloc gv U [] js t stk r 7 frs gl st ini os); auto.
-  { lia. }
+  Exists r (vint 1, (Val.of_bool false, (Vfloat Float.zero, nullval))).
+  sep_apply (vm_lend gv U js t stk r frs gl st ini os); auto.
   entailer!.
-Qed.
-
-Lemma body_newFunction : semax_body Vprog Gprog f_newFunction newFunction_spec.
-Proof.
-  start_function. vm_open.
-  forward_call (gv, 3, head_ptr U).
-  { cancel. } Intros r.
-  assert_PROP (~ In r (map fst hs)) as Hrh
-    by (sep_apply (lent_hdrs_fresh hs r (vint 3, head_ptr U)); entailer!).
-  assert (HrL : ~ In r L) by auto.
-  unfold obj_fields_. repeat flatten_sepcon_in_SEP.
-  forward. forward. forward.
-  assert_PROP (field_compatible tFunction (DOT _chunk) r) by entailer!. sep_apply (fa_chunk' r).
-  forward_call (field_address tFunction (DOT _chunk) r).
-  sep_apply (chunk_back'' (chunk_val [] [] 0 nullval nullval [] 0 nullval) r).
-  forward.
-  sep_apply (vm_data_back gv frs js t stk gl st ini (head_ptr os) r).
-  Exists r. unfold new_post, vmw.
-  sep_apply (fun_body_new gv ((r, 3) :: U) r).
-  sep_apply (node_fold gv ((r, 3) :: U) r 3 (head_ptr U)).
-  sep_apply (vm_alloc gv U L js t stk r 3 frs gl st ini os); auto.
-  { lia. }
-  entailer!.
+  unfold value_in. split; [exists 1; split; auto; lia|].
+  simpl. repeat split; auto. intro X. inv X.
 Qed.
 
 Lemma vm_stack_ramif : forall (p : val) (frs : list (reptype tFrame)) (cnt : val)

@@ -431,7 +431,7 @@ Ltac kwcase gv sh s base i j line :=
     unfold kw_lits; Intros;
     match goal with |- context [cstring Ers ?kw (gv lit)] =>
       forward_call (gv, sh, s, base, i, j, line, st, len, Ers, kw, gv lit, ty);
-      [ .. | let r := fresh "r" in Intros r; forward; Exists r; unfold kw_lits; entailer! ]
+      [ .. | let r := fresh "r" in Intros r; forward; Exists r; unfold kw_lits; entailer!; try lia ]
     end
   end.
 
@@ -507,7 +507,7 @@ Proof.
     - forward. entailer!. }
   1-2: kwcase gv sh s base i j line.
   - forward. entailer!.
-  - forward. Exists 19. unfold kw_lits. entailer!.
+  - forward. Exists 19. unfold kw_lits. entailer!; try lia.
 Qed.
 
 Lemma alpha_nz : forall c, alphab c = true -> c <> Byte.zero.
@@ -520,10 +520,6 @@ Proof.
   intros s j Hn Hj C. destruct (zeq j (Zlength s)); [|lia].
   exfalso. apply C. apply char_at_zero; auto.
 Qed.
-
-Lemma body_identifier : semax_body Vprog Gprog f_identifier identifier_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Ltac digit_loop gv sh s base i line LO :=
   let j1 := fresh "j1" in Intros j1;

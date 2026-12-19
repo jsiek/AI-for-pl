@@ -29,7 +29,7 @@ Proof.
     f_equal. lia.
 Qed.
 (* body_call: verif_vm4.v *)
-Lemma body_captureUpvalue : semax_body Vprog Gprog f_captureUpvalue captureUpvalue_spec. Proof. Admitted.
+(* body_captureUpvalue: grp_capture.v *)
 Lemma sub_pp_offset : forall b0 i pos, 0 <= pos <= Int.max_signed ->
   force_val (sem_sub_pp tuchar (Vptr b0 (Ptrofs.add i (Ptrofs.repr pos))) (Vptr b0 i))
   = Vlong (Int64.repr pos).

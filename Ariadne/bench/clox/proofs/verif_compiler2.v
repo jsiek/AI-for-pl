@@ -21,9 +21,6 @@ Qed.
 
 
 
-Lemma body_string : semax_body Vprog Gprog f_string string_spec.
-(* redesign: redo against the new invariant (DESIGN_WORLD.md) *)
-Admitted.
 
 Lemma body_valuesEqual : semax_body Vprog Gprog f_valuesEqual valuesEqual_spec.
 Proof.

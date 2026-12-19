@@ -257,20 +257,39 @@ Qed.
 
 Ltac lit_ok := apply is_lit_of; vm_compute; discriminate.
 
+Lemma tok_src_text : forall gv s base t o, tok_src gv s base t o -> tok_text gv s base t o.
+Proof. intros gv s base [ty [st [len ln]]] o [_ [_ H]]. exact H. Qed.
+
 (* ---------- composing cpost ---------- *)
 
 Lemma cs_ext_refl : forall cs, cs_ext cs cs.
-Proof. intros [|[c [f n]] r]; simpl; auto. repeat split; lia. Qed.
+Proof. intros [|[c [f n]] r]; simpl; auto. repeat split; auto; lia. Qed.
 
 Lemma cs_ext_trans : forall a b c, cs_ext a b -> cs_ext b c -> cs_ext a c.
 Proof.
   intros [|[c1 [f1 n1]] r1] [|[c2 [f2 n2]] r2] [|[c3 [f3 n3]] r3]; simpl; intros; auto;
     try contradiction.
-  intuition (subst; auto; lia).
+  decompose [and] H; decompose [and] H0; subst. repeat split; try lia; congruence.
 Qed.
 
 Lemma cs_ext_nil : forall cs cs', cs_ext cs cs' -> cs <> [] -> cs' <> [].
 Proof. intros [|[c [f n]] r] [|[c' [f' n']] r']; simpl; intros; auto; try contradiction; congruence. Qed.
+
+Lemma cs_ext_e_refl : forall cs, cs_ext_e cs cs.
+Proof. intros [|[c [f n]] r]; simpl; auto. repeat split; auto; lia. Qed.
+
+Lemma cs_ext_e_trans : forall a b c, cs_ext_e a b -> cs_ext_e b c -> cs_ext_e a c.
+Proof.
+  intros [|[c1 [f1 n1]] r1] [|[c2 [f2 n2]] r2] [|[c3 [f3 n3]] r3]; simpl; intros; auto;
+    try contradiction.
+  decompose [and] H; decompose [and] H0; subst. repeat split; auto; lia.
+Qed.
+
+Lemma cs_ext_e_ext : forall a b, cs_ext_e a b -> cs_ext a b.
+Proof.
+  intros [|[c1 [f1 n1]] r1] [|[c2 [f2 n2]] r2]; simpl; intros; auto; try contradiction.
+  decompose [and] H; subst. repeat split; auto; lia.
+Qed.
 
 Lemma cstate_cpost : forall gv U sh s base cs ccs L i,
   cstate gv U sh s base cs ccs L true true i |-- cpost gv U sh s base cs ccs L i.
@@ -294,13 +313,63 @@ Proof.
   intros. eapply derives_trans; [apply cstate_cpost | apply cpost_trans; auto].
 Qed.
 
-Ltac cpost_done :=
-  first [ apply cstate_cpost
-        | eapply cstate_cpost'; [ eassumption | eassumption | lia ]
-        | eapply cpost_trans; [ eassumption | eassumption | lia ]
-        | eapply cstate_cpost'; [ first [eassumption | eapply grows_trans; eassumption | apply grows_refl]
-                                | first [eassumption | eapply cs_ext_trans; eassumption | apply cs_ext_refl]
-                                | lia ] ].
+Lemma cstate_cpost_e : forall gv U sh s base cs ccs L i,
+  cstate gv U sh s base cs ccs L true true i |-- cpost_e gv U sh s base cs ccs L i.
+Proof.
+  intros. unfold cpost_e. Exists U cs i. entailer!.
+  split; [apply grows_refl | apply cs_ext_e_refl].
+Qed.
+
+Lemma cpost_e_trans : forall gv U U1 sh s base cs cs1 ccs L i i1,
+  grows U U1 -> cs_ext_e cs cs1 -> i <= i1 ->
+  cpost_e gv U1 sh s base cs1 ccs L i1 |-- cpost_e gv U sh s base cs ccs L i.
+Proof.
+  intros. unfold cpost_e. Intros U2 cs2 i2. Exists U2 cs2 i2. entailer!.
+  repeat split; first [lia | eapply grows_trans; eauto | eapply cs_ext_e_trans; eauto].
+Qed.
+
+Lemma cstate_cpost_e' : forall gv U U1 sh s base cs cs1 ccs L i i1,
+  grows U U1 -> cs_ext_e cs cs1 -> i <= i1 ->
+  cstate gv U1 sh s base cs1 ccs L true true i1 |-- cpost_e gv U sh s base cs ccs L i.
+Proof.
+  intros. eapply derives_trans; [apply cstate_cpost_e | apply cpost_e_trans; auto].
+Qed.
+
+Lemma cpost_e_cpost : forall gv U sh s base cs ccs L i,
+  cpost_e gv U sh s base cs ccs L i |-- cpost gv U sh s base cs ccs L i.
+Proof.
+  intros. unfold cpost_e, cpost. Intros U2 cs2 i2. Exists U2 cs2 i2. entailer!.
+  apply cs_ext_e_ext; auto.
+Qed.
+
+(* the side goal of a finished body: cs_ext / cs_ext_e of the heads *)
+Ltac cs_side := first [apply cs_ext_refl | apply cs_ext_e_refl | eassumption
+  | eapply cs_ext_trans; eassumption | eapply cs_ext_e_trans; eassumption
+  | simpl; repeat split; auto; first [lia | congruence]].
+
+Ltac grows_side := first [apply grows_refl | eassumption | eauto using grows_trans, grows_refl].
+
+(* cstate (or cpost) |-- cpost / cpost_e; dispatched on the goal's shape
+   (a failing apply would unfold cstate/cpost and take minutes) *)
+Ltac cpost_fin_any :=
+  lazymatch goal with
+  | |- cstate ?g ?U ?sh ?s ?b ?cs ?ccs ?L true true ?i |-- cpost ?g ?U ?sh ?s ?b ?cs ?ccs ?L ?i =>
+      apply cstate_cpost
+  | |- cstate ?g ?U ?sh ?s ?b ?cs ?ccs ?L true true ?i |-- cpost_e ?g ?U ?sh ?s ?b ?cs ?ccs ?L ?i =>
+      apply cstate_cpost_e
+  | |- cstate _ _ _ _ _ _ _ _ _ _ _ |-- cpost _ _ _ _ _ _ _ _ _ =>
+      eapply cstate_cpost'; [ grows_side | cs_side | lia ]
+  | |- cstate _ _ _ _ _ _ _ _ _ _ _ |-- cpost_e _ _ _ _ _ _ _ _ _ =>
+      eapply cstate_cpost_e'; [ grows_side | cs_side | lia ]
+  | |- cpost _ _ _ _ _ _ _ _ _ |-- cpost _ _ _ _ _ _ _ _ _ =>
+      eapply cpost_trans; [ grows_side | cs_side | lia ]
+  | |- cpost_e _ _ _ _ _ _ _ _ _ |-- cpost_e _ _ _ _ _ _ _ _ _ =>
+      eapply cpost_e_trans; [ grows_side | cs_side | lia ]
+  | |- cpost_e _ _ _ _ _ _ _ _ _ |-- cpost _ _ _ _ _ _ _ _ _ =>
+      eapply derives_trans; [ apply cpost_e_cpost | eapply cpost_trans; [ grows_side | cs_side | lia ] ]
+  end.
+
+Ltac cpost_done := cpost_fin_any.
 
 Lemma cstate_fold : forall gv U sh s base cs ccs L pv cv i j line ps t stk,
   readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
@@ -356,17 +425,18 @@ Ltac close_cstate :=
 
 (* ---------- the head compiler ---------- *)
 
+(* c: the compiler's (struct, hinfo) pair, as in the chain *)
 Definition chead_ok (gv : globals) (U : universe) (s : list byte) (base : val) (i n : Z)
-    (f : val) (ty : Z) (locs : list (reptype tLocal)) (lc : Z)
+    (f : val) (c : val * hinfo) (ty : Z) (locs : list (reptype tLocal)) (lc : Z)
     (ups : list (reptype tUpv)) (sd ar uc : Z) (bs : list Z) : Prop :=
-  0 <= ty <= 3 /\ 0 <= lc <= 256 /\ Zlength locs = 256 /\
-  Zlength ups = 256 /\ 0 <= sd <= i /\ ar <= i /\ Zlength bs = n /\
-  In (f, 3) U /\
+  0 <= ty <= 3 /\ 1 <= lc <= 256 /\ Zlength locs = 256 /\
+  Zlength ups = 256 /\ 0 <= sd <= i + 1 /\ ar <= i + 1 /\ Zlength bs = n /\
+  In (f, 3) U /\ snd c = (sd, (lc, ar)) /\ loc_depth (Znth 0 locs) = vint 0 /\
   (forall a, 0 <= a < lc -> local_in gv s base (Znth a locs)) /\
   (forall a, 0 <= a < uc -> upv_in (Znth a ups)).
 
 Definition cpieces (gv : globals) (U : universe) (sh : share) (s : list byte) (base c f : val)
-    (cs : list (val * (val * Z))) (ccs L : list val) (ps : reptype tParser) (i j line t : Z)
+    (cs : list centry) (ccs : list (val * bool)) (L : list val) (ps : reptype tParser) (i j line t : Z)
     (stk : list (reptype tValue)) (ty : Z) (locs : list (reptype tLocal)) (lc : Z)
     (ups : list (reptype tUpv)) (sd : Z) : mpred :=
   data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
@@ -377,36 +447,37 @@ Definition cpieces (gv : globals) (U : universe) (sh : share) (s : list byte) (b
   data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
   vmw gv U (f :: fns cs ++ L) [] t stk.
 
-Lemma cstate_open1 : forall gv U sh s base c f n cs ccs L pv cv i,
+Lemma cstate_open1 : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i,
   cstate gv U sh s base ((c, (f, n)) :: cs) ccs L pv cv i |--
   EX j : Z, EX line : Z, EX ps : reptype tParser, EX t : Z, EX stk : list (reptype tValue),
   EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z, EX ups : list (reptype tUpv), EX sd : Z,
   EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
   EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z, EX varr : val,
   !! (readable_share sh /\ scanner_ok s i j line /\ parser_in gv s base pv cv i j ps /\
-      chead_ok gv U s base i n f ty locs lc ups sd ar uc bs) &&
-  (cpieces gv U sh s base c f cs ccs L ps i j line t stk ty locs lc ups sd *
+      chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs) &&
+  (cpieces gv U sh s base (fst c) f cs ccs L ps i j line t stk ty locs lc ups sd *
    fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr).
 Proof.
-  intros. unfold cstate. Intros j line ps t stk.
+  intros. destruct c as [c h]. unfold cstate. Intros j line ps t stk.
   simpl compilers.
   Intros ty locs lc ups sd ar uc nm. Intros bs ls cap code lines vals vcap varr.
   Exists j line ps t stk ty locs lc ups sd. Exists ar uc nm bs ls cap code lines vals vcap varr.
-  unfold cpieces, chead_ok. simpl cur_ptr. simpl fns.
+  unfold cpieces, chead_ok. simpl cur_ptr. simpl fns. simpl fst. simpl snd.
   entailer!.
   all: simpl app; apply derives_refl.
 Qed.
 
-Lemma cstate_close1 : forall gv U sh s base c f n cs ccs L pv cv i
+Lemma cstate_close1 : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i
     j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr,
   readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc bs ->
-  cpieces gv U sh s base c f cs ccs L ps i j line t stk ty locs lc ups sd *
+  chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs ->
+  cpieces gv U sh s base (fst c) f cs ccs L ps i j line t stk ty locs lc ups sd *
   fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr
   |-- cstate gv U sh s base ((c, (f, n)) :: cs) ccs L pv cv i.
 Proof.
-  intros. unfold cstate, cpieces, chead_ok in *. decompose [and] H2. Exists j line ps t stk.
-  simpl compilers. simpl cur_ptr. simpl fns.
+  intros. destruct c as [c h]. unfold cstate, cpieces, chead_ok in *. decompose [and] H2.
+  Exists j line ps t stk.
+  simpl compilers. simpl cur_ptr. simpl fns. simpl fst in *. simpl snd in *.
   Exists ty locs lc ups sd ar uc nm. Exists bs ls cap code lines vals vcap varr.
   entailer!.
   all: simpl app; apply derives_refl.
@@ -416,14 +487,14 @@ Definition fb_ok (U : universe) (ar uc : Z) (nm : val) (vals : list (reptype tVa
   0 <= ar <= Int.max_signed /\ 0 <= uc <= 256 /\ null_or U 6 nm /\
   Forall (value_in U) vals /\ cap <= MAXCAP /\ vcap <= MAXCAP.
 
-Lemma cstate_close1u : forall gv U sh s base c f n cs ccs L pv cv i
+Lemma cstate_close1u : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i
     j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr,
   readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc bs ->
+  chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs ->
   fb_ok U ar uc nm vals cap vcap ->
   data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
-  data_at Ews (tptr tCompiler) c (gv _current) *
-  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) c *
+  data_at Ews (tptr tCompiler) (fst c) (gv _current) *
+  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) (fst c) *
   compilers gv U s base i cs (cur_ptr cs) *
   data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) * classes ccs (cls_ptr ccs) *
   data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
@@ -440,6 +511,19 @@ Proof.
     j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr); auto].
   unfold cpieces, fun_node, fun_body, vmw, fb_ok in *.
   rewrite prop_true_andp by auto. cancel.
+Qed.
+
+(* the head's bounds, from cstate *)
+Lemma cstate_hfacts : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i,
+  cstate gv U sh s base ((c, (f, n)) :: cs) ccs L pv cv i |--
+  !! (0 <= fst (snd c) <= i + 1 /\ 1 <= fst (snd (snd c)) <= 256 /\ snd (snd (snd c)) <= i + 1 /\
+      0 <= i /\ i < Int.max_signed /\ 0 <= n).
+Proof.
+  intros. sep_apply cstate_open1.
+  Intros j line ps t stk ty locs lc ups sd. Intros ar uc nm bs ls cap code lines vals vcap varr.
+  apply prop_right. unfold chead_ok, scanner_ok in *. decompose [and] H2.
+  match goal with Hc : snd c = _ |- _ => rewrite Hc end. simpl.
+  subst n. pose proof (Zlength_nonneg bs). lia.
 Qed.
 
 Lemma chunk_field_eq : forall (v : reptype tChunk) f,
@@ -475,14 +559,45 @@ Qed.
 
 (* ---------- simple wrappers ---------- *)
 
+Lemma cstate_ps_fold : forall gv U sh s base cs ccs L pv cv i j line ps t stk,
+  readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
+  data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
+    data_at Ews (tptr tCompiler) (cur_ptr cs) (gv _current) *
+    compilers gv U s base i cs (cur_ptr cs) *
+    data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) *
+    classes ccs (cls_ptr ccs) *
+    data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
+    vmw gv U (fns cs ++ L) [] t stk
+  |-- cstate_ps gv U sh s base cs ccs L pv cv i ps.
+Proof. intros. unfold cstate_ps. Exists j line t stk. entailer!. Qed.
+
+Ltac close_cstate_ps :=
+  match goal with |- context [data_at Ews tParser ?ps (?gv _parser)] =>
+  match goal with |- context [scanner_at gv ?base ?i ?j ?line] =>
+  match goal with |- context [cstring ?sh ?s base] =>
+  match goal with |- context [compilers gv ?U s base i ?cs _] =>
+  match goal with |- context [classes ?ccs _] =>
+  match goal with |- context [vmw gv U (fns cs ++ ?L) [] ?t ?stk] =>
+  match goal with H : parser_in gv s base ?pv ?cv i j ps |- _ =>
+    sep_apply (cstate_ps_fold gv U sh s base cs ccs L pv cv i j line ps t stk)
+  end end end end end end end.
+
 Lemma body_check : semax_body Vprog Gprog f_check check_spec.
 Proof.
   start_function.
-  open_cstate.
+  unfold cstate_ps. Intros j line t stk.
+  destruct ps as [[cty [cst [clen cln]]] [prev [he pm]]].
+  match goal with H : parser_in _ _ _ _ _ _ _ _ |- _ =>
+    assert (Hp := H); unfold parser_in, tok_typed in Hp;
+    destruct Hp as [? [? [[? [? [? ?]]] _]]] end.
   destruct cty; try contradiction.
   forward. forward.
   Exists (Int.eq i0 (Int.repr ty)).
-  unfold cstate. Exists j line ((Vint i0, (cst, (clen, cln))), ((pty, (pst, (plen, pln))), (he, pm))) t stk.
+  assert (Hiff : Int.eq i0 (Int.repr ty) = true <-> tok_type (Vint i0, (cst, (clen, cln))) = vint ty).
+  { unfold tok_type; simpl. split; intro E.
+    - apply Int.same_if_eq in E. subst. reflexivity.
+    - inv E. apply Int.eq_true. }
+  unfold cstate_ps. Exists j line t stk.
   entailer!.
   destruct (Int.eq i0 (Int.repr ty)); reflexivity.
 Qed.
@@ -490,14 +605,35 @@ Qed.
 Lemma body_match : semax_body Vprog Gprog f_match match_spec.
 Proof.
   start_function.
-  forward_call (gv, U, sh, s, base, cs, ccs, L, pv, i, ty).
+  sep_apply (cstate_ps_in gv U sh s base cs ccs L pv true i). Intros ps.
+  forward_call (gv, U, sh, s, base, cs, ccs, L, pv, i, ty, ps).
   Intros r. destruct r.
   - forward_if; [dead_br|].
-    forward_call (gv, U, sh, s, base, cs, ccs, L, pv, true, i).
-    Intros i'. forward. Exists true i'. entailer!.
+    forward_call (gv, U, sh, s, base, cs, ccs, L, pv, true, i, ps).
+    Intros vr. destruct vr as [i' ps']. cbn [fst snd] in *.
+    match goal with Hc : true = true <-> tok_type (fst ps) = vint ty,
+                    Ha : true = true -> forall k, 0 <= k < 40 -> tok_type (fst ps) = vint k -> _ |- _ =>
+      assert (Hlt : 0 <= ty < 38 -> i < i')
+        by (intros Hty; apply (Ha eq_refl ty); [lia | apply Hc; reflexivity | lia | lia]) end.
+    forward. Exists true i'.
+    sep_apply (cstate_ps_out gv U sh s base cs ccs L true true i' ps').
+    entailer!.
   - forward_if; [|dead_br].
-    forward. Exists false i. entailer!.
+    forward. Exists false i.
+    sep_apply (cstate_ps_out gv U sh s base cs ccs L pv true i ps).
+    entailer!.
 Qed.
+
+(* advance from cstate, back to cstate *)
+Ltac call_advance :=
+  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L ?pv ?cv ?i] =>
+    sep_apply (cstate_ps_in gv U sh s base cs ccs L pv cv i);
+    let ps := fresh "ps" in Intros ps;
+    forward_call (gv, U, sh, s, base, cs, ccs, L, pv, cv, i, ps);
+    let vr := fresh "vr" in let i' := fresh "i" in let ps' := fresh "ps" in
+    Intros vr; destruct vr as [i' ps']; cbn [fst snd] in *;
+    sep_apply (cstate_ps_out gv U sh s base cs ccs L cv true i' ps')
+  end.
 
 Lemma body_consume : semax_body Vprog Gprog f_consume consume_spec.
 Proof.
@@ -507,9 +643,12 @@ Proof.
   forward.
   close_cstate.
   forward_if.
-  - forward_call (gv, U, sh, s, base, cs, ccs, L, true, true, i).
-    Intros i'. forward. Exists i'. entailer!.
-  - forward_call (gv, U, sh, s, base, cs, ccs, L, true, i, m, ms).
+  - call_advance. forward.
+    match goal with |- context [cstate _ _ _ _ _ _ _ _ true true ?i2] => Exists i2 end.
+    entailer!.
+  - sep_apply (cstate_ps_in gv U sh s base cs ccs L true true i). Intros ps0.
+    forward_call (gv, U, sh, s, base, cs, ccs, L, true, i, m, ms, ps0).
+    Intros vr. sep_apply cstate_ps_out.
     Exists i. entailer!.
 Qed.
 
@@ -524,17 +663,19 @@ Qed.
 Lemma body_error : semax_body Vprog Gprog f_error error_spec.
 Proof.
   start_function.
-  forward_call (gv, U, sh, s, base, cs, ccs, L, true, cv, i, false, m, ms).
-  entailer!.
+  sep_apply (cstate_ps_in gv U sh s base cs ccs L true cv i). Intros ps.
+  forward_call (gv, U, sh, s, base, cs, ccs, L, true, cv, i, false, m, ms, ps).
+  Intros vr.
+  sep_apply cstate_ps_out. entailer!.
 Qed.
 
 Lemma body_errorAtCurrent : semax_body Vprog Gprog f_errorAtCurrent errorAtCurrent_spec.
 Proof.
   start_function.
   assert_PROP (field_compatible tParser [] (gv _parser)) as FC.
-  { unfold cstate. Intros j line ps t stk. entailer!. }
-  forward_call (gv, U, sh, s, base, cs, ccs, L, pv, true, i, true, m, ms).
-  2: entailer!.
+  { unfold cstate_ps. Intros j line t stk. entailer!. }
+  forward_call (gv, U, sh, s, base, cs, ccs, L, pv, true, i, true, m, ms, ps).
+  2: { let vr := fresh "vr" in Intros vr; destruct vr as [he pm]; Exists he pm; entailer!. }
   simpl. rewrite field_address_offset by auto with field_compatible.
   intros. apply prop_right. reflexivity.
 Qed.
@@ -550,7 +691,7 @@ Lemma body_grouping : semax_body Vprog Gprog f_grouping grouping_spec.
 Proof.
   start_function.
   forward_call (gv, U, sh, s, base, cs, ccs, L, true, i).
-  unfold cpost at 1. Intros U1 cs1 i1.
+  unfold cpost_e at 1. Intros U1 cs1 i1.
   forward_call (gv, U1, sh, s, base, cs1, ccs, L, i1, 1, gv ___stringlit_20, lit_of ___stringlit_20).
   { lit_ok. }
   Intros i2.
@@ -559,13 +700,13 @@ Qed.
 
 (* ---------- the head compiler, piece by piece ---------- *)
 
-Lemma cstate_close1p : forall gv U sh s base c f n cs ccs L pv cv i
+Lemma cstate_close1p : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i
     j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr,
   readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc bs ->
+  chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs ->
   data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
-  data_at Ews (tptr tCompiler) c (gv _current) *
-  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) c *
+  data_at Ews (tptr tCompiler) (fst c) (gv _current) *
+  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) (fst c) *
   compilers gv U s base i cs (cur_ptr cs) *
   data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) * classes ccs (cls_ptr ccs) *
   data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
@@ -589,11 +730,29 @@ Ltac cstart := match goal with H : ?cs <> [] |- _ =>
   is_var cs; let c0 := fresh "c" in let f0 := fresh "f" in let n0 := fresh "n" in let r0 := fresh "r" in
   destruct cs as [|[c0 [f0 n0]] r0]; [contradiction|] end.
 
+(* after a call: its cpost (or cpost_e) opened; the new head c1 keeps the
+   old head's pointer, depth and arity (fst c1 = fst c ...), or is c *)
+Ltac unfold_pre_cpost :=
+  let unf R := lazymatch R with
+    | context [cpost_e _ _ _ _ _ _ _ _ _] => unfold cpost_e at 1
+    | context [cpost _ _ _ _ _ _ _ _ _] => unfold cpost at 1
+    end in
+  lazymatch goal with
+  | |- semax _ (PROPx _ (LOCALx _ (SEPx ?R))) _ _ => unf R
+  | |- ENTAIL _, PROPx _ (LOCALx _ (SEPx ?R)) |-- _ => unf R
+  | |- _ => first [unfold cpost_e at 1 | unfold cpost at 1]
+  end.
+
 Ltac open_cpost :=
-  unfold cpost at 1;
+  unfold_pre_cpost;
   let U' := fresh "U" in let cs' := fresh "cs" in let i' := fresh "i" in
   Intros U' cs' i';
-  match goal with H : cs_ext ((?c, (?f, ?n)) :: ?r) cs' |- _ =>
+  match goal with
+  | H : cs_ext ((?c, (?f, ?n)) :: ?r) cs' |- _ =>
+    let c1 := fresh "c" in let f1 := fresh "f" in let n1 := fresh "n" in let r1 := fresh "r" in
+    destruct cs' as [|[c1 [f1 n1]] r1]; [contradiction H | ];
+    simpl in H; destruct H as [? [? [? [? [? ?]]]]]; subst f1 r1
+  | H : cs_ext_e ((?c, (?f, ?n)) :: ?r) cs' |- _ =>
     let c1 := fresh "c" in let f1 := fresh "f" in let n1 := fresh "n" in let r1 := fresh "r" in
     destruct cs' as [|[c1 [f1 n1]] r1]; [contradiction H | ];
     simpl in H; destruct H as [? [? [? ?]]]; subst c1 f1 r1
@@ -602,8 +761,7 @@ Ltac open_cpost :=
 Ltac cfinish :=
   try (match goal with |- semax _ _ _ _ => forward end);
   entailer!;
-  eapply cstate_cpost';
-  [ eauto using grows_trans, grows_refl | simpl; repeat split; auto; lia | lia ].
+  cpost_fin_any.
 
 Ltac call_cvoid0 :=
   match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
@@ -671,14 +829,14 @@ Proof.
   - Intros n'. call_emit. Exists (n' + 1). entailer!.
 Qed.
 
-Lemma cstate_close1v : forall gv U sh s base c f n cs ccs L pv cv i
+Lemma cstate_close1v : forall gv U sh s base (c : val * hinfo) f n cs ccs L pv cv i
     j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr,
   readable_share sh -> scanner_ok s i j line -> parser_in gv s base pv cv i j ps ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc bs ->
+  chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs ->
   fb_ok U ar uc nm vals cap vcap ->
   data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
-  data_at Ews (tptr tCompiler) c (gv _current) *
-  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) c *
+  data_at Ews (tptr tCompiler) (fst c) (gv _current) *
+  @data_at CompSpecs Tsh tCompiler (cur_ptr cs, (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) (fst c) *
   compilers gv U s base i cs (cur_ptr cs) *
   data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) * classes ccs (cls_ptr ccs) *
   data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
@@ -731,7 +889,7 @@ Ltac close_chunk :=
   match goal with |- context [data_at Ews tParser ?ps (?gv _parser)] =>
   match goal with |- context [scanner_at gv ?base ?i ?j ?line] =>
   match goal with |- context [cstring ?sh ?s base] =>
-  match goal with |- context [@data_at _ Tsh tCompiler (?enc, (?f, (vint ?ty, (?locs, (vint ?lc, (?ups, vint ?sd)))))) ?c] =>
+  match goal with |- context [@data_at _ Tsh tCompiler (?enc, (?f, (vint ?ty, (?locs, (vint ?lc, (?ups, vint ?sd)))))) ?cp] =>
   match goal with |- context [compilers gv ?U s base i ?cs _] =>
   match goal with |- context [classes ?ccs _] =>
   match goal with |- context [vmw gv U (f :: fns cs ++ ?L) [] ?t ?stk] =>
@@ -740,7 +898,7 @@ Ltac close_chunk :=
   match goal with |- context [field_at Ews tFunction (DOT _name) ?nm f] =>
   match goal with |- context [chunk_heap ?bs ?ls ?cap ?code ?lines ?vals ?vcap ?varr] =>
   match goal with H : parser_in gv s base ?pv ?cv i j ps |- _ =>
-  match goal with H : chead_ok gv U s base i ?n f ty locs lc ups sd ar uc bs |- _ =>
+  match goal with H : chead_ok gv U s base i ?n f ?c ty locs lc ups sd ar uc bs |- _ =>
     sep_apply (cstate_close1v gv U sh s base c f n cs ccs L pv cv i
       j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr);
     try (solve [auto]);
@@ -758,7 +916,7 @@ Proof.
   count_addr.
   forward.
   forward.
-  match goal with H : chead_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ |- _ =>
+  match goal with H : chead_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ |- _ =>
     assert (Hz := H); unfold chead_ok in Hz; decompose [and] Hz end.
   close_chunk.
   replace (n + 1 + 1 + 1) with (n + 3) by lia.
@@ -823,8 +981,7 @@ Ltac call_patch :=
 
 Ltac cbranch :=
   try (match goal with |- semax _ _ _ _ => forward end);
-  entailer!; first [apply cstate_cpost | eapply cstate_cpost';
-  [ eauto using grows_trans, grows_refl | simpl; repeat split; auto; lia | lia ]].
+  entailer!; cpost_fin_any.
 
 Lemma body_literal : semax_body Vprog Gprog f_literal literal_spec.
 Proof.
@@ -880,7 +1037,7 @@ Proof.
 Qed.
 
 Ltac chead_facts :=
-  match goal with H : chead_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ |- _ =>
+  match goal with H : chead_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ |- _ =>
     let Hz := fresh "Hz" in assert (Hz := H); unfold chead_ok in Hz; decompose [and] Hz end.
 
 (* read the head function's chunk count (into the temp the code sets) *)
@@ -921,8 +1078,19 @@ Ltac fc_match ty :=
 
 Ltac fc_check ty :=
   match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L ?pv true ?i] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, pv, i, ty) end;
-  let b := fresh "b" in Intros b.
+    sep_apply (cstate_ps_in gv U sh s base cs ccs L pv true i);
+    let ps := fresh "ps" in Intros ps;
+    forward_call (gv, U, sh, s, base, cs, ccs, L, pv, i, ty, ps);
+    let b := fresh "b" in Intros b;
+    sep_apply (cstate_ps_out gv U sh s base cs ccs L pv true i ps) end.
+
+(* the head's (scopeDepth, (localCount, arity)) equal to the opened fields *)
+Ltac hinfo_eq := repeat match goal with
+  | H : snd (?c, (?d, (?l, ?a))) = (?sd, (?lc, ?ar)) |- _ => cbn [snd] in H
+  | H : (?d, (?l, ?a)) = (?sd, (?lc, ?ar)) |- _ =>
+      let E1 := fresh "E" in let E2 := fresh "E" in let E3 := fresh "E" in
+      injection H as E1 E2 E3; try subst sd; try subst lc; try subst ar
+  end.
 
 Lemma byte_hi : forall x, 0 <= x <= Int.max_signed ->
   Int.and (Int.shr (Int.repr x) (Int.repr 8)) (Int.repr 255) = Int.repr (Z.land (Z.shiftr x 8) 255).
@@ -1011,896 +1179,3 @@ Ltac close_cstate_L L :=
   match goal with H : parser_in gv s base ?pv ?cv i j ps |- _ =>
     sep_apply (cstate_fold gv U sh s base cs ccs L pv cv i j line ps t stk)
   end end end end end end end.
-
-Lemma body_whileStatement : semax_body Vprog Gprog f_whileStatement whileStatement_spec.
-Proof.
-  start_function. cstart. get_n. read_count.
-  unfold chunk_val; cbv beta iota zeta.
-  match goal with H : Zlength ?bs = ?n |- context [temp _ (vint (Zlength ?bs))] => rewrite H end.
-  call_consume. call_cvoidpv. call_consume.
-  call_jump. all: side1.
-  call_emit. call_cvoidpv.
-  call_loop. all: side1.
-  call_patch. all: side1.
-  call_emit. cfinish.
-Qed.
-
-Lemma body_returnStatement : semax_body Vprog Gprog f_returnStatement returnStatement_spec.
-Proof.
-  start_function. cstart. read_type.
-  forward_if (PROP () LOCAL (gvars gv)
-    SEP (cstate gv U sh s base ((c, (f, n)) :: r) ccs L true true i)).
-  - call_error. entailer!.
-  - forward. entailer!.
-  - fc_match 8. forward_if.
-    + case_bool.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-        forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i) end.
-      let n' := fresh "n" in Intros n'.
-      cbranch.
-    + case_bool. read_type.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-      forward_if (PROP () LOCAL (gvars gv)
-        SEP (cstate gv U sh s base cs ccs L true true i)) end.
-      * call_error. entailer!.
-      * forward. entailer!.
-      * call_cvoidpv. call_consume. call_emit. cbranch.
-Qed.
-
-Lemma body_block : semax_body Vprog Gprog f_block block_spec.
-Proof.
-  start_function. cstart.
-  forward_loop (PROP () LOCAL (gvars gv) SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i))
-    break: (PROP () LOCAL (gvars gv) SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i)).
-  - entailer!. apply cstate_cpost.
-  - open_cpost. fc_check 3.
-    match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L ?pv true ?i] =>
-    forward_if (EX b2 : bool, PROP () LOCAL (temp _t'2 (Val.of_bool b2); gvars gv)
-       SEP (cstate gv U sh s base cs ccs L pv true i)) end.
-    + fc_check 39. forward.
-      match goal with |- context [temp _t'3 (Val.of_bool ?b)] => Exists (negb b) end.
-      entailer!.
-      all: match goal with b : bool |- _ => destruct b; reflexivity end.
-    + forward. Exists false. entailer!.
-    + let b2 := fresh "b" in Intros b2.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L ?pv true ?i] =>
-      forward_if (PROP () LOCAL (gvars gv) SEP (cstate gv U sh s base cs ccs L pv true i)) end.
-      * forward. entailer!.
-      * forward. cbranch.
-      * call_cvoidpv. cbranch.
-  - open_cpost. call_consume. cfinish.
-Qed.
-
-Ltac cpost_fin := first [apply cstate_cpost | eapply cstate_cpost';
-  [ eauto using grows_trans, grows_refl | simpl; repeat split; auto; lia | lia ]].
-
-Lemma body_argumentList : semax_body Vprog Gprog f_argumentList argumentList_spec.
-Proof.
-  start_function. cstart. forward.
-  fc_check 1.
-  forward_if (EX k : Z, PROP (0 <= k <= Byte.max_unsigned) LOCAL (temp _argCount (vint k); gvars gv)
-     SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i)).
-  - forward_loop (EX k : Z, PROP (0 <= k <= Byte.max_unsigned) LOCAL (temp _argCount (vint k); gvars gv)
-        SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i))
-      continue: (EX k : Z, PROP (0 <= k <= Byte.max_unsigned) LOCAL (temp _argCount (vint k); gvars gv)
-        SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i))
-      break: (EX k : Z, PROP (0 <= k <= Byte.max_unsigned) LOCAL (temp _argCount (vint k); gvars gv)
-        SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i)).
-    + Exists 0. entailer!. apply cstate_cpost.
-    + let k := fresh "k" in Intros k. open_cpost. call_cvoidpv.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-      match goal with |- context [temp _argCount (vint ?k)] =>
-      forward_if (PROP () LOCAL (temp _argCount (vint k); gvars gv)
-        SEP (cstate gv U sh s base cs ccs L true true i)) end end.
-      * call_error. entailer!.
-      * forward. entailer!.
-      * forward.
-        Exists (Zbits.Zzero_ext 8 (Int.unsigned (Int.repr (k + 1)))).
-        entailer!. apply zext8_range. cpost_fin.
-    + let k := fresh "k" in Intros k. open_cpost. fc_match 4.
-      forward_if.
-      * case_bool. forward. Exists k. entailer!. cpost_fin.
-      * case_bool. forward. Exists k. entailer!. cpost_fin.
-    + unfold POSTCONDITION, abbreviate. simpl RA_normal.
-      let k := fresh "k" in Intros k.
-      match goal with |- _ |-- fun a => EX x : Z, @?B x a =>
-        apply derives_trans with (EX x : Z, B x);
-        [ Exists k; entailer! | apply derives_refl ] end.
-  - case_bool. forward. Exists 0. entailer!. apply cstate_cpost.
-  - let k := fresh "k" in Intros k. open_cpost. call_consume.
-    forward. Exists k. entailer!. cpost_fin.
-Qed.
-
-Lemma body_call_ : semax_body Vprog Gprog f_call_ call__spec.
-Proof.
-  start_function. cstart.
-  forward_call (gv, U, sh, s, base, ((c, (f, n)) :: r), ccs, L, i).
-  let a := fresh "a" in Intros a. open_cpost.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-  match goal with |- context [temp _argCount (vint ?a)] =>
-    forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, 28, a) end end.
-  cfinish.
-Qed.
-
-Lemma body_declaration : semax_body Vprog Gprog f_declaration declaration_spec.
-Proof.
-  start_function. cstart.
-  fc_match 23.
-  forward_if (PROP () LOCAL (gvars gv) SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i)).
-  - case_bool. call_cvoid0. cbranch.
-  - case_bool. fc_match 27. forward_if.
-    + case_bool. call_cvoid0. cbranch.
-    + case_bool. fc_match 36. forward_if.
-      * case_bool. call_cvoid0. cbranch.
-      * case_bool. call_cvoidpv. cbranch.
-  - open_cpost. open_cstate. destruct pm; try contradiction.
-    forward. close_cstate_L L.
-    forward_if.
-    + call_cvoid0. cfinish.
-    + cfinish.
-Qed.
-
-Ltac cpost_fin2 := first [apply cstate_cpost | eapply cstate_cpost';
-  [ eauto using grows_trans, grows_refl
-  | first [apply cs_ext_refl | simpl; repeat split; auto; lia] | lia ]].
-
-Ltac open_cur := open_cstate;
-  match goal with |- context [data_at Ews tParser ((?ct, _), _) _] =>
-    is_var ct; destruct ct; try contradiction end.
-Ltac open_prev := open_cstate;
-  match goal with |- context [data_at Ews tParser (_, ((?pt, _), _)) _] =>
-    is_var pt; destruct pt; try contradiction end.
-
-Lemma body_synchronize : semax_body Vprog Gprog f_synchronize synchronize_spec.
-Proof.
-  start_function.
-  open_cstate. forward.
-  match goal with H : parser_in ?gv ?s ?base ?pv ?cv ?i ?j _ |- context [data_at Ews tParser ?ps (?gv _parser)] =>
-    assert (parser_in gv s base pv cv i j ps)
-      by (revert H; unfold parser_in; simpl; intros [? [? ?]]; split; [auto | split; [left; reflexivity | auto]])
-  end.
-  close_cstate.
-  forward_loop (EX i' : Z, PROP (i <= i') LOCAL (gvars gv)
-      SEP (cstate gv U sh s base cs ccs L true true i'))
-    break: (EX i' : Z, PROP (i <= i') LOCAL (gvars gv)
-      SEP (cstate gv U sh s base cs ccs L true true i')).
-  - Exists i. entailer!.
-  - let i' := fresh "i" in Intros i'.
-    open_cur. forward. close_cstate.
-    match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    forward_if (PROP () LOCAL (gvars gv) SEP (cstate gv U sh s base cs ccs L true true i)) end.
-    + forward. entailer!.
-    + forward. match goal with |- context [cstate _ _ _ _ _ _ _ _ true true ?i] => Exists i end. entailer!.
-    + open_prev. forward. close_cstate.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-      forward_if (PROP () LOCAL (gvars gv) SEP (cstate gv U sh s base cs ccs L true true i)) end.
-      * forward. entailer!. cpost_fin2.
-      * forward. entailer!.
-      * open_cur. forward. close_cstate.
-        match goal with |- context [temp _t'1 (Vint ?x)] =>
-          replace (Vint x) with (vint (Int.signed x)) by (rewrite Int.repr_signed; auto) end.
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-        forward_if (PROP () LOCAL (gvars gv) SEP (cstate gv U sh s base cs ccs L true true i)) end.
-        all: try (solve [repeat forward; entailer!; cpost_fin2]).
-        all: try (solve [forward; entailer!]).
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-          forward_call (gv, U, sh, s, base, cs, ccs, L, true, true, i) end.
-        let i2 := fresh "i" in Intros i2; Exists i2; entailer!.
-  - let i' := fresh "i" in Intros i'. forward. entailer!. cpost_fin2.
-Qed.
-
-(* ---------- patchJump: writing into the head function's code ---------- *)
-
-Lemma upd_code : forall a bs b k, 0 <= a < Zlength bs ->
-  upd_Znth a (map (fun b => Vint (Int.repr b)) bs ++ Zrepeat Vundef k) (Vint (Int.repr b)) =
-  map (fun b => Vint (Int.repr b)) (upd_Znth a bs b) ++ Zrepeat Vundef k.
-Proof.
-  intros. rewrite upd_Znth_app1 by (rewrite Zlength_map; lia).
-  rewrite <- upd_Znth_map. reflexivity.
-Qed.
-
-Lemma chunk_heap_unfold : forall bs ls cap code lines vals vcap varr, cap <> 0 ->
-  chunk_heap bs ls cap code lines vals vcap varr =
-  (!! (Zlength ls = Zlength bs /\ Zlength bs <= cap <= Int.max_signed /\
-      Forall (fun b => 0 <= b <= Byte.max_unsigned) bs /\
-      Forall (fun l => Int.min_signed <= l <= Int.max_signed) ls) &&
-  (malloc_token Ews (tarray tuchar cap) code *
-   data_at Ews (tarray tuchar cap)
-     (map (fun b => Vint (Int.repr b)) bs ++ Zrepeat Vundef (cap - Zlength bs)) code *
-   (malloc_token Ews (tarray tint cap) lines *
-    data_at Ews (tarray tint cap)
-      (map (fun b => Vint (Int.repr b)) ls ++ Zrepeat Vundef (cap - Zlength ls)) lines *
-    varray_heap vals vcap varr)))%logic.
-Proof.
-  intros. unfold chunk_heap. rewrite if_false by auto.
-  apply pred_ext; normalize; entailer!; cancel.
-Qed.
-
-Lemma chunk_heap_upd : forall bs ls cap code lines vals vcap varr a b,
-  cap <> 0 -> 0 <= a < Zlength bs -> 0 <= b <= Byte.max_unsigned ->
-  Zlength ls = Zlength bs -> Zlength bs <= cap <= Int.max_signed ->
-  Forall (fun b => 0 <= b <= Byte.max_unsigned) bs ->
-  Forall (fun l => Int.min_signed <= l <= Int.max_signed) ls ->
-  malloc_token Ews (tarray tuchar cap) code *
-  data_at Ews (tarray tuchar cap)
-     (upd_Znth a (map (fun b => Vint (Int.repr b)) bs ++ Zrepeat Vundef (cap - Zlength bs))
-        (Vint (Int.repr b))) code *
-  (malloc_token Ews (tarray tint cap) lines *
-   data_at Ews (tarray tint cap)
-     (map (fun b => Vint (Int.repr b)) ls ++ Zrepeat Vundef (cap - Zlength ls)) lines *
-   varray_heap vals vcap varr)
-  |-- chunk_heap (upd_Znth a bs b) ls cap code lines vals vcap varr.
-Proof.
-  intros. rewrite chunk_heap_unfold by auto. rewrite upd_code by auto.
-  rewrite upd_Znth_Zlength by lia.
-  entailer!. apply Forall_upd_Znth; auto.
-Qed.
-
-Lemma chead_ok_upd : forall gv U s base i n f ty locs lc ups sd ar uc bs a b,
-  0 <= a < Zlength bs ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc bs ->
-  chead_ok gv U s base i n f ty locs lc ups sd ar uc (upd_Znth a bs b).
-Proof.
-  unfold chead_ok; intros. rewrite upd_Znth_Zlength by lia. tauto.
-Qed.
-
-Lemma uns_zext8 : forall x, 0 <= Int.unsigned (Int.zero_ext 8 x) <= Byte.max_unsigned.
-Proof.
-  intros. rewrite Int.zero_ext_mod by (cbn; lia).
-  pose proof (Z.mod_pos_bound (Int.unsigned x) (two_p 8)). change (two_p 8) with 256 in *. rep_lia.
-Qed.
-
-Lemma chunk_val_upd : forall bs a x ls cap code lines vals vcap varr, 0 <= a < Zlength bs ->
-  chunk_val (upd_Znth a bs x) ls cap code lines vals vcap varr = chunk_val bs ls cap code lines vals vcap varr.
-Proof. intros. unfold chunk_val. rewrite upd_Znth_Zlength by lia. reflexivity. Qed.
-
-Ltac code_addr :=
-  match goal with |- context [data_at Ews tChunk _ (field_address tFunction (DOT _chunk) ?f)] =>
-  assert_PROP (offset_val 8 (field_address tFunction (DOT _chunk) f) =
-               field_address tChunk (DOT _code) (field_address tFunction (DOT _chunk) f));
-  [ entailer!; rewrite (field_address_offset tChunk) by auto with field_compatible; reflexivity | ]
-  end.
-
-(* store one byte of the jump operand into the head function's code *)
-Ltac store_one :=
-  lazymatch goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L ?pv ?cv ?i] =>
-    forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, pv, cv, i) end;
-  open_head; open_chunk; chead_facts;
-  lazymatch goal with |- context [chunk_heap ?bs ?ls ?cap ?code ?lines ?vals ?vcap ?varr] =>
-    assert (cap <> 0) by lia;
-    rewrite (chunk_heap_unfold bs ls cap code lines vals vcap varr) by auto; Intros;
-    code_addr; forward;
-    unfold chunk_val at 1; cbv beta iota zeta;
-    forward;
-    lazymatch goal with |- context [upd_Znth ?a _ (Vint ?X)] =>
-      replace (Vint X) with (Vint (Int.repr (Int.unsigned X))) by (rewrite Int.repr_unsigned; auto);
-      sep_apply (chunk_heap_upd bs ls cap code lines vals vcap varr a (Int.unsigned X));
-      try (solve [auto | lia | apply uns_zext8 | tauto]);
-      lazymatch goal with H : chead_ok _ _ _ _ _ _ _ _ _ _ _ _ _ _ bs |- _ =>
-        apply (chead_ok_upd _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ a (Int.unsigned X)) in H; [| lia] end;
-      rewrite <- (chunk_val_upd bs a (Int.unsigned X) ls cap code lines vals vcap varr) by lia
-    end
-  end;
-  close_chunk.
-
-Lemma body_patchJump : semax_body Vprog Gprog f_patchJump patchJump_spec.
-Proof.
-  start_function.
-  read_count.
-  unfold chunk_val; cbv beta iota zeta.
-  match goal with H : Zlength ?bs = ?n |- context [temp _ (vint (Zlength ?bs))] => rewrite H end.
-  forward.
-  forward_if (PROP () LOCAL (temp _jump (vint (n - a - 2)); temp _offset (vint a); gvars gv)
-    SEP (cstate gv U sh s base ((c, (f, n)) :: cs) ccs L true true i)).
-  - call_error. entailer!.
-  - forward. entailer!.
-  - clear - H H0. store_one.
-    clear - H H0. store_one.
-    entailer!.
-Qed.
-
-Lemma body_variable : semax_body Vprog Gprog f_variable variable_spec.
-Proof.
-  start_function.
-  assert_PROP (field_compatible tParser [] (gv _parser)) as FC.
-  { unfold cstate. Intros j line ps t stk. entailer!. }
-  forward_call (gv, U, sh, s, base, cs, ccs, L, i,
-    field_address tParser (DOT _previous) (gv _parser), @None (reptype tToken), ca).
-  - apply prop_right. simpl. rewrite field_address_offset by auto with field_compatible.
-    destruct ca; reflexivity.
-  - instantiate (Frame := []). unfold tok_arg. simpl. entailer!.
-  - unfold tok_arg. entailer!.
-Qed.
-
-Lemma rules_prec : forall gv,
-  Forall (fun r : val * (val * val) => exists p, snd (snd r) = vint p /\ 0 <= p <= 9) (rules_init gv).
-Proof.
-  intros. unfold rules_init.
-  repeat (apply Forall_cons; [eexists; split; [reflexivity | lia] |]). apply Forall_nil.
-Qed.
-
-Lemma body_binary : semax_body Vprog Gprog f_binary binary_spec.
-Proof.
-  start_function.
-  open_cstate.
-  match goal with H : parser_in _ _ _ true _ _ _ _ |- _ =>
-    assert (Hk := H); unfold parser_in in Hk; simpl in Hk;
-    destruct Hk as [_ [_ [_ [_ [[o [Hsrc _]] _]]]]] end.
-  destruct Hsrc as [[k [Hk1 Hk2]] _]. subst pty.
-  forward.
-  forward_call (gv, k, Ews, rules_init gv).
-  forward.
-  all: match goal with |- context [@Znth ?A ?d ?kk (rules_init ?g)] =>
-    assert (HIn : In (@Znth A d kk (rules_init g)) (rules_init g))
-      by (apply Znth_In; change (Zlength (rules_init g)) with 40; lia);
-    pose proof (rules_prec g) as HF;
-    forget (@Znth A d kk (rules_init g)) as rk end;
-    destruct rk as [r1 [r2 r3]];
-    rewrite Forall_forall in HF;
-    destruct (HF _ HIn) as [p [Hp1 Hp2]]; simpl in Hp1; subst r3;
-    cbv beta iota zeta.
-  { entailer!. }
-  close_cstate. cstart.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, true, i, p + 1) end.
-  open_cpost.
-  forward_if.
-  all: try (solve [first [call_emit | call_emits]; cbranch]).
-  all: try (solve [cbranch]).
-Qed.
-
-Lemma body_this_ : semax_body Vprog Gprog f_this_ this__spec.
-Proof.
-  start_function.
-  unfold cstate. Intros j line ps t stk.
-  forward.
-  { destruct ccs as [|c0 ccs']; simpl classes; [entailer! | Intros hs; entailer!]. }
-  forward_if (PROP () LOCAL (gvars gv) SEP (cstate gv U sh s base cs ccs L true true i)).
-  - destruct ccs as [|c0 ccs']; simpl classes; [entailer! | Intros hs; entailer!].
-  - close_cstate. call_error. forward. entailer!. apply cstate_cpost.
-  - close_cstate. forward. entailer!.
-  - forward_call (gv, U, sh, s, base, cs, ccs, L, i, false). entailer!.
-Qed.
-
-Ltac clear_stale :=
-  repeat match goal with H : parser_in _ _ _ _ _ _ _ _ |- _ => clear H end;
-  repeat match goal with H : scanner_ok _ _ _ _ |- _ => clear H end;
-  repeat match goal with H : readable_share _ |- _ => clear H end.
-
-Ltac read_current L := clear_stale; open_cstate; forward;
-  try (solve [ simpl compilers; Intros ty0 locs0 lc0 ups0 sd0 ar0 uc0 nm0;
-    Intros bs0 ls0 cap0 code0 lines0 vals0 vcap0 varr0; entailer! ]);
-  close_cstate_L L.
-
-Lemma zext_small : forall z, 0 <= z <= Byte.max_unsigned -> Int.zero_ext 8 (Int.repr z) = Int.repr z.
-Proof.
-  intros. apply zero_ext_inrange. rewrite Int.unsigned_repr by rep_lia.
-  change (two_p 8) with 256. rep_lia.
-Qed.
-
-Lemma zext_small' : forall z, 0 <= z <= Byte.max_unsigned -> Zbits.Zzero_ext 8 z = z.
-Proof.
-  intros. rewrite Zbits.Zzero_ext_mod by lia. change (two_p 8) with 256.
-  apply Z.mod_small. rep_lia.
-Qed.
-
-Lemma cast2 : forall a, 0 <= a <= Byte.max_unsigned ->
-  eval_cast tuchar tuchar (eval_cast tint tuchar (vint a)) = vint a.
-Proof.
-  intros. unfold eval_cast, sem_cast. simpl classify_cast. cbv iota beta.
-  unfold sem_cast_i2i, cast_int_int.
-  unfold force_val1, force_val. cbv beta iota. rewrite !zext_small by auto. reflexivity.
-Qed.
-
-Lemma cast1 : forall a, 0 <= a <= Byte.max_unsigned ->
-  eval_cast tuchar tuchar (vint a) = vint a.
-Proof.
-  intros. unfold eval_cast, sem_cast. simpl classify_cast. cbv iota beta.
-  unfold sem_cast_i2i, cast_int_int.
-  unfold force_val1, force_val. cbv beta iota. rewrite !zext_small by auto. reflexivity.
-Qed.
-
-Ltac cast_ok := rewrite ?zext_small' by rep_lia; cbn [firstn Datatypes.length typeof];
-  rewrite cast2 by rep_lia; rewrite ?cast1 by rep_lia; reflexivity.
-
-Ltac not_m1 := match goal with H : Int.repr ?a <> Int.neg (Int.repr 1) |- _ =>
-  assert (a <> -1) by (intro; subst; apply H; reflexivity) end.
-
-Lemma body_namedVariable : semax_body Vprog Gprog f_namedVariable namedVariable_spec.
-Proof.
-  start_function. cstart.
-  read_current L.
-  match goal with |- context [temp _t'8 ?cp] =>
-    forward_call (gv, U, sh, s, base, ((c, (f, n)) :: r), ccs, L, i, cp, t, ot) end.
-  { left; reflexivity. }
-  let a := fresh "a" in Intros a.
-  forward.
-  forward_if (EX a' : Z, EX g : Z, EX st : Z, EX U' : universe,
-    PROP (0 <= a' <= Byte.max_unsigned; 0 <= g <= Byte.max_unsigned; 0 <= st <= Byte.max_unsigned;
-          grows U U')
-    LOCAL (temp _arg (vint a'); temp _getOp (vint g); temp _setOp (vint st);
-           temp _name t; temp _canAssign (Val.of_bool ca); gvars gv)
-    SEP (cstate gv U' sh s base ((c, (f, n)) :: r) ccs L true true i; tok_arg gv s base t ot)).
-  - not_m1. forward. forward. Exists a 5 6 U. entailer!. repeat split; try rep_lia; apply grows_refl.
-  - read_current L.
-    match goal with |- context [temp _t'7 ?cp] =>
-      forward_call (gv, U, sh, s, base, ((c, (f, n)) :: r), ccs, L, i, cp, t, ot) end.
-    { left; reflexivity. }
-    let a2 := fresh "a" in Intros a2.
-    forward. forward.
-    forward_if.
-    + not_m1. forward. forward. Exists a0 10 11 U. entailer!. repeat split; try rep_lia; apply grows_refl.
-    + forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, t, ot).
-      Intros vret. destruct vret as [U1 k1]. simpl fst in *. simpl snd in *.
-      forward. forward. Exists k1 7 9 U1. entailer!.
-  - Intros a' g st U1.
-    forward_if (EX b : bool, EX i1 : Z, PROP (i <= i1)
-      LOCAL (temp _t'5 (Val.of_bool b); temp _arg (vint a'); temp _getOp (vint g);
-             temp _setOp (vint st); gvars gv)
-      SEP (cstate gv U1 sh s base ((c, (f, n)) :: r) ccs L true true i1; tok_arg gv s base t ot)).
-    + fc_match 13. rewrite ?if_tt. forward.
-      match goal with |- context [temp _t'6 (Val.of_bool ?b)] =>
-      match goal with |- context [cstate _ _ _ _ _ _ _ _ _ true ?i1] => Exists b i1 end end.
-      entailer!. destruct b; reflexivity.
-    + forward. Exists false i. entailer!.
-    + Intros b i1. forward_if.
-      * case_bool. call_cvoidpv.
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-          forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, st,
-            Zbits.Zzero_ext 8 (Int.unsigned (Int.repr a'))) end.
-        all: try apply zext8_range.
-        { entailer!. cast_ok. }
-        entailer!. cpost_fin.
-      * case_bool.
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-          forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, g,
-            Zbits.Zzero_ext 8 (Int.unsigned (Int.repr a'))) end.
-        all: try apply zext8_range.
-        { entailer!. cast_ok. }
-        entailer!. cpost_fin.
-Qed.
-
-(* ---------- constants ---------- *)
-
-Definition chunk_rest (bs : list Z) (cap : Z) (code lines : val) (p : val) : mpred :=
-  field_at Ews tChunk (DOT _count) (vint (Zlength bs)) p *
-  field_at Ews tChunk (DOT _capacity) (vint cap) p *
-  field_at Ews tChunk (DOT _code) code p *
-  field_at Ews tChunk (DOT _lines) lines p.
-
-Lemma chunk_split : forall bs ls cap code lines vals vcap varr p,
-  data_at Ews tChunk (chunk_val bs ls cap code lines vals vcap varr) p =
-  (chunk_rest bs cap code lines p *
-   field_at Ews tChunk (DOT _constants) (varray_val vals vcap varr) p).
-Proof.
-  intros. unfold chunk_val, chunk_rest.
-  unfold_data_at (data_at _ _ _ p). apply pred_ext; cancel.
-Qed.
-
-Lemma chunk_join : forall bs ls cap code lines vals vcap varr p,
-  chunk_rest bs cap code lines p *
-  field_at Ews tChunk (DOT _constants) (varray_val vals vcap varr) p |--
-  data_at Ews tChunk (chunk_val bs ls cap code lines vals vcap varr) p.
-Proof. intros. rewrite chunk_split. apply derives_refl. Qed.
-
-Definition chunk_code (bs ls : list Z) (cap : Z) (code lines : val) : mpred :=
-  !! (Zlength ls = Zlength bs /\ Zlength bs <= cap <= Int.max_signed /\
-      Forall (fun b => 0 <= b <= Byte.max_unsigned) bs /\
-      Forall (fun l => Int.min_signed <= l <= Int.max_signed) ls) &&
-  (if zeq cap 0 then !! (code = nullval /\ lines = nullval) && emp
-   else (malloc_token Ews (tarray tuchar cap) code *
-        data_at Ews (tarray tuchar cap)
-          (map (fun b => Vint (Int.repr b)) bs ++ Zrepeat Vundef (cap - Zlength bs)) code *
-        malloc_token Ews (tarray tint cap) lines *
-        data_at Ews (tarray tint cap)
-          (map (fun b => Vint (Int.repr b)) ls ++ Zrepeat Vundef (cap - Zlength ls)) lines)).
-
-Lemma chunk_heap_split : forall bs ls cap code lines vals vcap varr,
-  chunk_heap bs ls cap code lines vals vcap varr |--
-  chunk_code bs ls cap code lines * varray_heap vals vcap varr.
-Proof. intros. apply derives_refl. Qed.
-
-Lemma chunk_heap_join : forall bs ls cap code lines vals vcap varr,
-  chunk_code bs ls cap code lines * varray_heap vals vcap varr |--
-  chunk_heap bs ls cap code lines vals vcap varr.
-Proof. intros. apply derives_refl. Qed.
-
-Lemma body_makeConstant : semax_body Vprog Gprog f_makeConstant makeConstant_spec.
-Proof.
-  start_function.
-  forward_call (gv, U, sh, s, base, c, f, n, cs, ccs, L, true, true, i).
-  sep_apply cstate_open1.
-  Intros j line ps t stk ty locs lc ups sd. Intros ar uc nm bs ls cap code lines vals vcap varr.
-  unfold cpieces, fun_node, fun_body, vmw. Intros.
-  rewrite <- chunk_field_eq. rewrite chunk_split.
-  sep_apply chunk_heap_split.
-  assert_PROP (Zlength vals <= vcap) as Hvl by (unfold varray_heap; entailer!).
-  forward_call (gv, field_address tFunction (DOT _chunk) f, vals, vcap, varr, shv, vp, v,
-                U, f :: fns cs ++ L, t, stk).
-  { unfold vmw. cancel. }
-  Intros vret. destruct vret as [[vcap' varr'] stk']. simpl fst in *. simpl snd in *.
-  unfold vmw. Intros.
-  assert (HL : 0 <= Zlength vals) by apply Zlength_nonneg.
-  sep_apply (chunk_join bs ls cap code lines (vals ++ [v]) vcap' varr'
-    (field_address tFunction (DOT _chunk) f)).
-  rewrite chunk_field_eq.
-  sep_apply (chunk_heap_join bs ls cap code lines (vals ++ [v]) vcap' varr').
-  sep_apply (cstate_close1u gv U sh s base c f n cs ccs L true true i j line ps t stk'
-    ty locs lc ups sd ar uc nm bs ls cap code lines (vals ++ [v]) vcap' varr').
-  all: try (solve [unfold fb_ok; rewrite Forall_app; intuition]).
-  forward.
-  forward_if.
-  - call_error. forward. Exists 0. entailer!.
-  - forward. Exists (Zlength vals). entailer!.
-    match goal with H : 255 >= Int.signed (Int.repr _) |- _ =>
-      rewrite Int.signed_repr in H by (unfold MAXCAP in *; rep_lia) end.
-    split; [rep_lia | rewrite !zext_small by rep_lia; reflexivity].
-Qed.
-
-Lemma body_emitConstant : semax_body Vprog Gprog f_emitConstant emitConstant_spec.
-Proof.
-  start_function.
-  forward_call (gv, U, sh, s, base, c, f, n, cs, ccs, L, i, vp, shv, v).
-  Intros k.
-  forward_call (gv, U, sh, s, base, c, f, n, cs, ccs, L, i, 0, k).
-  all: try rep_lia.
-  entailer!.
-Qed.
-
-(* ---------- variable declarations ---------- *)
-
-Lemma body_varDeclaration : semax_body Vprog Gprog f_varDeclaration varDeclaration_spec.
-Proof.
-  start_function. cstart.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, i, gv ___stringlit_43, lit_of ___stringlit_43) end.
-  { lit_ok. }
-  let g := fresh "g" in Intros g. open_cpost.
-  fc_match 13.
-  match goal with |- context [temp _global (vint ?g)] =>
-  forward_if (PROP () LOCAL (temp _global (vint g); gvars gv)
-    SEP (cpost gv U sh s base ((c, (f, n)) :: r) ccs L i)) end.
-  - case_bool. call_cvoidpv. cbranch.
-  - case_bool. call_emit. cbranch.
-  - open_cpost. call_consume.
-    match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    match goal with |- context [temp _global (vint ?g)] =>
-      forward_call (gv, U, sh, s, base, cs, ccs, L, i, g) end end.
-    open_cpost. cfinish.
-Qed.
-
-Lemma body_defineVariable : semax_body Vprog Gprog f_defineVariable defineVariable_spec.
-Proof.
-  start_function. cstart. read_type.
-  forward_if.
-  - call_cvoid0. cfinish.
-  - match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-      forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, 8, g) end.
-    cfinish.
-Qed.
-
-Lemma body_funDeclaration : semax_body Vprog Gprog f_funDeclaration funDeclaration_spec.
-Proof.
-  start_function. cstart.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, i, gv ___stringlit_42, lit_of ___stringlit_42) end.
-  { lit_ok. }
-  let g := fresh "g" in Intros g. open_cpost.
-  call_cvoid0.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, i, 0) end.
-  open_cpost.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-  match goal with |- context [temp _global (vint ?g)] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, i, g) end end.
-  open_cpost. cfinish.
-Qed.
-
-Lemma body_parseVariable : semax_body Vprog Gprog f_parseVariable parseVariable_spec.
-Proof.
-  start_function. cstart.
-  forward_call (gv, U, sh, s, base, ((c, (f, n)) :: r), ccs, L, i, 19, m, ms).
-  let i' := fresh "i" in Intros i'.
-  call_cvoid0. read_type.
-  forward_if.
-  - forward. Exists 0. entailer!. cpost_fin.
-  - assert_PROP (field_compatible tParser [] (gv _parser)) as FC.
-    { unfold cstate. Intros j9 line9 ps9 t9 stk9. entailer!. }
-    match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-      forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i,
-        field_address tParser (DOT _previous) (gv _parser), @None (reptype tToken)) end.
-    { instantiate (Frame := []). unfold tok_arg. simpl. entailer!. }
-    all: try (solve [apply prop_right; simpl; rewrite field_address_offset by auto with field_compatible; reflexivity]).
-    let U' := fresh "U" in let k := fresh "k" in Intros vr; destruct vr as [U' k]; cbn [fst snd] in *.
-    unfold tok_arg. Intros.
-    forward. Exists k. entailer!. cpost_fin.
-Qed.
-
-(* identifierConstant(&parser.previous) *)
-Ltac call_idconst :=
-  match goal with |- context [gvars ?gv] =>
-  assert_PROP (field_compatible tParser [] (gv _parser)) as FC
-    by (unfold cstate; let a := fresh in Intros a; let b := fresh in Intros b;
-        let c := fresh in Intros c; let d := fresh in Intros d; let e := fresh in Intros e; entailer!) end;
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-    forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i,
-      field_address tParser (DOT _previous) (gv _parser), @None (reptype tToken)) end;
-  [ unfold tok_arg; rewrite prop_true_andp by reflexivity; rewrite emp_sepcon; cancel | .. ];
-  try (solve [apply prop_right; simpl; rewrite field_address_offset by auto with field_compatible; reflexivity]);
-  let U' := fresh "U" in let k := fresh "k" in let vr := fresh "vr" in
-  Intros vr; destruct vr as [U' k]; cbn [fst snd] in *;
-  unfold tok_arg; Intros.
-
-(* ---------- synthetic tokens, super, dot ---------- *)
-
-Lemma vmw_lit : forall gv U L js t stk id s, In (id, s) lit_table ->
-  vmw gv U L js t stk |-- cstring Ers s (gv id) * (cstring Ers s (gv id) -* vmw gv U L js t stk).
-Proof.
-  intros. unfold vmw.
-  eapply derives_trans.
-  { apply sepcon_derives; [apply sepcon_derives; [apply sepcon_derives;
-      [apply derives_refl | apply (lits_focus gv id s H)] | apply derives_refl] | apply derives_refl]. }
-  cancel.
-  rewrite <- wand_sepcon_adjoint.
-  cancel.
-  first [apply modus_ponens_wand | rewrite sepcon_comm; apply modus_ponens_wand].
-Qed.
-
-Lemma body_syntheticToken : semax_body Vprog Gprog f_syntheticToken syntheticToken_spec.
-Proof.
-  start_function.
-  forward. forward.
-  assert (HI : In (___stringlit_12, bytes_of [116;104;105;115]) lit_table /\
-               In (___stringlit_25, bytes_of [115;117;112;101;114]) lit_table).
-  { split; unfold lit_table; simpl In; repeat (first [left; reflexivity | right]). }
-  open_cstate.
-  destruct H as [[-> ->] | [-> ->]].
-  - destruct HI as [HI _].
-    sep_apply (vmw_lit gv U (fns cs ++ L) [] t0 stk _ _ HI).
-    forward_call (Ers, bytes_of [116;104;105;115], gv ___stringlit_12).
-    { cancel. }
-    forward.
-    sep_apply modus_ponens_wand.
-    forward. forward.
-    close_cstate.
-    match goal with |- context [data_at Tsh tToken (_, (_, (_, ?ln))) _] => Exists ln end.
-    entailer!.
-  - destruct HI as [_ HI].
-    sep_apply (vmw_lit gv U (fns cs ++ L) [] t0 stk _ _ HI).
-    forward_call (Ers, bytes_of [115;117;112;101;114], gv ___stringlit_25).
-    { cancel. }
-    forward.
-    sep_apply modus_ponens_wand.
-    forward. forward.
-    close_cstate.
-    match goal with |- context [data_at Tsh tToken (_, (_, (_, ?ln))) _] => Exists ln end.
-    entailer!.
-Qed.
-
-Lemma classes_fold : forall cc ccs' hs, tc_val tbool hs ->
-  data_at Tsh tClassCompiler (head_ptr (map (fun q => (q, 0)) ccs'), hs) cc *
-  classes ccs' (head_ptr (map (fun q => (q, 0)) ccs')) |-- classes (cc :: ccs') (cls_ptr (cc :: ccs')).
-Proof. intros. unfold cls_ptr. simpl classes. simpl head_ptr. Exists hs. entailer!. Qed.
-
-Lemma synth_tok_src : forall gv s base ln, tc_val tint ln ->
-  exists o, tok_src gv s base (vint 19, (gv ___stringlit_12, (vint (Zlength (bytes_of [116;104;105;115])), ln))) o.
-Proof.
-  intros. exists None. simpl. split; [exists 19; split; [reflexivity | lia] |].
-  split; auto. exists 4. split; [reflexivity | split; [lia |]]. unfold lit_tok. right; left; auto.
-Qed.
-
-Lemma synth_tok_src' : forall gv s base ln, tc_val tint ln ->
-  exists o, tok_src gv s base (vint 19, (gv ___stringlit_25, (vint (Zlength (bytes_of [115;117;112;101;114])), ln))) o.
-Proof.
-  intros. exists None. simpl. split; [exists 19; split; [reflexivity | lia] |].
-  split; auto. exists 5. split; [reflexivity | split; [lia |]]. unfold lit_tok. right; right; left; auto.
-Qed.
-
-(* emitBytes(OP, name) *)
-Ltac call_emitsn :=
-  let st := head_stmt in
-  match st with Scall None (Evar _emitBytes _) (Econst_int (Int.repr ?b1) _ :: _ :: nil) =>
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-  match goal with |- context [temp _name (vint ?k)] =>
-    forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, b1, k) end end end.
-
-Ltac call_synth lit bs :=
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-  match goal with |- context [lvar _token _ ?vt] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, true, i, vt, gv lit, bs) end end;
-  let ln := fresh "ln" in Intros ln.
-
-Ltac call_named lit len :=
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-  match goal with |- context [lvar _token _ ?vt] =>
-  match goal with |- context [data_at Tsh tToken (vint 19, (_, (_, ?ln))) vt] =>
-    forward_call (gv, U, sh, s, base, cs, ccs, L, i, vt,
-      Some (vint 19, (gv lit, (vint len, ln))), false) end end end;
-  [ unfold tok_arg; entailer!; first [apply synth_tok_src | apply synth_tok_src']; auto | .. ];
-  unfold tok_arg; Intros; open_cpost.
-
-Lemma body_super_ : semax_body Vprog Gprog f_super_ super__spec.
-Proof.
-  start_function. cstart.
-  unfold cstate. Intros j line ps t stk.
-  forward.
-  { destruct ccs as [|c0 ccs']; simpl classes; [entailer! | Intros hs; entailer!]. }
-  forward_if (PROP () LOCAL (gvars gv; lvar _token tToken v_token)
-    SEP (cstate gv U sh s base ((c, (f, n)) :: r) ccs L true true i; data_at_ Tsh tToken v_token)).
-  - destruct ccs as [|c0 ccs']; simpl classes; [entailer! | Intros hs; entailer!].
-  - close_cstate. call_error. entailer!.
-  - destruct ccs as [|c0 ccs']; simpl classes; [Intros; contradiction |].
-    Intros hs. forward. forward.
-    sep_apply (classes_fold c0 ccs' hs); auto.
-    first [close_cstate | close_cstate_L L].
-    forward_if (PROP () LOCAL (gvars gv; lvar _token tToken v_token)
-      SEP (cstate gv U sh s base ((c, (f, n)) :: r) (c0 :: ccs') L true true i; data_at_ Tsh tToken v_token)).
-    + call_error. entailer!.
-    + forward. entailer!.
-  - call_consume. call_consume. call_idconst.
-    call_synth ___stringlit_12 (bytes_of [116;104;105;115]).
-    call_named ___stringlit_12 4.
-    fc_match 0. forward_if.
-    + case_bool.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-        forward_call (gv, U, sh, s, base, cs, ccs, L, i) end.
-      let a := fresh "a" in Intros a. open_cpost.
-      sep_apply data_at_data_at_.
-      call_synth ___stringlit_25 (bytes_of [115;117;112;101;114]).
-      call_named ___stringlit_25 5.
-      call_emitsn.
-      match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-      match goal with |- context [temp _argCount (vint ?a)] =>
-        forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, a) end end.
-      sep_apply data_at_data_at_.
-      cbranch.
-    + case_bool.
-      sep_apply data_at_data_at_.
-      call_synth ___stringlit_25 (bytes_of [115;117;112;101;114]).
-      call_named ___stringlit_25 5.
-      call_emitsn.
-      sep_apply data_at_data_at_.
-      cbranch.
-Qed.
-
-Lemma body_dot : semax_body Vprog Gprog f_dot dot_spec.
-Proof.
-  start_function. cstart.
-  call_consume. call_idconst.
-  match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-  forward_if (EX b : bool, EX i1 : Z, PROP (i <= i1)
-    LOCAL (temp _t'4 (Val.of_bool b); temp _name (vint k); gvars gv)
-    SEP (cstate gv U sh s base cs ccs L true true i1)) end.
-  - fc_match 13. forward.
-    match goal with |- context [temp _t'5 (Val.of_bool ?b)] =>
-    match goal with |- context [cstate _ _ _ _ _ _ _ _ _ true ?i1] => Exists b i1 end end.
-    entailer!.
-    all: destruct b; try reflexivity; apply derives_refl.
-  - forward. match goal with |- context [cstate _ _ _ _ _ _ _ _ _ true ?i1] => Exists false i1 end.
-    entailer!.
-  - let b := fresh "b" in let i1 := fresh "i" in Intros b i1.
-    forward_if.
-    + case_bool. call_cvoidpv. call_emitsn. cbranch.
-    + case_bool. fc_match 0. forward_if.
-      * case_bool.
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
-          forward_call (gv, U, sh, s, base, cs, ccs, L, i) end.
-        let a := fresh "a" in Intros a. open_cpost.
-        call_emitsn.
-        match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-        match goal with |- context [temp _argCount (vint ?a)] =>
-          forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, a) end end.
-        cbranch.
-      * case_bool. call_emitsn. cbranch.
-Qed.
-
-(* ---------- number: strtod on the token's text ---------- *)
-
-Lemma cstring_suffix_split : forall sh s p off, 0 <= off <= Zlength s ->
-  cstring sh s p |--
-  data_at sh (tarray tschar off) (map Vbyte (sublist 0 off s)) p *
-  cstring sh (sublist off (Zlength s) s) (offset_val off p).
-Proof.
-  intros. unfold cstring. Intros.
-  assert_PROP (field_compatible (tarray tschar (Zlength s + 1)) [] p) by entailer!.
-  replace (map Vbyte (s ++ [Byte.zero])) with
-    (map Vbyte (sublist 0 off s) ++ map Vbyte (sublist off (Zlength s) s ++ [Byte.zero]))
-    by (rewrite <- map_app; f_equal; list_solve).
-  rewrite (split2_data_at_Tarray_app off (Zlength s + 1) sh tschar
-    (map Vbyte (sublist 0 off s)) (map Vbyte (sublist off (Zlength s) s ++ [Byte.zero]))) by list_solve.
-  rewrite field_address0_offset by auto with field_compatible. simpl.
-  replace (0 + 1 * off) with off by lia.
-  replace (Zlength s + 1 - off) with (Zlength (sublist off (Zlength s) s) + 1) by list_solve.
-  entailer!.
-  match goal with Hx : In Byte.zero (sublist _ _ _) |- _ => apply H0; eapply sublist_In; eauto end.
-Qed.
-
-Lemma cstring_facts : forall sh s p,
-  cstring sh s p |-- !! (~ In Byte.zero s /\ field_compatible (tarray tschar (Zlength s + 1)) [] p).
-Proof. intros. unfold cstring. entailer!. Qed.
-
-Lemma cstring_suffix_join : forall sh s p off, 0 <= off <= Zlength s ->
-  ~ In Byte.zero s -> field_compatible (tarray tschar (Zlength s + 1)) [] p ->
-  data_at sh (tarray tschar off) (map Vbyte (sublist 0 off s)) p *
-  cstring sh (sublist off (Zlength s) s) (offset_val off p) |--
-  cstring sh s p.
-Proof.
-  intros. unfold cstring. Intros.
-  replace (map Vbyte (s ++ [Byte.zero])) with
-    (map Vbyte (sublist 0 off s) ++ map Vbyte (sublist off (Zlength s) s ++ [Byte.zero]))
-    by (rewrite <- map_app; f_equal; list_solve).
-  rewrite (split2_data_at_Tarray_app off (Zlength s + 1) sh tschar
-    (map Vbyte (sublist 0 off s)) (map Vbyte (sublist off (Zlength s) s ++ [Byte.zero]))) by list_solve.
-  rewrite field_address0_offset by auto with field_compatible. simpl.
-  replace (0 + 1 * off) with off by lia.
-  replace (Zlength s + 1 - off) with (Zlength (sublist off (Zlength s) s) + 1) by list_solve.
-  entailer!.
-Qed.
-
-Lemma gc_tsh_split : forall t p,
-  data_at_ Tsh t p = (data_at_ Ews t p * data_at_ (Share.comp Ews) t p)%logic.
-Proof.
-  intros. unfold data_at_. symmetry. apply data_at_share_join. apply comp_join_top.
-Qed.
-
-Lemma gc_tsh_join : forall t p,
-  data_at_ Ews t p * data_at_ (Share.comp Ews) t p |-- data_at_ Tsh t p.
-Proof. intros. rewrite gc_tsh_split. auto. Qed.
-
-Ltac num_tail :=
-  try abbreviate_semax;
-  forward;
-  close_cstate;
-  rewrite gc_tsh_split; Intros;
-  match goal with |- context [temp _number__1 (Vfloat ?d)] =>
-  match goal with |- context [lvar _value tValue ?vv] =>
-    forward_call (vv, 2, false, d, nullval);
-    cstart;
-    match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
-      forward_call (gv, U, sh, s, base, c, f, n, r, ccs, L, i, vv, Ews,
-                  (vint 2, (Val.of_bool false, (Vfloat d, nullval))))
-    end;
-    [ split; auto; simpl; repeat split; auto; [eexists; split; [reflexivity | lia] | discriminate]
-    | sep_apply (data_at_data_at_ Ews tValue);
-      sep_apply (gc_tsh_join tValue vv);
-      entailer!; eapply cstate_cpost'; [apply grows_refl | simpl; repeat split; auto; lia | lia] ]
-  end end.
-
-Ltac num_lit gv U cs L t stk id :=
-  let Hin := fresh "Hin" in
-  assert (Hin : In (id, lit_of id) lit_table) by (vm_compute; repeat (first [left; reflexivity | right]));
-  sep_apply (vmw_lit gv U (fns cs ++ L) [] t stk _ _ Hin);
-  forward_call (Ers, gv id, lit_of id, nullval);
-  [ rewrite if_true by auto; cancel | ];
-  let vr := fresh "vr" in Intros vr; rewrite if_true by auto;
-  sep_apply (modus_ponens_wand (cstring Ers (lit_of id) (gv id)) (vmw gv U (fns cs ++ L) [] t stk));
-  num_tail.
-
-Lemma body_number : semax_body Vprog Gprog f_number number_spec.
-Proof.
-  start_function.
-  open_cstate.
-  forward.
-  match goal with H : parser_in _ _ _ true _ _ _ _ |- _ =>
-    assert (H' := H); unfold parser_in in H'; destruct H' as [_ [_ [_ [_ [[o [Ho _]] _]]]]] end.
-  unfold tok_src in Ho. destruct Ho as [_ [_ [l [-> [Hl Ho]]]]].
-  destruct o as [off|].
-  - destruct Ho as [-> [Hoff1 Hoff2]].
-    assert_PROP (~ In Byte.zero s /\ field_compatible (tarray tschar (Zlength s + 1)) [] base) as Hzf
-      by (sep_apply cstring_facts; entailer!).
-    destruct Hzf as [Hz Hfc].
-    assert (Hoff : 0 <= off <= Zlength s) by lia.
-    replace_SEP 3 (data_at sh (tarray tschar off) (map Vbyte (sublist 0 off s)) base *
-                   cstring sh (sublist off (Zlength s) s) (offset_val off base)).
-    { entailer!. apply cstring_suffix_split; lia. }
-    forward_call (sh, offset_val off base, sublist off (Zlength s) s, nullval).
-    { rewrite if_true by auto. cancel. }
-    Intros vr. rewrite if_true by auto.
-    sep_apply (cstring_suffix_join sh s base off Hoff Hz Hfc).
-    num_tail.
-  - unfold lit_tok in Ho.
-    destruct Ho as [[-> _]|[[-> _]|[[-> _]|[[-> _]|[-> _]]]]];
-    [num_lit gv U cs L t stk ___stringlit_11 | num_lit gv U cs L t stk ___stringlit_12
-    | num_lit gv U cs L t stk ___stringlit_25
-    | num_lit gv U cs L t stk ___stringlit_76 | num_lit gv U cs L t stk ___stringlit_77].
-Qed.

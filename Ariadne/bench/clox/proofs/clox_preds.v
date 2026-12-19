@@ -501,7 +501,8 @@ Definition tok_at (gv : globals) (base : val) (i j : Z) (t : reptype tToken) : P
     ((ty = vint 38 /\ ((st = gv ___stringlit_76 /\ len = vint 20) \/
                        (st = gv ___stringlit_77 /\ len = vint 21))) \/
      (exists k, ty = vint k /\ 0 <= k < 40 /\ k <> 38 /\
-                st = offset_val i base /\ len = vint (j - i) /\ (k <> 39 -> i < j)))
+                st = offset_val i base /\ len = vint (j - i) /\ (k <> 39 -> i < j) /\
+                (k = 20 -> i + 2 <= j)))
   end.
 
 (* ---------- The compiler ---------- *)
@@ -544,61 +545,87 @@ Definition parser_in (gv : globals) (s : list byte) (base : val)
   match ps with (cur, (prev, (he, pm))) =>
     tc_val tbool he /\ tc_val tbool pm /\ tok_typed cur /\ tok_typed prev /\
     (if pv then exists o, tok_src gv s base prev o /\
-        (forall off l, o = Some off -> tok_len prev = vint l ->
+        (forall off l, o = Some off -> tok_len prev = vint l -> 0 <= l <= Int.max_signed ->
            off + l <= i /\ (tok_type prev <> vint 39 -> 1 <= l))
      else True) /\
     (if cv then tok_at gv base i j cur else True)
   end.
 
-(* a local: its name a token of the source or a literal *)
+(* A token's text: start and length (its type and line may be unset, as
+   in a compiler's slot 0, which initCompiler names "" or "this"). *)
+Definition tok_text (gv : globals) (s : list byte) (base : val)
+    (t : reptype tToken) (o : option Z) : Prop :=
+  match t with (ty, (st, (len, ln))) =>
+    exists l, len = vint l /\ 0 <= l /\
+      match o with
+      | Some off => st = offset_val off base /\ 0 <= off /\ off + l <= Zlength s
+      | None => lit_tok gv st l
+      end
+  end.
+
+(* a local: its name's text in the source or a literal *)
 Definition local_in (gv : globals) (s : list byte) (base : val) (lc : reptype tLocal) : Prop :=
   match lc with (nm, (d, cap)) =>
-    (exists o, tok_src gv s base nm o) /\ tc_val tint d /\ tc_val tbool cap
+    (exists o, tok_text gv s base nm o) /\ tc_val tint d /\ tc_val tbool cap
   end.
 
 Definition upv_in (u : reptype tUpv) : Prop :=
   match u with (ix, isl) => tc_val tuchar ix /\ tc_val tbool isl end.
 
-(* The chain of Compiler structs, current first: (compiler, (its function,
-   that function's chunk count)).  Each struct is a local of a caller
-   (Tsh); each function is lent out of the object list.  i bounds every
-   scope depth and arity (each `{` and parameter is a character of the
-   source before the scanner's start), so they cannot overflow. *)
+(* What the specs track of a compiler besides its struct and function:
+   (scopeDepth, (localCount, its function's arity)) (owner-approved,
+   2026-12-18).  A compiler of the chain: ((struct, hinfo), (function,
+   that function's chunk count)). *)
+Definition hinfo : Type := (Z * (Z * Z))%type.
+Definition centry : Type := ((val * hinfo) * (val * Z))%type.
+
+(* a local's depth *)
+Definition loc_depth (l : reptype tLocal) : val := fst (snd l).
+
+(* The chain of Compiler structs, current first.  Each struct is a local
+   of a caller (Tsh); each function is lent out of the object list.  Slot 0
+   is the compiler's own (depth 0), so localCount >= 1.  i + 1 bounds every
+   scope depth and arity (each `{`, `for`, superclass and parameter is a
+   token of the source consumed before the scanner's start i), so they
+   cannot overflow. *)
 Fixpoint compilers (gv : globals) (U : universe) (s : list byte) (base : val) (i : Z)
-    (cs : list (val * (val * Z))) (p : val) : mpred :=
+    (cs : list centry) (p : val) : mpred :=
   match cs with
   | nil => !! (p = nullval) && emp
-  | (c, (f, n)) :: cs' =>
+  | ((c, h), (f, n)) :: cs' =>
       EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z,
       EX ups : list (reptype tUpv), EX sd : Z,
       EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
       EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z,
       EX varr : val,
-        !! (p = c /\ 0 <= ty <= 3 /\ 0 <= lc <= 256 /\ Zlength locs = 256 /\
-            Zlength ups = 256 /\ 0 <= sd <= i /\ ar <= i /\ Zlength bs = n /\
-            In (f, 3) U /\
+        !! (p = c /\ 0 <= ty <= 3 /\ 1 <= lc <= 256 /\ Zlength locs = 256 /\
+            Zlength ups = 256 /\ 0 <= sd <= i + 1 /\ ar <= i + 1 /\ Zlength bs = n /\
+            In (f, 3) U /\ h = (sd, (lc, ar)) /\ loc_depth (Znth 0 locs) = vint 0 /\
             (forall a, 0 <= a < lc -> local_in gv s base (Znth a locs)) /\
             (forall a, 0 <= a < uc -> upv_in (Znth a ups))) &&
-        data_at Tsh tCompiler (head_ptr (map (fun e => (fst e, 0)) cs'),
+        data_at Tsh tCompiler (head_ptr (map (fun e => (fst (fst e), 0)) cs'),
           (f, (vint ty, (locs, (vint lc, (ups, vint sd)))))) c *
         fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr *
-        compilers gv U s base i cs' (head_ptr (map (fun e => (fst e, 0)) cs'))
+        compilers gv U s base i cs' (head_ptr (map (fun e => (fst (fst e), 0)) cs'))
   end.
 
-Definition cur_ptr (cs : list (val * (val * Z))) : val := head_ptr (map (fun e => (fst e, 0)) cs).
-Definition fns (cs : list (val * (val * Z))) : list val := map (fun e => fst (snd e)) cs.
+Definition cur_ptr (cs : list centry) : val := head_ptr (map (fun e => (fst (fst e), 0)) cs).
+Definition fns (cs : list centry) : list val := map (fun e => fst (snd e)) cs.
+Definition cptrs (cs : list centry) : list val := map (fun e => fst (fst e)) cs.
 
 (* the ClassCompiler chain, currentClass first (locals of callers) *)
-Fixpoint classes (ccs : list val) (p : val) : mpred :=
+(* (owner-approved, 2026-12-18) each entry carries its hasSuperclass, so
+   classDeclaration knows at its end whether it began a scope *)
+Fixpoint classes (ccs : list (val * bool)) (p : val) : mpred :=
   match ccs with
   | nil => !! (p = nullval) && emp
-  | c :: ccs' => EX hs : val,
-      !! (p = c /\ tc_val tbool hs) &&
-      data_at Tsh tClassCompiler (head_ptr (map (fun q => (q, 0)) ccs'), hs) c *
-      classes ccs' (head_ptr (map (fun q => (q, 0)) ccs'))
+  | (c, hs) :: ccs' =>
+      !! (p = c) &&
+      data_at Tsh tClassCompiler (head_ptr (map (fun q => (fst q, 0)) ccs'), Val.of_bool hs) c *
+      classes ccs' (head_ptr (map (fun q => (fst q, 0)) ccs'))
   end.
 
-Definition cls_ptr (ccs : list val) : val := head_ptr (map (fun q => (q, 0)) ccs).
+Definition cls_ptr (ccs : list (val * bool)) : val := head_ptr (map (fun q => (fst q, 0)) ccs).
 
 (* The VM with the constant data and the allocator: what every function
    that may allocate, push or report a runtime error needs. *)
@@ -616,7 +643,7 @@ Definition vmw0 (gv : globals) (U : universe) (L : list val)
    lent out), the literals, the streams and the allocator.  i is the
    scanner's start. *)
 Definition cstate (gv : globals) (U : universe) (sh : share) (s : list byte) (base : val)
-    (cs : list (val * (val * Z))) (ccs : list val) (L : list val)
+    (cs : list centry) (ccs : list (val * bool)) (L : list val)
     (pv cv : bool) (i : Z) : mpred :=
   EX j : Z, EX line : Z, EX ps : reptype tParser, EX t : Z, EX stk : list (reptype tValue),
     !! (readable_share sh /\ scanner_ok s i j line /\ parser_in gv s base pv cv i j ps) &&
@@ -627,6 +654,39 @@ Definition cstate (gv : globals) (U : universe) (sh : share) (s : list byte) (ba
     classes ccs (cls_ptr ccs) *
     data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
     vmw gv U (fns cs ++ L) [] t stk.
+
+(* cstate with the parser's value ps exposed (advance, check, string) *)
+Definition cstate_ps (gv : globals) (U : universe) (sh : share) (s : list byte) (base : val)
+    (cs : list centry) (ccs : list (val * bool)) (L : list val)
+    (pv cv : bool) (i : Z) (ps : reptype tParser) : mpred :=
+  EX j : Z, EX line : Z, EX t : Z, EX stk : list (reptype tValue),
+    !! (readable_share sh /\ scanner_ok s i j line /\ parser_in gv s base pv cv i j ps) &&
+    data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
+    data_at Ews (tptr tCompiler) (cur_ptr cs) (gv _current) *
+    compilers gv U s base i cs (cur_ptr cs) *
+    data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) *
+    classes ccs (cls_ptr ccs) *
+    data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
+    vmw gv U (fns cs ++ L) [] t stk.
+
+Lemma cstate_ps_in : forall gv U sh s base cs ccs L pv cv i,
+  cstate gv U sh s base cs ccs L pv cv i |-- EX ps, cstate_ps gv U sh s base cs ccs L pv cv i ps.
+Proof.
+  intros. unfold cstate, cstate_ps. Intros j line ps t stk. Exists ps j line t stk. entailer!.
+Qed.
+
+Lemma cstate_ps_out : forall gv U sh s base cs ccs L pv cv i ps,
+  cstate_ps gv U sh s base cs ccs L pv cv i ps |-- cstate gv U sh s base cs ccs L pv cv i.
+Proof.
+  intros. unfold cstate, cstate_ps. Intros j line t stk. Exists j line ps t stk. entailer!.
+Qed.
+
+Lemma cstate_ps_facts : forall gv U sh s base cs ccs L pv cv i ps,
+  cstate_ps gv U sh s base cs ccs L pv cv i ps |--
+  !! (exists j line, scanner_ok s i j line /\ parser_in gv s base pv cv i j ps).
+Proof.
+  intros. unfold cstate_ps. Intros j line t stk. apply prop_right. eauto.
+Qed.
 
 (* ---------- The whole state between compilations ---------- *)
 

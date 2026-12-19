@@ -6,7 +6,7 @@ Require Import VST.floyd.library.
 Require Import Clox.clox_full Clox.spec_clox Clox.clox_preds Clox.clox_specs Clox.clox_world.
 Require Import Clox.clox_lemmas Clox.objl_lemmas Clox.verif_scanner.
 Require Import Clox.ariadne_tactics.
-Require Import Clox.grp_compiler.
+Require Import Clox.grp_compiler Clox.grp_compiler1b Clox.grp_compiler1c.
 #[export] Existing Instance NullExtension.Espec.
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 Local Open Scope logic.
@@ -178,10 +178,18 @@ Lemma body_errorAt : semax_body Vprog Gprog f_errorAt errorAt_spec.
 Proof.
   start_function.
   destruct H as [id0 [Hin0 Hm]].
-  open_cstate.
+  unfold cstate_ps. Intros j line t stk.
+  destruct ps as [[cty [cst [clen cln]]] [[pty [pst [plen pln]]] [he pm]]].
+  match goal with H : parser_in _ _ _ _ _ _ _ _ |- _ =>
+    let H1 := fresh "Ptc" in
+    assert (H1 := H); unfold parser_in, tok_typed in H1;
+    destruct H1 as [? [? [[? [? [? ?]]] [[? [? [? ?]]] _]]]]
+  end.
   forward.
   keep_post.
-  { forward. close_cstate. entailer!. }
+  { forward.
+    match goal with |- context [data_at Ews tParser (_, (_, (?h1, ?p1))) _] => Exists h1 p1 end.
+    unfold cstate_ps. Exists j line t stk. simpl fst; simpl snd. entailer!. }
   { forward. entailer!. }
   forward.
   unfold vmw, stdio. Intros.
@@ -263,8 +271,10 @@ Proof.
   ea_puts gv ___stringlit_7.
   forward.
   simpl in Etp2. subst tp. simpl in Etv2.
-  unfold cstate, vmw, stdio.
-  Exists j line ((cty, (cst, (clen, cln))), ((pty, (pst, (plen, pln))), (Vint Int.one, Vint Int.one))) t stk.
+  Exists (Vint Int.one) (Vint Int.one).
+  unfold cstate_ps, vmw, stdio.
+  entailer!.
+  Exists j line t stk. simpl fst; simpl snd.
   entailer!.
   { eapply parser_in_flags; eauto. }
   rewrite (parser_split which).
@@ -320,7 +330,7 @@ Lemma compilers_ptr : forall gv U s base i cs,
   !! is_pointer_or_null (cur_ptr cs) && compilers gv U s base i cs (cur_ptr cs).
 Proof.
   intros. apply andp_right; [|apply derives_refl].
-  destruct cs as [|[c' [f' n']] cs']; unfold cur_ptr; simpl head_ptr; simpl compilers.
+  destruct cs as [|[[c' h'] [f' n']] cs']; unfold cur_ptr; simpl head_ptr; simpl compilers.
   - entailer!.
   - Intros ty locs lc ups sd ar uc nm. Intros bs ls cap code lines vals vcap varr.
     entailer!.
@@ -329,11 +339,11 @@ Qed.
 Lemma body_endCompiler : semax_body Vprog Gprog f_endCompiler endCompiler_spec.
 Proof.
   start_function.
-  forward_call (gv, U, sh, s, base, c, f, n, cs, ccs, L, i).
+  forward_call (gv, U, sh, s, base, (c, h), f, n, cs, ccs, L, i).
   Intros n'.
   sep_apply cstate_open1.
   Intros j line ps t stk ty locs lc ups sd. Intros ar uc nm bs ls cap code lines vals vcap varr.
-  unfold cpieces. Intros.
+  unfold cpieces. simpl fst. Intros.
   forward. forward. { unfold fun_node. entailer!. } forward.
   sep_apply (compilers_ptr gv U s base i cs). Intros.
   forward. forward. forward.
@@ -418,7 +428,7 @@ Proof.
   assert (Hpi0 : parser_in gv s src false false 0 0 ps).
   { unfold parser_in. destruct ps as [? [? [? ?]]]. cbv beta iota in *. tauto. }
   sep_apply (cstate_init gv U sh s src ps t stk); auto.
-  forward_call (gv, U, sh, s, src, @nil (val * (val * Z)), @nil val, @nil val, false, false, 0,
+  forward_call (gv, U, sh, s, src, @nil centry, @nil (val * bool), @nil val, false, false, 0,
                 v_compiler, 3).
   Intros vr. destruct vr as [U1 f]. cbn [fst snd] in *.
   open_cstate. forward. forward.
@@ -426,34 +436,35 @@ Proof.
     assert (parser_in gv s src false false 0 j ps')
       by (revert H; unfold parser_in; simpl; intros [? [? ?]]; split; [|split]; auto; simpl; auto) end.
   close_cstate.
-  forward_call (gv, U1, sh, s, src, [(v_compiler, (f, 0))], @nil val, @nil val, false, false, 0).
-  Intros i1.
-  forward_loop (EX U2 : universe, EX cs2 : list (val * (val * Z)), EX i2 : Z, EX pv2 : bool,
-      PROP (grows U U2; cs_ext [(v_compiler, (f, 0))] cs2)
+  call_advance.
+  match goal with |- context [cstate _ _ _ _ _ _ _ _ false true ?i1'] => rename i1' into i1 end.
+  forward_loop (EX U2 : universe, EX cs2 : list centry, EX i2 : Z, EX pv2 : bool,
+      PROP (grows U U2; cs_ext [((v_compiler, (0, (1, 0))), (f, 0))] cs2)
       LOCAL (gvars gv; lvar _compiler (Tstruct _Compiler noattr) v_compiler; temp _source src)
       SEP (cstate gv U2 sh s src cs2 [] [] pv2 true i2; cstring sh s src -* cstringn sh s n src))
-    break: (EX U2 : universe, EX cs2 : list (val * (val * Z)), EX i2 : Z,
-      PROP (grows U U2; cs_ext [(v_compiler, (f, 0))] cs2)
+    break: (EX U2 : universe, EX cs2 : list centry, EX i2 : Z,
+      PROP (grows U U2; cs_ext [((v_compiler, (0, (1, 0))), (f, 0))] cs2)
       LOCAL (gvars gv; lvar _compiler (Tstruct _Compiler noattr) v_compiler; temp _source src)
       SEP (cstate gv U2 sh s src cs2 [] [] true true i2; cstring sh s src -* cstringn sh s n src)).
-  { Exists U1 [(v_compiler, (f, 0))] i1 false. entailer!. split; [auto | repeat split; auto; lia]. }
+  { Exists U1 [((v_compiler, (0, (1, 0))), (f, 0))] i1 false. entailer!. split; [auto | repeat split; auto; lia]. }
   { Intros U2 cs2 i2 pv2.
-    forward_call (gv, U2, sh, s, src, cs2, @nil val, @nil val, pv2, i2, 39).
+    forward_call (gv, U2, sh, s, src, cs2, @nil (val * bool), @nil val, pv2, i2, 39).
     Intros vr. destruct vr as [b i3]. cbn [fst snd] in *.
     forward_if.
     - case_bool.
       assert (cs2 <> []) by (eapply cs_ext_nil; eauto; discriminate).
-      forward_call (gv, U2, sh, s, src, cs2, @nil val, @nil val, pv2, i3).
+      forward_call (gv, U2, sh, s, src, cs2, @nil (val * bool), @nil val, pv2, i3).
       unfold cpost. Intros U3 cs3 i4.
       Exists U3 cs3 i4 true. entailer!.
       split; [eapply grows_trans; eauto | eapply cs_ext_trans; eauto].
     - case_bool. forward. Exists U2 cs2 i3. entailer!. }
   Intros U2 cs2 i2.
   match goal with H : cs_ext _ cs2 |- _ =>
-    destruct cs2 as [|[c2 [f2 n2]] r2]; [contradiction H|];
-    simpl in H; destruct H as [-> [-> [? ->]]] end.
-  forward_call (gv, U2, sh, s, src, v_compiler, f, n2, @nil (val * (val * Z)), @nil val, @nil val, i2).
+    destruct cs2 as [|[[c2 h2] [f2 n2]] r2]; [contradiction H|];
+    simpl in H; destruct H as [-> [-> [? [-> ?]]]] end.
+  forward_call (gv, U2, sh, s, src, v_compiler, h2, f, n2, @nil centry, @nil (val * bool), @nil val, i2).
   Intros vr.
+
   destruct vr as [[[[[[[[[[[[[[[[ar uc] nm] bs] ls] cap] code] lines] vals] vcap] varr] enc] ty] locs] lc] ups] sd].
   cbn [fst snd] in *.
   unfold cstate. Intros j2 line2 ps2 t2 stk2.
@@ -659,7 +670,8 @@ Proof.
     + Intros ty.
       match goal with |- context [cstate ?gv ?U ?sh ?s ?base ?cs ?ccs ?L true true ?i] =>
         forward_call (gv, U, sh, s, base, cs, ccs, L, i, ty) end.
-      all: try solve [split; [discriminate | lia] | discriminate | lia].
+      all: try solve [split; [discriminate | lia] | discriminate | lia
+                     | repeat split; auto; first [discriminate | lia]].
       open_cpost.
       match goal with |- context [cstate ?gv ?U ?sh ?s ?base ((?c, (?f, ?n)) :: ?r) ?ccs ?L true true ?i] =>
       match goal with |- context [temp _constant (vint ?k)] =>
@@ -676,8 +688,8 @@ Local Open Scope logic.
 
 (* ---------- a compiler of the chain: the segment before it ---------- *)
 
-Definition seg_next (cs : list (val * (val * Z))) (q : val) : val :=
-  match cs with nil => q | (c, _) :: _ => c end.
+Definition seg_next (cs : list centry) (q : val) : val :=
+  match cs with nil => q | (c, _) :: _ => fst c end.
 
 (* a Compiler struct's value, typed once (elaborating such a tuple against
    data_at's reptype costs about 100 s each time) *)
@@ -686,7 +698,7 @@ Definition cvalv (en f ty : val) (locs : list (reptype tLocal)) (lc : val)
   (en, (f, (ty, (locs, (lc, (ups, sd)))))).
 
 Fixpoint cseg (gv : globals) (U : universe) (s : list byte) (base : val) (i : Z)
-    (cs : list (val * (val * Z))) (p q : val) : mpred :=
+    (cs : list centry) (p q : val) : mpred :=
   match cs with
   | nil => !! (p = q) && emp
   | (c, (f, n)) :: cs' =>
@@ -695,8 +707,8 @@ Fixpoint cseg (gv : globals) (U : universe) (s : list byte) (base : val) (i : Z)
       EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
       EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z,
       EX varr : val,
-        !! (p = c /\ chead_ok gv U s base i n f ty locs lc ups sd ar uc bs) &&
-        data_at Tsh tCompiler (cvalv (seg_next cs' q) f (vint ty) locs (vint lc) ups (vint sd)) c *
+        !! (p = fst c /\ chead_ok gv U s base i n f c ty locs lc ups sd ar uc bs) &&
+        data_at Tsh tCompiler (cvalv (seg_next cs' q) f (vint ty) locs (vint lc) ups (vint sd)) (fst c) *
         fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr *
         cseg gv U s base i cs' (seg_next cs' q) q
   end.
@@ -704,19 +716,19 @@ Fixpoint cseg (gv : globals) (U : universe) (s : list byte) (base : val) (i : Z)
 Lemma cur_ptr_app : forall cs1 cs2, cur_ptr (cs1 ++ cs2) = seg_next cs1 (cur_ptr cs2).
 Proof. intros [|[c x] cs1] cs2; reflexivity. Qed.
 
-Lemma compilers_cons_open : forall gv U s base i c f n cs,
-  compilers gv U s base i ((c, (f, n)) :: cs) c =
+Lemma compilers_cons_open : forall gv U s base i (c : val) (h : hinfo) f n cs,
+  compilers gv U s base i (((c, h), (f, n)) :: cs) c =
   EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z,
   EX ups : list (reptype tUpv), EX sd : Z,
   EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
   EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z,
   EX varr : val,
-    !! (chead_ok gv U s base i n f ty locs lc ups sd ar uc bs) &&
+    !! (chead_ok gv U s base i n f (c, h) ty locs lc ups sd ar uc bs) &&
     data_at Tsh tCompiler (cvalv (cur_ptr cs) f (vint ty) locs (vint lc) ups (vint sd)) c *
     fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr *
     compilers gv U s base i cs (cur_ptr cs).
 Proof.
-  intros. simpl compilers. fold (cur_ptr cs). unfold chead_ok, cvalv.
+  intros. simpl compilers. fold (cur_ptr cs). unfold chead_ok, cvalv. simpl snd.
   apply pred_ext.
   - Intros ty locs lc ups sd ar uc nm. Intros bs ls cap code lines vals vcap varr.
     Exists ty locs lc ups sd ar uc nm. Exists bs ls cap code lines vals vcap varr. entailer!.
@@ -729,10 +741,10 @@ Lemma compilers_split : forall gv U s base i cs1 cs2,
   cseg gv U s base i cs1 (cur_ptr (cs1 ++ cs2)) (cur_ptr cs2) *
   compilers gv U s base i cs2 (cur_ptr cs2).
 Proof.
-  intros. induction cs1 as [|[c [f n]] cs1 IH].
+  intros. induction cs1 as [|[[c h] [f n]] cs1 IH].
   - simpl cseg. simpl app. rewrite prop_true_andp by auto. rewrite emp_sepcon. auto.
-  - simpl app. change (cur_ptr ((c, (f, n)) :: cs1 ++ cs2)) with c.
-    rewrite compilers_cons_open. simpl cseg.
+  - simpl app. change (cur_ptr (((c, h), (f, n)) :: cs1 ++ cs2)) with c.
+    rewrite compilers_cons_open. simpl cseg. simpl fst.
     rewrite <- cur_ptr_app. rewrite IH.
     apply pred_ext.
     + Intros ty locs lc ups sd ar uc nm. Intros bs ls cap code lines vals vcap varr.
@@ -741,43 +753,43 @@ Proof.
       Exists ty locs lc ups sd ar uc nm. Exists bs ls cap code lines vals vcap varr. entailer!.
 Qed.
 
-Lemma in_cs_split : forall (c : val) (cs : list (val * (val * Z))), In c (map fst cs) ->
-  exists cs1 f n cs2, cs = cs1 ++ (c, (f, n)) :: cs2.
+Lemma in_cs_split : forall (c : val) (cs : list centry), In c (cptrs cs) ->
+  exists cs1 h f n cs2, cs = cs1 ++ ((c, h), (f, n)) :: cs2.
 Proof.
-  induction cs as [|[c0 [f0 n0]] cs IH]; simpl; intros H; [contradiction|].
+  induction cs as [|[[c0 h0] [f0 n0]] cs IH]; simpl; intros H; [contradiction|].
   destruct H as [<-|H].
-  - exists [], f0, n0, cs. auto.
-  - destruct (IH H) as [cs1 [f [n [cs2 ->]]]].
-    exists ((c0, (f0, n0)) :: cs1), f, n, cs2. auto.
+  - exists [], h0, f0, n0, cs. auto.
+  - destruct (IH H) as [cs1 [h [f [n [cs2 ->]]]]].
+    exists (((c0, h0), (f0, n0)) :: cs1), h, f, n, cs2. auto.
 Qed.
 
 (* everything of cstate but the focused compiler and its function *)
 Definition cfocus (gv : globals) (U : universe) (sh : share) (s : list byte) (base : val)
-    (cs1 : list (val * (val * Z))) (c f : val) (n : Z) (cs2 : list (val * (val * Z)))
-    (ccs L : list val) (i j line : Z) (ps : reptype tParser) (t : Z)
+    (cs1 : list centry) (c : val) (h : hinfo) (f : val) (n : Z) (cs2 : list centry)
+    (ccs : list (val * bool)) (L : list val) (i j line : Z) (ps : reptype tParser) (t : Z)
     (stk : list (reptype tValue)) : mpred :=
   data_at Ews tParser ps (gv _parser) * scanner_at gv base i j line * cstring sh s base *
-  data_at Ews (tptr tCompiler) (cur_ptr (cs1 ++ (c, (f, n)) :: cs2)) (gv _current) *
-  cseg gv U s base i cs1 (cur_ptr (cs1 ++ (c, (f, n)) :: cs2)) c *
+  data_at Ews (tptr tCompiler) (cur_ptr (cs1 ++ ((c, h), (f, n)) :: cs2)) (gv _current) *
+  cseg gv U s base i cs1 (cur_ptr (cs1 ++ ((c, h), (f, n)) :: cs2)) c *
   compilers gv U s base i cs2 (cur_ptr cs2) *
   data_at Ews (tptr tClassCompiler) (cls_ptr ccs) (gv _currentClass) * classes ccs (cls_ptr ccs) *
   data_at Ews (tarray tRule 40) (rules_init gv) (gv _rules) *
-  vmw gv U (fns (cs1 ++ (c, (f, n)) :: cs2) ++ L) [] t stk.
+  vmw gv U (fns (cs1 ++ ((c, h), (f, n)) :: cs2) ++ L) [] t stk.
 
-Lemma cstate_focus : forall gv U sh s base cs1 c f n cs2 ccs L i,
-  cstate gv U sh s base (cs1 ++ (c, (f, n)) :: cs2) ccs L true true i |--
+Lemma cstate_focus : forall gv U sh s base cs1 c h f n cs2 ccs L i,
+  cstate gv U sh s base (cs1 ++ ((c, h), (f, n)) :: cs2) ccs L true true i |--
   EX j : Z, EX line : Z, EX ps : reptype tParser, EX t : Z, EX stk : list (reptype tValue),
   EX ty : Z, EX locs : list (reptype tLocal), EX lc : Z, EX ups : list (reptype tUpv), EX sd : Z,
   EX ar : Z, EX uc : Z, EX nm : val, EX bs : list Z, EX ls : list Z, EX cap : Z,
   EX code : val, EX lines : val, EX vals : list (reptype tValue), EX vcap : Z, EX varr : val,
   !! (readable_share sh /\ scanner_ok s i j line /\ parser_in gv s base true true i j ps /\
-      chead_ok gv U s base i n f ty locs lc ups sd ar uc bs) &&
-  (cfocus gv U sh s base cs1 c f n cs2 ccs L i j line ps t stk *
+      chead_ok gv U s base i n f (c, h) ty locs lc ups sd ar uc bs) &&
+  (cfocus gv U sh s base cs1 c h f n cs2 ccs L i j line ps t stk *
    data_at Tsh tCompiler (cvalv (cur_ptr cs2) f (vint ty) locs (vint lc) ups (vint sd)) c *
    fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr).
 Proof.
   intros. unfold cstate. Intros j line ps t stk.
-  rewrite compilers_split. change (cur_ptr ((c, (f, n)) :: cs2)) with c.
+  rewrite compilers_split. change (cur_ptr (((c, h), (f, n)) :: cs2)) with c.
   rewrite compilers_cons_open.
   Intros ty locs lc ups sd ar uc nm. Intros bs ls cap code lines vals vcap varr.
   Exists j line ps t stk ty locs lc ups sd.
@@ -786,20 +798,20 @@ Proof.
 Qed.
 
 Lemma cstate_unfocus : forall (gv : globals) (U : universe) (sh : share) (s : list byte) (base : val)
-    (cs1 : list (val * (val * Z))) (c f : val) (n : Z) (cs2 : list (val * (val * Z)))
-    (ccs L : list val) (i j line : Z) (ps : reptype tParser) (t : Z) (stk : list (reptype tValue))
+    (cs1 : list centry) (c : val) (h : hinfo) (f : val) (n : Z) (cs2 : list centry)
+    (ccs : list (val * bool)) (L : list val) (i j line : Z) (ps : reptype tParser) (t : Z) (stk : list (reptype tValue))
     (ty : Z) (locs : list (reptype tLocal)) (lc : Z) (ups : list (reptype tUpv)) (sd : Z)
     (ar uc : Z) (nm : val) (bs ls : list Z) (cap : Z) (code lines : val)
     (vals : list (reptype tValue)) (vcap : Z) (varr : val),
   (readable_share sh /\ scanner_ok s i j line /\ parser_in gv s base true true i j ps /\
-   chead_ok gv U s base i n f ty locs lc ups sd ar uc bs) ->
-  cfocus gv U sh s base cs1 c f n cs2 ccs L i j line ps t stk *
+   chead_ok gv U s base i n f (c, h) ty locs lc ups sd ar uc bs) ->
+  cfocus gv U sh s base cs1 c h f n cs2 ccs L i j line ps t stk *
   data_at Tsh tCompiler (cvalv (cur_ptr cs2) f (vint ty) locs (vint lc) ups (vint sd)) c *
   fun_node gv U f ar uc nm bs ls cap code lines vals vcap varr
-  |-- cstate gv U sh s base (cs1 ++ (c, (f, n)) :: cs2) ccs L true true i.
+  |-- cstate gv U sh s base (cs1 ++ ((c, h), (f, n)) :: cs2) ccs L true true i.
 Proof.
   intros. destruct H as [? [? [? ?]]]. unfold cstate, cfocus. Exists j line ps t stk.
-  rewrite compilers_split. change (cur_ptr ((c, (f, n)) :: cs2)) with c.
+  rewrite compilers_split. change (cur_ptr (((c, h), (f, n)) :: cs2)) with c.
   rewrite compilers_cons_open.
   Exists ty locs lc ups sd ar uc nm. Exists bs ls cap code lines vals vcap varr.
   rewrite !prop_true_andp by tauto.
@@ -856,10 +868,10 @@ Proof.
   cancel.
 Qed.
 
-Ltac upv_close gv U sh s base cs1 c f n cs2 ccs L i j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr :=
+Ltac upv_close gv U sh s base cs1 c h f n cs2 ccs L i j line ps t stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr :=
   sep_apply (fun_node_fold gv U f ar uc nm bs ls cap code lines vals vcap varr
     ltac:(unfold fb_ok; repeat split; auto; lia));
-  sep_apply (cstate_unfocus gv U sh s base cs1 c f n cs2 ccs L i j line ps t stk
+  sep_apply (cstate_unfocus gv U sh s base cs1 c h f n cs2 ccs L i j line ps t stk
        ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr ltac:(repeat split; auto));
   cancel.
 Ltac fbok := unfold fb_ok; split; [lia | split; [lia | tauto]].
@@ -868,7 +880,7 @@ Ltac upre := split; [eassumption | split; [eassumption | split; [eassumption | e
 Lemma body_addUpvalue : semax_body Vprog Gprog f_addUpvalue addUpvalue_spec.
 Proof.
   start_function.
-  destruct (in_cs_split c cs H) as [cs1 [f [n [cs2 ->]]]].
+  destruct (in_cs_split c cs H) as [cs1 [h [f [n [cs2 ->]]]]].
   sep_apply cstate_focus.
   Intros j line ps t stk ty locs lc ups sd. Intros ar uc nm bs ls cap code lines vals vcap varr.
   sep_apply (comp_fc (cvalv (cur_ptr cs2) f (vint ty) locs (vint lc) ups (vint sd)) c).
@@ -908,13 +920,13 @@ Proof.
       forward_if.
       * forward. Exists k. entailer!.
         sep_apply (fun_node_fold gv U f ar uc nm bs ls cap code lines vals vcap varr ltac:(fbok)).
-        sep_apply (cstate_unfocus gv U sh s base cs1 c f _ cs2 ccs L i j line ps t stk
+        sep_apply (cstate_unfocus gv U sh s base cs1 c h f _ cs2 ccs L i j line ps t stk
            ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr ltac:(upre)).
         cancel.
       * forward. entailer!.
   - forward_if.
     + sep_apply (fun_node_fold gv U f ar uc nm bs ls cap code lines vals vcap varr ltac:(fbok)).
-      sep_apply (cstate_unfocus gv U sh s base cs1 c f _ cs2 ccs L i j line ps t stk
+      sep_apply (cstate_unfocus gv U sh s base cs1 c h f _ cs2 ccs L i j line ps t stk
          ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr ltac:(upre)).
       call_error. forward. Exists 0. entailer!.
     + assert (Huc : uc < 256) by (assert (uc <> 256) by (intro; subst; contradiction); lia).
@@ -924,7 +936,8 @@ Proof.
       match goal with |- context [data_at Tsh tCompiler (_, (_, (_, (_, (_, (?u, _)))))) c] =>
         set (ups' := u) end.
       assert (Hups' : Zlength ups' = 256 /\ forall a, 0 <= a < uc + 1 -> upv_in (Znth a ups')).
-      { assert (HZ : @Zlength (val * val) ups = 256) by exact H12. subst ups'. split; [rewrite ?Zlength_upd_Znth; auto |].
+      { assert (HZ : @Zlength (val * val) ups = 256)
+        by (match goal with Hl : Zlength ups = 256 |- _ => exact Hl end). subst ups'. split; [rewrite ?Zlength_upd_Znth; auto |].
         intros a Ha. destruct (zeq a uc) as [-> | Hne].
         - repeat (rewrite upd_Znth_same by (rewrite ?Zlength_upd_Znth; lia)).
           unfold upv_in. simpl. split.
@@ -934,7 +947,7 @@ Proof.
       destruct Hups' as [Hz1 Hz2].
       rewrite ?add_repr.
       sep_apply (fun_node_fold gv U f ar (uc + 1) nm bs ls cap code lines vals vcap varr ltac:(fbok)).
-      sep_apply (cstate_unfocus gv U sh s base cs1 c f (Zlength bs) cs2 ccs L i j line ps t stk
+      sep_apply (cstate_unfocus gv U sh s base cs1 c h f (Zlength bs) cs2 ccs L i j line ps t stk
          ty locs lc ups' sd ar (uc + 1) nm bs ls cap code lines vals vcap varr).
       { split; [assumption | split; [assumption | split; [assumption | ]]].
         unfold chead_ok in *. tauto. }
@@ -1075,67 +1088,3 @@ Proof.
   cancel.
 Qed.
 
-Lemma body_addLocal : semax_body Vprog Gprog f_addLocal addLocal_spec.
-Proof.
-  start_function. cstart.
-  open_head. chead_facts.
-  forward. forward.
-  forward_if.
-  { sep_apply (cstate_close1p gv U sh s base c f n r ccs L true true i
-      j line ps t0 stk ty locs lc ups sd ar uc nm bs ls cap code lines vals vcap varr); auto.
-    call_error. forward. }
-  assert (Hlc : lc < 256) by (assert (lc <> 256) by (intro; subst; contradiction); lia).
-  assert_PROP (field_compatible tCompiler [] c /\
-      field_compatible (tarray tLocal 256) [] (field_address tCompiler (DOT _locals) c) /\
-      field_compatible (tarray tUpv 256) [] (field_address tCompiler (DOT _upvalues) c)) as FCs
-    by (sep_apply (comp_fc (cvalv (cur_ptr r) f (vint ty) locs (vint lc) ups (vint sd)) c); entailer!).
-  destruct FCs as [FCc [FCl FCu]].
-  forward. forward. forward. forward. forward. forward.
-  match goal with |- context [temp _local ?v] => assert_PROP (v = loc_addr c lc) as Eloc end.
-  { entailer!. unfold loc_addr. rewrite arr_field_address by (auto; lia).
-    rewrite field_address_offset by auto with field_compatible.
-    destruct c; try contradiction. simpl. f_equal. rewrite Ptrofs.add_assoc. f_equal.
-    rewrite ptrofs_add_repr. reflexivity. }
-  rewrite Eloc.
-  assert_PROP (isptr base) as Hb.
-  { unfold cstring. Intros.
-    sep_apply (data_at_local_facts sh (tarray tschar (Zlength s + 1))). Intros.
-    match goal with H : field_compatible _ _ base |- _ => destruct H end.
-    entailer!. }
-  assert_PROP (forall id s', In (id, s') lit_table -> isptr (gv id)) as Hlits
-    by (sep_apply vmw_lits_isptr; entailer!).
-  match goal with H : parser_in _ _ _ true true _ _ _ |- _ =>
-    sep_apply (tok_arg_open gv s base t ot ps i j H Hb Hlits) end.
-  Intros sh' tv.
-  match goal with |- context [data_at Tsh tCompiler (?en, (?f0, (?ty0, (?locs0, (?lc0, (?ups0, ?sd0)))))) c] =>
-    sep_apply (loc_open en f0 ty0 locs0 lc0 ups0 sd0 c lc tv
-                 (Vint (Int.neg (Int.repr 1))) (Vint Int.zero) ltac:(lia) ltac:(auto)) end. Intros.
-  match goal with H : field_address tLocal (DOT _name) _ = _ |- _ => rename H into HNm end.
-  forward_call (sh', loc_addr c lc, t, tv).
-  all: try (split; [assumption | match goal with H : tok_typed _ |- _ => unfold tok_typed in H; destruct tv as [? [? [? ?]]]; exact H end]).
-  1: { entailer!.
-       assert (Hl : isptr (loc_addr c lc)) by (match goal with H : field_compatible tLocal _ (loc_addr c lc) |- _ => destruct H; auto end).
-       assert (Ht : isptr t) by (match goal with H : field_compatible tToken _ t |- _ => destruct H; auto end).
-       destruct (loc_addr c lc); try contradiction. destruct t; try contradiction.
-       simpl. rewrite ?Ptrofs.add_zero. try reflexivity. }
-  match goal with |- context [(data_at sh' tToken tv t -* ?Q)] =>
-    sep_apply (modus_ponens_wand (data_at sh' tToken tv t) Q) end.
-  Intros.
-  forward. forward.
-  match goal with |- context [(?P -* ?Q)] => sep_apply (modus_ponens_wand P Q) end.
-  match goal with H : exists o, tok_src _ _ _ tv o |- _ => destruct H as [o0 Ho0] end.
-  rewrite ?add_repr.
-  unfold cvalv.
-  entailer!.
-  eapply derives_trans; [| apply (cstate_close1p gv U sh s base c f _ r ccs L true true i j line ps t0 stk ty
-    (upd_Znth lc locs (locv tv (Vint (Int.neg (Int.repr 1))) (Vint Int.zero)))
-    (lc + 1) ups sd ar uc nm bs ls cap code lines vals vcap varr); auto].
-  2: { unfold chead_ok. rewrite Zlength_upd_Znth.
-       match goal with Hz : 0 <= ty <= 3 /\ _ |- _ => decompose [and] Hz end.
-       repeat split; auto; try lia.
-       intros a Ha. destruct (zeq a lc) as [-> | Hne].
-       - rewrite upd_Znth_same by lia. unfold local_in, locv.
-         split; [exists o0; auto | split; simpl; auto].
-       - rewrite upd_Znth_diff by lia. auto with zarith. }
-  cancel.
-Qed.

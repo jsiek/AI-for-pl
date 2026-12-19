@@ -9,7 +9,12 @@
            the check in the VST image, about a minute each):
            ok      a session with a result is charged its total_cost_usd;
            killed  a session cut off before its result is charged the
-                   meter's estimate from the stream, not $0.
+                   meter's estimate from the stream, not $0;
+  with     --with: the directories copied to with/<basename>/ without
+           build outputs; two directories with one basename refused;
+  once     --once: the fake `claude` runs once although the proof stays
+           open and budget is left for a restart (the check in the VST
+           image).
 
     python3 test_split.py [case ...]
 """
@@ -92,6 +97,8 @@ def case_stage():
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
 def ev(e): print(json.dumps(e), flush=True)
+if os.environ.get("FAKE_COUNT"):
+    open(os.environ["FAKE_COUNT"], "a").write("x")
 u = {"input_tokens": 1000, "cache_read_input_tokens": 100000,
      "cache_creation_input_tokens": 20000, "output_tokens": 1}
 ev({"type": "stream_event", "event": {"type": "message_start",
@@ -138,7 +145,62 @@ def case_meter():
     print("meter: ok")
 
 
-CASES = {"merge": case_merge, "stage": case_stage, "meter": case_meter}
+def case_with():
+    with tempfile.TemporaryDirectory() as d:
+        for f in ("a/x.v", "a/x.vo", "a/.x.aux", "a/.lia.cache",
+                  "a/stream_1.jsonl", "a/check_s.json", "a/check_1/r.json",
+                  "a/sub/y.v", "a/sub/y.glob", "b/z.v", "o/a/w.v"):
+            os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+            open(os.path.join(d, f), "w").write("x\n")
+        run = os.path.join(d, "run")
+        session.stage("libc-strlen", 1.0, run=run, inputs=[
+            os.path.join(d, "a"), os.path.join(d, "b") + "/"])
+        w = os.path.join(run, "with")
+        got = sorted(os.path.relpath(os.path.join(p, f), w)
+                     for p, _, fs in os.walk(w) for f in fs)
+        assert got == ["a/check_s.json", "a/sub/y.v", "a/x.v", "b/z.v"], got
+        try:
+            session.stage("libc-strlen", 1.0, run=os.path.join(d, "run2"),
+                          inputs=[os.path.join(d, "a"), os.path.join(d, "o/a")])
+            raise AssertionError("duplicate basename accepted")
+        except ValueError as e:
+            assert "named a" in str(e), e
+        assert not os.path.exists(os.path.join(d, "run2"))
+    print("with: ok")
+
+
+def case_once():
+    # libc-strlen with no starting proof stays open; $5 leaves room for a
+    # restart after the fake's $0.50, so only --once stops it
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "bin"))
+        fake = os.path.join(d, "bin", "claude")
+        open(fake, "w").write(FAKE)
+        os.chmod(fake, 0o755)
+        path0 = os.environ["PATH"]
+        os.environ["PATH"] = os.path.join(d, "bin") + os.pathsep + path0
+        os.environ["FAKE_MODE"] = "ok"
+        os.environ["FAKE_COUNT"] = os.path.join(d, "count")
+        s = None
+        try:
+            s = session.run("libc-strlen", 5.0, once=True,
+                            ledger_path=os.path.join(d, "budget.json"))
+            n = len(open(os.path.join(d, "count")).read())
+            assert n == 1 and len(s["sessions"]) == 1, (n, s["sessions"])
+            assert s["check"]["verdict"] != "PROVED", s["check"]["verdict"]
+        finally:
+            os.environ["PATH"] = path0
+            del os.environ["FAKE_COUNT"]
+            if s:
+                shutil.rmtree(s["run"])
+                for ext in (".tool", ".spend", ".stderr"):
+                    if os.path.exists(s["run"] + ext):
+                        os.remove(s["run"] + ext)
+    print("once: ok")
+
+
+CASES = {"merge": case_merge, "stage": case_stage, "meter": case_meter,
+         "with": case_with, "once": case_once}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or list(CASES):

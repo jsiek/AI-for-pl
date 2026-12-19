@@ -7,13 +7,20 @@ pre-pass, for every target (`targets.toml` files; `list` shows them).
     python3 Ariadne/ariadne/cli.py ready --target NAME
     python3 Ariadne/ariadne/cli.py check NAME PROOF_DIR [--no-coqchk]
     python3 Ariadne/ariadne/cli.py run NAME [--usd N] [--from RUN_DIR]
-                                       [--note FILE] [--dry-run]
+                                       [--note FILE] [--with DIR ...]
+                                       [--once] [--dry-run]
     python3 Ariadne/ariadne/cli.py split NAME PLAN --from DIR [--dry-run]
 
 `check` writes PROOF_DIR/check_NAME.json and manifest_NAME.json; `run`
 creates runs/NAME/run-<time>/, `split` runs/NAME/split-<time>/ with one
 run per group of PLAN in parallel (split.py); both are metered and
 charged to runs/budget.json (paid: owner-approved budgets only).
+
+`run` also takes general briefs (merge group results, strengthen specs):
+--note FILE is appended to the task; each --with DIR (repeatable) is
+copied into the run as with/<basename of DIR>/, without build outputs,
+for the agent to read; --once ends the run when its first session ends,
+with no restart while the proof is open.
 """
 import argparse
 import json
@@ -47,6 +54,10 @@ def main(argv):
     p.add_argument("--usd", type=float)
     p.add_argument("--from", dest="previous", metavar="RUN_DIR")
     p.add_argument("--note", help="a file appended to the task")
+    p.add_argument("--with", dest="inputs", action="append", default=[],
+                   metavar="DIR", help="copied into the run as with/<DIR>/")
+    p.add_argument("--once", action="store_true",
+                   help="one session: no restart while the proof is open")
     p.add_argument("--turns", type=int, default=2000)
     p.add_argument("--seconds", type=int, default=10 * 3600)
     p.add_argument("--dry-run", action="store_true")
@@ -83,7 +94,7 @@ def main(argv):
     else:
         note = a.note and open(a.note).read()
         s = session.run(a.name, a.usd, a.previous, note, a.turns, a.seconds,
-                        dry_run=a.dry_run)
+                        dry_run=a.dry_run, inputs=a.inputs, once=a.once)
         print(json.dumps({k: v for k, v in s.items() if k != "check"},
                          indent=1))
         if "check" in s:

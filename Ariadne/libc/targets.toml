@@ -63,6 +63,14 @@ goals.body_memcpy = "semax_body Libc.spec_memcpy.Vprog Gprog Libc.memcpy.f_memcp
 extra = ["Goal VST.veric.initial_world.find_id Libc.memcpy._memcpy Gprog = Some (snd Libc.spec_memcpy.memcpy_spec). Proof. reflexivity. Qed."]
 
 [[target]]
+unit = "memcmp"
+specs = "memcmp"
+functions = "`memcmp`"
+files."memcmp.c" = { preprocess = ["src/string/memcmp.c"], root = "libc/musl-1.2.6", includes = ["obj/shim", "arch/x86_64", "arch/generic", "obj/src/internal", "src/include", "src/internal", "obj/include", "include"] }
+goals.body_memcmp = "semax_body Libc.spec_memcmp.Vprog Gprog Libc.memcmp.f_memcmp Libc.spec_memcmp.memcmp_spec"
+extra = ["Goal VST.veric.initial_world.find_id Libc.memcmp._memcmp Gprog = Some (snd Libc.spec_memcmp.memcmp_spec). Proof. reflexivity. Qed."]
+
+[[target]]
 unit = "isupper"
 specs = "isupper"
 functions = "`isupper`"

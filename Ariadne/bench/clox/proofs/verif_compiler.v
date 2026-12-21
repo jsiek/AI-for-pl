@@ -58,4 +58,3 @@ Proof.
   entailer!.
   rewrite arr_field_address by (auto; lia). reflexivity.
 Qed.
-Lemma body_forStatement : semax_body Vprog Gprog f_forStatement forStatement_spec. Proof. Admitted.

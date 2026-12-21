@@ -1,7 +1,7 @@
 {
  "target": "clox",
  "verdict": "NOT PROVED",
- "recheck": "python3 Ariadne/ariadne/cli.py check clox Ariadne/runs/clox/specs-20261218",
+ "recheck": "python3 Ariadne/ariadne/cli.py check clox Ariadne/runs/clox/run-20261221-091316",
  "inputs_sha256": {
   "ariadne_tactics.v": "26589ccef914b8884350d400ccdefce9eda9f8d2baa25c6c47eadb47b705233c",
   "chunk.c": "05d6e37635788b5f077107bb23020089bf0678715aa29ccb3385aff9a36be765",
@@ -32,6 +32,7 @@
   "grp_compiler7.v": "f6d9312e55abe5c65a701619ed432bec6b87119a18d246317bdde905224e0f04",
   "grp_compiler8.v": "533b9c2b8ac3761484d9430f0e6d25144d79e2d28d919c1ef2330c63a7ced66f",
   "grp_compiler9.v": "3100b160a06e21d9a4b22cc96c6318005dc57b57d2487a95c9f5663cf6b02a0b",
+  "grp_for.v": "64930bab6a307d91fa1eb1d72a99d547f38071829c40ff0a5a89fc1e7df86375",
   "grp_newfn.v": "c85789bf8886cb86afc59f2b22eb33db0cfb1e7944df14ac7d9a06c40d8c2d8e",
   "grp_objects.v": "23028f01521c0937ee9ba1d0ff77a4984e3e8c3b6b67fbfcdc2afc826af37bd3",
   "grp_run.v": "03e502a1df80c734bf9a6eb3683df000aa299f519b07ca87bec29c5bb66420c5",
@@ -53,8 +54,8 @@
   "value.c": "78d0af51f41e534698d6adcf9270b255346abe6c52941c45f2d033894d3188f5",
   "value.h": "8576bfefbc8c01d23f42ed231479fb8430aa903e13ec5b2f89b43d8d190ee04f",
   "verif_alloc.v": "0216191567122af3c4ec69bc03bedc3ee1af34041bd49f8449eb1417cf97ce95",
-  "verif_clox.v": "f3002126ddbd8b48d840fe80d5e726a6f9cfda7250430d5f87859cfc886cd962",
-  "verif_compiler.v": "3ba25827b56ea131d3a8a80916d982d55d1f70ee29ddda57b58464a678db4deb",
+  "verif_clox.v": "7312caac741e3f2d0634de523012d47251d772250f237c04229cd4155014f316",
+  "verif_compiler.v": "679ffb2ed7ae7a538feda812d219484ba7e1ca0168f1e0d5a6ce4ea1edfe8d0b",
   "verif_compiler2.v": "60669350baf93eddad51d81dba60533980bcc10df5c69625559e4a2528a39f58",
   "verif_free.v": "d7f129e1bfdd96abe935e8d528ff7e0195b00dc6a598880299b0443d2b0b9fd7",
   "verif_ident.v": "4fcea78ed238987aef7523f80c2067043826b276c50e9d43ad1995cfb95e87f7",
@@ -123,6 +124,7 @@
   "grp_capture.v",
   "grp_run.v",
   "grp_vmcall.v",
+  "grp_for.v",
   "verif_clox.v"
  ],
  "target_sha256": "3f63fd0a18478eba1b12d47b045822857923a5246928557ff79e211d34400192",
@@ -133,7 +135,7 @@
   "ariadne/targets.py": "50d30e2373daf380ef5e150c5a51b717ccfd44f1accfba48c1f92af13c24c0ec",
   "ariadne/lint/post_lint.py": "74b0a17b077985a4edcbce806f8debcf7945e926062bb67d629b851706eb9de0",
   "ariadne/lint/PostLint.v": "58630ac8bf57e9180af17d78a42e932179988edd4284cfe384abcfe709245a63",
-  "runs/clox/specs-20261218/proof_files.txt": "58895378266ee81feb01150f56840876cedbccfcb0b2d7885904015df96a38f4"
+  "runs/clox/run-20261221-091316/proof_files.txt": "57b8df1a206572a7bd22fefe4d57743e62ee9bba4dd680ebf603d565b98ba8c1"
  },
  "trusted": [
   "Clox.spec_clox.FILE_handle",
@@ -164,8 +166,7 @@
   "Clox.spec_clox.body_fread",
   "Clox.spec_clox.body_fwrite",
   "Clox.spec_clox.body_realloc",
-  "Clox.spec_clox.body_strtod",
-  "Clox.verif_compiler.body_forStatement"
+  "Clox.spec_clox.body_strtod"
  ],
  "tools": {
   "coqc": "The Rocq Prover, version 9.0.1",

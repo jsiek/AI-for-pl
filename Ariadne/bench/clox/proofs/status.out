@@ -9,10 +9,10 @@ spec changes, 134; the initString invariant, 134 (errorAt was still a
 stub); split5 (compiler, objects) and split6 (VM) merged, 148; the
 internal spec changes below, 162.
 
-Open (2):
-- forStatement: no spec blocker known; a partial proof (through
-  beginScope, consume and the initializer clause) is in
-  ../notes/run_partial/forStatement_draft.v.
+forStatement (2026-12-21, capped run, $3.27; grp_for.v, no spec
+change): 163 of 164 proved.
+
+Open (1):
 - run: 11 of 37 opcode cases plus default proved in
   ../notes/run_partial/run_body.v (on run_lemmas.v; push calls there
   still need the `, false` ni argument).

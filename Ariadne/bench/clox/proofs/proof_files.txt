@@ -45,4 +45,5 @@ grp_vmhelp.v
 grp_capture.v
 grp_run.v
 grp_vmcall.v
+grp_for.v
 verif_clox.v

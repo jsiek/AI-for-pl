@@ -1,3 +1,5 @@
+{-# OPTIONS --prop #-}
+
 module All where
 
 -- File Charter:
@@ -28,6 +30,13 @@ import CompileTyping
 ------------------------------------------------------------------------
 
 import GradualGuarantee
+
+------------------------------------------------------------------------
+-- Relational parametricity and free theorems (notes/parametricity.md)
+------------------------------------------------------------------------
+
+import Parametricity
+import FreeTheorems
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

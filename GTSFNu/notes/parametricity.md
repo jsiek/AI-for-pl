@@ -24,8 +24,9 @@ following the paper check [param-paper-check.md](param-paper-check.md)
 - [x] `parametricity-compileᴱ`
 - [x] Free theorems, exact: identity, choice, constant, empty,
   iteration at the identity (`FreeKit`, `FreeTheorems`)
-- [ ] `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`), alternative (a) of the paper
-  check, Section 3: not done (Section 10)
+- [x] `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`), alternative (a) of the paper
+  check, Section 3: the first argument under reflexive proxies
+  (Section 10)
 
 
 ## 2. What changed from GTSFImp
@@ -137,13 +138,15 @@ seals and unseals, `bot`.  No row inspects an arbitrary relation
 
 ## 8. Size
 
-Clean build of `GTSFNu` (`make clean; make check`): 184 s.
+Clean build of `GTSFNu` (all `*.agdai` deleted, then `make check`):
+192 s.
 
-The parametricity development is 5,310 lines in 24 files (top-level
+The parametricity development is 5,690 lines in 24 files (top-level
 `ParamWorld`, `ParamRelation`, `Parametricity`, `FreeTheorems`,
 `Resizing`, and `proof/Param/`), against GTSFImp's 9,847 lines in 37
-files.  The free theorems are 1,149 of the 5,310 (`FreeKit` 708,
-`proof/Param/FreeTheorems` 369, top-level `FreeTheorems` 72).
+files.  The free theorems are 1,529 of the 5,690 (`FreeKit` 896,
+`proof/Param/FreeTheorems` 545, top-level `FreeTheorems` 88); `free-k`
+added 380 lines.
 
 
 ## 9. Free theorems
@@ -156,11 +159,14 @@ moves through frames (`𝒪-frame`) and follows from `ℰ` where related
 values satisfy Q (`ℰ-𝒪`); `adequate` reads Q off a terminating run.
 
 **Definition: the chosen relation.**  The binder's pair carries
-`SealR A A′ P`: sealed at the closed types A, A′, with payloads that
-are weakenings of closed values related by P (`Lift P`).  The binder
-lemma `binder𝒪` uses the term's own `∀` clause at that pair; the
-reveal's seals and unseals are handled by `seal𝒱`, `unseal𝒪`,
-`apply𝒪`, `applySeal`, `sealApp` and `idWrap𝒱`.
+`SealR` of `Chosen A A′ P`: sealed at the closed types A, A′, with
+payloads related by P, any relation closed under weakening.  The five
+theorems below take `P = Lift P₀`, weakenings of closed values related
+by P₀; `free-k` takes another (Section 10).  The binder lemma
+`binder𝒪` uses the term's own `∀` clause at that pair; the reveal's
+seals and unseals are handled by `seal𝒱`, `unseal𝒪`, `apply𝒪`,
+`applySeal`, `sealApp` and `idWrap𝒱`, at any variable pinned to the
+pair (`At X`).
 
 Example (`free-id`, `A = ℕ ⇒ ℕ`, `V = g`): the reveal is `α♯ ↦ α♭`;
 `g ⟨α♯⟩` is related at `X` because `(g, g) ∈ P = {(V, V′) | V ≐ g}`;
@@ -177,6 +183,7 @@ every closed type and every value argument:
 | `free-const` | `∀X. X ⇒ ι` | at any A, A′, a, a′: one constant κ |
 | `free-empty` | `∀X. X` | no run returns a value |
 | `free-iter-id` | `∀X. (X ⇒ X) ⇒ X ⇒ X` | at `λx. x` and z: `W ≐ z` |
+| `free-k` | `∀X. ∀Y. X ⇒ Y ⇒ X` | `IdWrap a W` (Section 10) |
 
 The relational forms (`ident-rel`, `choice-rel`, `iter-rel`: two runs
 at A and A′ with arguments related by P, results in `Lift P`) are in
@@ -184,19 +191,55 @@ at A and A′ with arguments related by P, results in `Lift P`) are in
 into the exact forms.
 
 
-## 10. `free-k`: not done
+## 10. `free-k`: the first argument under reflexive proxies
 
-`free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`) is not exact (the paper check, run 2:
-`k2 [ℕ⇒ℕ] [𝔹] g true` returns `g ⟨p⟩ ⟨p⟩`).  Alternative (a) was
-chosen: the result is the first argument under reflexive proxies.
-Its proof needs what the five theorems above do not:
+Example (the paper check, run 2): `k2 [ℕ⇒ℕ] [𝔹] g true` returns
+`g ⟨p⟩ ⟨p⟩` with `p = id_ℕ ↦ id_ℕ`.  The outer binder's coercion, at
+`⇑A ⇒ Y ⇒ ⇑A`, is `q⁻ ↦ (β♯ ↦ q⁺)`.  The generator builds `q⁻` and
+`q⁺` at `⇑A = ℕ ⇒ ℕ`, which has no occurrence of Y, and gives
+`q⁻ = q⁺ = p`, not `id` (`id` is only at atoms).  So `g` is wrapped
+once on the way in (`g ⟨p⟩`) and once more on the way out.  At
+`A = ι` the proxies are `id ι`, which step away, and the result is the
+argument itself.
 
-- a payload relation closed under reflexive proxies at closed types
-  (`a ⟨q⟩` for `q` built from `id` at atoms, `↦` and `∀ᶜ`), in place
-  of `Lift P`;
-- the inner binder's value `V ⟨∀ᶜ c⟩` carried through the outer
-  binder: `ν-step`, the type application of a `∀ᶜ` proxy, and the
-  value's `∀` clause at a second chosen pair;
-- the chosen-pair kit (`Chosen` in `FreeKit`) for two variables.
+**Definition: reflexive proxies.**  `Refl⇝ q`: q is built from `id`
+at atoms, `↦` and `∀ᶜ`.  `IdWrap V W`: W is V under zero or more such
+coercions.  Run 2's result is `IdWrap g (g ⟨p⟩ ⟨p⟩)`.  `refl-gen`:
+the generated coercions at a type with no occurrence of the variable
+are reflexive.
 
-None of this touches the relation or the fundamental theorem.
+```agda
+free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F a b : Term 0} {A B : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero))
+  → Value a → Value b
+  → tyApp (tyApp F (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero)) A)
+      (⇑ᵗ A ⇒ ＇ zero ⇒ ⇑ᵗ A) B · a · b —↠[ χs ] W
+  → Value W
+  → ∥ Kit.IdWrap res (wkTm (0≼ m) a) W ∥
+```
+
+**Proof** (`Kfun` in `proof/Param/FreeTheorems.agda`).  Two chosen
+relations: X's pair carries "a and a′ under reflexive proxies"
+(`Wrap a a′`), Y's pair carries any two values.
+
+1. The inner binder (`binder𝒪`) gives `V ⟨∀ᶜ c⟩` with V related at
+   `∀Y. X ⇒ Y ⇒ X` under X's pair.  The outer binder's `ν-step` and
+   `β-∀•` reach `(V •) ⟨c⟩ ⟨q⁻ ↦ β♯ ↦ q⁺⟩`, with `V •` related at
+   `X ⇒ Y ⇒ X` under both pairs (V's own `∀` clause at Y's pair).
+2. `· a`: `a ⟨q⁻⟩` is a value or steps to a (`refl𝒪`); either way it
+   is in `Wrap a a′`, so `c`'s `α♯` seals it at X (`applySeal`).
+3. `· b`: `b ⟨β♯⟩ ⟨id β⟩` steps to `b ⟨β♯⟩`, related at Y
+   (`idArgℰ`).
+4. The result is sealed at X; `α♭` opens it to a payload in
+   `Wrap a a′` (`unsealAt`), and `q⁺` adds at most one reflexive
+   proxy (`refl𝒪`).
+
+The kit was generalized, not copied: `ℰ-𝒪` keeps any invariant
+(`Keep`, `Hyp`), `At X` pins any variable of an interpretation,
+`Chosen` takes any relation closed under weakening, and `apply𝒪` takes
+the application's `ℰ`.  The relation and the fundamental theorem are
+unchanged.  `free-k` has no relational form and no `compileᴱ` form;
+`Kfun` itself is relational (types A, A′, B, B′, arguments a, a′,
+b, b′).

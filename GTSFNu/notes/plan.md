@@ -337,8 +337,8 @@ are recorded there (Section 3) for a decision.  The binder's case is
 the cast lemma plus weakening, with no reveal lemma, closure lemma or
 compositionality.  The Agda port followed; its result is below.
 
-**Result (2026-12-18), draft PR #272.**  `make check` passes
-(`--safe`, no postulates, no holes; clean build 184 s).  Design
+**Result (2026-12-21), draft PR #272: done.**  `make check` passes
+(`--safe`, no postulates, no holes; clean build 192 s).  Design
 note: `notes/parametricity.md`.
 * Proved: the open fundamental property (`fundamental`, contexts
   `liftsᵗ Δ`), `parametricity` for closed terms,
@@ -346,12 +346,13 @@ note: `notes/parametricity.md`.
   exact for every closed type and every value argument: `free-id`
   (`W ≐ V`), `free-id-compileᴱ`, `free-choice`, `free-const`,
   `free-empty`, `free-iter-id`.
-* Not done: `free-k` (alternative (a)); what it needs is in the design
-  note, Section 10.  No lemma was found false.
-* Size: 5,310 lines in 24 files (top-level `ParamWorld`,
+* `free-k` (alternative (a)): the result is the first argument under
+  reflexive proxies (`IdWrap`), which admits run 2's `g ⟨p⟩ ⟨p⟩`;
+  design note, Section 10.  No lemma was found false.
+* Size: 5,690 lines in 24 files (top-level `ParamWorld`,
   `ParamRelation`, `Parametricity`, `FreeTheorems`, `Resizing`, and
   `proof/Param/`), against GTSFImp's 9,847 lines in 37 files; the free
-  theorems are 1,149 of them.
+  theorems are 1,529 of them.
 * Deleted relative to GTSFImp's `proof/Param`: `Reveal`, `RevealKit`,
   `RevealPair`, `RevealR`, `RevealSyntax`, `Closure`, `ClosureR`,
   `Comp`, `CompatConv`, `CompatTyApp`, `CompatTyAbs`, `CastInst`,

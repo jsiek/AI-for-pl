@@ -360,6 +360,16 @@ note: `notes/parametricity.md`.
   `Refl`, `SealFree` and the semantic entries.  Added: `CastBind` (the
   binder, shared by `compat-ν` and the cast lemma's `ν̅` row).
 
+**IdWrap ⊆ 𝒱 paper check (2026-12-21), draft PR #274.**  The lemma
+"a value under reflexive proxies is related to the bare value" holds if
+each proxy's type is the relation's type
+(`notes/idwrap-paper-check.md`, runs in `notes/IdWrapRuns.agda`);
+without that premise `$3 ⟨id_ℕ → id_ℕ⟩` against `$3` at `ℕ` is a
+counterexample.  Composition (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`) would follow
+relationally: `F [ℕ⇒ℕ] [ℕ⇒ℕ] (λh. λx. h x) g` returns
+`λx. (g ⟨p⟩ ⟨p⟩) x`, related at `ℕ ⇒ ℕ` to `f g`'s `λx. g x`, not equal
+to it under proxies.  The Agda proof is not started.
+
 **Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
 PR #247) for GTSFNu: the fundamental property of a relational
 interpretation for cast-calculus terms typed in a source-shaped

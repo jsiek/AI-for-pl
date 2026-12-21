@@ -43,7 +43,11 @@ The argument becomes `g ⟨id_{ℕ⇒ℕ}⟩`, which `β-id` turns into `g`
 before `α♯` seals it, and the result `g ⟨id_{ℕ⇒ℕ}⟩` steps to `g`.  The
 run returns exactly `g`.  So `free-k` holds exactly, with `R_X =
 {(g, g)}`, and `Refl⇝`, `IdWrap`, `refl-gen`, `refl𝒪` and the
-IdWrap ⊆ 𝒱 lemma are not needed.
+IdWrap ⊆ 𝒱 lemma are not needed.  Likewise composition
+(`notes/IdWrapRuns.agda`, `comp2`): `F [ℕ⇒ℕ] [ℕ⇒ℕ] (λh. λx. h x) g`
+returns `λx. (g ⟨p⟩ ⟨p⟩) x` today; under (b) both proxies are
+`id_{ℕ⇒ℕ}` and step away before `f` is called, so it returns
+`λx. g x`, which is what `f g` returns.
 
 
 ## 2. Syntax: `id` at every type

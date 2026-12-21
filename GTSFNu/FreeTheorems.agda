@@ -17,13 +17,17 @@ module FreeTheorems where
 --   * `free-empty` (`∀X. X`): no type application returns a value.
 --   * `free-iter-id` (`∀X. (X ⇒ X) ⇒ X ⇒ X`): at the identity and z, the
 --     result is z.
+--   * `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`): the result is a under zero or more
+--     reflexive proxies (`IdWrap`: coercions built from `id` at atoms,
+--     `↦` and `∀ᶜ`).  It is not exact: at A = ℕ ⇒ ℕ the generated
+--     coercions wrap a in `id ↦ id` twice.
 
 open import Data.Empty using (⊥)
-open import Data.Fin using (zero)
+open import Data.Fin using (zero; suc)
 open import Data.List using ([])
 open import Data.Nat using (ℕ)
 
-open import Types using (Ty; Base; ＇_; ‵_; _⇒_; `∀)
+open import Types using (Ty; Base; ＇_; ‵_; _⇒_; `∀; ⇑ᵗ)
 open import TyStore using (store-empty)
 open import Primitives using (Const; constTy)
 open import CastTerms
@@ -32,6 +36,7 @@ open import Reduction using (StoreChanges; _—↠[_]_)
 open import Resizing using (Resizing; _≐_; _∨_; _∧_; ∥_∥; ∃ₚ-syntax)
 open import ParamWorld using (wkTm; 0≼)
 open import Elaborate using (tyApp)
+import proof.Param.FreeKit as Kit
 import proof.Param.FreeTheorems as Free
 
 free-choice : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
@@ -70,3 +75,14 @@ free-iter-id : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
   → Value W
   → W ≐ wkTm (0≼ m) z
 free-iter-id res d vz = Free.iter res d vz
+
+free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F a b : Term 0} {A B : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero))
+  → Value a → Value b
+  → tyApp (tyApp F (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero)) A)
+      (⇑ᵗ A ⇒ ＇ zero ⇒ ⇑ᵗ A) B · a · b —↠[ χs ] W
+  → Value W
+  → ∥ Kit.IdWrap res (wkTm (0≼ m) a) W ∥
+free-k res d va vb = Free.k res d va vb

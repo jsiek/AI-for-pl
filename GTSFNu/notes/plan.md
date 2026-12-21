@@ -443,6 +443,19 @@ rules go (bringing the grounds to c26's `α | ι | ★→★`, line 2454), with
 their cost measured on the Step 2 development.
 
 
+## Design alternatives to consider later
+
+### `id_A` at every type (c26's design)
+
+`notes/alt-id-at-every-type.md`, recorded 2026-12-21.  Example: run 2
+of the Step 3 paper check, `k2 [ℕ⇒ℕ] [𝔹] g true`, returns
+`g ⟨p⟩ ⟨p⟩` with `p = id_ℕ → id_ℕ`; if `id_A` exists at every `A`, the
+generator emits `id_{ℕ⇒ℕ}` in place of `p`, `β-id` removes it, and the
+run returns `g`.  Then `free-k` is exact and `IdWrap` goes.  The catch:
+`V ⟨id_{★⇒★} !⟩` is stuck; the note recommends two new rules that
+rewrite it to the canonical tag (fix (b1)), as a step of its own.
+
+
 ## Decisions
 
 1. **Directory name**: `GTSFNu` (decided 2026-12-14).

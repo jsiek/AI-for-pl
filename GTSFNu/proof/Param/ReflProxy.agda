@@ -23,7 +23,8 @@ module proof.Param.ReflProxy (res : Resizing) where
 --   * `argL`, `argR`, `argLR`: a related function applied to a related
 --     argument under a proxy on one or both sides.
 --   * `idWrapL𝒱`, `idWrapR𝒱`: the corollary for `IdWrap`, values under
---     any number of typed reflexive proxies.
+--     any number of typed reflexive proxies.  `reflℰ`: proxies around
+--     values in a context, which are values or step away.
 
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (ℕ; zero; suc)
@@ -268,6 +269,30 @@ argLR k D r eS eS′ r′ eR eR′ u u′ vW vW′ hU hW | inj₁ (_ 《 i 》) 
   argR k D r′ eR eR′ u′ (vW 《 i 》) vW′ hU (wrapL𝒱 k D r i eS eS′ vW vW′ hW)
 argLR k D r eS eS′ r′ eR eR′ u u′ vW vW′ hU hW | inj₂ s =
   ℰ-stepL k (ξ-·₂ u (pure-step s) refl) (argR k D r′ eR eR′ u′ vW vW′ hU hW)
+
+-- reflexive proxies around values in contexts C, C′: values under
+-- proxies, or one step away
+reflℰ : ∀ k {w : World k m n} {ρ : Interp Δ m n} {B}
+  {C : Term m → Term m} {C′ : Term n → Term n}
+  → (∀ {M M₁} → M —→ M₁ → C M —→[ keep ] C M₁)
+  → (∀ {M M₁} → M —→ M₁ → C′ M —→[ keep ] C′ M₁)
+  → ∀ {T T′ V V′ U U′} {μ μ′ S₁ S₂ S₁′ S₂′} {g : μ ⊢ S₁ ⇝ S₂}
+    {g′ : μ′ ⊢ S₁′ ⇝ S₂′}
+  → Value U → Value U′ → IdWrap T V U → IdWrap T′ V′ U′
+  → Refl⇝ g → S₁ ≡ T → S₂ ≡ T → Refl⇝ g′ → S₁′ ≡ T′ → S₂′ ≡ T′
+  → (∀ {U₁ U₁′} → Value U₁ → Value U₁′ → IdWrap T V U₁
+     → IdWrap T′ V′ U₁′ → ℰ k w ρ B (C U₁) (C′ U₁′))
+  → ℰ k w ρ B (C (U ⟨ g ⟩)) (C′ (U′ ⟨ g′ ⟩))
+reflℰ k sC sC′ u u′ iw iw′ r e₁ e₂ r′ e₁′ e₂′ K
+  with reflStep r u | reflStep r′ u′
+reflℰ k sC sC′ u u′ iw iw′ r e₁ e₂ r′ e₁′ e₂′ K | inj₁ v | inj₁ v′ =
+  K v v′ (wrapped iw r e₁ e₂) (wrapped iw′ r′ e₁′ e₂′)
+reflℰ k sC sC′ u u′ iw iw′ r e₁ e₂ r′ e₁′ e₂′ K | inj₁ v | inj₂ s′ =
+  ℰ-stepR k (sC′ s′) (K v u′ (wrapped iw r e₁ e₂) iw′)
+reflℰ k sC sC′ u u′ iw iw′ r e₁ e₂ r′ e₁′ e₂′ K | inj₂ s | inj₁ v′ =
+  ℰ-stepL k (sC s) (K u v′ iw (wrapped iw′ r′ e₁′ e₂′))
+reflℰ k sC sC′ u u′ iw iw′ r e₁ e₂ r′ e₁′ e₂′ K | inj₂ s | inj₂ s′ =
+  ℰ-stepR k (sC′ s′) (ℰ-stepL k (sC s) (K u u′ iw iw′))
 
 -- a value under typed reflexive proxies is related wherever the value is
 idWrapL𝒱 : ∀ k {w : World k m n} {ρ : Interp Δ m n} (A : Ty Δ)

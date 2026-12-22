@@ -750,6 +750,30 @@ module Chosen (A A′ : Ty 0) (P : Post)
           (SealAt.T s′) (SealAt.U s) (SealAt.U s′))
         (pair-unique {w = w} pin₀ (pinAt a)) rel)
 
+  -- values related at X are sealed at the pair, with payloads related
+  -- by P: K holds of such values, so of these
+  sealView : ∀ j {m n} {w : World (suc j) m n} {ρ : Interp Δ m n}
+    {X α α′} → At X α α′ (suc j) w ρ
+    → ∀ {W W′} → Value W → Value W′ → 𝒱 (suc j) w ρ (＇ X) W W′
+    → (K : Term m → Term n → Prop)
+    → (∀ {μ μ′} {md : μ ‼ α ≡ X♯} {md′ : μ′ ‼ α′ ≡ X♯} {U U′}
+       → Value U → Value U′ → P j U U′
+       → K (U ⟨ _♯_ {μ = μ} α (wkTy (0≼ m) A) ⦃ md ⦄ ⟩)
+           (U′ ⟨ _♯_ {μ = μ′} α′ (wkTy (0≼ n) A′) ⦃ md′ ⦄ ⟩))
+    → K W W′
+  sealView j {m} {n} {w} {α = α} {α′} a vW vW′ h K k =
+    go vW vW′ (sealedAt j a h)
+    where
+    go : ∀ {W₀ W₀′} → Value W₀ → Value W₀′
+      → ∃ₚ[ s ∈ SealAt α W₀ ] ∃ₚ[ s′ ∈ SealAt α′ W₀′ ]
+          SealR j ⌊ w ⌋ (SealAt.T s) (SealAt.T s′) (SealAt.U s)
+            (SealAt.U s′)
+      → K W₀ W₀′
+    go (v₀ 《 i 》) (v₀′ 《 i′ 》)
+        (seal-view T U a₁ refl , (seal-view T′ U′ a₁′ refl
+          , (refl , (refl , l)))) =
+      k v₀ v₀′ l
+
   -- an unseal at the pair opens a value related at X
   unseal𝒪 : ∀ j {m n} {w : World j m n} {ρ : Interp Δ m n} {X α α′}
     {Q : Post}
@@ -763,23 +787,13 @@ module Chosen (A A′ : Ty 0) (P : Post)
     → 𝒪 j Q (U₀ ⟨ _♭_ {μ = νL} α R ⦃ md ⦄ ⟩)
         (U₀′ ⟨ _♭_ {μ = νR} α′ R′ ⦃ md′ ⦄ ⟩)
   unseal𝒪 zero a f eR eR′ v v′ h = tt
-  unseal𝒪 (suc j) {w = w} {α = α} {α′ = α′} {Q = Q} a f {νL} {νR} {R} {R′}
-      ⦃ md ⦄ ⦃ md′ ⦄ eR eR′ v v′ h =
-    go v v′ (sealedAt j a h)
-    where
-    go : ∀ {U₀ U₀′} → Value U₀ → Value U₀′
-      → ∃ₚ[ s ∈ SealAt α U₀ ] ∃ₚ[ s′ ∈ SealAt α′ U₀′ ]
-          SealR j ⌊ w ⌋ (SealAt.T s) (SealAt.T s′) (SealAt.U s)
-            (SealAt.U s′)
-      → 𝒪 (suc j) Q (U₀ ⟨ _♭_ {μ = νL} α R ⦃ md ⦄ ⟩)
-          (U₀′ ⟨ _♭_ {μ = νR} α′ R′ ⦃ md′ ⦄ ⟩)
-    go (u 《 i 》) (u′ 《 i′ 》)
-        (seal-view T U a₁ refl , (seal-view T′ U′ a₁′ refl
-          , (refl , (refl , l)))) =
-      𝒪-antiL (pure-step (sealUnseal ⦃ md = a₁ ⦄ ⦃ md′ = md ⦄ u (sym eR)))
-        (𝒪-antiR j (↠-step (pure-step (sealUnseal ⦃ md = a₁′ ⦄
-            ⦃ md′ = md′ ⦄ u′ (sym eR′))) ↠-refl)
-          (𝒪-val j u u′ (f u u′ l)))
+  unseal𝒪 (suc j) {Q = Q} a f ⦃ md ⦄ ⦃ md′ ⦄ eR eR′ v v′ h =
+    sealView j a v v′ h (λ x y → 𝒪 (suc j) Q (x ⟨ _ ⟩) (y ⟨ _ ⟩))
+      (λ {_} {_} {a₁} {a₁′} u u′ l →
+        𝒪-antiL (pure-step (sealUnseal ⦃ md = a₁ ⦄ ⦃ md′ = md ⦄ u (sym eR)))
+          (𝒪-antiR j (↠-step (pure-step (sealUnseal ⦃ md = a₁′ ⦄
+              ⦃ md′ = md′ ⦄ u′ (sym eR′))) ↠-refl)
+            (𝒪-val j u u′ (f u u′ l))))
 
   -- an unseal frame, around values related at X
   unsealAt : ∀ {Δ} {X : Fin Δ} {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀}
@@ -852,22 +866,9 @@ module Chosen (A A′ : Ty 0) (P : Post)
            ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩) · U)
         (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
            ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩) · U′)
-  idℰ j {w = w} {ρ = ρ} {X = X} {α = α} {α′ = α′} a {νL} {νR} {R} {R′}
-      ⦃ o ⦄ ⦃ s ⦄ ⦃ o′ ⦄ ⦃ s′ ⦄ iR iR′ vU vU′ h =
-    go vU vU′ (sealedAt j a h)
-    where
-    go : ∀ {U₀ U₀′} → Value U₀ → Value U₀′
-      → ∃ₚ[ t ∈ SealAt α U₀ ] ∃ₚ[ t′ ∈ SealAt α′ U₀′ ]
-          SealR j ⌊ w ⌋ (SealAt.T t) (SealAt.T t′) (SealAt.U t)
-            (SealAt.U t′)
-      → ℰ (suc j) w ρ (＇ X)
-          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νL} α R ⦃ o ⦄
-             ↦ _♯_ {μ = νL} α R ⦃ s ⦄ ⟩) · U₀)
-          (((ƛ (` 0)) ⟨ _♭_ {μ = flipᵐ νR} α′ R′ ⦃ o′ ⦄
-             ↦ _♯_ {μ = νR} α′ R′ ⦃ s′ ⦄ ⟩) · U₀′)
-    go (v₀ 《 i 》) (v₀′ 《 i′ 》)
-        (seal-view T U a₁ refl , (seal-view T′ U′ a₁′ refl
-          , (refl , (refl , l)))) =
+  idℰ j {w = w} {ρ = ρ} a ⦃ o ⦄ ⦃ s ⦄ ⦃ o′ ⦄ ⦃ s′ ⦄ iR iR′ vU vU′ h =
+    sealView j a vU vU′ h (λ x y → ℰ (suc j) w ρ _ (_ · x) (_ · y))
+      (λ {_} {_} {a₁} {a₁′} v₀ v₀′ l →
       ℰ-antiR (suc j) (⊒-refl {w = w})
         (↠-step (pure-step (β-⇒ (ƛ _) (v₀′ 《 seal ⦃ a₁′ ⦄ 》)))
           (↠-step (ξ-⟨⟩ (ξ-·₂ (ƛ _) (pure-step (sealUnseal
@@ -880,7 +881,7 @@ module Chosen (A A′ : Ty 0) (P : Post)
               (ℰ-stepL j (ξ-⟨⟩ (pure-step (β v₀)) refl)
                 (ℰ-val j (v₀ 《 seal ⦃ s ⦄ 》) (v₀′ 《 seal ⦃ s′ ⦄ 》)
                   (seal𝒱 j (At-down a) ⦃ md = s ⦄ ⦃ md′ = s′ ⦄
-                    (isA-at iR) (isA-at iR′) l))))))
+                    (isA-at iR) (isA-at iR′) l)))))))
 
   -- the wrapped identity is related at X ⇒ X
   idWrap𝒱 : ∀ j {m n} {w : World j m n} {ρ : Interp Δ m n} {X α α′}

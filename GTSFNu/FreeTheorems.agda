@@ -19,9 +19,12 @@ module FreeTheorems where
 --     result is z.
 --   * `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`): the result is a under zero or more
 --     reflexive proxies of type A ⇝ A (`IdWrap`: coercions built from
---     `id` at atoms,
---     `↦` and `∀ᶜ`).  It is not exact: at A = ℕ ⇒ ℕ the generated
---     coercions wrap a in `id ↦ id` twice.
+--     `id` at atoms, `↦` and `∀ᶜ`).  It is not exact: at A = ℕ ⇒ ℕ the
+--     generated coercions wrap a in `id ↦ id` twice.
+--   * `free-comp` (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`): if the type application
+--     to f and a returns W, then `f · a` returns some W′, and W, W′ are
+--     related at B at every stage.  `free-comp-base`: at a base type ι,
+--     W and W′ are one constant.
 
 open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
@@ -35,7 +38,8 @@ open import CastTerms
   using (Term; Value; ⟨_,_,_⟩; _⊢_⦂_; _·_; ƛ_; `_; $)
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import Resizing using (Resizing; _≐_; _∨_; _∧_; ∥_∥; ∃ₚ-syntax)
-open import ParamWorld using (wkTm; wkTy; 0≼)
+open import ParamWorld using (World; wkTm; wkTy; 0≼)
+import ParamRelation as PR
 open import Elaborate using (tyApp)
 import proof.Param.FreeKit as Kit
 import proof.Param.FreeTheorems as Free
@@ -87,3 +91,34 @@ free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
   → Value W
   → ∥ Kit.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) a) W ∥
 free-k res d va vb = Free.k res d va vb
+
+free-comp : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F f a : Term 0} {A B : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero))
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ f ⦂ (A ⇒ B)
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ a ⦂ A
+  → Value f → Value a
+  → tyApp (tyApp F (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero)) A)
+      ((⇑ᵗ A ⇒ ＇ zero) ⇒ ⇑ᵗ A ⇒ ＇ zero) B · f · a —↠[ χs ] W
+  → Value W
+  → ∃ₚ[ n ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n ] ∃ₚ[ W′ ∈ Term n ]
+      (∥ f · a —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥
+       ∧ (∀ j → ∃ₚ[ w ∈ World j m n ] PR.𝒱 res j w (PR.∅ᴵ res) B W W′))
+free-comp res dF df da vf va = Free.comp res dF df da vf va
+
+free-comp-base : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F f a : Term 0} {A : Ty 0} {ι : Base}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero))
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ f ⦂ (A ⇒ ‵ ι)
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ a ⦂ A
+  → Value f → Value a
+  → tyApp (tyApp F (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero)) A)
+      ((⇑ᵗ A ⇒ ＇ zero) ⇒ ⇑ᵗ A ⇒ ＇ zero) (‵ ι) · f · a —↠[ χs ] W
+  → Value W
+  → ∃ₚ[ n ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n ] ∃ₚ[ W′ ∈ Term n ]
+      (∥ f · a —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥
+       ∧ ∃ₚ[ κ ∈ Const ]
+           (W ≐ $ κ ∧ W′ ≐ $ κ ∧ constTy {0} κ ≐ ‵ ι))
+free-comp-base res dF df da vf va = Free.comp-base res dF df da vf va

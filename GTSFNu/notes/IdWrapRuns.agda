@@ -19,8 +19,9 @@ module notes.IdWrapRuns where
 --     each `q` is taken apart by `β-∀•` and then `β-⇒`, and its leaves
 --     `id_α` step away by `β-id`.
 --   * A wrapped value whose proxy has the wrong type: `$ 3 ⟨ p ⟩` is a
---     value and `IdWrap ($ 3) ($ 3 ⟨ p ⟩)` holds, the counterexample to
---     the lemma without a typing premise.
+--     value and not related to `$ 3` at ℕ, the counterexample to the
+--     lemma without a typing premise.  The typed `IdWrap` puts it at
+--     ℕ ⇒ ℕ, not ℕ.
 
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (Maybe; just; map)
@@ -199,9 +200,11 @@ module Counterexample (res : Resizing) where
   open import proof.Param.FreeKit res
     using (IdWrap; unwrapped; wrapped; r-id; r-↦)
 
-  -- 3 under the reflexive proxy p, as IdWrap (no typing) allows
-  bad-wrap : IdWrap three (three ⟨ p {μ = Vec.[]} ⟩)
-  bad-wrap = wrapped unwrapped (r-↦ r-id r-id)
+  -- 3 under the reflexive proxy p is an IdWrap at ℕ ⇒ ℕ, the type of p;
+  -- the lemma (proof.Param.ReflProxy.idWrapL𝒱) needs an IdWrap at the
+  -- relation's type, here ℕ, so it says nothing about this pair
+  bad-wrap : IdWrap ℕ⇒ℕ three (three ⟨ p {μ = Vec.[]} ⟩)
+  bad-wrap = wrapped unwrapped (r-↦ r-id r-id) refl refl
 
   -- but 3 ⟨ p ⟩ is not related to 3 at ℕ, at any stage above 0
   bad-unrelated : ∀ {k} {w : World (Data.Nat.suc k) 0 0}

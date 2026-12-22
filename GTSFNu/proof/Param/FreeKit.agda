@@ -34,12 +34,14 @@ module proof.Param.FreeKit (res : Resizing) where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Fin.Properties using (suc-injective; _≟_)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; proj₁; proj₂) renaming (_,_ to _,ₛ_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Vec using ([]; _∷_)
+open import Data.List using (List; []; _∷_; _++_)
+open import Data.List.Properties using (++-identityʳ)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; cong; sym; trans; subst; subst₂)
+  using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst; subst₂)
 open import Relation.Nullary using (yes; no)
 
 open import Types
@@ -47,7 +49,7 @@ open import Consistency
 open import Coercion hiding (Sealed)
 open import CastTerms hiding (subst)
 open import Reduction
-open import Determinism using (det)
+open import Determinism using (det; det-↠-value)
 open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
@@ -170,23 +172,24 @@ blameStuck (pure-step ())
 𝒪-blame (suc k) = (λ ()) , (λ χ N s → absurdₚ (blameStuck s))
 
 -- the left program returned a value after j steps
-𝒪-adequate : ∀ j {Q} {M : Term m} {M′ : Term n} {m₁}
+𝒪-adequate : ∀ j i {Q} {M : Term m} {M′ : Term n} {m₁}
   {χs : StoreChanges m m₁} {N : Term m₁}
-  → 𝒪 (suc j) Q M M′ → M —→^ j [ χs ] N → Value N
+  → 𝒪 (suc (j + i)) Q M M′ → M —→^ j [ χs ] N → Value N
   → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges n n₁ ] ∃ₚ[ N′ ∈ Term n₁ ]
-      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q 1 N N′)
-𝒪-adequate zero (val , st) none v = val v
-𝒪-adequate (suc j) (val , st) (more s ss) v =
-  𝒪-adequate j (st _ _ s) ss v
+      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q (suc i) N N′)
+𝒪-adequate zero i (val , st) none v = val v
+𝒪-adequate (suc j) i (val , st) (more s ss) v =
+  𝒪-adequate j i (st _ _ s) ss v
 
--- the left program returned a value: the right one does, and Q holds
-adequate : ∀ {Q} {M : Term m} {M′ : Term n} {m₁}
+-- the left program returned a value: the right one does, and Q holds,
+-- at any stage
+adequate : ∀ i {Q} {M : Term m} {M′ : Term n} {m₁}
   {χs : StoreChanges m m₁} {N : Term m₁}
   → (∀ k → 𝒪 k Q M M′) → M —↠[ χs ] N → Value N
   → ∃ₚ[ n₁ ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges n n₁ ] ∃ₚ[ N′ ∈ Term n₁ ]
-      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q 1 N N′)
-adequate h r v with ↠→^ r
-adequate h r v | j ,ₛ r′ = 𝒪-adequate j (h (suc j)) r′ v
+      (∥ M′ —↠[ χs′ ] N′ ∥ ∧ ∥ Value N′ ∥ ∧ Q (suc i) N N′)
+adequate i h r v with ↠→^ r
+adequate i h r v | j ,ₛ r′ = 𝒪-adequate j i (h (suc (j + i))) r′ v
 
 ------------------------------------------------------------------------
 -- Frames
@@ -369,11 +372,11 @@ data Refl⇝ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Se
   r-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B} {c : extᵐ μ ⊢ A ⇝ B}
     → Refl⇝ c → Refl⇝ (∀ᶜ c)
 
--- W is V under zero or more reflexive proxies
-data IdWrap {m} (V : Term m) : Term m → Set where
-  unwrapped : IdWrap V V
-  wrapped : ∀ {W} {μ : Env∼ m} {A B} {q : μ ⊢ A ⇝ B}
-    → IdWrap V W → Refl⇝ q → IdWrap V (W ⟨ q ⟩)
+-- W is V under zero or more reflexive proxies, each of type T ⇝ T
+data IdWrap {m} (T : Ty m) (V : Term m) : Term m → Set where
+  unwrapped : IdWrap T V V
+  wrapped : ∀ {W} {μ : Env∼ m} {S S′} {q : μ ⊢ S ⇝ S′}
+    → IdWrap T V W → Refl⇝ q → S ≡ T → S′ ≡ T → IdWrap T V (W ⟨ q ⟩)
 
 Refl-ren : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {A B} {c : μ ⊢ A ⇝ B}
   (π : Δ ⇒ʳ Δ′) (eq : ∀ X → μ′ ‼ π X ≡ μ ‼ X)
@@ -386,10 +389,13 @@ Refl-ren {μ = μ} {μ′} π eq (r-↦ r s) =
     (Refl-ren π eq s)
 Refl-ren π eq (r-∀ r) = r-∀ (Refl-ren (extᵗ π) (extᵐ-rename π eq) r)
 
-IdWrap-ren : (η : m ↪ᵗ m′) {V W : Term m}
-  → IdWrap V W → IdWrap (renameᵗᵐ η V) (renameᵗᵐ η W)
+IdWrap-ren : (η : m ↪ᵗ m′) {T : Ty m} {V W : Term m}
+  → IdWrap T V W
+  → IdWrap (renameᵗ (toRenameᵗ η) T) (renameᵗᵐ η V) (renameᵗᵐ η W)
 IdWrap-ren η unwrapped = unwrapped
-IdWrap-ren η (wrapped iw r) = wrapped (IdWrap-ren η iw) (Refl-ren _ _ r)
+IdWrap-ren η (wrapped iw r eS eT) =
+  wrapped (IdWrap-ren η iw) (Refl-ren _ _ r)
+    (cong (renameᵗ (toRenameᵗ η)) eS) (cong (renameᵗ (toRenameᵗ η)) eT)
 
 -- a type with no occurrence of X: the generated coercions at X are
 -- reflexive
@@ -429,6 +435,20 @@ mutual
   ext≢ ne zero ()
   ext≢ ne (suc Y) eq = ne Y (suc-injective eq)
 
+-- ... and those coercions have the type B on both sides: replacing a
+-- variable that the renaming misses changes nothing
+replace-fresh : ∀ {Δ Δ′} (X : TyVar Δ′) (R : Ty Δ′) (π : Δ ⇒ʳ Δ′)
+  (B : Ty Δ) → (∀ Y → X ≢ π Y) → replaceTy X R (renameᵗ π B) ≡ renameᵗ π B
+replace-fresh X R π (＇ Y) ne with X ≟ π Y
+replace-fresh X R π (＇ Y) ne | yes eq = ⊥-elim (ne Y eq)
+replace-fresh X R π (＇ Y) ne | no _ = refl
+replace-fresh X R π (‵ ι) ne = refl
+replace-fresh X R π ★ ne = refl
+replace-fresh X R π (A ⇒ B) ne =
+  cong₂ _⇒_ (replace-fresh X R π A ne) (replace-fresh X R π B ne)
+replace-fresh X R π (`∀ A) ne =
+  cong `∀ (replace-fresh (suc X) (⇑ᵗ R) (extᵗ π) A (ext≢ ne))
+
 -- a reflexive proxy around a value: a value, or one step away
 reflStep : ∀ {μ : Env∼ m} {A B} {q : μ ⊢ A ⇝ B} {a : Term m}
   → Refl⇝ q → Value a → Value (a ⟨ q ⟩) ⊎ (a ⟨ q ⟩ —→ a)
@@ -440,21 +460,22 @@ reflStep (r-∀ r) va = inj₁ (va 《 all 》)
 refl𝒪 : ∀ k {Q} → Down Q → {C : Term m → Term m} {C′ : Term n → Term n}
   → (∀ {M M₁} → M —→ M₁ → C M —→[ keep ] C M₁)
   → (∀ {M M₁} → M —→ M₁ → C′ M —→[ keep ] C′ M₁)
-  → ∀ {V V′ a a′} {μ μ′ A B A′ B′} {q : μ ⊢ A ⇝ B} {q′ : μ′ ⊢ A′ ⇝ B′}
-  → Value a → Value a′ → IdWrap V a → IdWrap V′ a′
-  → Refl⇝ q → Refl⇝ q′
-  → (∀ {a₁ a₁′} → Value a₁ → Value a₁′ → IdWrap V a₁ → IdWrap V′ a₁′
-     → 𝒪 k Q (C a₁) (C′ a₁′))
+  → ∀ {T T′ V V′ a a′} {μ μ′ A B A′ B′} {q : μ ⊢ A ⇝ B}
+    {q′ : μ′ ⊢ A′ ⇝ B′}
+  → Value a → Value a′ → IdWrap T V a → IdWrap T′ V′ a′
+  → Refl⇝ q → A ≡ T → B ≡ T → Refl⇝ q′ → A′ ≡ T′ → B′ ≡ T′
+  → (∀ {a₁ a₁′} → Value a₁ → Value a₁′ → IdWrap T V a₁
+     → IdWrap T′ V′ a₁′ → 𝒪 k Q (C a₁) (C′ a₁′))
   → 𝒪 k Q (C (a ⟨ q ⟩)) (C′ (a′ ⟨ q′ ⟩))
-refl𝒪 k dq sC sC′ va va′ iw iw′ r r′ K
+refl𝒪 k dq sC sC′ va va′ iw iw′ r eA eB r′ eA′ eB′ K
   with reflStep r va | reflStep r′ va′
-refl𝒪 k dq sC sC′ va va′ iw iw′ r r′ K | inj₁ v | inj₁ v′ =
-  K v v′ (wrapped iw r) (wrapped iw′ r′)
-refl𝒪 k dq sC sC′ va va′ iw iw′ r r′ K | inj₁ v | inj₂ s′ =
-  𝒪-antiR k (↠-step (sC′ s′) ↠-refl) (K v va′ (wrapped iw r) iw′)
-refl𝒪 k dq sC sC′ va va′ iw iw′ r r′ K | inj₂ s | inj₁ v′ =
-  𝒪-stepL k dq (sC s) (K va v′ iw (wrapped iw′ r′))
-refl𝒪 k dq sC sC′ va va′ iw iw′ r r′ K | inj₂ s | inj₂ s′ =
+refl𝒪 k dq sC sC′ va va′ iw iw′ r eA eB r′ eA′ eB′ K | inj₁ v | inj₁ v′ =
+  K v v′ (wrapped iw r eA eB) (wrapped iw′ r′ eA′ eB′)
+refl𝒪 k dq sC sC′ va va′ iw iw′ r eA eB r′ eA′ eB′ K | inj₁ v | inj₂ s′ =
+  𝒪-antiR k (↠-step (sC′ s′) ↠-refl) (K v va′ (wrapped iw r eA eB) iw′)
+refl𝒪 k dq sC sC′ va va′ iw iw′ r eA eB r′ eA′ eB′ K | inj₂ s | inj₁ v′ =
+  𝒪-stepL k dq (sC s) (K va v′ iw (wrapped iw′ r′ eA′ eB′))
+refl𝒪 k dq sC sC′ va va′ iw iw′ r eA eB r′ eA′ eB′ K | inj₂ s | inj₂ s′ =
   𝒪-antiR k (↠-step (sC′ s′) ↠-refl) (𝒪-stepL k dq (sC s) (K va va′ iw iw′))
 
 ------------------------------------------------------------------------
@@ -492,6 +513,11 @@ isA⇑ B π = IsA-ren (IsA-ren (closedTy B) suc) π
 -- the representation itself
 isA-at : ∀ {B : Ty 0} {R : Ty m} → IsA B R → R ≡ wkTy (0≼ m) B
 isA-at {R = R} iR = trans (sym (renameᵗ-id R)) (iR (λ X → X))
+
+-- the types of the generated coercions at ⇑ᵗ B
+isA-fresh : (B : Ty 0) (R : Ty 1) → IsA B (replaceTy zero R (⇑ᵗ B))
+isA-fresh B R = subst (IsA B) (sym (replace-fresh zero R suc B (λ Y ())))
+  (IsA-ren (closedTy B) suc)
 
 wkValue : (p : m ≼ n) {V : Term m} → Value V → Value (wkTm p V)
 wkValue p v = renameᵗᵐ-preserves-Value (emb p) v
@@ -532,31 +558,82 @@ Lift-wk p q (V , (V′ , (pv , (refl , refl)))) =
 Any : PRel
 Any U U′ = ⊤ₚ
 
--- a run of pure steps
-data PureRun {m} : Term m → Term m → Set where
-  pdone : ∀ {M} → PureRun M M
-  pstep : ∀ {M M₁ N} → M —→[ keep ] M₁ → PureRun M₁ N → PureRun M N
+-- a pure left step, at any stage
+ℰ-stepL : ∀ k {w : World k m n} {ρ : Interp Δ m n} {A} {M M₁ : Term m}
+  {M′ : Term n} → M —→[ keep ] M₁ → ℰ k w ρ A M₁ M′ → ℰ k w ρ A M M′
+ℰ-stepL zero s h = tt
+ℰ-stepL (suc k) s h = ℰ-antiL k s (ℰ-down k h)
 
--- the left program runs to a value, related at every stage
-ℰ-pureL : ∀ k {w : World k m n} {ρ : Interp Δ m n} {A} {M V V′}
-  → PureRun M V → Value V → Value V′ → 𝒱 k w ρ A V V′ → ℰ k w ρ A M V′
-ℰ-pureL k pdone v v′ h = ℰ-val k v v′ h
-ℰ-pureL zero (pstep s r) v v′ h = tt
-ℰ-pureL (suc k) {A = A} (pstep s r) v v′ h =
-  ℰ-antiL k s (ℰ-pureL k r v v′ (𝒱-down A h))
+------------------------------------------------------------------------
+-- Closed values, in any world
+------------------------------------------------------------------------
 
-module Chosen (A A′ : Ty 0) (P : PRel)
-    (P-wk : ∀ {m n m′ n′} (p : m ≼ m′) (q : n ≼ n′) {U : Term m}
-      {U′ : Term n} → P U U′ → P (wkTm p U) (wkTm q U′)) where
+-- a world of empty stores has no pairs, so every world extends it
+noPairs : ∀ {E} {ps : List (Pair E)} → Bounded 0 0 ps → ps ≡ []
+noPairs {ps = []} b = refl
+noPairs {ps = p ∷ ps} b = ⊥ₚ-elim (nb b)
+  where
+  nb : Bounded 0 0 (p ∷ ps) → ⊥ₚ
+  nb (bnd-∷ () y z)
+
+⊒₀ : ∀ {E} (w : WorldOf E m n) (w₀ : WorldOf E 0 0) → w ⊒ w₀
+⊒₀ {m = m} {n} w w₀ = mkExt (0≼ m) (0≼ n) (pairs w)
+  (sym (trans (cong (pairs w ++_) (noPairs (bnd w₀)))
+    (++-identityʳ (pairs w))))
+
+-- allocations on the left only
+allocsL : ∀ {E} → m ≼ m′ → WorldOf E m n → WorldOf E m′ n
+allocsL ≼-refl w = w
+allocsL (≼-step p) w = allocL (allocsL p w)
+
+allocsL⊒ : ∀ {E} (p : m ≼ m′) (w : WorldOf E m n) → allocsL p w ⊒ w
+allocsL⊒ p w = mkExt p ≼-refl [] (same p)
+  where
+  same : ∀ {m′} (p : _ ≼ m′) → pairs (allocsL p w) ≡ pairs w
+  same ≼-refl = refl
+  same (≼-step p) = same p
+
+-- a closed value related to itself at T (the fundamental property),
+-- weakened into any world
+closed𝒱 : ∀ {T : Ty 0} {V : Term 0} → (∀ k → ℰ k ∅ʷ ∅ᴵ T V V) → Value V
+  → ∀ j {m n} (w : World j m n)
+  → 𝒱 j w ∅ᴵ T (wkTm (0≼ m) V) (wkTm (0≼ n) V)
+closed𝒱 hV v zero w = tt
+closed𝒱 {T} {V} hV v (suc j) {m} {n} w = go (down (fst (hV (suc j)) v))
+  where
+  at : ∀ {n′} {χs : StoreChanges 0 n′} {V′ : Term n′}
+    → _≡_ {A = Σ ℕ (λ n₁ → StoreChanges 0 n₁ × Term n₁)}
+        (0 ,ₛ ([] ,ₛ V)) (n′ ,ₛ (χs ,ₛ V′))
+    → (w′ : World (suc j) 0 n′) → 𝒱 (suc j) w′ ∅ᴵ T V V′
+    → 𝒱 (suc j) w ∅ᴵ T (wkTm (0≼ m) V) (wkTm (0≼ n) V)
+  at refl w′ h = mono𝒱 (suc j) (⊒₀ w w′) ∅ᴵ T h
+
+  go : ∃ₚ[ n′ ∈ ℕ ] ∃ₚ[ χs ∈ StoreChanges 0 n′ ] ∃ₚ[ V′ ∈ Term n′ ]
+       ∃ₚ[ w′ ∈ World (suc j) 0 n′ ] ∃ₚ[ e ∈ w′ ⊒ ∅ʷ ]
+        (∥ V —↠[ χs ] V′ ∥ ∧ ∥ Value V′ ∥
+         ∧ 𝒱 (suc j) w′ (∅ᴵ ↑ᴵ e) T V V′)
+    → 𝒱 (suc j) w ∅ᴵ T (wkTm (0≼ m) V) (wkTm (0≼ n) V)
+  go (n′ , (χs , (V′ , (w′ , (e , (∣ r ∣ , (∣ v′ ∣ , h))))))) =
+    at (det-↠-value ↠-refl v r v′) w′ h
+
+------------------------------------------------------------------------
+-- The chosen relation, at each stage
+------------------------------------------------------------------------
+
+-- P may depend on the stage; it holds one stage down (P-down)
+module Chosen (A A′ : Ty 0) (P : Post)
+    (P-wk : ∀ j {m n m′ n′} (p : m ≼ m′) (q : n ≼ n′) {U : Term m}
+      {U′ : Term n} → P j U U′ → P j (wkTm p U) (wkTm q U′))
+    (P-down : Down P) where
 
   -- sealed at A, A′, with payloads related by P
   SealR : SemRel
   SealR k {m} {n} w T T′ U U′ =
-    T ≐ wkTy (0≼ m) A ∧ T′ ≐ wkTy (0≼ n) A′ ∧ P U U′
+    T ≐ wkTy (0≼ m) A ∧ T′ ≐ wkTy (0≼ n) A′ ∧ P k U U′
 
   SealR-kripke : Kripke SealR
   SealR-kripke k e (refl , (refl , l)) =
-    ≡→≐ (wk0 (leL e) A) , (≡→≐ (wk0 (leR e) A′) , P-wk (leL e) (leR e) l)
+    ≡→≐ (wk0 (leL e) A) , (≡→≐ (wk0 (leR e) A′) , P-wk k (leL e) (leR e) l)
 
   rS : ∀ j → Rel j
   rS = restrictS SealR SealR-kripke
@@ -642,15 +719,16 @@ module Chosen (A A′ : Ty 0) (P : PRel)
     → At X α α′ j w ρ
     → ∀ {νL νR T T′} ⦃ md : νL ‼ α ≡ X♯ ⦄ ⦃ md′ : νR ‼ α′ ≡ X♯ ⦄
       {U : Term m} {U′ : Term n}
-    → T ≡ wkTy (0≼ m) A → T′ ≡ wkTy (0≼ n) A′ → P U U′
+    → T ≡ wkTy (0≼ m) A → T′ ≡ wkTy (0≼ n) A′ → P j U U′
     → 𝒱 j w ρ (＇ X)
         (U ⟨ _♯_ {μ = νL} α T ⦃ md ⦄ ⟩) (U′ ⟨ _♯_ {μ = νR} α′ T′ ⦃ md′ ⦄ ⟩)
   seal𝒱 zero a eT eT′ l = tt
   seal𝒱 (suc j) {w = w} a {T = T} {T′} ⦃ md ⦄ ⦃ md′ ⦄ {U} {U′} eT eT′ l =
-    seal𝒱 j (At-down a) eT eT′ l
+    seal𝒱 j (At-down a) eT eT′ (P-down j l)
     , subst₂ₚ (λ x y → Sealed w x y _ _) (sym (atL₀ a)) (sym (atR₀ a))
         (up (rS (suc j) , (∣ pinAt a ∣ , (seal-view T U md refl
-          , (seal-view T′ U′ md′ refl , (≡→≐ eT , (≡→≐ eT′ , l)))))))
+          , (seal-view T′ U′ md′ refl
+            , (≡→≐ eT , (≡→≐ eT′ , P-down j l)))))))
 
   -- the seal and payload of a value related at X
   sealedAt : ∀ j {m n} {w : World (suc j) m n} {ρ : Interp Δ m n} {X α α′}
@@ -677,7 +755,7 @@ module Chosen (A A′ : Ty 0) (P : PRel)
     {Q : Post}
     → At X α α′ j w ρ
     → (∀ {j₀} {U : Term m} {U′ : Term n} → Value U → Value U′
-       → P U U′ → Q j₀ U U′)
+       → P j₀ U U′ → Q j₀ U U′)
     → ∀ {νL νR R R′} ⦃ md : νL ‼ α ≡ X♯ ⦄ ⦃ md′ : νR ‼ α′ ≡ X♯ ⦄
     → R ≡ wkTy (0≼ m) A → R′ ≡ wkTy (0≼ n) A′
     → ∀ {U₀ U₀′} → Value U₀ → Value U₀′
@@ -707,7 +785,7 @@ module Chosen (A A′ : Ty 0) (P : PRel)
   unsealAt : ∀ {Δ} {X : Fin Δ} {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀}
     {Q : Post}
     → (∀ {j₀ m n} {U : Term m} {U′ : Term n} → Value U → Value U′
-       → P U U′ → Q j₀ U U′)
+       → P j₀ U U′ → Q j₀ U U′)
     → ∀ {νL νR R R′} ⦃ md : νL ‼ α₀ ≡ X♯ ⦄ ⦃ md′ : νR ‼ α₀′ ≡ X♯ ⦄
     → IsA A R → IsA A′ R′
     → Hyp (AtK X α₀ α₀′) (＇ X)
@@ -727,7 +805,7 @@ module Chosen (A A′ : Ty 0) (P : PRel)
       ⦃ md′ : flipᵐ νR ‼ α′ ≡ X♯ ⦄
       {d : νL ⊢ BL ⇝ BL′} {d′ : νR ⊢ BR ⇝ BR′}
     → IsA A T → IsA A′ T′
-    → ∀ {a a′} → Value a → Value a′ → P a a′
+    → ∀ {a a′} → Value a → Value a′ → P j a a′
     → Hyp K B (Plug (cast d) (cast d′) Q)
     → 𝒪 j Q
         ((W ⟨ _♯_ {μ = flipᵐ νL} α T ⦃ md ⦄ ↦ d ⟩) · a)
@@ -740,7 +818,7 @@ module Chosen (A A′ : Ty 0) (P : PRel)
 
   -- a second application, at the proxy `α♯ ↦ α♭` a first one returned
   sealApp : ∀ {b b′} → Value b → Value b′
-    → (∀ {m n} (p : 0 ≼ m) (q : 0 ≼ n) → P (wkTm p b) (wkTm q b′))
+    → (∀ j {m n} (p : 0 ≼ m) (q : 0 ≼ n) → P j (wkTm p b) (wkTm q b′))
     → ∀ {Δ} {X : Fin Δ} {m₀ n₀} {α₀ : Fin m₀} {α₀′ : Fin n₀}
       {νL νR R R′} ⦃ s : flipᵐ νL ‼ α₀ ≡ X♯ ⦄
       ⦃ s′ : flipᵐ νR ‼ α₀′ ≡ X♯ ⦄ ⦃ o : νL ‼ α₀ ≡ X♯ ⦄
@@ -749,12 +827,12 @@ module Chosen (A A′ : Ty 0) (P : PRel)
     → Hyp (AtK X α₀ α₀′) (＇ X ⇒ ＇ X)
         (Plug (cast (_♯_ {μ = flipᵐ νL} α₀ R ⦃ s ⦄ ↦ _♭_ α₀ R ⦃ o ⦄))
           (cast (_♯_ {μ = flipᵐ νR} α₀′ R′ ⦃ s′ ⦄ ↦ _♭_ α₀′ R′ ⦃ o′ ⦄))
-          (Plug (app₁ b) (app₁ b′) (Hold P)))
+          (Plug (app₁ b) (app₁ b′) P))
   sealApp {b} {b′} vb vb′ pb {X = X} iR iR′ j a u u′ h p q =
     𝒪-val j (u 《 fun 》) (u′ 《 fun 》)
       (λ p₄ q₄ → applySeal (AtK X _ _) j a₁ a₁ u u′ h ⦃ md = _ ⦄
         ⦃ md′ = _ ⦄ (IsA-ren iR _) (IsA-ren iR′ _)
-        (wkValue p₄ vb) (wkValue q₄ vb′) (pb p₄ q₄)
+        (wkValue p₄ vb) (wkValue q₄ vb′) (pb j p₄ q₄)
         (unsealAt (λ _ _ l → l) ⦃ md = _ ⦄ ⦃ md′ = _ ⦄
           (IsA-ren iR _) (IsA-ren iR′ _)))
     where
@@ -796,14 +874,13 @@ module Chosen (A A′ : Ty 0) (P : PRel)
               ⦃ md = a₁′ ⦄ ⦃ md′ = o′ ⦄ v₀′ (sym (isA-at iR′)))) refl) refl)
             (↠-step (ξ-⟨⟩ (pure-step (β v₀′)) refl) ↠-refl)))
         (ℰ-cong (sym (wkᴵ-refl ρ)) refl refl
-          (ℰ-pureL (suc j)
-            (pstep (pure-step (β-⇒ (ƛ _) (v₀ 《 seal ⦃ a₁ ⦄ 》)))
-              (pstep (ξ-⟨⟩ (ξ-·₂ (ƛ _) (pure-step (sealUnseal
-                  ⦃ md = a₁ ⦄ ⦃ md′ = o ⦄ v₀ (sym (isA-at iR)))) refl) refl)
-                (pstep (ξ-⟨⟩ (pure-step (β v₀)) refl) pdone)))
-            (v₀ 《 seal ⦃ s ⦄ 》) (v₀′ 《 seal ⦃ s′ ⦄ 》)
-            (seal𝒱 (suc j) a ⦃ md = s ⦄ ⦃ md′ = s′ ⦄
-              (isA-at iR) (isA-at iR′) l)))
+          (ℰ-antiL j (pure-step (β-⇒ (ƛ _) (v₀ 《 seal ⦃ a₁ ⦄ 》)))
+            (ℰ-stepL j (ξ-⟨⟩ (ξ-·₂ (ƛ _) (pure-step (sealUnseal
+                ⦃ md = a₁ ⦄ ⦃ md′ = o ⦄ v₀ (sym (isA-at iR)))) refl) refl)
+              (ℰ-stepL j (ξ-⟨⟩ (pure-step (β v₀)) refl)
+                (ℰ-val j (v₀ 《 seal ⦃ s ⦄ 》) (v₀′ 《 seal ⦃ s′ ⦄ 》)
+                  (seal𝒱 j (At-down a) ⦃ md = s ⦄ ⦃ md′ = s′ ⦄
+                    (isA-at iR) (isA-at iR′) l))))))
 
   -- the wrapped identity is related at X ⇒ X
   idWrap𝒱 : ∀ j {m n} {w : World j m n} {ρ : Interp Δ m n} {X α α′}

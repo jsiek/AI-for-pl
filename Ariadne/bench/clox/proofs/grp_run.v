@@ -1244,12 +1244,7 @@ Qed.
 
 (* ---------- not proved ---------- *)
 
-(* run: not proved (the interpreter loop, about 37 opcode cases).  The
-   earlier blocker, push of a closed upvalue's closed field, is lifted by
-   the owner-approved push_src (2026-12-11); no spec change is known to be
-   needed, the proof was not reached within this run's budget. *)
-Lemma body_run : semax_body Vprog Gprog f_run run_spec.
-Proof. Admitted.
+(* run: proved in run_main.v (its opcode cases in run_c*.v). *)
 
 (* ---------- clox_main ---------- *)
 

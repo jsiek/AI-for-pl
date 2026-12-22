@@ -12,10 +12,25 @@ internal spec changes below, 162.
 forStatement (2026-12-21, capped run, $3.27; grp_for.v, no spec
 change): 163 of 164 proved.
 
-Open (1):
-- run: 11 of 37 opcode cases plus default proved in
-  ../notes/run_partial/run_body.v (on run_lemmas.v; push calls there
-  still need the `, false` ni argument).
+run (2026-12-21/22, capped run, $23.48 of $50; stopped at the 10-hour
+limit): body_run ends in Qed in run_main.v, over one lemma per opcode
+(run_c*.v); 21 of the 37 opcodes plus default are proved, 16 case
+lemmas are Admitted.  So 163 of 164 bodies are fully proved.
+
+Open (16 opcode cases of run):
+- CONSTANT (0): the run believes push_spec cannot push a constant of
+  the frame's function: node f hides the constants behind an
+  existential, so node f |-- cell v * (cell v -* node f) fails for a
+  fixed v.  Needs an internal push_spec change (re-prove push and its
+  callers).
+- GET/DEFINE/SET_GLOBAL (7-9), GET/SET_PROPERTY, GET_SUPER (12-14),
+  INVOKE, SUPER_INVOKE (29-30), CLASS (34), METHOD (36): the name
+  constant's object header out while the frame's function and closure
+  are lent (the constant may be that function itself).
+- EQUAL (15): both popped cells and both object headers at once,
+  possibly the same object.
+- INHERIT (35): both classes' method tables open at once.
+- GET/SET_UPVALUE (10-11), CLOSURE (31): support for readUpvalue's spec.
 
 Internal spec changes (2026-12-18), with the case each one covers:
 - The compiler chain's entries carry (depth, localCount, arity) with

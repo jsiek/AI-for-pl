@@ -38,7 +38,7 @@ module proof.LR.Relation where
 --     clause is read at the same stage (notes/logrel-dgg.md, F2): the
 --     left's instantiation is not counted, so reading it one stage down
 --     paid the guard twice.  Its new name's entry is read as entries are
---     (notes/overview.md, Section 13, R4).
+--     (notes/overview.md, Section 15, R4).
 --   * The `∀⊑`-into-`★` clause also says, at every stage in `≺` and at
 --     positive stages in `≻`, that the right value is injected at the
 --     ground its body predicts (`injOf`; F1).

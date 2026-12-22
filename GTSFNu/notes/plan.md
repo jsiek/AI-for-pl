@@ -1,9 +1,9 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
 Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
-off; Step 3 (parametricity) started 2026-12-18; its paper check is
-done (`notes/param-paper-check.md`: no counterexample; next, the Agda
-port).
+off; Step 3 (parametricity) done, with free theorems up to `free-k`;
+on 2026-12-21 the reflexive-proxy lemma and the composition free
+theorem (`free-comp`) were mechanized (draft PR #274).
 
 Sources:
 
@@ -360,6 +360,18 @@ note: `notes/parametricity.md`.
   `Refl`, `SealFree` and the semantic entries.  Added: `CastBind` (the
   binder, shared by `compat-ν` and the cast lemma's `ν̅` row).
 
+**IdWrap ⊆ 𝒱 paper check (2026-12-21), draft PR #274.**  The lemma
+"a value under reflexive proxies is related to the bare value" holds if
+each proxy's type is the relation's type
+(`notes/idwrap-paper-check.md`, runs in `notes/IdWrapRuns.agda`);
+without that premise `$3 ⟨id_ℕ → id_ℕ⟩` against `$3` at `ℕ` is a
+counterexample.  Composition (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`) would follow
+relationally: `F [ℕ⇒ℕ] [ℕ⇒ℕ] (λh. λx. h x) g` returns
+`λx. (g ⟨p⟩ ⟨p⟩) x`, related at `ℕ ⇒ ℕ` to `f g`'s `λx. g x`, not equal
+to it under proxies.  Mechanized (2026-12-21): the lemma
+(`proof/Param/ReflProxy.agda`), a typed `IdWrap`, and `free-comp` /
+`free-comp-base` (`FreeTheorems.agda`); nothing on paper was false.
+
 **Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
 PR #247) for GTSFNu: the fundamental property of a relational
 interpretation for cast-calculus terms typed in a source-shaped
@@ -441,6 +453,19 @@ proofs.
 After Step 2, decide whether `∀⊑★`, the ground `∀★` and the `∀X.X`
 rules go (bringing the grounds to c26's `α | ι | ★→★`, line 2454), with
 their cost measured on the Step 2 development.
+
+
+## Design alternatives to consider later
+
+### `id_A` at every type (c26's design)
+
+`notes/alt-id-at-every-type.md`, recorded 2026-12-21.  Example: run 2
+of the Step 3 paper check, `k2 [ℕ⇒ℕ] [𝔹] g true`, returns
+`g ⟨p⟩ ⟨p⟩` with `p = id_ℕ → id_ℕ`; if `id_A` exists at every `A`, the
+generator emits `id_{ℕ⇒ℕ}` in place of `p`, `β-id` removes it, and the
+run returns `g`.  Then `free-k` is exact and `IdWrap` goes.  The catch:
+`V ⟨id_{★⇒★} !⟩` is stuck; the note recommends two new rules that
+rewrite it to the canonical tag (fix (b1)), as a step of its own.
 
 
 ## Decisions

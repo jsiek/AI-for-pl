@@ -1,9 +1,9 @@
 # GTSFNu: moving the GTSFImp DGG proof toward the cambridge26 calculus
 
 Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
-off; Step 3 (parametricity) started 2026-12-18; its paper check is
-done (`notes/param-paper-check.md`: no counterexample; next, the Agda
-port).
+off; Step 3 (parametricity) done, with free theorems up to `free-k`;
+on 2026-12-21 the reflexive-proxy lemma and the composition free
+theorem (`free-comp`) were mechanized (draft PR #274).
 
 Sources:
 
@@ -368,7 +368,9 @@ without that premise `$3 ⟨id_ℕ → id_ℕ⟩` against `$3` at `ℕ` is a
 counterexample.  Composition (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`) would follow
 relationally: `F [ℕ⇒ℕ] [ℕ⇒ℕ] (λh. λx. h x) g` returns
 `λx. (g ⟨p⟩ ⟨p⟩) x`, related at `ℕ ⇒ ℕ` to `f g`'s `λx. g x`, not equal
-to it under proxies.  The Agda proof is not started.
+to it under proxies.  Mechanized (2026-12-21): the lemma
+(`proof/Param/ReflProxy.agda`), a typed `IdWrap`, and `free-comp` /
+`free-comp-base` (`FreeTheorems.agda`); nothing on paper was false.
 
 **Goal.**  GTSFImp's parametricity result (`GTSFImp/notes/parametricity.md`,
 PR #247) for GTSFNu: the fundamental property of a relational

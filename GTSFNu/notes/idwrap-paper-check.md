@@ -3,8 +3,29 @@
 A paper check, in the style of [param-paper-check.md](param-paper-check.md),
 of the lemma that a free theorem which applies one argument to another
 needs: a value under reflexive proxies is related by `𝒱`
-(`ParamRelation.agda`) to the value without them.  No Agda proof of the
-lemma is started here.
+(`ParamRelation.agda`) to the value without them.
+
+**Status: mechanized** (draft PR #274); nothing in this note was found
+false.  Where each part is:
+
+| paper | Agda |
+|---|---|
+| the lemma, Sections 3, 5-7 | `wrapL𝒱`, `wrapLℰ`, `wrapR𝒱`, `wrapRℰ` in `proof/Param/ReflProxy.agda` |
+| argument half, Section 6 | `argL`, `argR`, `argLR` (same file) |
+| `ℰ-castL`, `ℰ-castR`, Section 10 | `ℰ-bindL`, `ℰ-bindR` in `proof/Param/BindSide.agda` (any frame) |
+| typed `IdWrap`, Section 4 | `IdWrap T V W` in `proof/Param/FreeKit.agda`; corollary `idWrapL𝒱`, `idWrapR𝒱` |
+| stage-indexed chosen relation | `Chosen A A′ P P-wk P-down` (P a `Post`) |
+| relating the sealed f, Section 9 | `sfun𝒱`, `sealedApp`, with `ℰ-bindG` (`BindSide`) |
+| composition, Section 9 | `free-comp`, `free-comp-base` in `FreeTheorems.agda` |
+
+The counterexample of Section 4 is kept as `bad-wrap` in
+`IdWrapRuns.agda`, now at the typed `IdWrap`: it is an `IdWrap` at
+`ℕ ⇒ ℕ` (the type of `p`), so the corollary at `ℕ` does not apply.
+One step differs from Section 9's sketch: the result half of the sealed
+function is not a one-sided bind.  Its frame is Y's seal on both sides,
+and the seal needs to know what `f a` returns, which `𝒱⟦B⟧` between
+the two sides does not say; `ℰ-bindG` carries that fact about the left
+program alongside the relation.
 
 The runs marked "checked" are evaluated by `refl` in
 [IdWrapRuns.agda](IdWrapRuns.agda) (`agda --safe notes/IdWrapRuns.agda`
@@ -18,7 +39,7 @@ from `GTSFNu/`, 7 s).  In this note
 
 and `F [A] [B]` is the compiled pair of binders (`tyApp`, as in
 `notes/ParamNuRuns.agda`, run 2).  `Refl⇝`, `IdWrap` and `refl-gen`
-are `proof/Param/FreeKit.agda`'s (lines 364-430): a reflexive proxy is
+are `proof/Param/FreeKit.agda`'s: a reflexive proxy is
 built from `id` at atoms, `↦` and `∀ᶜ`.
 
 

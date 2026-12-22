@@ -27,6 +27,9 @@ following the paper check [param-paper-check.md](param-paper-check.md)
 - [x] `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`), alternative (a) of the paper
   check, Section 3: the first argument under reflexive proxies
   (Section 10)
+- [x] Values under typed reflexive proxies are related (`ReflProxy`,
+  `BindSide`), and `free-comp` (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`), following
+  [idwrap-paper-check.md](idwrap-paper-check.md) (Sections 11, 12)
 
 
 ## 2. What changed from GTSFImp
@@ -50,7 +53,8 @@ compositionality (`Comp`), the conversion and type-application
 compatibility (`CompatConv`, `CompatTyApp`, `CompatTyAbs`), the
 instantiation and generalization cast rows (`CastInst`, `CastGen`)
 and `BindSide`.  Added: `CastBind` (the binder, shared by `compat-ν`
-and the `ν̅` row).
+and the `ν̅` row).  `BindSide` came back for `free-comp` (Sections 11, 12),
+at one interpretation, with a third bind (`ℰ-bindG`).
 
 
 ## 3. Theorem statements
@@ -139,14 +143,17 @@ seals and unseals, `bot`.  No row inspects an arbitrary relation
 ## 8. Size
 
 Clean build of `GTSFNu` (all `*.agdai` deleted, then `make check`):
-192 s.
+206 s (2026-12-21; 192 s before the reflexive-proxy lemma and
+`free-comp`).
 
-The parametricity development is 5,690 lines in 24 files (top-level
+The parametricity development is 6,994 lines in 26 files (top-level
 `ParamWorld`, `ParamRelation`, `Parametricity`, `FreeTheorems`,
 `Resizing`, and `proof/Param/`), against GTSFImp's 9,847 lines in 37
-files.  The free theorems are 1,529 of the 5,690 (`FreeKit` 896,
-`proof/Param/FreeTheorems` 545, top-level `FreeTheorems` 88); `free-k`
-added 380 lines.
+files.  The free theorems are 2,167 of the 6,994 (`FreeKit` 974,
+`proof/Param/FreeTheorems` 1,069, top-level `FreeTheorems` 124);
+`free-k` added 380 lines.  The reflexive-proxy lemma (`ReflProxy`,
+312) and the binds (`BindSide`, 354) are new; with them, `free-comp`
+added 1,304 lines in all.
 
 
 ## 9. Free theorems
@@ -160,9 +167,11 @@ values satisfy Q (`ℰ-𝒪`); `adequate` reads Q off a terminating run.
 
 **Definition: the chosen relation.**  The binder's pair carries
 `SealR` of `Chosen A A′ P`: sealed at the closed types A, A′, with
-payloads related by P, any relation closed under weakening.  The five
-theorems below take `P = Lift P₀`, weakenings of closed values related
-by P₀; `free-k` takes another (Section 10).  The binder lemma
+payloads related by P at the stage, any relation (a `Post`) closed
+under weakening that holds one stage down.  The five theorems below
+take `P = Hold (Lift P₀)`, weakenings of closed values related by P₀
+at every stage; `free-k` and `free-comp` take others (Sections 10,
+12).  The binder lemma
 `binder𝒪` uses the term's own `∀` clause at that pair; the reveal's
 seals and unseals are handled by `seal𝒱`, `unseal𝒪`, `apply𝒪`,
 `applySeal`, `sealApp` and `idWrap𝒱`, at any variable pinned to the
@@ -183,7 +192,9 @@ every closed type and every value argument:
 | `free-const` | `∀X. X ⇒ ι` | at any A, A′, a, a′: one constant κ |
 | `free-empty` | `∀X. X` | no run returns a value |
 | `free-iter-id` | `∀X. (X ⇒ X) ⇒ X ⇒ X` | at `λx. x` and z: `W ≐ z` |
-| `free-k` | `∀X. ∀Y. X ⇒ Y ⇒ X` | `IdWrap a W` (Section 10) |
+| `free-k` | `∀X. ∀Y. X ⇒ Y ⇒ X` | `IdWrap A a W` (Section 10) |
+| `free-comp` | `∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y` | `f · a` returns W′, `(W, W′) ∈ 𝒱⟦B⟧` at every stage (Section 12) |
+| `free-comp-base` | the same, at B = ι | `f · a` returns W′; W, W′ one constant κ |
 
 The relational forms (`ident-rel`, `choice-rel`, `iter-rel`: two runs
 at A and A′ with arguments related by P, results in `Lift P`) are in
@@ -203,10 +214,13 @@ once on the way in (`g ⟨p⟩`) and once more on the way out.  At
 argument itself.
 
 **Definition: reflexive proxies.**  `Refl⇝ q`: q is built from `id`
-at atoms, `↦` and `∀ᶜ`.  `IdWrap V W`: W is V under zero or more such
-coercions.  Run 2's result is `IdWrap g (g ⟨p⟩ ⟨p⟩)`.  `refl-gen`:
-the generated coercions at a type with no occurrence of the variable
-are reflexive.
+at atoms, `↦` and `∀ᶜ`.  `IdWrap T V W`: W is V under zero or more
+such coercions, each of type `T ⇝ T`.  Run 2's result is
+`IdWrap (ℕ⇒ℕ) g (g ⟨p⟩ ⟨p⟩)`.  `refl-gen`: the generated coercions at
+a type with no occurrence of the variable are reflexive, and
+`replace-fresh`: their type is that type on both sides.  The type is
+what makes `IdWrap` imply `𝒱` (Section 11): `$3 ⟨p⟩` is an `IdWrap` at
+`ℕ ⇒ ℕ`, not at `ℕ`, and is not related to `$3` at `ℕ`.
 
 ```agda
 free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
@@ -217,12 +231,12 @@ free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
   → tyApp (tyApp F (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero)) A)
       (⇑ᵗ A ⇒ ＇ zero ⇒ ⇑ᵗ A) B · a · b —↠[ χs ] W
   → Value W
-  → ∥ Kit.IdWrap res (wkTm (0≼ m) a) W ∥
+  → ∥ Kit.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) a) W ∥
 ```
 
 **Proof** (`Kfun` in `proof/Param/FreeTheorems.agda`).  Two chosen
-relations: X's pair carries "a and a′ under reflexive proxies"
-(`Wrap a a′`), Y's pair carries any two values.
+relations: X's pair carries "a and a′ under reflexive proxies at A,
+A′" (`Wrap A A′ a a′`), Y's pair carries any two values.
 
 1. The inner binder (`binder𝒪`) gives `V ⟨∀ᶜ c⟩` with V related at
    `∀Y. X ⇒ Y ⇒ X` under X's pair.  The outer binder's `ν-step` and
@@ -243,3 +257,101 @@ the application's `ℰ`.  The relation and the fundamental theorem are
 unchanged.  `free-k` has no relational form and no `compileᴱ` form;
 `Kfun` itself is relational (types A, A′, B, B′, arguments a, a′,
 b, b′).
+
+
+## 11. Values under reflexive proxies are related
+
+Example: if `(g, g′) ∈ 𝒱⟦ℕ ⇒ ℕ⟧` then `(g ⟨id_ℕ ↦ id_ℕ⟩, g′)` is too;
+with `I = ΛX. λx. x`, `(I ⟨∀X. id_X ↦ id_X⟩, I′) ∈ 𝒱⟦∀X. X ⇒ X⟧`.  The
+proxy's type matters: `$3 ⟨id_ℕ ↦ id_ℕ⟩` is a value and is not related
+to `$3` at `ℕ` (`bad-unrelated` in `notes/IdWrapRuns.agda`).
+
+```agda
+wrapL𝒱 : ∀ k {w : World k m n} {ρ : Interp Δ m n} (A : Ty Δ)
+  {μ S T} {q : μ ⊢ S ⇝ T}
+  → Refl⇝ q → Inert q → S ≡ renameᵗ (σL ρ) A → T ≡ renameᵗ (σL ρ) A
+  → ∀ {V V′} → Value V → Value V′ → 𝒱 k w ρ A V V′
+  → 𝒱 k w ρ A (V ⟨ q ⟩) V′
+
+wrapLℰ : ∀ k {w : World k m n} {ρ : Interp Δ m n} (A : Ty Δ)
+  {μ S T} {q : μ ⊢ S ⇝ T}
+  → Refl⇝ q → S ≡ renameᵗ (σL ρ) A → T ≡ renameᵗ (σL ρ) A
+  → ∀ {V V′} → Value V → Value V′ → 𝒱 k w ρ A V V′
+  → ℰ k w ρ A (V ⟨ q ⟩) V′
+
+idWrapL𝒱 : ∀ k {w : World k m n} {ρ : Interp Δ m n} (A : Ty Δ)
+  {T V W V′} → IdWrap T V W → T ≡ renameᵗ (σL ρ) A
+  → Value W → Value V′ → 𝒱 k w ρ A V V′ → 𝒱 k w ρ A W V′
+```
+
+`wrapR𝒱`, `wrapRℰ`, `idWrapR𝒱` are the mirror images (proxy on the
+right, its type read through `σR ρ`).  All are in
+`proof/Param/ReflProxy.agda`, for every type, world, interpretation
+and stage.
+
+**Proof** (the paper check, Sections 5-7).  A mutual induction on the
+type, and on the stage for the clauses' lower stage.  An `id` proxy is
+not inert, so `wrapL𝒱` meets only `↦` and `∀ᶜ`, at `⇒` and `∀` (the
+typing premise rules out the other shapes).  At `⇒`, `β-⇒` splits the
+proxy: the argument half is the lemma at the domain (`argL`, after
+`reflStep`), the result half is a one-sided bind at the cast frame
+(`ℰ-bindL`, with `contL` built from `wrapLℰ` at the codomain).  At
+`∀`, `β-∀•` opens the proxy at the clause's new pair and the body goes
+through the same bind.  On the right the extra steps are free
+(`ℰ-bindR`, `ℰ-stepR`).  `BindSide` holds the one-sided binds, ported
+from GTSFImp at one interpretation.
+
+
+## 12. `free-comp`: composition
+
+Example (`notes/IdWrapRuns.agda`, `comp2-result`): at `A = B = ℕ ⇒ ℕ`,
+`F = ΛX. ΛY. λf. λa. f a`, `f = λh. λx. h x` and `a = g`, the program
+returns `λx. (g ⟨p⟩ ⟨p⟩) x` and `f · g` returns `λx. g x`: the two are
+related at `ℕ ⇒ ℕ`, and neither is the other under proxies.  At a base
+type `B = ι` the results are one constant.
+
+```agda
+free-comp : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
+  {W : Term m} {F f a : Term 0} {A B : Ty 0}
+  → ⟨ 0 , store-empty , [] ⟩
+      ⊢ F ⦂ `∀ (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero))
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ f ⦂ (A ⇒ B)
+  → ⟨ 0 , store-empty , [] ⟩ ⊢ a ⦂ A
+  → Value f → Value a
+  → tyApp (tyApp F (`∀ ((＇ suc zero ⇒ ＇ zero) ⇒ ＇ suc zero ⇒ ＇ zero)) A)
+      ((⇑ᵗ A ⇒ ＇ zero) ⇒ ⇑ᵗ A ⇒ ＇ zero) B · f · a —↠[ χs ] W
+  → Value W
+  → ∃ₚ[ n ∈ ℕ ] ∃ₚ[ χs′ ∈ StoreChanges 0 n ] ∃ₚ[ W′ ∈ Term n ]
+      (∥ f · a —↠[ χs′ ] W′ ∥ ∧ ∥ Value W′ ∥
+       ∧ (∀ j → ∃ₚ[ w ∈ World j m n ] PR.𝒱 res j w (PR.∅ᴵ res) B W W′))
+```
+
+`free-comp-base` is the same at `B = ‵ ι`, concluding
+`∃ₚ[ κ ∈ Const ] (W ≐ $ κ ∧ W′ ≐ $ κ ∧ constTy κ ≐ ‵ ι)`.
+
+**Proof** (`Comp` in `proof/Param/FreeTheorems.agda`).  Two chosen
+relations: X's pair carries "a under reflexive proxies at A" (as for
+`free-k`); Y's pair carries, at stage j, "the left payload U is related
+at B, at stage j, to the value `f · a` returns" (`PY`).  This is the
+first chosen relation that depends on the stage.
+
+1. The two binders and `· f` are as for `free-k`.  F's body receives
+   `f ⟨g ↦ β♯⟩ ⟨α♭ ↦ id γ⟩`, with g the generated proxy at `⇑A`.
+2. That function is related at `X ⇒ Y` (`sfun𝒱`).  Applied to a value
+   at X, it unseals the payload a₁ (a under proxies), applies f to
+   `a₁ ⟨g⟩`, and seals the result at Y.  `f · a₂` on the two sides is
+   related at B (`closed𝒱`, `idWrapL𝒱`, `idWrapR𝒱`); for the seal at Y
+   the left result must also be related to what `f · a` returns.
+   `ℰ-bindG` carries that: a two-sided bind whose continuation reads a
+   fact G about the left value, here that every value `f · a₂` reaches
+   is related at B to `f · a`'s at every stage (from the fundamental
+   property in a world with left allocations only, and `adequate`).
+3. `· a`: as for `free-k`, the argument is sealed at X; the result
+   comes back sealed at Y and `β♭` opens it to a payload in `PY`.
+4. `adequate` at each stage i gives a result of `f · a` related at
+   stage i; by determinism (`det-↠-value`) it is one value W′.
+
+The kit was generalized: `Chosen` takes a stage-indexed relation,
+`adequate` reads Q at any stage, `closed𝒱` relates a closed value to
+itself in any world, and `sealView` (used by `unseal𝒪` and `idℰ`)
+names the payload of a value at the chosen pair.

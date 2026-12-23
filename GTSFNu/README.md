@@ -19,7 +19,10 @@ fundamental theorem and eight free theorems.  `make check` passes.
 `dynamic-gradual-guarantee` is proved with no premise; the
 parametricity theorems take the resizing hypothesis `Resizing` as an
 argument (not a postulate).  `notes/overview.md` describes the
-current development.
+current development.  A follow-up experiment proves parametricity and
+five free theorems for compiled programs from the guarantee's own
+relation, without `Resizing` (`proof/LR/FreeTheorems.agda`); what it does
+and does not replace is in `notes/one-relation.md`.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results.
@@ -191,5 +194,6 @@ make check    # agda --safe All.agda, plus a scan for postulates,
 `All.agda` imports every top-level module.  `make check` passes
 (`--safe`, no postulates, no holes); a clean build took 206 s on
 2026-12-21.  The runs in `notes/ParamNuRuns.agda`,
-`notes/IdWrapRuns.agda` and `notes/FreeTheoremRuns.agda` are checked
+`notes/IdWrapRuns.agda`, `notes/FreeTheoremRuns.agda` and
+`notes/OneRelationRuns.agda` are checked
 separately (`agda --safe`).

@@ -39,6 +39,13 @@ import Parametricity
 import FreeTheorems
 
 ------------------------------------------------------------------------
+-- Free theorems from the guarantee's own relation
+-- (notes/one-relation.md)
+------------------------------------------------------------------------
+
+import proof.LR.FreeTheorems
+
+------------------------------------------------------------------------
 -- Example suites (nothing imports these)
 ------------------------------------------------------------------------
 

@@ -1768,11 +1768,20 @@ Entries are over a left store `ΔL` and right names `ΔR, ΘR`, with
     S            ::=  lseal α S | K                left layers
     RCode    K  ::=  rseal β K | rtag β K | D     right layers
     Desc     D  ::=  desc(p, env, envR)           the core
+                  |  atom(A, A′, R)
 
 In the core `desc(p, env, envR)`, `p : Φ ⊢ A ⊑ A′` is a two-context
 precision derivation over contexts `Δ` and `Δ′` of its own; `env`
 gives each `X ∈ Δ` an entry, and `envR` gives each `Y ∈ Δ′` a type
 over `ΔR, ΘR`.
+
+The core `atom(A, A′, R)` holds any `Set`-valued relation `R` between
+left values of type `A` and right values of type `A′` that does not read
+the world: `atom(ℕ, 𝔹, {(3, true)})` relates `3` to `true`, which no
+precision derivation does.  At stage 0 it relates everything, and at
+stage `k + 1` it is `R` at stage `k`.  The guarantee's proof never
+supplies an `atom`; it makes the relation give parametricity too
+(`one-relation.md`).  The rest of this section is about `desc` cores.
 
 The left layers come first.  The two sides are checked independently,
 so the order between a left layer and a right layer carries no

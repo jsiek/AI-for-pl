@@ -23,9 +23,11 @@ module proof.LR.Desc where
 --   * A tag describes how a left value tagged with a left store
 --     variable relates to a right `★` value: the right tag variable, if
 --     the right tags too, and an entry for the payloads.
---   * Descriptors are syntax, so the relations can quantify over them
---     without leaving `Set`.  Quantifying over semantic relations, as
---     PolyGν does on paper, needs an impredicative universe.
+--   * An entry's core is a precision derivation (`desc`: syntax, which
+--     the fundamental lemma uses) or any `Set`-valued relation that does
+--     not read the world (`atom`, which free theorems use).  So entries
+--     and the relation are in `Set₁`, with no impredicative universe
+--     (notes/one-relation.md).
 --   * Environments are vectors, so equal descriptors are equal as data
 --     (no function extensionality).
 --   * Renaming along order-preserving embeddings of the stores.

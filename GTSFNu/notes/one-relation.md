@@ -144,9 +144,75 @@ relates the two results by the parametricity relation at `B`.  The
 new one is about what programs can observe, and does not mention a
 relation.
 
-**Does the relation itself give contextual equivalence?**  Not as it
-stands: the relation says nothing about contexts, and closing it under
-them is not proved.  The simulation does that part here.
+The relation also gives contextual equivalence by itself, for compiled
+contexts (next section).  That does not replace the simulation here: it
+would need `F [A] [B] f a` and `f a` to be related at `B` in every world.
+
+## Related terms are contextually equivalent
+
+`M` and `M′` below both have type `★ ⇒ ★`, and `M ⊑ M′`
+(`notes/ContextualRuns.agda`, checked).
+
+```text
+M  = λx:★. (λz:★. z) ((λy:ℕ. y) x)
+M′ = λx:★. (λz:★. z) ((λy:★. y) x)
+
+context                    with M        with M′
+(λn:ℕ. n) (□ 3)            returns 3     returns 3
+(λb:𝔹. b) (□ true)         blames        returns true
+```
+
+So `M` approximates `M′`, up to blame, and `M′` does not approximate `M`.
+
+**Contexts** (`Ctx`, `proof/Contextual/Approximation.agda`) are typed
+source contexts, compiled.  The hole may have any type and may be under
+`λ` and `Λ`, so `M` and `M′` may be open.  Under a `Λ`, both instances of
+its body must be values (`Fits`).
+
+**Definitions.**  `Γ ⊢ M ≲ M′ ⦂ A`: in every context `C` of base type,
+
+- if `C[M]` returns `κ`, then `C[M′]` returns `κ`
+- if `C[M′]` returns `κ`, then `C[M]` returns `κ` or blames
+- if `C[M′]` blames, then `C[M]` blames
+- if `C[M]` diverges, then `C[M′]` diverges
+
+`Γ ⊢ M ≃ M′ ⦂ A`: in every such context the two return the same
+constants, and one blames, or diverges, if and only if the other does.
+
+**Theorem** (`⊨-≲`).  If `M` and `M′` are related at `A ⊑ A` by the
+semantic judgment, then `Γ ⊢ M ≲ M′ ⦂ A`.  **Corollary** (`⊨-≃`).  If they
+are related both ways, then `Γ ⊢ M ≃ M′ ⦂ A`.
+
+The proof is a congruence (`congruence`), one compatibility lemma for each
+constructor of a context, followed by the guarantee's adequacy argument.
+The compatibility lemmas already took semantically related subterms.
+`⊑ᴳ-≲` is the instance for closed source programs with `M ⊑ M′` at one
+type.
+
+**Programs that run to a compiled program** (`⇝-≃`,
+`proof/Contextual/Running.agda`).  If a closed typed `M` runs to `N`, up
+to the names the run creates, and `N` is a compiled program, then
+`M ≃ N`.  So `(λx:ℕ. x) 3 ≃ 3`.  With parametricity this turns three free
+theorems into equivalences.  Each assumes that the instance returns a
+value, and that `a` and `b` are compiled values.
+
+| Theorem | Type of `F` | Conclusion |
+|---|---|---|
+| `free-id-≃` | `∀X. X ⇒ X` | `F [T] a ≃ a` |
+| `free-const-≃` | `∀X. X ⇒ ι` | `F [T] a ≃ κ` for some `κ` |
+| `free-choice-≃` | `∀X. X ⇒ X ⇒ X` | `F [T] a b ≃ a` or `F [T] a b ≃ b` |
+
+**Limits.**
+
+- Contexts are compiled ones.  The relation has no compatibility lemma
+  for seals or arbitrary coercions.  `≈ᶜᵗˣ` above covers those too.
+- Being related in the empty world is not shown to imply being related in
+  every world.  A world's right scope may only grow with newer names
+  (`Grows`), and a run's new names on top of an older store are not such
+  a growth.  `⇝-≃` avoids the question: it goes back from `N`, which is
+  related to itself in every world.
+- The converse, that contextually equivalent terms are related, is not
+  proved.
 
 ## A theorem that needs both properties
 
@@ -213,22 +279,23 @@ Lines of code, without comments and blank lines.
 | | Two relations (`main`) | One relation, `proof/Param/` retired |
 |---|---:|---:|
 | Definitions of relations and worlds | 836 | 552 |
-| Proof of the guarantee | 28,673 | 28,749 |
-| Proof of parametricity | 3,009 | 75 |
+| Proof of the guarantee | 28,673 | 28,750 |
+| Proof of parametricity | 3,009 | 69 |
 | Free theorems | 1,994 | 2,055 |
-| Contextual equivalence | 0 | 1,622 |
-| **Total** | **34,512** | **33,053** |
+| Contextual equivalence | 0 | 2,007 |
+| **Total** | **34,512** | **33,433** |
 
-With `proof/Param/` retired, the total is 1,459 lines smaller, 4%.  In the
+With `proof/Param/` retired, the total is 1,079 lines smaller, 3%.  In the
 left column `free-comp` takes 972 lines and is stated with the relation.
 In the right column it takes 2,066 (444 for the parametricity part and
 1,622 for contextual equivalence) and is stated with contextual
-equivalence.  Without `free-comp` on the right, the total is 30,987, 10%
-smaller.
+equivalence.  The other 385 lines of contextual equivalence are new
+results with no counterpart on the left: soundness of the relation for
+contextual equivalence, and three free theorems as equivalences.
 
 - **Parametricity gets much smaller.**  The guarantee's fundamental
-  theorem does the work, so `Refl.agda` (75 lines) replaces 3,009.
-- **The total does not.**  The proof of the guarantee is 83% of it, and
+  theorem does the work, so `Refl.agda` (69 lines) replaces 3,009.
+- **The total does not.**  The proof of the guarantee is 86% of it, and
   sharing leaves that proof as it was.
 - **One concept fewer to learn, but the harder one stays.**  The second
   relation, its worlds and `Resizing` (317 lines) go.  The relation that

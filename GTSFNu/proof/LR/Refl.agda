@@ -13,15 +13,14 @@ module proof.LR.Refl where
 open import Data.Fin using (zero; suc)
 open import Data.List using ([]; _∷_; map)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Unit using (tt)
 
 open import Types
 open import Primitives using (κℕ; κ𝔹; addℕ; and𝔹)
 open import Consistency using (symᶜ)
 open import TermCtx using (TermCtx; _∋_⦂_; Z; S; ⇑ᶜ)
-import CastTerms as C
 open import Elaborate using (compileᴱ; dynamic-function-cast)
 open import GradualTerms
+open import proof.CompileTyping using (compileᴱ-value)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.EagerCast using (eager-eager)
@@ -59,12 +58,6 @@ refl-lift : (Γ : TermCtx Δ) → LiftPair (reflCtx Γ) (reflCtx (⇑ᶜ Γ))
 refl-lift [] = lp-[]
 refl-lift (A ∷ Γ) = lp-∷ (refl-lift Γ)
 
-compile-value : ∀ {Γ : TermCtx Δ} {M A} (M⊢ : Δ ∣ Γ ⊢ M ⦂ A)
-  → Value M → C.Value (compileᴱ M⊢)
-compile-value (⊢ƛ M⊢) (ƛ A ⇒ N) = C.ƛ _
-compile-value (⊢$ κ) ($ .κ) = C.$ κ
-compile-value (⊢Λ v M⊢) (Λ N) = C.Λ (compile-value M⊢ v)
-
 refl⊑ : ∀ {Γ : TermCtx Δ} {M A} (M⊢ : Δ ∣ Γ ⊢ M ⦂ A)
   → diag Δ ∣ reflCtx Γ ⊢ compileᴱ M⊢ ⊑ compileᴱ M⊢ ⦂ A ⊑ A ∶ reflᵖ A
 refl⊑ (⊢` x∈) = x⊑x (refl∋ x∈)
@@ -77,7 +70,7 @@ refl⊑ (⊢·★ L⊢ M⊢ e) =
         (eager-eager dynamic-function-cast) (⇒⊑⇒ ★⊑★ ★⊑★))
     (⟨⟩⊑⟨⟩ (refl⊑ M⊢) _ _ (eager-eager e) (eager-eager e) ★⊑★)
 refl⊑ {Γ = Γ} (⊢Λ v M⊢) =
-  Λ⊑Λ (refl-lift Γ) (compile-value M⊢ v) (compile-value M⊢ v) (refl⊑ M⊢)
+  Λ⊑Λ (refl-lift Γ) (compileᴱ-value v M⊢) (compileᴱ-value v M⊢) (refl⊑ M⊢)
 refl⊑ (⊢• {B = B} {A = A} M⊢) =
   •⊑• (refl⊑ M⊢) (reflᵖ A) (reflᵖ (B [ A ]ᵗ))
 refl⊑ (⊢$ (κℕ n)) = κ⊑κ (κℕ n)

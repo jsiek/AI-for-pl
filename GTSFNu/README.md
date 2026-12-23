@@ -23,8 +23,11 @@ current development.  A follow-up experiment proves parametricity and
 the free theorems for compiled programs from the guarantee's own
 relation, without `Resizing` (`proof/LR/FreeTheorems.agda`,
 `FreeIter.agda`, `FreeK.agda`, `FreeComp.agda`), with `free-comp` stated
-as contextual equivalence (`proof/Contextual/`); what it does and does
-not replace is in `notes/one-relation.md`.
+as contextual equivalence (`proof/Contextual/`).  Terms related by the
+guarantee's relation approximate each other in every compiled context,
+and terms related both ways are contextually equivalent there
+(`proof/Contextual/Approximation.agda`).  Details, and what this does
+and does not replace, are in `notes/one-relation.md`.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results.

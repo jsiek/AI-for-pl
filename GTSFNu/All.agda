@@ -48,6 +48,8 @@ import proof.LR.FreeIter
 import proof.LR.FreeK
 import proof.LR.FreeComp
 import proof.Contextual.FreeComp
+import proof.Contextual.Approximation
+import proof.Contextual.Running
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

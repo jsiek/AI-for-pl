@@ -313,11 +313,11 @@ this path.  The reduction rules are as above, with no change.
   the lp's new name is the newest (paper check, Section 4); whether
   this works in the replay cases.  It does once the producer copies
   the hypothesis's tag (finding F2, Decision 4); it is lemma L's case
-  `here` (overview, Section 13, R3).
+  `here` (overview, Section 15, R3).
 * F2's failing case (the `•⊑` case at `B = ★`) with a name in place
   of a semantic leaf (paper check, Section 1).  It works: the entry,
   read at the same stage after peeling the left seal, gives the budget
-  the target needs (overview, Section 13, R4).
+  the target needs (overview, Section 15, R4).
 
 Blast radius: allocation and replay 597 lines in 43 files; `gen`/`inst`
 (to become `να`/`ν̅α`) 1,397 lines in 53 files; every user of a `∀` clause.

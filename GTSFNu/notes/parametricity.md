@@ -336,7 +336,7 @@ at B, at stage j, to the value `f · a` returns" (`PY`).  This is the
 first chosen relation that depends on the stage.
 
 1. The two binders and `· f` are as for `free-k`.  F's body receives
-   `f ⟨g ↦ β♯⟩ ⟨α♭ ↦ id γ⟩`, with g the generated proxy at `⇑A`.
+   `f ⟨g ↦ β♯⟩ ⟨α♭ ↦ id β⟩`, with g the generated proxy at `⇑A`.
 2. That function is related at `X ⇒ Y` (`sfun𝒱`).  Applied to a value
    at X, it unseals the payload a₁ (a under proxies), applies f to
    `a₁ ⟨g⟩`, and seals the result at Y.  `f · a₂` on the two sides is

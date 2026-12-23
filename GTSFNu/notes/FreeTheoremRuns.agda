@@ -1,5 +1,3 @@
-{-# OPTIONS --prop #-}
-
 module notes.FreeTheoremRuns where
 
 -- File Charter:

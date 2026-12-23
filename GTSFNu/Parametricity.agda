@@ -1,78 +1,62 @@
-{-# OPTIONS --prop #-}
-
 module Parametricity where
 
 -- File Charter:
---   * Public statements of relational parametricity for the cast
---     calculus (notes/parametricity.md), each a thin wrapper around its
---     proof under `proof/Param/`.
---   * The hypothesis `Resizing` (`Resizing.agda`) brings the relation's
---     quantifications over worlds and relations from `Prop₁` back to
---     `Prop`; it is an argument, never a postulate.
---   * `fundamental`: a term typed in a source-shaped context (every type
---     variable bound by an enclosing `Λ`: the store `liftsᵗ Δ`) is
---     related to itself (`Sem`): closed by related substitutions, at
---     names paired in the world.
---   * `parametricity`: a closed well-typed term is related to itself
---     (`ParamRelation.ℰ`) in the empty world at every stage.
---   * `parametricity-compileᴱ`: the same for every closed well-typed
---     source program compiled by `compileᴱ` (by `CompileTyping`).
---   * `free-id`: the free theorem for `∀X. X ⇒ X`, exact.  If the type
---     application of F at A (the elaborator's binder `tyApp`), applied
---     to a value V, returns W, then W is V, for every type A and every
---     value V; `free-id-compileᴱ`: the same for a compiled source
---     program.
---   * More free theorems: `FreeTheorems.agda`.
+--   * Relational parametricity of compiled source programs, stated with
+--     the logical relation of the dynamic gradual guarantee
+--     (`proof.LR.Relation`; notes/one-relation.md).  There is no other
+--     relation, and no hypothesis.  Thin wrappers around `proof/`.
+--   * `parametricity`: a compiled program is related to itself, at every
+--     stage and in both directions, in the empty world.  In the relation
+--     at `∀X. A`, the new name may hold any relation between the values
+--     of any two types; `FreeTheorems.agda` has consequences that do not
+--     mention the relation.
+--   * `parametricity-open`: the same under any type and term variables.
+--   * `related-≲`, `related-≃`: terms the relation relates approximate
+--     each other up to blame in every compiled context; terms related
+--     both ways are contextually equivalent (`ContextualEquivalence`).
+--   * `precision-≲`: closed source programs of one type related by
+--     precision approximate each other, under any binders.
 
-open import Data.Fin using (zero)
 open import Data.List using ([])
 open import Data.Nat using (ℕ)
 
-open import Types using (Ty; ＇_; _⇒_; `∀)
+open import Types using (TyCtx; Ty)
 open import TermCtx using (TermCtx)
-open import TyStore using (store-empty)
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
-open import CastTerms using (Term; Value; ⟨_,_,_⟩; _⊢_⦂_; _·_)
-open import Reduction using (StoreChanges; _—↠[_]_)
-open import Resizing using (Resizing; _≐_)
-open import ParamWorld using (∅ʷ; wkTm; 0≼)
-open import Elaborate using (compileᴱ; tyApp)
-import ParamRelation as PR
-import proof.Param.Compat as Compat
-import proof.Param.Fundamental as Fund
-import proof.Param.FreeTheorems as Free
-open import proof.LR.Semantic using (liftsᵗ)
-open import CompileTyping using (compileᴱ-⊢)
+open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
+import Imprecision as I
+open import CastTerms using (Term)
+open import Elaborate using (compileᴱ)
+open import ContextualEquivalence using (_⊢_≲_⦂_; _⊢_≃_⦂_; _≲ᶜ_⦂_)
+open import proof.LR.Relation using (Dir; ℰ; closedI)
+open import proof.LR.Guarantee using (w₀)
+import proof.LR.Refl as Refl
+open Refl using (reflᵖ)
+import proof.Contextual.Approximation as Approx
+open Approx using (_⊨_⊑_⦂_)
 
-fundamental : (res : Resizing) {Δ : ℕ} {Γ : TermCtx Δ} {M : Term Δ}
-  {A : Ty Δ}
-  → ⟨ Δ , liftsᵗ Δ , Γ ⟩ ⊢ M ⦂ A → Compat.Sem res Γ M A
-fundamental res = Fund.fundamental res
+parametricity : ∀ {M : GTerm 0} {A : Ty 0}
+  → (M⊢ : 0 ∣ [] ⊢ M ⦂ A) (d : Dir) (n : ℕ)
+  → ℰ d n (reflᵖ A) w₀ closedI (compileᴱ M⊢) (compileᴱ M⊢)
+parametricity = Refl.reflℰ
 
-parametricity : (res : Resizing) {M : Term 0} {A : Ty 0}
-  → ⟨ 0 , store-empty , [] ⟩ ⊢ M ⦂ A
-  → (k : ℕ) → PR.ℰ res k ∅ʷ (PR.∅ᴵ res) A M M
-parametricity res = Fund.closed res
+parametricity-open : ∀ {Δ : TyCtx} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
+  → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A)
+  → Γ ⊨ compileᴱ M⊢ ⊑ compileᴱ M⊢ ⦂ A
+parametricity-open = Approx.refl⊨
 
-parametricity-compileᴱ : (res : Resizing) {M : GTerm 0} {A : Ty 0}
-  → (M⊢ : 0 ∣ [] ⊢ M ⦂ A)
-  → (k : ℕ)
-  → PR.ℰ res k ∅ʷ (PR.∅ᴵ res) A (compileᴱ M⊢) (compileᴱ M⊢)
-parametricity-compileᴱ res M⊢ = Fund.closed res (compileᴱ-⊢ M⊢)
+related-≲ : ∀ {Δ : TyCtx} {Γ : TermCtx Δ} {M M′ : Term Δ} {A : Ty Δ}
+  → Γ ⊨ M ⊑ M′ ⦂ A
+  → Γ ⊢ M ≲ M′ ⦂ A
+related-≲ = Approx.⊨-≲
 
-free-id : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m} {W : Term m}
-  {F V : Term 0} {A : Ty 0}
-  → ⟨ 0 , store-empty , [] ⟩ ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero)
-  → Value V
-  → tyApp F (＇ zero ⇒ ＇ zero) A · V —↠[ χs ] W → Value W
-  → W ≐ wkTm (0≼ m) V
-free-id res d v = Free.ident res d v
+related-≃ : ∀ {Δ : TyCtx} {Γ : TermCtx Δ} {M M′ : Term Δ} {A : Ty Δ}
+  → Γ ⊨ M ⊑ M′ ⦂ A → Γ ⊨ M′ ⊑ M ⦂ A
+  → Γ ⊢ M ≃ M′ ⦂ A
+related-≃ = Approx.⊨-≃
 
-free-id-compileᴱ : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
-  {W : Term m} {F : GTerm 0} {V : Term 0} {A : Ty 0}
-  → (F⊢ : 0 ∣ [] ⊢ F ⦂ `∀ (＇ zero ⇒ ＇ zero))
-  → Value V
-  → tyApp (compileᴱ F⊢) (＇ zero ⇒ ＇ zero) A · V —↠[ χs ] W
-  → Value W
-  → W ≐ wkTm (0≼ m) V
-free-id-compileᴱ res F⊢ v = Free.ident res (compileᴱ-⊢ F⊢) v
+precision-≲ : ∀ {μ : I.ImpEnv 0} {M M′ : GTerm 0} {A} {p : μ I.⊢ A ⊑ A}
+  → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ A ∶ p
+  → (M⊢ : 0 ∣ [] ⊢ M ⦂ A) (M′⊢ : 0 ∣ [] ⊢ M′ ⦂ A)
+  → compileᴱ M⊢ ≲ᶜ compileᴱ M′⊢ ⦂ A
+precision-≲ = Approx.⊑ᴳ-≲

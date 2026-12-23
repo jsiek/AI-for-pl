@@ -24,6 +24,7 @@ module proof.LR.Guarantee where
 --     a constant to itself (`ι⊑ι`) or to its injection (`ι⊑★`, `≺`),
 --     and only `ι⊑ι` relates into a base type (`⊑-base`).
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n;
@@ -36,7 +37,7 @@ open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁;
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Vec using () renaming ([] to []ᵛ)
 open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst)
+  using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Types
@@ -137,16 +138,16 @@ close₀ : (M : Term zero) → close empty `_ M ≡ M
 close₀ M = trans (subst-id `_ (λ x → refl) (renameᵗᵐ empty M))
   (renameᵗᵐ-id M)
 
+-- semantically related closed programs are related in the initial world
+closed⊨ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
+  → [] ∣ [] ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
+closed⊨ {M} {M′} {q = q} h d n =
+  subst₂ (ℰ d n q w₀ closedI) (close₀ M) (close₀ M′)
+    (run h d n w₀ empty empty closedI fund₀ `_ `_ (𝒢₀ d n))
+
 closedℰ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
   → [] ∣ [] ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
-closedℰ {M} {M′} {q = q} M⊑ d n =
-  subst₂′ (_∣_⊨_⊑_⦂_⊑_∶_.run (fundamental M⊑) d n w₀ empty empty closedI
-    fund₀ `_ `_ (𝒢₀ d n))
-  where
-  subst₂′ : ℰ d n q w₀ closedI (close empty `_ M) (close empty `_ M′)
-    → ℰ d n q w₀ closedI M M′
-  subst₂′ r = subst (λ N′ → ℰ d n q w₀ closedI M N′) (close₀ M′)
-    (subst (λ N → ℰ d n q w₀ closedI N (close empty `_ M′)) (close₀ M) r)
+closedℰ M⊑ = closed⊨ (fundamental M⊑)
 
 ------------------------------------------------------------------------
 -- Related final values
@@ -228,14 +229,14 @@ obsBase≺ : ∀ {ι B} (q : [] ⊢ ‵ ι ⊑ B) {n w δ} {V : Term (ΔL w)}
     {V′ : Term (storeR w)}
   → Value V → Value V′ → 𝒱 ≺ n q w δ V V′
   → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
-obsBase≺ ι⊑ι v v′ (κ , refl , refl) = κ , refl , same-const
-obsBase≺ ι⊑★ v v′ r = fromBaseInj v v′ r
+obsBase≺ ι⊑ι v v′ (lift (κ , refl , refl)) = κ , refl , same-const
+obsBase≺ ι⊑★ v v′ (lift r) = fromBaseInj v v′ r
 
 -- `≻` into a base type: the same constant
 obsBase≻ : ∀ {ι A} (q : [] ⊢ A ⊑ ‵ ι) {n w δ} {V : Term (ΔL w)}
     {V′ : Term (storeR w)}
   → 𝒱 ≻ n q w δ V V′ → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
-obsBase≻ ι⊑ι r = r
+obsBase≻ ι⊑ι (lift r) = r
 obsBase≻ q@(∀⊑ Anv z p) r = ⊥-elim (∀≢base (⊑-base q))
 
 ------------------------------------------------------------------------
@@ -383,6 +384,19 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
     at : ∀ {ι} → B ≡ ‵ ι → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
     at refl = obsBase≻ q (proj₂ (proj₂ (proj₂ (proj₂ (rel 0)))))
 
+  -- the right blames, so does the left
+  blameOf : ∀ {Δᴿ} {χs′ : StoreChanges zero Δᴿ} → R —↠[ χs′ ] blame
+    → ∃[ Δᴸ ] Σ[ χs ∈ StoreChanges zero Δᴸ ] (L —↠[ χs ] blame)
+  blameOf r = go (E ≻ (suc (proj₁ (↠→^ r))))
+    where
+    rc = proj₂ (↠→^ r)
+
+    go : ℰ ≻ (suc (proj₁ (↠→^ r))) q w₀ closedI L R → _
+    go (inj₁ (Δ″ , χs₂ , N₂ , ss)) = ⊥-elim (noExtend rc ss)
+    go (inj₂ (inj₁ b)) = b
+    go (inj₂ (inj₂ (k′ , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr , eq ,
+        sl , sr , vl , vr , rest))) = ⊥-elim (valBlame sr vr rc)
+
   -- part 2: the left diverges, so does the right
   part2 : Divergesᶜ L → Divergesᶜ R
   part2 divL (Δ′ , N , χs , r , inj₁ v) with part3 N χs r v
@@ -391,17 +405,9 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
     divL (Δᴸ , V , χsl , sl , inj₁ vl)
   part2 divL (Δ′ , N , χs , r , inj₁ v) | inj₂ (Δᴸ , χsl , b) =
     divL (Δᴸ , blame , χsl , b , inj₂ refl)
-  part2 divL (Δ′ , .blame , χs , r , inj₂ refl) =
-    go (E ≻ (suc (proj₁ (↠→^ r))))
-    where
-    rc = proj₂ (↠→^ r)
-
-    go : ℰ ≻ (suc (proj₁ (↠→^ r))) q w₀ closedI L R → ⊥
-    go (inj₁ (Δ″ , χs₂ , N₂ , ss)) = noExtend rc ss
-    go (inj₂ (inj₁ (Δ″ , χs₂ , b))) =
-      divL (Δ″ , blame , χs₂ , b , inj₂ refl)
-    go (inj₂ (inj₂ (k′ , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr , eq ,
-        sl , sr , vl , vr , rest))) = valBlame sr vr rc
+  part2 divL (Δ′ , .blame , χs , r , inj₂ refl) with blameOf r
+  part2 divL (Δ′ , .blame , χs , r , inj₂ refl) | Δᴸ , χsl , b =
+    divL (Δᴸ , blame , χsl , b , inj₂ refl)
 
   -- part 4: the right diverges, so the left never gets stuck
   part4 : Divergesᶜ R → DivergeOrBlameᶜ L

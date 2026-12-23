@@ -22,6 +22,7 @@ module proof.LR.CastCases where
 --         variable (`instNotVar`), so no substitution sends it to `★`,
 --         and `subst∼` of an `inst` is an `inst`.
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc)
@@ -225,13 +226,13 @@ caseIdιInj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
   → CastCase (id {μ = ν} (‵ ι))
       (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = g ⦄ (id (‵ ι)) ⦃ Ans = ns ⦄)
 caseIdιInj ≺ zero ι⊑ι ι⊑★ w h pC pA vl vr hyp = ℰ-zero ≺ ι⊑★ w
-caseIdιInj ≺ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , κ , refl , refl) =
+caseIdιInj ≺ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , lift (κ , refl , refl)) =
   ℰ-steps? ≺ (suc m) ι⊑★ w (step (β-id ($ κ))) stay ($ κ)
-    (($ κ) 《 inj 》) (refl , refl)
+    (($ κ) 《 inj 》) (lift (refl , refl))
 caseIdιInj ≻ zero ι⊑ι ι⊑★ w h pC pA vl vr hyp = ℰ-zero ≻ ι⊑★ w
-caseIdιInj ≻ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , κ , refl , refl) =
+caseIdιInj ≻ (suc m) ι⊑ι ι⊑★ w h pC pA ($ κ) vr (t , lift (κ , refl , refl)) =
   ℰ-steps? ≻ (suc m) ι⊑★ w (step (β-id ($ κ))) stay ($ κ)
-    (($ κ) 《 inj 》) (refl , refl)
+    (($ κ) 《 inj 》) (lift (refl , refl))
 
 -- the projection after the injection, when the proofs that the ground
 -- is not `★` are given separately
@@ -252,17 +253,17 @@ caseIdιProj : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
 caseIdιProj ≺ zero ι⊑★ ι⊑ι w h pC pA vl vr hyp = ℰ-zero ≺ ι⊑ι w
 caseIdιProj ≺ (suc m) ι⊑★ ι⊑ι w h pC pA ($ κ)
     (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Gns = ns₀ ⦄))
-    (t , refl , refl) =
+    (t , lift (refl , refl)) =
   ℰ-steps? ≺ (suc m) ι⊑ι w (step (β-id ($ κ)))
     (step (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
-    (κ , refl , refl)
+    (lift (κ , refl , refl))
 caseIdιProj ≻ zero ι⊑★ ι⊑ι w h pC pA vl vr hyp = ℰ-zero ≻ ι⊑ι w
 caseIdιProj ≻ (suc m) ι⊑★ ι⊑ι w h pC pA ($ κ)
     (_《_》 ($ κ′) (inj ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Gns = ns₀ ⦄))
-    (t , refl , refl) =
+    (t , lift (refl , refl)) =
   ℰ-steps? ≻ (suc m) ι⊑ι w (step (β-id ($ κ)))
     (step (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ _ ($ κ))) ($ κ) ($ κ)
-    (κ , refl , refl)
+    (lift (κ , refl , refl))
 
 ------------------------------------------------------------------------
 -- The row of a left `id`

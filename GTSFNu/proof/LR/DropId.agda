@@ -28,6 +28,7 @@ module proof.LR.DropId where
 --     function behind its injection, typed by `typed⇒`); both through
 --     `funL`.
 
+open import Level using (lift)
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Empty using (⊥)
@@ -48,6 +49,7 @@ open import Coercion using (⌈_⌉; ⌈_⌉ˢ; _⊢_⇝_; renameᵐ⇝; ♯-!; 
 open import CastTerms
 open import Primitives using (κℕ)
 open import Reduction
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Steps
@@ -120,7 +122,7 @@ idDrop-fails (inj₂ (inj₂ (_ , _ , _ , _ , _ , _ , _ , _ , _ ,
 idDrop-fails (inj₂ (inj₂ (_ , _ , _ , _ , _ , _ , _ , _ , _ ,
     _ , ↠-step s _ , none , _ , _ , _))) = value-no-step ($ _ 《 inj 》) s
 idDrop-fails (inj₂ (inj₂ (zero , _ , ≤′-refl , _ , _ , _ , _ , _ , _ ,
-    refl , ↠-refl , none , _ , _ , (_ , _ , _ , _ , _ , _ , (_ , ())))))
+    refl , ↠-refl , none , _ , _ , (_ , _ , _ , _ , _ , _ , lift (_ , ())))))
 idDrop-fails (inj₂ (inj₂ (zero , _ , ≤′-step (≤′-reflexive ()) ,
     _ , _ , _ , _ , _ , _ , refl , ↠-refl , none , _ , _ , _)))
 
@@ -168,7 +170,7 @@ runR = more (pure-step (β ($ _ 《 inj 》))) none
 proxy-fails : ¬ 𝒱 ≻ 2 (⇒⊑⇒ (★⊑★ {Φ = []}) ★⊑★) w₀ closedI Vone Vid
 proxy-fails f
     with f (⊒-refl w₀) ≤′-refl (nℕ 0) (nℕ 0) ($ _ 《 inj 》) ($ _ 《 inj 》)
-      (refl , refl) (typedᴿ ★ refl
+      (lift (refl , refl)) (typedᴿ ★ refl
         (⊢⟨⟩ (⊢$ (κℕ 0)) ⌈ injℕ ⌉ (♯-! ♯-id)))
 proxy-fails f | inj₁ (_ , _ , _ , r2) =
   no21 (value-run-stops runR ($ _ 《 inj 》) r2)
@@ -182,7 +184,7 @@ proxy-fails f | inj₂ (inj₂ (k , n₂ , le₂ , _ , _ , _ , _ , _ , _ ,
     with det-value-↠ runL ($ _ 《 inj 》) sl₂ vl₂
 proxy-fails f | inj₂ (inj₂ (k , n₂ , ≤′-step ≤′-refl , _ , _ , _ , _ , _ ,
     _ , refl , sl₂ , sr₂ , vl₂ , vr₂ ,
-    (_ , _ , _ , _ , _ , _ , (_ , ()))))
+    (_ , _ , _ , _ , _ , _ , lift (_ , ()))))
     | refl , refl | refl
 proxy-fails f | inj₂ (inj₂ (k , n₂ , ≤′-step (≤′-step (≤′-reflexive ())) ,
     _ , _ , _ , _ , _ , _ , refl , sl₂ , sr₂ , vl₂ , vr₂ , arr₂))

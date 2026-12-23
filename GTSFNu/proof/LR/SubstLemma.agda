@@ -27,6 +27,7 @@ module proof.LR.SubstLemma where
 --   * `envI-↑`: a descriptor over the interpretation's own entries, read
 --     in a future world, is the transported interpretation.
 
+open import Level using (_⊔_)
 open import Data.Empty using (⊥-elim)
 import Data.Fin as Fin
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _≤′_; ≤′-refl;
@@ -66,7 +67,7 @@ private
 
 infix 3 _⇔_
 
-record _⇔_ (P Q : Set) : Set where
+record _⇔_ {a b} (P : Set a) (Q : Set b) : Set (a ⊔ b) where
   constructor iff
   field
     to : P → Q
@@ -74,16 +75,17 @@ record _⇔_ (P Q : Set) : Set where
 
 open _⇔_ public
 
-⇔-id : ∀ {P} → P ⇔ P
+⇔-id : ∀ {a} {P : Set a} → P ⇔ P
 ⇔-id = iff (λ r → r) (λ r → r)
 
-⇔-trans : ∀ {P Q R} → P ⇔ Q → Q ⇔ R → P ⇔ R
+⇔-trans : ∀ {a b c} {P : Set a} {Q : Set b} {R : Set c} → P ⇔ Q → Q ⇔ R → P ⇔ R
 ⇔-trans f g = iff (λ r → to g (to f r)) (λ r → from f (from g r))
 
-⇔-sym : ∀ {P Q} → P ⇔ Q → Q ⇔ P
+⇔-sym : ∀ {a b} {P : Set a} {Q : Set b} → P ⇔ Q → Q ⇔ P
 ⇔-sym f = iff (from f) (to f)
 
-×-⇔ : ∀ {P P′ Q Q′} → P ⇔ P′ → Q ⇔ Q′ → (P × Q) ⇔ (P′ × Q′)
+×-⇔ : ∀ {a b c d} {P : Set a} {P′ : Set b} {Q : Set c} {Q′ : Set d}
+  → P ⇔ P′ → Q ⇔ Q′ → (P × Q) ⇔ (P′ × Q′)
 ×-⇔ f g = iff (λ r → to f (proj₁ r) , to g (proj₂ r))
   (λ r → from f (proj₁ r) , from g (proj₂ r))
 
@@ -211,7 +213,7 @@ pred< {k} lt = <-trans (n<1+n k) lt
 ------------------------------------------------------------------------
 
 record RenI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (R : CRen Ψ Ψ′)
-    (δ₁ : Interp Δ₁ Δ₁′ ΘL ΘR) (δ₂ : Interp Δ₂ Δ₂′ ΘL ΘR) : Set where
+    (δ₁ : Interp Δ₁ Δ₁′ ΘL ΘR) (δ₂ : Interp Δ₂ Δ₂′ ΘL ΘR) : Set₁ where
   field
     rl≡ : ∀ X → δl δ₁ X ≡ δl δ₂ (ρl R X)
     rr≡ : ∀ Y → δr δ₁ Y ≡ δr δ₂ (ρr R Y)

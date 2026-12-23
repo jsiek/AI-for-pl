@@ -121,7 +121,7 @@ StoreRen ρ Σ Σ′ = StoreRename (toRenameᵗ ρ) Σ Σ′
 
 -- the right store's contents `ΣR` are those the right program's
 -- allocations gave it, so that right terms can be typed in it
-record World : Set where
+record World : Set₁ where
   constructor mkWorld
   field
     ΔL : TyCtx
@@ -143,7 +143,7 @@ pattern world ΔL ΔR tag Σ = mkWorld ΔL ΔR tag _ pid Σ
 infix 4 _⊒_
 
 -- w′ is a possible future of w
-record _⊒_ (w′ w : World) : Set where
+record _⊒_ (w′ w : World) : Set₁ where
   constructor ext
   field
     ρL : ΔL w ↪ᵗ ΔL w′
@@ -162,8 +162,8 @@ open _⊒_ public
 
 -- a relation at a world: left terms are in the left store, right terms
 -- in the right store
-Rel : World → Set₁
-Rel w = Term (ΔL w) → Term (storeR w) → Set
+Rel : World → Set₂
+Rel w = Term (ΔL w) → Term (storeR w) → Set₁
 
 ------------------------------------------------------------------------
 -- New names
@@ -179,7 +179,7 @@ newTags w ρ t (suc X) = renameTag wk↪ᵗ ρ (tag w X)
 -- a new pair of names: the left name α (variable 0) and the right name
 -- β, which the right store binds to Ar; α's leaf is an entry E whose
 -- right representation is β's binding (`PairEntry`)
-record NewPair (w : World) : Set where
+record NewPair (w : World) : Set₁ where
   constructor newPair
   field
     Ar : Ty (storeR w)
@@ -206,7 +206,7 @@ pairW w np t =
 
 -- a new left name only, whose leaf is an entry whose right values have
 -- type `★` (`OnlyEntry`)
-record NewOnly (w : World) : Set where
+record NewOnly (w : World) : Set₁ where
   constructor newOnly
   field
     entryᴼ : Entry (sucℕ (ΔL w)) (ΔR w)
@@ -227,7 +227,7 @@ onlyW w no t = leftW w t
 -- type T of the linked variable names (notes/step2-q-check.md, option
 -- Q): its entry is sealed outermost by β on the right, with
 -- representation `★` (an `rvar` stands for a name a `ν̅` allocated)
-record NewLink (w : World) (T : Ty (ΔR w)) : Set where
+record NewLink (w : World) (T : Ty (ΔR w)) : Set₁ where
   constructor newLink
   field
     βᴸ : TyVar (ΔR w)

@@ -1,5 +1,3 @@
-{-# OPTIONS --prop #-}
-
 module All where
 
 -- File Charter:
@@ -32,9 +30,11 @@ import CompileTyping
 import GradualGuarantee
 
 ------------------------------------------------------------------------
--- Relational parametricity and free theorems (notes/parametricity.md)
+-- Relational parametricity, contextual equivalence and free theorems,
+-- from the guarantee's relation (notes/one-relation.md)
 ------------------------------------------------------------------------
 
+import ContextualEquivalence
 import Parametricity
 import FreeTheorems
 

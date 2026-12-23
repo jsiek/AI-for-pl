@@ -23,6 +23,7 @@ module proof.LR.CastCases4 where
 --   * `injR⇒`: the right alone injects at `★ ⇒ ★`
 --     (`proof.LR.CaseBFun`, `bang⇒`).
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
@@ -39,6 +40,7 @@ open import Consistency
 open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (_—→_; ground)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
@@ -86,9 +88,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
                ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
         (Wr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
                ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
-  injPairι ≺ k w (κ , refl , refl) = refl , refl
+  injPairι ≺ k w (lift (κ , refl , refl)) = lift (refl , refl)
   injPairι ≻ zero w a = tt
-  injPairι ≻ (suc k) w (κ , refl , refl) = refl , refl
+  injPairι ≻ (suc k) w (lift (κ , refl , refl)) =
+    lift (refl , refl)
 
   injPair⇒ : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ μ′} {W Wr}
     → 𝒱 d k (⇒⊑⇒ (★⊑★ {Φ = Φ}) ★⊑★) w δ W Wr

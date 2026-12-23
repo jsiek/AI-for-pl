@@ -284,6 +284,8 @@ mutual
     → renameDesc id↪ᵗ id↪ᵗ c ≡ c
   renameDesc-id (desc p env envR) =
     cong₂ (desc p) (renameEntries-id env) (map-renameTy-id envR)
+  renameDesc-id (atom A A′ R ρl ρr) =
+    cong₂ (atom A A′ R) (∘↪-idˡ ρl) (∘↪-idˡ ρr)
 
   renameEntries-id : ∀ {ΔL ΔR k} (es : Vec (Entry ΔL ΔR) k)
     → renameEntries id↪ᵗ id↪ᵗ es ≡ es
@@ -306,6 +308,9 @@ mutual
   renameDesc-∘ πL ηL πR ηR (desc p env envR) =
     cong₂ (desc p) (renameEntries-∘ πL ηL πR ηR env)
       (map-renameTy-∘ πR ηR envR)
+  renameDesc-∘ πL ηL πR ηR (atom A A′ R ρl ρr) =
+    cong₂ (atom A A′ R) (sym (∘↪-assoc πL ηL ρl))
+      (sym (∘↪-assoc πR ηR ρr))
 
   renameEntries-∘ : ∀ {ΔL₁ ΔL₂ ΔL₃ ΔR₁ ΔR₂ ΔR₃ k}
       (πL : ΔL₂ ↪ᵗ ΔL₃) (ηL : ΔL₁ ↪ᵗ ΔL₂)
@@ -355,6 +360,7 @@ leftTy-rename σL σR (desc {A = A} p env envR) =
     ≡ renameᵗ (toRenameᵗ σL) (entryTy (Vec.lookup env X))
   eq X = trans (cong entryTy (lookup-renameEntries σL σR env X))
     (entryTy-rename σL σR (Vec.lookup env X))
+leftTy-rename σL σR (atom A A′ R ρl ρr) = sym (renameTy-∘ σL ρl A)
 
 rightTy-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
     (c : Desc ΔL ΔR)
@@ -362,6 +368,7 @@ rightTy-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : Δ
 rightTy-rename σL σR (desc {A′ = A′} p env envR) =
   trans (substᵗ-cong A′ (λ X → lookup-map X (renameᵗ (toRenameᵗ σR)) envR))
     (sym (renameᵗ-subst (toRenameᵗ σR) (Vec.lookup envR) A′))
+rightTy-rename σL σR (atom A A′ R ρl ρr) = sym (renameTy-∘ σR ρr A′)
 
 repL-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
     (Xs : List (TyVar ΔL)) (c : Desc ΔL ΔR)
@@ -391,11 +398,13 @@ WFDesc-rename σL σR (desc p env envR) (wf , wo) =
   ren : ∀ {e T} → RSealed e T
     → RSealed (renameEntry σL σR e) (renameᵗ (toRenameᵗ σR) T)
   ren rsealed = rsealed
+WFDesc-rename σL σR (atom A A′ R ρl ρr) wf = tt
 
 -- so is a core into `★`, whatever the seals around it
 CoreStar-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)
     (c : Desc ΔL ΔR) → CoreStar c → CoreStar (renameDesc σL σR c)
 CoreStar-rename σL σR (desc p env envR) h = h
+CoreStar-rename σL σR (atom A A′ R ρl ρr) h = h
 
 -- and so is a right type `★`
 RightStar-rename : ∀ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′)

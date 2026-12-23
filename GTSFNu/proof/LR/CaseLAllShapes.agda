@@ -29,6 +29,7 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (Term)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.Relation
 open import proof.LR.Positions using (_at_∈_; at★; at→∈; ∈→at; keep→;

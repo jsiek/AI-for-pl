@@ -1,5 +1,10 @@
 # Relational parametricity for GTSFNu: design note
 
+> **Historical.**  This note describes the separate parametricity relation
+> of Step 3 (`ParamWorld`, `ParamRelation`, `Resizing`, `proof/Param/`),
+> which is retired.  Its files are at commit `c4b71b1a`.  Parametricity now
+> comes from the guarantee's relation: [one-relation.md](one-relation.md).
+
 Step 3 of [plan.md](plan.md).  A port of GTSFImp's parametricity proof
 (`GTSFImp/notes/parametricity.md`, PR #247) to GTSFNu's cast calculus,
 following the paper check [param-paper-check.md](param-paper-check.md)

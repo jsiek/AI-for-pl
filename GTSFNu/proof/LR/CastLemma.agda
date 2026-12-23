@@ -291,7 +291,7 @@ CastRel : Dir → ℕ → ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B�
   → Φs ⊢ A ⊑ A′ → Φt ⊢ B ⊑ B′ → (w : World)
   → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
   → (Term (ΔL w) → Term (ΔL w)) → (Term (storeR w) → Term (storeR w))
-  → Set
+  → Set₁
 CastRel d k p r w δs δt fl fr = ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱 d k p w δs Vl Vr → ℰ d k r w δt (fl Vl) (fr Vr)
 
@@ -315,7 +315,7 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
   record VarI {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {νL νCL : Env∼ (ΔL w)}
       {νR νCR : Env∼ (storeR w)} {σL : Δ ⇒ˢ ΔL w} {σR : Δ′ ⇒ˢ storeR w}
       (sL : SubstEnv∼ ν νL σL) (eL : SealEnv νL νCL)
-      (sR : SubstEnv∼ ν′ νR σR) (eR : SealEnv νR νCR) : Set where
+      (sR : SubstEnv∼ ν′ νR σR) (eR : SealEnv νR νCR) : Set₁ where
     field
       -- `id` at X ⊑ Y against `id Y′`; and the left alone (the right
       -- value does not move, notes/logrel-dgg.md, "The left cast

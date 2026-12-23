@@ -23,6 +23,7 @@ open import Data.Nat using (zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-ref
 open import Data.Nat.Properties using (≤⇒≤′)
 open import Data.Product using (_,_; map₂)
 open import Data.Unit using (tt)
+open import Level using (lift)
 open import Data.Vec using (Vec; lookup)
 import Data.Vec as Vec
 open import Data.Vec.Properties using (lookup-map)
@@ -306,7 +307,7 @@ Gᵇ≤-cast d le₁ le₂ p w r = Gᵇ→Gᵇ≤ d le₂ p w (Gᵇ≤→Gᵇ d 
 
 -- one right wrapper
 peelW-map : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (W : Wrap ΘR) (R : Ty ΘR)
-    {P P′ : Term Θ → Set}
+    {P P′ : Term Θ → Set₁}
   → (∀ {V} → P V → P′ V) → ∀ {V} → peelW ι W R P V → peelW ι W R P′ V
 peelW-map ι (rseal Y) R f {V = V ⟨ s ⟩} (is , r) = is , f r
 peelW-map ι (rseal Y) R f {V = ` x₀} ()
@@ -333,7 +334,7 @@ peelW-ren : ∀ {ΘR′ Θ Θ′} {ι : Θ ↪ᵗ ΘR} {ι′ : Θ′ ↪ᵗ ΘR
     {σR : ΘR ↪ᵗ ΘR′} (σS : Θ ↪ᵗ Θ′) → CohE ι ι′ σS σR
   → (W : Wrap ΘR) {R : Ty ΘR} {R′ : Ty ΘR′}
   → R′ ≡ renameᵗ (toRenameᵗ σR) R
-  → {P : Term Θ → Set} {P′ : Term Θ′ → Set}
+  → {P : Term Θ → Set₁} {P′ : Term Θ′ → Set₁}
   → (∀ {V} → P V → P′ (renameᵗᵐ σS V))
   → ∀ {V} → peelW ι W R P V
   → peelW ι′ (renameWrap σR W) R′ P′ (renameᵗᵐ σS V)
@@ -362,7 +363,7 @@ peelW-ren σS h (rtag Y) eq f {V = blame} ()
 
 -- a tag does not read its representation type
 peelW-R : ∀ {Θ} (ι : Θ ↪ᵗ ΘR) (Y : TyVar ΘR) {R R′ : Ty ΘR}
-    {Q : Term Θ → Set} {V}
+    {Q : Term Θ → Set₁} {V}
   → peelW ι (rtag Y) R Q V → peelW ι (rtag Y) R′ Q V
 peelW-R ι Y {V = V ⟨ c ⟩} r = r
 peelW-R ι Y {V = ` x₀} ()
@@ -587,8 +588,10 @@ mutual
     → 𝒱 d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
   𝒱-mono ≺ n ★⊑★ e {Vl = Vl} {Vr} r = star-mono ≺ n e {Vl} {Vr} r
   𝒱-mono ≻ n ★⊑★ e r = G-mono n ★⊑★ e r
-  𝒱-mono ≺ n ι⊑ι e (κ , refl , refl) = κ , refl , refl
-  𝒱-mono ≻ n ι⊑ι e (κ , refl , refl) = κ , refl , refl
+  𝒱-mono ≺ n ι⊑ι e (lift (κ , refl , refl)) =
+    lift (κ , refl , refl)
+  𝒱-mono ≻ n ι⊑ι e (lift (κ , refl , refl)) =
+    lift (κ , refl , refl)
   𝒱-mono ≺ n (X⊑Y {X = X} x) e {δ} r = entry-mono ≺ n e (leaf δ X) r
   𝒱-mono ≻ n (X⊑Y {X = X} x) e {δ} r = entry-mono ≻ n e (leaf δ X) r
   𝒱-mono ≺ n (⇒⊑⇒ p q) e r = funRel-mono ≺ n p q e r
@@ -597,7 +600,8 @@ mutual
   𝒱-mono ≻ n (∀⊑∀ p) e r = allPair-mono ≻ n p e r
   𝒱-mono ≺ n (⇒⊑★ p q) e r = funStar-mono ≺ n p q e r
   𝒱-mono ≻ n (⇒⊑★ p q) e r = G-mono n (⇒⊑★ p q) e r
-  𝒱-mono ≺ n (ι⊑★ {ι = ι}) e r = baseInj-mono ι (ρL e) (ρS e) r
+  𝒱-mono ≺ n (ι⊑★ {ι = ι}) e (lift r) =
+    lift (baseInj-mono ι (ρL e) (ρS e) r)
   𝒱-mono ≻ n ι⊑★ e r = G-mono n ι⊑★ e r
   𝒱-mono ≺ n (X⊑★ {X = X} x) e {δ} r = entry-mono ≺ n e (leaf δ X) r
   𝒱-mono ≻ n (X⊑★ {X = X} x) e {δ} r = entry-mono ≻ n e (leaf δ X) r
@@ -628,13 +632,15 @@ mutual
   G-mono zero p e r = r
   G-mono (suc k) ★⊑★ e {Vl = Vl} {Vr} r =
     star-mono ≻ (suc k) e {Vl} {Vr} r
-  G-mono (suc k) ι⊑ι e (κ , refl , refl) = κ , refl , refl
+  G-mono (suc k) ι⊑ι e (lift (κ , refl , refl)) =
+    lift (κ , refl , refl)
   G-mono (suc k) (X⊑Y {X = X} x) e {δ} r =
     entry-mono ≻ k e (leaf δ X) r
   G-mono (suc k) (⇒⊑⇒ p q) e r = funRel-mono ≻ k p q e r
   G-mono (suc k) (∀⊑∀ p) e r = allPair-mono ≻ k p e r
   G-mono (suc k) (⇒⊑★ p q) e r = funStar-mono ≻ k p q e r
-  G-mono (suc k) (ι⊑★ {ι = ι}) e r = baseInj-mono ι (ρL e) (ρS e) r
+  G-mono (suc k) (ι⊑★ {ι = ι}) e (lift r) =
+    lift (baseInj-mono ι (ρL e) (ρS e) r)
   G-mono (suc k) (X⊑★ {X = X} x) e {δ} r =
     entry-mono ≻ (suc k) e (leaf δ X) r
   G-mono (suc k) (∀⊑ {B = ★} Anv z p) e (i , r) =
@@ -713,6 +719,11 @@ mutual
     → contents d n w′ m (renameDesc (ρL e) (ρR e) c)
         (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
   contents-mono d zero e later c r = r
+  contents-mono d (suc k) e later (atom A A′ R ρl ρr) (lift r) =
+    lift (atomMono R (ρL e) (ρR e) (ρS e) (coh e) r)
+  contents-mono d zero e guarded (atom A A′ R ρl ρr) r = tt
+  contents-mono d (suc k) e guarded (atom A A′ R ρl ρr) (lift r) =
+    lift (atomMono R (ρL e) (ρR e) (ρS e) (coh e) r)
   contents-mono d (suc k) e later (desc p env envR) r =
     𝒱-resp d k p _ (envI-transport (ρL e) (ρR e) env envR)
       (𝒱-mono d k p e r)
@@ -754,7 +765,8 @@ mutual
     subst (λ t → tagRel d n w′ t (renameᵗᵐ (ρL e) W) (renameᵗᵐ (ρS e) Vr))
       (sym (tags≡ e X))
       (tagRel-mono d n e (tag w X) r)
-  starGround-mono d n e (‵ ι) r = baseInj-mono ι (ρL e) (ρS e) r
+  starGround-mono d n e (‵ ι) (lift r) =
+    lift (baseInj-mono ι (ρL e) (ρS e) r)
   starGround-mono d zero e ★⇒★ r = r
   starGround-mono d (suc k) e ★⇒★ r = starFun-mono d k e r
   starGround-mono d zero e ∀★ r = r
@@ -876,6 +888,20 @@ allDeadStar-down d le p w {Vr = V₀ •} ()
 allDeadStar-down d le p w {Vr = $ κ₀} ()
 allDeadStar-down d le p w {Vr = L₀ ⊕[ op₀ ] M₀} ()
 allDeadStar-down d le p w {Vr = blame} ()
+
+-- a chosen relation at every lower stage
+atomDown* : ∀ {Θ Θ′} (R : AtomRel Θ Θ′) {k k′} → k′ ≤ k
+  → ∀ {ΔL₀ Θ₀ ΔR₀} {ρl : Θ ↪ᵗ ΔL₀} {ρr : Θ′ ↪ᵗ ΔR₀} {ι : Θ₀ ↪ᵗ ΔR₀} {V V′}
+  → atomRel R ρl ρr ι k V V′ → atomRel R ρl ρr ι k′ V V′
+atomDown* R le = go R (≤⇒≤′ le)
+  where
+  go : ∀ {Θ Θ′} (R : AtomRel Θ Θ′) {k k′} → k′ ≤′ k
+    → ∀ {ΔL₀ Θ₀ ΔR₀} {ρl : Θ ↪ᵗ ΔL₀} {ρr : Θ′ ↪ᵗ ΔR₀} {ι : Θ₀ ↪ᵗ ΔR₀}
+        {V V′}
+    → atomRel R ρl ρr ι k V V′
+      → atomRel R ρl ρr ι k′ V V′
+  go R ≤′-refl r = r
+  go R (≤′-step le) r = go R le (atomDown R r)
 
 Gᵇ-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
     (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -1009,6 +1035,12 @@ mutual
     → contents d n w m c Vl Vr → contents d n′ w m c Vl Vr
   contents-down d (z≤n {zero}) w later c r = r
   contents-down d (z≤n {suc k}) w later c r = tt
+  contents-down d (s≤s le) w later (atom A A′ R ρl ρr) (lift r) =
+    lift (atomDown* R le r)
+  contents-down d (z≤n {zero}) w guarded (atom A A′ R ρl ρr) r = r
+  contents-down d (z≤n {suc k}) w guarded (atom A A′ R ρl ρr) r = tt
+  contents-down d (s≤s le) w guarded (atom A A′ R ρl ρr) (lift r) =
+    lift (atomDown* R le r)
   contents-down d (s≤s le) w later (desc p env envR) r =
     𝒱-down d le p w r
   contents-down d (z≤n {zero}) w guarded (desc p env envR) r = r

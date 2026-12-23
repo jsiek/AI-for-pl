@@ -1,5 +1,9 @@
 # Design alternative (b): `id_A` at every type
 
+> References to `ParamRelation.agda` and `proof/Param/` are to the retired
+> parametricity relation, last at commit `c4b71b1a`.  Its `IdWrap` is now
+> `Proxied` (`proof/LR/FreeK.agda`).
+
 Recorded 2026-12-21 for a later decision; not scheduled.  It is
 alternative (b) of [param-paper-check.md](param-paper-check.md),
 Section 3, and GTSFImp's option (C) (`GTSFImp/notes/parametricity.md`,

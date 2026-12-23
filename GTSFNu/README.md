@@ -14,15 +14,17 @@ that allocates a type name, and instantiating a value at a name
 allocates nothing.  The guarantee's logical relation quantifies over
 new names instead of codes, and its correspondences can link a left
 variable to a right name that a right `ν̅` already allocated.  Step 3
-added relational parametricity, with its own logical relation, its
-fundamental theorem and eight free theorems.  `make check` passes.
-`dynamic-gradual-guarantee` is proved with no premise; the
-parametricity theorems take the resizing hypothesis `Resizing` as an
-argument (not a postulate).  `notes/overview.md` describes the
-current development.
+added relational parametricity and free theorems, first with a relation of
+their own, which is now retired: the guarantee's relation gives them for
+compiled programs.  `make check` passes, and no theorem takes the resizing
+hypothesis that the retired relation needed.  `notes/overview.md` describes the
+development, and `notes/one-relation.md` how one relation gives the
+guarantee, parametricity and contextual equivalence.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
-`--safe` and need not be read to trust the results.
+`--safe` and need not be read to trust the results, except for the
+definitions that `Parametricity.agda` and `FreeTheorems.agda` name in
+their headers.
 
 ## The language
 
@@ -77,8 +79,8 @@ evaluator.  `GTSFImp/Rationale.md` explains the design decisions.
 | File | Theorem |
 |---|---|
 | `GradualGuarantee.agda` | `dynamic-gradual-guarantee` (below) |
-| `Parametricity.agda` | `fundamental`: a well-typed term is related to itself by the parametricity relation; `parametricity`: the closed case, at every stage; `parametricity-compileᴱ`: the same for every compiled source program; `free-id`, `free-id-compileᴱ` (below) |
-| `FreeTheorems.agda` | `free-choice`, `free-const`, `free-empty`, `free-iter-id`, `free-k`, `free-comp`, `free-comp-base` (below) |
+| `Parametricity.agda` | `parametricity`: a compiled program is related to itself by the guarantee's relation, at every stage; `parametricity-open`: the same under any variables; `related-≲`, `related-≃`: related terms approximate each other in every compiled context, and terms related both ways are contextually equivalent; `precision-≲`: the instance for `M ⊑ M′` at one type |
+| `FreeTheorems.agda` | `free-id`, `free-id-blames`, `free-id-⊑`, `free-const`, `free-choice`, `free-empty`, `free-iter-id`, `free-k`; as contextual equivalences: `free-id-≃`, `free-const-≃`, `free-choice-≃`, `free-comp`, `free-comp-cast`; `free-comp-base` (below) |
 | `CompileTyping.agda` | `compileᴱ-⊢`: `compileᴱ` preserves typing, `Δ ∣ Γ ⊢ M ⦂ A` gives `⟨ Δ , Σ , Γ ⟩ ⊢ compileᴱ M⊢ ⦂ A` for every type store `Σ`; `compileᴱ-⊢-closed`: the closed case in the empty store |
 | `TypeSafety.agda` | `progress`: a closed well-typed term is a value, takes a step, or is `blame`; `preservation` and `multi-preservation`: steps preserve typing in the changed store |
 | `Determinism.agda` | `det`: a term's step and its store change are unique; `det-↠-value`: two runs to values agree; `↠-value-blame`: no term both returns a value and blames |
@@ -101,9 +103,9 @@ programs at types `A ⊑ B`, compiled by `compileᴱ`.
 For example, `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`: the left returns `3` and
 the right returns `3` injected into `★`.
 
-**Free theorems.**  Each is a corollary of `fundamental` for a closed,
-well-typed `F` at a polymorphic type.  For `∀X. X ⇒ X` (`free-id`): if
-`F [A] V` returns a value `W`, then `W` is `V`, for every type `A` and
+**Free theorems.**  Each is a corollary of `parametricity` for a closed
+compiled program `F` at a polymorphic type.  For `∀X. X ⇒ X` (`free-id`):
+if `F [A] V` returns a value `W`, then `W` is `V`, for every type `A` and
 every value `V`.  The others: `∀X. X ⇒ X ⇒ X` returns one of its
 arguments; `∀X. X ⇒ ι` returns one constant at every instantiation;
 `∀X. X` returns no value; `∀X. (X ⇒ X) ⇒ X ⇒ X` at the identity returns
@@ -112,18 +114,19 @@ coercion wraps arguments of function type in reflexive proxies such
 as `p = id_ℕ ↦ id_ℕ`:
 
 - `free-k` (`∀X. ∀Y. X ⇒ Y ⇒ X`): the result is the first argument
-  under reflexive proxies (`IdWrap`); the K combinator
+  under reflexive proxies (`Proxied`); the K combinator
   `ΛX. ΛY. λx. λy. x` at `[ℕ⇒ℕ] [𝔹] g true` returns `g ⟨p⟩ ⟨p⟩`.
-- `free-comp` (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`): if `F [A] [B] f a` returns
-  `W`, then `f a` returns some `W′`, and `W` and `W′` are related at
-  `B` at every stage; `free-comp-base`: if `B` is a base type, they are
-  one constant.
+- `free-comp` (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`): if `F [A] [B] f a` returns a
+  value, then it is contextually equivalent to `f a`, in every compiled
+  source context and under any binders; `free-comp-cast`: in every context
+  of the cast calculus; `free-comp-base`: if `B` is a base type, both
+  return one constant.
 
-All free theorems assume the program returns a value: they say
-nothing about blame or divergence.  `notes/overview.md`, Sections 11
-and 12, has the relation, the statements and checked examples;
-`notes/alt-id-at-every-type.md` records a design alternative that
-would make `free-k` and `free-comp` exact.
+All of them assume that the program returns a value, except
+`free-id-blames`: if one instance of `∀X. X ⇒ X` blames, then so does every
+other.  `notes/overview.md`, Sections 11 and 12, has the statements and
+checked examples; `notes/alt-id-at-every-type.md` records a design
+alternative that would make `free-k` exact.
 
 ## Layout
 
@@ -158,9 +161,7 @@ Language definitions:
 | `TypeRenaming.agda` | Type-renaming operations that `EagerCast` computes with |
 | `Elaborate.agda` | `compileᴱ`, the compiler the guarantee is stated for, and `tyApp` |
 | `Eval.agda` | Fuel-bounded evaluator; reads a run back as its rules and terms |
-| `Resizing.agda` | The resizing hypothesis `Resizing` (a record, taken as an argument) and the `Prop`-valued connectives |
-| `ParamWorld.agda` | Worlds for parametricity: name pairs with stage-indexed relations, world extension |
-| `ParamRelation.agda` | The parametricity relation: values `𝒱` and expressions `ℰ` |
+| `ContextualEquivalence.agda` | Contexts of the cast calculus and compiled source contexts; contextual equivalence and approximation |
 
 Theorem statements: `GradualGuarantee.agda`, `Parametricity.agda`,
 `FreeTheorems.agda`, `CompileTyping.agda`, `TypeSafety.agda`,
@@ -189,7 +190,7 @@ make check    # agda --safe All.agda, plus a scan for postulates,
 ```
 
 `All.agda` imports every top-level module.  `make check` passes
-(`--safe`, no postulates, no holes); a clean build took 206 s on
-2026-12-21.  The runs in `notes/ParamNuRuns.agda`,
-`notes/IdWrapRuns.agda` and `notes/FreeTheoremRuns.agda` are checked
-separately (`agda --safe`).
+(`--safe`, no postulates, no holes).  The runs in `notes/ParamNuRuns.agda`,
+`notes/IdWrapRuns.agda`, `notes/FreeTheoremRuns.agda`,
+`notes/OneRelationRuns.agda`, `notes/FreeCompRuns.agda` and
+`notes/ContextualRuns.agda` are checked separately (`agda --safe`).

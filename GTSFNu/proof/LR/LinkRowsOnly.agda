@@ -83,6 +83,7 @@ starRS : ∀ {ΔL ΔR} (Ys : List (Wrap ΔR)) (c : Desc ΔL ΔR) → WFDesc c
   → repR Ys c ≡ ★ → RightStar Ys c
 starRS (rtag Y ∷ Ys) c wf eq = tt
 starRS (rseal Y ∷ Ys) c wf ()
+starRS [] (atom A A′ R ρl ρr) wf eq = ren≡★ (toRenameᵗ ρr) eq
 starRS [] (desc {A′ = ★} p env envR) wf eq = refl
 starRS [] (desc {A′ = ‵ ι} p env envR) wf ()
 starRS [] (desc {A′ = A₁ ⇒ A₂} p env envR) wf ()

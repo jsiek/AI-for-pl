@@ -48,7 +48,8 @@ open import proof.LR.CastLemma using (CastRel; ren≡★)
 open import proof.LR.CastCases using (ℰ-blameStep)
 open import proof.LR.CastCases3 using (StarView; tagged; starView; untagBad)
 open import proof.LR.CaseLGen using (tagStar; star★)
-open import proof.LR.Case6Var using (entry-out; unsealStep; toLater; 𝒱→G)
+open import proof.LR.Case6Var using (entry-out; unsealStep; toLater;
+  later→guarded)
 open import proof.LR.LemmaL using (rightStar)
 
 ------------------------------------------------------------------------
@@ -87,16 +88,16 @@ private
       (tagStar ≻ k w {Φ = Ψ} {δ} {α} {μL} {g}
         (subst (λ tg → tagRel ≻ k w tg _ _) (sym eqT)
         (back pr)))
-  tkFin ≻ zero w [] (desc q env envR) refl eqT refl refl s x eq νY vX {μL = μL}
+  tkFin ≻ zero w [] c rs eqT refl refl s x eq νY vX {μL = μL}
       {g = g} vl vW pr back =
     ℰ-zero ≻ ★⊑★ w
-  tkFin ≻ (suc j) w {Ψ = Ψ} {δ} {α = α} [] (desc q env envR) refl eqT refl refl
+  tkFin ≻ (suc j) w {Ψ = Ψ} {δ} {α = α} [] c rs eqT refl refl
       s x eq νY vX {μL = μL} {g = g} vl vW pr back =
     ℰ-stepR ≻ j ★⊑★ w (unsealStep s x eq νY vX vW)
       (ℰ-value ≻ j ★⊑★ w vl vW
         (tagStar ≻ j w {Φ = Ψ} {δ} {α} {μL} {g}
           (subst (λ tg → tagRel ≻ j w tg _ _) (sym eqT)
-          (back (𝒱→G q j w pr)))))
+          (back (later→guarded j w c rs pr)))))
 
 -- `toP` at the new name: the left's tag against the right's unseal
 toKeptLink : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}

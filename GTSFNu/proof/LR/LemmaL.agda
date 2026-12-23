@@ -94,25 +94,25 @@ open import proof.LR.CastLemma using (arrW; arrE; 𝒱-at; only→𝒱)
   → ∀ {δ : Interp Δ Δ′ ΘL ΘR} {Ml Mr}
   → ℰ d n q (mkWorld ΘL ΘR t₁ Θ p₁ Σ) δ Ml Mr
   → ℰ d n q (mkWorld ΘL ΘR t₂ Θ p₂ Σ) δ Ml Mr
-ℰ-world d n q {p₁ = p₁} {p₂} tt r with Prefix-unique p₁ p₂
-ℰ-world ≺ n q {p₁ = p₁} {.p₁} tt (inj₁ x) | refl = inj₁ x
-ℰ-world ≺ n q {p₁ = p₁} {.p₁} tt (inj₂ (inj₁ x)) | refl = inj₂ (inj₁ x)
-ℰ-world ≺ n q {p₁ = p₁} {.p₁} tt
+ℰ-world d n q {p₁ = p₁} {p₂} teq r with Prefix-unique p₁ p₂
+ℰ-world ≺ n q {p₁ = p₁} {.p₁} teq (inj₁ x) | refl = inj₁ x
+ℰ-world ≺ n q {p₁ = p₁} {.p₁} teq (inj₂ (inj₁ x)) | refl = inj₂ (inj₁ x)
+ℰ-world ≺ n q {p₁ = p₁} {.p₁} teq
     (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ₁ , p′ , ρ , st , tags , ok , a)))
     | refl =
   inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
     eq , sl , sr , vl , vr , Δ₁ , p′ , ρ , st , tags ,
-    (λ X → trans (ok X) (cong (renameTag _ ρ) (tt X))) , a))
-ℰ-world ≻ n q {p₁ = p₁} {.p₁} tt (inj₁ x) | refl = inj₁ x
-ℰ-world ≻ n q {p₁ = p₁} {.p₁} tt (inj₂ (inj₁ x)) | refl = inj₂ (inj₁ x)
-ℰ-world ≻ n q {p₁ = p₁} {.p₁} tt
+    (λ X → trans (ok X) (cong (renameTag _ ρ) (teq X))) , a))
+ℰ-world ≻ n q {p₁ = p₁} {.p₁} teq (inj₁ x) | refl = inj₁ x
+ℰ-world ≻ n q {p₁ = p₁} {.p₁} teq (inj₂ (inj₁ x)) | refl = inj₂ (inj₁ x)
+ℰ-world ≻ n q {p₁ = p₁} {.p₁} teq
     (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ₁ , p′ , ρ , st , tags , ok , a)))
     | refl =
   inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
     eq , sl , sr , vl , vr , Δ₁ , p′ , ρ , st , tags ,
-    (λ X → trans (ok X) (cong (renameTag _ ρ) (tt X))) , a))
+    (λ X → trans (ok X) (cong (renameTag _ ρ) (teq X))) , a))
 
 -- an allocation at a store with room: it takes the reserved variable
 takeAny : ∀ {Θ Δ} {A : Ty Θ} (p : Prefix Θ Δ) (q : Prefix (suc Θ) Δ)
@@ -132,6 +132,7 @@ allPair-of ≻ n p w a = a
 rightStar : ∀ {ΘL ΘR} (Ys : L.List (Wrap ΘR)) (c : Desc ΘL ΘR)
   → RightStar Ys c → repR Ys c ≡ ★
 rightStar L.[] (desc p env envR) refl = refl
+rightStar L.[] (atom A A′ R ρl ρr) refl = refl
 rightStar (rseal Y L.∷ Ys) c ()
 rightStar (rtag Y L.∷ Ys) c r = refl
 

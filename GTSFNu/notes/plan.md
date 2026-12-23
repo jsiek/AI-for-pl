@@ -3,7 +3,9 @@
 Status: Steps 0, 1a and 2 done (Step 2 on 2026-12-18); Step 1b put
 off; Step 3 (parametricity) done, with free theorems up to `free-k`;
 on 2026-12-21 the reflexive-proxy lemma and the composition free
-theorem (`free-comp`) were mechanized (draft PR #274).
+theorem (`free-comp`) were mechanized (draft PR #274).  Step 3's own
+relation was later retired: the guarantee's relation gives parametricity
+(draft PR #276, [one-relation.md](one-relation.md)).
 
 Sources:
 
@@ -411,9 +413,9 @@ returns exactly `g`, where GTSFImp returns `g ⟨c⟩ ⟨c⟩`.
    relations, and `Resizing` as a module parameter (`--safe`).
 3. Free theorems restated for the binder; aim at `free-id` exactly.
 
-**Not done:** one relation for both the DGG and parametricity (as in
-PolyGν): arbitrary relations at `∀` would put semantic relations back
-into the DGG's worlds, which Step 2 removed.
+**Done later:** one relation for both the DGG and parametricity
+([one-relation.md](one-relation.md)).  The relation, the files and
+`Resizing` described in this step are retired.
 
 
 ## Later: allocating a `ν̅` under `∀X` once

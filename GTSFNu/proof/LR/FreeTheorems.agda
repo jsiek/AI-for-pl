@@ -2,8 +2,7 @@ module proof.LR.FreeTheorems where
 
 -- File Charter:
 --   * Free theorems of compiled programs, from the relation that proves
---     the dynamic gradual guarantee (notes/one-relation.md).  No
---     hypothesis (`Resizing`) is needed.
+--     the dynamic gradual guarantee (notes/one-relation.md).
 --   * A new name's entry holds a chosen relation (`atomOf R`).  `At` and
 --     `AtO` say so of an interpretation's variable, for a new pair of
 --     names and for a new left name alone; both are kept by extension.

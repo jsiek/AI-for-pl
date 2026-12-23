@@ -1,5 +1,10 @@
 # Step 3 paper check: relational parametricity for GTSFNu
 
+> **Historical.**  This note describes the separate parametricity relation
+> of Step 3 (`ParamWorld`, `ParamRelation`, `Resizing`, `proof/Param/`),
+> which is retired.  Its files are at commit `c4b71b1a`.  Parametricity now
+> comes from the guarantee's relation: [one-relation.md](one-relation.md).
+
 The paper check that opens Step 3 of [plan.md](plan.md): how GTSFImp's
 parametricity proof (PR #247; `GTSFImp/notes/parametricity.md`,
 `GTSFImp/ParamWorld.agda`, `GTSFImp/ParamRelation.agda`,

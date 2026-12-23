@@ -5,7 +5,6 @@ module proof.ReflexiveProxy where
 --     `↦` and `∀ᶜ`.  The generated coercions at a variable that does not
 --     occur in the type are reflexive (`refl-gen`, `refl-con`), and keep
 --     the type (`replace-fresh`).
---   * `IdWrap`: a value under zero or more reflexive proxies.
 --   * A reflexive coercion is well typed in every store (`Refl-⊢♯`).
 --   * Around a value, a reflexive proxy is a value or steps to the value
 --     (`reflStep`).
@@ -42,12 +41,6 @@ data Refl⇝ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Se
   r-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B} {c : extᵐ μ ⊢ A ⇝ B}
     → Refl⇝ c → Refl⇝ (∀ᶜ c)
 
--- W is V under zero or more reflexive proxies, each of type T ⇝ T
-data IdWrap {m} (T : Ty m) (V : Term m) : Term m → Set where
-  unwrapped : IdWrap T V V
-  wrapped : ∀ {W} {μ : Env∼ m} {S S′} {q : μ ⊢ S ⇝ S′}
-    → IdWrap T V W → Refl⇝ q → S ≡ T → S′ ≡ T → IdWrap T V (W ⟨ q ⟩)
-
 Refl-ren : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {A B} {c : μ ⊢ A ⇝ B}
   (π : Δ ⇒ʳ Δ′) (eq : ∀ X → μ′ ‼ π X ≡ μ ‼ X)
   → Refl⇝ c → Refl⇝ (rename⇝ {μ′ = μ′} π eq c)
@@ -58,14 +51,6 @@ Refl-ren {μ = μ} {μ′} π eq (r-↦ r s) =
   r-↦ (Refl-ren π (flip-rename-env {μ = μ} {μ′ = μ′} π eq) r)
     (Refl-ren π eq s)
 Refl-ren π eq (r-∀ r) = r-∀ (Refl-ren (extᵗ π) (extᵐ-rename π eq) r)
-
-IdWrap-ren : (η : m ↪ᵗ m′) {T : Ty m} {V W : Term m}
-  → IdWrap T V W
-  → IdWrap (renameᵗ (toRenameᵗ η) T) (renameᵗᵐ η V) (renameᵗᵐ η W)
-IdWrap-ren η unwrapped = unwrapped
-IdWrap-ren η (wrapped iw r eS eT) =
-  wrapped (IdWrap-ren η iw) (Refl-ren _ _ r)
-    (cong (renameᵗ (toRenameᵗ η)) eS) (cong (renameᵗ (toRenameᵗ η)) eT)
 
 -- a type with no occurrence of X: the generated coercions at X are
 -- reflexive

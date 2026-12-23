@@ -36,6 +36,7 @@ open import proof.LR.Semantic using (liftsᵗ)
 open import proof.LR.Steps
 open import proof.Contextual.Related
 open import proof.Contextual.Advance
+open import ContextualEquivalence using (_≈ᶜᵗˣ_)
 open import proof.Contextual.Equivalence
 import proof.Contextual.Simulation as Sim
 

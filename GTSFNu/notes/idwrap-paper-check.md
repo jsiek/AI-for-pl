@@ -1,5 +1,10 @@
 # Paper check: values under reflexive proxies are related (IdWrap ⊆ 𝒱)
 
+> **Historical.**  This note describes the separate parametricity relation
+> of Step 3 (`ParamWorld`, `ParamRelation`, `Resizing`, `proof/Param/`),
+> which is retired.  Its files are at commit `c4b71b1a`.  Parametricity now
+> comes from the guarantee's relation: [one-relation.md](one-relation.md).
+
 A paper check, in the style of [param-paper-check.md](param-paper-check.md),
 of the lemma that a free theorem which applies one argument to another
 needs: a value under reflexive proxies is related by `𝒱`

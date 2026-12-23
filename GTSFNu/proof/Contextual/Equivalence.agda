@@ -18,17 +18,17 @@ open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
 open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ-syntax; _×_; _,_)
+open import Data.Product using (Σ-syntax; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Function using (_⇔_; mk⇔)
+open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; subst)
 
 open import Types
 open import Consistency
-open import Coercion using (_⊢_⇝_)
-open import Primitives using (Prim)
 open import CastTerms hiding (subst)
+open import ContextualEquivalence using (Cxt; _⟪_⟫; _⇓_; _≈ᶜᵗˣ_; □; ƛ_;
+  _·ˡ_; _·ʳ_; Λ_; ν:=_∙_⟨_⟩; _⊕ˡ[_]_; _⊕ʳ[_]_; _⟨_⟩)
 open import Reduction hiding (keep)
 import Reduction as R
 open import proof.Reduction.Determinism using (blame-no-step; det-steps)
@@ -50,57 +50,6 @@ import proof.Contextual.Simulation as Sim
 private
   variable
     Δ Δ′ m n : TyCtx
-
-------------------------------------------------------------------------
--- Contexts
-------------------------------------------------------------------------
-
-infixl 7 _·ˡ_ _·ʳ_
-infixl 6 _⊕ˡ[_]_ _⊕ʳ[_]_
-
-data Cxt : TyCtx → Set where
-  □ : ∀ {Δ} → Cxt Δ
-  ƛ_ : ∀ {Δ} → Cxt Δ → Cxt Δ
-  _·ˡ_ : ∀ {Δ} → Cxt Δ → Term Δ → Cxt Δ
-  _·ʳ_ : ∀ {Δ} → Term Δ → Cxt Δ → Cxt Δ
-  Λ_ : ∀ {Δ} → Cxt (suc Δ) → Cxt Δ
-  ν:=_∙_⟨_⟩ : ∀ {Δ} (A : Ty Δ) → Cxt Δ → {μ : Env∼ (suc Δ)}
-    {C B : Ty (suc Δ)} → μ ⊢ C ⇝ B → Cxt Δ
-  _⊕ˡ[_]_ : ∀ {Δ} → Cxt Δ → Prim → Term Δ → Cxt Δ
-  _⊕ʳ[_]_ : ∀ {Δ} → Term Δ → Prim → Cxt Δ → Cxt Δ
-  _⟨_⟩ : ∀ {Δ} → Cxt Δ → {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Cxt Δ
-
-infix 9 _⟪_⟫
-
--- C with the closed program Q in its hole
-_⟪_⟫ : Cxt Δ → Term 0 → Term Δ
-□ ⟪ Q ⟫ = renameᵗᵐ ε↪ᵗ Q
-(ƛ C) ⟪ Q ⟫ = ƛ C ⟪ Q ⟫
-(C ·ˡ M) ⟪ Q ⟫ = C ⟪ Q ⟫ · M
-(L ·ʳ C) ⟪ Q ⟫ = L · C ⟪ Q ⟫
-(Λ C) ⟪ Q ⟫ = Λ C ⟪ Q ⟫
-(ν:= A ∙ C ⟨ c ⟩) ⟪ Q ⟫ = ν:= A ∙ C ⟪ Q ⟫ ⟨ c ⟩
-(C ⊕ˡ[ op ] M) ⟪ Q ⟫ = C ⟪ Q ⟫ ⊕[ op ] M
-(L ⊕ʳ[ op ] C) ⟪ Q ⟫ = L ⊕[ op ] C ⟪ Q ⟫
-(C ⟨ c ⟩) ⟪ Q ⟫ = C ⟪ Q ⟫ ⟨ c ⟩
-
-------------------------------------------------------------------------
--- Contextual equivalence
-------------------------------------------------------------------------
-
-infix 3 _⇓_
-
--- M ends in N
-_⇓_ : Term 0 → (∀ {Δ} → Term Δ) → Set
-M ⇓ N = Σ[ m ∈ TyCtx ] Σ[ χs ∈ StoreChanges 0 m ] (M —↠[ χs ] N {m})
-
-infix 3 _≈ᶜᵗˣ_
-
-_≈ᶜᵗˣ_ : Term 0 → Term 0 → Set
-Q ≈ᶜᵗˣ Q′ = ∀ (C : Cxt 0) {ι}
-  → ∅⊢ C ⟪ Q ⟫ ⦂ ‵ ι → ∅⊢ C ⟪ Q′ ⟫ ⦂ ‵ ι
-  → (∀ κ → (C ⟪ Q ⟫ ⇓ $ κ) ⇔ (C ⟪ Q′ ⟫ ⇓ $ κ))
-    × ((C ⟪ Q ⟫ ⇓ blame) ⇔ (C ⟪ Q′ ⟫ ⇓ blame))
 
 ------------------------------------------------------------------------
 -- Twins

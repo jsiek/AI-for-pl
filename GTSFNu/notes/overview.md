@@ -12,8 +12,10 @@ this file as GTSFImp's overview (`GTSFImp/notes/overview.md`) without
 its parametricity sections.  Step 1a made seals coercions and Step 2
 added c26's `ν` binder and instantiation at names (Sections 5, 6 and
 10; the risks of Step 2 that were checked by hand are in Section 15).
-Step 3 ported GTSFImp's parametricity proof to this calculus
-(Sections 11 and 12; [parametricity.md](parametricity.md)).
+Step 3 ported GTSFImp's parametricity proof, with its own logical
+relation ([parametricity.md](parametricity.md)).  That relation is now
+retired: the guarantee's relation gives parametricity too (Sections 11
+and 12; [one-relation.md](one-relation.md)).
 
 A map into the Agda: every link points at the line that defines the
 named thing; paths are relative to `GTSFNu/notes/`.  Design notes that
@@ -21,12 +23,10 @@ were not copied are linked in `GTSFImp/notes/`.
 
 `make check` in `GTSFNu/` runs `agda --safe All.agda` and a scan for
 postulates, holes and unsafe pragmas.  It passes: there are no
-postulates and no holes, and a clean build took 206 s (2026-12-21,
-Agda 2.8.0; [parametricity.md](parametricity.md), Section 8).  The
+postulates and no holes (Agda 2.8.0).  The
 cast lemma of the guarantee is proved for every row (`castLemma :
 CastLemma`), and `fundamental`, `dgg` and `dynamic-gradual-guarantee`
-take no premise.  The parametricity theorems take the hypothesis
-`Resizing` as an argument (Section 11); it is not a postulate.
+take no premise.  Neither do the parametricity theorems.
 
 
 # 1. Overview
@@ -64,15 +64,15 @@ The dynamic identity is cast to `∀X. X ⇒ X`; the type application at
   Example: `(λx:ℕ. x) 3 ⊑ (λx:★. x) 3`; the left returns `3`, so the
   right must return `3` or `3` injected into `★` (it returns
   `3 ⟨ ℕ! ⟩`).
-* Relational parametricity: every closed well-typed term, and every
-  compiled source program, is related to itself by a logical relation
-  whose type variables are read as pairs of type names
-  (`parametricity` [Parametricity.agda:52](../Parametricity.agda),
-  Section 11).
+* Relational parametricity: every compiled source program is related to
+  itself by the guarantee's logical relation, in which a new type name may
+  hold any relation (`parametricity` [Parametricity.agda:38](../Parametricity.agda), Section 11).
 * Free theorems, read off parametricity (Section 12).  Example
-  (`free-id`): if `F : ∀X. X ⇒ X` is closed, then `F [A] · V` returns
-  `V` itself whenever it returns a value, for every type `A` and value
-  `V`.
+  (`free-id`): if `F : ∀X. X ⇒ X` is a compiled program, then `F [A] · V`
+  returns `V` itself whenever it returns a value, for every type `A` and
+  value `V`.
+* Contextual equivalence: programs related both ways are contextually
+  equivalent (`related-≃` [Parametricity.agda:53](../Parametricity.agda), Section 11).
 
 **What is new, in one paragraph.**  GTSFNu keeps GTSFImp's rule
 `∀X. X ⇒ X ⊑ ★ ⇒ ★` and its proof of the dynamic gradual guarantee by
@@ -84,15 +84,14 @@ construct that allocates (Step 2).  Instantiating a value at a name,
 between `∀` and non-`∀` types are `inst` and `gen` evidence, embedded
 as the coercions `ν̅X. c` and `νX. c`.  Because every instantiation is
 at a name, the guarantee's relation has `∀` clauses that quantify over
-new names instead of over codes for relations, and the parametricity
-relation reads a value at a type variable as a value sealed at a name
-pair; it needs none of GTSFImp's conversion and closure lemmas
+new names instead of over codes for relations.  A new name's entry may
+hold any relation, so the same relation gives parametricity
 (Section 11).  The development is `--safe`.
 
 Sources for this section: `GTSFImp/README.md`, `GTSFImp/Rationale.md`
 (the design decisions),
 [logrel-dgg.md](../../GTSFImp/notes/logrel-dgg.md),
-[parametricity.md](parametricity.md) and
+[one-relation.md](one-relation.md) and
 [plan.md](plan.md).
 
 
@@ -3104,512 +3103,188 @@ no premise; `dynamic-gradual-guarantee` is `dgg`, and
   `$κ ⟨ ι! ⟩`, and into a base type only `ι⊑ι` applies.
 
 
-# 11. Relational parametricity (proof/Param/)
+# 11. Relational parametricity and contextual equivalence
 
-Design note: [parametricity.md](parametricity.md), a port of GTSFImp's
-proof (`GTSFImp/notes/parametricity.md`, PR #247) that follows the
-paper check [param-paper-check.md](param-paper-check.md).  The
-relation is new and separate from the guarantee's (Section 10); the
-two share only lemmas about syntax and runs (frames, closing
-substitutions).  This section is an overview; the proofs are in
-parametricity.md, Sections 4 to 7.
+Design note: [one-relation.md](one-relation.md).  The relation is the
+guarantee's (Section 10).  There is no other relation and no hypothesis.
 
-## Statements
+## Parametricity
 
-    Theorem (fundamental).  If ⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A, where every type
-      variable of Δ is bound by an enclosing Λ (Σ has no allocated
-      name), then Sem Γ M A.
+    Theorem (parametricity).  If ∅ ∣ ∅ ⊢ M ⦂ A in the source (derivation
+      M⊢), then (compileᴱ M⊢, compileᴱ M⊢) ∈ ℰᵈₙ⟦ A ⊑ A ⟧ in the empty
+      world, for both directions d and every stage n.
 
-    Theorem (parametricity).  If ⟨ ∅ , ∅ , ∅ ⟩ ⊢ M ⦂ A, then
-      (M, M) ∈ ℰₖ⟦A⟧ in the empty world, for every stage k.
+    Theorem (parametricity-open).  The same under type variables Δ and
+      term variables Γ, for the semantic judgment.
 
-    Theorem (parametricity-compileᴱ).  If ∅ ∣ ∅ ⊢ M ⦂ A in the source
-      (derivation M⊢), then (compileᴱ M⊢, compileᴱ M⊢) ∈ ℰₖ⟦A⟧ in the
-      empty world, for every stage k.
+Proof: a compiled program is more precise than itself, so the guarantee's
+fundamental theorem applies (`refl⊑`).  This gives relations between
+unrelated types because the `∀` clause quantifies over the new names'
+entries, and an entry may end in `atom(A, A′, R)` for any `R` (Section 10,
+"Entries and descriptors").
 
-`Sem Γ M A` is semantic typing: for every stage `k`, every world `w`,
-every reading of `Δ`'s variables as name pairs that `w` pairs
-(`Paired`), and every two substitutions related at `Γ` (`𝒢`), the two
-closed instances of `M` are related by `ℰₖ⟦A⟧` in `w`.  Each theorem
-also takes the hypothesis `res : Resizing` ("The Resizing hypothesis"
-below).  ℰ and the worlds are defined in the next sections.  Unlike
-the guarantee (Section 9), these statements mention the relation, so
-`ParamWorld.agda` and `ParamRelation.agda` are part of what they say;
-the free theorems (Section 12), except `free-comp`, observe runs only.
+Example: `M = ΛX. λx. x : ∀X. X ⇒ X`.  Give the new names α, β the entry
+with `R = {(3, true)}`.  Then `3 ⟨ α♯ ⟩` and `true ⟨ β♯ ⟩` are related at
+`X`, so the results of `M α` and `M β` on them are sealed values whose
+payloads `R` relates: `3` and `true`.
 
-* `fundamental` [Parametricity.agda:47](../Parametricity.agda)
-* `parametricity` [Parametricity.agda:52](../Parametricity.agda)
-* `parametricity-compileᴱ` [Parametricity.agda:57](../Parametricity.agda)
-* `Sem` [proof/Param/Compat.agda:140](../proof/Param/Compat.agda)
+* `parametricity` [Parametricity.agda:38](../Parametricity.agda),
+  `parametricity-open` [Parametricity.agda:43](../Parametricity.agda)
+* `refl⊑` [proof/LR/Refl.agda:61](../proof/LR/Refl.agda)
 
-Example: `parametricity` at `M = ΛX. λx. x : ∀X. X ⇒ X` says, through
-the `∀` clause below: for every relation `r` given to a new name pair
-`(α, α′)`, the instances `M α` and `M α′` are related at `X ⇒ X`.  So
-for arguments `U ⟨ α♯ ⟩` and `U′ ⟨ α′♯ ⟩` whose payloads `U`, `U′`
-are related by `r`, the results are values sealed at `α` and `α′`
-whose payloads are related by `r`.
+## Contextual equivalence
 
-## Worlds
+`Γ ⊢ M ≃ M′ ⦂ A`: in every compiled source context of base type whose hole
+has type `A` in `Γ`, the two programs return the same constants, and one
+blames, or diverges, if and only if the other does.  `Γ ⊢ M ≲ M′ ⦂ A` is
+approximation up to blame.  For closed programs `M ≃ᶜ M′ ⦂ A` allows the
+hole under any binders.  `Q ≈ᶜᵗˣ Q′` ranges over all contexts of the cast
+calculus.
 
-A world `w : World k m n` at stage `k`, over a left store of `m` names
-and a right store of `n` names, is a list of name pairs `(α, α′)`,
-each carrying a relation; no name is in two pairs.  A pair records its
-names by level (position from the oldest), which allocation does not
-change, so an allocation on either side leaves the pairs as they are
-(`allocL`, `allocR`).  `w′ ⊒ w` (extension) means that both stores
-grew and pairs were added.  `∅ʷ` is the empty world.
+    Theorem (related-≃).  If M and M′ are related at A ⊑ A both ways,
+      then Γ ⊢ M ≃ M′ ⦂ A.  Related one way: Γ ⊢ M ≲ M′ ⦂ A (related-≲).
 
-A pair's relation is stratified by stage:
+Example: `λx:★. (λz:★. z) ((λy:ℕ. y) x)` approximates the same program with
+`y:★`, up to blame (`precision-≲`).  Applied to `true`, the first blames
+and the second returns `true`
+([ContextualRuns.agda](ContextualRuns.agda), checked).
 
-    Rel 0        =  ⊤
-    Rel (k + 1)  =  Rel k × (a relation on (T, T′, U, U′), read at a
-                             world of stage k, kept by extension)
-
-where `T`, `T′` are the representation types of two seals and `U`,
-`U′` their payloads.  Truncation `⌊ w ⌋` takes every pair's relation
-one stage down.  The stratification is what makes the definition
-structural recursion: a relation that reads worlds, stored in a world,
-is not strictly positive.  Pair uniqueness (`pair-unique`): two
-pairings of the same `(α, α′)` in a world carry the same relation, so
-whoever reads a sealed value gets the relation its producer chose.
-
-Example: after a binder allocates `α := ℕ` on the left and
-`α′ := 𝔹` on the right, a world can pair `(α, α′)` with the relation
-`{(ℕ, 𝔹, 3, true)}`: a left `3` sealed at `α` corresponds to a right
-`true` sealed at `α′`.
-
-* `World` [ParamWorld.agda:234](../ParamWorld.agda),
-  `WorldOf` [ParamWorld.agda:122](../ParamWorld.agda)
-* `Rel` [ParamWorld.agda:216](../ParamWorld.agda),
-  `KripkeTop` [ParamWorld.agda:227](../ParamWorld.agda)
-* `_⊒_` [ParamWorld.agda:199](../ParamWorld.agda),
-  `⌊_⌋` [ParamWorld.agda:237](../ParamWorld.agda),
-  `PairIn` [ParamWorld.agda:251](../ParamWorld.agda)
-* `pair-unique` [proof/Param/Pairs.agda:248](../proof/Param/Pairs.agda)
-
-## Interpretations
-
-An interpretation `ρ : Interp Δ m n` reads each type variable `X` of
-`Δ` as a name pair: `σL ρ X` in the left store and `σR ρ X` in the
-right store.  It is a vector, so pointwise equal interpretations are
-equal.  `extᴵ ρ` reads a new variable as the newest name on each side.
-Example: in the world of the previous example, `ρ = X ↦ (α, α′)`.
-
-* `Interp` [ParamRelation.agda:56](../ParamRelation.agda),
-  `extᴵ` [ParamRelation.agda:81](../ParamRelation.agda)
-
-## The value relation (𝒱)
-
-Write `(V, V′) ∈ 𝒱ₖ⟦A⟧ w ρ` for `𝒱 k w ρ A V V′`.  At stage `0` every
-pair of terms is related.  At stage `k + 1` every clause includes the
-clause at stage `k` in `⌊ w ⌋`, so the relation is closed downward by
-definition, and:
-
-    ι      V = V′ = κ for a constant κ of type ι.
-    ★      V = W ⟨ G! ⟩ and V′ = W′ ⟨ G′! ⟩, with payloads related
-           at their grounds: one constant at ι; 𝒱ₖ at ★ ⇒ ★ or at
-           ∀X. ★; Sealed at the pair (α, α′) at two name grounds α,
-           α′; nothing at two grounds of different shapes.
-    X      Sealed: with (α, α′) = ρ(X), paired in w with relation r,
-           V = U ⟨ α♯ ⟩ and V′ = U′ ⟨ α′♯ ⟩ (representations T, T′),
-           and r relates (T, T′, U, U′), read at ⌊ w ⌋.
-    A ⇒ B  for every w′ ⊒ w and values (W, W′) ∈ 𝒱ₖ₊₁⟦A⟧ w′,
-           (V · W, V′ · W′) ∈ ℰₖ₊₁⟦B⟧ w′.
-    ∀X. B  for every w′ ⊒ w and every relation r : Rel (k + 1),
-           (V α, V′ α′) ∈ ℰₖ₊₁⟦B⟧ (newPair w′ r) (ρ, X ↦ (α, α′)),
-           where α and α′ are new names, one on each side, paired
-           with r.
-
-(In the `⇒` and `∀` clauses `V`, `V′` and `ρ` are weakened along the
-extension; `V α` is `V •` in the Agda.)  The `∀` clause applies the
-values to new names, as the binder does at run time (Section 5), and
-lets the relation for them be any `r`.  The variable clause reads the
-seal exactly: GTSFImp's relation also had `R≈`, `Close`, `IdStep`,
-`Refl`, `SealFree` and semantic entries, and GTSFNu's has none of them
-(parametricity.md, Section 2).
-
-Example: with the world and `ρ` of the previous examples,
-`(3 ⟨ α♯ ⟩, true ⟨ α′♯ ⟩) ∈ 𝒱ₖ⟦X⟧` at every stage `k`, while
-`3 ⟨ α♯ ⟩` and `false ⟨ α′♯ ⟩` are related only at stage `0`.
-
-* `𝒱` [ParamRelation.agda:141](../ParamRelation.agda),
-  `payload` [ParamRelation.agda:168](../ParamRelation.agda)
-* `Sealed` [ParamRelation.agda:119](../ParamRelation.agda),
-  `SealAt` [ParamRelation.agda:101](../ParamRelation.agda),
-  `Inj` [ParamRelation.agda:89](../ParamRelation.agda)
-* `newPair` [ParamRelation.agda:128](../ParamRelation.agda)
-
-## The expression relation (ℰ)
-
-`ℰ₀` relates every two terms.  `(M, M′) ∈ ℰₖ₊₁⟦A⟧ w ρ` holds when
-
-* if `M` is a value, then `M′ —↠ V′` for a value `V′` with
-  `(M, V′) ∈ 𝒱ₖ₊₁⟦A⟧ w′` in some `w′ ⊒ w` (the right store grows by
-  the run's allocations);
-* if `M` is `blame`, then `M′ —↠ blame`;
-* if `M —→[ χ ] M₁`, then `(M₁, M′) ∈ ℰₖ⟦A⟧ (stepW χ ⌊ w ⌋)`, where a
-  left allocation adds an unpaired name.
-
-The relation counts the left program's steps only; the right's are
-free.  It says nothing about a left program that diverges.
-
-Example: `M = M′ = (λx. x) · 3` at `ℕ`, stage `2`.  The left steps to
-`3`, so `(3, (λx. x) · 3) ∈ ℰ₁⟦ℕ⟧` is owed; `3` is a value, the right
-runs to `3`, and `(3, 3) ∈ 𝒱₁⟦ℕ⟧`.
-
-* `ℰ` [ParamRelation.agda:189](../ParamRelation.agda),
-  `stepW` [ParamRelation.agda:132](../ParamRelation.agda)
-
-## The Resizing hypothesis
-
-    record Resizing : Set₂ where
-      field
-        resize : Prop₁ → Prop
-        up     : ∀ {P : Prop₁} → P → resize P
-        down   : ∀ {P : Prop₁} → resize P → P
-
-The relation is `Prop`-valued, but four of its parts quantify over
-`Set₁`: the `⇒` and `∀` clauses over worlds (and the `∀` clause over
-relations `Rel (k + 1)`), and `Sealed` and `ℰ`'s value case over an
-existential relation or world.  Those parts are in `Prop₁`, and
-`resize` brings them back to `Prop`.  Example: the `⇒` clause is
-`resize (∀ w′ (e : w′ ⊒ w) W W′ → … → ℰ (suc k) w′ … B …)`.
-
-Resizing is consistent with Agda's `Prop` (in a classical set model
-every proposition is empty or a singleton, whatever its level) but is
-not provable, and a postulate would break `--safe`.  So it is an
-argument: `ParamRelation` is a module parameterized by `res`, and
-every theorem of this section and the next takes `res : Resizing`.
-Only `Prop₁` is resized; `Set₁` is never resized into `Set`.  Sources
-for its consistency: `GTSFImp/notes/parametricity.md`, Section 3.
-
-* `Resizing` [Resizing.agda:22](../Resizing.agda)
-
-## The fundamental theorem and the binder
-
-`fundamental` is by induction on typing, with one compatibility lemma
-per rule (`proof/Param/Compat.agda`, `proof/Param/CompatCast.agda`),
-and the bind lemma `ℰ-bind` to move through evaluation frames.  `V α`
-has no case: `⊢•` needs an allocated name, and the store of a
-source-shaped context has none.
-
-The binder `να:=A. L α ⟨ c ⟩` is one lemma, `compat-ν`: `L` runs to a
-value on each side (`ℰ-bind`); `ν-step` allocates `α` on the left and
-`α′` on the right; the two are paired with `𝒱⟦A⟧ρ` (`storeA`); the
-value's own `∀` clause at that pair relates `V α` and `V α′`; and the
-cast lemma carries the relation through `c` (`binderV`).
-
-The cast lemma (`cast-lemma`) is by structural induction on validity
-`Σ ⊢♯ c`: related values stay related under `c`, when the world's
-pairs agree with the store (`Reads`: the pair of a name `α := R`
-carries `𝒱⟦R⟧ρ`).  A seal `α♯` makes a value related at `α` for that
-reason, and `α♭` reads the payloads back at `R`.  The `ν̅` row is
-`binderV` at `★`.  No row inspects an arbitrary relation.
-
-Example: `(να:=ℕ. (ΛX. λx. x) α ⟨ α♯ → α♭ ⟩) · 3` against itself.  The
-binder pairs `(α, α′)` with `𝒱⟦ℕ⟧`; `3 ⟨ α♯ ⟩` and `3 ⟨ α′♯ ⟩` are
-related at `X`, since `(3, 3) ∈ 𝒱⟦ℕ⟧`; the `∀` clause of `ΛX. λx. x`
-gives results related at `X`; and `α♭` reads their payloads at `ℕ`:
-both are `3`.
-
-* `fundamental` [proof/Param/Fundamental.agda:38](../proof/Param/Fundamental.agda),
-  `closed` [proof/Param/Fundamental.agda:53](../proof/Param/Fundamental.agda)
-* `ℰ-bind` [proof/Param/Bind.agda:126](../proof/Param/Bind.agda)
-* `compat-ν` [proof/Param/CompatCast.agda:168](../proof/Param/CompatCast.agda),
-  `binderV` [proof/Param/CastBind.agda:68](../proof/Param/CastBind.agda),
-  `storeA` [proof/Param/Pairs.agda:90](../proof/Param/Pairs.agda)
-* `cast-lemma` [proof/Param/CastLemma.agda:167](../proof/Param/CastLemma.agda),
-  `CastLemma` [proof/Param/CastVar.agda:248](../proof/Param/CastVar.agda),
-  `Reads` [proof/Param/CastVar.agda:61](../proof/Param/CastVar.agda)
+* `SrcCxt` [ContextualEquivalence.agda:99](../ContextualEquivalence.agda), `Obs≃` [ContextualEquivalence.agda:173](../ContextualEquivalence.agda),
+  `_≈ᶜᵗˣ_` [ContextualEquivalence.agda:85](../ContextualEquivalence.agda), `_≃ᶜ_⦂_` [ContextualEquivalence.agda:197](../ContextualEquivalence.agda)
+* `related-≲` [Parametricity.agda:48](../Parametricity.agda), `related-≃` [Parametricity.agda:53](../Parametricity.agda),
+  `precision-≲` [Parametricity.agda:58](../Parametricity.agda)
 
 
 # 12. Free theorems
 
-Each free theorem applies `parametricity` to a closed term `F` of a
-polymorphic type, with a relation chosen for the type variable, and
+Each free theorem applies `parametricity` to a closed compiled program `F`
+of a polymorphic type, with relations chosen for the type variables, and
 reads off the result of a run.  For `F : ∀X. B` write `F [A]` for the
 compiled type application (Section 7)
 
     F [A]  =  tyApp F B A  =  να:=A. F α ⟨ B⟪α↑A⟫ ⟩
 
-and `F [A] [B]` for two of them.  Every theorem below assumes that
-`⟨ ∅ , ∅ , ∅ ⟩ ⊢ F ⦂ ∀X. …` and that the run returns a value `W`.  In
-the Agda a result "is `V`" reads `W ≐ wkTm (0≼ m) V`: `V`, closed,
-weakened into the `m` names the run allocated.  A compiled closed
-program is such an `F` (`compileᴱ-⊢`, Section 7).
+and `F [A] [B]` for two of them.  Every theorem assumes that the run
+returns a value `W` (`free-id-blames`: that it blames).  "`W` is `a`"
+(`IsTm a W`) means `a`, closed, weakened into the names the run allocated.
+Arguments are values of the cast calculus; those of the second instance
+(`a′`, `b′`, `z′`) must be typed.
 
-The statements are in [FreeTheorems.agda](../FreeTheorems.agda),
-except `free-id`, which is in [Parametricity.agda](../Parametricity.agda);
-the proofs are in `proof/Param/FreeTheorems.agda`, with the kit
-`proof/Param/FreeKit.agda`.  The runs marked "checked" are evaluated
-by `refl` in [FreeTheoremRuns.agda](FreeTheoremRuns.agda),
-[ParamNuRuns.agda](ParamNuRuns.agda) or
-[IdWrapRuns.agda](IdWrapRuns.agda) (`agda --safe notes/<file>` from
-`GTSFNu/`).
+The statements are in [FreeTheorems.agda](../FreeTheorems.agda); the
+proofs are in `proof/LR/FreeTheorems.agda`, `FreeIter.agda`, `FreeK.agda`
+and `FreeComp.agda`, and in `proof/Contextual/`.  Examples checked by
+`refl` are in [FreeTheoremRuns.agda](FreeTheoremRuns.agda),
+[OneRelationRuns.agda](OneRelationRuns.agda),
+[FreeCompRuns.agda](FreeCompRuns.agda),
+[ParamNuRuns.agda](ParamNuRuns.agda) and
+[IdWrapRuns.agda](IdWrapRuns.agda).
+
+| Theorem | Type of `F` | If the instance returns `W`, then |
+|---|---|---|
+| `free-id` | `∀X. X ⇒ X` | `F [A] a` returned `a`, and `F [A′] a′` returns `a′` |
+| `free-const` | `∀X. X ⇒ ι` | `W` is a constant, and `F [A′] a′` returns the same one |
+| `free-choice` | `∀X. X ⇒ X ⇒ X` | `F [A′] a′ b′` returns, and both choose the same argument |
+| `free-empty` | `∀X. X` | impossible |
+| `free-iter-id` | `∀X. (X ⇒ X) ⇒ X ⇒ X` | at the identity and `z`, `W` is `z`, and `F [A′] (λx. x) z′` returns `z′` |
+| `free-k` | `∀X. ∀Y. X ⇒ Y ⇒ X` | `W` is `a` under reflexive proxies, and `F [A′] [B′] a′ b′` returns `a′` under them |
+| `free-comp` | `∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y` | `F [A] [B] f a ≃ᶜ f a ⦂ B` |
+
+Examples (checked): `(ΛX. λx. λy. y) [𝔹] · true · false —↠ false`;
+`(ΛX. λx. 7) [ℕ] · 3 —↠ 7` and `(ΛX. λx. 7) [𝔹] · true —↠ 7`;
+`(ΛX. λs. λz. s (s z)) [ℕ] · (λx. x) · 4 —↠ 4`.
+
+* `free-id` [FreeTheorems.agda:55](../FreeTheorems.agda), `free-id-blames` [FreeTheorems.agda:66](../FreeTheorems.agda),
+  `free-const` [FreeTheorems.agda:87](../FreeTheorems.agda), `free-choice` [FreeTheorems.agda:96](../FreeTheorems.agda),
+  `free-empty` [FreeTheorems.agda:108](../FreeTheorems.agda), `free-iter-id` [FreeTheorems.agda:114](../FreeTheorems.agda),
+  `free-k` [FreeTheorems.agda:134](../FreeTheorems.agda)
+* `free-id-⊑` [FreeTheorems.agda:75](../FreeTheorems.agda): against a less precise
+  program of type `★ ⇒ ★`, parametricity and graduality at once
 
 ## How a free theorem is proved
 
-The binder's new pair carries a chosen relation (`Chosen A A′ P`,
-whose `SealR` says: sealed at the representations `A`, `A′`, with
-payloads related by `P`).  `binder𝒪` applies `F`'s own `∀` clause at
-that pair, and the seal and unseal lemmas follow the generated
-reveal.  The result type is closed, so `ℰ`'s postcondition `𝒱⟦A⟧`
-cannot say "returns `V`"; instead `𝒪 k Q M M′` says that if `M`
-returns a value within `k` steps then `M′` returns a value and `Q`
-holds of the two, and `adequate` reads `Q` off a run that returns.
+The entries of the new names hold a chosen relation (`atomOf R`).  The
+instance's `∀` clause applies at that entry, and the generated reveal
+seals the arguments and unseals the result, so the results are related by
+`R` (`atPair`).
 
-Example (`free-id`, `A = ℕ ⇒ ℕ`, argument `g = λy. y`): the pair
-carries `P = {(g, g)}`; the reveal `α♯ → α♭` makes `g ⟨ α♯ ⟩`, related
-at `X`; `F`'s `∀` clause returns a value sealed at `α` with payload in
-`P`; and `α♭` opens it to `g`.
+Example (`free-id`, `A = ℕ ⇒ ℕ`, `a = g = λy. y`, against `A′ = 𝔹`,
+`a′ = true`): `R = {(g, true)}`.  The reveal `α♯ → α♭` makes `g ⟨ α♯ ⟩`,
+related at `X` to `true ⟨ β♯ ⟩`; `F`'s `∀` clause returns sealed values with
+payloads in `R`; and `α♭` opens the left one to `g`.
 
-* `Chosen` [proof/Param/FreeKit.agda:624](../proof/Param/FreeKit.agda),
-  `binder𝒪` [proof/Param/FreeKit.agda:924](../proof/Param/FreeKit.agda)
-* `𝒪` [proof/Param/FreeKit.agda:90](../proof/Param/FreeKit.agda),
-  `adequate` [proof/Param/FreeKit.agda:186](../proof/Param/FreeKit.agda),
-  `ℰ-𝒪` [proof/Param/FreeKit.agda:293](../proof/Param/FreeKit.agda)
+* `atPair` [proof/LR/FreeTheorems.agda:398](../proof/LR/FreeTheorems.agda),
+  `Exactly` [proof/LR/FreeTheorems.agda:708](../proof/LR/FreeTheorems.agda)
 
-The relational forms of `free-id`, `free-choice` and `free-iter-id`,
-with two types `A`, `A′` and arguments related by any `P`, are
-`ident-rel`, `choice-rel` and `iter-rel` in
-`proof/Param/FreeTheorems.agda`.
-
-## free-id
-
-    Theorem (free-id).  If F : ∀X. X ⇒ X, V is a value, and
-      F [A] · V —↠ W with W a value, then W = V.
-
-It holds for every closed type `A` and every value `V`, typed or not.
-`free-id-compileᴱ` is the same for a compiled source program.
-
-Example (checked, `run1-result`): `F = (ΛX. λx. x) ⟨ ∀X. (id_X → id_X) ⟩`,
-the value that `(λh:∀X. X ⇒ X. h) (ΛX. λx:X. x)` returns (Section 7).
-At `A = ℕ ⇒ ℕ` and `V = g = λy. y`,
-
-    (να:=ℕ⇒ℕ. F α ⟨ α♯ → α♭ ⟩) · g  —↠  g
-
-exactly, with one allocation.  The proxy inside `F` is at the variable
-`X`, where it is `id_α`, which `β-id` removes.
-
-* `free-id` [Parametricity.agda:63](../Parametricity.agda),
-  `free-id-compileᴱ` [Parametricity.agda:71](../Parametricity.agda)
-
-## free-choice
-
-    Theorem (free-choice).  If F : ∀X. X ⇒ X ⇒ X, a and b are values,
-      and F [A] · a · b —↠ W with W a value, then W = a or W = b.
-
-Example (checked, `choice-result`):
-`(ΛX. λx. λy. y) [𝔹] · true · false —↠ false`.
-
-* `free-choice` [FreeTheorems.agda:47](../FreeTheorems.agda)
-
-## free-const
-
-    Theorem (free-const).  If F : ∀X. X ⇒ ι, a and a′ are values, and
-      F [A] · a —↠ W with W a value, then F [A′] · a′ —↠ W′ for a value
-      W′, and W = W′ = κ for one constant κ of type ι.
-
-The two runs may differ in both the type and the argument.  Example
-(checked, `constℕ-result`, `const𝔹-result`):
-`(ΛX. λx. 7) [ℕ] · 3 —↠ 7` and `(ΛX. λx. 7) [𝔹] · true —↠ 7`.
-
-* `free-const` [FreeTheorems.agda:56](../FreeTheorems.agda)
-
-## free-empty
-
-    Theorem (free-empty).  If F : ∀X. X, then F [A] —↠ W with W a value
-      is impossible.
-
-Example (checked, `empty-result`): `F = blame`, typed at every type.
-`blame [ℕ] = να:=ℕ. blame α ⟨ α♭ ⟩ —→ blame` (`blame-ν`).
-
-* `free-empty` [FreeTheorems.agda:67](../FreeTheorems.agda)
-
-## free-iter-id
-
-    Theorem (free-iter-id).  If F : ∀X. (X ⇒ X) ⇒ X ⇒ X, z is a value,
-      and F [A] · (λx. x) · z —↠ W with W a value, then W = z.
-
-Example (checked, `iter-result`):
-`(ΛX. λs. λz. s (s z)) [ℕ] · (λx. x) · 4 —↠ 4`.
-
-* `free-iter-id` [FreeTheorems.agda:73](../FreeTheorems.agda)
-
-## Reflexive proxies
+## Reflexive proxies and `free-k`
 
 A reflexive proxy (`Refl⇝ q`) is a coercion built from `id` at atoms,
-`→` and `∀`.  `IdWrap T V W` says that `W` is `V` under zero or more
-reflexive proxies, each of type `T ⇝ T`.  The generator of Section 5
-walks the whole type, also the parts in which the binder's name does
-not occur, down to their atoms; since `id` exists only at atoms, it
-leaves a reflexive proxy at each such part that is not an atom
-(`refl-gen`; `replace-fresh` says that the proxy's type is that part
-on both sides).
+`→` and `∀`.  The generator of Section 5 walks the whole type, also the
+parts in which the binder's name does not occur, down to their atoms.
+Since `id` exists only at atoms, it leaves a reflexive proxy at each such
+part that is not an atom.
 
-Example: `p = id_ℕ → id_ℕ : ℕ ⇒ ℕ ⇝ ℕ ⇒ ℕ` is a reflexive proxy, and
-`IdWrap (ℕ⇒ℕ) g (g ⟨ p ⟩ ⟨ p ⟩)` holds.  The generated reveal of `β` on
-`(ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ)` is `p → β♯ → p`; there is no `id_{ℕ⇒ℕ}` to put in
-place of `p`.
+Example (checked, `run2-result`): `k2 = ΛX. ΛY. λx. λy. x` at
+`[ℕ⇒ℕ] [𝔹]`, applied to `g = λy. y` and `true`.  The second binder's
+reveal walks `ℕ ⇒ ℕ`, where `β` does not occur, and leaves
+`p = id_ℕ → id_ℕ` on both sides of `X`'s seal:
 
-* `Refl⇝` [proof/Param/FreeKit.agda:367](../proof/Param/FreeKit.agda),
-  `IdWrap` [proof/Param/FreeKit.agda:376](../proof/Param/FreeKit.agda)
-* `refl-gen` [proof/Param/FreeKit.agda:403](../proof/Param/FreeKit.agda),
-  `replace-fresh` [proof/Param/FreeKit.agda:440](../proof/Param/FreeKit.agda)
+    ((νβ:=𝔹. (να:=ℕ⇒ℕ. k2 α ⟨ r₁ ⟩) β ⟨ p → β♯ → p ⟩) · g) · true
+      —↠  g ⟨ p ⟩ ⟨ α♯ ⟩ ⟨ α♭ ⟩ ⟨ p ⟩
+      —→  g ⟨ p ⟩ ⟨ p ⟩                              seal-unseal
 
-## free-k
+So `free-k` is not exact, and the relation chosen for `X` is "`a` under
+reflexive proxies" (`Proxied`).  At a base type `β-id` removes the proxies.
 
-    Theorem (free-k).  If F : ∀X. ∀Y. X ⇒ Y ⇒ X, a and b are values,
-      and F [A] [B] · a · b —↠ W with W a value, then IdWrap A a W:
-      W is a under zero or more reflexive proxies of type A ⇝ A.
+* `Refl⇝` [proof/ReflexiveProxy.agda:36](../proof/ReflexiveProxy.agda),
+  `Proxied` [proof/LR/FreeK.agda:63](../proof/LR/FreeK.agda)
 
-It is not exact.  Example (checked, `run2-result`, `run2-rules`):
-`k2 = ΛX. ΛY. λx. λy. x` at `[ℕ⇒ℕ] [𝔹]`, applied to `g = λy. y` and
-`true`.  The two binders' reveals are
+## Contextual equivalences
 
-    r₁  =  (∀Y. X ⇒ Y ⇒ X)⟪α↑ℕ⇒ℕ⟫          =  ∀Y. (α♯ → id_Y → α♭)
-    r₂  =  ((ℕ⇒ℕ) ⇒ β ⇒ (ℕ⇒ℕ))⟪β↑𝔹⟫        =  p → β♯ → p
+If the arguments are compiled values, three free theorems say what a
+program can observe: `free-id-≃` (`F [A] a ≃ᶜ a`), `free-const-≃`
+(`F [A] a ≃ᶜ κ` for some `κ`) and `free-choice-≃` (`F [A] a b` is `≃ᶜ` to
+`a` or to `b`).
 
-and, with `K = ΛY. λx. λy. x`, the run is
-
-       ((νβ:=𝔹. (να:=ℕ⇒ℕ. k2 α ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · g) · true
-    —→[α:=ℕ⇒ℕ]  ((νβ:=𝔹. ((k2 α) ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · g) · true    ν-step
-    —→  ((νβ:=𝔹. (K ⟨ r₁ ⟩) β ⟨ r₂ ⟩) · g) · true                 β-Λ•
-    —→[β:=𝔹]  (((K ⟨ r₁ ⟩) β) ⟨ r₂ ⟩ · g) · true                  ν-step
-    —→  (((K β) ⟨ α♯ → id_β → α♭ ⟩) ⟨ r₂ ⟩ · g) · true            β-∀•
-    —→  ((λx. λy. x) ⟨ α♯ → id_β → α♭ ⟩ ⟨ r₂ ⟩ · g) · true         β-Λ•
-    —→  (((λx. λy. x) ⟨ α♯ → id_β → α♭ ⟩ · g ⟨ p ⟩)
-          ⟨ β♯ → p ⟩) · true                                    β-⇒
-    —→  (((λx. λy. x) · g ⟨ p ⟩ ⟨ α♯ ⟩) ⟨ id_β → α♭ ⟩
-          ⟨ β♯ → p ⟩) · true                                    β-⇒
-    —→  ((λy. g ⟨ p ⟩ ⟨ α♯ ⟩) ⟨ id_β → α♭ ⟩ ⟨ β♯ → p ⟩) · true     β
-    —→  ((λy. …) ⟨ id_β → α♭ ⟩ · true ⟨ β♯ ⟩) ⟨ p ⟩                β-⇒
-    —→  (((λy. …) · true ⟨ β♯ ⟩ ⟨ id_β ⟩) ⟨ α♭ ⟩) ⟨ p ⟩             β-⇒
-    —→  (((λy. …) · true ⟨ β♯ ⟩) ⟨ α♭ ⟩) ⟨ p ⟩                     β-id
-    —→  g ⟨ p ⟩ ⟨ α♯ ⟩ ⟨ α♭ ⟩ ⟨ p ⟩                                 β
-    —→  g ⟨ p ⟩ ⟨ p ⟩                                             seal-unseal
-
-`r₂` walks `ℕ ⇒ ℕ`, where `β` does not occur, down to its atoms, and
-leaves the proxy `p` on both sides of `X`'s seal: `g` is wrapped once
-on the way in, before `α♯` seals it, and once on the way out.  So the
-pair of `X` must carry "`a` under reflexive proxies" (`Wrap`), not
-`{(a, a)}`.  At a base type `A = ι` the proxies are `id_ι`, which
-`β-id` removes, and the result is `a` itself.
-
-* `free-k` [FreeTheorems.agda:84](../FreeTheorems.agda)
-* `Kfun` [proof/Param/FreeTheorems.agda:391](../proof/Param/FreeTheorems.agda),
-  `Wrap` [proof/Param/FreeTheorems.agda:355](../proof/Param/FreeTheorems.agda)
-
-## Values under reflexive proxies are related
-
-    Lemma (wrapL𝒱).  If V and V′ are values with (V, V′) ∈ 𝒱ₖ⟦A⟧ w ρ,
-      q is a reflexive proxy that is a → or a ∀ (inert), and q has
-      type A ⇝ A read on the left (σL ρ), then
-      (V ⟨ q ⟩, V′) ∈ 𝒱ₖ⟦A⟧ w ρ.
-
-    Lemma (idWrapL𝒱).  If IdWrap T V W with T = A read on the left,
-      W and V′ are values and (V, V′) ∈ 𝒱ₖ⟦A⟧ w ρ, then
-      (W, V′) ∈ 𝒱ₖ⟦A⟧ w ρ.
-
-Both hold for every type, world, interpretation and stage.  `wrapLℰ`
-is the `ℰ` form for any reflexive proxy (also `id`), and `wrapR𝒱`,
-`wrapRℰ`, `idWrapR𝒱` are the mirror images, with the proxy on the
-right.  A proxy is taken apart by `β-⇒` (at `⇒`) or `β-∀•` (at `∀`),
-and the result half goes through a one-sided bind at the cast frame
-(`ℰ-bindL`, `ℰ-bindR`).  Proof: parametricity.md, Section 11, and
-[idwrap-paper-check.md](idwrap-paper-check.md).
-
-Example: if `(g, g′) ∈ 𝒱⟦ℕ ⇒ ℕ⟧` then `(g ⟨ p ⟩, g′) ∈ 𝒱⟦ℕ ⇒ ℕ⟧`.  The
-type in `IdWrap` matters: `$3 ⟨ p ⟩` is a value (`p` is inert) and
-`IdWrap (ℕ⇒ℕ) $3 ($3 ⟨ p ⟩)` holds, but `$3 ⟨ p ⟩` is not related to
-`$3` at `ℕ` (checked: `bad-unrelated` in
-[IdWrapRuns.agda](IdWrapRuns.agda)).  `idWrapL𝒱` does not apply, since
-the `IdWrap` is at `ℕ ⇒ ℕ`, not at `ℕ`.
-
-* `wrapL𝒱` [proof/Param/ReflProxy.agda:108](../proof/Param/ReflProxy.agda),
-  `wrapLℰ` [proof/Param/ReflProxy.agda:165](../proof/Param/ReflProxy.agda),
-  `wrapR𝒱` [proof/Param/ReflProxy.agda:188](../proof/Param/ReflProxy.agda),
-  `wrapRℰ` [proof/Param/ReflProxy.agda:245](../proof/Param/ReflProxy.agda)
-* `idWrapL𝒱` [proof/Param/ReflProxy.agda:298](../proof/Param/ReflProxy.agda),
-  `idWrapR𝒱` [proof/Param/ReflProxy.agda:306](../proof/Param/ReflProxy.agda)
-* `ℰ-bindL` [proof/Param/BindSide.agda:131](../proof/Param/BindSide.agda),
-  `ℰ-bindR` [proof/Param/BindSide.agda:222](../proof/Param/BindSide.agda)
-
-## free-comp
-
-    Theorem (free-comp).  If F : ∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y, ⊢ f ⦂ A ⇒ B
-      and ⊢ a ⦂ A are values, and F [A] [B] · f · a —↠ W with W a
-      value, then f · a —↠ W′ for a value W′, and for every stage j
-      some world w has (W, W′) ∈ 𝒱ⱼ⟦B⟧ w ∅.
-
-Unlike the theorems above, `f` and `a` must be typed: the proof uses
-their own parametricity.  The conclusion relates `W` to `W′` at `B`;
-it does not say that `W` is `W′` under reflexive proxies, which is
-false.  Example (checked, `comp2-result`, `direct2-result`):
-`F = ΛX. ΛY. λf. λa. f a` at `[ℕ⇒ℕ] [ℕ⇒ℕ]`, `f = λh. λx. h x` and
-`a = g = λy. y`:
+For `free-comp` only an equivalence is true.  Example (checked,
+[FreeCompRuns.agda](FreeCompRuns.agda)): `F = ΛX. ΛY. λf. λa. f a` at
+`[ℕ⇒ℕ] [ℕ⇒ℕ]`, `f = λh. λx. h x` and `g = λy. y`:
 
     F [ℕ⇒ℕ] [ℕ⇒ℕ] · f · g  —↠  λx. (g ⟨ p ⟩ ⟨ p ⟩) x
     f · g                  —↠  λx. g x
 
-The proxies end up inside the result, which is a `λ`, not a cast.  The
-two results are related at `ℕ ⇒ ℕ`; applied to `5` both return `5`
-(checked, `comp2-five`, `direct2-five`).
+The proxies end up inside the result.  `f` and `a` must be typed values.
+`free-comp-cast` is the same equivalence in all contexts of the cast
+calculus, and `free-comp-base` says that at a base type both return one
+constant.  The proof is parametricity followed by a simulation between
+terms that differ in reflexive proxies
+([one-relation.md](one-relation.md)).
 
-The proof (`Comp`) chooses for `X` "`a` under reflexive proxies", as
-for `free-k`, and for `Y`, at stage `j`, "the left payload is related
-at `B`, at stage `j`, to the value that `f · a` returns" (`PY`), the
-first chosen relation that depends on the stage.  `f` is called on
-`a` under proxies, so the reflexive-proxy lemma relates that call to
-`f · a`; a third bind, `ℰ-bindG`, carries that fact about the left
-program through `Y`'s seal.
-
-* `free-comp` [FreeTheorems.agda:95](../FreeTheorems.agda)
-* `Comp` [proof/Param/FreeTheorems.agda:625](../proof/Param/FreeTheorems.agda),
-  `PY` [proof/Param/FreeTheorems.agda:632](../proof/Param/FreeTheorems.agda)
-* `ℰ-bindG` [proof/Param/BindSide.agda:302](../proof/Param/BindSide.agda)
-
-## free-comp-base
-
-    Theorem (free-comp-base).  free-comp at B = ι: if
-      F [A] [ι] · f · a —↠ W with W a value, then f · a —↠ W′ for a
-      value W′, and W = W′ = κ for one constant κ of type ι.
-
-Example (checked, `comp-result`):
-`(ΛX. ΛY. λf. λa. f a) [ℕ] [ℕ] · (λx. x + 1) · 4 —↠ 5`, and
-`(λx. x + 1) · 4 —↠ 5`.
-
-* `free-comp-base` [FreeTheorems.agda:110](../FreeTheorems.agda)
+* `free-id-≃` [FreeTheorems.agda:151](../FreeTheorems.agda), `free-const-≃` [FreeTheorems.agda:160](../FreeTheorems.agda),
+  `free-choice-≃` [FreeTheorems.agda:170](../FreeTheorems.agda)
+* `free-comp` [FreeTheorems.agda:193](../FreeTheorems.agda), `free-comp-cast` [FreeTheorems.agda:200](../FreeTheorems.agda),
+  `free-comp-base` [FreeTheorems.agda:207](../FreeTheorems.agda)
 
 ## What the free theorems leave open
 
-Every free theorem assumes that the type application returns a value.
-None says anything when it blames or diverges.  Example (checked,
-`idBlame-result`): `F = ΛX. λx. blame` has type `∀X. X ⇒ X`, and
+Except for `free-id-blames`, no free theorem says anything when the
+instance blames or diverges.  Example: in Section 6's `blameExample`,
+`λx. λy. y` cast to `∀X. ∀Y. X ⇒ Y ⇒ X` blames at `[ℕ] [𝔹] 42 true` instead
+of returning `true`, so the premise of `free-k` does not hold.
 
-    (ΛX. λx. blame) [ℕ] · 3  —↠  blame
-
-`free-id` does not exclude this.  The same holds for a body that
-diverges, and for a non-parametric function cast to a polymorphic
-type: in Section 6's `blameExample`, `λx. λy. y` cast to
-`∀X. ∀Y. X ⇒ Y ⇒ X` blames at `[ℕ] [𝔹] 42 true` instead of returning
-`true`, and `free-k`'s premise does not hold.  The relation does not
-exclude these runs either: `ℰ` asks of a left program that blames only
-that the right program blames too, and of one that diverges nothing.
+`free-id-blames`: if one instance of `F : ∀X. X ⇒ X` blames, then so does
+every other.
 
 ## Design alternative (b): exact free theorems
 
 [alt-id-at-every-type.md](alt-id-at-every-type.md) records, for a
-later decision, the design that would make `free-k` and `free-comp`
-exact: `id_A` at every type `A`, `β-id` at every type, and a generator
-that emits `id_B` where its name does not occur in `B`.  On run 2 the
-reveal becomes `id_{ℕ⇒ℕ} → β♯ → id_{ℕ⇒ℕ}`, both proxies step away, and
-the run returns `g`; the composition example returns `λx. g x`.
-`Refl⇝`, `IdWrap` and the reflexive-proxy lemma would no longer be
-needed.  The cost: progress fails for the typed term
-`(λx. x) ⟨ id_{★⇒★} ! ⟩`, which is neither a value nor a redex, and the
-note recommends two new reduction rules (its fix b1).  It is not
-scheduled.
+later decision, the design that would make `free-k` exact: `id_A` at every
+type `A`, `β-id` at every type, and a generator that emits `id_B` where its
+name does not occur in `B`.  On the example above the reveal becomes
+`id_{ℕ⇒ℕ} → β♯ → id_{ℕ⇒ℕ}`, both proxies step away, and the run returns
+`g`; the composition example returns `λx. g x`.  The cost: progress fails
+for the typed term `(λx. x) ⟨ id_{★⇒★} ! ⟩`, which is neither a value nor a
+redex, and the note recommends two new reduction rules (its fix b1).  It
+is not scheduled.
 
 
 # 13. What is unusual about the proofs
@@ -3661,25 +3336,14 @@ Each point with the place in the Agda or notes that supports it.
 
 * **No function extensionality.**  Mode environments (`Env∼`) are
   vectors; order-preserving embeddings are canonical (`ε↪ᵗ` for the
-  empty context), so the renaming laws hold on the nose.  The
-  parametricity relation's interpretations are vectors too, and its
-  worlds keep their well-formedness evidence in `Prop₁`, so two worlds
-  with the same pairs are equal by definition.
+  empty context), so the renaming laws hold on the nose.
 
-* **Parametricity without conversions.**  Because every instantiation
-  is at a name and seals are coercions, the parametricity relation
-  reads a value at a type variable as a sealed value, exactly, and the
-  binder is one compatibility lemma (`compat-ν`), whose proof is also
-  the cast lemma's `ν̅` row.  GTSFImp's reveal, closure, conversion and
-  type-application lemmas are gone: the development is 6,994 lines in
-  26 files, against GTSFImp's 9,847 lines in 37 (parametricity.md,
-  Sections 2 and 8).
-
-* **A hypothesis, not a postulate.**  The parametricity relation
-  quantifies over worlds and relations inside `Prop`, which needs
-  propositional resizing; it is the record `Resizing`, an argument of
-  every parametricity theorem, so the development stays `--safe`
-  (Section 11).
+* **One relation for graduality and parametricity.**  A new name's entry
+  may hold any `Set`-valued relation that does not read the world
+  (`atom`), so entries and worlds live in `Set₁` and nothing needs to be
+  resized.  The guarantee's fundamental theorem then gives parametricity
+  of compiled programs, and `free-id-⊑` uses both at once (Section 11,
+  [one-relation.md](one-relation.md)).
 
 * **Rows proved, not assumed.**  In GTSFImp the cast lemma's induction
   has no open hypotheses; the two longest-blocked rows were shown
@@ -3713,14 +3377,12 @@ Each point with the place in the Agda or notes that supports it.
    lemma's dispatch, `proof/LR/CastInduction.agda`.
 7. A right `ν̅`: `proof/LR/LemmaL.agda` and `proof/LR/RightInst.agda`;
    the linked rows, `proof/LR/LinkRows.agda`.
-8. Parametricity: the statements, `Parametricity.agda` and
-   `FreeTheorems.agda`; the relation, `Resizing.agda`,
-   `ParamWorld.agda`, `ParamRelation.agda`.
-9. Its proof: `proof/Param/Compat.agda`, `proof/Param/CompatCast.agda`,
-   `proof/Param/CastBind.agda`, `proof/Param/CastLemma.agda`,
-   `proof/Param/Fundamental.agda`; the free theorems,
-   `proof/Param/FreeKit.agda`, `proof/Param/FreeTheorems.agda` and
-   `proof/Param/ReflProxy.agda`.
+8. Parametricity and contextual equivalence: the statements,
+   `ContextualEquivalence.agda`, `Parametricity.agda` and
+   `FreeTheorems.agda`.
+9. Their proofs: `proof/LR/Refl.agda`, `proof/LR/FreeTheorems.agda`,
+   `proof/Contextual/Approximation.agda`,
+   `proof/Contextual/SourceContexts.agda`.
 
 `proof/DGG/` holds an earlier simulation-based attempt at the
 guarantee (cast-term imprecision with world rebasing; much of

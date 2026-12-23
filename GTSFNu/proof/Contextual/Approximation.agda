@@ -3,127 +3,68 @@ module proof.Contextual.Approximation where
 -- File Charter:
 --   * The relation of the dynamic gradual guarantee is sound for
 --     contextual approximation and equivalence (notes/one-relation.md).
---   * Contexts (`Ctx`) are compiled source contexts with one hole, given
---     with their typing.  The hole may be open: under `ƛ` and `Λ`, and at
---     any type.  `Fits`: the body of each `Λ` above the hole is a value.
 --   * `congruence`: terms related at the reflexive precision of their type
 --     stay so in every context, by the compatibility lemmas; the rest of
 --     the context is related to itself (`refl⊑`, `fundamental`).
---   * `_⊢_≲_⦂_` (contextual approximation up to blame) and `_⊢_≃_⦂_`
---     (contextual equivalence), observed at base types.
 --   * `⊨-≲`, `⊨-≃`: related terms approximate each other.
+--   * `closed-⊨`: related closed programs are related under any binders.
 --   * `⊑ᴳ-≲`: closed source programs of one type related by precision do.
 
-open import Data.Fin using (zero)
 open import Data.List using ([]; _∷_)
 open import Data.Nat using (zero; suc)
-open import Data.Product using (_×_; _,_; proj₂)
+open import Data.Product using (_,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
-open import Function using (_⇔_; mk⇔)
+open import Data.Unit using (tt)
+open import Function using (mk⇔)
 open import Level using (lift)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality
+  using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
 open import Types
+open import TyStore using (TyStore)
 open import Primitives using (Prim; primArgTy; primResultTy; addℕ; and𝔹)
-open import Consistency using (_∼_; symᶜ)
+open import Consistency using (_∼_; symᶜ; _↪ᵗ_; toRenameᵗ; ε↪ᵗ)
 open import Coercion using (⌈_⌉)
-open import TermCtx using (TermCtx; ⇑ᶜ)
+open import TermCtx using (TermCtx)
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
 import Imprecision as I
-open import Elaborate using (compileᴱ; tyApp; dynamic-function-cast)
+open import Elaborate using (compileᴱ; dynamic-function-cast)
 open import EagerCast using (eager)
-open import CastTerms using (Term; Value; blame; $; ƛ_; Λ_; _·_; _⟨_⟩;
-  _⊕[_]_)
-open import Reduction using (Divergesᶜ)
+open import CastTerms using (Term; Subst; blame; $; `_; _⟨_⟩; _⊕[_]_; renameᵗᵐ;
+  ⟨_,_,_⟩; _⊢_⦂_)
+import CastTerms as CT
+open import ContextualEquivalence
+open import proof.CompileTyping using (compileᴱ-typing)
+open import proof.TermInTermSubst using (typing-rename)
 open import proof.LR.Precision
 open import proof.LR.PrecisionUnique using (⊑-unique)
+open import proof.LR.PrecisionSubst
+open import proof.LR.SubstLemma using (RenI; rl≡; rr≡; rleaf; 𝒱-ren)
+import proof.LR.SubstLemma as SL
 open import proof.LR.EagerCast using (eager-eager)
+open import proof.LR.CastLemma using (ℰ-conv)
 open import proof.LR.CastInduction using (castLemma)
 open import proof.LR.CompatTerm using (compat-ƛ; compat-·; compat-⊕)
 open import proof.LR.CompatCast using (compat-⟨⟩)
 open import proof.LR.CompatLam using (compat-Λ⊑Λ)
 open import proof.LR.CompatTyApp using (compat-•⊑•)
+open import proof.LR.CompatSubst using (subst-id)
 open import proof.LR.Semantic
-open import proof.LR.Relation using (ℰ; closedI)
+open import proof.LR.World using (ΔL; ΔR; _⊒_)
+open import proof.LR.Relation using (𝒱; ℰ; closedI; Interp; _↑ᴵ_)
 open import proof.LR.Fundamental using (fundamental)
 open import proof.LR.Meta using (elaboration-preserves-precision)
 open import proof.LR.Refl using (diag; reflᵖ; reflCtx; refl-lift; refl⊑)
 open import proof.LR.Guarantee using (w₀; closed⊨; part1; part2; part3;
   blameOf)
-open import proof.Contextual.Equivalence using (_⇓_)
+open import proof.LR.FreeTheorems using (∅⊢_⦂_)
+open import proof.Contextual.Related using (rename-closed; subst-closed;
+  ren-ε; ∅⊢-ren)
 
 private
   variable
     Δ Δ₀ : TyCtx
-
-------------------------------------------------------------------------
--- Contexts
-------------------------------------------------------------------------
-
-infixl 7 _·ˡ⟨_⟩_ _·ʳ⟨_⟩_ _·★ˡ⟨_⟩_ _·★ʳ⟨_⟩_
-
--- a compiled source context of type B in Γ, whose hole has type A₀ in Γ₀
-data Ctx {Δ₀} (Γ₀ : TermCtx Δ₀) (A₀ : Ty Δ₀) :
-    ∀ {Δ} → TermCtx Δ → Ty Δ → Set where
-  □ : Ctx Γ₀ A₀ Γ₀ A₀
-  ƛ_ : ∀ {Δ} {Γ : TermCtx Δ} {A B}
-    → Ctx Γ₀ A₀ (A ∷ Γ) B → Ctx Γ₀ A₀ Γ (A ⇒ B)
-  _·ˡ⟨_⟩_ : ∀ {Δ} {Γ : TermCtx Δ} {A A′ B M}
-    → Ctx Γ₀ A₀ Γ (A ⇒ B) → A ∼ A′ → Δ ∣ Γ ⊢ M ⦂ A′ → Ctx Γ₀ A₀ Γ B
-  _·ʳ⟨_⟩_ : ∀ {Δ} {Γ : TermCtx Δ} {A A′ B L}
-    → Δ ∣ Γ ⊢ L ⦂ A ⇒ B → A ∼ A′ → Ctx Γ₀ A₀ Γ A′ → Ctx Γ₀ A₀ Γ B
-  _·★ˡ⟨_⟩_ : ∀ {Δ} {Γ : TermCtx Δ} {A′ M}
-    → Ctx Γ₀ A₀ Γ ★ → A′ ∼ ★ → Δ ∣ Γ ⊢ M ⦂ A′ → Ctx Γ₀ A₀ Γ ★
-  _·★ʳ⟨_⟩_ : ∀ {Δ} {Γ : TermCtx Δ} {A′ L}
-    → Δ ∣ Γ ⊢ L ⦂ ★ → A′ ∼ ★ → Ctx Γ₀ A₀ Γ A′ → Ctx Γ₀ A₀ Γ ★
-  Λ_ : ∀ {Δ} {Γ : TermCtx Δ} {A} {zero∈A : zero ∈ᵗ A}
-    → Ctx Γ₀ A₀ (⇑ᶜ Γ) A → Ctx Γ₀ A₀ Γ (`∀ A)
-  _•_ : ∀ {Δ} {Γ : TermCtx Δ} {B}
-    → Ctx Γ₀ A₀ Γ (`∀ B) → (T : Ty Δ) → Ctx Γ₀ A₀ Γ (B [ T ]ᵗ)
-  ⊕ˡ : ∀ {Δ} {Γ : TermCtx Δ} {A B M} (op : Prim)
-    → Ctx Γ₀ A₀ Γ A → A ∼ primArgTy op → Δ ∣ Γ ⊢ M ⦂ B
-    → B ∼ primArgTy op → Ctx Γ₀ A₀ Γ (primResultTy op)
-  ⊕ʳ : ∀ {Δ} {Γ : TermCtx Δ} {A B L} (op : Prim)
-    → Δ ∣ Γ ⊢ L ⦂ A → A ∼ primArgTy op → Ctx Γ₀ A₀ Γ B
-    → B ∼ primArgTy op → Ctx Γ₀ A₀ Γ (primResultTy op)
-
-module _ {Γ₀ : TermCtx Δ₀} {A₀ : Ty Δ₀} where
-
-  infix 9 _⟦_⟧
-
-  -- the context with M in its hole, compiled as `compileᴱ` does
-  _⟦_⟧ : ∀ {Γ : TermCtx Δ} {B} → Ctx Γ₀ A₀ Γ B → Term Δ₀ → Term Δ
-  □ ⟦ M ⟧ = M
-  (ƛ C) ⟦ M ⟧ = ƛ C ⟦ M ⟧
-  (C ·ˡ⟨ e ⟩ N⊢) ⟦ M ⟧ = C ⟦ M ⟧ · (compileᴱ N⊢ ⟨ ⌈ eager (symᶜ e) ⌉ ⟩)
-  (L⊢ ·ʳ⟨ e ⟩ C) ⟦ M ⟧ = compileᴱ L⊢ · (C ⟦ M ⟧ ⟨ ⌈ eager (symᶜ e) ⌉ ⟩)
-  (C ·★ˡ⟨ e ⟩ N⊢) ⟦ M ⟧ =
-    (C ⟦ M ⟧ ⟨ ⌈ dynamic-function-cast ⌉ ⟩)
-      · (compileᴱ N⊢ ⟨ ⌈ eager e ⌉ ⟩)
-  (L⊢ ·★ʳ⟨ e ⟩ C) ⟦ M ⟧ =
-    (compileᴱ L⊢ ⟨ ⌈ dynamic-function-cast ⌉ ⟩)
-      · (C ⟦ M ⟧ ⟨ ⌈ eager e ⌉ ⟩)
-  (Λ C) ⟦ M ⟧ = Λ C ⟦ M ⟧
-  (_•_ {B = B} C T) ⟦ M ⟧ = tyApp (C ⟦ M ⟧) B T
-  ⊕ˡ op C e N⊢ e′ ⟦ M ⟧ =
-    (C ⟦ M ⟧ ⟨ ⌈ eager e ⌉ ⟩) ⊕[ op ] (compileᴱ N⊢ ⟨ ⌈ eager e′ ⌉ ⟩)
-  ⊕ʳ op L⊢ e C e′ ⟦ M ⟧ =
-    (compileᴱ L⊢ ⟨ ⌈ eager e ⌉ ⟩) ⊕[ op ] (C ⟦ M ⟧ ⟨ ⌈ eager e′ ⌉ ⟩)
-
-  -- with M in the hole, the body of every Λ is a value
-  Fits : ∀ {Γ : TermCtx Δ} {B} → Ctx Γ₀ A₀ Γ B → Term Δ₀ → Set
-  Fits □ M = ⊤
-  Fits (ƛ C) M = Fits C M
-  Fits (C ·ˡ⟨ e ⟩ N⊢) M = Fits C M
-  Fits (L⊢ ·ʳ⟨ e ⟩ C) M = Fits C M
-  Fits (C ·★ˡ⟨ e ⟩ N⊢) M = Fits C M
-  Fits (L⊢ ·★ʳ⟨ e ⟩ C) M = Fits C M
-  Fits (Λ C) M = Value (C ⟦ M ⟧) × Fits C M
-  Fits (C • T) M = Fits C M
-  Fits (⊕ˡ op C e N⊢ e′) M = Fits C M
-  Fits (⊕ʳ op L⊢ e C e′) M = Fits C M
 
 ------------------------------------------------------------------------
 -- Related terms stay related in every context
@@ -167,7 +108,7 @@ prim⊨ and𝔹 hL hM = compat-⊕ and𝔹 hL hM
 module _ {Γ₀ : TermCtx Δ₀} {A₀ : Ty Δ₀} {M M′ : Term Δ₀}
     (h : Γ₀ ⊨ M ⊑ M′ ⦂ A₀) where
 
-  congruence : ∀ {Γ : TermCtx Δ} {B} (C : Ctx Γ₀ A₀ Γ B)
+  congruence : ∀ {Γ : TermCtx Δ} {B} (C : SrcCxt Γ₀ A₀ Γ B)
     → Fits C M → Fits C M′ → Γ ⊨ C ⟦ M ⟧ ⊑ C ⟦ M′ ⟧ ⦂ B
   congruence □ f f′ = h
   congruence (ƛ C) f f′ = compat-ƛ (congruence C f f′)
@@ -188,37 +129,6 @@ module _ {Γ₀ : TermCtx Δ₀} {A₀ : Ty Δ₀} {M M′ : Term Δ₀}
     prim⊨ op (cast⊨ e (congruence C f f′)) (cast⊨ e′ (refl⊨ N⊢))
   congruence (⊕ʳ op L⊢ e C e′) f f′ =
     prim⊨ op (cast⊨ e (refl⊨ L⊢)) (cast⊨ e′ (congruence C f f′))
-
-------------------------------------------------------------------------
--- Contextual approximation and equivalence
-------------------------------------------------------------------------
-
--- what two closed programs show, when the first may blame more
-record Obs≲ (P P′ : Term 0) : Set where
-  constructor obs≲
-  field
-    const→ : ∀ κ → P ⇓ $ κ → P′ ⇓ $ κ
-    const← : ∀ κ → P′ ⇓ $ κ → (P ⇓ $ κ) ⊎ (P ⇓ blame)
-    blame← : P′ ⇓ blame → P ⇓ blame
-    diverges→ : Divergesᶜ P → Divergesᶜ P′
-
--- what two closed programs show, when they show the same
-record Obs≃ (P P′ : Term 0) : Set where
-  constructor obs≃
-  field
-    const⇔ : ∀ κ → (P ⇓ $ κ) ⇔ (P′ ⇓ $ κ)
-    blame⇔ : (P ⇓ blame) ⇔ (P′ ⇓ blame)
-    diverges⇔ : Divergesᶜ P ⇔ Divergesᶜ P′
-
-infix 4 _⊢_≲_⦂_ _⊢_≃_⦂_
-
-_⊢_≲_⦂_ : TermCtx Δ → Term Δ → Term Δ → Ty Δ → Set
-Γ ⊢ M ≲ M′ ⦂ A = ∀ {ι} (C : Ctx Γ A [] (‵ ι)) → Fits C M → Fits C M′
-  → Obs≲ (C ⟦ M ⟧) (C ⟦ M′ ⟧)
-
-_⊢_≃_⦂_ : TermCtx Δ → Term Δ → Term Δ → Ty Δ → Set
-Γ ⊢ M ≃ M′ ⦂ A = ∀ {ι} (C : Ctx Γ A [] (‵ ι)) → Fits C M → Fits C M′
-  → Obs≃ (C ⟦ M ⟧) (C ⟦ M′ ⟧)
 
 ------------------------------------------------------------------------
 -- Soundness
@@ -255,11 +165,91 @@ adequate {ι} {P} {P′} E = obs≲ to from (λ (_ , _ , r) → blameOf E r) (pa
   → Γ ⊨ M ⊑ M′ ⦂ A → Γ ⊨ M′ ⊑ M ⦂ A → Γ ⊢ M ≃ M′ ⦂ A
 ⊨-≃ h h′ C f f′ = ≲-both (⊨-≲ h C f f′) (⊨-≲ h′ C f′ f)
 
+------------------------------------------------------------------------
+-- Closed programs, under any binders
+------------------------------------------------------------------------
+
+-- the empty correspondence, inside any other
+noneᴿ : CRen [] (diag Δ)
+ρl noneᴿ = toRenameᵗ ε↪ᵗ
+ρr noneᴿ = toRenameᵗ ε↪ᵗ
+ren↔ noneᴿ ()
+renOnly noneᴿ ()
+renRv noneᴿ ()
+
+noneᴵ : ∀ {ΘL ΘR} {δ₀ : Interp 0 0 ΘL ΘR} {δ : Interp Δ Δ ΘL ΘR}
+  → RenI (noneᴿ {Δ}) δ₀ δ
+rl≡ noneᴵ ()
+rr≡ noneᴵ ()
+rleaf noneᴵ ()
+
+fund-closed : ∀ {w ηL ηR} {δ : Interp 0 0 (ΔL w) (ΔR w)}
+  → FundI [] w ηL ηR δ
+ent fund-closed ()
+δl≡ fund-closed ()
+δr≡ fund-closed ()
+leaf≡ fund-closed ()
+tagP fund-closed ()
+tagO fund-closed ()
+entL fund-closed ()
+rsealP fund-closed ()
+noOrphan fund-closed ()
+
+∅⊢-weaken : ∀ {M A} {Σ : TyStore Δ} (Γ : TermCtx Δ) → ∅⊢ M ⦂ A
+  → ⟨ Δ , Σ , Γ ⟩ ⊢ renameᵗᵐ ε↪ᵗ M ⦂ renameᵗ (toRenameᵗ ε↪ᵗ) A
+∅⊢-weaken {A = A} Γ t =
+  subst₂ (λ N B → ⟨ _ , _ , Γ ⟩ ⊢ N ⦂ B)
+    (rename-closed (λ x → x) (λ ()) t′) (renameᵗ-cong A (λ ()))
+    (typing-rename (λ ()) t′)
+  where
+  t′ = ∅⊢-ren {Σ = _} t
+
+close-closed : ∀ {Θ M A} (η : Δ ↪ᵗ Θ) (σ : Subst Θ) → ∅⊢ M ⦂ A
+  → close η σ (renameᵗᵐ ε↪ᵗ M) ≡ renameᵗᵐ ε↪ᵗ M
+close-closed {M = M} η σ t =
+  trans (cong (CT.subst σ) (ren-ε η M))
+    (subst-closed σ (λ ()) (∅⊢-ren {Σ = liftsᵗ _} t))
+
+module _ {M M′ : Term 0} {A} (h : [] ⊨ M ⊑ M′ ⦂ A) where
+
+  at-world : ∀ d n w (δ : Interp 0 0 (ΔL w) (ΔR w))
+    → ℰ d n (reflᵖ A) w δ (renameᵗᵐ ε↪ᵗ M) (renameᵗᵐ ε↪ᵗ M′)
+  at-world d n w δ =
+    subst₂ (ℰ d n (reflᵖ A) w δ) (subst-id `_ (λ x → refl) _)
+      (subst-id `_ (λ x → refl) _)
+      (run h d n w ε↪ᵗ ε↪ᵗ δ fund-closed `_ `_ (λ ()))
+
+  closed-⊨ : ∅⊢ M ⦂ A → ∅⊢ M′ ⦂ A → ∀ {Δ} (Γ : TermCtx Δ)
+    → Γ ⊨ renameᵗᵐ ε↪ᵗ M ⊑ renameᵗᵐ ε↪ᵗ M′ ⦂ renameᵗ (toRenameᵗ ε↪ᵗ) A
+  typedR (closed-⊨ t t′ Γ) =
+    subst (λ Γ′ → ⟨ _ , _ , Γ′ ⟩ ⊢ _ ⦂ _) (sym (right-refl Γ))
+      (∅⊢-weaken Γ t′)
+    where
+    right-refl : ∀ {Δ} (Γ : TermCtx Δ) → rightCtx (reflCtx Γ) ≡ Γ
+    right-refl [] = refl
+    right-refl (B ∷ Γ) = cong (B ∷_) (right-refl Γ)
+  run (closed-⊨ t t′ {Δ} Γ) d n w ηL ηR δ f σL σR G =
+    subst₂ (ℰ d n r w δ) (sym (close-closed ηL σL t))
+      (sym (close-closed ηR σR t′))
+      (ℰ-conv d n (reflᵖ A) r w into (at-world d n w δ₀))
+    where
+    r = reflᵖ (renameᵗ (toRenameᵗ (ε↪ᵗ {Δ})) A)
+    δ₀ : Interp 0 0 (ΔL w) (ΔR w)
+    δ₀ = closedI
+
+    into : ∀ {m} w′ (e : w′ ⊒ w) {V V′}
+      → 𝒱 d m (reflᵖ A) w′ (δ₀ ↑ᴵ e) V V′ → 𝒱 d m r w′ (δ ↑ᴵ e) V V′
+    into {m} w′ e {V} {V′} a =
+      subst (λ q → 𝒱 d m q w′ (δ ↑ᴵ e) V V′)
+        (⊑-unique (renᵖ noneᴿ (reflᵖ A)) r)
+        (SL.to (𝒱-ren d m noneᴿ (reflᵖ A) w′ noneᴵ) a)
+
 -- closed source programs of one type related by precision
 ⊑ᴳ-≲ : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A} {p : μ I.⊢ A ⊑ A}
   → μ ∣ [] ⊢ᴳ M ⊑ M′ ⦂ A ⊑ A ∶ p
   → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (M′⊢ : zero ∣ [] ⊢ M′ ⦂ A)
-  → [] ⊢ compileᴱ M⊢ ≲ compileᴱ M′⊢ ⦂ A
+  → compileᴱ M⊢ ≲ᶜ compileᴱ M′⊢ ⦂ A
 ⊑ᴳ-≲ {A = A} M⊑ M⊢ M′⊢ with elaboration-preserves-precision M⊑ M⊢ M′⊢
 ⊑ᴳ-≲ {A = A} M⊑ M⊢ M′⊢ | q , C⊑ with ⊑-unique q (reflᵖ A)
-⊑ᴳ-≲ {A = A} M⊑ M⊢ M′⊢ | q , C⊑ | refl = ⊨-≲ (fundamental C⊑)
+⊑ᴳ-≲ {A = A} M⊑ M⊢ M′⊢ | q , C⊑ | refl = λ Γ →
+  ⊨-≲ (closed-⊨ (fundamental C⊑) (compileᴱ-typing M⊢) (compileᴱ-typing M′⊢) Γ)

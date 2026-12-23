@@ -31,6 +31,7 @@ import Imprecision as I
 open import GradualTermImprecision
 open import proof.LR.FreeTheorems using (X)
 open import proof.LR.Guarantee using (valBlame; ↠→^)
+open import ContextualEquivalence
 open import proof.Contextual.Approximation
 open import proof.Contextual.Running
 open import notes.OneRelationRuns using (outcome)
@@ -56,14 +57,14 @@ M⊑M′ = ƛ⊑ƛᴳ {pA = I.★⊑★} (·⊑·ᴳ (ƛ⊑ƛᴳ {pA = I.★⊑�
   (·⊑·ᴳ (ƛ⊑ƛᴳ {pA = I.ι⊑★} (x⊑xᴳ Zⁱ)) (x⊑xᴳ Zⁱ) (id (‵ `ℕ) !) (id ★))
   (？ id (‵ `ℕ)) (id ★))
 
-M≲M′ : [] ⊢ compileᴱ M⊢ ≲ compileᴱ M′⊢ ⦂ ★ ⇒ ★
+M≲M′ : compileᴱ M⊢ ≲ᶜ compileᴱ M′⊢ ⦂ ★ ⇒ ★
 M≲M′ = ⊑ᴳ-≲ M⊑M′ M⊢ M′⊢
 
 -- (λn:ℕ. n) (□ 3) and (λb:𝔹. b) (□ true)
-at3 : Ctx {0} [] (★ ⇒ ★) {0} [] (‵ `ℕ)
+at3 : SrcCxt {0} [] (★ ⇒ ★) {0} [] (‵ `ℕ)
 at3 = G.⊢ƛ (G.⊢` Z) ·ʳ⟨ id (‵ `ℕ) ! ⟩ (□ ·ˡ⟨ ？ id (‵ `ℕ) ⟩ G.⊢$ (κℕ 3))
 
-atTrue : Ctx {0} [] (★ ⇒ ★) {0} [] (‵ `𝔹)
+atTrue : SrcCxt {0} [] (★ ⇒ ★) {0} [] (‵ `𝔹)
 atTrue =
   G.⊢ƛ (G.⊢` Z) ·ʳ⟨ id (‵ `𝔹) ! ⟩ (□ ·ˡ⟨ ？ id (‵ `𝔹) ⟩ G.⊢$ (κ𝔹 true))
 
@@ -94,7 +95,7 @@ M′≴M h | _ , _ , r | _ , r₁ | _ , b = valBlame r₁ ($ _) b
 app⊢ : 0 G.∣ [] ⊢ (G.ƛ ‵ `ℕ ⇒ (G.` 0)) G.·[ 0 ] G.$ (κℕ 3) ⦂ ‵ `ℕ
 app⊢ = G.⊢· (G.⊢ƛ (G.⊢` Z)) (G.⊢$ (κℕ 3)) (id (‵ `ℕ))
 
-app≃3 : [] ⊢ compileᴱ app⊢ ≃ $ (κℕ 3) ⦂ ‵ `ℕ
+app≃3 : compileᴱ app⊢ ≃ᶜ $ (κℕ 3) ⦂ ‵ `ℕ
 app≃3 = ⇝-≃ (G.⊢$ (κℕ 3)) (compiled⊢ app⊢)
   (_ , _ , outcomeTrace (from-just (eval 100 (compileᴱ app⊢))))
 
@@ -104,8 +105,8 @@ F⊢ = G.⊢Λ {zero∈A = ∈-fun-left var-∈} (G.ƛ _ ⇒ _) (G.⊢ƛ (G.⊢`
 I⊢ : 0 G.∣ [] ⊢ G.ƛ ‵ `ℕ ⇒ (G.` 0) ⦂ ‵ `ℕ ⇒ ‵ `ℕ
 I⊢ = G.⊢ƛ (G.⊢` Z)
 
-F≃I : [] ⊢ tyApp (compileᴱ F⊢) (X ⇒ X) (‵ `ℕ ⇒ ‵ `ℕ) · compileᴱ I⊢
-  ≃ compileᴱ I⊢ ⦂ ‵ `ℕ ⇒ ‵ `ℕ
+F≃I : tyApp (compileᴱ F⊢) (X ⇒ X) (‵ `ℕ ⇒ ‵ `ℕ) · compileᴱ I⊢
+  ≃ᶜ compileᴱ I⊢ ⦂ ‵ `ℕ ⇒ ‵ `ℕ
 F≃I = go (from-just (eval 100 P)) tt
   where
   P = tyApp (compileᴱ F⊢) (X ⇒ X) (‵ `ℕ ⇒ ‵ `ℕ) · compileᴱ I⊢
@@ -115,5 +116,5 @@ F≃I = go (from-just (eval 100 P)) tt
   Returned (blamed χs r) = ⊥
 
   go : (o : EvalOutcome P) → Returned o
-    → [] ⊢ P ≃ compileᴱ I⊢ ⦂ ‵ `ℕ ⇒ ‵ `ℕ
+    → P ≃ᶜ compileᴱ I⊢ ⦂ ‵ `ℕ ⇒ ‵ `ℕ
   go (returned (result _ _ _ r v)) tt = free-id-≃ I⊢ (G.ƛ _ ⇒ _) F⊢ r v

@@ -1,13 +1,14 @@
 module notes.FreeCompRuns where
 
 -- File Charter:
---   * A checked instance of `free-comp` (`proof.Contextual.FreeComp`), for
+--   * A checked instance of `free-comp` (`FreeTheorems`), for
 --     notes/one-relation.md: F = ΛX. ΛY. λf. λa. f a, f = λh. λx. h x and
 --     a = λy. y, at ℕ ⇒ ℕ and ℕ ⇒ ℕ.
 --   * `F-result`, `f-result`: the two runs return different terms.
 --     F's result calls a under proxies, and its store has two names.
 --   * `F≈f`: the two programs are contextually equivalent, from the
 --     theorem.
+--   * `F≃f`: the same in every compiled source context.
 --   * `0≉1`: contextual equivalence tells 0 from 1.
 
 open import Data.Empty using (⊥)
@@ -30,8 +31,8 @@ import GradualTerms as G
 import TermCtx as TC
 open import proof.LR.FreeTheorems using (∅⊢_⦂_)
 open import proof.LR.FreeComp using (CBody; cApp₂)
-open import proof.Contextual.Equivalence
-open import proof.Contextual.FreeComp
+open import ContextualEquivalence
+open import FreeTheorems using (free-comp; free-comp-cast)
 open import notes.OneRelationRuns using (outcome; proxyℕ)
 
 F⊢ : 0 G.∣ [] ⊢ G.Λ (G.Λ (G.ƛ (＇ suc zero ⇒ ＇ zero) ⇒
@@ -73,6 +74,20 @@ F≈f = go (from-just (eval 100 P)) tt
   Returned (blamed χs r) = ⊥
 
   go : (o : EvalOutcome P) → Returned o → P ≈ᶜᵗˣ f · a
+  go (returned (result _ _ _ r v)) tt =
+    free-comp-cast F⊢ (ƛ _) (ƛ _) f⊢ a⊢ r v
+
+-- in compiled source contexts, with the hole under any binders
+F≃f : cApp₂ (compileᴱ F⊢) N⇒N N⇒N · f · a ≃ᶜ f · a ⦂ N⇒N
+F≃f = go (from-just (eval 100 P)) tt
+  where
+  P = cApp₂ (compileᴱ F⊢) N⇒N N⇒N · f · a
+
+  Returned : EvalOutcome P → Set
+  Returned (returned r) = ⊤
+  Returned (blamed χs r) = ⊥
+
+  go : (o : EvalOutcome P) → Returned o → P ≃ᶜ f · a ⦂ N⇒N
   go (returned (result _ _ _ r v)) tt =
     free-comp F⊢ (ƛ _) (ƛ _) f⊢ a⊢ r v
 

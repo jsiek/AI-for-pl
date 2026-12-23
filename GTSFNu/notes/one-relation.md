@@ -3,8 +3,10 @@
 **Answer: yes, for compiled programs.**  The relation that proves the
 dynamic gradual guarantee (`proof/LR/`), with one constructor added,
 also gives relational parametricity, with no `Resizing` hypothesis.
-`make check` passes.  "What this does not give" lists what
-`proof/Param/` proves and this does not.
+`make check` passes.  The
+separate parametricity relation of Step 3 (`proof/Param/`, last at commit
+`c4b71b1a`) is retired.  The public statements are in
+`Parametricity.agda`, `FreeTheorems.agda` and `ContextualEquivalence.agda`.
 
 ## The question on one example
 
@@ -114,12 +116,12 @@ F [ℕ ⇒ ℕ] [ℕ ⇒ ℕ] f a     returns  λx. (a ⟨id ↦ id⟩ ⟨id ↦
 
 The results are not equal, but no program can tell them apart.
 
-**Theorem** (`free-comp`, `proof/Contextual/FreeComp.agda`).  Let `F` be
+**Theorem** (`free-comp-cast`, `FreeTheorems.agda`).  Let `F` be
 a compiled program of this type, and `f : A ⇒ B` and `a : A` closed typed
 values.  If `F [A] [B] f a` returns a value, then
 `F [A] [B] f a ≈ᶜᵗˣ f a`.
 
-`Q ≈ᶜᵗˣ Q′` (`proof/Contextual/Equivalence.agda`) says: in every context
+`Q ≈ᶜᵗˣ Q′` (`ContextualEquivalence.agda`) says: in every context
 `C` for which `C[Q]` and `C[Q′]` both have the base type `ι`, `C[Q]`
 returns a constant `κ` if and only if `C[Q′]` does, and `C[Q]` blames if
 and only if `C[Q′]` does.  So one diverges if and only if the other does.
@@ -139,14 +141,35 @@ The proof has two parts.
    and in the programs in a context's holes run in step.  It relates
    `f a₂` to `f a`, and then `C[F [A] [B] f a]` to `C[f a]`.
 
-This statement and `free-comp` in `FreeTheorems.agda` differ.  The old one
-relates the two results by the parametricity relation at `B`.  The
-new one is about what programs can observe, and does not mention a
-relation.
+**In compiled source contexts** (`free-comp`, `FreeTheorems.agda`).  With
+the same premises, `F [A] [B] f a ≃ᶜ f a ⦂ B`: the two are equivalent in
+every compiled source context, with the hole under any `λ`s and `Λ`s
+(next section).  So for the example above and the context
+`(λh:ℕ ⇒ ℕ. h 5) □`, both programs return `5`.
 
-The relation also gives contextual equivalence by itself, for compiled
-contexts (next section).  That does not replace the simulation here: it
-would need `F [A] [B] f a` and `f a` to be related at `B` in every world.
+It follows from the theorem above (`≈-≃`,
+`proof/Contextual/SourceContexts.agda`): a compiled source context is one
+of the cast contexts (`cxt`), and it stays typed when a typed program
+fills its hole (`plug-typed`).  So this version, too, depends on the
+simulation.
+
+**At a base type** (`free-comp-base`): if `B = ι`, both programs return
+one constant.
+
+**Why the relation alone does not give it yet.**  `⊨-≃` needs the two
+programs related both ways.
+
+- `F [A] [B] f a` on the left looks provable: a world's left scope may
+  grow in any way.
+- `F [A] [B] f a` on the right does not go through.  In the example, the
+  right store has the two names `X := ℕ ⇒ ℕ` and `Y := ℕ ⇒ ℕ` below any
+  that `f` creates, and the result must be related in a world whose right
+  store is that one.  The chosen relation for `Y` holds only terms, so it
+  forgets which names were created when.  An `atom` would have to record
+  the right store.
+
+One direction is not enough: it leaves open that `C[F [A] [B] f a]` blames
+and `C[f a]` does not.
 
 ## Related terms are contextually equivalent
 
@@ -164,7 +187,7 @@ context                    with M        with M′
 
 So `M` approximates `M′`, up to blame, and `M′` does not approximate `M`.
 
-**Contexts** (`Ctx`, `proof/Contextual/Approximation.agda`) are typed
+**Contexts** (`SrcCxt`, `ContextualEquivalence.agda`) are typed
 source contexts, compiled.  The hole may have any type and may be under
 `λ` and `Λ`, so `M` and `M′` may be open.  Under a `Λ`, both instances of
 its body must be values (`Fits`).
@@ -179,6 +202,11 @@ its body must be values (`Fits`).
 `Γ ⊢ M ≃ M′ ⦂ A`: in every such context the two return the same
 constants, and one blames, or diverges, if and only if the other does.
 
+`M ≲ᶜ M′ ⦂ A` and `M ≃ᶜ M′ ⦂ A`, for closed programs: the same for every
+`Γ`.  The difference matters: a hole in `[]` is under no binder, so
+`[] ⊢ M ≃ M′ ⦂ A` says nothing about the context `λx:ℕ. □`, and
+`M ≃ᶜ M′ ⦂ A` does.
+
 **Theorem** (`⊨-≲`).  If `M` and `M′` are related at `A ⊑ A` by the
 semantic judgment, then `Γ ⊢ M ≲ M′ ⦂ A`.  **Corollary** (`⊨-≃`).  If they
 are related both ways, then `Γ ⊢ M ≃ M′ ⦂ A`.
@@ -186,21 +214,24 @@ are related both ways, then `Γ ⊢ M ≃ M′ ⦂ A`.
 The proof is a congruence (`congruence`), one compatibility lemma for each
 constructor of a context, followed by the guarantee's adequacy argument.
 The compatibility lemmas already took semantically related subterms.
-`⊑ᴳ-≲` is the instance for closed source programs with `M ⊑ M′` at one
-type.
+
+**Closed programs** (`closed-⊨`).  If closed typed programs are related in
+the empty context, then they are related in every context.  So `⊑ᴳ-≲`, the
+instance for closed source programs with `M ⊑ M′` at one type, concludes
+`M ≲ᶜ M′`.
 
 **Programs that run to a compiled program** (`⇝-≃`,
 `proof/Contextual/Running.agda`).  If a closed typed `M` runs to `N`, up
 to the names the run creates, and `N` is a compiled program, then
-`M ≃ N`.  So `(λx:ℕ. x) 3 ≃ 3`.  With parametricity this turns three free
+`M ≃ᶜ N`.  So `(λx:ℕ. x) 3 ≃ᶜ 3`.  With parametricity this turns three free
 theorems into equivalences.  Each assumes that the instance returns a
 value, and that `a` and `b` are compiled values.
 
 | Theorem | Type of `F` | Conclusion |
 |---|---|---|
-| `free-id-≃` | `∀X. X ⇒ X` | `F [T] a ≃ a` |
-| `free-const-≃` | `∀X. X ⇒ ι` | `F [T] a ≃ κ` for some `κ` |
-| `free-choice-≃` | `∀X. X ⇒ X ⇒ X` | `F [T] a b ≃ a` or `F [T] a b ≃ b` |
+| `free-id-≃` | `∀X. X ⇒ X` | `F [T] a ≃ᶜ a` |
+| `free-const-≃` | `∀X. X ⇒ ι` | `F [T] a ≃ᶜ κ` for some `κ` |
+| `free-choice-≃` | `∀X. X ⇒ X ⇒ X` | `F [T] a b ≃ᶜ a` or `F [T] a b ≃ᶜ b` |
 
 **Limits.**
 
@@ -241,9 +272,11 @@ typed.  A general statement of this for every type is not proved.
 ## What this does not give
 
 - **Terms that are not compiled programs.**  `reflℰ` covers compiled
-  source programs.  `Parametricity.fundamental` covers every well-typed
-  cast term, including ones with conversions, because cast-calculus
-  precision has no rule for a conversion outside a type application.
+  source programs.  The retired relation covered every well-typed cast
+  term, including ones with seals, for which cast-calculus precision has no
+  rule outside a type application.
+- **`free-comp` stated with a relation.**  The retired statement related
+  the two results at `B`.  Contextual equivalence replaces it.
 - **Chosen relations that read the world** (next section).
 
 ## Do chosen relations need to read the world?
@@ -270,44 +303,35 @@ the step index, since worlds contain relations.  What he uses it for:
 So both of his uses are covered: relations that do not read the world by
 `atom`, and the value relation at a type by `desc`.  What is missing is a
 relation that is neither, such as "related at `B` to the result of
-`f · a`", which the proof of `free-comp` in `proof/Param/` uses.
+`f · a`", which the retired proof of `free-comp` used.
 
 ## Size
 
-Lines of code, without comments and blank lines.
+Lines of code in GTSFNu, without comments, blank lines and `notes/`.
 
-| | Two relations (`main`) | One relation, `proof/Param/` retired |
-|---|---:|---:|
-| Definitions of relations and worlds | 836 | 552 |
-| Proof of the guarantee | 28,673 | 28,750 |
-| Proof of parametricity | 3,009 | 69 |
-| Free theorems | 1,994 | 2,055 |
-| Contextual equivalence | 0 | 2,007 |
-| **Total** | **34,512** | **33,433** |
+| | Lines |
+|---|---:|
+| `main`, with two relations | 49,138 |
+| Removed: worlds, relation and `Resizing` | −314 |
+| Removed: proofs (`proof/Param/`) | −4,845 |
+| Removed: old statements | −136 |
+| Added: changes to the guarantee's relation and proof | +110 |
+| Added: parametricity (`Refl.agda`) | +69 |
+| Added: proofs of the free theorems | +1,956 |
+| Added: proofs about contextual equivalence | +2,113 |
+| Added: reflexive proxies, moved out of `proof/Param/` | +88 |
+| Added: new statements and `All.agda` | +337 |
+| **Now, with one relation** | **48,516** |
 
-With `proof/Param/` retired, the total is 1,079 lines smaller, 3%.  In the
-left column `free-comp` takes 972 lines and is stated with the relation.
-In the right column it takes 2,066 (444 for the parametricity part and
-1,622 for contextual equivalence) and is stated with contextual
-equivalence.  The other 385 lines of contextual equivalence are new
-results with no counterpart on the left: soundness of the relation for
-contextual equivalence, and three free theorems as equivalences.
+So the total is 622 lines smaller, 1.3%.  Without contextual equivalence,
+which `main` does not have, it would be about 5% smaller.
 
 - **Parametricity gets much smaller.**  The guarantee's fundamental
-  theorem does the work, so `Refl.agda` (69 lines) replaces 3,009.
-- **The total does not.**  The proof of the guarantee is 86% of it, and
-  sharing leaves that proof as it was.
+  theorem does the work.
+- **The total does not.**  Most of the development is the proof of the
+  guarantee, and sharing leaves that proof as it was.
 - **One concept fewer to learn, but the harder one stays.**  The second
-  relation, its worlds and `Resizing` (317 lines) go.  The relation that
-  stays gains one constructor and moves to `Set₁`.  It is larger than the
-  one retired: it has two directions, relates terms of two types, and has
+  relation, its worlds and `Resizing` are gone.  The relation that stays
+  gains one constructor and moves to `Set₁`.  It is larger than the one
+  retired: it has two directions, relates terms of two types, and has
   clauses for precision that parametricity does not use.
-
-While both developments are kept, the merged one adds to the total.
-
-## Decision
-
-Whether to retire `proof/Param/`.  Its fundamental theorem for cast terms
-that are not compiled programs is not wanted, and `free-comp` now holds up
-to contextual equivalence.  What would still be lost is its old
-statement, that the two results are related at `B`.

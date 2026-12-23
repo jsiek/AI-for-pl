@@ -48,15 +48,14 @@ open import proof.LR.WorldProps
 open import proof.LR.Relation
 open import proof.LR.Steps
 open import proof.LR.Expression using (ℰ-anti-≺; ℰ-anti-≻; ℰ-down)
-open import proof.LR.CompatSubst using (subst-id)
 open import proof.LR.Semantic
 open import proof.LR.Guarantee using (↠→^)
 open import proof.LR.FreeTheorems using (∅⊢_⦂_; IsTm; X; ident;
   const; choice)
-open import proof.Contextual.Related using (ε-unique; ren-ε; ∅⊢-ren;
-  subst-closed)
+open import proof.Contextual.Related using (ε-unique; ren-ε)
 open import proof.Contextual.RenameRun using (up; upχs; run-in)
 open import proof.Contextual.Equivalence using (base-stays)
+open import ContextualEquivalence
 open import proof.Contextual.Approximation
 open import proof.LR.Refl using (reflᵖ)
 open import proof.TypeSafety.Preservation using (multi-preservation)
@@ -117,33 +116,8 @@ unused X = nothing , seals X [] [] (desc (ι⊑ι {Φ = []} {ι = `ℕ}) []ᵛ [
 -- Closed programs in a world
 ------------------------------------------------------------------------
 
-fund-closed : ∀ {w ηL ηR} {δ : Interp 0 0 (ΔL w) (ΔR w)}
-  → FundI [] w ηL ηR δ
-ent fund-closed ()
-δl≡ fund-closed ()
-δr≡ fund-closed ()
-leaf≡ fund-closed ()
-tagP fund-closed ()
-tagO fund-closed ()
-entL fund-closed ()
-rsealP fund-closed ()
-noOrphan fund-closed ()
-
-close-closed : ∀ {Θ M A} (η : 0 ↪ᵗ Θ) (σ : Subst Θ) → ∅⊢ M ⦂ A
-  → close η σ M ≡ renameᵗᵐ ε↪ᵗ M
-close-closed {M = M} η σ t =
-  trans (cong (λ ρ → CT.subst σ (renameᵗᵐ ρ M)) (ε-unique η))
-    (subst-closed σ (λ ()) (∅⊢-ren {Σ = liftsᵗ _} t))
-
 -- what a run arrives at, in the world with the run's names
 module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
-
-  at-world : ∀ d n w (δ : Interp 0 0 (ΔL w) (ΔR w))
-    → ℰ d n (reflᵖ A) w δ (renameᵗᵐ ε↪ᵗ N) (renameᵗᵐ ε↪ᵗ N′)
-  at-world d n w δ =
-    subst₂ (ℰ d n (reflᵖ A) w δ) (subst-id `_ (λ x → refl) _)
-      (subst-id `_ (λ x → refl) _)
-      (run h d n w ε↪ᵗ ε↪ᵗ δ fund-closed `_ `_ (λ ()))
 
   back : ∀ d n w (δ : Interp 0 0 (ΔL w) (ΔR w)) {M M′ : Term 0}
     → M ⇝ N → M′ ⇝ N′
@@ -157,7 +131,7 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
         (steps→↠ (in-store (storeR w) s′)) st
         (along (embedᶜˢ (upχs (ΔL w) χs)) old unused)
         (along-old (embedᶜˢ (upχs (ΔL w) χs)) old unused)
-        (at-world ≺ n _ _))
+        (at-world h ≺ n _ _))
     where
     old = λ X → renameTag (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
   back ≻ n w δ (_ , χs , r) (_ , χs′ , r′) | j , s | k , s′
@@ -167,7 +141,7 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
         (in-store (storeR w) s′) st
         (along (embedᶜˢ (upχs (ΔL w) χs)) old unused)
         (along-old (embedᶜˢ (upχs (ΔL w) χs)) old unused)
-        (at-world ≻ n _ _))
+        (at-world h ≻ n _ _))
     where
     old = λ X → renameTag (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
 
@@ -175,8 +149,13 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
     → [] ⊨ M ⊑ M′ ⦂ A
   typedR (⇝-⊨ t t′ r r′) = t′
   run (⇝-⊨ t t′ r r′) d n w ηL ηR δ f σL σR G =
-    subst₂ (ℰ d n (reflᵖ A) w δ) (sym (close-closed ηL σL t))
-      (sym (close-closed ηR σR t′)) (back d n w δ r r′)
+    subst₂ (ℰ d n (reflᵖ A) w δ) (sym (close₀ ηL σL t))
+      (sym (close₀ ηR σR t′)) (back d n w δ r r′)
+    where
+    close₀ : ∀ {Θ N B} (η : 0 ↪ᵗ Θ) (σ : Subst Θ) → ∅⊢ N ⦂ B
+      → close η σ N ≡ renameᵗᵐ ε↪ᵗ N
+    close₀ {N = N} η σ t =
+      trans (cong (close η σ) (sym (renameᵗᵐ-id N))) (close-closed η σ t)
 
 compiled⊢ : ∀ {N : G.GTerm 0} {A : Ty 0} (N⊢ : 0 ∣ᴳ [] ⊢ N ⦂ A)
   → ∅⊢ compileᴱ N⊢ ⦂ A
@@ -185,10 +164,10 @@ compiled⊢ N⊢ = compileᴱ-typing N⊢
 -- a program that runs to a compiled one is equivalent to it
 ⇝-≃ : ∀ {M : Term 0} {N : G.GTerm 0} {A : Ty 0}
     (N⊢ : 0 ∣ᴳ [] ⊢ N ⦂ A) → ∅⊢ M ⦂ A → M ⇝ compileᴱ N⊢
-  → [] ⊢ M ≃ compileᴱ N⊢ ⦂ A
-⇝-≃ N⊢ t r =
-  ⊨-≃ {Γ = []} (⇝-⊨ (refl⊨ N⊢) t tN r ⇝-refl)
-    (⇝-⊨ (refl⊨ N⊢) tN t ⇝-refl r)
+  → M ≃ᶜ compileᴱ N⊢ ⦂ A
+⇝-≃ N⊢ t r Γ =
+  ⊨-≃ (closed-⊨ (⇝-⊨ (refl⊨ N⊢) t tN r ⇝-refl) t tN Γ)
+    (closed-⊨ (⇝-⊨ (refl⊨ N⊢) tN t ⇝-refl r) tN t Γ)
   where
   tN = compiled⊢ N⊢
 
@@ -207,7 +186,7 @@ module _ {F : G.GTerm 0} {T : Ty 0} {a : G.GTerm 0}
 
   free-id-≃ : (F⊢ : 0 ∣ᴳ [] ⊢ F ⦂ `∀ (X ⇒ X))
     → tyApp (compileᴱ F⊢) (X ⇒ X) T · A —↠[ χs ] W → Value W
-    → [] ⊢ tyApp (compileᴱ F⊢) (X ⇒ X) T · A ≃ A ⦂ T
+    → tyApp (compileᴱ F⊢) (X ⇒ X) T · A ≃ᶜ A ⦂ T
   free-id-≃ F⊢ r w with ident F⊢ vA vA tA r w
   free-id-≃ F⊢ r w | i , _ =
     ⇝-≃ a⊢ (⊢· (⊢tyApp (compiled⊢ F⊢)) tA) (IsTm-⇝ r i)
@@ -215,7 +194,7 @@ module _ {F : G.GTerm 0} {T : Ty 0} {a : G.GTerm 0}
   free-const-≃ : ∀ {ι} (F⊢ : 0 ∣ᴳ [] ⊢ F ⦂ `∀ (X ⇒ ‵ ι))
     → tyApp (compileᴱ F⊢) (X ⇒ ‵ ι) T · A —↠[ χs ] W → Value W
     → Σ[ κ ∈ Const ]
-        ([] ⊢ tyApp (compileᴱ F⊢) (X ⇒ ‵ ι) T · A ≃ $ κ ⦂ ‵ ι)
+        (tyApp (compileᴱ F⊢) (X ⇒ ‵ ι) T · A ≃ᶜ $ κ ⦂ ‵ ι)
   free-const-≃ {ι} F⊢ r w with const F⊢ vA vA tA r w
   free-const-≃ {ι} F⊢ r w | κ , refl , _ =
     κ , at κ (const-ty κ (subst (λ B → ⟨ _ , _ , [] ⟩ ⊢ $ κ ⦂ B)
@@ -230,16 +209,16 @@ module _ {F : G.GTerm 0} {T : Ty 0} {a : G.GTerm 0}
     const-ty (κ𝔹 b) (⊢$ _) = refl
 
     at : ∀ {P B} κ → constTy κ ≡ B → ∅⊢ P ⦂ B → P ⇝ $ κ
-      → [] ⊢ P ≃ $ κ ⦂ B
+      → P ≃ᶜ $ κ ⦂ B
     at κ refl t r = ⇝-≃ (G.⊢$ κ) t r
 
   free-choice-≃ : ∀ {b : G.GTerm 0} (b⊢ : 0 ∣ᴳ [] ⊢ b ⦂ T) → G.Value b
     → (F⊢ : 0 ∣ᴳ [] ⊢ F ⦂ `∀ (X ⇒ X ⇒ X))
     → tyApp (compileᴱ F⊢) (X ⇒ X ⇒ X) T · A · compileᴱ b⊢ —↠[ χs ] W
     → Value W
-    → ([] ⊢ tyApp (compileᴱ F⊢) (X ⇒ X ⇒ X) T · A · compileᴱ b⊢ ≃ A ⦂ T)
-      ⊎ ([] ⊢ tyApp (compileᴱ F⊢) (X ⇒ X ⇒ X) T · A · compileᴱ b⊢
-           ≃ compileᴱ b⊢ ⦂ T)
+    → (tyApp (compileᴱ F⊢) (X ⇒ X ⇒ X) T · A · compileᴱ b⊢ ≃ᶜ A ⦂ T)
+      ⊎ (tyApp (compileᴱ F⊢) (X ⇒ X ⇒ X) T · A · compileᴱ b⊢
+           ≃ᶜ compileᴱ b⊢ ⦂ T)
   free-choice-≃ b⊢ vb F⊢ r w
       with choice F⊢ vA (compileᴱ-value vb b⊢) vA (compileᴱ-value vb b⊢) tA
              (compiled⊢ b⊢) r w

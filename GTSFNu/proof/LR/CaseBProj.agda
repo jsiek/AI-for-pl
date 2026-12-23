@@ -24,6 +24,7 @@ module proof.LR.CaseBProj where
 --   * Plumbing: `dead★→pair` (`★`'s `∀★` payload, the dead clause at
 --     `★ ⊑ ★`, is the pair clause there; the converse of `pair→dead★`).
 
+open import Level using (lift)
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
@@ -39,6 +40,7 @@ open import Consistency
 open import Coercion using (⌈_⌉; ⌈_⌉ˢ; ♯-？; ♯-↦; ♯-∀; ♯-id)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; $)
 open import Reduction using (_—→_; expand; tag-untag)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
@@ -105,13 +107,13 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       (refl , refl) =
     ℰ-stepL ≺ k ι⊑ι w (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns bl ($ κ))
       (ℰ-stepR ≺ k ι⊑ι w (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ br ($ κ))
-        (ℰ-value ≺ k ι⊑ι w ($ κ) ($ κ) (κ , refl , refl)))
+        (ℰ-value ≺ k ι⊑ι w ($ κ) ($ κ) (lift (κ , refl , refl))))
   untagBι′ ≻ k w {ns = ns} {bl} {br}
       (_《_》 v (inj ⦃ Gᵍ = ‵ ι″ ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Gns = ns₀ ⦄)) ($ κ)
       (refl , refl) =
     ℰ-stepR ≻ k ι⊑ι w (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns₀ br ($ κ))
       (ℰ-stepL ≻ k ι⊑ι w (untag ⦃ g = ι∼★ ⦄ ⦃ g′ = ★∼ι ⦄ ns bl ($ κ))
-        (ℰ-value ≻ k ι⊑ι w ($ κ) ($ κ) (κ , refl , refl)))
+        (ℰ-value ≻ k ι⊑ι w ($ κ) ($ κ) (lift (κ , refl , refl))))
 
   untagBι : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
       {μ′ : Env∼ (ΔL w)} {ν′ : Env∼ (storeR w)} {ι}
@@ -125,7 +127,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
                 ⦃ Bns = br ⦄ ⌉ ⟩)
   untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ ι′} {H∼★ = ι∼★} wv a)
       with ι′ ≟Base ι
-  untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ .ι} {H∼★ = ι∼★} wv a)
+  untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ .ι} {H∼★ = ι∼★} wv (lift a))
       | yes refl = untagBι′ d k w vr wv a
   untagBι d k w {ι = ι} vr (tagged {Hᵍ = ‵ ι′} {H∼★ = ι∼★} wv a)
       | no ne =

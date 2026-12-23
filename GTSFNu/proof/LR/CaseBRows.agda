@@ -36,6 +36,7 @@ open import Coercion using (⌈_⌉; ⌈_⌉ˢ; _⊢_⇝_; ♯-？; ♯-↦; ♯
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj; fun; all;
   νᵥ; seal; ƛ_; Λ_; $)
 open import Reduction using (ground; expand; tag-untag)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation

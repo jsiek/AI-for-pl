@@ -21,6 +21,7 @@ module proof.LR.Case6Var where
 --     environment's `inst` extension agrees with it (`agree-inst`,
 --     `instAgree`).
 
+open import Level using (lift)
 open import Data.Fin using (zero; suc)
 open import Data.List using (List; []; _∷_; map)
 open import Data.Nat using (ℕ; zero; suc)
@@ -103,6 +104,7 @@ RightStar-ren : ∀ {ΘL ΘR ΘL′ ΘR′} (σL : ΘL ↪ᵗ ΘL′) (σR : ΘR
     (c : Desc ΘL ΘR)
   → RightStar Ys c → RightStar (map (renameWrap σR) Ys) (renameDesc σL σR c)
 RightStar-ren σL σR [] (desc p env envR) r = r
+RightStar-ren σL σR [] (atom A A′ R ρl ρr) r = r
 RightStar-ren σL σR (rseal Y ∷ Ys) c ()
 RightStar-ren σL σR (rtag Y ∷ Ys) c r = r
 
@@ -120,6 +122,20 @@ G→𝒱 q j w r = 𝒱-down ≻ (n≤1+n j) q w (from (𝒱≻★-G j q w) r)
   → contents ≻ j w guarded (desc q env envR) V V′
 𝒱→G q zero w r = tt
 𝒱→G q (suc j) w r = to (𝒱≻★-G j q w) r
+
+-- the contents of a core into `★`, read by either mode in `≻`
+later→guarded : ∀ j w (c : Desc (ΔL w) (ΔR w)) → CoreStar c → ∀ {V V′}
+  → contents ≻ (suc j) w later c V V′ → contents ≻ j w guarded c V V′
+later→guarded j w (desc q env envR) refl r = 𝒱→G q j w r
+later→guarded zero w (atom A A′ R ρl ρr) eq r = tt
+later→guarded (suc j) w (atom A A′ R ρl ρr) eq (lift r) =
+  lift (atomDown R r)
+
+guarded→later : ∀ j w (c : Desc (ΔL w) (ΔR w)) → CoreStar c → ∀ {V V′}
+  → contents ≻ j w guarded c V V′ → contents ≻ j w later c V V′
+guarded→later zero w c eq r = tt
+guarded→later (suc j) w (desc q env envR) refl r = G→𝒱 q j w r
+guarded→later (suc j) w (atom A A′ R ρl ρr) eq r = r
 
 ------------------------------------------------------------------------
 -- The new variable: unsealing and sealing at α″
@@ -159,16 +175,16 @@ unsealFin ≻ k w o {δ = δ} (W₀ ∷ Ys) c rs lt refl refl s x eq νY vX vl v
   ℰ-steps? ≻ k (X⊑★ o) w (step (β-id vl))
     (step (unsealStep s x eq νY vX vW)) vl vW
     (to (𝒱-X★ ≻ k o w {δ = δ}) (entry-≡ ≻ k w (sym lt) (back pr)))
-unsealFin ≻ zero w o {δ = δ} [] (desc q env envR) refl lt refl refl s x
+unsealFin ≻ zero w o {δ = δ} [] c rs lt refl refl s x
     eq νY vX vl vW pr back =
   ℰ-zero ≻ (X⊑★ o) w
-unsealFin ≻ (suc j) w o {δ = δ} [] (desc q env envR) refl lt refl refl s
+unsealFin ≻ (suc j) w o {δ = δ} [] c rs lt refl refl s
     x eq νY vX vl vW pr back =
   ℰ-stepL ≻ (suc j) (X⊑★ o) w (β-id vl)
     (ℰ-stepR ≻ j (X⊑★ o) w (unsealStep s x eq νY vX vW)
       (ℰ-value ≻ j (X⊑★ o) w vl vW
         (to (𝒱-X★ ≻ j o w {δ = δ})
-          (entry-≡ ≻ j w (sym lt) (back (𝒱→G q j w pr))))))
+          (entry-≡ ≻ j w (sym lt) (back (later→guarded j w c rs pr))))))
 
 -- `genTo` at the new variable, at entries in the descriptor's form
 unsealRel : ∀ d k w {Δ Δ′} {Ψ : Corr Δ Δ′} {Z} (o : Ψ ∋ Z only)
@@ -221,8 +237,7 @@ toLater : ∀ d k w {W₀} Ys (c : Desc (ΔL w) (ΔR w)) → RightStar Ys c
   → ∀ {U V} → peelR d k w (modeOf d Ys) Ys c U V
   → peelR d k w (modeOf d (W₀ ∷ Ys)) Ys c U V
 toLater ≺ k w Ys c rs r = r
-toLater ≻ zero w [] (desc q env envR) refl r = tt
-toLater ≻ (suc j) w [] (desc q env envR) refl r = G→𝒱 q j w r
+toLater ≻ k w [] c rs r = guarded→later k w c rs r
 toLater ≻ k w (W₁ ∷ Ys) c rs r = r
 
 -- `genFrom` at the new variable, at entries in the descriptor's form

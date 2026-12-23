@@ -40,7 +40,7 @@ private
 
 infix 4 _≈ᴵ_
 
-record _≈ᴵ_ (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set where
+record _≈ᴵ_ (δ δ′ : Interp Δ Δ′ ΘL ΘR) : Set₁ where
   field
     δl≡ : ∀ X → δl δ X ≡ δl δ′ X
     δr≡ : ∀ Y → δr δ Y ≡ δr δ′ Y

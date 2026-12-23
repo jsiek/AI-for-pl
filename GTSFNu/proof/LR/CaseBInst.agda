@@ -19,6 +19,7 @@ module proof.LR.CaseBInst where
 --   * The injections: `injRι` (`ι ⊑ ι` to `ι ⊑ ★`), `injBot`
 --     (`∀X.X ⊑ ∀★` is empty).
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
@@ -35,6 +36,7 @@ open import Consistency
 open import Coercion using (⌈_⌉)
 open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (ground)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
@@ -124,9 +126,10 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → 𝒱 d k (ι⊑★ {Φ = Φ} {ι = ι}) w δ Ql
         (Qr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
                 ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
-  injRι ≺ k w (κ , refl , refl) = refl , refl
+  injRι ≺ k w (lift (κ , refl , refl)) = lift (refl , refl)
   injRι ≻ zero w a = tt
-  injRι ≻ (suc k) w (κ , refl , refl) = refl , refl
+  injRι ≻ (suc k) w (lift (κ , refl , refl)) =
+    lift (refl , refl)
 
   injBot : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)}
       {Ql Qr}

@@ -82,7 +82,7 @@ module _ {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂�
   -- X's rows when only the left converts, at X's substitute r
   LRows : Dir → (w : World) → TyVar (ΔL w)
     → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
-    → Interp Δ₂ Δ₂′ (ΔL w) (ΔR w) → ∀ {C C′} → Ψ ⊢ C ⊑ C′ → Set
+    → Interp Δ₂ Δ₂′ (ΔL w) (ΔR w) → ∀ {C C′} → Ψ ⊢ C ⊑ C′ → Set₁
   LRows d w α δs δt δ₂ r =
     (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → ∀ {Vl Vr}
        → entry d k w′ (leaf (δs ↑ᴵ e) X) Vl Vr
@@ -97,7 +97,7 @@ module _ {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂�
   -- values whose contents the target relates at X's substitute
   SealS : Dir → (w : World) → CMode Φ X (ΔL w) (storeR w)
     → TyVar (ΔL w) → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
-    → Δ′ ⇒ˢ storeR w → Interp Δ₂ Δ₂′ (ΔL w) (ΔR w) → Set
+    → Δ′ ⇒ˢ storeR w → Interp Δ₂ Δ₂′ (ΔL w) (ΔR w) → Set₁
   SealS d w (m-pair {Y = Y} x α′) α δs δt σt δ₂ =
     (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → ∀ {Vl Vr}
        → entry d k w′ (leaf (δs ↑ᴵ e) X) Vl Vr
@@ -113,14 +113,14 @@ module _ {Δ Δ′ Δ₂ Δ₂′} {Φ : Corr Δ Δ′} {Ψ : Corr Δ₂ Δ₂�
   SealS d w m-left α δs δt σt δ₂ =
     (∀ (o : Φ ∋ X only) → LRows d w α δs δt δ₂ (σo S o))
     × (∀ {Y} (x : Φ ∋ X ↔ Y) → LRows d w α δs δt δ₂ (σ↔ S x))
-  SealS d w (m-dead x) α δs δt σt δ₂ = ⊤
-  SealS d w (m-none R rc) α δs δt σt δ₂ = ⊤
+  SealS d w (m-dead x) α δs δt σt δ₂ = ⊤₁
+  SealS d w (m-none R rc) α δs δt σt δ₂ = ⊤₁
 
   -- δt: the conversion lemma's type-level target, the substituted types
   record RevI (d : Dir) (w : World)
       (m : CMode Φ X (ΔL w) (storeR w)) (α : TyVar (ΔL w))
       (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)) (σs σt : Δ′ ⇒ˢ storeR w)
-      (δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)) : Set where
+      (δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)) : Set₁ where
     field
       selfI : SelfI m α (δl δs) σs
       tyL : ∀ Z → replaceTy α (repM m (δl δt)) (δl δs Z) ≡ δl δt Z

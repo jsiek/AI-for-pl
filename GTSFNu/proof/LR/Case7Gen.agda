@@ -114,7 +114,7 @@ untagStep g s refl vW = tag-untag ⦃ ＇ _ ⦄ ⦃ g ⦄ ⦃ s ⦄ ⦃ nonstar-
 
 -- a right value peeled at a tag
 untagW : ∀ (w : World) {β : TyVar (ΔR w)} {R}
-    {P : Term (storeR w) → Set} {Vr}
+    {P : Term (storeR w) → Set₁} {Vr}
   → Value Vr → peelW (ιʷ w) (rtag β) R P Vr
   → Σ[ W ∈ Term (storeR w) ] (Value W × Untag w β Vr W × P W)
 untagW w (ƛ N) ()

@@ -24,6 +24,7 @@ module proof.LR.Guarantee where
 --     a constant to itself (`ι⊑ι`) or to its injection (`ι⊑★`, `≺`),
 --     and only `ι⊑ι` relates into a base type (`⊑-base`).
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n;
@@ -228,14 +229,14 @@ obsBase≺ : ∀ {ι B} (q : [] ⊢ ‵ ι ⊑ B) {n w δ} {V : Term (ΔL w)}
     {V′ : Term (storeR w)}
   → Value V → Value V′ → 𝒱 ≺ n q w δ V V′
   → ∃[ κ ] (V ≡ CT.$ κ × ConstOrInj ι κ V′)
-obsBase≺ ι⊑ι v v′ (κ , refl , refl) = κ , refl , same-const
-obsBase≺ ι⊑★ v v′ r = fromBaseInj v v′ r
+obsBase≺ ι⊑ι v v′ (lift (κ , refl , refl)) = κ , refl , same-const
+obsBase≺ ι⊑★ v v′ (lift r) = fromBaseInj v v′ r
 
 -- `≻` into a base type: the same constant
 obsBase≻ : ∀ {ι A} (q : [] ⊢ A ⊑ ‵ ι) {n w δ} {V : Term (ΔL w)}
     {V′ : Term (storeR w)}
   → 𝒱 ≻ n q w δ V V′ → ∃[ κ ] (V ≡ CT.$ κ × V′ ≡ CT.$ κ)
-obsBase≻ ι⊑ι r = r
+obsBase≻ ι⊑ι (lift r) = r
 obsBase≻ q@(∀⊑ Anv z p) r = ⊥-elim (∀≢base (⊑-base q))
 
 ------------------------------------------------------------------------

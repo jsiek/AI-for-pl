@@ -79,7 +79,7 @@ private
 -- Helpers
 ------------------------------------------------------------------------
 
-lookup-tab : ∀ {A : Set} {k} (f : TyVar k → A) (i : TyVar k)
+lookup-tab : ∀ {a} {A : Set a} {k} (f : TyVar k → A) (i : TyVar k)
   → lookup (tabulate f) i ≡ f i
 lookup-tab f zero = refl
 lookup-tab f (suc i) = lookup-tab (λ j → f (suc j)) i
@@ -229,7 +229,7 @@ okNew w ρ t π refl X =
 
 -- the left value of an entry is sealed
 entrySealL : ∀ {d n} {w : World} {X Xs Ys c} {α : TyVar (ΔL w)} {R}
-    {P : Term (ΔL w) → Term (storeR w) → Set} {Vl Vr}
+    {P : Term (ΔL w) → Term (storeR w) → Set₁} {Vl Vr}
   → (∀ {V} {μ : Env∼ (ΔL w)} {A B} {s : μ ⊢ A ⇝ B}
        → IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
        → IsSeal α R s × P V Vr)
@@ -247,7 +247,7 @@ entrySealL {Vl = blame} f ()
 
 -- the right value under a right seal is sealed at the store variable
 peelSealR : ∀ {ΘL Θ ΘR} {ι : Θ ↪ᵗ ΘR} {α : TyVar Θ} {Y R R₀}
-    {P : Term Θ → Set} {Q : Term ΘL → Term Θ → Set} {Vl Vr}
+    {P : Term Θ → Set₁} {Q : Term ΘL → Term Θ → Set₁} {Vl Vr}
   → toRenameᵗ ι α ≡ Y → renameᵗ (toRenameᵗ ι) R₀ ≡ R
   → (∀ {W} → P W → Q Vl W)
   → peelW ι (rseal Y) R P Vr → sealedR α R₀ Q Vl Vr

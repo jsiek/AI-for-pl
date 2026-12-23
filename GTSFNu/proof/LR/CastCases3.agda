@@ -49,6 +49,7 @@ open import Coercion using (⌈_⌉; ⌈_⌉ˢ)
 import Coercion as C
 open import Reduction using (_—→_; β-id; ground; expand; tag-untag;
   tag-untag-bad)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.World
 open import proof.LR.Relation
@@ -413,7 +414,7 @@ case!L {A = A} ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ c ih d n p ★�
 
 -- a value related at `★` is an injection
 data StarView (d : Dir) (k : ℕ) (w : World)
-    : Term (ΔL w) → Term (storeR w) → Set where
+    : Term (ΔL w) → Term (storeR w) → Set₁ where
   tagged : ∀ {H} {Hᵍ : Ground H} {μ : Env∼ (ΔL w)} {H∼★ : μ ⊢ H ∼★}
       {Hns : NonStar H} {W Vr}
     → Value W → starGround d k w Hᵍ W Vr

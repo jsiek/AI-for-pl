@@ -87,7 +87,7 @@ open FundI public
 ------------------------------------------------------------------------
 
 𝒢 : Dir → ℕ → {Φ : Corr Δ Δ′} → PrecCtx Φ → (w : World)
-  → Interp Δ Δ′ (ΔL w) (ΔR w) → Subst (ΔL w) → Subst (storeR w) → Set
+  → Interp Δ Δ′ (ΔL w) (ΔR w) → Subst (ΔL w) → Subst (storeR w) → Set₁
 𝒢 d n γ w δ σL σR = ∀ {x A B p} → γ ∋ᵖ x ⦂ ⟪ A , B , p ⟫
   → Value (σL x) × Value (σR x) × 𝒱ᵀ d n p w δ (σL x) (σR x)
 

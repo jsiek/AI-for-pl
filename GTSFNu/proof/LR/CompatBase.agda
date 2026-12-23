@@ -14,6 +14,7 @@ module proof.LR.CompatBase where
 --       - the function clause as `𝒱` (`𝒱⇒`, `⇒𝒱`), the base type clause
 --         (`𝒱ι`), which compute only at a known direction.
 
+open import Level using (lift)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Fin as Fin
 open import Data.List using (List; []; _∷_; map)
@@ -285,10 +286,10 @@ closeTyped d n {γ = γ} {w} {ηR = ηR} {σR = σR} {B = B} t f G =
 𝒱ι : ∀ d n {Φ : Corr Δ Δ′} {ι} w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
   → 𝒱 d n (ι⊑ι {Φ = Φ} {ι = ι}) w δ V V′
   → Σ[ κ ∈ Const ] (V ≡ CastTerms.$ κ × V′ ≡ CastTerms.$ κ)
-𝒱ι ≺ n w r = r
-𝒱ι ≻ n w r = r
+𝒱ι ≺ n w (lift r) = r
+𝒱ι ≻ n w (lift r) = r
 
 ι𝒱 : ∀ d n {Φ : Corr Δ Δ′} {ι} w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (κ : Const)
   → 𝒱 d n (ι⊑ι {Φ = Φ} {ι = ι}) w δ (CastTerms.$ κ) (CastTerms.$ κ)
-ι𝒱 ≺ n w κ = κ , refl , refl
-ι𝒱 ≻ n w κ = κ , refl , refl
+ι𝒱 ≺ n w κ = lift (κ , refl , refl)
+ι𝒱 ≻ n w κ = lift (κ , refl , refl)

@@ -160,22 +160,22 @@ ConB ≻ (just c) k N = k < N
 -- Sealed values
 ------------------------------------------------------------------------
 
-sealedL : TyVar ΘL → Ty ΘL → (Term ΘL → Term ΘR → Set)
-  → Term ΘL → Term ΘR → Set
+sealedL : TyVar ΘL → Ty ΘL → (Term ΘL → Term ΘR → Set₁)
+  → Term ΘL → Term ΘR → Set₁
 sealedL α R P (W ⟨ s ⟩) Vr = IsSeal α R s × P W Vr
-sealedL α R P Vl Vr = ⊥
+sealedL α R P Vl Vr = ⊥₁
 
-sealedR : TyVar ΘR → Ty ΘR → (Term ΘL → Term ΘR → Set)
-  → Term ΘL → Term ΘR → Set
+sealedR : TyVar ΘR → Ty ΘR → (Term ΘL → Term ΘR → Set₁)
+  → Term ΘL → Term ΘR → Set₁
 sealedR α R P Vl (W ⟨ s ⟩) = IsSeal α R s × P Vl W
-sealedR α R P Vl Vr = ⊥
+sealedR α R P Vl Vr = ⊥₁
 
 -- V is W sealed with α at R, at some mode
 SealedBy : ∀ {Θ} → TyVar Θ → Ty Θ → Term Θ → Term Θ → Set
 SealedBy {Θ} α R V W =
   Σ[ μ ∈ Env∼ Θ ] Σ[ m ∈ μ ‼ α ≡ X♯ ] (V ≡ W ⟨ _♯_ {μ = μ} α R ⦃ m ⦄ ⟩)
 
-sealedL-inv : ∀ {α : TyVar ΘL} {R} {P : Term ΘL → Term ΘR → Set} {Vl Vr}
+sealedL-inv : ∀ {α : TyVar ΘL} {R} {P : Term ΘL → Term ΘR → Set₁} {Vl Vr}
   → sealedL α R P Vl Vr → Σ[ W ∈ Term ΘL ] (SealedBy α R Vl W × P W Vr)
 sealedL-inv {Vl = _⟨_⟩ W {μ} (_♯_ X R′ ⦃ m ⦄)} ((refl , refl) , r) =
   W , (μ , m , refl) , r
@@ -199,7 +199,7 @@ sealedL-inv {Vl = $ κ} ()
 sealedL-inv {Vl = L ⊕[ op ] M} ()
 sealedL-inv {Vl = blame} ()
 
-sealedR-inv : ∀ {α : TyVar ΘR} {R} {P : Term ΘL → Term ΘR → Set} {Vl Vr}
+sealedR-inv : ∀ {α : TyVar ΘR} {R} {P : Term ΘL → Term ΘR → Set₁} {Vl Vr}
   → sealedR α R P Vl Vr → Σ[ W ∈ Term ΘR ] (SealedBy α R Vr W × P Vl W)
 sealedR-inv {Vr = _⟨_⟩ W {μ} (_♯_ X R′ ⦃ m ⦄)} ((refl , refl) , r) =
   W , (μ , m , refl) , r
@@ -243,7 +243,7 @@ onlyBelow ≻ k N = k ≤ N
 ------------------------------------------------------------------------
 
 sealedL-map : ∀ {α α′ : TyVar ΘL} {R R′}
-    {P P′ : Term ΘL → Term ΘR → Set} {Vl Vr}
+    {P P′ : Term ΘL → Term ΘR → Set₁} {Vl Vr}
   → α ≡ α′ → R ≡ R′ → (∀ {W V} → P W V → P′ W V)
   → sealedL α R P Vl Vr → sealedL α′ R′ P′ Vl Vr
 sealedL-map refl refl f s with sealedL-inv s
@@ -251,7 +251,7 @@ sealedL-map {P′ = P′} {Vr = Vr} refl refl f s | W , (μ , m , eq) , r =
   subst (λ V → sealedL _ _ P′ V Vr) (sym eq) ((refl , refl) , f r)
 
 sealedR-map : ∀ {α α′ : TyVar ΘR} {R R′}
-    {P P′ : Term ΘL → Term ΘR → Set} {Vl Vr}
+    {P P′ : Term ΘL → Term ΘR → Set₁} {Vl Vr}
   → α ≡ α′ → R ≡ R′ → (∀ {W V} → P W V → P′ W V)
   → sealedR α R P Vl Vr → sealedR α′ R′ P′ Vl Vr
 sealedR-map refl refl f s with sealedR-inv s

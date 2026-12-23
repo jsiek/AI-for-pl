@@ -260,7 +260,7 @@ module _ (d : Dir) (w : World) {Φs Φt : Corr Δ Δ′}
 -- each variable is a store variable whose tag is its leaf
 record VarFacts (Φ : Corr Δ Δ′) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) (βL : TyVar Δ → TyVar (ΔL w))
-    (βR : TyVar Δ′ → TyVar (storeR w)) : Set where
+    (βR : TyVar Δ′ → TyVar (storeR w)) : Set₁ where
   field
     tagPV : ∀ {Z Y} → Φ ∋ Z ↔ Y
       → tag w (βL Z) ≡ (just (toRenameᵗ (ιʷ w) (βR Y)) , leaf δ Z)

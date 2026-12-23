@@ -33,6 +33,7 @@ open import Consistency using (_↪ᵗ_; _∘↪_)
 open import CastTerms hiding (subst)
 import CastTerms
 open import Reduction using (β; δ-⊕)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.World

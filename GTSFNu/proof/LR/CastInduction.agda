@@ -69,6 +69,7 @@ open import Relation.Binary.PropositionalEquality
 open import Types
 open import Consistency
 open import CastTerms using (_《_》; fun; all)
+open import proof.LR.Desc using (tt)
 open import proof.LR.Precision
 open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
   e-inst; e-gen)

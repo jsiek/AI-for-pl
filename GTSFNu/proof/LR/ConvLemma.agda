@@ -644,7 +644,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
   -- relates; the right seals at the store type σt Y
   SealI : Dir → ℕ → (w : World) → CMode Φ X (ΔL w) (storeR w)
     → TyVar (ΔL w) → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
-    → Δ′ ⇒ˢ storeR w → Set
+    → Δ′ ⇒ˢ storeR w → Set₁
   SealI d N w (m-pair {Y = Y} x α′) α δs δt σt =
     (∀ {w′} (e : w′ ⊒ w) {k} → 0 < k → k ≤ N → ∀ {Vl Vr}
        → entry d k w′ (leaf (δs ↑ᴵ e) X) Vl Vr
@@ -667,14 +667,14 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} {X : TyVar Δ} where
        → ∀ {Wl Vr} → entry d k w′ (leaf (δt ↑ᴵ e) X) Wl Vr
        → entry d k w′ (leaf (δs ↑ᴵ e) X)
            (Wl ⟨ sealᶜ s (δl (δt ↑ᴵ e) X) ⟩) Vr)
-  SealI d N w (m-dead x) α δs δt σt = ⊤
-  SealI d N w (m-none R rc) α δs δt σt = ⊤
+  SealI d N w (m-dead x) α δs δt σt = ⊤₁
+  SealI d N w (m-none R rc) α δs δt σt = ⊤₁
 
   -- σs, σt: the store preimages of δs's and δt's right types
   record ConvI (d : Dir) (N : ℕ) (w : World)
       (m : CMode Φ X (ΔL w) (storeR w)) (α : TyVar (ΔL w))
       (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
-      (σs σt : Δ′ ⇒ˢ storeR w) : Set where
+      (σs σt : Δ′ ⇒ˢ storeR w) : Set₁ where
     field
       selfI : SelfI m α (δl δs) σs
       tyL : ∀ Z → replaceTy α (repM m (δl δt)) (δl δs Z) ≡ δl δt Z

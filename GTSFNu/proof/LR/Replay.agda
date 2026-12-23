@@ -233,7 +233,7 @@ releaseArr w′ {ΔL′} tags =
 
 -- the ok condition of an arrival whose right scope does not change
 OkL : ∀ (w′ : World) {ΔL′} (χsL : StoreChanges (ΔL w′) ΔL′)
-  → (TyVar ΔL′ → Tag ΔL′ (ΔR w′)) → Set
+  → (TyVar ΔL′ → Tag ΔL′ (ΔR w′)) → Set₁
 OkL w′ χsL tags = ∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
   ≡ renameTag (embedᶜˢ χsL) id↪ᵗ (tag w′ X)
 

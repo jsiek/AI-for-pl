@@ -69,6 +69,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-s
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤)
+open import Level using (Lift)
 open import Data.Vec using (Vec; lookup)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
@@ -103,7 +104,7 @@ record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
 open Interp public
 
 -- a relation at every world, under an interpretation in it
-IRel : TyCtx → TyCtx → Set₁
+IRel : TyCtx → TyCtx → Set₂
 IRel Δ Δ′ = (w : World) → Interp Δ Δ′ (ΔL w) (ΔR w) → Rel w
 
 infixr 5 _•ˢ_ _•ˡ_
@@ -225,19 +226,19 @@ injOf (∀⊑★ p) V = injAll V
 injOf p V = ⊤
 
 -- peel one right wrapper, whose contents have type R, then P
-peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set)
-  → Term Θ → Set
+peelW : ∀ {ΘR Θ} → Θ ↪ᵗ ΘR → Wrap ΘR → Ty ΘR → (Term Θ → Set₁)
+  → Term Θ → Set₁
 peelW ι (rseal Y) R P (V ⟨ s ⟩) = IsSealᴿ ι Y R s × P V
-peelW ι (rseal Y) R P V = ⊥
+peelW ι (rseal Y) R P V = ⊥₁
 peelW ι (rtag Y) R P (V ⟨ c ⟩) = IsInjVarᴿ ι Y c × P V
-peelW ι (rtag Y) R P V = ⊥
+peelW ι (rtag Y) R P V = ⊥₁
 
 ------------------------------------------------------------------------
 -- The generic expression closure
 ------------------------------------------------------------------------
 
 -- a value relation at the futures of w, at every stage up to n
-VRel : ℕ → World → Set₁
+VRel : ℕ → World → Set₂
 VRel n w = ∀ {n′} → n′ ≤′ n → (w′ : World) → w′ ⊒ w → Rel w′
 
 -- the world after two reductions, with chosen tags for the new left
@@ -245,7 +246,7 @@ VRel n w = ∀ {n′} → n′ ≤′ n → (w′ : World) → w′ ⊒ w → Re
 -- variables first
 Arrive : ∀ {ΔL′ ΘR′} (n n′ : ℕ) (w : World)
   → StoreChanges (ΔL w) ΔL′ → StoreChanges (storeR w) ΘR′
-  → VRel n w → n′ ≤′ n → Term ΔL′ → Term ΘR′ → Set
+  → VRel n w → n′ ≤′ n → Term ΔL′ → Term ΘR′ → Set₁
 Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
   Σ[ Δ′ ∈ TyCtx ] Σ[ p′ ∈ Prefix ΘR′ Δ′ ] Σ[ ρ ∈ ΔR w ↪ᵗ Δ′ ]
   Σ[ st ∈ Steps (pre w) χsR p′ ρ ]
@@ -306,20 +307,21 @@ mutual
   𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
   -- `≺`, into `★` (the first clause makes `𝒱` wait for its direction)
   𝒱 ≺ n ★⊑★ w δ Vl Vr = star ≺ n w Vl Vr
-  𝒱 ≺ n (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
+  𝒱 ≺ n (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
   𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
   𝒱 ≺ n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnly ≺ n p w δ Vl Vr
   𝒱 ≺ n (∀⊑★ p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
   -- both directions
-  𝒱 d n ι⊑ι w δ Vl Vr = Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ)
+  𝒱 d n ι⊑ι w δ Vl Vr =
+    Lift _ (Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ))
   𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = entry d n w (leaf δ X) Vl Vr
   𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = entry d n w (leaf δ X) Vl Vr
   𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
   𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
   𝒱 d n (∀⊑ᴸ {Y = Y} y Anv z p) w δ Vl Vr = allLink d n Y p w δ Vl Vr
-  𝒱 d n bot-elim w δ Vl Vr = ⊥
-  𝒱 d n bot⊑★ w δ Vl Vr = ⊥
+  𝒱 d n bot-elim w δ Vl Vr = ⊥₁
+  𝒱 d n bot⊑★ w δ Vl Vr = ⊥₁
   -- `≻`, into `★`: guarded
   𝒱 ≻ n {A′ = ★} p w δ Vl Vr = G n p w δ Vl Vr
   -- a left-only `∀` whose right type is not `★`
@@ -335,15 +337,15 @@ mutual
   -- otherwise the content read from stage n − 1, or from stage n on a
   -- smaller left term
   G : ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  G zero p w δ Vl Vr = ⊤
+  G zero p w δ Vl Vr = ⊤₁
   G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
-  G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = baseInj ι Vl Vr
+  G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
   G (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar ≻ k p q w δ Vl Vr
   G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = entry ≻ (suc k) w (leaf δ X) Vl Vr
   G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG ≻ (suc k) p w δ Vl Vr
   G (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
-  G (suc k) bot⊑★ w δ Vl Vr = ⊥
+  G (suc k) bot⊑★ w δ Vl Vr = ⊥₁
   G (suc k) p w δ Vl Vr = 𝒱 ≻ k p w δ Vl Vr
 
   -- `G` at the body of a left-only `∀` into `★` (notes/logrel-dgg.md,
@@ -353,16 +355,16 @@ mutual
   -- not bodies, and `Gᵇ` is empty there.  It reads the same stage only
   -- at a smaller body.
   Gᵇ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
-  Gᵇ d zero p w δ Vl Vr = ⊤
+  Gᵇ d zero p w δ Vl Vr = ⊤₁
   Gᵇ d (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar d k p q w δ Vl Vr
   Gᵇ d (suc k) (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG d (suc k) p w δ Vl Vr
   Gᵇ d (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar d k p w δ Vl Vr
-  Gᵇ d (suc k) ★⊑★ w δ Vl Vr = ⊥
-  Gᵇ d (suc k) ι⊑★ w δ Vl Vr = ⊥
-  Gᵇ d (suc k) (X⊑★ x) w δ Vl Vr = ⊥
-  Gᵇ d (suc k) bot⊑★ w δ Vl Vr = ⊥
-  Gᵇ d (suc k) (∀⊑ᴸ y Anv z p) w δ Vl Vr = ⊥
+  Gᵇ d (suc k) ★⊑★ w δ Vl Vr = ⊥₁
+  Gᵇ d (suc k) ι⊑★ w δ Vl Vr = ⊥₁
+  Gᵇ d (suc k) (X⊑★ x) w δ Vl Vr = ⊥₁
+  Gᵇ d (suc k) bot⊑★ w δ Vl Vr = ⊥₁
+  Gᵇ d (suc k) (∀⊑ᴸ y Anv z p) w δ Vl Vr = ⊥₁
 
   Gᵇ≤ : Dir → ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
@@ -378,14 +380,14 @@ mutual
   entry : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
   entry d n w (seals X Xs Ys c) (V ⟨ s ⟩) Vr =
     IsSeal X (repL Xs c) s × peelL d n w (modeOf d Ys) Xs Ys c V Vr
-  entry d n w (seals X Xs Ys c) Vl Vr = ⊥
+  entry d n w (seals X Xs Ys c) Vl Vr = ⊥₁
 
   peelL : Dir → ℕ → (w : World) → Mode → List (TyVar (ΔL w))
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
   peelL d n w g [] Ys c V Vr = peelR d n w g Ys c V Vr
   peelL d n w g (X ∷ Xs) Ys c (V ⟨ s ⟩) Vr =
     IsSeal X (repL Xs c) s × peelL d n w g Xs Ys c V Vr
-  peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥
+  peelL d n w g (X ∷ Xs) Ys c V Vr = ⊥₁
 
   peelR : Dir → ℕ → (w : World) → Mode
     → List (Wrap (ΔR w)) → Desc (ΔL w) (ΔR w) → Rel w
@@ -394,7 +396,10 @@ mutual
     peelW (ιʷ w) W (repR Ys c) (peelR d n w g Ys c V) V′
 
   contents : Dir → ℕ → (w : World) → Mode → Desc (ΔL w) (ΔR w) → Rel w
-  contents d zero w later c V V′ = ⊤
+  contents d zero w later c V V′ = ⊤₁
+  contents d zero w guarded (atom A A′ R ρl ρr) V V′ = ⊤₁
+  contents d (suc k) w m (atom A A′ R ρl ρr) V V′ =
+    Lift _ (atomRel R ρl ρr (ιʷ w) k V V′)
   contents d (suc k) w later (desc p env envR) V V′ =
     𝒱 d k p w (envI env envR) V V′
   contents d n w guarded (desc p env envR) V V′ =
@@ -403,22 +408,22 @@ mutual
   -- `★`: both are injections, compared by the left ground
   star : Dir → ℕ → (w : World) → Rel w
   star d n w (W ⟨ _! ⦃ Gᵍ = g ⦄ c ⟩) Vr = starGround d n w g W Vr
-  star d n w Vl Vr = ⊥
+  star d n w Vl Vr = ⊥₁
 
   starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G → Rel w
   starGround d n w (＇ X) W Vr = tagRel d n w (tag w X) W Vr
-  starGround d n w (‵ ι) W Vr = baseInj ι W Vr
-  starGround d zero w ★⇒★ W Vr = ⊤
+  starGround d n w (‵ ι) W Vr = Lift _ (baseInj ι W Vr)
+  starGround d zero w ★⇒★ W Vr = ⊤₁
   starGround d (suc k) w ★⇒★ W Vr =
     funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
-  starGround d zero w ∀★ W Vr = ⊤
+  starGround d zero w ∀★ W Vr = ⊤₁
   starGround d (suc k) w ∀★ W Vr =
     allDeadStar d k (★⊑★ {Φ = dead []}) w closedI W Vr
 
   tagRel : Dir → ℕ → (w : World) → Tag (ΔL w) (ΔR w) → Rel w
   tagRel d n w (just Y , e) W (Wr ⟨ c ⟩) =
     IsInjVarᴿ (ιʷ w) Y c × entry d n w e W Wr
-  tagRel d n w (just Y , e) W Vr = ⊥
+  tagRel d n w (just Y , e) W Vr = ⊥₁
   tagRel d n w (nothing , e) W Vr = entry d n w e W Vr
 
   -- functions: related argument values in any future, the right one
@@ -436,7 +441,7 @@ mutual
   funStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → Φ ⊢ A ⊑ ★ → Φ ⊢ B ⊑ ★ → IRel Δ Δ′
   funStar d n p q w δ Vl (Wr ⟨ c ⟩) = IsInj⇒ c × funRel d n p q w δ Vl Wr
-  funStar d n p q w δ Vl Vr = ⊥
+  funStar d n p q w δ Vl Vr = ⊥₁
 
   -- both instantiate, at a new pair of names; the producer chooses the
   -- new left name's tag (notes/step2-f2-options.md, A+)
@@ -480,7 +485,7 @@ mutual
   -- stage n′ ≤ k + 1, by `Gᵇ` (which is `𝒱` there at positive stages)
   allOnlyG : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     → only Φ ⊢ A ⊑ ★ → IRel Δ Δ′
-  allOnlyG d zero p w δ Vl Vr = ⊤
+  allOnlyG d zero p w δ Vl Vr = ⊤₁
   allOnlyG d (suc k) p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ suc k) (no : NewOnly w′)
     → Σ[ t ∈ Tag (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (onlyW w′ no t)
@@ -504,7 +509,7 @@ mutual
   allDeadStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
     → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDeadStar d n p w δ Vl (Wr ⟨ c ⟩) = IsInj∀ c × allDead d n p w δ Vl Wr
-  allDeadStar d n p w δ Vl Vr = ⊥
+  allDeadStar d n p w δ Vl Vr = ⊥₁
 
 ------------------------------------------------------------------------
 -- The expression relation

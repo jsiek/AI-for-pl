@@ -46,6 +46,8 @@ import FreeTheorems
 import proof.LR.FreeTheorems
 import proof.LR.FreeIter
 import proof.LR.FreeK
+import proof.LR.FreeComp
+import proof.Contextual.FreeComp
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

@@ -101,6 +101,53 @@ needs them well typed.  The left-hand ones need not be typed.
 copies of `id ↦ id`.  It has two binders, so two chosen relations, in one
 world.
 
+## `free-comp`, up to contextual equivalence
+
+`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`.  Take `F = ΛX. ΛY. λf. λa. f a`,
+`f = λh. λx. h x` and `a = λy. y`, at `X = Y = ℕ ⇒ ℕ`
+(`notes/FreeCompRuns.agda`, checked).
+
+```text
+f a                       returns  λx. a x                          no new names
+F [ℕ ⇒ ℕ] [ℕ ⇒ ℕ] f a     returns  λx. (a ⟨id ↦ id⟩ ⟨id ↦ id⟩) x    two new names
+```
+
+The results are not equal, but no program can tell them apart.
+
+**Theorem** (`free-comp`, `proof/Contextual/FreeComp.agda`).  Let `F` be
+a compiled program of this type, and `f : A ⇒ B` and `a : A` closed typed
+values.  If `F [A] [B] f a` returns a value, then
+`F [A] [B] f a ≈ᶜᵗˣ f a`.
+
+`Q ≈ᶜᵗˣ Q′` (`proof/Contextual/Equivalence.agda`) says: in every context
+`C` for which `C[Q]` and `C[Q′]` both have the base type `ι`, `C[Q]`
+returns a constant `κ` if and only if `C[Q′]` does, and `C[Q]` blames if
+and only if `C[Q′]` does.  So one diverges if and only if the other does.
+Contexts range over all cast terms, not only compiled ones.
+
+The proof has two parts.
+
+1. **Parametricity** (`comp`, `proof/LR/FreeComp.agda`).  The other
+   instance is `F [ℕ] [ℕ] (λx. 0) 0`.  `X` is related by "`a` under
+   proxies, against `0`", and `Y` by "a value that `f` returns from such
+   an argument, against `0`".  Both speak only of runs, so they are in
+   `Set` and an `atom` can hold them.  The conclusion: what
+   `F [A] [B] f a` returns is what `f a₂` returns, up to renaming, where
+   `a₂` is `a` under proxies.
+2. **A simulation** (`sim`, `proof/Contextual/Simulation.agda`).  Two
+   terms that differ only in reflexive proxies, in the numbering of names
+   and in the programs in a context's holes run in step.  It relates
+   `f a₂` to `f a`, and then `C[F [A] [B] f a]` to `C[f a]`.
+
+This statement and `free-comp` in `FreeTheorems.agda` differ.  The old one
+relates the two results by the parametricity relation at `B`.  The
+new one is about what programs can observe, and does not mention a
+relation.
+
+**Does the relation itself give contextual equivalence?**  Not as it
+stands: the relation says nothing about contexts, and closing it under
+them is not proved.  The simulation does that part here.
+
 ## A theorem that needs both properties
 
 `ident-⊑`: let `M ⊑ M′` with `M : ∀X. X ⇒ X` and `M′ : ★ ⇒ ★`.  If
@@ -131,11 +178,6 @@ typed.  A general statement of this for every type is not proved.
   source programs.  `Parametricity.fundamental` covers every well-typed
   cast term, including ones with conversions, because cast-calculus
   precision has no rule for a conversion outside a type application.
-- **`free-comp`** (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`).  Its proof chooses, for
-  `Y`, a relation defined from `𝒱`.  `𝒱` is in `Set₁` and `R` must be in
-  `Set`, so that proof does not carry over.  At a base type
-  (`free-comp-base`) the relation needed is between constants, which an
-  `atom` can hold; that proof was not attempted.
 - **Chosen relations that read the world** (next section).
 
 ## Do chosen relations need to read the world?
@@ -162,7 +204,7 @@ the step index, since worlds contain relations.  What he uses it for:
 So both of his uses are covered: relations that do not read the world by
 `atom`, and the value relation at a type by `desc`.  What is missing is a
 relation that is neither, such as "related at `B` to the result of
-`f · a`", which `free-comp` uses.
+`f · a`", which the proof of `free-comp` in `proof/Param/` uses.
 
 ## Size
 
@@ -173,11 +215,16 @@ Lines of code, without comments and blank lines.
 | Definitions of relations and worlds | 836 | 552 |
 | Proof of the guarantee | 28,673 | 28,749 |
 | Proof of parametricity | 3,009 | 75 |
-| Free theorems | 1,994 | 1,611 |
-| **Total** | **34,512** | **30,987** |
+| Free theorems | 1,994 | 2,055 |
+| Contextual equivalence | 0 | 1,622 |
+| **Total** | **34,512** | **33,053** |
 
-Retiring `proof/Param/` removes 3,525 lines, 10%.  Of these, 972 are for
-`free-comp` alone, which the right column does not prove.
+With `proof/Param/` retired, the total is 1,459 lines smaller, 4%.  In the
+left column `free-comp` takes 972 lines and is stated with the relation.
+In the right column it takes 2,066 (444 for the parametricity part and
+1,622 for contextual equivalence) and is stated with contextual
+equivalence.  Without `free-comp` on the right, the total is 30,987, 10%
+smaller.
 
 - **Parametricity gets much smaller.**  The guarantee's fundamental
   theorem does the work, so `Refl.agda` (75 lines) replaces 3,009.
@@ -194,5 +241,6 @@ While both developments are kept, the merged one adds to the total.
 ## Decision
 
 Whether to retire `proof/Param/`.  Its fundamental theorem for cast terms
-that are not compiled programs is not wanted.  The remaining loss is
-`free-comp`.
+that are not compiled programs is not wanted, and `free-comp` now holds up
+to contextual equivalence.  What would still be lost is its old
+statement, that the two results are related at `B`.

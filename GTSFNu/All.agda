@@ -44,6 +44,8 @@ import FreeTheorems
 ------------------------------------------------------------------------
 
 import proof.LR.FreeTheorems
+import proof.LR.FreeIter
+import proof.LR.FreeK
 
 ------------------------------------------------------------------------
 -- Example suites (nothing imports these)

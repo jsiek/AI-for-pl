@@ -42,7 +42,7 @@ import Imprecision as I
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
 open import proof.TermRename using (renameᵗᵐ-∘; renameᵗᵐ-id)
 open import TypeRenaming using (renameᵗ-id)
-open import proof.TypeInTermSubst using (typing-renameᵗ;
+open import proof.TypeInTermSubst using (typing-renameᵗ; toRename-wk-eq;
   renameᵗᵐ-preserves-Value)
 open import proof.LR.Precision
 open import proof.LR.Desc
@@ -167,7 +167,7 @@ sealed-in : ∀ d k {T T′ R} {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)
     {μ : Env∼ (ΔL w)} {ν : Env∼ (storeR w)}
     ⦃ a : μ ‼ α ≡ X♯ ⦄ ⦃ b : ν ‼ α′ ≡ X♯ ⦄
   → At T T′ R w δ X Y α α′ → IsTy T S → IsTy T′ S′
-  → (∀ j → rel R j V V′)
+  → rel R k V V′
   → 𝒱 d k (X⊑Y x) w δ (V ⟨ _♯_ {μ = μ} α S ⟩) (V′ ⟨ _♯_ {μ = ν} α′ S′ ⟩)
 sealed-in d k {T} {T′} {R} {w} {δ} {X} {α = α} {α′} x {V} {V′} {S} {S′}
     {μ} {ν} h tS tS′ r = go d
@@ -181,14 +181,14 @@ sealed-in d k {T} {T′} {R} {w} {δ} {X} {α = α} {α′} x {V} {V′} {S} {S�
   eR : renameᵗ (toRenameᵗ (ιʷ w)) S′ ≡ renameᵗ (toRenameᵗ (ρr h)) T′
   eR = isTy-≡ (isTy-ren _ tS′) (isTy-ren _ isTy₀)
 
-  body : ∀ d k → contents d k w later
+  body : ∀ d k → rel R k V V′ → contents d k w later
     (atom T T′ (atomOf R) (ρl h) (ρr h)) V V′
-  body d zero = tt
-  body d (suc k) = lift (r k)
+  body d zero r = tt
+  body d (suc k) r = lift (relDown R r)
 
   en : ∀ d → entry d k w E (V ⟨ _♯_ {μ = μ} α S ⟩) (V′ ⟨ _♯_ {μ = ν} α′ S′ ⟩)
-  en ≺ = (refl , eL) , (refl , eR) , body ≺ k
-  en ≻ = (refl , eL) , (refl , eR) , body ≻ k
+  en ≺ = (refl , eL) , (refl , eR) , body ≺ k r
+  en ≻ = (refl , eL) , (refl , eR) , body ≻ k r
 
   go : ∀ d → 𝒱 d k (X⊑Y x) w δ
     (V ⟨ _♯_ {μ = μ} α S ⟩) (V′ ⟨ _♯_ {μ = ν} α′ S′ ⟩)
@@ -256,15 +256,21 @@ unseal d (suc k) {R = R} {w} x h tS tS′ v v′ r | S₁ , S₁′ , t₁ , t�
     (seal-unseal ⦃ n₁ ⦄ (under v′))
     (𝒪-value d k w R (under v) (under v′) q)
 
--- a sealed argument is typed at the variable
+-- a sealed value is typed at the variable
+seal-typed : ∀ {T T′ R} {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {X Y α α′} {V′ S′} {ν : Env∼ (storeR w)} ⦃ b : ν ‼ α′ ≡ X♯ ⦄
+  → At T T′ R w δ X Y α α′ → IsTy T′ S′
+  → ⟨ storeR w , ΣR w , [] ⟩ ⊢ V′ ⦂ S′
+  → Typedᴿ w (δr δ Y) (V′ ⟨ _♯_ {μ = ν} α′ S′ ⟩)
+seal-typed {α′ = α′} h tS′ t with isTy-≡ tS′ (boundA h)
+seal-typed {α′ = α′} h tS′ t | refl =
+  typedᴿ (＇ α′) (rightA h) (⊢⟨⟩ t (_♯_ α′ _) (♯-seal (storeA h)))
+
 sealed-typed : ∀ {T T′ R} {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {X Y α α′} {a′ V′ S′} {ν : Env∼ (storeR w)} ⦃ b : ν ‼ α′ ≡ X♯ ⦄
   → At T T′ R w δ X Y α α′ → IsTm a′ V′ → IsTy T′ S′ → ∅⊢ a′ ⦂ T′
   → Typedᴿ w (δr δ Y) (V′ ⟨ _♯_ {μ = ν} α′ S′ ⟩)
-sealed-typed {w = w} {α′ = α′} h i tS′ t with isTy-≡ tS′ (boundA h)
-sealed-typed {w = w} {α′ = α′} h i tS′ t | refl =
-  typedᴿ (＇ α′) (rightA h)
-    (⊢⟨⟩ (isTm-typed i tS′ t) (_♯_ α′ _) (♯-seal (storeA h)))
+sealed-typed h i tS′ t = seal-typed h tS′ (isTm-typed i tS′ t)
 
 ------------------------------------------------------------------------
 -- Applying a related function in the same world
@@ -291,6 +297,78 @@ result : ∀ d {k n′} (le : n′ ≤′ k) {Φ : Corr Δ Δ′} {B B′} (q : 
 result d le q {w} {w′} e {δ} r =
   𝒱-resp d _ q w′ (↑ᴵ-resp (↑ᴵ-refl {w = w} δ) e)
     (𝒱≤-cast d (≤′-trans le (≤′-step ≤′-refl)) ≤′-refl q w′ r)
+
+------------------------------------------------------------------------
+-- A new pair of names whose entry holds a chosen relation
+------------------------------------------------------------------------
+
+At-resp : ∀ {T T′ R} {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {X Y α α′} → δ ≈ᴵ δ′ → At T T′ R w δ X Y α α′ → At T T′ R w δ′ X Y α α′
+ρl (At-resp e h) = ρl h
+ρr (At-resp e h) = ρr h
+leafA (At-resp {X = X} e h) = trans (sym (leaf≡ e X)) (leafA h)
+rightA (At-resp {Y = Y} e h) = trans (sym (δr≡ e Y)) (rightA h)
+bound (At-resp e h) = bound h
+storeA (At-resp e h) = storeA h
+boundA (At-resp e h) = boundA h
+
+module Fresh (T T′ : Ty 0) (R : PRel) (w : World) {Tr : Ty (storeR w)}
+    (tr : IsTy T′ Tr) where
+
+  private
+    s1 = step1 (pre w) (bind Tr)
+    preN = proj₁ (proj₂ s1)
+
+    cN : Desc (suc (ΔL w)) (proj₁ s1)
+    cN = atom T T′ (atomOf R) ε↪ᵗ ε↪ᵗ
+
+  np : NewPair w
+  np = newPair Tr preN (proj₁ (proj₂ (proj₂ s1)))
+    (proj₂ (proj₂ (proj₂ s1)))
+    (seals zero [] (rseal (toRenameᵗ (ιᴾ preN) zero) ∷ []) cN)
+    (pair-entry tt (isTy-≡ (isTy-ren _ isTy₀) (isTy-ren _ (isTy-ren suc tr))))
+
+  -- the bound variable is read at the new pair
+  at-new : ∀ t (δ : Interp Δ Δ′ (suc (ΔL w)) (ΔRᴺ np))
+    → At T T′ R (pairW w np t)
+        (extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np) δ) zero zero zero zero
+  ρl (at-new t δ) = ε↪ᵗ
+  ρr (at-new t δ) = ε↪ᵗ
+  leafA (at-new t δ) = refl
+  rightA (at-new t δ) = refl
+  bound (at-new t δ) = ⇑ᵗ Tr
+  storeA (at-new t δ) = Z∋ refl
+  boundA (at-new t δ) = isTy-ren suc tr
+
+-- the older variables, in the world with the new pair and under its binder
+At-old : ∀ {T T′ R} {w : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {X Y α α′}
+    (np : NewPair w) t
+  → At T T′ R w δ X Y α α′
+  → At T T′ R (pairW w np t)
+      (extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np)
+        ((δ ↑ᴵ ⊒-refl w) ↑ᴾ np)) (suc X) (suc Y) (suc α) (suc α′)
+At-old {T = T} {T′} {R} {w} {δ} {X} {Y} {α} {α′} np t h =
+  subst (λ β → At T T′ R (pairW w np t) δ₁ (suc X) (suc Y) β (suc α′))
+    (toRename-wk-eq α)
+    (subst (λ β → At T T′ R (pairW w np t) δ₁ (suc X) (suc Y)
+        (toRenameᵗ wk↪ᵗ α) β) (toRename-wk-eq α′) h₁)
+  where
+  δ₀ = (δ ↑ᴵ ⊒-refl w) ↑ᴾ np
+  δ₁ = extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np) δ₀
+
+  h₀ : At T T′ R (pairW w np t) δ₀ X Y (toRenameᵗ wk↪ᵗ α) (toRenameᵗ wk↪ᵗ α′)
+  h₀ = At-resp (↑ᴾ-resp (≈ᴵ-sym (↑ᴵ-refl {w = w} δ)) np)
+    (At-↑ (pairW⊒ w np t) h)
+
+  h₁ : At T T′ R (pairW w np t) δ₁ (suc X) (suc Y)
+    (toRenameᵗ wk↪ᵗ α) (toRenameᵗ wk↪ᵗ α′)
+  ρl h₁ = ρl h₀
+  ρr h₁ = ρr h₀
+  leafA h₁ = leafA h₀
+  rightA h₁ = rightA h₀
+  bound h₁ = bound h₀
+  storeA h₁ = storeA h₀
+  boundA h₁ = boundA h₀
 
 ------------------------------------------------------------------------
 -- A type application at a chosen relation, on both sides
@@ -339,22 +417,10 @@ module _ (T T′ : Ty 0) (R Q : PRel) {A A′ : Ty 1}
           (ℰᵍ-≡ (cong _• (renameᵗᵐ-id V)) (cong _• (renameᵗᵐ-id V′))
             (proj₂ body))
           (λ e′ le′ u u′ s →
-            K (ρL e) (ρS e) (ρL e′) (ρS e′) (At-↑ e′ at₀) u u′
+            K (ρL e) (ρS e) (ρL e′) (ρS e′) (At-↑ e′ (at-new t _)) u u′
               (𝒱≤-cast d (≤′-trans le′ (≤′-step ≤′-refl)) ≤′-refl p _ s)))
       where
-      Tr = renameᵗ (toRenameᵗ (ρS e)) T′
-      s1 = step1 (pre w) (bind Tr)
-      preN = proj₁ (proj₂ s1)
-
-      cN : Desc (suc (ΔL w)) (proj₁ s1)
-      cN = atom T T′ (atomOf R) ε↪ᵗ ε↪ᵗ
-
-      np : NewPair w
-      np = newPair Tr preN (proj₁ (proj₂ (proj₂ s1)))
-        (proj₂ (proj₂ (proj₂ s1)))
-        (seals zero [] (rseal (toRenameᵗ (ιᴾ preN) zero) ∷ []) cN)
-        (pair-entry tt (isTy-≡ (isTy-ren _ isTy₀)
-          (isTy-ren _ (isTy-ren suc (isTy-ren _ isTy₀)))))
+      open Fresh T T′ R w {renameᵗ (toRenameᵗ (ρS e)) T′} (isTy-ren _ isTy₀)
 
       clause : ∀ d → 𝒱≤ d le (∀⊑∀ p) w (closedI ↑ᴵ e) V V′
         → allPair d (suc k) p w (closedI ↑ᴵ e) V V′
@@ -363,17 +429,6 @@ module _ (T T′ : Ty 0) (R Q : PRel) {A A′ : Ty 1}
 
       body = clause d r (⊒-refl w) (≤′-step ≤′-refl) np
       t = proj₁ body
-
-      at₀ : At T T′ R (pairW w np t)
-        (extPairI (＇ zero) (＇ βᴺ np) (entryᴺ np)
-          (((closedI ↑ᴵ e) ↑ᴵ ⊒-refl w) ↑ᴾ np)) zero zero zero zero
-      ρl at₀ = ε↪ᵗ
-      ρr at₀ = ε↪ᵗ
-      leafA at₀ = refl
-      rightA at₀ = refl
-      bound at₀ = ⇑ᵗ Tr
-      storeA at₀ = Z∋ refl
-      boundA at₀ = isTy-ren suc (isTy-ren _ isTy₀)
 
 ------------------------------------------------------------------------
 -- The identity: ∀X. X ⇒ X
@@ -399,7 +454,7 @@ revealId d k {R = R} {w} {δ} x h tS tS′ t₂ t₂′ u u′ r i i′ va va′
   𝒪-bind d k w R (cast _ ∷ []) (cast _ ∷ [])
     (apply d k (X⊑Y x) (X⊑Y x) w r (isTm-value i va 《 seal ⦃ _ ⦄ 》)
       (isTm-value i′ va′ 《 seal ⦃ _ ⦄ 》)
-      (sealed-in d k x h tS tS′ (rel-ren R ra i i′))
+      (sealed-in d k x h tS tS′ (rel-ren R ra i i′ k))
       (sealed-typed h i′ tS′ ta′))
     (λ e {n′} le v v′ s →
       unseal d n′ x ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e h) (isTy-ren _ t₂) (isTy-ren _ t₂′)
@@ -470,7 +525,7 @@ module Params (R : PRel) {F : Term 0} {T T′ : Ty 0} {a a′ : Term 0}
         (𝒪-bind d k w SameConst (cast _ ∷ []) (cast _ ∷ [])
           (apply d k Xᵖ ι⊑ι w r (v 《 seal ⦃ _ ⦄ 》) (v′ 《 seal ⦃ _ ⦄ 》)
             (sealed-in d k ↔-here ⦃ _ ⦄ ⦃ _ ⦄ h (tyArg ρ π) (tyArg ρ′ π′)
-              (rel-ren R ra (tmArg ρ π) (tmArg ρ′ π′)))
+              (rel-ren R ra (tmArg ρ π) (tmArg ρ′ π′) k))
             (sealed-typed ⦃ _ ⦄ h (tmArg ρ′ π′) (tyArg ρ′ π′) ta′))
           (λ {w′} e {n′} le _ _ s → last n′ w′ (result d le ι⊑ι e s)))
       where
@@ -497,7 +552,7 @@ module Params (R : PRel) {F : Term 0} {T T′ : Ty 0} {a a′ : Term 0}
         (𝒪-bind d k w R (cast _ ∷ app₁ _ ∷ []) (cast _ ∷ app₁ _ ∷ [])
           (apply d k Xᵖ (⇒⊑⇒ Xᵖ Xᵖ) w r (v 《 seal ⦃ _ ⦄ 》) (v′ 《 seal ⦃ _ ⦄ 》)
             (sealed-in d k ↔-here ⦃ _ ⦄ ⦃ _ ⦄ h (tyArg ρ π) (tyArg ρ′ π′)
-              (rel-ren R ra (tmArg ρ π) (tmArg ρ′ π′)))
+              (rel-ren R ra (tmArg ρ π) (tmArg ρ′ π′) k))
             (sealed-typed ⦃ _ ⦄ h (tmArg ρ′ π′) (tyArg ρ′ π′) ta′))
           second)
       where

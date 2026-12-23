@@ -20,9 +20,10 @@ fundamental theorem and eight free theorems.  `make check` passes.
 parametricity theorems take the resizing hypothesis `Resizing` as an
 argument (not a postulate).  `notes/overview.md` describes the
 current development.  A follow-up experiment proves parametricity and
-five free theorems for compiled programs from the guarantee's own
-relation, without `Resizing` (`proof/LR/FreeTheorems.agda`); what it does
-and does not replace is in `notes/one-relation.md`.
+seven free theorems for compiled programs from the guarantee's own
+relation, without `Resizing` (`proof/LR/FreeTheorems.agda`,
+`FreeIter.agda`, `FreeK.agda`); what it does and does not replace is in
+`notes/one-relation.md`.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results.

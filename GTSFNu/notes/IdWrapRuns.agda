@@ -197,7 +197,7 @@ bad-value = ($ (κℕ 3)) 《 fun 》
 module Counterexample (res : Resizing) where
   open import ParamWorld using (World)
   open import ParamRelation res using (𝒱)
-  open import proof.Param.FreeKit res
+  open import proof.ReflexiveProxy
     using (IdWrap; unwrapped; wrapped; r-id; r-↦)
 
   -- 3 under the reflexive proxy p is an IdWrap at ℕ ⇒ ℕ, the type of p;

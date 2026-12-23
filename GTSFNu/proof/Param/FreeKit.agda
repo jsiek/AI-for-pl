@@ -17,9 +17,8 @@ module proof.Param.FreeKit (res : Resizing) where
 --     an invariant (`Keep`, `Hyp`).
 --   * Applications: a related function applied (`appℰ`, `idArgℰ`), and
 --     a function proxy applied (`apply𝒪`).
---   * Reflexive proxies (`Refl⇝`: `id` at atoms, `↦`, `∀ᶜ`), values
---     under them (`IdWrap`), the generated coercions that are
---     reflexive (`refl-gen`), and the steps they take (`refl𝒪`).
+--   * The steps that reflexive proxies (`proof.ReflexiveProxy`) take
+--     (`refl𝒪`).
 --   * The chosen relation of a binder's pair (`Chosen A A′ P`): sealed
 --     at the closed types A, A′, with payloads related by P.  `At X`
 --     pins variable X to the pair.
@@ -53,6 +52,7 @@ open import Determinism using (det; det-↠-value)
 open import Resizing hiding (Resizing)
 open import ParamWorld
 open import ParamRelation res
+open import proof.ReflexiveProxy
 open import proof.Param.Wk
 open import proof.Param.Mono res
 open import proof.Param.Expr res
@@ -360,101 +360,8 @@ apply𝒪 K (suc j) {w = w} i u u′ {d = d} {d′ = d′} va va′ h hres =
       (ℰ-𝒪 K hres j (inv-⌊⌋ K {w = w} i) (ℰ-down j h)))
 
 ------------------------------------------------------------------------
--- Reflexive proxies
+-- Reflexive proxies (`proof.ReflexiveProxy`)
 ------------------------------------------------------------------------
-
--- a coercion built from `id` at atoms, `↦` and `∀ᶜ`
-data Refl⇝ : ∀ {Δ} {μ : Env∼ Δ} {A B : Ty Δ} → μ ⊢ A ⇝ B → Set where
-  r-id : ∀ {Δ} {μ : Env∼ Δ} {A} {a : Atom A} → Refl⇝ (id {μ = μ} a)
-  r-↦ : ∀ {Δ} {μ : Env∼ Δ} {A A′ B B′}
-    {c : flipᵐ μ ⊢ A′ ⇝ A} {d : μ ⊢ B ⇝ B′}
-    → Refl⇝ c → Refl⇝ d → Refl⇝ (c ↦ d)
-  r-∀ : ∀ {Δ} {μ : Env∼ Δ} {A B} {c : extᵐ μ ⊢ A ⇝ B}
-    → Refl⇝ c → Refl⇝ (∀ᶜ c)
-
--- W is V under zero or more reflexive proxies, each of type T ⇝ T
-data IdWrap {m} (T : Ty m) (V : Term m) : Term m → Set where
-  unwrapped : IdWrap T V V
-  wrapped : ∀ {W} {μ : Env∼ m} {S S′} {q : μ ⊢ S ⇝ S′}
-    → IdWrap T V W → Refl⇝ q → S ≡ T → S′ ≡ T → IdWrap T V (W ⟨ q ⟩)
-
-Refl-ren : ∀ {Δ Δ′} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {A B} {c : μ ⊢ A ⇝ B}
-  (π : Δ ⇒ʳ Δ′) (eq : ∀ X → μ′ ‼ π X ≡ μ ‼ X)
-  → Refl⇝ c → Refl⇝ (rename⇝ {μ′ = μ′} π eq c)
-Refl-ren π eq (r-id {a = ＇ X}) = r-id
-Refl-ren π eq (r-id {a = ‵ ι}) = r-id
-Refl-ren π eq (r-id {a = ★}) = r-id
-Refl-ren {μ = μ} {μ′} π eq (r-↦ r s) =
-  r-↦ (Refl-ren π (flip-rename-env {μ = μ} {μ′ = μ′} π eq) r)
-    (Refl-ren π eq s)
-Refl-ren π eq (r-∀ r) = r-∀ (Refl-ren (extᵗ π) (extᵐ-rename π eq) r)
-
-IdWrap-ren : (η : m ↪ᵗ m′) {T : Ty m} {V W : Term m}
-  → IdWrap T V W
-  → IdWrap (renameᵗ (toRenameᵗ η) T) (renameᵗᵐ η V) (renameᵗᵐ η W)
-IdWrap-ren η unwrapped = unwrapped
-IdWrap-ren η (wrapped iw r eS eT) =
-  wrapped (IdWrap-ren η iw) (Refl-ren _ _ r)
-    (cong (renameᵗ (toRenameᵗ η)) eS) (cong (renameᵗ (toRenameᵗ η)) eT)
-
--- a type with no occurrence of X: the generated coercions at X are
--- reflexive
-mutual
-  refl-gen : ∀ {Δ Δ′} {μ : Env∼ Δ′} (X : TyVar Δ′) (R : Ty Δ′)
-    (π : Δ ⇒ʳ Δ′) (B : Ty Δ) ⦃ md : μ ‼ X ≡ X♯ ⦄
-    → (∀ Y → X ≢ π Y)
-    → Refl⇝ (〖_,_↑_〗 {μ = μ} X R (renameᵗ π B) ⦃ md ⦄)
-  refl-gen X R π (＇ Y) ne with X ≟ π Y
-  refl-gen X R π (＇ Y) ne | yes eq = ⊥-elim (ne Y eq)
-  refl-gen X R π (＇ Y) ne | no _ = r-id
-  refl-gen X R π (‵ ι) ne = r-id
-  refl-gen X R π ★ ne = r-id
-  refl-gen {μ = μ} X R π (A ⇒ B) ⦃ md ⦄ ne =
-    r-↦ (refl-con {μ = flipᵐ μ} X R π A ⦃ flip-X♯ μ X md ⦄ ne)
-      (refl-gen {μ = μ} X R π B ⦃ md ⦄ ne)
-  refl-gen {μ = μ} X R π (`∀ A) ⦃ md ⦄ ne =
-    r-∀ (refl-gen {μ = extᵐ μ} (suc X) (⇑ᵗ R) (extᵗ π) A ⦃ md ⦄ (ext≢ ne))
-
-  refl-con : ∀ {Δ Δ′} {μ : Env∼ Δ′} (X : TyVar Δ′) (R : Ty Δ′)
-    (π : Δ ⇒ʳ Δ′) (B : Ty Δ) ⦃ md : μ ‼ X ≡ X♯ ⦄
-    → (∀ Y → X ≢ π Y)
-    → Refl⇝ (makeConceal {μ = μ} X R (renameᵗ π B) ⦃ md ⦄)
-  refl-con X R π (＇ Y) ne with X ≟ π Y
-  refl-con X R π (＇ Y) ne | yes eq = ⊥-elim (ne Y eq)
-  refl-con X R π (＇ Y) ne | no _ = r-id
-  refl-con X R π (‵ ι) ne = r-id
-  refl-con X R π ★ ne = r-id
-  refl-con {μ = μ} X R π (A ⇒ B) ⦃ md ⦄ ne =
-    r-↦ (refl-gen {μ = flipᵐ μ} X R π A ⦃ flip-X♯ μ X md ⦄ ne)
-      (refl-con {μ = μ} X R π B ⦃ md ⦄ ne)
-  refl-con {μ = μ} X R π (`∀ A) ⦃ md ⦄ ne =
-    r-∀ (refl-con {μ = extᵐ μ} (suc X) (⇑ᵗ R) (extᵗ π) A ⦃ md ⦄ (ext≢ ne))
-
-  ext≢ : ∀ {Δ Δ′} {X : TyVar Δ′} {π : Δ ⇒ʳ Δ′}
-    → (∀ Y → X ≢ π Y) → ∀ Y → suc X ≢ extᵗ π Y
-  ext≢ ne zero ()
-  ext≢ ne (suc Y) eq = ne Y (suc-injective eq)
-
--- ... and those coercions have the type B on both sides: replacing a
--- variable that the renaming misses changes nothing
-replace-fresh : ∀ {Δ Δ′} (X : TyVar Δ′) (R : Ty Δ′) (π : Δ ⇒ʳ Δ′)
-  (B : Ty Δ) → (∀ Y → X ≢ π Y) → replaceTy X R (renameᵗ π B) ≡ renameᵗ π B
-replace-fresh X R π (＇ Y) ne with X ≟ π Y
-replace-fresh X R π (＇ Y) ne | yes eq = ⊥-elim (ne Y eq)
-replace-fresh X R π (＇ Y) ne | no _ = refl
-replace-fresh X R π (‵ ι) ne = refl
-replace-fresh X R π ★ ne = refl
-replace-fresh X R π (A ⇒ B) ne =
-  cong₂ _⇒_ (replace-fresh X R π A ne) (replace-fresh X R π B ne)
-replace-fresh X R π (`∀ A) ne =
-  cong `∀ (replace-fresh (suc X) (⇑ᵗ R) (extᵗ π) A (ext≢ ne))
-
--- a reflexive proxy around a value: a value, or one step away
-reflStep : ∀ {μ : Env∼ m} {A B} {q : μ ⊢ A ⇝ B} {a : Term m}
-  → Refl⇝ q → Value a → Value (a ⟨ q ⟩) ⊎ (a ⟨ q ⟩ —→ a)
-reflStep r-id va = inj₂ (β-id va)
-reflStep (r-↦ r s) va = inj₁ (va 《 fun 》)
-reflStep (r-∀ r) va = inj₁ (va 《 all 》)
 
 -- reflexive proxies around values in contexts C, C′
 refl𝒪 : ∀ k {Q} → Down Q → {C : Term m → Term m} {C′ : Term n → Term n}

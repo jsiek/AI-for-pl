@@ -41,7 +41,7 @@ open import Resizing using (Resizing; _≐_; _∨_; _∧_; ∥_∥; ∃ₚ-synta
 open import ParamWorld using (World; wkTm; wkTy; 0≼)
 import ParamRelation as PR
 open import Elaborate using (tyApp)
-import proof.Param.FreeKit as Kit
+open import proof.ReflexiveProxy using (IdWrap)
 import proof.Param.FreeTheorems as Free
 
 free-choice : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
@@ -89,7 +89,7 @@ free-k : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}
   → tyApp (tyApp F (`∀ (＇ suc zero ⇒ ＇ zero ⇒ ＇ suc zero)) A)
       (⇑ᵗ A ⇒ ＇ zero ⇒ ⇑ᵗ A) B · a · b —↠[ χs ] W
   → Value W
-  → ∥ Kit.IdWrap res (wkTy (0≼ m) A) (wkTm (0≼ m) a) W ∥
+  → ∥ IdWrap (wkTy (0≼ m) A) (wkTm (0≼ m) a) W ∥
 free-k res d va vb = Free.k res d va vb
 
 free-comp : (res : Resizing) {m : ℕ} {χs : StoreChanges 0 m}

@@ -70,8 +70,9 @@ itself in the empty world, at every stage and in both directions.  Its
 proof is that a compiled program is more precise than itself, followed by
 the guarantee's fundamental theorem.
 
-`proof/LR/FreeTheorems.agda` instantiates `reflℰ` at `atom` entries.  `T`
-and `T′` are any two closed types.
+`proof/LR/FreeTheorems.agda`, `FreeIter.agda` and `FreeK.agda`
+instantiate `reflℰ` at `atom` entries.  `T` and `T′` (and `S`, `S′`) are
+any closed types.
 
 | Type | Theorem |
 |---|---|
@@ -80,9 +81,25 @@ and `T′` are any two closed types.
 | `∀X. X ⇒ ι` | `const`: if `F [T] a` returns a constant, then `F [T′] a′` returns the same one |
 | `∀X. X ⇒ X ⇒ X` | `choice`: if `F [T] a b` returns, then `F [T′] a′ b′` returns, and both choose the same argument |
 | `∀X. X` | `empty-∀`: no instance returns a value |
+| `∀X. (X ⇒ X) ⇒ X ⇒ X` | `iter-rel`: at any `R` that `s`, `s′` preserve and `z`, `z′` satisfy, if `F [T] s z` returns `W`, then `F [T′] s′ z′` returns some `W′`, and `R` relates them |
+| `∀X. ∀Y. X ⇒ Y ⇒ X` | `k`: if `F [T] [S] a b` returns, it returns `a` under reflexive proxies, and `F [T′] [S′] a′ b′` returns `a′` under them |
 
-In the first four, `a′` (and `b′`) must be well typed at `T′`.  `a` and
-`b` need not be typed.
+Every theorem that mentions right-hand arguments (`a′`, `b′`, `s′`, `z′`)
+needs them well typed.  The left-hand ones need not be typed.
+
+`iter-rel` has two instances.
+
+- `iter-id`: at the identity the result is exactly `z`.  This is
+  `free-iter-id`, and it also says what the other instance returns.
+- `iter-double`: at `R = {(n, n + n)}`, if iterating `+1` from `0`
+  returns `n`, then iterating `+2` from `0` returns `n + n`.  For
+  `ΛX. λs. λz. s (s (s z))` these are `3` and `6`
+  (`notes/OneRelationRuns.agda`).
+
+`k` says "under reflexive proxies" for the reason `free-k` does:
+`(ΛX. ΛY. λx. λy. x) [ℕ ⇒ ℕ] [𝔹]` returns its first argument under two
+copies of `id ↦ id`.  It has two binders, so two chosen relations, in one
+world.
 
 ## A theorem that needs both properties
 
@@ -114,18 +131,68 @@ typed.  A general statement of this for every type is not proved.
   source programs.  `Parametricity.fundamental` covers every well-typed
   cast term, including ones with conversions, because cast-calculus
   precision has no rule for a conversion outside a type application.
-- **Relations that read the world.**  `proof/Param/` lets a chosen
-  relation depend on the world, and so on the relations chosen for other
-  names.  An `atom` cannot.
 - **`free-comp`** (`∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y`).  Its proof chooses, for
   `Y`, a relation defined from `𝒱`.  `𝒱` is in `Set₁` and `R` must be in
-  `Set`, so that proof does not carry over.
-- **`free-iter-id` and `free-k`** were not attempted.  `free-k` also
-  needs `atPair` in a nonempty world, for its second binder; here
-  `atPair` starts from the empty one.
+  `Set`, so that proof does not carry over.  At a base type
+  (`free-comp-base`) the relation needed is between constants, which an
+  `atom` can hold; that proof was not attempted.
+- **Chosen relations that read the world** (next section).
+
+## Do chosen relations need to read the world?
+
+Take `R = {(3, true)}`.  It gives the same answer in every world, and so
+does every relation chosen for a free theorem above.
+
+In New's thesis (*A Semantic Foundation for Sound Gradual Typing*, 2020,
+Figure 10.27) the definition does allow dependence: a relation in
+`Rel_n[A_l, A_r]` is a set of triples (world, value, value), closed under
+world extension.  To define this, worlds and relations are stratified by
+the step index, since worlds contain relations.  What he uses it for:
+
+- **Free theorems (Section 10.7).**  The relations are the singleton
+  `{(w, V_A, V_B) | w ⊒ w₀}` (Theorems 273, 274, 278, 279), the empty
+  relation (277) and `{(true, false), (false, true)}` (Lemma 275).  The
+  only use of the world is `w ⊒ w₀`, which keeps the values in scope.  An
+  `atom` gets the same from its store embeddings `ρl`, `ρr`.
+- **Known type variables `X ≅ A` (Figure 10.28).**  The relation for `X`
+  is the value relation at `A`, which does read the world.  Here that is
+  a `desc` entry, which holds the precision derivation and is interpreted
+  in the current world.
+
+So both of his uses are covered: relations that do not read the world by
+`atom`, and the value relation at a type by `desc`.  What is missing is a
+relation that is neither, such as "related at `B` to the result of
+`f · a`", which `free-comp` uses.
+
+## Size
+
+Lines of code, without comments and blank lines.
+
+| | Two relations (`main`) | One relation, `proof/Param/` retired |
+|---|---:|---:|
+| Definitions of relations and worlds | 836 | 552 |
+| Proof of the guarantee | 28,673 | 28,749 |
+| Proof of parametricity | 3,009 | 75 |
+| Free theorems | 1,994 | 1,611 |
+| **Total** | **34,512** | **30,987** |
+
+Retiring `proof/Param/` removes 3,525 lines, 10%.  Of these, 972 are for
+`free-comp` alone, which the right column does not prove.
+
+- **Parametricity gets much smaller.**  The guarantee's fundamental
+  theorem does the work, so `Refl.agda` (75 lines) replaces 3,009.
+- **The total does not.**  The proof of the guarantee is 83% of it, and
+  sharing leaves that proof as it was.
+- **One concept fewer to learn, but the harder one stays.**  The second
+  relation, its worlds and `Resizing` (317 lines) go.  The relation that
+  stays gains one constructor and moves to `Set₁`.  It is larger than the
+  one retired: it has two directions, relates terms of two types, and has
+  clauses for precision that parametricity does not use.
+
+While both developments are kept, the merged one adds to the total.
 
 ## Decision
 
-Whether to retire `proof/Param/`.  Keeping it keeps what the list above says is missing;
-retiring it leaves one relation, no `Resizing`, and removes about 7,000
-lines.
+Whether to retire `proof/Param/`.  Its fundamental theorem for cast terms
+that are not compiled programs is not wanted.  The remaining loss is
+`free-comp`.

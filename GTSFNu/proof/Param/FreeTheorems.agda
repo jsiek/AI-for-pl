@@ -54,6 +54,7 @@ open import proof.Param.Mono res
 open import proof.Param.Expr res
   using (ℰ-down; ℰ-val; ℰ-antiR; wkᴵ-refl; wkFin-refl)
 open import proof.Param.Fundamental res using (closed)
+open import proof.ReflexiveProxy
 open import proof.Param.FreeKit res
 open import proof.Param.Bind res using (Cont; ℰ-bind)
 open import proof.Param.BindSide res using (ContG; Reach; ℰ-bindG)

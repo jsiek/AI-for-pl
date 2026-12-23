@@ -44,9 +44,8 @@ open import proof.Param.Wk
 open import proof.Param.Mono res
 open import proof.Param.Expr res
 open import proof.Param.BindSide res
-open import proof.Param.FreeKit res
-  using (Refl⇝; r-id; r-↦; r-∀; Refl-ren; IdWrap; unwrapped; wrapped;
-    reflStep; appℰ; ℰ-stepL; wkValue)
+open import proof.ReflexiveProxy
+open import proof.Param.FreeKit res using (appℰ; ℰ-stepL; wkValue)
 open import proof.LR.Frame using (cast)
 
 open Resizing.Resizing res

@@ -262,9 +262,10 @@ Proof.
 Qed.
 
 (* the VM after the new upvalue q moved from the lent set into os2 *)
-Lemma cap_fin : forall gv U q js t stk frs gl st ini os os2 ou,
-  vm_props gv U [q] js t stk frs ini os ->
+Lemma cap_fin : forall gv U L q js t stk frs gl st ini os os2 ou,
+  vm_props gv U (q :: L) js t stk frs ini os ->
   ou = head_ptr os2 ->
+  incl (map fst os2) (q :: map fst os) ->
   field_at Ews tVM (DOT _frames) frs (gv _vm) *
   field_at Ews tVM (DOT _frameCount) (vint (Zlength js)) (gv _vm) *
   spacer Ews 1540 1544 (gv _vm) * stack_at gv stk *
@@ -274,15 +275,22 @@ Lemma cap_fin : forall gv U q js t stk frs gl st ini os os2 ou,
   field_at Ews tVM (DOT _openUpvalues) ou (gv _vm) *
   field_at Ews tVM (DOT _objects) (head_ptr U) (gv _vm) *
   table_at U gl * table_at U st * open_chain gv U os2 ou *
-  objlist_l gv U ([] ++ map fst os2) U
-  |-- vm_state gv U [] js t stk.
+  objlist_l gv U (L ++ map fst os2) U
+  |-- vm_state gv U L js t stk.
 Proof.
-  intros gv U q js t stk frs gl st ini os os2 ou Hp E. subst ou.
-  destruct Hp as (H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8 & H9 & H10 & _ & _).
-  apply (vh_vm_fold gv U [] js t stk frs gl st ini os2).
+  intros gv U L q js t stk frs gl st ini os os2 ou Hp E Hos2. subst ou.
+  destruct Hp as (H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8 & H9 & H10 & [Hnd Hfa] & H12).
+  apply (vh_vm_fold gv U L js t stk frs gl st ini os2).
   repeat (split; [assumption |]).
-  split; [split; constructor | constructor].
+  apply NoDup_cons_iff in Hnd. destruct Hnd as [HqL HndL].
+  split; [split; [exact HndL | exact (Forall_inv_tail Hfa)] |].
+  rewrite Forall_forall in *. intros x Hx X.
+  destruct (Hos2 x X) as [E|Y].
+  - subst x. contradiction.
+  - exact (H12 x (or_intror Hx) Y).
 Qed.
+
+Ltac cap_os2 := let x := fresh "x" in intro x; rewrite ?map_app; simpl; rewrite ?in_app_iff; simpl; tauto.
 
 (* the new upvalue q at the head of rest *)
 Lemma cap_oc_new : forall gv U q k c rest nx, nx = head_ptr rest ->
@@ -385,8 +393,8 @@ Proof.
     repeat apply -> seq_assoc. apply semax_if_seq. forward_if; [cbad |].
     first [ (lazymatch goal with |- semax _ _ (Ssequence Sskip _) _ => forward end) | idtac ].
     (* create the upvalue *)
-    sep_apply (cap_os_fold gv U [] js t stk frs gl st ini (seg ++ (@nil (val * Z))) Hp).
-    forward_call (gv, U, @nil val, js, t, stk, k, seg ++ (@nil (val * Z))).
+    sep_apply (cap_os_fold gv U L js t stk frs gl st ini (seg ++ (@nil (val * Z))) Hp).
+    forward_call (gv, U, L, js, t, stk, k, seg ++ (@nil (val * Z)), hs).
     Intros vret. destruct vret as [q cq]. simpl fst; simpl snd.
     Intros.
     forward.
@@ -401,10 +409,10 @@ Proof.
       forward.
       Exists ((q, 7) :: U) q. unfold vmw.
       sep_apply (cap_oc_new gv U q k cq (@nil (val * Z)) (head_ptr (@nil (val * Z))) eq_refl ltac:(assumption) ltac:(assumption) (@Forall_nil (val * Z) (fun e => snd e < k))).
-      rewrite (vh_objlist_perm gv ((q, 7) :: U) _ ([] ++ map fst ((q, k) :: (@nil (val * Z)))) ((q, 7) :: U))
+      rewrite (vh_objlist_perm gv ((q, 7) :: U) _ (L ++ map fst ((q, k) :: (@nil (val * Z)))) ((q, 7) :: U))
         by (intro x; simpl; rewrite ?in_app_iff; simpl; tauto).
-      sep_apply (cap_fin gv ((q, 7) :: U) q js t stk frs2 gl2 st2 ini2 (@nil (val * Z))
-                   ((q, k) :: (@nil (val * Z))) q Hp2 eq_refl).
+      sep_apply (cap_fin gv ((q, 7) :: U) L q js t stk frs2 gl2 st2 ini2 (@nil (val * Z))
+                   ((q, k) :: (@nil (val * Z))) q Hp2 eq_refl ltac:(cap_os2)).
       entailer!.
       all: split; [apply grows_cons | left; reflexivity].
     * (* q after w, the last of the segment *)
@@ -429,12 +437,13 @@ Proof.
                    (head_ptr ((seg0 ++ [(w, j)]) ++ (@nil (val * Z))))
                    (cap_dec_insert _ _ q k Hdec ltac:(assumption) (@Forall_nil (val * Z) (fun e => snd e < k)))).
       rewrite (vh_objlist_perm gv ((q, 7) :: U) _
-                 ([] ++ map fst ((seg0 ++ [(w, j)]) ++ (q, k) :: (@nil (val * Z)))) ((q, 7) :: U))
+                 (L ++ map fst ((seg0 ++ [(w, j)]) ++ (q, k) :: (@nil (val * Z)))) ((q, 7) :: U))
         by (intro x; rewrite ?map_app; simpl; rewrite ?in_app_iff; simpl; tauto).
-      sep_apply (cap_fin gv ((q, 7) :: U) q js t stk frs2 gl2 st2 ini2
+      sep_apply (cap_fin gv ((q, 7) :: U) L q js t stk frs2 gl2 st2 ini2
                    ((seg0 ++ [(w, j)]) ++ (@nil (val * Z))) ((seg0 ++ [(w, j)]) ++ (q, k) :: (@nil (val * Z)))
                    (head_ptr ((seg0 ++ [(w, j)]) ++ (@nil (val * Z)))) Hp2
-                   (cap_head_snoc_app seg0 w j (@nil (val * Z)) ((q, k) :: (@nil (val * Z))))).
+                   (cap_head_snoc_app seg0 w j (@nil (val * Z)) ((q, k) :: (@nil (val * Z))))
+                   ltac:(cap_os2)).
       entailer!.
       all: split; [apply grows_cons | left; reflexivity].
   - pose proof (cap_dec_r _ _ Hdec) as [Hd1 _].
@@ -457,7 +466,7 @@ Proof.
       repeat apply -> seq_assoc. apply semax_if_seq. forward_if; [| cbad].
       forward.
       Exists U u.
-      sep_apply (cap_os_fold gv U [] js t stk frs gl st ini (seg ++ (u, k) :: rest') Hp).
+      sep_apply (cap_os_fold gv U L js t stk frs gl st ini (seg ++ (u, k) :: rest') Hp).
       unfold vmw. rewrite vm_state_os_eq. Exists (seg ++ (u, k) :: rest').
       entailer!.
       all: try split.
@@ -467,8 +476,8 @@ Proof.
       assert (Hlt : Forall (fun e => snd e < k) ((u, i) :: rest')).
       { simpl in Hstop. apply cap_rest_lt; [exact (cap_dec_r _ _ Hdec) | lia]. }
       (* create the upvalue *)
-      sep_apply (cap_os_fold gv U [] js t stk frs gl st ini (seg ++ ((u, i) :: rest')) Hp).
-      forward_call (gv, U, @nil val, js, t, stk, k, seg ++ ((u, i) :: rest')).
+      sep_apply (cap_os_fold gv U L js t stk frs gl st ini (seg ++ ((u, i) :: rest')) Hp).
+      forward_call (gv, U, L, js, t, stk, k, seg ++ ((u, i) :: rest'), hs).
       Intros vret. destruct vret as [q cq]. simpl fst; simpl snd.
       Intros.
       forward.
@@ -483,10 +492,10 @@ Proof.
         forward.
         Exists ((q, 7) :: U) q. unfold vmw.
         sep_apply (cap_oc_new gv U q k cq ((u, i) :: rest') u eq_refl ltac:(assumption) ltac:(assumption) Hlt).
-        rewrite (vh_objlist_perm gv ((q, 7) :: U) _ ([] ++ map fst ((q, k) :: ((u, i) :: rest'))) ((q, 7) :: U))
+        rewrite (vh_objlist_perm gv ((q, 7) :: U) _ (L ++ map fst ((q, k) :: ((u, i) :: rest'))) ((q, 7) :: U))
           by (intro x; simpl; rewrite ?in_app_iff; simpl; tauto).
-        sep_apply (cap_fin gv ((q, 7) :: U) q js t stk frs2 gl2 st2 ini2 ((u, i) :: rest')
-                     ((q, k) :: ((u, i) :: rest')) q Hp2 eq_refl).
+        sep_apply (cap_fin gv ((q, 7) :: U) L q js t stk frs2 gl2 st2 ini2 ((u, i) :: rest')
+                     ((q, k) :: ((u, i) :: rest')) q Hp2 eq_refl ltac:(cap_os2)).
         entailer!.
         all: split; [apply grows_cons | left; reflexivity].
       * (* q after w, the last of the segment *)
@@ -511,12 +520,13 @@ Proof.
                      (head_ptr ((seg0 ++ [(w, j)]) ++ ((u, i) :: rest')))
                      (cap_dec_insert _ _ q k Hdec ltac:(assumption) Hlt)).
         rewrite (vh_objlist_perm gv ((q, 7) :: U) _
-                   ([] ++ map fst ((seg0 ++ [(w, j)]) ++ (q, k) :: ((u, i) :: rest'))) ((q, 7) :: U))
+                   (L ++ map fst ((seg0 ++ [(w, j)]) ++ (q, k) :: ((u, i) :: rest'))) ((q, 7) :: U))
           by (intro x; rewrite ?map_app; simpl; rewrite ?in_app_iff; simpl; tauto).
-        sep_apply (cap_fin gv ((q, 7) :: U) q js t stk frs2 gl2 st2 ini2
+        sep_apply (cap_fin gv ((q, 7) :: U) L q js t stk frs2 gl2 st2 ini2
                      ((seg0 ++ [(w, j)]) ++ ((u, i) :: rest')) ((seg0 ++ [(w, j)]) ++ (q, k) :: ((u, i) :: rest'))
                      (head_ptr ((seg0 ++ [(w, j)]) ++ ((u, i) :: rest'))) Hp2
-                     (cap_head_snoc_app seg0 w j ((u, i) :: rest') ((q, k) :: ((u, i) :: rest')))).
+                     (cap_head_snoc_app seg0 w j ((u, i) :: rest') ((q, k) :: ((u, i) :: rest')))
+                     ltac:(cap_os2)).
         entailer!.
         all: split; [apply grows_cons | left; reflexivity].
 Qed.

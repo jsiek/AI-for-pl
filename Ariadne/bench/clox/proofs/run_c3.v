@@ -9,12 +9,7 @@ Require Import Clox.clox_lemmas Clox.obj_lemmas Clox.grp_vmhelp Clox.grp_run Clo
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 Local Open Scope logic.
 
-(* OP_EQUAL: valuesEqual needs both popped cells and both headers (maybe
-   of one object) out of vmw at once; open. *)
-Lemma case_15 : run_case 15.
-Proof.
-  case_start.
-Admitted.
+(* OP_EQUAL: run_c3e.v *)
 
 (* OP_GREATER *)
 Lemma case_16 : run_case 16.

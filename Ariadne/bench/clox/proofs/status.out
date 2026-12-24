@@ -12,25 +12,34 @@ internal spec changes below, 162.
 forStatement (2026-12-21, capped run, $3.27; grp_for.v, no spec
 change): 163 of 164 proved.
 
-run (2026-12-21/22, capped run, $23.48 of $50; stopped at the 10-hour
-limit): body_run ends in Qed in run_main.v, over one lemma per opcode
-(run_c*.v); 21 of the 37 opcodes plus default are proved, 16 case
-lemmas are Admitted.  So 163 of 164 bodies are fully proved.
+run (2026-12-21/22, capped run, $23.48): 21 of 37 opcodes plus default.
+run, second run (2026-12-23/24, capped run, $47.96 of $50; a first attempt
+on 2026-12-22, $27.69, was lost when the checkout was re-cloned): 15 of
+the 16 open opcode cases proved.  So 36 of 37 opcodes plus default are
+proved, and 163 of 164 bodies are fully proved; body_run rests on one
+Admitted lemma, case_31 (OP_CLOSURE) in run_c6.v.
 
-Open (16 opcode cases of run):
-- CONSTANT (0): the run believes push_spec cannot push a constant of
-  the frame's function: node f hides the constants behind an
-  existential, so node f |-- cell v * (cell v -* node f) fails for a
-  fixed v.  Needs an internal push_spec change (re-prove push and its
-  callers).
-- GET/DEFINE/SET_GLOBAL (7-9), GET/SET_PROPERTY, GET_SUPER (12-14),
-  INVOKE, SUPER_INVOKE (29-30), CLASS (34), METHOD (36): the name
-  constant's object header out while the frame's function and closure
-  are lent (the constant may be that function itself).
-- EQUAL (15): both popped cells and both object headers at once,
-  possibly the same object.
-- INHERIT (35): both classes' method tables open at once.
-- GET/SET_UPVALUE (10-11), CLOSURE (31): support for readUpvalue's spec.
+Open (1 opcode case of run):
+- CLOSURE (31): the partial proof is in notes/run_partial/run_c31a.v
+  (compiles: support lemmas keeping the new closure lent) and run_c31.v
+  (stops at line 403, in the else branch where the frame's closure is the
+  new closure: loading upvalues[index] leaves the side goal that the
+  value is a valid pointer or null, from Hnv : null_or U' 7 (Znth b2
+  uscl); then the store, the closing entailer!, and the other sub-branch).
+  To finish: complete run_c31.v, delete the Admitted case_31 from
+  run_c6.v, import run_c31a and run_c31 in run_main.v, list both in
+  proof_files.txt after run_c8i.v.
+
+Internal spec changes (2026-12-23, second run):
+- push_spec: the postcondition uses a wand-free push_post (the object
+  node if Some, the value cell if None) instead of push_res, whose Some
+  case holds a wand; the leak lint rejected "push_spec: the connective
+  wand".  push_res_post derives push_post from push_res.
+- newUpvalue_spec, captureUpvalue_spec: allow any lent set L (with
+  lent_hdrs hs, incl L (map fst hs)) instead of L = [].  OP_CLOSURE loops
+  to the new closure's upvalueCount, which newClosure's post hides in
+  vmw, so the closure stays lent across the captureUpvalue calls.
+  body_newUpvalue and body_captureUpvalue re-proved.
 
 Internal spec changes (2026-12-18), with the case each one covers:
 - The compiler chain's entries carry (depth, localCount, arity) with

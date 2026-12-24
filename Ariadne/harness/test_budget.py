@@ -1,8 +1,8 @@
 """Offline tests of the budget ledger (budget.py): refusal at the 20%
 cap, the warning at 15%, the weekly reset, free models not charged, a
 killed call charged its cap, calibration, the parsers of /usage,
-Claude Code's JSON result and ccusage's report, and `book` of a
-transcript.  No model calls.
+Claude Code's JSON result and ccusage's report, `book` of a
+transcript, and `snapshot` / `restore`.  No model calls.
 
     python3 test_budget.py
 """
@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -242,6 +243,46 @@ try:
     expect("book: the same transcript refused twice",
            not twice and len(L.snapshot()["bookings"]) == 1
            and abs(L.summary()["usd"] - c["usd"]) < 1e-9, L.snapshot())
+finally:
+    shutil.rmtree(d)
+# snapshot / restore: the committed copy of the ledger.  Only temp paths;
+# the CLI is given --ledger, --to and --from, never the defaults.
+d = tempfile.mkdtemp()
+try:
+    live, snap = os.path.join(d, "runs", "l.json"), os.path.join(
+        d, "ledger", "budget.json")
+
+    def cli(*args):
+        return subprocess.run(
+            [sys.executable, os.path.join(HERE, "budget.py"),
+             "--ledger", live, *args], capture_output=True, text=True)
+
+    p = cli("snapshot", "--to", snap)
+    expect("snapshot: refused with no ledger",
+           p.returncode and "no ledger" in p.stderr
+           and not os.path.exists(snap), p.stderr)
+    L = budget.Ledger(live)
+    L.charge("prover", USE)
+    r = L.reserve("prover", "m", 1.0)
+    p = cli("snapshot", "--to", snap)
+    expect("snapshot: refused while a reservation is pending",
+           p.returncode and "in progress" in p.stderr
+           and not os.path.exists(snap), p.stderr)
+    L.release(r["id"])
+    p = cli("snapshot", "--to", snap)
+    text = open(snap).read() if os.path.exists(snap) else ""
+    expect("snapshot: writes the ledger, indent 1, trailing newline",
+           p.returncode == 0 and text.endswith("}\n")
+           and text.startswith('{\n "version"')
+           and json.loads(text) == L.snapshot(), (p.stderr, text[:200]))
+    p = cli("restore", "--from", snap)
+    expect("restore: refused if the ledger exists",
+           p.returncode and "exists" in p.stderr, p.stderr)
+    os.remove(live)
+    p = cli("restore", "--from", snap)
+    expect("restore: the snapshot becomes the ledger",
+           p.returncode == 0 and L.summary()["usd"] == 1.0
+           and json.loads(text) == L.snapshot(), p.stderr)
 finally:
     shutil.rmtree(d)
 print(f"{'FAIL' if fails else 'PASS'}: {len(fails)} failed")

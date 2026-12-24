@@ -38,6 +38,8 @@ path, cost) is kept in `bookings`, and a transcript is booked once.
     python3 budget.py usage            # read /usage (no tokens)
     python3 budget.py calibrate --percent P --since YYYY-MM-DD
     python3 budget.py book --role ROLE --transcript FILE [--label TEXT]
+    python3 budget.py snapshot [--to PATH]   # commit copy, ../ledger/
+    python3 budget.py restore [--from PATH]  # only if no live ledger
 """
 import argparse
 import contextlib
@@ -48,11 +50,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARIADNE = os.path.dirname(HERE)
 PATH = os.path.join(ARIADNE, "runs", "budget.json")
+# The committed copy of the ledger (`snapshot`, `restore`).
+SNAPSHOT = os.path.join(ARIADNE, "ledger", "budget.json")
 
 CAP_PCT = 20.0
 WARN_PCT = 15.0
@@ -230,6 +235,34 @@ class Ledger:
     def snapshot(self):
         with self._open() as d:
             return copy.deepcopy(d)
+
+    def save(self, to=SNAPSHOT):
+        """Write the ledger to `to` (the copy that is committed); refused
+        if there is no ledger or a reservation is pending (a run is in
+        progress)."""
+        if not os.path.exists(self.path):
+            raise ValueError("no ledger at " + self.path)
+        d = self.snapshot()
+        if d["pending"]:
+            raise ValueError(f"{len(d['pending'])} reservation(s) pending: "
+                             "a run is in progress; snapshot after it")
+        os.makedirs(os.path.dirname(os.path.abspath(to)), exist_ok=True)
+        with open(to, "w") as f:
+            json.dump(d, f, indent=1)
+            f.write("\n")
+
+    def restore(self, src=SNAPSHOT):
+        """Write the snapshot `src` to the ledger's path; refused if the
+        ledger exists."""
+        d = json.load(open(src))
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if os.path.exists(self.path):
+                raise ValueError("ledger exists, not overwritten: "
+                                 + self.path)
+            with open(self.path, "w") as f:
+                json.dump(d, f, indent=1)
 
     def summary(self):
         d = self.snapshot()
@@ -505,9 +538,25 @@ def main():
     b.add_argument("--role", choices=ROLES, required=True)
     b.add_argument("--transcript", required=True)
     b.add_argument("--label", default="")
+    s = sub.add_parser("snapshot", help="copy the ledger to a file to "
+                       "commit; refused while a run is in progress")
+    s.add_argument("--to", default=SNAPSHOT)
+    r = sub.add_parser("restore", help="copy a snapshot to the ledger; "
+                       "refused if the ledger exists")
+    r.add_argument("--from", dest="src", default=SNAPSHOT)
     a = ap.parse_args()
     L = Ledger(a.ledger)
-    if a.cmd == "show":
+    if a.cmd in ("snapshot", "restore"):
+        try:
+            if a.cmd == "snapshot":
+                L.save(a.to)
+                print("wrote " + a.to)
+            else:
+                L.restore(a.src)
+                print("wrote " + a.ledger)
+        except ValueError as e:
+            sys.exit(f"budget.py {a.cmd}: {e}")
+    elif a.cmd == "show":
         print(json.dumps(L.summary(), indent=1))
     elif a.cmd == "usage":
         u = weekly_usage()

@@ -9,14 +9,7 @@ Require Import Clox.clox_lemmas Clox.obj_lemmas Clox.grp_vmhelp Clox.grp_run Clo
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 Local Open Scope logic.
 
-(* OP_CONSTANT: push(constant) of a constant of the frame's function needs
-   push_src None for R = node f (push_res lq = Some (f, 3)), an entailment
-   node f |-- cell * (cell -* node f) with the cell's value fixed, which
-   does not hold (node f hides the constants); open. *)
-Lemma case_0 : run_case 0.
-Proof.
-  case_start.
-Admitted.
+(* OP_CONSTANT: run_c0.v *)
 
 (* OP_GET_LOCAL *)
 Lemma case_5 : run_case 5.

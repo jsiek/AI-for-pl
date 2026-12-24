@@ -61,14 +61,6 @@ Proof.
     all: try apply derives_refl.
 Qed.
 
-Lemma case_29 : run_case 29.
-Proof.
-  case_start.
-Admitted.
-
-Lemma case_30 : run_case 30.
-Proof.
-  case_start.
-Admitted.
+(* OP_INVOKE and OP_SUPER_INVOKE: run_c8i.v *)
 
 (* OP_RETURN: run_c8b.v *)

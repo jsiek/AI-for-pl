@@ -696,6 +696,7 @@ Proof.
         forward_call (Ews, stack_slot gv t, stack_slot gv t, Znth t stk, true).
         { cancel. }
         sep_apply (vh_stack_unfocus gv stk t (Znth t stk)).
+        match goal with |- context [push_res ?a ?b ?c ?d ?e ?f ?g] => sep_apply (push_res_post a b c d e f g) end.
         forward.
         forward.
         push_fin frs gl st ini os. entailer!.
@@ -705,6 +706,7 @@ Proof.
         forward_call (Ews, stack_slot gv t, stack_slot gv k, Znth k stk, false).
         { simpl. cancel. }
         sep_apply (vh_stack_unfocus2 gv stk t k (Znth k stk)).
+        match goal with |- context [push_res ?a ?b ?c ?d ?e ?f ?g] => sep_apply (push_res_post a b c d e f g) end.
         forward.
         forward.
         push_fin frs gl st ini os. entailer!.
@@ -717,6 +719,7 @@ Proof.
       { simpl. cancel. }
       sep_apply (vh_stack_unfocus gv stk t v).
       sep_apply (modus_ponens_wand (data_at sh tValue v vp) (push_res gv U sh vp v None lq)).
+      sep_apply (push_res_post gv U sh vp v None lq).
       forward.
       forward.
       push_fin frs gl st ini os. entailer!.

@@ -6,7 +6,8 @@ Require Import Clox.clox_full Clox.spec_clox Clox.clox_preds Clox.clox_specs Clo
 Require Import Clox.objl_lemmas.
 Require Import Clox.ariadne_tactics.
 Require Import Clox.clox_lemmas Clox.obj_lemmas Clox.grp_vmhelp Clox.grp_run Clox.grp_vmcall Clox.run_frame Clox.run_cdefs.
-Require Import Clox.run_c1 Clox.run_c2 Clox.run_c3 Clox.run_c3b Clox.run_c4 Clox.run_c4b Clox.run_c5 Clox.run_c6 Clox.run_c7 Clox.run_c8 Clox.run_c8b.
+Require Import Clox.run_c0 Clox.run_c1 Clox.run_c2 Clox.run_c3 Clox.run_c3b Clox.run_c3e Clox.run_c4 Clox.run_c4b Clox.run_c5 Clox.run_c6 Clox.run_c7 Clox.run_c8 Clox.run_c8b.
+Require Import Clox.run_c5n Clox.run_c6u Clox.run_c7s Clox.run_c7c Clox.run_c7i Clox.run_c7p Clox.run_c7q Clox.run_c8i.
 #[export] Existing Instance NullExtension.Espec.
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 Local Open Scope logic.

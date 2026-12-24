@@ -1,0 +1,60 @@
+{
+ "version": 2,
+ "unit": "API-equivalent USD",
+ "cap_pct": 30.0,
+ "warn_pct": 15.0,
+ "calibration": {
+  "pct_per_usd": 0.089,
+  "calibrated": true,
+  "note": "restored by hand after the ledger was lost 2026-12-22; value as last calibrated"
+ },
+ "resets_at": "2026-12-25T06:59:00+00:00",
+ "resets_at_source": "restored (last /usage reading)",
+ "week_started": "2026-12-18T06:59:00+00:00",
+ "week": {
+  "prover": {
+   "claude-opus-5-5": {
+    "calls": 2,
+    "tokens": 177198037,
+    "cost_usd": 75.650546,
+    "input_tokens": 18388,
+    "output_tokens": 1105385,
+    "cache_creation_input_tokens": 2340313,
+    "cache_read_input_tokens": 173733951
+   },
+   "restored-totals": {
+    "calls": 3,
+    "tokens": 0,
+    "cost_usd": 137.62,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+   }
+  },
+  "annotator": {}
+ },
+ "free": {},
+ "usage_readings": [],
+ "past_weeks": [],
+ "refusals": [],
+ "pending": {},
+ "bookings": [
+  {
+   "label": "specs-20261218 subagent (booked)",
+   "usd": 110.87,
+   "restored": true
+  },
+  {
+   "label": "forStatement run-20261221-091316",
+   "usd": 3.27,
+   "restored": true
+  },
+  {
+   "label": "run run-20261221-162001",
+   "usd": 23.48,
+   "restored": true
+  }
+ ],
+ "restore_note": "Ledger lost when the checkout was re-cloned 2026-12-22 21:00; earlier charges restored as totals only.  The claude-opus-5-5 entry is run-20261222-110151 (lost run)."
+}

@@ -918,12 +918,12 @@ Qed.
 Definition newUpvalue_spec :=
  DECLARE _newUpvalue
  WITH gv : globals, U : universe, L : list val, js : list Z, t : Z, stk : list (reptype tValue),
-      k : Z, os : list (val * Z)
- PRE [ tptr tValue ] PROP (0 <= k < 16384; L = []) PARAMS (stack_slot gv k) GLOBALS (gv)
-   SEP (vm_state_os gv U L js t stk os; lits gv; stdio gv; mem_mgr gv)
+      k : Z, os : list (val * Z), hs : list (val * reptype tObj)
+ PRE [ tptr tValue ] PROP (0 <= k < 16384; incl L (map fst hs)) PARAMS (stack_slot gv k) GLOBALS (gv)
+   SEP (vm_state_os gv U L js t stk os; lits gv; stdio gv; mem_mgr gv; lent_hdrs hs)
  POST [ tptr tUpvalue ] EX q : val, EX c : reptype tValue,
    PROP (isptr q; ~ In q (map fst U); value_in ((q, 7) :: U) c) RETURN (q)
-   SEP (vm_state_os gv ((q, 7) :: U) [q] js t stk os; lits gv; stdio gv; mem_mgr gv;
+   SEP (vm_state_os gv ((q, 7) :: U) (q :: L) js t stk os; lits gv; stdio gv; mem_mgr gv; lent_hdrs hs;
         malloc_token Ews (tarray tUpvalue 1) q; data_at Ews tObj (vint 7, head_ptr U) q;
         field_at Ews tUpvalue (DOT _location) (stack_slot gv k) q;
         field_at Ews tUpvalue (DOT _closed) c q;
@@ -1555,16 +1555,33 @@ Ltac push_side := repeat match goal with |- _ /\ _ => split end;
 Definition push_res (gv : globals) (U : universe) (sh : share) (vp : val) (v : reptype tValue)
     (src : option Z) (lq : option (val * Z)) : mpred :=
   match lq with
+  | Some (q, k) => (data_at sh tValue v vp * (data_at sh tValue v vp -* node gv U q k (next_of q U)))%logic
+  | None => match src with None => data_at sh tValue v vp | Some _ => emp end
+  end.
+
+(* what push gives back (no wand, for leak freedom): the lent object's
+   node itself, else as push_res *)
+Definition push_post (gv : globals) (U : universe) (sh : share) (vp : val) (v : reptype tValue)
+    (src : option Z) (lq : option (val * Z)) : mpred :=
+  match lq with
   | Some (q, k) => node gv U q k (next_of q U)
   | None => match src with None => data_at sh tValue v vp | Some _ => emp end
   end.
+
+Lemma push_res_post : forall gv U sh vp v src lq,
+  push_res gv U sh vp v src lq |-- push_post gv U sh vp v src lq.
+Proof.
+  intros. unfold push_res, push_post. destruct lq as [[q k]|].
+  - apply modus_ponens_wand.
+  - apply derives_refl.
+Qed.
 
 Lemma push_res_cell : forall gv U sh vp v,
   data_at sh tValue v vp |-- push_res gv U sh vp v None None.
 Proof. intros. apply derives_refl. Qed.
 
 Lemma push_res_cell' : forall gv U sh vp v,
-  push_res gv U sh vp v None None |-- data_at sh tValue v vp.
+  push_post gv U sh vp v None None |-- data_at sh tValue v vp.
 Proof. intros. apply derives_refl. Qed.
 
 (* push: stack overflow is a runtime error and exit(70); ni = true: the
@@ -1582,7 +1599,7 @@ Definition push_spec :=
    PARAMS (vp) GLOBALS (gv)
    SEP (vmw_ni ni gv U L js t stk; push_res gv U sh vp v src lq)
  POST [ tvoid ] PROP (t < 16384) RETURN ()
-   SEP (vmw_ni ni gv U L js (t + 1) (upd_Znth t stk v); push_res gv U sh vp v src lq).
+   SEP (vmw_ni ni gv U L js (t + 1) (upd_Znth t stk v); push_post gv U sh vp v src lq).
 
 Definition pop_spec :=
  DECLARE _pop
@@ -1678,11 +1695,12 @@ Definition bindMethod_spec :=
 (* captureUpvalue(&stack[k]): the open upvalue of that slot *)
 Definition captureUpvalue_spec :=
  DECLARE _captureUpvalue
- WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), k : Z
- PRE [ tptr tValue ] PROP (0 <= k < 16384) PARAMS (stack_slot gv k) GLOBALS (gv)
-   SEP (vmw gv U [] js t stk)
+ WITH gv : globals, U : universe, js : list Z, t : Z, stk : list (reptype tValue), k : Z,
+      L : list val, hs : list (val * reptype tObj)
+ PRE [ tptr tValue ] PROP (0 <= k < 16384; incl L (map fst hs)) PARAMS (stack_slot gv k) GLOBALS (gv)
+   SEP (vmw gv U L js t stk; lent_hdrs hs)
  POST [ tptr tUpvalue ] EX U' : universe, EX r : val,
-   PROP (grows U U'; In (r, 7) U') RETURN (r) SEP (vmw gv U' [] js t stk).
+   PROP (grows U U'; In (r, 7) U') RETURN (r) SEP (vmw gv U' L js t stk; lent_hdrs hs).
 
 (* closeUpvalues(&stack[k]): closes the open upvalues at or above slot k *)
 Definition closeUpvalues_spec :=

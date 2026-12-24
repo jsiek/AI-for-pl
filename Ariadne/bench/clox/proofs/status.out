@@ -1,0 +1,95 @@
+Internal specs strengthened (2026-12-18, owner-approved; a Claude Code
+subagent, $110.87 booked in the ledger from its transcript): 162 of 164
+bodies proved, 2 Admitted.  Every file compiles (slowest: grp_run.v
+1160 s, grpA.v 1132 s, under load); the leak lint passes; coqchk lists
+only the Admitted bodies.  verif_clox.v needs more than 10 GB of memory.
+
+History: the four split runs merged by hand, 130; the owner-approved
+spec changes, 134; the initString invariant, 134 (errorAt was still a
+stub); split5 (compiler, objects) and split6 (VM) merged, 148; the
+internal spec changes below, 162.
+
+forStatement (2026-12-21, capped run, $3.27; grp_for.v, no spec
+change): 163 of 164 proved.
+
+run (2026-12-21/22, capped run, $23.48): 21 of 37 opcodes plus default.
+run, second run (2026-12-23/24, capped run, $47.96 of $50; a first attempt
+on 2026-12-22, $27.69, was lost when the checkout was re-cloned): 15 of
+the 16 open opcode cases proved.  So 36 of 37 opcodes plus default are
+proved, and 163 of 164 bodies are fully proved; body_run rests on one
+Admitted lemma, case_31 (OP_CLOSURE) in run_c6.v.
+
+Open (1 opcode case of run):
+- CLOSURE (31): the partial proof is in notes/run_partial/run_c31a.v
+  (compiles: support lemmas keeping the new closure lent) and run_c31.v
+  (stops at line 403, in the else branch where the frame's closure is the
+  new closure: loading upvalues[index] leaves the side goal that the
+  value is a valid pointer or null, from Hnv : null_or U' 7 (Znth b2
+  uscl); then the store, the closing entailer!, and the other sub-branch).
+  To finish: complete run_c31.v, delete the Admitted case_31 from
+  run_c6.v, import run_c31a and run_c31 in run_main.v, list both in
+  proof_files.txt after run_c8i.v.
+
+Internal spec changes (2026-12-23, second run):
+- push_spec: the postcondition uses a wand-free push_post (the object
+  node if Some, the value cell if None) instead of push_res, whose Some
+  case holds a wand; the leak lint rejected "push_spec: the connective
+  wand".  push_res_post derives push_post from push_res.
+- newUpvalue_spec, captureUpvalue_spec: allow any lent set L (with
+  lent_hdrs hs, incl L (map fst hs)) instead of L = [].  OP_CLOSURE loops
+  to the new closure's upvalueCount, which newClosure's post hides in
+  vmw, so the closure stays lent across the captureUpvalue calls.
+  body_newUpvalue and body_captureUpvalue re-proved.
+
+Internal spec changes (2026-12-18), with the case each one covers:
+- The compiler chain's entries carry (depth, localCount, arity) with
+  1 <= localCount <= 256, depth and arity bounded by the scanner
+  position, and slot 0 at depth 0: endScope can show localCount > 0
+  before reading locals[localCount - 1].
+- cpost keeps the head compiler's pointer, depth and arity (cpost_e the
+  whole head); the allocating specs require nothing lent (L = []).
+- markInitialized / defineVariable require 0 < depth -> 2 <= localCount:
+  else depth 1 with localCount 1 would write slot 0's entry.
+- forStatement requires depth <= scanner position (credit for its
+  beginScope).
+- The class chain records hasSuperclass, which classDeclaration needs
+  to decide on endScope().
+- newUpvalue keeps the open-upvalue list, so captureUpvalue can link the
+  new upvalue in.
+- advance: if the current token's type k is in 0..39 and not 38/39
+  (error, EOF) then the scanner advanced (i < i').  Without the range,
+  k = 38 + 2^32 has vint k = vint 38, an error token.
+- newFunction returns the new function lent, with its fields (arity 0,
+  empty chunk), since initCompiler's spec promises them; re-proved in
+  grp_newfn.v.
+- identifier, advance, initCompiler, endScope, identifierConstant,
+  resolveLocal, declareVariable, markInitialized, string,
+  parsePrecedence, function, classDeclaration, statement (compiler) and
+  captureUpvalue proved; files grp_compiler1b..9, grp_capture.v,
+  grp_newfn.v, verif_ident.v.
+
+Merge of split5/split6 (2026-12-13/14): allocateString and push take
+vmw_ni ni like copyString; copyString needs t < 16384 when ni = true
+(initVM has t = 0).  The compiler group's spec changes: initCompiler
+takes the current-token flag cv; endCompiler's post has In (f, 3) U;
+parsePrecedence needs 1 <= pr.
+
+Owner-approved spec changes (2026-12-11), made by Claude (no paid run;
+newly proved: readUpvalue, invokeFromClass, bindMethod, invoke, the last
+three in grp_vmcall.v):
+- spec_clox.v: globvar_any is emp for a global with no initializer
+  (__stdin_FILE and the other stdio externs), as globvars2pred gives it.
+- push_spec: the cell pushed may be inside an object the caller has lent
+  (push_res, lq = Some (q, k)), e.g. OP_CONSTANT's constant.
+- call_post gv U js b: if b then the frames grow (js ++ l), else none.
+- Method tables hold only closures (meth_ok / meth_at in clox_preds.v);
+  tableGet, tableSet, adjustCapacity and tableAddAll's posts say where
+  each entry came from.
+- readUpvalue owns the object list and open chain, read only.
+- callValue takes any readable copy of the callee's value (invoke's local).
+
+initString (owner-approved 2026-12-12): vm_state has In (ini, 6) U;
+vm_state0 / vmw0 (NULL allowed) only inside initVM.  copyString takes
+ni : bool (vmw_ni: if ni then vmw0 else vmw; ni = false is the old spec)
+because initVM calls it while vm.initString is NULL.  callValue proved
+(grp_vmcall.v).

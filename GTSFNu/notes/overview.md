@@ -457,8 +457,9 @@ nothing (see "No substitution into coercions" below).
 
 * Renaming `V •` along an embedding that keeps the newest variable
   renames `V`.  Along one that skips it, which no run needs, the result
-  is `blame`: `renameᵗᵐ (skip ρ) (V •) = blame`.  Term renaming and
-  substitution leave `V •` alone (`V` is closed), so the `•` cases of
+  is `blame`: `renameᵗᵐ (skip ρ) (V •) = blame` (defined in "Renaming
+  type variables" below).  Renaming and substitution of term variables
+  leave `V •` alone (`V` is closed), so the `•` cases of
   `proof/LR/CompatSubst` are `refl`.
 * `:=` is accepted inside a mixfix name (Agda 2.8.0).  Every binder is
   written in parentheses, `(ν:= A ∙ L ⟨ c ⟩)`: the closed operator
@@ -734,6 +735,80 @@ Notes on the rules:
   (`renameᵗ-shift`) instead of matching on a shifted type.  Example: in
   the binder above `D = ℕ ⇒ ℕ` at `suc Δ`, which is `⇑ᵗ (ℕ ⇒ ℕ)`.
 
+## Renaming type variables
+
+An allocation makes every existing term a term over a longer type
+context.  In the Agda that changes de Bruijn indices, so the term is
+renamed.  A term is renamed only along an *order-preserving embedding*
+`ρ : Δ ↪ᵗ Δ′`, built from the newest variable down:
+
+    empty   : 0 ↪ᵗ 0
+    keep ρ  : suc Δ ↪ᵗ suc Δ′    if ρ : Δ ↪ᵗ Δ′
+    skip ρ  : Δ ↪ᵗ suc Δ′        if ρ : Δ ↪ᵗ Δ′
+
+`keep ρ` sends the newest variable to the newest one, and `skip ρ` sends
+no variable to the newest one.  As a function on variables
+(`toRenameᵗ`):
+
+    (keep ρ) 0        =  0
+    (keep ρ) (suc X)  =  suc (ρ X)
+    (skip ρ) X        =  suc (ρ X)
+
+The identity `id↪ᵗ` keeps every variable, and the *shift*
+`wk↪ᵗ = skip id↪ᵗ : Δ ↪ᵗ suc Δ` makes room for one new variable.
+
+`renameᵗᵐ ρ : Term Δ → Term Δ′` applies `ρ` to every type variable of a
+term.  Written `ρ M` here, with `ρ A` and `ρ c` for the renaming of
+types (`renameᵗ`) and coercions (`renameᵐ⇝`), it is
+
+    ρ x                         =  x
+    ρ (ƛ N)                     =  ƛ (ρ N)
+    ρ (L · M)                   =  (ρ L) · (ρ M)
+    ρ (Λ V)                     =  Λ ((keep ρ) V)
+    ρ (ν:= A ∙ L ⟨ c ⟩)         =  ν:= (ρ A) ∙ (ρ L) ⟨ (keep ρ) c ⟩
+    (keep ρ) (V •)              =  (ρ V) •
+    (skip ρ) (V •)              =  blame
+    ρ ($ κ)                     =  $ κ
+    ρ (L ⊕[ op ] M)             =  (ρ L) ⊕[ op ] (ρ M)
+    ρ (M ⟨ c ⟩)                 =  (ρ M) ⟨ ρ c ⟩
+    ρ blame                     =  blame
+
+Types and coercions are renamed the same way, with `keep ρ` under each
+binder (`∀X`, and `∀X. c`, `νX. c`, `ν̅X. c`); a seal `α ♯ R` becomes
+`(ρ α) ♯ (ρ R)`.  The shift of a term is `⇑ᵗᵐ M = renameᵗᵐ wk↪ᵗ M`, and
+of a type `⇑ᵗ A`.
+
+The two clauses for `V •` differ because `V •` can only mean "`V` at the
+newest variable".  `keep ρ` leaves the newest variable newest, so the
+result is again of that form.  After `skip ρ` the variable that `V` is
+applied to is no longer the newest, and no term says that; the clause
+returns `blame` only to make renaming total.
+
+Example: let `V : Term 1`, so that `V • : Term 2` applies `V` to
+variable 0.  Both embeddings below go from 2 variables to 3:
+
+    renameᵗᵐ (keep wk↪ᵗ) ((V •) ⟨ id_0 ⟩)  =  ((⇑ᵗᵐ V) •) ⟨ id_0 ⟩
+    renameᵗᵐ wk↪ᵗ        ((V •) ⟨ id_0 ⟩)  =  blame ⟨ id_1 ⟩
+
+The first puts the new variable below the newest one; the second, the
+shift, puts it on top.
+
+Reduction renames terms in three places (Section 6), each time by the
+shift: when one part of a term allocates, the congruence rules shift the
+parts that did not step; `β-ν•` shifts `W`; and `β` shifts the argument
+when it substitutes under a `Λ`.  With names, as in most of this file,
+all three are invisible: the old names stay as they are, and the new one
+is fresh.
+
+* `_↪ᵗ_` [Consistency.agda:634](../Consistency.agda),
+  `toRenameᵗ` [Consistency.agda:639](../Consistency.agda),
+  `wk↪ᵗ` [Consistency.agda:649](../Consistency.agda)
+* `renameᵗ` [Types.agda:315](../Types.agda)
+* `rename⇝` [Coercion.agda:286](../Coercion.agda),
+  `renameᵐ⇝` [Coercion.agda:322](../Coercion.agda)
+* `renameᵗᵐ` [CastTerms.agda:205](../CastTerms.agda),
+  `⇑ᵗᵐ` [CastTerms.agda:222](../CastTerms.agda)
+
 ## No RuntimeOK
 
 GTSF's preservation needs an invariant `RuntimeOK` that excludes terms
@@ -744,8 +819,8 @@ Example: typing alone does not exclude
 
 which is typed (both parts under the store whose newest name is `α`),
 but whose left allocation shifts the right `V α` off the newest name.
-Renaming `V •` along an embedding that skips the newest name gives
-`blame` ("The binder and `V α` in the Agda"), so that step is
+The shift is `skip id↪ᵗ`, and `renameᵗᵐ (skip ρ) (V •) = blame`
+("Renaming type variables" above), so that step is
 
     … · (V α)  —→[α′:=B]  … · blame
 

@@ -18,8 +18,11 @@ retired: the guarantee's relation gives parametricity too (Sections 11
 and 12; [one-relation.md](one-relation.md)).
 
 A map into the Agda: every link points at the line that defines the
-named thing; paths are relative to `GTSFNu/notes/`.  Design notes that
-were not copied are linked in `GTSFImp/notes/`.
+named thing; paths are relative to `GTSFNu/notes/`.  The pointers for a
+subsection are at its end or beside the definition.  A rule, constructor
+or field without a pointer of its own is in the datatype or record that
+the subsection links.  Design notes that were not copied are linked in
+`GTSFImp/notes/`.
 
 `make check` in `GTSFNu/` runs `agda --safe All.agda` and a scan for
 postulates, holes and unsafe pragmas.  It passes: there are no
@@ -122,6 +125,10 @@ variables are below `Δ`.
 * `Ty` [Types.agda:46](../Types.agda)
 * `Ground` [Types.agda:187](../Types.agda)
 * `Atom` [Types.agda:218](../Types.agda)
+* `Base` [Types.agda:37](../Types.agda)
+* `X occurs in A`: `_∈ᵗ_` [Types.agda:160](../Types.agda); `A not a variable`: `NonVar` [Types.agda:62](../Types.agda)
+* `A[X:=B]`: `_[_]ᵗ` [Types.agda:482](../Types.agda); `N[x:=V]`: `_[_]` [CastTerms.agda:279](../CastTerms.agda);
+  `c[X:=B]` is in Section 3
 
 ## Imprecision (μ ⊢ A ⊑ B)
 
@@ -175,6 +182,13 @@ Constructor locations: `∀⊑` [Imprecision.agda:84](../Imprecision.agda),
 `∀⊑★` [Imprecision.agda:95](../Imprecision.agda),
 `X⊑★` [Imprecision.agda:79](../Imprecision.agda).
 
+* environments `μ`: `ImpEnv` [Imprecision.agda:22](../Imprecision.agda), and their entries
+  `VarImp` [Imprecision.agda:18](../Imprecision.agda)
+* extending `μ`: `μ, X⊑X` is `extᵐ` [Imprecision.agda:32](../Imprecision.agda),
+  `μ, X⊑★` is `instᵐ` [Imprecision.agda:35](../Imprecision.agda)
+* at top level: `idᵐ` [Imprecision.agda:25](../Imprecision.agda),
+  `_⊑_` [Imprecision.agda:111](../Imprecision.agda)
+
 Properties (statements at top level, proofs in `proof/`):
 
     Lemma (imprecise-star).  If A is closed then A ⊑ ★.
@@ -207,6 +221,13 @@ would need `X ⊑ ★` at mode `X⊑X`).
   environments are equal as data (no function extensionality).
 * `Var∼` has a fifth mode, `X♯`, which only coercions use (Section 5,
   "Coercions"); no binder of evidence `μ ⊢ A ∼ B` binds at it.
+* `Env∼` [Consistency.agda:89](../Consistency.agda),
+  `extᵐ` [Consistency.agda:117](../Consistency.agda),
+  `instᵐ` [Consistency.agda:120](../Consistency.agda),
+  `genᵐ` [Consistency.agda:123](../Consistency.agda)
+* `flip μ`: `flipᵐ` [Consistency.agda:126](../Consistency.agda); `μ(X)`: `_‼_` [Consistency.agda:94](../Consistency.agda)
+* at top level: `idᶜ` [Consistency.agda:106](../Consistency.agda),
+  `_∼_` [Consistency.agda:328](../Consistency.agda)
 
 ## Casts (μ ⊢ A ∼ B)
 
@@ -258,7 +279,10 @@ whose mode is `X∼★` or `★∼X∼★`; `μ ⊢★∼ G` is the mirror
 `inst` [Consistency.agda:302](../Consistency.agda),
 `gen` [Consistency.agda:310](../Consistency.agda),
 `∀ᶜ` [Consistency.agda:281](../Consistency.agda),
-`bot-intro` [Consistency.agda:322](../Consistency.agda).
+`bot-intro` [Consistency.agda:322](../Consistency.agda),
+`_!` [Consistency.agda:286](../Consistency.agda),
+`？_` [Consistency.agda:294](../Consistency.agda).  The mirror gate is
+`_⊢★∼_` [Consistency.agda:183](../Consistency.agda).
 
 Examples (`instId` [Example.agda:143](../Example.agda),
 `genId` [Example.agda:166](../Example.agda)):
@@ -284,7 +308,8 @@ cast lemma's proofs still use them:
 * `c[X:=★]`, for the body `c` of `inst X. c` (`X` at `X∼★`): close
   `X` at `★`; `X!` becomes `id ★`.
   Example: `(？X ↦ X!)[X:=★] = id ★ ↦ id ★`.  In the Agda this is a
-  separate operation, `c [ ★/0 ]ᶜ`:
+  separate operation, `c [ ★/0 ]ᶜ`
+  (the general one is `subst∼` [Consistency.agda:1249](../Consistency.agda)):
   `close-instᶜ` [Consistency.agda:1388](../Consistency.agda)
 
 ## Consistency and imprecision
@@ -309,6 +334,7 @@ type checker uses.
       If c : A ∼ B is cross-free then A ∼ᵘ B; if A ∼ᵘ B then A ∼ B.
 
 * `_∼ᵘ_` [Consistency2.agda:419](../Consistency2.agda)
+* `lower?` [Consistency2.agda:412](../Consistency2.agda)
 * `consistent-star` [ConsistencyProperties.agda:19](../ConsistencyProperties.agda)
 * `consistency↔consistency2` [ConsistencyProperties.agda:22](../ConsistencyProperties.agda)
 
@@ -336,6 +362,8 @@ variables in scope and `Γ` the types of the term variables.
 * `GTerm` [GradualTerms.agda:39](../GradualTerms.agda)
 * `TermCtx` [TermCtx.agda:13](../TermCtx.agda)
 * `_∣_⊢_⦂_` [GradualTerms.agda:81](../GradualTerms.agda)
+* source values: `Value` [GradualTerms.agda:70](../GradualTerms.agda); `(x : A) ∈ Γ`: `_∋_⦂_` [TermCtx.agda:18](../TermCtx.agda);
+  constants and primitives: `Const` [Primitives.agda:18](../Primitives.agda), `Prim` [Primitives.agda:26](../Primitives.agda)
 
 Typing (`Δ ∣ Γ ⊢ M ⦂ A`), the rules that use consistency:
 
@@ -390,7 +418,20 @@ The rules, by name:
 
 Rule locations:
 `Λ⊑ᴳ` [GradualTermImprecision.agda:156](../GradualTermImprecision.agda),
-`[]⊑ᴳ` [GradualTermImprecision.agda:176](../GradualTermImprecision.agda).
+`[]⊑ᴳ` [GradualTermImprecision.agda:176](../GradualTermImprecision.agda),
+`x⊑xᴳ` [GradualTermImprecision.agda:106](../GradualTermImprecision.agda),
+`ƛ⊑ƛᴳ` [GradualTermImprecision.agda:111](../GradualTermImprecision.agda),
+`·⊑·ᴳ` [GradualTermImprecision.agda:117](../GradualTermImprecision.agda),
+`·⊑·★ᴳ` [GradualTermImprecision.agda:127](../GradualTermImprecision.agda),
+`·★⊑·★ᴳ` [GradualTermImprecision.agda:136](../GradualTermImprecision.agda),
+`Λ⊑Λᴳ` [GradualTermImprecision.agda:145](../GradualTermImprecision.agda),
+`[]⊑[]ᴳ` [GradualTermImprecision.agda:168](../GradualTermImprecision.agda),
+`κ⊑κᴳ` [GradualTermImprecision.agda:183](../GradualTermImprecision.agda),
+`⊕⊑⊕ᴳ` [GradualTermImprecision.agda:188](../GradualTermImprecision.agda).
+The context `γ` pairs the two sides' types of each variable:
+`CtxImp` [GradualTermImprecision.agda:49](../GradualTermImprecision.agda),
+`CtxImpEntry` [GradualTermImprecision.agda:40](../GradualTermImprecision.agda),
+`_∋ⁱ_⦂_` [GradualTermImprecision.agda:60](../GradualTermImprecision.agda).
 
 Examples
 (`id-prec` [GradualGuaranteeExamples.agda:146](../GradualGuaranteeExamples.agda)):
@@ -469,6 +510,9 @@ nothing (see "No substitution into coercions" below).
   a constructor `ν_` makes `ν` an operator token, and then a type such
   as `SealEnv μ ν` no longer parses.
 
+* `ν:=_∙_⟨_⟩` [CastTerms.agda:49](../CastTerms.agda),
+  `_•` [CastTerms.agda:52](../CastTerms.agda)
+
 ## Coercions
 
 A coercion `μ ⊢ A ⇝ B` has the constructors of consistency evidence
@@ -506,6 +550,10 @@ are built at it.  Examples (the embeddings of
 * `ν̅ᶜ_` [Coercion.agda:91](../Coercion.agda),
   `νᶜ_` [Coercion.agda:100](../Coercion.agda)
 * `ν̅ᵐ` [Coercion.agda:48](../Coercion.agda)
+* `_♯_` [Coercion.agda:117](../Coercion.agda),
+  `_♭_` [Coercion.agda:123](../Coercion.agda),
+  `sealᵐ` [Coercion.agda:252](../Coercion.agda)
+* the mode: `X♯` [Consistency.agda:35](../Consistency.agda)
 
 ## The embedding of evidence (⌈_⌉)
 
@@ -547,6 +595,11 @@ Properties of `∼` and whether they hold for `⇝`:
 * `⌈_⌉ˢ` [Coercion.agda:188](../Coercion.agda)
 * `⌈_⌉` [Coercion.agda:244](../Coercion.agda)
 * `⌊_⌋ˢ` [proof/LR/CastSubst.agda:1876](../proof/LR/CastSubst.agda)
+* `⌊_⌋` [proof/LR/CastSubst.agda:1979](../proof/LR/CastSubst.agda)
+* the entries of a `SealEnv`: `Sealed` [Coercion.agda:134](../Coercion.agda) (`kept`, `sealed⁺`, `sealed⁻`), and
+  `none` [Coercion.agda:142](../Coercion.agda)
+* `ev-var-target` [Coercion.agda:173](../Coercion.agda),
+  `ev-var-source` [Coercion.agda:180](../Coercion.agda)
 
 ## No substitution into coercions
 
@@ -562,6 +615,9 @@ coercions have no substitution operation, only renaming (`rename⇝`).
 The proofs still substitute into evidence (`subst∼`, Section 3): the
 cast lemma reads its casts through it and then embeds them
 (Section 10, "The cast lemma").
+
+* `rename⇝` [Coercion.agda:286](../Coercion.agda),
+  `subst∼` [Consistency.agda:1249](../Consistency.agda)
 
 ## Generated coercions
 
@@ -610,6 +666,7 @@ Examples:
 * `〖_,_↑_〗` [Coercion.agda:435](../Coercion.agda)
 * `makeConceal` [Coercion.agda:447](../Coercion.agda)
 * `〖_,_↑_〗♯` [Coercion.agda:461](../Coercion.agda)
+* `B[α:=R]`: `replaceTy` [Coercion.agda:425](../Coercion.agda)
 
 ## Values
 
@@ -680,6 +737,7 @@ inserted cast must be eager to be valid: the non-eager
 `GenSafe`.
 
 * `_⊢♯_` [Coercion.agda:365](../Coercion.agda)
+* `Σ ∋ α ⦂ R`: `_∋_⦂_` [TyStore.agda:32](../TyStore.agda)
 
 ## Typing (⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A)
 
@@ -691,7 +749,11 @@ Going under `ΛX` adds `X` to `Δ` and a lifted entry `X` to `Σ`
 (`_,ˢ_`); in the Agda both also shift `Γ`.  In the rules below
 `Γ ⊢ M ⦂ A` abbreviates `⟨ Δ , Σ , Γ ⟩ ⊢ M ⦂ A`.
 
-* `Ctx` [CastTerms.agda:107](../CastTerms.agda)
+* `Ctx` [CastTerms.agda:107](../CastTerms.agda),
+  `⇑ᵉᵗ` [CastTerms.agda:128](../CastTerms.agda),
+  `_,ˢ_` [CastTerms.agda:124](../CastTerms.agda)
+* store entries: `store-lift` [TyStore.agda:19](../TyStore.agda),
+  `store-bind` [TyStore.agda:24](../TyStore.agda)
 
 The rules that differ from System F
 (`_⊢_⦂_` [CastTerms.agda:139](../CastTerms.agda)):
@@ -873,6 +935,15 @@ Tags at variables are compared by name: `tag-untag-bad` covers
 * `β-ν̅` [Reduction.agda:277](../Reduction.agda)
 * `blame-ν` [Reduction.agda:286](../Reduction.agda)
 * `seal-unseal` [Reduction.agda:248](../Reduction.agda)
+* the other rules: `δ-⊕` [Reduction.agda:183](../Reduction.agda),
+  `β` [Reduction.agda:188](../Reduction.agda),
+  `β-id` [Reduction.agda:193](../Reduction.agda),
+  `β-⇒` [Reduction.agda:198](../Reduction.agda),
+  `ground` [Reduction.agda:206](../Reduction.agda),
+  `expand` [Reduction.agda:215](../Reduction.agda),
+  `tag-untag` [Reduction.agda:224](../Reduction.agda),
+  `tag-untag-bad` [Reduction.agda:233](../Reduction.agda),
+  `blame-bot-intro` [Reduction.agda:242](../Reduction.agda)
 
 ## Store-changing reduction (M —→[ χ ] N)
 
@@ -905,6 +976,11 @@ that did not step).  There is no congruence for `V α`.
 
 * `ν-step` [Reduction.agda:382](../Reduction.agda)
 * `ξ-ν` [Reduction.agda:388](../Reduction.agda)
+* store changes `χ`: `StoreChange` [Reduction.agda:38](../Reduction.agda)
+* the shifts by `χ`: `χ ▷ˢ Σ` is `applyStore` [Reduction.agda:42](../Reduction.agda),
+  `χ ▷ᵗ A` is `applyTy` [Reduction.agda:53](../Reduction.agda),
+  `χ ▷ᵀ M` is `applyTerm` [Reduction.agda:68](../Reduction.agda),
+  `χ ▷ᶜ c` is `applyCoercion` [Reduction.agda:83](../Reduction.agda)
 
 Design point: instantiation (`β-Λ•`, `β-∀•`, `β-ν•`) allocates
 nothing, never blames and never runs a check; every check sits outside
@@ -968,9 +1044,14 @@ so a variable allocated by an earlier step may appear in later
 changes: inside `ΛX`, a type application at `X` compiles to a binder
 `νβ:=X. …`, and if `X` is instantiated at `α` the binder allocates
 `β := α` (c26's Example 19).  `M —↠ N` means `M —↠[ χs ] N` for some
-`χs`.
+`χs`; the Agda writes that existential out, and its own
+`_—↠_` [Reduction.agda:321](../Reduction.agda) is for pure steps only.
 
 * `_—↠[_]_` [Reduction.agda:405](../Reduction.agda)
+* store changes `χs`: `StoreChanges` [Reduction.agda:123](../Reduction.agda);
+  the shifts by `χs`: `χs ▶ˢ Σ` is `applyStores` [Reduction.agda:132](../Reduction.agda),
+  `χs ▶ᵗ A` is `applyTys` [Reduction.agda:141](../Reduction.agda),
+  `χs ▶ᵀ M` is `applyTerms` [Reduction.agda:147](../Reduction.agda)
 
 ## A worked trace: sealing and unsealing through `νX`
 
@@ -1117,6 +1198,9 @@ the predicate `Eager` [proof/LR/EagerCast.agda:45](../proof/LR/EagerCast.agda).
 
 * `compileᴱ-⊢` [CompileTyping.agda:24](../CompileTyping.agda)
 * `compileᴱ-⊢-closed` [CompileTyping.agda:30](../CompileTyping.agda)
+* `⊢cast` [proof/CompileTyping.agda:31](../proof/CompileTyping.agda),
+  `compileᴱ-value` [proof/CompileTyping.agda:46](../proof/CompileTyping.agda),
+  `symᶜ` [Consistency.agda:466](../Consistency.agda)
 
 
 # 8. Type safety and determinism
@@ -1147,6 +1231,7 @@ variables it is unchanged, since `α` is fresh.
 * `det` [Determinism.agda:22](../Determinism.agda)
 * `det-↠-value` [Determinism.agda:30](../Determinism.agda)
 * `↠-value-blame` [Determinism.agda:38](../Determinism.agda)
+* `χ ▷ (Δ , Σ)`: `applyStore` [Reduction.agda:42](../Reduction.agda); `χs ▶ᵗ A`: `applyTys` [Reduction.agda:141](../Reduction.agda)
 
 Results over different store sizes are compared as dependent pairs, so
 no heterogeneous equality is needed.  The imprecision and consistency
@@ -1172,7 +1257,8 @@ prime marks the less precise side).
 
 The statement observes constants only, not the logical relation, so
 the relation stays out of the audit surface.  The relation itself
-relates final values at every type (`RelAt` in the proof).  The
+relates final values at every type
+(`RelAt` [proof/LR/Guarantee.agda:250](../proof/LR/Guarantee.agda)).  The
 guarantee is stated for every typing derivation of `M` and `M′`.
 
 ## Examples
@@ -1211,7 +1297,7 @@ GTSFImp's with the `∀` clauses changed to quantify over new names
 
 * `elaboration-preserves-precision` [proof/LR/Meta.agda:57](../proof/LR/Meta.agda)
 * `fundamental` [proof/LR/Fundamental.agda:24](../proof/LR/Fundamental.agda)
-* `dgg` [proof/LR/Guarantee.agda:432](../proof/LR/Guarantee.agda)
+* `dgg` [proof/LR/Guarantee.agda:438](../proof/LR/Guarantee.agda)
 
 ## Two-context type precision (Φ ⊢ A ⊑ B)
 
@@ -1288,6 +1374,16 @@ variable, which admits a counterexample to catch-up
 * `forget` [proof/LR/PrecisionImp.agda:146](../proof/LR/PrecisionImp.agda)
 * `back` [proof/LR/PrecisionImp.agda:278](../proof/LR/PrecisionImp.agda)
 * `_⊢_⊑_` [proof/LR/Precision.agda:154](../proof/LR/Precision.agda)
+* the entries of `Φ`: `X⊑Y` is `pair` [proof/LR/Precision.agda:45](../proof/LR/Precision.agda),
+  `X⊑★` is `only` [proof/LR/Precision.agda:46](../proof/LR/Precision.agda),
+  `X dead` [proof/LR/Precision.agda:47](../proof/LR/Precision.agda),
+  `gonly` [proof/LR/Precision.agda:52](../proof/LR/Precision.agda)
+* membership: `(X⊑Y) ∈ Φ` is `_∋_↔_` [proof/LR/Precision.agda:61](../proof/LR/Precision.agda),
+  `(X⊑★) ∈ Φ` is `_∋_only` [proof/LR/Precision.agda:78](../proof/LR/Precision.agda),
+  `_∋_orphan` [proof/LR/Precision.agda:97](../proof/LR/Precision.agda)
+* the rules that bind a variable: `∀⊑∀` [proof/LR/Precision.agda:175](../proof/LR/Precision.agda),
+  `∀⊑` [proof/LR/Precision.agda:195](../proof/LR/Precision.agda),
+  `∀⊑★` [proof/LR/Precision.agda:211](../proof/LR/Precision.agda)
 
 ## Linked variables (`rvar`, `link`, `∀⊑ᴸ`)
 
@@ -1340,6 +1436,7 @@ are the same derivation up to an identity renaming (`pair≅link`).
 * `_∋_rv` [proof/LR/Precision.agda:113](../proof/LR/Precision.agda)
 * `∀⊑ᴸ` [proof/LR/Precision.agda:203](../proof/LR/Precision.agda)
 * `∀⊑ᴸ★⊥` [proof/LR/PrecisionSubst.agda:267](../proof/LR/PrecisionSubst.agda)
+* `pair≅link` [proof/LR/LemmaL.agda:168](../proof/LR/LemmaL.agda)
 
 ## Where no link occurs (`NoRv`)
 
@@ -1376,6 +1473,11 @@ is not an `rvar`.  Example: under `link Y (link Y Φ)` both 0 and 1 are
 partners of `Y`.  Every caller passes `sole-here` at `pair Φ`.
 
 * `Sole` [proof/LR/GroundAgree.agda:292](../proof/LR/GroundAgree.agda)
+* `⊑-unique` [proof/LR/PrecisionUnique.agda:94](../proof/LR/PrecisionUnique.agda),
+  `sole-here` [proof/LR/GroundAgree.agda:295](../proof/LR/GroundAgree.agda),
+  `pair←` [proof/LR/GroundAgree.agda:333](../proof/LR/GroundAgree.agda),
+  `only⊑` [proof/LR/Positions.agda:265](../proof/LR/Positions.agda),
+  `at-unique` [proof/LR/Positions.agda:89](../proof/LR/Positions.agda)
 
 ## Why `gonly` is kept
 
@@ -1459,6 +1561,14 @@ related types.  The casts are evidence `c : C ∼ A` embedded by `⌈_⌉`
 * `•⊑` [proof/LR/CastPrecision.agda:148](../proof/LR/CastPrecision.agda)
 * `⟨⟩⊑⟨⟩` [proof/LR/CastPrecision.agda:168](../proof/LR/CastPrecision.agda)
 * `⊑⟨⟩` [proof/LR/CastPrecision.agda:180](../proof/LR/CastPrecision.agda)
+* the congruences: `x⊑x` [proof/LR/CastPrecision.agda:108](../proof/LR/CastPrecision.agda),
+  `ƛ⊑ƛ` [proof/LR/CastPrecision.agda:113](../proof/LR/CastPrecision.agda),
+  `·⊑·` [proof/LR/CastPrecision.agda:118](../proof/LR/CastPrecision.agda),
+  `Λ⊑Λ` [proof/LR/CastPrecision.agda:124](../proof/LR/CastPrecision.agda),
+  `κ⊑κ` [proof/LR/CastPrecision.agda:155](../proof/LR/CastPrecision.agda),
+  `⊕⊑⊕` [proof/LR/CastPrecision.agda:159](../proof/LR/CastPrecision.agda)
+* the context `γ`: `PrecCtx` [proof/LR/CastPrecision.agda:54](../proof/LR/CastPrecision.agda),
+  `_∋ᵖ_⦂_` [proof/LR/CastPrecision.agda:59](../proof/LR/CastPrecision.agda)
 
 ## What the relation must handle
 
@@ -1685,6 +1795,10 @@ remaining case (option B of [plan.md](plan.md), Decisions); making a
 `ν̅` under a `∀X` cross allocate once, when its cast meets a value,
 would remove it, at the price of a departure from c26 (plan, "Later").
 
+* a replay world: `replayW` [proof/LR/Replay.agda:160](../proof/LR/Replay.agda);
+  the replayed run: `replaySteps` [proof/LR/Replay.agda:131](../proof/LR/Replay.agda),
+  `replay-arrive` [proof/LR/Replay.agda:145](../proof/LR/Replay.agda)
+
 ## Worlds
 
 In this section `α` ranges over left store names and `β` over right
@@ -1738,8 +1852,15 @@ fundamental lemma a type variable closed by the store name `α` reads
 its values by that entry (`FundI`).  "Examples: partners", in the
 value relation, works two partners through.
 
-* `Tag` [proof/LR/Desc.agda:79](../proof/LR/Desc.agda)
+* `Tag` [proof/LR/Desc.agda:114](../proof/LR/Desc.agda)
   (`Partner` here)
+* the parts of a world: `ΔL` [proof/LR/World.agda:127](../proof/LR/World.agda),
+  `ΔR` is `storeR` [proof/LR/World.agda:130](../proof/LR/World.agda),
+  `ΔR, ΘR` is `ΔR` [proof/LR/World.agda:128](../proof/LR/World.agda),
+  `pre` [proof/LR/World.agda:131](../proof/LR/World.agda),
+  `ΣR` [proof/LR/World.agda:132](../proof/LR/World.agda),
+  `partner` is `tag` [proof/LR/World.agda:129](../proof/LR/World.agda)
+* an ordinary world: `world` [proof/LR/World.agda:137](../proof/LR/World.agda)
 
 Left terms are over `ΔL` and right terms over `ΔR`; partners, entries
 and interpretations may name any right name, of `ΔR, ΘR`.
@@ -1760,7 +1881,15 @@ right store and the list of all right names only grow at their new
 ends.  (The Agda, being de Bruijn, also has renamings `ρR` of all the
 right names and `ρS` of the right store;
 `Grows` and `Coh` force both to be the inclusions, which are the
-identity on names.)
+identity on names.)  In the Agda condition 1 is `coh` and `grows`, 2 is
+`tags≡` and 3 is `ΣR⊒`:
+`ρL` [proof/LR/World.agda:149](../proof/LR/World.agda),
+`Coh` [proof/LR/World.agda:96](../proof/LR/World.agda),
+`Grows` [proof/LR/World.agda:107](../proof/LR/World.agda),
+`StoreRen` [proof/LR/World.agda:115](../proof/LR/World.agda).
+`ρL` of an entry and of a partner is
+`renameEntry` [proof/LR/Desc.agda:172](../proof/LR/Desc.agda),
+`renameTag` [proof/LR/Desc.agda:178](../proof/LR/Desc.agda).
 
 *Why each condition.*  Extensions are the futures in which related
 values must stay related, so the relation is closed under them.
@@ -1811,7 +1940,7 @@ left-only clause's world does not read its `NewOnly`, so `allOnly` and
 differs.  The tag `t` is chosen by the producer
 of the clause (Finding F2 below).  Their extensions of `w` are
 `pairW⊒ w np t` and `onlyW⊒ w no t`
-([proof/LR/WorldProps.agda:477](../proof/LR/WorldProps.agda)).
+([proof/LR/WorldProps.agda:486](../proof/LR/WorldProps.agda)).
 
 Example: in `(ΛX. λx:X. x) [ℕ]` against itself (both sides
 instantiate, `•⊑•`), the binders allocate `α := ℕ` and `β := ℕ`, and
@@ -1825,6 +1954,13 @@ representation.  In the example the entry says nothing about the left
 binding `α := ℕ`; the left reveal's unseal `α ♭ ℕ` meets the entry's
 left representation `ℕ` because the consumer chose the entry to match.
 
+* `Step1` [proof/LR/World.agda:77](../proof/LR/World.agda),
+  `β` is `βᴺ` [proof/LR/World.agda:197](../proof/LR/World.agda),
+  `onlyW` [proof/LR/World.agda:223](../proof/LR/World.agda),
+  `newTags` [proof/LR/World.agda:174](../proof/LR/World.agda),
+  `pairW⊒` [proof/LR/WorldProps.agda:473](../proof/LR/WorldProps.agda),
+  `onlyW⊒` [proof/LR/WorldProps.agda:486](../proof/LR/WorldProps.agda)
+
 ## Entries and descriptors
 
 An **entry** is syntax that names a relation between left values and
@@ -1833,7 +1969,9 @@ entries, the interpretations' leaves are entries, and a `∀` clause's
 new left name has one.  The **decoding relation** `Vl ⊑ᴾ⟦ e ⟧ Vr`
 says which values the entry `e` relates.  It takes a relation `P` for
 the entry's core; the value relation (below) says which `P` an entry
-uses.
+uses.  In the Agda the decoding relation is the function `entry` with
+its helpers; the table under "In the Agda", at the end of this
+subsection, gives the counterpart of each rule.
 
 Entries are over a left store `ΔL` and right names `ΔR, ΘR`, with
 `α ∈ ΔL` and `β ∈ ΔR, ΘR`:
@@ -2081,22 +2219,59 @@ outermost first, around the core:
                                     ωs = [rseal β₁, …]
     rseal β, rtag β               the wrappers rseal β, rtag β (Wrap)
     leftTy(S), rightTy(S)         repL, repR; entryTy for an entry
-    ⊑ᴾ⟦ e ⟧                       peelL then peelR
+    ⊑ᴾ⟦ e ⟧                       entry (next table)
 
-* `Wrap` [proof/LR/Desc.agda:62](../proof/LR/Desc.agda)
-* `Desc` [proof/LR/Desc.agda:66](../proof/LR/Desc.agda)
-* `Entry` [proof/LR/Desc.agda:73](../proof/LR/Desc.agda)
-* `leftTy` [proof/LR/Desc.agda:90](../proof/LR/Desc.agda)
-* `repL` [proof/LR/Desc.agda:98](../proof/LR/Desc.agda)
-* `WFDesc` [proof/LR/Desc.agda:157](../proof/LR/Desc.agda)
-* `PairEntry` [proof/LR/Desc.agda:176](../proof/LR/Desc.agda)
-* `OnlyEntry` [proof/LR/Desc.agda:185](../proof/LR/Desc.agda)
+The decoding relation has no definition of its own, generic in `P`.
+Its counterpart is `entry d n w e`, which is `⊑ᴾ⟦ e ⟧` at the one `P`
+that the value relation uses, `contents` ("Entries" in the value
+relation).  It is a function by recursion on the layers, defined
+mutually with `𝒱` in `proof/LR/Relation.agda`, with one helper for each
+kind of layer:
+
+| here | in the Agda |
+|---|---|
+| `Vl ⊑ᴾ⟦ e ⟧ Vr` | `entry d n w e Vl Vr` [proof/LR/Relation.agda:380](../proof/LR/Relation.agda) |
+| rule (lseal α), outermost seal | the first clause of `entry` |
+| rule (lseal α), further seals | `peelL` [proof/LR/Relation.agda:385](../proof/LR/Relation.agda), its clause for `X ∷ Xs` |
+| "`Vl` is sealed by `α` at `R`" | `IsSeal` [proof/LR/Relation.agda:169](../proof/LR/Relation.agda), with `R` given by `repL` [proof/LR/Desc.agda:135](../proof/LR/Desc.agda) |
+| rules (rseal β) and (rtag β) | `peelR` [proof/LR/Relation.agda:392](../proof/LR/Relation.agda), its clause for `W ∷ Ys`, which calls `peelW` [proof/LR/Relation.agda:229](../proof/LR/Relation.agda) |
+| "`Vr` is sealed by `β` at `R`" | `IsSealᴿ` [proof/LR/Relation.agda:174](../proof/LR/Relation.agda), with `R` given by `repR` [proof/LR/Desc.agda:141](../proof/LR/Desc.agda) |
+| "`Vr` is injected at `β`" | `IsInjVarᴿ` [proof/LR/Relation.agda:181](../proof/LR/Relation.agda) |
+| rule (core) | `peelR`, its clause for `[]` |
+| `P` | `contents d n w m` [proof/LR/Relation.agda:398](../proof/LR/Relation.agda), with the mode `m` given by `modeOf` [proof/LR/Relation.agda:301](../proof/LR/Relation.agda) |
+
+Example: for `e = lseal α (rseal β D)`, that is
+`seals α [] [ rseal β ] D`, the call `entry d n w e (V ⟨ s ⟩) (V′ ⟨ s′ ⟩)`
+computes to
+
+    IsSeal α (leftTy D) s
+      × (IsSealᴿ (ιʷ w) β (rightTy D) s′ × contents d n w later D V V′)
+
+which is the derivation of example 1, read from the bottom up.
+
+* `Wrap` [proof/LR/Desc.agda:72](../proof/LR/Desc.agda)
+* `Desc` [proof/LR/Desc.agda:99](../proof/LR/Desc.agda)
+* `Entry` [proof/LR/Desc.agda:108](../proof/LR/Desc.agda)
+* `leftTy` [proof/LR/Desc.agda:125](../proof/LR/Desc.agda)
+* `repL` [proof/LR/Desc.agda:135](../proof/LR/Desc.agda)
+* `WFDesc` [proof/LR/Desc.agda:196](../proof/LR/Desc.agda)
+* `PairEntry` [proof/LR/Desc.agda:217](../proof/LR/Desc.agda)
+* `OnlyEntry` [proof/LR/Desc.agda:226](../proof/LR/Desc.agda)
+* the core `desc(p, env, envR)`: `desc` [proof/LR/Desc.agda:100](../proof/LR/Desc.agda);
+  `atom(A, A′, R)`: `atom` [proof/LR/Desc.agda:105](../proof/LR/Desc.agda),
+  with `R` an `AtomRel` [proof/LR/Desc.agda:80](../proof/LR/Desc.agda)
+* types of entries: `rightTy` [proof/LR/Desc.agda:129](../proof/LR/Desc.agda),
+  `repR` [proof/LR/Desc.agda:141](../proof/LR/Desc.agda),
+  `entryTy` [proof/LR/Desc.agda:122](../proof/LR/Desc.agda)
+* used by `WFDesc` and `OnlyEntry`: `RSealed` [proof/LR/Desc.agda:189](../proof/LR/Desc.agda),
+  `CoreStar` [proof/LR/Desc.agda:203](../proof/LR/Desc.agda),
+  `RightStar` [proof/LR/Desc.agda:209](../proof/LR/Desc.agda)
 
 ## Interpretations
 
 An **interpretation** `δ` of a correspondence `Φ` over `Δ`, `Δ′`, into
 a left store `ΔL` and right names `ΔR`
-(`Interp` [proof/LR/Relation.agda:96](../proof/LR/Relation.agda)),
+(`Interp` [proof/LR/Relation.agda:97](../proof/LR/Relation.agda)),
 has three parts:
 
     δl(X)      a type over ΔL, for each X ∈ Δ
@@ -2133,19 +2308,32 @@ The interpretations at the new names are typed at the new names'
 stores (`suc (ΔL w)` and `ΔRᴺ np`, or `ΔR w`), not at `pairW w np t`,
 so they do not depend on the tag.
 
+* `∅` is `closedI` [proof/LR/Relation.agda:161](../proof/LR/Relation.agda),
+  `envI` [proof/LR/Relation.agda:154](../proof/LR/Relation.agda),
+  `extPairI` [proof/LR/Relation.agda:144](../proof/LR/Relation.agda),
+  `extOnlyI` [proof/LR/Relation.agda:149](../proof/LR/Relation.agda)
+* `δ↑e` is `_↑ᴵ_` [proof/LR/Relation.agda:129](../proof/LR/Relation.agda),
+  `δ↑ᴾnp` is `_↑ᴾ_` [proof/LR/Relation.agda:134](../proof/LR/Relation.agda),
+  `δ↑ᴼno` is `_↑ᴼ_` [proof/LR/Relation.agda:139](../proof/LR/Relation.agda),
+  `transportI` [proof/LR/Relation.agda:121](../proof/LR/Relation.agda)
+
 ## Shapes of values
 
 * A right value `Vr` is **typed at `T` in `w`**, `Typed_w(T, Vr)`, if
   every name in `T` is in `ΔR` and `⟨ ΔR , ΣR , ∅ ⟩ ⊢ Vr ⦂ T`
-  (`Typedᴿ` [proof/LR/Relation.agda:186](../proof/LR/Relation.agda)).
+  (`Typedᴿ` [proof/LR/Relation.agda:187](../proof/LR/Relation.agda)).
   *Why:* the function clause asks for typed right arguments, since the
   fundamental lemma's `λ` case types the substituted body, and the
   cast lemma assumes a typed right value (see `ΣR` above).  Results of
   runs are typed by preservation, so no other clause asks.
 * `V` is an **injection at the ground `G`** if `V = W ⟨ c ! ⟩` with
-  `c : C ⇝ G`, where `G ::= ι | ★⇒★ | ∀★ | α`.
+  `c : C ⇝ G`, where `G ::= ι | ★⇒★ | ∀★ | α`
+  (`IsInjBase` [proof/LR/Relation.agda:194](../proof/LR/Relation.agda),
+  `IsInj⇒` [proof/LR/Relation.agda:198](../proof/LR/Relation.agda),
+  `IsInj∀` [proof/LR/Relation.agda:202](../proof/LR/Relation.agda),
+  `IsInjVarᴿ` [proof/LR/Relation.agda:181](../proof/LR/Relation.agda)).
 * `injOf(p, Vr)`
-  (`injOf` [proof/LR/Relation.agda:221](../proof/LR/Relation.agda)),
+  (`injOf` [proof/LR/Relation.agda:222](../proof/LR/Relation.agda)),
   the ground at which a left-only `∀` into `★` says its right value is
   injected, holds if
   - `p = ⇒⊑★ q r` and `Vr` is an injection at `★⇒★`;
@@ -2165,13 +2353,13 @@ so they do not depend on the tag.
 ## The value relation 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
 Directions
-(`Dir` [proof/LR/Relation.agda:93](../proof/LR/Relation.agda)):
+(`Dir` [proof/LR/Relation.agda:94](../proof/LR/Relation.agda)):
 `d ::= ≺ | ≻`; `≺` counts the left program's steps, `≻` the right
 program's.  For `p : Φ ⊢ A ⊑ A′`, an interpretation `δ` of `Φ` at `w`,
 a left value `Vl` over `ΔL(w)` and a right value `Vr` over `ΔR(w)`,
 `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` is defined below, mutually with the clauses at
 `★` (`𝒮`), the guarded relations `G` and `Gᵇ`, and entries
-(`𝒱` [proof/LR/Relation.agda:306](../proof/LR/Relation.agda)).
+(`𝒱` [proof/LR/Relation.agda:307](../proof/LR/Relation.agda)).
 A clause leaves `w` and `δ` implicit when it does not change them, and
 "everything" and "nothing" are the full and the empty relation.
 `ℰᵈₙ⟦ p ⟧` and `ℰᵈₙ[ 𝒲 ]` are the expression relation (next section).
@@ -2277,7 +2465,7 @@ right must be injected at the left's ground.
 **The guard.**  In `≻` the left's steps are not counted, and left-only
 operations (a projection `？α`, a reveal, an instantiation) happen at
 precisions whose right type is `★`.  The guarded relation `G`
-(`G` [proof/LR/Relation.agda:337](../proof/LR/Relation.agda)) reads
+(`G` [proof/LR/Relation.agda:339](../proof/LR/Relation.agda)) reads
 stage `k` at stage `k + 1`, or stage `k + 1` on a smaller left term:
 
     G₀⟦ p ⟧            =  everything
@@ -2302,7 +2490,7 @@ stage would drop twice for one guard, and the fundamental lemma's `•⊑`
 case at `B = ★` fails (`GTSFImp/notes/logrel-dgg.md`, Section 7, F2).
 The new name's entry is read as every entry is; Section 15, R4, checks
 that it gives the `•⊑` case the budget it needs.
-`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:355](../proof/LR/Relation.agda))
+`Gᵇ` (`Gᵇ` [proof/LR/Relation.agda:357](../proof/LR/Relation.agda))
 is `G` at a body of a left-only `∀` into `★`.  A body is not a
 variable and its bound variable occurs in it, so `★⊑★`, `ι⊑★`, `X⊑★`
 and `bot⊑★` are not bodies; `∀⊑ᴸ` is never below `★`.  *Why a
@@ -2384,9 +2572,22 @@ the clauses at `★` are `star`
 `baseInj`), `funStar` and `allDeadStar` (with `allDead`).  The
 signatures use `Rel w`, a relation between left terms over `ΔL(w)`
 and right terms over the right store of `w`, and `IRel Δ Δ′`, such a
-relation at every world `w` and interpretation at `w`.  Decoding
-`⊑ᴾ⟦ e ⟧` is `peelL` then `peelR`, and a right layer is `peelW`.  The
-`∀⊑∀` clause in the Agda:
+relation at every world `w` and interpretation at `w`.  `𝒮ᵈₙ⟦ p ⟧` has
+no definition of its own: it stands for the function in the table.
+
+| here | in the Agda |
+|---|---|
+| `𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr` | `𝒱 d n p w δ Vl Vr` [proof/LR/Relation.agda:307](../proof/LR/Relation.agda) |
+| `𝒱ᵈₙ′⟦ p ⟧`, for `n′ ≤ n` | `𝒱≤` [proof/LR/Relation.agda:331](../proof/LR/Relation.agda) |
+| `entryᵈₙ(e) Vl Vr` | `entry d n w e Vl Vr` [proof/LR/Relation.agda:380](../proof/LR/Relation.agda) ("Entries and descriptors") |
+| `contentsᵈₙ,ₘ(D)` | `contents d n w m D` [proof/LR/Relation.agda:398](../proof/LR/Relation.agda), with `m` a `Mode` [proof/LR/Relation.agda:298](../proof/LR/Relation.agda) from `modeOf` [proof/LR/Relation.agda:301](../proof/LR/Relation.agda) |
+| `𝒮ᵈₙ⟦ ★⊑★ ⟧` | `star` [proof/LR/Relation.agda:409](../proof/LR/Relation.agda) and `starGround` [proof/LR/Relation.agda:413](../proof/LR/Relation.agda); its case `G = α` is `tagRel` [proof/LR/Relation.agda:423](../proof/LR/Relation.agda) |
+| `𝒮ᵈₙ⟦ ι⊑★ ⟧` | `baseInj` [proof/LR/Relation.agda:207](../proof/LR/Relation.agda) |
+| `𝒮ᵈₙ⟦ ⇒⊑★ p q ⟧` | `funStar` [proof/LR/Relation.agda:441](../proof/LR/Relation.agda) |
+| `𝒮ᵈₙ⟦ ∀⊑★ p ⟧` | `allDeadStar` [proof/LR/Relation.agda:509](../proof/LR/Relation.agda) |
+| `Gₙ⟦ p ⟧`, `Gᵇₙ⟦ p ⟧` | `G` [proof/LR/Relation.agda:339](../proof/LR/Relation.agda), `Gᵇ` [proof/LR/Relation.agda:357](../proof/LR/Relation.agda) |
+
+The `∀⊑∀` clause in the Agda:
 
     allPair d n p w δ Vl Vr =
       ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
@@ -2396,22 +2597,24 @@ relation at every world `w` and interpretation at `w`.  Decoding
               ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
           (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
 
-* `peelW` [proof/LR/Relation.agda:228](../proof/LR/Relation.agda)
-* `entry` [proof/LR/Relation.agda:378](../proof/LR/Relation.agda)
-* `peelL` [proof/LR/Relation.agda:383](../proof/LR/Relation.agda)
-* `peelR` [proof/LR/Relation.agda:390](../proof/LR/Relation.agda)
-* `contents` [proof/LR/Relation.agda:396](../proof/LR/Relation.agda)
-* `star` [proof/LR/Relation.agda:404](../proof/LR/Relation.agda)
-* `starGround` [proof/LR/Relation.agda:408](../proof/LR/Relation.agda)
-* `tagRel` [proof/LR/Relation.agda:418](../proof/LR/Relation.agda)
-* `funRel` [proof/LR/Relation.agda:426](../proof/LR/Relation.agda)
-* `funStar` [proof/LR/Relation.agda:436](../proof/LR/Relation.agda)
-* `allPair` [proof/LR/Relation.agda:443](../proof/LR/Relation.agda)
-* `allOnly` [proof/LR/Relation.agda:455](../proof/LR/Relation.agda)
-* `allLink` [proof/LR/Relation.agda:467](../proof/LR/Relation.agda)
-* `allOnlyG` [proof/LR/Relation.agda:481](../proof/LR/Relation.agda)
-* `allDead` [proof/LR/Relation.agda:496](../proof/LR/Relation.agda)
-* `allDeadStar` [proof/LR/Relation.agda:504](../proof/LR/Relation.agda)
+* `peelW` [proof/LR/Relation.agda:229](../proof/LR/Relation.agda)
+* `entry` [proof/LR/Relation.agda:380](../proof/LR/Relation.agda)
+* `peelL` [proof/LR/Relation.agda:385](../proof/LR/Relation.agda)
+* `peelR` [proof/LR/Relation.agda:392](../proof/LR/Relation.agda)
+* `contents` [proof/LR/Relation.agda:398](../proof/LR/Relation.agda)
+* `star` [proof/LR/Relation.agda:409](../proof/LR/Relation.agda)
+* `starGround` [proof/LR/Relation.agda:413](../proof/LR/Relation.agda)
+* `tagRel` [proof/LR/Relation.agda:423](../proof/LR/Relation.agda)
+* `funRel` [proof/LR/Relation.agda:431](../proof/LR/Relation.agda)
+* `funStar` [proof/LR/Relation.agda:441](../proof/LR/Relation.agda)
+* `allPair` [proof/LR/Relation.agda:448](../proof/LR/Relation.agda)
+* `allOnly` [proof/LR/Relation.agda:460](../proof/LR/Relation.agda)
+* `allLink` [proof/LR/Relation.agda:472](../proof/LR/Relation.agda)
+* `allOnlyG` [proof/LR/Relation.agda:486](../proof/LR/Relation.agda)
+* `allDead` [proof/LR/Relation.agda:501](../proof/LR/Relation.agda)
+* `allDeadStar` [proof/LR/Relation.agda:509](../proof/LR/Relation.agda)
+* `Rel` [proof/LR/World.agda:165](../proof/LR/World.agda),
+  `IRel` [proof/LR/Relation.agda:107](../proof/LR/Relation.agda)
 
 ## Monotonicity and downward closure
 
@@ -2421,7 +2624,7 @@ Example: if `Vl` and `Vr` are related at `∀⊑∀ p` in `w` and
 `e₂ ∘ e₁ : w₂ ⊒ w` and the same new names, with the same tag.  So the
 `∀` clauses are monotone by `⊒-trans` alone, and downward closed in
 the stage by `𝒱≤-cast`
-([proof/LR/Monotone.agda:265](../proof/LR/Monotone.agda)) alone,
+([proof/LR/Monotone.agda:266](../proof/LR/Monotone.agda)) alone,
 since a leaf, an entry, does not depend on the stage.  Equivalent
 interpretations have equal leaves (`leaf≡` in
 `_≈ᴵ_` [proof/LR/InterpProps.agda:43](../proof/LR/InterpProps.agda)).
@@ -2429,6 +2632,11 @@ interpretations have equal leaves (`leaf≡` in
 A lemma that maps a clause (monotonicity, downward closure, the
 interpretation lemmas, the conversion lemma's `∀` rows) keeps the tag:
 it is `map₂ (ℰᵍ-map …) (f e le np)`.
+
+* `𝒱-mono` [proof/LR/Monotone.agda:585](../proof/LR/Monotone.agda),
+  `𝒱-down` [proof/LR/Monotone.agda:925](../proof/LR/Monotone.agda),
+  `⊒-trans` [proof/LR/WorldProps.agda:452](../proof/LR/WorldProps.agda),
+  `ℰᵍ-map` [proof/LR/InterpProps.agda:161](../proof/LR/InterpProps.agda)
 
 ## The expression relation
 
@@ -2440,7 +2648,7 @@ The expression relation is generic in a value relation `𝒲` that gives,
 for every stage `n′ ≤ n` and extension `e : w′ ⊒ w`, a relation
 `𝒲ₙ′(e)` between left terms over `ΔL(w′)` and right terms over
 `ΔR(w′)` (`VRel`).  `ℰᵈₙ[ 𝒲 ] w Ml Mr`
-(`ℰᵍ` [proof/LR/Relation.agda:257](../proof/LR/Relation.agda)) holds
+(`ℰᵍ` [proof/LR/Relation.agda:258](../proof/LR/Relation.agda)) holds
 if one of these holds:
 
     in ≺:
@@ -2458,7 +2666,7 @@ if one of these holds:
 A right `blame` is never allowed unless the left also blames.
 
 `Arrive(𝒲ₙ′, χsL, χsR, Vl, Vr)`
-(`Arrive` [proof/LR/Relation.agda:246](../proof/LR/Relation.agda))
+(`Arrive` [proof/LR/Relation.agda:247](../proof/LR/Relation.agda))
 holds if `𝒲ₙ′(e) Vl Vr` for some extension `e : w′ ⊒ w` into a world
 `w′` over the two final stores, namely:
 
@@ -2487,13 +2695,17 @@ The expression relation at a derivation reads `𝒱` in each future:
 
     ℰᵈₙ⟦ p ⟧ w δ  =  ℰᵈₙ[ 𝒲 ] w,   where 𝒲ₙ′(e) = 𝒱ᵈₙ′⟦ p ⟧ w′ (δ↑e)
 
-(`ℰ` [proof/LR/Relation.agda:513](../proof/LR/Relation.agda)).  The
+(`ℰ` [proof/LR/Relation.agda:518](../proof/LR/Relation.agda)).  The
 cast lemma and the fundamental lemma's environments also ask for the
 right value to be typed (see `Typed` above for why):
 
     𝒱ᵀᵈₙ⟦ p ⟧ w δ Vl Vr  iff  Typed_w(δr(A′), Vr) and 𝒱ᵈₙ⟦ p ⟧ w δ Vl Vr
 
-(`𝒱ᵀ` [proof/LR/Relation.agda:523](../proof/LR/Relation.agda)).
+(`𝒱ᵀ` [proof/LR/Relation.agda:528](../proof/LR/Relation.agda)).
+
+* `VRel` [proof/LR/Relation.agda:241](../proof/LR/Relation.agda),
+  `Runs` [proof/LR/Steps.agda:56](../proof/LR/Steps.agda),
+  `stepExt` [proof/LR/WorldProps.agda:197](../proof/LR/WorldProps.agda)
 
 ## Finding F2: the producer chooses the new left name's tag
 
@@ -2593,6 +2805,10 @@ reveal at a pair clause (`RevealSubst`'s `revV`) reads its hypothesis
 once as `tr`, returns the tag `proj₁ tr`, and feeds
 `ℰ-down d k≤ p _ (… (proj₂ tr))` to the body at every `k ≤ n′`.
 
+* `tG` [proof/LR/CaseLGen.agda:384](../proof/LR/CaseLGen.agda),
+  `caseInstOnly` [proof/LR/CaseInstInst.agda:264](../proof/LR/CaseInstInst.agda),
+  `revV` [proof/LR/RevealSubst.agda:1287](../proof/LR/RevealSubst.agda)
+
 ## The fundamental lemma
 
 The semantic judgment `Φ ∣ γ ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ p`
@@ -2631,7 +2847,7 @@ compatibility lemma per rule: `compat-x`, `compat-κ`, `compat-ƛ`, `compat-·`,
   `(nothing, entry)` for `Λ⊑` (`tagO`), since the body's `x ⟨ X! ⟩` is
   read against the right's `y`.
 * `compat-•⊑•` and `compat-•⊑`
-  ([proof/LR/CompatTyApp.agda:50](../proof/LR/CompatTyApp.agda)) are the
+  ([proof/LR/CompatTyApp.agda:50](../proof/LR/CompatTyApp.agda), and 75) are the
   consumers.  A type application is a binder (`tyApp`) over the
   operator: the operators run to values related at `∀⊑∀ p` (at
   `∀⊑ p`), a bind (`ℰ-bind₂`) whose plugs are the binders, and the
@@ -2652,6 +2868,29 @@ reduction
 `ℰ-anti-≻`), uniqueness of two-context derivations
 (`proof/LR/PrecisionUnique.agda`).
 
+* `close η σ M`: `close` [proof/LR/Semantic.agda:56](../proof/LR/Semantic.agda)
+* the compatibility lemmas: `compat-x` [proof/LR/CompatTerm.agda:59](../proof/LR/CompatTerm.agda),
+  `compat-κ` [proof/LR/CompatTerm.agda:72](../proof/LR/CompatTerm.agda),
+  `compat-ƛ` [proof/LR/CompatTerm.agda:98](../proof/LR/CompatTerm.agda),
+  `compat-·` [proof/LR/CompatTerm.agda:140](../proof/LR/CompatTerm.agda),
+  `compat-⊕` [proof/LR/CompatTerm.agda:222](../proof/LR/CompatTerm.agda),
+  `compat-Λ⊑Λ` [proof/LR/CompatLam.agda:134](../proof/LR/CompatLam.agda),
+  `compat-Λ⊑` [proof/LR/CompatLamOnly.agda:460](../proof/LR/CompatLamOnly.agda),
+  `compat-•⊑•` [proof/LR/CompatTyApp.agda:50](../proof/LR/CompatTyApp.agda),
+  `compat-•⊑` [proof/LR/CompatTyApp.agda:75](../proof/LR/CompatTyApp.agda),
+  `compat-⟨⟩` [proof/LR/CompatCast.agda:488](../proof/LR/CompatCast.agda),
+  `compat-⊑⟨⟩` [proof/LR/CompatCast.agda:521](../proof/LR/CompatCast.agda)
+* the fields of `FundI`: `tagP` [proof/LR/Semantic.agda:70](../proof/LR/Semantic.agda),
+  `tagO` [proof/LR/Semantic.agda:73](../proof/LR/Semantic.agda),
+  `entL` [proof/LR/Semantic.agda:77](../proof/LR/Semantic.agda),
+  `rsealP` [proof/LR/Semantic.agda:78](../proof/LR/Semantic.agda),
+  `noOrphan` [proof/LR/Semantic.agda:81](../proof/LR/Semantic.agda)
+* supporting lemmas: `𝒱-mono` [proof/LR/Monotone.agda:585](../proof/LR/Monotone.agda),
+  `𝒱-down` [proof/LR/Monotone.agda:925](../proof/LR/Monotone.agda),
+  `ℰ-bind₂` [proof/LR/Expression.agda:348](../proof/LR/Expression.agda),
+  `ℰ-anti-≻` [proof/LR/Expression.agda:174](../proof/LR/Expression.agda),
+  `⊑-unique` [proof/LR/PrecisionUnique.agda:94](../proof/LR/PrecisionUnique.agda)
+
 ## The binder's body is an evaluation context
 
 Example: `plug (bodyν ℕ c) L = (ν:= ℕ ∙ L ⟨ c ⟩)`.  The binder's body
@@ -2661,6 +2900,12 @@ inside a binder (`ν-↠`, `ν-steps`) rename `A` and `c` along the run's
 embedding: after the body allocates `γ := 𝔹`, the binder is
 `ν:= ⇑A ∙ L′ ⟨ renameᵐ⇝ (keep wk) c ⟩`.  There is no frame for `V α`,
 which always applies a value.
+
+* `Frame` [proof/LR/Frame.agda:25](../proof/LR/Frame.agda),
+  `bodyν` [proof/LR/Frame.agda:31](../proof/LR/Frame.agda),
+  `plug` [proof/LR/Frame.agda:40](../proof/LR/Frame.agda),
+  `ν-↠` [proof/LR/FrameProps.agda:211](../proof/LR/FrameProps.agda),
+  `ν-steps` [proof/LR/FrameProps.agda:203](../proof/LR/FrameProps.agda)
 
 ## The cast lemma
 
@@ -2686,7 +2931,7 @@ of an induction hypothesis; `CastCaseL c` is the left cast alone, the
 right value unmoved.
 
 `castLemma : CastLemma`
-([proof/LR/CastInduction.agda:640](../proof/LR/CastInduction.agda))
+([proof/LR/CastInduction.agda:641](../proof/LR/CastInduction.agda))
 proves it for every row, with no premise, by well-founded recursion on
 the sum of the casts' sizes (`castSize`); the induction hypothesis
 `Below k` and the row type `CaseAt c c′ p r` are in
@@ -2768,6 +3013,22 @@ The rows were found to be reachable by compiled programs
 `⊑⟨⟩`) needs only `？(id ★ ↦ id ★)`
 (`castLemmaR` [proof/LR/CastLemmaR.agda:35](../proof/LR/CastLemmaR.agda)).
 
+* the statement: `CastCase` [proof/LR/CastLemma.agda:976](../proof/LR/CastLemma.agda),
+  `CastCaseL` [proof/LR/CastLemma.agda:994](../proof/LR/CastLemma.agda),
+  `VarI` [proof/LR/CastLemma.agda:315](../proof/LR/CastLemma.agda)
+* the induction: `castSize` [proof/Consistency.agda:82](../proof/Consistency.agda),
+  `Below` [proof/LR/CastRows.agda:33](../proof/LR/CastRows.agda),
+  `CaseAt` [proof/LR/CastRows.agda:39](../proof/LR/CastRows.agda),
+  `castLemmaL` [proof/LR/CastInductionL.agda:213](../proof/LR/CastInductionL.agda),
+  `dropIdR` [proof/LR/CastLemma.agda:1005](../proof/LR/CastLemma.agda)
+* validity of right casts: `ValidR` [proof/LR/CastCases2.agda:244](../proof/LR/CastCases2.agda),
+  `validAt` [proof/LR/CastLemma.agda:963](../proof/LR/CastLemma.agda),
+  `case↦↦` [proof/LR/CastCases2.agda:266](../proof/LR/CastCases2.agda)
+* replay: `ℰ-replay≻ᵛ` [proof/LR/Replay.agda:341](../proof/LR/Replay.agda),
+  `ℰ-replay≺ᵛ` [proof/LR/Replay.agda:374](../proof/LR/Replay.agda),
+  `LStage` [proof/LR/LemmaL.agda:230](../proof/LR/LemmaL.agda),
+  `antiR₁⁺` [proof/LR/CastLemma.agda:1152](../proof/LR/CastLemma.agda)
+
 ## The cast lemma's hypotheses at an `rvar` (`rvN`)
 
 `CastHyp`'s field `rvN` says that every `rvar` `Y` (of the source or
@@ -2784,6 +3045,9 @@ evidence (`VarILink.tagAt`, `projAt`): `VarI` sees only
 (`CompatCast`'s hypotheses) the caller takes `⦃ NoRv Φ ⦄` instead.
 
 * `CastHyp` [proof/LR/CastLemma.agda:385](../proof/LR/CastLemma.agda)
+* `rvN` [proof/LR/CastLemma.agda:410](../proof/LR/CastLemma.agda),
+  `tagAt` [proof/LR/VarILink.agda:57](../proof/LR/VarILink.agda),
+  `projAt` [proof/LR/VarILink.agda:69](../proof/LR/VarILink.agda)
 
 ## Lemma L: the left value against the right's instantiation
 
@@ -2833,9 +3097,17 @@ taken from the reservation.
 L does not remove replay: it reads the hypothesis at a world in which
 `β₁` is new while later right names exist, which is a reserved name.
 
-* `Path` [proof/LR/LemmaL.agda:156](../proof/LR/LemmaL.agda)
-* `linkAt` [proof/LR/LemmaL.agda:210](../proof/LR/LemmaL.agda)
-* `L` [proof/LR/LemmaL.agda:759](../proof/LR/LemmaL.agda)
+* `Path` [proof/LR/LemmaL.agda:157](../proof/LR/LemmaL.agda)
+* `linkAt` [proof/LR/LemmaL.agda:211](../proof/LR/LemmaL.agda)
+* `L` [proof/LR/LemmaL.agda:760](../proof/LR/LemmaL.agda)
+* `here` [proof/LR/LemmaL.agda:158](../proof/LR/LemmaL.agda),
+  `under-only` [proof/LR/LemmaL.agda:160](../proof/LR/LemmaL.agda),
+  `under-link` [proof/LR/LemmaL.agda:163](../proof/LR/LemmaL.agda),
+  `L-here` [proof/LR/LemmaL.agda:385](../proof/LR/LemmaL.agda),
+  `takeAny` [proof/LR/LemmaL.agda:118](../proof/LR/LemmaL.agda),
+  `ℰ-world` [proof/LR/LemmaL.agda:90](../proof/LR/LemmaL.agda),
+  `ℰ-swap≺` [proof/LR/LemmaL.agda:473](../proof/LR/LemmaL.agda),
+  `ℰ-swap≻` [proof/LR/LemmaL.agda:499](../proof/LR/LemmaL.agda)
 
 ## The one row for a right `ν̅`
 
@@ -2870,6 +3142,12 @@ lives in a renamed environment that is not the cast's.  The row needs
 no validity premise: `inst-value` runs `Vr •` to a value.
 
 * `rightInstRow` [proof/LR/RightInst.agda:633](../proof/LR/RightInst.agda)
+* `path` [proof/LR/RightInst.agda:252](../proof/LR/RightInst.agda),
+  `nonVarL` [proof/LR/RightInst.agda:229](../proof/LR/RightInst.agda),
+  `wkRv` [proof/LR/RightInst.agda:220](../proof/LR/RightInst.agda),
+  `ℰ-bind₂ᵀ` [proof/LR/Expression.agda:463](../proof/LR/Expression.agda),
+  `ℰ-runR` [proof/LR/CastLemma.agda:1110](../proof/LR/CastLemma.agda),
+  `𝒱-ren` [proof/LR/SubstLemma.agda:336](../proof/LR/SubstLemma.agda)
 
 ## The link rows
 
@@ -2927,9 +3205,31 @@ copies the induction's dispatch (`instRow`, `bangRow`, `projRow`,
   `3⟨ℕ!⟩` sealed by `β` again.  A tag `(just β, …)` fails too: the
   right has no `β!` injection.
 
-* `linkRows` [proof/LR/LinkRows.agda:599](../proof/LR/LinkRows.agda)
+* `linkRows` [proof/LR/LinkRows.agda:600](../proof/LR/LinkRows.agda)
 * `genLinkVal` [proof/LR/LinkGen.agda:399](../proof/LR/LinkGen.agda)
 * `instLink` [proof/LR/LinkInst.agda:391](../proof/LR/LinkInst.agda)
+* the other rows: `linkToOnly↦` [proof/LR/LinkToOnly.agda:424](../proof/LR/LinkToOnly.agda),
+  `linkToOnly∀` [proof/LR/LinkToOnly.agda:436](../proof/LR/LinkToOnly.agda),
+  `onlyToLink` [proof/LR/LinkRowsOnly.agda:389](../proof/LR/LinkRowsOnly.agda),
+  `linkToLink` [proof/LR/LinkLL.agda:469](../proof/LR/LinkLL.agda),
+  `linkLL` [proof/LR/LinkLL.agda:368](../proof/LR/LinkLL.agda)
+* the dispatch: `linkRow` [proof/LR/CastInduction.agda:133](../proof/LR/CastInduction.agda),
+  `instRow` [proof/LR/LinkRows.agda:416](../proof/LR/LinkRows.agda),
+  `bangRow` [proof/LR/LinkRows.agda:300](../proof/LR/LinkRows.agda),
+  `projRow` [proof/LR/LinkRows.agda:323](../proof/LR/LinkRows.agda),
+  `genRow` [proof/LR/LinkRows.agda:509](../proof/LR/LinkRows.agda),
+  `case？？` [proof/LR/CaseBProj.agda:519](../proof/LR/CaseBProj.agda)
+* the impossible rows: `crossPLL` [proof/LR/CaseLAllShapes.agda:69](../proof/LR/CaseLAllShapes.agda),
+  `crossLPL` [proof/LR/CaseLAllShapes.agda:80](../proof/LR/CaseLAllShapes.agda),
+  `crossOLL` [proof/LR/CaseLAllShapes.agda:91](../proof/LR/CaseLAllShapes.agda),
+  `crossLOL` [proof/LR/CaseLAllShapes.agda:100](../proof/LR/CaseLAllShapes.agda),
+  `instLinkL` [proof/LR/CaseLAllShapes.agda:152](../proof/LR/CaseLAllShapes.agda),
+  `genLinkL` [proof/LR/CaseLAllShapes.agda:162](../proof/LR/CaseLAllShapes.agda)
+* helpers: `pairEntryOf` [proof/LR/LemmaL.agda:141](../proof/LR/LemmaL.agda),
+  `toKeptLink` [proof/LR/LinkGenRel.agda:103](../proof/LR/LinkGenRel.agda),
+  `fromKeptLink` [proof/LR/LinkGenRel.agda:216](../proof/LR/LinkGenRel.agda),
+  `δBO` [proof/LR/LinkRowsOnly.agda:125](../proof/LR/LinkRowsOnly.agda),
+  `srcOL≈` [proof/LR/LinkRowsOnly.agda:266](../proof/LR/LinkRowsOnly.agda)
 
 ## Case 7: reading a clause in another world
 
@@ -2950,6 +3250,15 @@ results are moved back by `𝒱-ren`.  `case7` and
 `case7o` take the right cast's validity (`ValidR`, as `case↦↦`):
 `Vr ⟨ νᶜ … ⟩` is a value by `♯-ν`.
 
+* `case7` [proof/LR/Case7.agda:60](../proof/LR/Case7.agda),
+  `case7o` [proof/LR/Case7.agda:40](../proof/LR/Case7.agda),
+  `MainP` [proof/LR/Case7Pair.agda:311](../proof/LR/Case7Pair.agda),
+  `MainO` [proof/LR/Case7Body.agda:294](../proof/LR/Case7Body.agda),
+  `MainG` [proof/LR/Case7Gen.agda:649](../proof/LR/Case7Gen.agda),
+  `midW` [proof/LR/Case7Gen.agda:624](../proof/LR/Case7Gen.agda),
+  `toGonly` [proof/LR/Case7Gen.agda:637](../proof/LR/Case7Gen.agda),
+  `ℰ-swap` [proof/LR/TagSwap.agda:33](../proof/LR/TagSwap.agda)
+
 ## The guarded left-only clause reuses the plain one
 
 At a body that is not a variable and contains one, `Gᵇ≻ₙ⟦ p ⟧` and
@@ -2959,6 +3268,11 @@ stage 0 is everything on both sides, and stage `k+1` is
 `funStar ≻ k` on both.  The dead clause's hypotheses (`hypDead`) extend the
 left only; the right is `CastHyp-↑` along `pairW⊒`.  Example: left
 `∀ᶜ (id ★)`, right `(Λ ($1 ⟨ℕ!⟩)) ⟨∀★!⟩`, at `∀X.★ ⊑ ★`.
+
+* `Gᵇ→𝒱` [proof/LR/CaseLAll.agda:84](../proof/LR/CaseLAll.agda),
+  `𝒱→Gᵇ` [proof/LR/CaseLAll.agda:99](../proof/LR/CaseLAll.agda),
+  `hypDead` [proof/LR/CaseLAll.agda:538](../proof/LR/CaseLAll.agda),
+  `CastHyp-↑` [proof/LR/CastLemma.agda:899](../proof/LR/CastLemma.agda)
 
 ## Where `GenSafe` comes from in the cast lemma
 
@@ -2972,6 +3286,11 @@ from its own leaf: `(nothing, entryᴼ no)` (`CaseLGen.tG`) or
 `(ƛ x)⟨ν(X! ↦ ？X)⟩`: `？α` applied to `W⟨α!⟩` reads
 `tag α = (nothing, E)`, the entry `X⊑★` needs.
 
+* `NotInst` [proof/LR/EagerCast.agda:34](../proof/LR/EagerCast.agda),
+  `genSafeS` [proof/LR/CaseLGen.agda:126](../proof/LR/CaseLGen.agda),
+  `tG` [proof/LR/CaseLGen.agda:384](../proof/LR/CaseLGen.agda),
+  `tP` [proof/LR/CaseGenGen.agda:335](../proof/LR/CaseGenGen.agda)
+
 ## `InstValue`: runs of `V α` and of a `ν̅` cast
 
 `inst-value` runs `V •` to a value, which is why `rightInstRow` needs
@@ -2982,6 +3301,7 @@ at `U ⟨ νᶜ (ν̅ᶜ d) ⟩`.  The side conditions `NonVar A` and `0 ∈ A` 
 it is applied to a name and run.
 
 * `inst-value` [proof/TypeSafety/InstValue.agda:524](../proof/TypeSafety/InstValue.agda)
+* `inst-cast-value` [proof/TypeSafety/InstValue.agda:536](../proof/TypeSafety/InstValue.agda)
 
 ## `compat-Λ⊑`: the right's run read once
 
@@ -2993,6 +3313,11 @@ run at each clause (`ℰ-stepReplay`).  Example: the right
 `(ƛ x) · (ƛ x)` runs one step to `ƛ x`.  Into `★` the injection is
 read off by a case split on `p` (`injOf≺`, `injOf≻`).
 
+* `compat-Λ⊑` [proof/LR/CompatLamOnly.agda:460](../proof/LR/CompatLamOnly.agda),
+  `no₀` [proof/LR/CompatLamOnly.agda:105](../proof/LR/CompatLamOnly.agda),
+  `injOf≺` [proof/LR/CompatLamOnly.agda:136](../proof/LR/CompatLamOnly.agda),
+  `injOf≻` [proof/LR/CompatLamOnly.agda:154](../proof/LR/CompatLamOnly.agda)
+
 ## `CompatCast`'s base cases at a variable
 
 The base cases at a variable are generic in the ground instance
@@ -3001,6 +3326,12 @@ cast embeds as a plain `_!`, not as a tag at a variable.  Example: for
 `ν ‼ Z ≡ ★∼X∼★`, `toW sL Z eq to★-cross` is `_! ⦃ X∼★ᶜ eq ⦄ (id α)`.
 `compat-⟨⟩` takes the cast lemma as an argument; `compat-⊑⟨⟩` uses
 `castLemmaR` (the right cast alone).
+
+* `tagO*` [proof/LR/CompatCast.agda:200](../proof/LR/CompatCast.agda),
+  `tagP*` [proof/LR/CompatCast.agda:216](../proof/LR/CompatCast.agda),
+  `projO*` [proof/LR/CompatCast.agda:234](../proof/LR/CompatCast.agda),
+  `projP*` [proof/LR/CompatCast.agda:245](../proof/LR/CompatCast.agda),
+  `toW` [proof/LR/CastLemma.agda:277](../proof/LR/CastLemma.agda)
 
 ## Finding F3: why the relation has linked variables
 
@@ -3049,6 +3380,11 @@ left-only entry, which holds: `repR Ys c ≡ ★` gives `RightStar Ys c`.
 Not a counterexample: these are the rows `linkToLink`, `linkLL` and
 `onlyToLink` of "The link rows", which are proved.
 
+* `flipHyp` [proof/LR/CastLemma.agda:857](../proof/LR/CastLemma.agda),
+  `linkToLink` [proof/LR/LinkLL.agda:469](../proof/LR/LinkLL.agda),
+  `linkLL` [proof/LR/LinkLL.agda:368](../proof/LR/LinkLL.agda),
+  `onlyToLink` [proof/LR/LinkRowsOnly.agda:389](../proof/LR/LinkRowsOnly.agda)
+
 ## The conversion lemma
 
 A generated reveal turns values related with `X` read as a store name
@@ -3083,6 +3419,19 @@ reveal.  The definitions of `ConvLemma` that `RevealSubst`,
 *History.*  Step 1a closed every semantic leaf under conversions, by
 an induction proved together with the lemma; with entries as leaves
 that closure is not needed.
+
+* `FunConv` [proof/LR/ConvLemma.agda:1736](../proof/LR/ConvLemma.agda),
+  `PairConv` [proof/LR/ConvLemma.agda:1905](../proof/LR/ConvLemma.agda),
+  `OnlyConv` [proof/LR/ConvLemma.agda:2084](../proof/LR/ConvLemma.agda),
+  `DeadConv` [proof/LR/ConvLemma.agda:2267](../proof/LR/ConvLemma.agda),
+  `ConMb` [proof/LR/ConvLemma.agda:190](../proof/LR/ConvLemma.agda),
+  `CMode` [proof/LR/ConvLemma.agda:98](../proof/LR/ConvLemma.agda),
+  `RId` [proof/LR/ConvLemma.agda:306](../proof/LR/ConvLemma.agda),
+  `PreB` [proof/LR/ConvLemma.agda:362](../proof/LR/ConvLemma.agda),
+  `PreM` [proof/LR/ConvLemma.agda:483](../proof/LR/ConvLemma.agda),
+  `pre≡` [proof/LR/ConvLemma.agda:366](../proof/LR/ConvLemma.agda),
+  `pre-typed` [proof/LR/ConvLemma.agda:550](../proof/LR/ConvLemma.agda),
+  `SelfI-pair` [proof/LR/ConvLemma.agda:972](../proof/LR/ConvLemma.agda)
 
 ## The type application's reveal
 
@@ -3157,21 +3506,26 @@ reads the program's reveal, renamed twice, at the spot
 `renₛ (keep ρL) (renₛ (keep ηL) (sealₛ zero))`.
 
 * `Spot` [proof/LR/ConvSyntax.agda:218](../proof/LR/ConvSyntax.agda)
+* `flipₛ` [proof/LR/ConvSyntax.agda:242](../proof/LR/ConvSyntax.agda),
+  `sucₛ` [proof/LR/ConvSyntax.agda:246](../proof/LR/ConvSyntax.agda),
+  `renₛ` [proof/LR/ConvSyntax.agda:250](../proof/LR/ConvSyntax.agda),
+  `sealₛ` [proof/LR/ConvSyntax.agda:255](../proof/LR/ConvSyntax.agda)
 
 ## From the fundamental lemma to the guarantee
 
-`dgg` [proof/LR/Guarantee.agda:432](../proof/LR/Guarantee.agda) takes
+`dgg` [proof/LR/Guarantee.agda:438](../proof/LR/Guarantee.agda) takes
 no premise; `dynamic-gradual-guarantee` is `dgg`, and
 `GradualGuaranteeExamples` applies it unparameterized.
 
-* `closedℰ` [proof/LR/Guarantee.agda:140](../proof/LR/Guarantee.agda): at
+* `closedℰ` [proof/LR/Guarantee.agda:148](../proof/LR/Guarantee.agda): at
   `Φ = []`, the initial world and the empty interpretation, related closed
   programs are in `ℰᵈₙ` for both directions and every `n`.
+* the initial world: `w₀` [proof/LR/Guarantee.agda:120](../proof/LR/Guarantee.agda)
 * Adequacy, by determinism. If the left reaches `V` in `k` steps,
   `ℰ≺ (k + n + 1)` can only be its third disjunct, so the right reaches a value
   related at stage `n`
-  (`rightOf` [proof/LR/Guarantee.agda:268](../proof/LR/Guarantee.agda));
-  `leftOf` is the mirror in `≻`, where the left may blame. Divergence (parts 2
+  (`rightOf` [proof/LR/Guarantee.agda:269](../proof/LR/Guarantee.agda));
+  `leftOf` [proof/LR/Guarantee.agda:292](../proof/LR/Guarantee.agda) is the mirror in `≻`, where the left may blame. Divergence (parts 2
   and 4) is the contrapositive of convergence on the other side.
 * The observation at a base type is read off `𝒱` at stage 0: at
   `ι⊑ι` both values are `$κ`, at `ι⊑★` (in `≺`) the right value is
@@ -3228,6 +3582,13 @@ and the second returns `true`
   `_≈ᶜᵗˣ_` [ContextualEquivalence.agda:85](../ContextualEquivalence.agda), `_≃ᶜ_⦂_` [ContextualEquivalence.agda:197](../ContextualEquivalence.agda)
 * `related-≲` [Parametricity.agda:48](../Parametricity.agda), `related-≃` [Parametricity.agda:53](../Parametricity.agda),
   `precision-≲` [Parametricity.agda:58](../Parametricity.agda)
+* `_⊢_≃_⦂_` [ContextualEquivalence.agda:186](../ContextualEquivalence.agda),
+  `_⊢_≲_⦂_` [ContextualEquivalence.agda:182](../ContextualEquivalence.agda),
+  `_≲ᶜ_⦂_` [ContextualEquivalence.agda:193](../ContextualEquivalence.agda),
+  `Obs≲` [ContextualEquivalence.agda:164](../ContextualEquivalence.agda)
+* contexts of the cast calculus: `Cxt` [ContextualEquivalence.agda:47](../ContextualEquivalence.agda); plugging: `_⟪_⟫` [ContextualEquivalence.agda:62](../ContextualEquivalence.agda),
+  `_⟦_⟧` [ContextualEquivalence.agda:128](../ContextualEquivalence.agda),
+  `Fits` [ContextualEquivalence.agda:147](../ContextualEquivalence.agda)
 
 
 # 12. Free theorems
@@ -3274,6 +3635,7 @@ Examples (checked): `(ΛX. λx. λy. y) [𝔹] · true · false —↠ false`;
   `free-k` [FreeTheorems.agda:134](../FreeTheorems.agda)
 * `free-id-⊑` [FreeTheorems.agda:75](../FreeTheorems.agda): against a less precise
   program of type `★ ⇒ ★`, parametricity and graduality at once
+* "`W` is `a`": `IsTm` [proof/LR/FreeTheorems.agda:90](../proof/LR/FreeTheorems.agda)
 
 ## How a free theorem is proved
 
@@ -3289,6 +3651,8 @@ payloads in `R`; and `α♭` opens the left one to `g`.
 
 * `atPair` [proof/LR/FreeTheorems.agda:398](../proof/LR/FreeTheorems.agda),
   `Exactly` [proof/LR/FreeTheorems.agda:708](../proof/LR/FreeTheorems.agda)
+* `atomOf` [proof/LR/Observe.agda:65](../proof/LR/Observe.agda),
+  `PRel` [proof/LR/Observe.agda:55](../proof/LR/Observe.agda)
 
 ## Reflexive proxies and `free-k`
 

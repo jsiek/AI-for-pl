@@ -210,8 +210,8 @@ renameᵗᵐ ρ (Λ M) = Λ (renameᵗᵐ (keep ρ) M)
 renameᵗᵐ ρ (ν:= A ∙ L ⟨ c ⟩) =
   (ν:= renameᵗ (toRenameᵗ ρ) A ∙ renameᵗᵐ ρ L ⟨ renameᵐ⇝ (keep ρ) c ⟩)
 renameᵗᵐ (keep ρ) (V •) = renameᵗᵐ ρ V •
--- junk: an embedding that skips the newest name (`V •` occurs only at
--- the top of the store, `RuntimeOK`, and is never renamed so)
+-- junk: `V •` applies V to the newest name, which `skip ρ` moves; runs
+-- of compiled programs never do so (overview.md, "No RuntimeOK")
 renameᵗᵐ (skip ρ) (V •) = blame
 renameᵗᵐ ρ ($ κ) = $ κ
 renameᵗᵐ ρ (L ⊕[ op ] M) =

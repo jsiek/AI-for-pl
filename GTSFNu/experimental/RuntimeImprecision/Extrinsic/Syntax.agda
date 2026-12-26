@@ -221,7 +221,6 @@ mutual
       pairs : ∀ {X Y} → Φ ∋ X ↔ Y
         → Σ[ β ∈ TyVar ΔR ] (δr δ Y ≡ ＇ β × leaf δ X ⦂ᴱ ＇ β)
       onlys : ∀ {X} → Φ ∋ X only → leaf δ X ⦂ᴱ ★
-      orphans : ∀ {Y} → Φ ∋ Y orphan → δr δ Y ≡ ★
 
 open _⊨_ public
 
@@ -256,5 +255,3 @@ module _ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR
       subst (_⦂ᴱ _) (sym (leaf-ren σL σR δ X)) (⊢ᴱ-ren t)
     onlys (⊨-ren {δ = δ} ok) {X} o =
       subst (_⦂ᴱ _) (sym (leaf-ren σL σR δ X)) (⊢ᴱ-ren (onlys ok o))
-    orphans (⊨-ren {δ = δ} ok) {Y} o =
-      trans (δr-ren σL σR δ Y) (cong (renameᵗ (toRenameᵗ σR)) (orphans ok o))

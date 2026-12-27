@@ -373,6 +373,10 @@ Specs: `../../libc/specs/`; `exit`, `free` are VST's.
 
 ## Total cost
 
+Started 2026-12-06 (the owner's request to start the proof); finished
+2026-12-26 (all 164 bodies and `prog_correct` proved, commit
+`85ccf8e6`): 20 days.
+
 API-equivalent prices from `budget.py`; the runs were billed to a
 Claude Code plan, not per token.  Claude's own work is counted from the
 owner's request to start the proof (2026-12-06); earlier exploration is

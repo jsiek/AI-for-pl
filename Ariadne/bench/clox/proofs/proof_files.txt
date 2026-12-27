@@ -72,5 +72,7 @@ run_c7i.v
 run_c7p.v
 run_c7q.v
 run_c8i.v
+run_c31a.v
+run_c31.v
 run_main.v
 verif_clox.v

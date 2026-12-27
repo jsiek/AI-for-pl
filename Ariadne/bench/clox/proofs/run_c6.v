@@ -9,9 +9,4 @@ Require Import Clox.clox_lemmas Clox.obj_lemmas Clox.grp_vmhelp Clox.grp_run Clo
 Local Ltac simplify_remove_localdef_temp ::= try fast_remove_localdef_temp.
 Local Open Scope logic.
 
-(* OP_GET_UPVALUE and OP_SET_UPVALUE: run_c6u.v *)
-
-Lemma case_31 : run_case 31.
-Proof.
-  case_start.
-Admitted.
+(* OP_GET_UPVALUE and OP_SET_UPVALUE: run_c6u.v; OP_CLOSURE: run_c31.v *)

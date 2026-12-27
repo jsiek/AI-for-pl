@@ -19,16 +19,13 @@ the 16 open opcode cases proved.  So 36 of 37 opcodes plus default are
 proved, and 163 of 164 bodies are fully proved; body_run rests on one
 Admitted lemma, case_31 (OP_CLOSURE) in run_c6.v.
 
-Open (1 opcode case of run):
-- CLOSURE (31): the partial proof is in notes/run_partial/run_c31a.v
-  (compiles: support lemmas keeping the new closure lent) and run_c31.v
-  (stops at line 403, in the else branch where the frame's closure is the
-  new closure: loading upvalues[index] leaves the side goal that the
-  value is a valid pointer or null, from Hnv : null_or U' 7 (Znth b2
-  uscl); then the store, the closing entailer!, and the other sub-branch).
-  To finish: complete run_c31.v, delete the Admitted case_31 from
-  run_c6.v, import run_c31a and run_c31 in run_main.v, list both in
-  proof_files.txt after run_c8i.v.
+run, OP_CLOSURE (2026-12-26, capped run, $2.49 of $15; run_c31a.v,
+run_c31.v from the partial proof, no spec change): case_31 proved.
+
+PROVED: all 164 bodies and prog_correct.  The check: every file
+compiles, the leak lint passes, no Admitted; Print Assumptions
+prog_correct lists only Rocq/VST's standard axioms and spec_clox.v's
+trusted axioms.
 
 Internal spec changes (2026-12-23, second run):
 - push_spec: the postcondition uses a wand-free push_post (the object

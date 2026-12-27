@@ -393,26 +393,33 @@ Proof.
     try rewrite (if_false (ncl = 0)) by auto.
     assert (Hnv : null_or U' 7 (Znth b2 uscl)).
     { rewrite Forall_forall in Hnucl. apply Hnucl, Znth_In. lia. }
+    assert (Hpn : is_pointer_or_null (Znth b2 uscl)).
+    { destruct Hnv as [E|E]; [rewrite E; simpl; auto|].
+      pose proof (vh_U_ptr U' _ 7 HU' E) as Hp.
+      destruct (Znth b2 uscl); try contradiction; simpl; auto. }
     destruct (Val.eq cl c) as [Ecl|Ncl].
     + subst cl. destruct (Hceq eq_refl) as (-> & -> & -> & ->).
       fw. fw. fw. fw. fw.
       sep_apply (close_cu_nz gv U' js1 (t1 + 1) stk2 c f2 n ups us' c f2 n ups us' bs cap code vals vcap varr pos Hpos Hn0).
       sep_apply (cnode_arr U' c f2 n ups us' Hn0). Intros.
-      (* OPEN: the load of upscl[index] above leaves its tc_val side goal
-         (from Hnv : null_or U' 7 (Znth b2 uscl)); it must be closed here *)
       fw.
       sep_apply (cnode_arr_close U' c f2 n ups (upd_Znth i us' (Znth b2 us'))
                    ltac:(rewrite upd_Znth_Zlength; lia)
                    ltac:(apply Forall_upd_Znth; auto)).
       Exists i U' (upd_Znth i us' (Znth b2 us')). rq. to_blank_all. entailer!.
     + rewrite (cother_ne U' c f2 n ups us' cl Ncl).
+      assert_PROP (is_pointer_or_null ups) as Hups.
+      { sep_apply (cnode_arr U' c f2 n ups us' Hn0). Intros. entailer!. }
       sep_apply (cnode_ups U' c f2 n ups us').
+      repeat flatten_sepcon_in_SEP.
       fw.
+      all: try solve [entailer!; auto].
       sep_apply (modus_ponens_wand (field_at Ews tClosure (DOT _upvalues) ups c) (cnode U' c f2 n ups us')).
       rewrite <- (cother_ne U' c f2 n ups us' cl Ncl).
       fw. fw. fw. fw.
       sep_apply (close_cu_nz gv U' js1 (t1 + 1) stk2 c f2 n ups us' cl fcl ncl upscl uscl bs cap code vals vcap varr pos Hpos Hncl0).
       sep_apply (cnode_arr U' c f2 n ups us' Hn0). Intros.
+      repeat flatten_sepcon_in_SEP.
       fw.
       sep_apply (cnode_arr_close U' c f2 n ups (upd_Znth i us' (Znth b2 uscl))
                    ltac:(rewrite upd_Znth_Zlength; lia)

@@ -377,6 +377,29 @@ Started 2026-12-06 (the owner's request to start the proof); finished
 2026-12-26 (all 164 bodies and `prog_correct` proved, commit
 `85ccf8e6`): 20 days.
 
+Runs: 17 in all, 16 prover runs for clox and one libc run for
+`memcmp`.  A capped run can restart its prover session up to 3 times;
+each run is counted once, however many sessions it used.
+
+| # | Run | Cost | Outcome |
+|---|---|---|---|
+| 1 | First run | $47.10 | 58 of 162 goals |
+| 2 | Continuation | $31.90 | 88 of 162 goals |
+| 3-4 | Run 3 and its resumption (the login expired) | $36.95 + $11.43 | 108 of 162 goals |
+| 5-8 | Four split runs: compiler, objects, vmhelp, run | $169.54 | 130 of 164 bodies, after a hand merge |
+| 9-11 | split5 (compiler, objects) and split6 (VM) | $114.28 | 148 of 164, after a hand merge |
+| 12 | `forStatement` | $3.27 | 163 of 164 |
+| 13 | `run` | $23.48 | 21 of 37 opcodes |
+| 14 | `run`, first attempt | $27.69 | Lost to a re-clone of the checkout |
+| 15 | `run`, second run | $47.96 | 36 of 37 opcodes |
+| 16 | `OP_CLOSURE` | $2.49 | All 164 bodies and `prog_correct` |
+| 17 | libc `memcmp` | $1.18 | Proved |
+
+Steps between runs that were not prover runs: Claude's redesign of the
+world invariant, two spec changes by Claude, and the two hand merges.
+The internal-specs subagent (2026-12-18) was not a prover run either,
+though its cost ($110.87) is booked in the table above.
+
 API-equivalent prices from `budget.py`; the runs were billed to a
 Claude Code plan, not per token.  Claude's own work is counted from the
 owner's request to start the proof (2026-12-06); earlier exploration is

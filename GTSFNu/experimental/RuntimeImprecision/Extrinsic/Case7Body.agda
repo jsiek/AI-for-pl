@@ -4,10 +4,9 @@ module experimental.RuntimeImprecision.Extrinsic.Case7Body where
 --   * `proof.LR.Case7Body` over runtime imprecision: the definitions there
 --     that depend on worlds or interpretations.  The others are imported.
 
-open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just)
-open import Data.Nat using (_≤_; _≤′_; suc; zero; ℕ)
+open import Data.Nat using (_≤_; suc; zero; ℕ)
 open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
   sym; trans)
@@ -23,10 +22,10 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
 open import proof.TermRename using (toRenameᵗ-∘′)
 open import proof.LR.CastLemma using (EnvAt; atE; castˢ; envAt; evC; evE;
   keepC; keepE; ren≡★; sealE)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱→only;
   CastCase; CastHyp; CastHyp-↑; VarI-ext; _⟪_⟫; agree-id; eL; eR; es; igR; okR;
   only→𝒱; rvN-only; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR)
-open import proof.LR.Relation using (Dir; ≤′-trans; ≺; ≻)
+open import proof.LR.Relation using (Dir)
 open import proof.LR.Frame using (cast)
 open import proof.LR.WorldProps using (renameTy-id)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
@@ -34,7 +33,7 @@ open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; selfO-id; toℰ; ℰ-stepL≤)
+  selfO-id; ℰ-stepL≤)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre≡)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren)
@@ -43,38 +42,6 @@ open import proof.LR.Case7Body using (extAgree; extEnvAt; wkAt)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
-
-------------------------------------------------------------------------
--- The `∀` clauses and the value relation
-------------------------------------------------------------------------
-
--- the `∀⊑` clause, at a right type that is not `★`
-𝒱→only : ∀ d m {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (Anv : NonVar A)
-    (z : zero ∈ᵗ A) (q : only Φ ⊢ A ⊑ B) → B ≢ ★ → ∀ w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d m (∀⊑ Anv z q) w δ V V′ → allOnly d m q w δ V V′
-𝒱→only d m {B = ★} Anv z q ne w a = ⊥-elim (ne refl)
-𝒱→only ≺ m {B = ＇ Y} Anv z q ne w a = a
-𝒱→only ≻ m {B = ＇ Y} Anv z q ne w a = a
-𝒱→only ≺ m {B = ‵ ι} Anv z q ne w a = a
-𝒱→only ≻ m {B = ‵ ι} Anv z q ne w a = a
-𝒱→only ≺ m {B = B₁ ⇒ B₂} Anv z q ne w a = a
-𝒱→only ≻ m {B = B₁ ⇒ B₂} Anv z q ne w a = a
-𝒱→only ≺ m {B = `∀ B₁} Anv z q ne w a = a
-𝒱→only ≻ m {B = `∀ B₁} Anv z q ne w a = a
-
--- the `∀⊑∀` clause
-pair→𝒱 : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → allPair d n p w δ V V′ → 𝒱 d n (∀⊑∀ p) w δ V V′
-pair→𝒱 ≺ n p w r = r
-pair→𝒱 ≻ n p w r = r
-
-𝒱→pair : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d n (∀⊑∀ p) w δ V V′ → allPair d n p w δ V V′
-𝒱→pair ≺ n p w r = r
-𝒱→pair ≻ n p w r = r
 
 ------------------------------------------------------------------------
 -- The hypotheses under a left-only binder
@@ -206,7 +173,7 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
   Rr : Term (storeR w)
   Rr = castˢ (eR h) (subst∼ (sR h) c′) Vr
 
-  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (no : NewOnly w′)
+  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤ n) (no : NewOnly w′)
     where
 
     h′ = CastHyp-↑ h e
@@ -214,7 +181,7 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
     Vr′ = renameᵗᵐ (ρS e) Vr
 
     -- the source's clause at the same new name
-    tr = 𝒱→only d n Anv z p₁ C≢★ w (proj₂ hyp) e le no
+    tr = 𝒱→only d n Anv z p₁ w (proj₂ hyp) e le no
 
     t : Entry (suc (ΔL w′)) (ΔR w′)
     t = proj₁ tr
@@ -229,7 +196,7 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ W₀ (srcI h₂) (Vl′ •) Vr′
     clauseH s≤ =
-      (ℰ-down d s≤ p₁ W₀ (toℰ d le p₁ W₀ (proj₂ tr)))
+      (ℰ-down d s≤ p₁ W₀ (proj₂ tr))
 
     K : ∀ {s} → s ≤ n′ → ∀ {w″} (e″ : w″ ⊒ W₀) {k} → k ≤ s → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -262,13 +229,13 @@ module MainO {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         (λ s≤ → (core s≤))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (renameᵗᵐ (ρS e) Rr)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′)))
       (sym (castRen (ρS e) (sR h) (eR h) c′ Vr′))
-      (fromℰ d le r₁ W₀ body)
+      body
 
   -- when the right's cast term is a value
   goal : Value Rr → ℰ d n (∀⊑ Bnv zB r₁) w δ Ll Rr

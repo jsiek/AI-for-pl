@@ -7,7 +7,7 @@ module experimental.RuntimeImprecision.Extrinsic.LinkRowsOnly where
 
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just)
-open import Data.Nat using (_≤_; _≤′_; suc; zero; ℕ)
+open import Data.Nat using (_≤_; suc; zero; ℕ)
 open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
@@ -23,11 +23,11 @@ open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
 open import proof.TermRename using (toRenameᵗ-∘′)
 open import proof.LR.CastLemma using (EnvAt; atE; castˢ; envAt; evC; evE;
   fromW; keepC; keepE; ren≡★; sealE; toW)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱→only;
   CastCase; CastHyp; CastHyp-↑; CastRel; CastRel-map; RvAt; _⟪_⟫; agree-id; eL;
   eR; es; igR; okR; rvN; rvN-id; sL; sR; srcI; starFree; starFreeR; var; varF;
   σL; σR)
-open import proof.LR.Relation using (Dir; ≤′-trans)
+open import proof.LR.Relation using (Dir)
 open import proof.LR.Frame using (cast)
 open import proof.LR.WorldProps using (renameTy-id)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
@@ -35,25 +35,25 @@ open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; toℰ; ℰ-stepL≤)
+  ℰ-stepL≤)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre≡)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren)
 open import proof.LR.CastCases2 using (castRen)
 open import proof.LR.Case7Body using (extAgree; extEnvAt; wkAt)
-open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (𝒱→only)
 open import proof.LR.VarILink using (projAt; tagAt)
 open import experimental.RuntimeImprecision.Extrinsic.VarILink using (
   VarI-extLink; VarI-extLinkF)
 open import proof.LR.LinkToOnly using (ValueCast)
 open import experimental.RuntimeImprecision.Extrinsic.LinkToOnly using (
   genFromLink; genToLink)
-open import experimental.RuntimeImprecision.Extrinsic.LinkLL using (to-link)
 open import experimental.RuntimeImprecision.Extrinsic.CastRows using (CaseAt)
 open import experimental.RuntimeImprecision.Extrinsic.Case6Var using (linkE)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import proof.LR.SubstLemma using (from)
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- The entry without the link's seal
@@ -190,7 +190,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
               (SubstEnv∼.self (atE kL (ext-SubstEnv∼ (sL h))) zero))
             (castˢ (sealE kR) (fromW (atE kR (sR h)) Y eq′ t′))
       nF k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ pa) V))
           (genFromLink d k w‴ only-here ↔-link-here (ρL e‴) (ρR e‴) β
             (entryᴼ no)
@@ -209,7 +209,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
             (castˢ (flipˢ (sealE kR))
               (toW (flip-SubstEnv∼ (atE kR (sR h))) Y eq′ t′))
       nT k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ ta) V))
           (genToLink d k w‴ ↔-link-here only-here (ρL e‴) (ρR e‴) β
             (entryᴼ no)
@@ -250,7 +250,7 @@ module OnlyL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
     (preA : PreB w (rights δ) (σR h) T′)
     {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
     (tR : Typedᴿ w (substᵗ (δr δ) C′) Vr)
-    (a : allOnly d n p₁ w (srcI h) Vl Vr)
+    (a : Only d n p₁ w (srcI h) Vl Vr)
   where
 
   Ll : Term (ΔL w)
@@ -259,7 +259,7 @@ module OnlyL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
   Rr : Term (storeR w)
   Rr = castˢ (eR h) (subst∼ (sR h) c′) Vr
 
-  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) {β}
+  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤ n) {β}
       (βeq : toRenameᵗ (ιʷ w′) (proj₁ (rvN (CastHyp-↑ h e) (inj₂ yt)))
         ≡ β) (no : NewOnly w′) where
 
@@ -285,7 +285,7 @@ module OnlyL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ W₀ (srcI h₂) (Vl′ •) Vr′
     clauseH s≤ =
-      (ℰ-down d s≤ p₁ W₀ (toℰ d le p₁ W₀ (proj₂ tr)))
+      (ℰ-down d s≤ p₁ W₀ (proj₂ tr))
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -318,18 +318,18 @@ module OnlyL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         (λ s≤ → (core s≤))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (linkE β (entryᴼ no))
             (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (renameᵗᵐ (ρS e) Rr)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′)))
       (sym (castRen (ρS e) (sR h) (eR h) c′ Vr′))
-      (fromℰ d le r₁ W₀ body)
+      body
 
   -- the target's link clause: at its link entry, the source's clause at
   -- the entry without the link's seal
-  linkCl : allLink d n Y r₁ w δ Ll Rr
+  linkCl : Link d n Y r₁ w δ Ll Rr
   linkCl e le (newLink βL isN no) =
     Clause.out e le
       (varInj (trans (sym (proj₁ (proj₂ (proj₂
@@ -347,6 +347,6 @@ onlyToLink : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (s
 onlyToLink c c′ C≢★ vc ih Anv z p₁ yt Bnv zB r₁ d n w h preC preA vl vr
     (tR , a) =
   ℰ-value d n (∀⊑ᴸ yt Bnv zB r₁) w (vl 《 all 》) (vc (sR h) (eR h) vr)
-    (to-link d n yt Bnv zB r₁ w
+    (from (link⇔ d n Bnv zB r₁ w)
       (OnlyL.linkCl c c′ ih d n yt p₁ r₁ w h preC preA vl tR
-        (𝒱→only d n Anv z p₁ C≢★ w a)))
+        (𝒱→only d n Anv z p₁ w a)))

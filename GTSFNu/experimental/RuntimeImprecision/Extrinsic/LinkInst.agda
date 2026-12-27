@@ -8,7 +8,7 @@ module experimental.RuntimeImprecision.Extrinsic.LinkInst where
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just)
-open import Data.Nat using (_≤′_; suc)
+open import Data.Nat using (_≤_; suc)
 open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
@@ -38,8 +38,7 @@ open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   ℰ-resp; ℰᵍ-≡)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-bind₂ᵀ)
-open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (toℰ)
-open import proof.LR.SubstLemma using (from)
+open import proof.LR.SubstLemma using (to; from)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   RenI-↑; rleaf; rr≡; 𝒱-ren; 𝒱-substR)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
@@ -54,7 +53,7 @@ open import experimental.RuntimeImprecision.Extrinsic.CaseInstInst using (
   fromNewP; toNewP)
 open import proof.LR.VarILink using (projAt; tagAt)
 open import experimental.RuntimeImprecision.Extrinsic.LinkToOnly using (
-  genFromLink; genToLink; link-of; linkName)
+  genFromLink; genToLink; linkName)
 open import experimental.RuntimeImprecision.Extrinsic.LinkInstVar using (
   VarI-extLinkFV; VarI-extLinkV)
 open import experimental.RuntimeImprecision.Extrinsic.CastRows using (CaseAt)
@@ -62,6 +61,7 @@ open import experimental.RuntimeImprecision.Extrinsic.Case6Var using (linkE)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- The hypotheses under the `inst` binder, linked in the source
@@ -203,7 +203,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
               (SubstEnv∼.self (atE kL (inst-SubstEnv∼ (sL h))) zero))
             (castˢ (sealE kR) (toW (atE kR (sR h)) Y eq′ t′))
       nT k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ ta) V))
           (genToLink d k w‴ ↔-link-here only-here (ρL e‴) (ρR e‴) β
             (entryᴼ nw) refl refl αeq (sealE kR) (sealE kR ‼ˢ β′)
@@ -221,10 +221,10 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
               (toW (atE kL (inst-SubstEnv∼ (sL h))) zero eq tu))
             (castˢ (sealE kR) (toW (atE kR (sR h)) Y eq′ t′))
       nTP k refl to★-dynamic eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ ta) V))
-          (toNewP d k w‴ ↔-link-here refl αeq (sealE kL)
-            (sealE kL ‼ˢ α) _ refl (keepC kL zero) (sealE kR)
+          (toNewP d k w‴ {Φt = only Φt} {δt = δT h nw t ↑ᴵ e‴} ↔-link-here refl
+            αeq (sealE kL) (sealE kL ‼ˢ α) _ refl (keepC kL zero) (sealE kR)
             (sealE kR ‼ˢ β′) (proj₁ ta) refl mX)
         where
         ta = tagAt (sealE kR) (toW (atE kR (sR h)) Y eq′ t′) Tσ mX
@@ -240,7 +240,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
             (castˢ (flipˢ (sealE kR))
               (fromW (flip-SubstEnv∼ (atE kR (sR h))) Y eq′ t′))
       nF k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ pa) V))
           (genFromLink d k w‴ only-here ↔-link-here (ρL e‴) (ρR e‴) β
             (entryᴼ nw) refl refl αeq (flipˢ (sealE kR))
@@ -260,10 +260,11 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
             (castˢ (flipˢ (sealE kR))
               (fromW (flip-SubstEnv∼ (atE kR (sR h))) Y eq′ t′))
       nFP k refl from★-dynamic eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ pa) V))
-          (fromNewP d k w‴ ↔-link-here refl αeq (flipˢ (sealE kL))
-            (flipˢ (sealE kL) ‼ˢ α) _ refl vF (flipˢ (sealE kR))
+          (fromNewP d k w‴ {Φs = only Φt} {δs = δT h nw t ↑ᴵ e‴} ↔-link-here
+            refl αeq (flipˢ (sealE kL)) (flipˢ (sealE kL) ‼ˢ α) _ refl vF
+                (flipˢ (sealE kR))
             (flipˢ (sealE kR) ‼ˢ β′) (proj₁ pa) refl mXF)
         where
         pa = projAt (flipˢ (sealE kR))
@@ -318,7 +319,7 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
     conv e″ {m} w′ e a =
       from (𝒱-ren d m wk-onlyᴿ r w′ (RenI-↑ (RenI-↑ RI e″) e))
         (from (𝒱-substR d m (renameᵗ-id D′) (renᵖ wk-onlyᴿ r) w′)
-          (a))
+          a)
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} {Ql Qr} → Value Ql → Value Qr
       → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -342,7 +343,7 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
         (λ e″ k≤ → K e″)
 
   -- the source's link clause at the new name, its tag, and the body
-  body : ∀ {N m} (le : m ≤′ N) → allLink d N Y p₁ w (srcI h) Vl Vr
+  body : ∀ {N m} (le : m ≤ N) → Link d N Y p₁ w (srcI h) Vl Vr
     → Σ[ t ∈ Entry (suc (ΔL w)) (ΔR w) ]
         ℰ d m r (leftW w t) (δ ↑ᴼ nw)
           ((Vl •) ⟨ ⌈ subst-right-∼ (substᵗ-shift (σL h) B)
@@ -365,8 +366,8 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
            (renI wk↪ᵗ id↪ᵗ (srcI h ↑ᴵ ⊒-refl w))
       ≡ srcI (hypInstLink h y β₁ βeq t)
     hs = (cong (extOnlyI _) (cong (_↑ᴼ nw) (↑ᴵ-refl {w = w} (srcI h))))
-    cl = ℰ-resp d m p₁ (leftW w t) hs (toℰ d le p₁ (leftW w t)
-        (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr)))
+    cl = ℰ-resp d m p₁ (leftW w t) hs
+      (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr))
 
 -- a left `inst` from a source `∀⊑ᴸ` (X linked to Y), the hypothesis at
 -- its body against the whole right cast
@@ -385,4 +386,4 @@ instLink {B = B} c B≢★ c′ ih y a z p₁ r d n w {δ} h pC pD vl vr hyp
     | no ne =
   allocInst d n r w ne vl
     (λ le → MainIL.body c c′ ih d y p₁ r w h pC pD (proj₁ hyp) le
-      (link-of d n y a z p₁ w (proj₂ hyp)))
+      (to (link⇔ d n a z p₁ w) (proj₂ hyp)))

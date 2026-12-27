@@ -14,37 +14,17 @@ open import Types
 open import Consistency
 open import Coercion using (SealEnv)
 open import proof.LR.Precision
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; leaf-ren≡; 𝒱-XY; 𝒱-X★)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (mvXY;
+  mvX★; leaf-ren≡)
 open import proof.LR.Relation using (Dir)
-open import proof.LR.SubstLemma using (from; to)
 open import proof.LR.CastSubst using (Agree; aself; ≅-sym)
 open import proof.LR.CastLemma using (castˢ; fromW; fromW-≅; toW; toW-≅;
   ≅ᶜ-⟨⟩ˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (CastRel;
-  CastRel-map; VarI; ★⊑★-at)
+  CastRel-map; VarI)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
-
-private
-  mvXY : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Y₁ Z₂ Y₂} (x₁ : Ψ₁ ∋ Z₁ ↔ Y₁) (x₂ : Ψ₂ ∋ Z₂ ↔ Y₂)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑Y x₁) w δ₁ V V′ → 𝒱 d m (X⊑Y x₂) w δ₂ V V′
-  mvXY d m w x₁ x₂ eq a =
-    to (𝒱-XY d m x₂ w) (entry-≡ d m w eq (from (𝒱-XY d m x₁ w) a))
-
-  mvX★ : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Z₂} (o₁ : Ψ₁ ∋ Z₁ only) (o₂ : Ψ₂ ∋ Z₂ only)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑★ o₁) w δ₁ V V′ → 𝒱 d m (X⊑★ o₂) w δ₂ V V′
-  mvX★ d m w o₁ o₂ eq a =
-    to (𝒱-X★ d m o₂ w) (entry-≡ d m w eq (from (𝒱-X★ d m o₁ w) a))
 
 -- the old variables are VarI before the new one, through agreeing
 -- environments and equal entries; the right is unchanged
@@ -65,33 +45,35 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (Y : TyVar Δ′) (d : Dir) (w : W
 
   private
     vP : ∀ {Ψ : Corr (suc Δ) Δ′} {Z Y′} (x′ : Ψ ∋ suc Z ↔ Y′)
-        (x : Φs ∋ Z ↔ Y′) {m V V′}
+        (x : Φs ∋ Z ↔ Y′) {m} V V′
       → 𝒱 d m (X⊑Y x′) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
-    vP x′ x = mvXY d _ w x′ x (sym (lvs _))
+    vP x′ x {m} V V′ =
+      mvXY d m w x′ x δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uP : ∀ {Ψ : Corr (suc Δ) Δ′} {Z Y′} (x : Φt ∋ Z ↔ Y′)
         (x′ : Ψ ∋ suc Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑Y x′) w′ (δ₂t ↑ᴵ e) V V′
-    uP x x′ w′ e =
-      mvXY d _ w′ x x′ (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+    uP x x′ {m} w′ e {V} {V′} =
+      mvXY d m w′ x x′ (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
     vO : ∀ {Ψ : Corr (suc Δ) Δ′} {Z} (o′ : Ψ ∋ suc Z only)
-        (o : Φs ∋ Z only) {m V V′}
+        (o : Φs ∋ Z only) {m} V V′
       → 𝒱 d m (X⊑★ o′) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
-    vO o′ o = mvX★ d _ w o′ o (sym (lvs _))
+    vO o′ o {m} V V′ =
+      mvX★ d m w o′ o δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uO : ∀ {Ψ : Corr (suc Δ) Δ′} {Z} (o : Φt ∋ Z only)
         (o′ : Ψ ∋ suc Z only) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑★ o′) w′ (δ₂t ↑ᴵ e) V V′
-    uO o o′ w′ e =
-      mvX★ d _ w′ o o′ (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+    uO o o′ {m} w′ e {V} {V′} =
+      mvX★ d m w′ o o′ (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
-    starT : ∀ {Ψ : Corr (suc Δ) Δ′} {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (★⊑★ {Φ = Φt}) w′ (δ₁t ↑ᴵ e) V V′
-      → 𝒱 d m (★⊑★ {Φ = Ψ}) w′ (δ₂t ↑ᴵ e) V V′
-    starT w′ e a = ★⊑★-at d _ w′ a
 
     selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
       ≡ castˢ eL₂ (SubstEnv∼.self sL₂ (suc Z)) V
@@ -156,18 +138,20 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (Y : TyVar Δ′) (d : Dir) (w : W
     nTP k eq t eq′ t′
   VarI.toP (VarI-extLinkV v nT nTP nFO) (↔-link {X = Z} {Y = Y′} x) eq t
       eq′ t′ k =
-    CastRel-map d k w (vP (↔-link x) x) starT (toL Z eq t) (toR Y′ eq′ t′)
+    CastRel-map d k w (vP (↔-link x) x) (λ w′ e a → a)
+      (toL Z eq t) (toR Y′ eq′ t′)
       (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extLinkV v nT nTP nFO) (only-link {X = Z} o) eq t k =
-    CastRel-map d k w (vO (only-link o) o) starT (toL Z eq t) (λ V → refl)
+    CastRel-map d k w (vO (only-link o) o) (λ w′ e a → a)
+      (toL Z eq t) (λ V → refl)
       (VarI.toO v o eq t k)
   VarI.fromP (VarI-extLinkV v nT nTP nFO) (↔-only {X = Z} {Y = Y′} x) eq t
       eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x (↔-only x))
+    CastRel-map d k w (λ V V′ a → a) (uP x (↔-only x))
       (fromL Z eq t) (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extLinkV v nT nTP nFO) only-here eq t k = nFO k eq t
   VarI.fromO (VarI-extLinkV v nT nTP nFO) (only-only {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o (only-only o))
+    CastRel-map d k w (λ V V′ a → a) (uO o (only-only o))
       (fromL Z eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extLinkV v nT nTP nFO) ↔-link-here only-here eq′ t′ k =
     nT k eq′ t′
@@ -212,20 +196,22 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (Y : TyVar Δ′) (d : Dir) (w : W
       (selfL Z) (λ V → refl) (VarI.selfO v o o′ k)
   VarI.toP (VarI-extLinkFV v nF nFP nTO) (↔-only {X = Z} {Y = Y′} x) eq t
       eq′ t′ k =
-    CastRel-map d k w (vP (↔-only x) x) starT (toL Z eq t) (toR Y′ eq′ t′)
+    CastRel-map d k w (vP (↔-only x) x) (λ w′ e a → a)
+      (toL Z eq t) (toR Y′ eq′ t′)
       (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extLinkFV v nF nFP nTO) only-here eq t k = nTO k eq t
   VarI.toO (VarI-extLinkFV v nF nFP nTO) (only-only {X = Z} o) eq t k =
-    CastRel-map d k w (vO (only-only o) o) starT (toL Z eq t) (λ V → refl)
+    CastRel-map d k w (vO (only-only o) o) (λ w′ e a → a)
+      (toL Z eq t) (λ V → refl)
       (VarI.toO v o eq t k)
   VarI.fromP (VarI-extLinkFV v nF nFP nTO) ↔-link-here eq t eq′ t′ k =
     nFP k eq t eq′ t′
   VarI.fromP (VarI-extLinkFV v nF nFP nTO) (↔-link {X = Z} {Y = Y′} x) eq
       t eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x (↔-link x))
+    CastRel-map d k w (λ V V′ a → a) (uP x (↔-link x))
       (fromL Z eq t) (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extLinkFV v nF nFP nTO) (only-link {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o (only-link o))
+    CastRel-map d k w (λ V V′ a → a) (uO o (only-link o))
       (fromL Z eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extLinkFV v nF nFP nTO) (↔-only {X = Z} {Y = Y′} x)
       (only-link o) eq′ t′ k =

@@ -7,46 +7,37 @@ module experimental.RuntimeImprecision.Extrinsic.Rows where
 --     whose leaf and tag differ (`p1-leaf`, `p1-tag`), a tag through two
 --     right names (`c1`), and a value with another path is not related
 --     (`c1-other`).
---   * The stages of a type application (`core-in`, `core-out`,
---     `core-out★`) and of unsealing at a linked name (`seal-in`,
---     `seal-out`): sealing takes no step on either side, and only a core
---     that is not into `★` needs the stage of the unsealing step.
+--   * No stage is spent at a type application's entry (`core`), nor at a
+--     linked name's seal (`seal-in`, `seal-out`).
 --   * Case 7: the source's new entry is the target's behind a tag
 --     (`noH`), and the two worlds have the same tags (`tagEq`).
 --   * The two correspondences of the cast lemma (`_⟪_⟫`, `case7-src`).
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Nat.Properties using (n≤1+n)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Nat using (zero; suc)
+open import Data.Product using (_,_)
 open import Data.Vec using (Vec; _∷_)
 open import Level using (lift)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans;
+  cong₂)
 
 open import Types
 open import TyStore using (TyStore)
-open import Consistency using (Env∼; _‼_; X♯; _⊢_∼★; toRenameᵗ; _↪ᵗ_; id↪ᵗ;
-  wk↪ᵗ; _∘↪_)
+open import Consistency using (Env∼; _‼_; X♯; _⊢_∼★; _↪ᵗ_; id↪ᵗ; wk↪ᵗ; _∘↪_)
 import Coercion as C
 import CastTerms as CT
 open import CastTerms using (Term; $; _⟨_⟩)
 open import Primitives using (κℕ)
 open import Reduction using (bind; applyStore)
 open import proof.LR.Precision
-open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
-open import proof.LR.Desc using (⊥₁; tt)
-open import proof.LR.SubstLemma using (from; to)
 open import proof.LR.WorldProps using (∘↪-idˡ; ∘↪-idʳ)
-open import proof.LR.Relation using (Dir; ≺; ≻; IsSealᴿ)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱≻★-G)
+open import proof.LR.Relation using (IsSealᴿ)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
-open import experimental.RuntimeImprecision.Extrinsic.Monotone
 
 private
   ℕ′ : ∀ {Δ} → Ty Δ
@@ -93,20 +84,12 @@ module P1 (Σ : TyStore 1) where
     3! = three ⟨ C._! ⦃ ‵ `ℕ ⦄ ⦃ gℕ ⦄ (C.id {μ = ν₄} (‵ `ℕ)) ⦃ nonstar-ι ⦄ ⟩
 
     p1-leaf : ∀ d n → SealedAt d n w leafE (three ⟨ zero ♯ ℕ′ at m ⟩) 3!
-    p1-leaf ≺ zero = (refl , refl) , tt
-    p1-leaf ≺ (suc n) = (refl , refl) , lift (refl , refl)
-    p1-leaf ≻ zero = (refl , refl) , tt
-    p1-leaf ≻ (suc n) = (refl , refl) , lift (refl , refl)
+    p1-leaf d n = (refl , refl) , lift (refl , refl)
 
     p1-tag : ∀ d n → 𝒱 d n (★⊑★ {Φ = []}) w closedI
       (three ⟨ zero ♯ ℕ′ at m ⟩ ⟨ zero !at g ⟩)
       (3! ⟨ zero ♯ ★ at m₁ ⟩ ⟨ zero !at g₁ ⟩)
-    p1-tag ≺ zero = (refl , refl) , refl , (refl , refl) , tt
-    p1-tag ≺ (suc n) =
-      (refl , refl) , refl , (refl , refl) , lift (refl , refl)
-    p1-tag ≻ zero = tt
-    p1-tag ≻ (suc n) =
-      (refl , refl) , refl , (refl , refl) , lift (refl , refl)
+    p1-tag d n = (refl , refl) , refl , (refl , refl) , lift (refl , refl)
 
 ------------------------------------------------------------------------
 -- C1: a tag through two right names, β₁ (variable 1) and β₂ (variable 0)
@@ -135,102 +118,25 @@ module C1 (Σ : TyStore 2) where
 
     c1 : ∀ d n → 𝒱 d n (★⊑★ {Φ = []}) w closedI left
       (inner ⟨ suc zero ♯ ★ at m₁ ⟩ ⟨ suc zero !at g₁ ⟩)
-    c1 ≺ zero =
-      (refl , refl) , refl , (refl , refl) , refl , (refl , refl) , tt
-    c1 ≺ (suc zero) = (refl , refl) , refl , (refl , refl) , refl ,
-      (refl , refl) , lift (κℕ 3 , refl , refl)
-    c1 ≺ (suc (suc n)) = (refl , refl) , refl , (refl , refl) , refl ,
-      (refl , refl) , lift (κℕ 3 , refl , refl)
-    c1 ≻ zero = tt
-    c1 ≻ (suc n) = (refl , refl) , refl , (refl , refl) , refl ,
-      (refl , refl) , lift (κℕ 3 , refl , refl)
+    c1 d n = (refl , refl) , refl , (refl , refl) , refl , (refl , refl) ,
+      lift (κℕ 3 , refl , refl)
 
     -- the value that never passed through β₁
-    c1-other : ∀ n → 𝒱 ≺ n (★⊑★ {Φ = []}) w closedI left inner → ⊥
-    c1-other n (_ , () , _)
+    c1-other : ∀ d n → 𝒱 d n (★⊑★ {Φ = []}) w closedI left inner → ⊥
+    c1-other d n (_ , () , _)
 
 ------------------------------------------------------------------------
 -- Stages at a type application's entry
 ------------------------------------------------------------------------
 
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
-
-  -- into the entry: no step on either side
-  core-in : ∀ d k w {A B} (q : Φ ⊢ A ⊑ B)
-      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱 d k q w δ V V′ → 𝒱ᴿ d k w (clo q δ) V V′
-  core-in ≺ zero w q r = tt
-  core-in ≺ (suc k) w q r = 𝒱-down ≺ (n≤1+n k) q w r
-  core-in ≻ zero w q r = tt
-  core-in ≻ (suc k) w q {V = V} {V′} r =
-    into q {V = V} {V′ = V′} r
-    where
-    into : ∀ {A B} (q : Φ ⊢ A ⊑ B) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-      → 𝒱 ≻ (suc k) q w δ V V′ → G (suc k) q w δ V V′
-    into ★⊑★ r = r
-    into ι⊑ι r = r
-    into (X⊑Y x) {V = V} {V′} r =
-      𝒱-down ≻ (n≤1+n k) (X⊑Y x) w {Vl = V} {V′} r
-    into (⇒⊑⇒ p q) r = 𝒱-down ≻ (n≤1+n k) (⇒⊑⇒ p q) w r
-    into (∀⊑∀ p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑∀ p) w r
-    into ι⊑★ r = r
-    into (X⊑★ x) {V = V} {V′} r = to (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r
-    into (⇒⊑★ p q) r = r
-    into (∀⊑★ p) r = r
-    into (∀⊑ {B = ★} a z p) r = r
-    into (∀⊑ {B = ＇ Y} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
-    into (∀⊑ {B = ‵ ι} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
-    into (∀⊑ {B = B ⇒ C} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
-    into (∀⊑ {B = `∀ B} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
-    into (∀⊑ᴸ y a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ᴸ y a z p) w r
-    into bot-elim ()
-    into bot⊑★ ()
-
-  -- out of it into `★`, in `≻`: no step
-  core-out★ : ∀ k w {A} (q : Φ ⊢ A ⊑ ★)
-      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱ᴿ ≻ (suc k) w (clo q δ) V V′ → 𝒱 ≻ (suc k) q w δ V V′
-  core-out★ k w ★⊑★ r = r
-  core-out★ k w ι⊑★ r = r
-  core-out★ k w (X⊑★ x) {V = V} {V′} r =
-    from (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r
-  core-out★ k w (⇒⊑★ p q) r = r
-  core-out★ k w (∀⊑★ p) r = r
-  core-out★ k w (∀⊑ a z p) r = r
-  core-out★ k w (∀⊑ᴸ y a z p) r = ⊥-elim (∀⊑ᴸ★⊥ z p)
-  core-out★ k w bot⊑★ ()
-
-  -- out of it: the counted side's unsealing step
-  core-out : ∀ d k w {A B} (q : Φ ⊢ A ⊑ B)
-      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱ᴿ d (suc k) w (clo q δ) V V′ → 𝒱 d k q w δ V V′
-  core-out ≺ k w q r = r
-  core-out ≻ k w q {V = V} {V′} r =
-    out q {V = V} {V′ = V′} r
-    where
-    out : ∀ {A B} (q : Φ ⊢ A ⊑ B) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-      → G (suc k) q w δ V V′ → 𝒱 ≻ k q w δ V V′
-    out ★⊑★ r = 𝒱-down ≻ (n≤1+n k) ★⊑★ w r
-    out ι⊑ι r = r
-    out (X⊑Y x) r = r
-    out (⇒⊑⇒ p q) r = r
-    out (∀⊑∀ p) r = r
-    out ι⊑★ r = 𝒱-down ≻ (n≤1+n k) ι⊑★ w r
-    out (X⊑★ x) {V = V} {V′} r = 𝒱-down ≻ (n≤1+n k) (X⊑★ x) w {Vl = V} {V′}
-      (from (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r)
-    out (⇒⊑★ p q) r = 𝒱-down ≻ (n≤1+n k) (⇒⊑★ p q) w r
-    out (∀⊑★ p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑★ p) w r
-    out (∀⊑ {B = ★} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
-    out (∀⊑ {B = ＇ Y} a z p) r = r
-    out (∀⊑ {B = ‵ ι} a z p) r = r
-    out (∀⊑ {B = B ⇒ C} a z p) r = r
-    out (∀⊑ {B = `∀ B} a z p) r = r
-    out (∀⊑ᴸ y a z p) r = r
-    out bot-elim ()
-    out bot⊑★ ()
+-- into the entry and out of it: the same relation at the same stage
+core : ∀ d k w {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : Φ ⊢ A ⊑ B)
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+  → 𝒱ᴿ d k w (clo q δ) ≡ 𝒱 d k q w δ
+core d k w q = refl
 
 ------------------------------------------------------------------------
--- A linked name's seal (`Case6Var`), at one stage in both directions
+-- A linked name's seal (`Case6Var`)
 ------------------------------------------------------------------------
 
 seal-in : ∀ d k w {α A B β} (D : RImp (ΔL w) (ΔR w))

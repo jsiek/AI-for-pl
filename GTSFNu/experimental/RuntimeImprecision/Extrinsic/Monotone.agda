@@ -4,8 +4,9 @@ module experimental.RuntimeImprecision.Extrinsic.Monotone where
 --   * Monotonicity (`𝒱-mono`) and downward closure (`𝒱-down`) of the
 --     value relation over runtime imprecision, as `proof.LR.Monotone`.
 
-open import Data.Nat using (zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (≤⇒≤′)
+open import Data.Fin using (zero)
+open import Data.Nat using (_≤_)
+open import Data.Nat.Properties using (≤-trans)
 open import Data.Product using (_,_; map₂)
 open import Level using (lift)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong;
@@ -20,8 +21,7 @@ open import CastTerms using (renameᵗᵐ; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩;
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.LR.Precision
 open import proof.LR.SubstLemma using (to; from)
-open import proof.LR.Desc using (tt; atomMono)
-open import proof.LR.Relation using (≺; ≻; ≤′-trans)
+open import proof.LR.Desc using (atomMono)
 open import proof.LR.Monotone using (IsSeal-rename; IsSealᴿ-rename;
   IsInjVarᴿ-rename; IsInj⇒-rename; IsInj∀-rename; baseInj-mono; injOf-rename;
   atomDown*)
@@ -29,47 +29,11 @@ open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 private
   variable
     Δ Δ′ : TyCtx
-
-------------------------------------------------------------------------
--- Equal interpretations and terms
-------------------------------------------------------------------------
-
-Gᵇ≤-≡ : ∀ d {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A}
-    (p : Φ ⊢ A ⊑ ★) w {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → δ ≡ δ′ → Gᵇ≤ d le p w δ V V′ → Gᵇ≤ d le p w δ′ V V′
-Gᵇ≤-≡ d le p w refl r = r
-
-------------------------------------------------------------------------
--- Stage-bounded helpers depend only on the stage
-------------------------------------------------------------------------
-
-𝒱≤-cast : ∀ d {m a b} (le₁ : m ≤′ a) (le₂ : m ≤′ b) {Φ : Corr Δ Δ′}
-    {A A′} (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱≤ d le₁ p w δ V V′ → 𝒱≤ d le₂ p w δ V V′
-𝒱≤-cast d (≤′-step le₁) le₂ p w r = 𝒱≤-cast d le₁ le₂ p w r
-𝒱≤-cast d ≤′-refl (≤′-step le₂) p w r = 𝒱≤-cast d ≤′-refl le₂ p w r
-𝒱≤-cast d ≤′-refl ≤′-refl p w r = r
-
-Gᵇ≤→Gᵇ : ∀ d {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A}
-    (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → Gᵇ≤ d le p w δ V V′ → Gᵇ d m p w δ V V′
-Gᵇ≤→Gᵇ d ≤′-refl p w r = r
-Gᵇ≤→Gᵇ d (≤′-step le) p w r = Gᵇ≤→Gᵇ d le p w r
-
-Gᵇ→Gᵇ≤ : ∀ d {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A}
-    (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → Gᵇ d m p w δ V V′ → Gᵇ≤ d le p w δ V V′
-Gᵇ→Gᵇ≤ d ≤′-refl p w r = r
-Gᵇ→Gᵇ≤ d (≤′-step le) p w r = Gᵇ→Gᵇ≤ d le p w r
-
-Gᵇ≤-cast : ∀ d {m a b} (le₁ : m ≤′ a) (le₂ : m ≤′ b) {Φ : Corr Δ Δ′}
-    {A} (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → Gᵇ≤ d le₁ p w δ V V′ → Gᵇ≤ d le₂ p w δ V V′
-Gᵇ≤-cast d le₁ le₂ p w r = Gᵇ→Gᵇ≤ d le₂ p w (Gᵇ≤→Gᵇ d le₁ p w r)
 
 ------------------------------------------------------------------------
 -- Monotonicity: the clauses that quantify over futures
@@ -80,93 +44,69 @@ funRel-mono : ∀ d n {Φ : Corr Δ Δ′} {A A′ B B′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → funRel d n p q w δ Vl Vr
   → funRel d n p q w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-funRel-mono d n {A′ = A′} p q e {δ} {Vl} {Vr} f e′ le Wl Wr vl vr a t =
-  ℰᵍ-≡ (cong (_· Wl) (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (cong (_· Wr) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        𝒱≤-resp d (≤′-trans le′ le) q w″
-          (cong (_↑ᴵ e″) (sym (↑ᴵ-trans δ e′ e))))
-      (f (⊒-trans e′ e) le Wl Wr vl vr
-        (𝒱≤-resp d le p _ (↑ᴵ-trans δ e′ e) a)
-        (Typedᴿ-resp A′ (↑ᴵ-trans δ e′ e) t)))
+funRel-mono d n {A′ = A′} p q e {δ} {Vl} {Vr} f =
+  from (fun⇔ d n p q _) λ e′ lt Wl Wr vl vr a t →
+    ℰᵍ-≡ (cong (_· Wl) (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+      (cong (_· Wr) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+      (ℰ-resp d _ q _ (sym (↑ᴵ-trans δ e′ e))
+        (to (fun⇔ d n p q _) f (⊒-trans e′ e) lt Wl Wr vl vr
+          (𝒱-resp d _ p _ (↑ᴵ-trans δ e′ e) a)
+          (Typedᴿ-resp A′ (↑ᴵ-trans δ e′ e) t)))
 
-allPair-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
-    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+allPair-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} → (p : pair Φ ⊢ A ⊑ B) →
+    ∀ {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allPair d n p w δ Vl Vr
   → allPair d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allPair-mono d n p e {δ} {Vl} {Vr} f e′ le np =
-  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        𝒱≤-resp d (≤′-trans le′ le) p w″
-          (cong (λ η → extPairI (entryᴺ np) (＇ βᴺ np)
-            (renI wk↪ᵗ (ρᴺ np) η) ↑ᴵ e″) (sym (↑ᴵ-trans δ e′ e))))
-      h))
-    (f (⊒-trans e′ e) le np)
+allPair-mono d n p e {δ} {Vl} {Vr} f =
+  from (pair⇔ d n p _) λ e′ lt new →
+    map₂ (λ r → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+        (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+        (ℰ-resp d _ p _ (cong (λ η → extPairI (entryᴺ new) (＇ βᴺ new)
+            (renI wk↪ᵗ (ρᴺ new) η))
+          (sym (↑ᴵ-trans δ e′ e))) r))
+      (to (pair⇔ d n p _) f (⊒-trans e′ e) lt new)
 
-allOnly-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : only Φ ⊢ A ⊑ B)
-    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allOnly d n p w δ Vl Vr
-  → allOnly d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allOnly-mono d n p e {δ} {Vl} {Vr} f e′ le no =
-  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        𝒱≤-resp d (≤′-trans le′ le) p w″
-          (cong (λ η → extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ η) ↑ᴵ e″)
-            (sym (↑ᴵ-trans δ e′ e))))
-      h))
-    (f (⊒-trans e′ e) le no)
-
-allLink-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} {Y} (p : link Y Φ ⊢ A ⊑ B)
-    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allLink d n Y p w δ Vl Vr
-  → allLink d n Y p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allLink-mono d n {Y = Y} p e {δ} {Vl} {Vr} f e′ le nl =
-  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        𝒱≤-resp d (≤′-trans le′ le) p w″
-          (cong (λ η → extOnlyI (entryᴸ nl) (renI wk↪ᵗ id↪ᵗ η) ↑ᴵ e″)
-            (sym (↑ᴵ-trans δ e′ e))))
-      h))
-    (f (⊒-trans e′ e) le
-        (NewLink-≡ (cong (λ η → δr η Y) (↑ᴵ-trans δ e′ e)) nl))
-
-allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
-    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allOnlyG d n p w δ Vl Vr
-  → allOnlyG d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allOnlyG-mono d zero p e f = f
-allOnlyG-mono d (suc k) p e {δ} {Vl} {Vr} f e′ le no =
-  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        Gᵇ≤-≡ d (≤′-trans le′ le) p w″
-          (cong (λ η → extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ η) ↑ᴵ e″)
-            (sym (↑ᴵ-trans δ e′ e))))
-      h))
-    (f (⊒-trans e′ e) le no)
-
-allDead-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : dead Φ ⊢ A ⊑ ★)
-    {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+allDead-mono : ∀ d n {Φ : Corr Δ Δ′} {A} → (p : dead Φ ⊢ A ⊑ ★) →
+    ∀ {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr
   → allDead d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-allDead-mono d n p e {δ} {Vl} {Vr} f e′ le np =
-  map₂ (λ h → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
-    (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
-    (ℰᵍ-map d _ _
-      (λ le′ w″ e″ V V′ →
-        𝒱≤-resp d (≤′-trans le′ le) p w″
-          (cong (λ η → extOnlyI (entryᴺ np) (renI wk↪ᵗ (ρᴺ np) η) ↑ᴵ e″)
-            (sym (↑ᴵ-trans δ e′ e))))
-      h))
-    (f (⊒-trans e′ e) le np)
+allDead-mono d n p e {δ} {Vl} {Vr} f =
+  from (dead⇔ d n p _) λ e′ lt new →
+    map₂ (λ r → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+        (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+        (ℰ-resp d _ p _ (cong (λ η → extOnlyI (entryᴺ new)
+            (renI wk↪ᵗ (ρᴺ new) η))
+          (sym (↑ᴵ-trans δ e′ e))) r))
+      (to (dead⇔ d n p _) f (⊒-trans e′ e) lt new)
+
+allOnly-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} → NonVar A → zero ∈ᵗ A
+  → (p : only Φ ⊢ A ⊑ B) →
+    ∀ {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allOnly d n p w δ Vl Vr
+  → allOnly d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
+allOnly-mono d n a z p e {δ} {Vl} {Vr} f =
+  from (only⇔ d n a z p _) λ e′ lt new →
+    map₂ (λ r → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+        ((sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+        (ℰ-resp d _ p _ (cong (λ η → extOnlyI (entryᴼ new)
+            (renI wk↪ᵗ id↪ᵗ η))
+          (sym (↑ᴵ-trans δ e′ e))) r))
+      (to (only⇔ d n a z p _) f (⊒-trans e′ e) lt new)
+
+allLink-mono : ∀ d n {Φ : Corr Δ Δ′} {A B Y} → NonVar A → zero ∈ᵗ A
+  → (p : link Y Φ ⊢ A ⊑ B) →
+    ∀ {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr
+  → allLink d n Y p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
+allLink-mono d n {Y = Y} a z p e {δ} {Vl} {Vr} f =
+  from (link⇔ d n a z p _) λ e′ lt new →
+    map₂ (λ r → ℰᵍ-≡ (cong _• (sym (renameᵗᵐ-∘ (ρL e′) (ρL e) Vl)))
+        ((sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
+        (ℰ-resp d _ p _ (cong (λ η → extOnlyI (entryᴸ new)
+            (renI wk↪ᵗ id↪ᵗ η))
+          (sym (↑ᴵ-trans δ e′ e))) r))
+      (to (link⇔ d n a z p _) f (⊒-trans e′ e) lt 
+        (NewLink-≡ (cong (λ η → δr η Y) (↑ᴵ-trans δ e′ e)) new))
 
 funStar-mono : ∀ d n {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) {w w′} (e : w′ ⊒ w)
@@ -202,24 +142,31 @@ allDeadStar-mono d n p e {Vr = $ κ₀} ()
 allDeadStar-mono d n p e {Vr = L₀ ⊕[ op₀ ] M₀} ()
 allDeadStar-mono d n p e {Vr = blame} ()
 
--- the body of a left-only `∀` into `★`
-Gᵇ-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★)
+𝒮-mono : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → Gᵇ d n p w δ Vl Vr
-  → Gᵇ d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-Gᵇ-mono d zero p e r = r
-Gᵇ-mono d (suc k) (⇒⊑★ p q) e r = funStar-mono d k p q e r
-Gᵇ-mono d (suc k) (∀⊑ Anv z p) e (i , r) =
-  injOf-rename p (ρS e) i , allOnlyG-mono d (suc k) p e r
-Gᵇ-mono d (suc k) (∀⊑★ p) e r = allDeadStar-mono d k p e r
-Gᵇ-mono d (suc k) ★⊑★ e ()
-Gᵇ-mono d (suc k) ι⊑★ e ()
-Gᵇ-mono d (suc k) (X⊑★ x) e ()
-Gᵇ-mono d (suc k) bot⊑★ e ()
-Gᵇ-mono d (suc k) (∀⊑ᴸ y Anv z p) e ()
+  → 𝒮 d n p w δ Vl Vr
+  → 𝒮 d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
+𝒮-mono d n (⇒⊑⇒ p q) e r = funRel-mono d n p q e r
+𝒮-mono d n (⇒⊑★ p q) e r = funStar-mono d n p q e r
+𝒮-mono d n (∀⊑∀ p) e r = allPair-mono d n p e r
+𝒮-mono d n (∀⊑★ p) e r = allDeadStar-mono d n p e r
+𝒮-mono d n (∀⊑ {B = ★} a z p) e (i , r) =
+  injOf-rename p (ρS e) i , allOnly-mono d n a z p e r
+𝒮-mono d n (∀⊑ {B = ＇ Y} a z p) e r = allOnly-mono d n a z p e r
+𝒮-mono d n (∀⊑ {B = ‵ ι} a z p) e r = allOnly-mono d n a z p e r
+𝒮-mono d n (∀⊑ {B = B ⇒ C} a z p) e r = allOnly-mono d n a z p e r
+𝒮-mono d n (∀⊑ {B = `∀ B} a z p) e r = allOnly-mono d n a z p e r
+𝒮-mono d n (∀⊑ᴸ y a z p) e r = allLink-mono d n a z p e r
+𝒮-mono d n ι⊑ι e ()
+𝒮-mono d n ι⊑★ e ()
+𝒮-mono d n (X⊑Y x) e ()
+𝒮-mono d n (X⊑★ x) e ()
+𝒮-mono d n ★⊑★ e ()
+𝒮-mono d n bot-elim e ()
+𝒮-mono d n bot⊑★ e ()
 
 ------------------------------------------------------------------------
--- Monotonicity: induction on the stage and the left term
+-- Monotonicity: induction on the left term and the interpretation
 ------------------------------------------------------------------------
 
 mutual
@@ -227,93 +174,27 @@ mutual
       {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → 𝒱 d n p w δ Vl Vr
     → 𝒱 d n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-  𝒱-mono ≺ n ★⊑★ e {Vl = Vl} {Vr} r = star-mono ≺ n e {Vl} {Vr} r
-  𝒱-mono ≻ n ★⊑★ e r = G-mono n ★⊑★ e r
-  𝒱-mono ≺ n ι⊑ι e (lift (κ , refl , refl)) =
+  𝒱-mono d n ★⊑★ e {Vl = Vl} {Vr} r = star-mono d n e {Vl} {Vr} r
+  𝒱-mono d n ι⊑ι e (lift (κ , refl , refl)) =
     lift (κ , refl , refl)
-  𝒱-mono ≻ n ι⊑ι e (lift (κ , refl , refl)) =
-    lift (κ , refl , refl)
-  𝒱-mono ≺ n (X⊑Y {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≺ n x _)
-      (leaf-mono ≺ n e δ X {Vl} {Vr}
-        (from (𝒱-XY ≺ n x _ {V = Vl} {Vr}) r))
-  𝒱-mono ≻ n (X⊑Y {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≻ n x _)
-      (leaf-mono ≻ n e δ X {Vl} {Vr}
-        (from (𝒱-XY ≻ n x _ {V = Vl} {Vr}) r))
-  𝒱-mono ≺ n (⇒⊑⇒ p q) e r = funRel-mono ≺ n p q e r
-  𝒱-mono ≻ n (⇒⊑⇒ p q) e r = funRel-mono ≻ n p q e r
-  𝒱-mono ≺ n (∀⊑∀ p) e r = allPair-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑∀ p) e r = allPair-mono ≻ n p e r
-  𝒱-mono ≺ n (⇒⊑★ p q) e r = funStar-mono ≺ n p q e r
-  𝒱-mono ≻ n (⇒⊑★ p q) e r = G-mono n (⇒⊑★ p q) e r
-  𝒱-mono ≺ n (ι⊑★ {ι = ι}) e (lift r) =
+  𝒱-mono d n (ι⊑★ {ι = ι}) e (lift r) =
     lift (baseInj-mono ι (ρL e) (ρS e) r)
-  𝒱-mono ≻ n ι⊑★ e r = G-mono n ι⊑★ e r
-  𝒱-mono ≺ n (X⊑★ {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-X★ ≺ n x _)
-      (leaf-mono ≺ n e δ X {Vl} {Vr}
-        (from (𝒱-X★ ≺ n x _ {V = Vl} {Vr}) r))
-  𝒱-mono ≻ n (X⊑★ {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-X★ ≻ n x _)
-      (leaf-mono ≻ n e δ X {Vl} {Vr}
-        (from (𝒱-X★ ≻ n x _ {V = Vl} {Vr}) r))
-  𝒱-mono ≺ n (∀⊑ {B = ★} Anv z p) e (i , r) =
-    injOf-rename p (ρS e) i , allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = ＇ Y} Anv z p) e r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = ‵ ι} Anv z p) e r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = B ⇒ C} Anv z p) e r = allOnly-mono ≺ n p e r
-  𝒱-mono ≺ n (∀⊑ {B = `∀ B} Anv z p) e r = allOnly-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = ★} Anv z p) e r = G-mono n (∀⊑ Anv z p) e r
-  𝒱-mono ≻ n (∀⊑ {B = ＇ Y} Anv z p) e r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = ‵ ι} Anv z p) e r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = B ⇒ C} Anv z p) e r = allOnly-mono ≻ n p e r
-  𝒱-mono ≻ n (∀⊑ {B = `∀ B} Anv z p) e r = allOnly-mono ≻ n p e r
-  𝒱-mono ≺ n (∀⊑★ p) e r = allDeadStar-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑★ p) e r = G-mono n (∀⊑★ p) e r
-  𝒱-mono ≺ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≺ n p e r
-  𝒱-mono ≻ n (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ n p e r
-  𝒱-mono ≺ n bot-elim e ()
-  𝒱-mono ≻ n bot-elim e ()
-  𝒱-mono ≺ n bot⊑★ e ()
-  𝒱-mono ≻ n bot⊑★ e ()
-
-  G-mono : ∀ n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
-      {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → G n p w δ Vl Vr
-    → G n p w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) Vl) (renameᵗᵐ (ρS e) Vr)
-  G-mono zero p e r = r
-  G-mono (suc k) ★⊑★ e {Vl = Vl} {Vr} r =
-    star-mono ≻ (suc k) e {Vl} {Vr} r
-  G-mono (suc k) ι⊑ι e (lift (κ , refl , refl)) =
-    lift (κ , refl , refl)
-  G-mono (suc k) (X⊑Y {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≻ k x _)
-      (leaf-mono ≻ k e δ X {Vl} {Vr}
-        (from (𝒱-XY ≻ k x _ {V = Vl} {Vr}) r))
-  G-mono (suc k) (⇒⊑⇒ p q) e r = funRel-mono ≻ k p q e r
-  G-mono (suc k) (∀⊑∀ p) e r = allPair-mono ≻ k p e r
-  G-mono (suc k) (⇒⊑★ p q) e r = funStar-mono ≻ k p q e r
-  G-mono (suc k) (ι⊑★ {ι = ι}) e (lift r) =
-    lift (baseInj-mono ι (ρL e) (ρS e) r)
-  G-mono (suc k) (X⊑★ {X = X} x) e {δ} {Vl = Vl} {Vr} r =
-    to (G-X★ k x _)
-      (leaf-mono ≻ (suc k) e δ X {Vl} {Vr}
-        (from (G-X★ k x _ {V = Vl} {Vr}) r))
-  G-mono (suc k) (∀⊑ {B = ★} Anv z p) e (i , r) =
-    injOf-rename p (ρS e) i , allOnlyG-mono ≻ (suc k) p e r
-  G-mono (suc k) (∀⊑ {B = ＇ Y} Anv z p) e {Vl = Vl} {Vr} r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
-  G-mono (suc k) (∀⊑ {B = ‵ ι} Anv z p) e {Vl = Vl} {Vr} r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
-  G-mono (suc k) (∀⊑ {B = B ⇒ C} Anv z p) e {Vl = Vl} {Vr} r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
-  G-mono (suc k) (∀⊑ {B = `∀ B} Anv z p) e {Vl = Vl} {Vr} r =
-    𝒱-mono ≻ k (∀⊑ Anv z p) e {Vl = Vl} {Vr} r
-  G-mono (suc k) (∀⊑★ p) e r = allDeadStar-mono ≻ k p e r
-  G-mono (suc k) (∀⊑ᴸ y Anv z p) e r = allLink-mono ≻ k p e r
-  G-mono (suc k) bot-elim e ()
-  G-mono (suc k) bot⊑★ e ()
+  𝒱-mono d n (X⊑Y {X = X} x) e {δ} {Vl = Vl} {Vr} r =
+    to (𝒱-XY d n x _)
+      (leaf-mono d n e δ X {Vl} {Vr}
+        (from (𝒱-XY d n x _ {V = Vl} {Vr}) r))
+  𝒱-mono d n (X⊑★ {X = X} x) e {δ} {Vl = Vl} {Vr} r =
+    to (𝒱-X★ d n x _)
+      (leaf-mono d n e δ X {Vl} {Vr}
+        (from (𝒱-X★ d n x _ {V = Vl} {Vr}) r))
+  𝒱-mono d n p@(⇒⊑⇒ p₁ q) e r = 𝒮-mono d n p e r
+  𝒱-mono d n p@(⇒⊑★ p₁ q) e r = 𝒮-mono d n p e r
+  𝒱-mono d n p@(∀⊑∀ p₁) e r = 𝒮-mono d n p e r
+  𝒱-mono d n p@(∀⊑★ p₁) e r = 𝒮-mono d n p e r
+  𝒱-mono d n p@(∀⊑ a z p₁) e r = 𝒮-mono d n p e r
+  𝒱-mono d n p@(∀⊑ᴸ y a z p₁) e r = 𝒮-mono d n p e r
+  𝒱-mono d n bot-elim e ()
+  𝒱-mono d n bot⊑★ e ()
 
   leaf-mono : ∀ d n {w w′} (e : w′ ⊒ w)
       (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) X {Vl Vr}
@@ -366,12 +247,9 @@ mutual
   𝒱ᴿ-mono d n e (tagᴿ D β) {Vr = $ κ₀} ()
   𝒱ᴿ-mono d n e (tagᴿ D β) {Vr = L₀ ⊕[ op₀ ] M₀} ()
   𝒱ᴿ-mono d n e (tagᴿ D β) {Vr = blame} ()
-  𝒱ᴿ-mono d zero e (atom A A′ R ρl ρr) r = tt
-  𝒱ᴿ-mono d (suc k) e (atom A A′ R ρl ρr) (lift r) =
+  𝒱ᴿ-mono d n e (atom A A′ R ρl ρr) (lift r) =
     lift (atomMono R (ρL e) (ρR e) (ρS e) (coh e) r)
-  𝒱ᴿ-mono ≺ zero e (clo p δ) r = tt
-  𝒱ᴿ-mono ≺ (suc k) e (clo p δ) r = 𝒱-mono ≺ k p e r
-  𝒱ᴿ-mono ≻ n e (clo p δ) r = G-mono n p e r
+  𝒱ᴿ-mono d n e (clo p δ) r = 𝒱-mono d n p e r
 
   star-mono : ∀ d n {w w′} (e : w′ ⊒ w) {Vl Vr}
     → star d n w Vl Vr
@@ -409,11 +287,9 @@ mutual
           (from (star-X d n w X {W} {Vr}) r)))
   starGround-mono d n e (‵ ι) (lift r) =
     lift (baseInj-mono ι (ρL e) (ρS e) r)
-  starGround-mono d zero e ★⇒★ r = r
-  starGround-mono d (suc k) e ★⇒★ r = funStar-mono d k (★⊑★ {Φ = []}) ★⊑★ e r
-  starGround-mono d zero e ∀★ r = r
-  starGround-mono d (suc k) e ∀★ r =
-    allDeadStar-mono d k (★⊑★ {Φ = dead []}) e r
+  starGround-mono d n e ★⇒★ r = funStar-mono d n (★⊑★ {Φ = []}) ★⊑★ e r
+  starGround-mono d n e ∀★ r =
+    allDeadStar-mono d n (★⊑★ {Φ = dead []}) e r
 
 ------------------------------------------------------------------------
 -- Downward closure: the clauses that quantify over futures
@@ -423,63 +299,43 @@ funRel-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′ B B�
     (p : Φ ⊢ A ⊑ A′) (q : Φ ⊢ B ⊑ B′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → funRel d n p q w δ Vl Vr → funRel d n′ p q w δ Vl Vr
-funRel-down d le p q w f e le₁ Wl Wr vl vr a t =
-  ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) q w″)
-    (f e le₂ Wl Wr vl vr (𝒱≤-cast d le₁ le₂ p _ a) t)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
+funRel-down d le p q w f =
+  from (fun⇔ d _ p q w) λ e lt →
+    to (fun⇔ d _ p q w) f e (≤-trans lt le)
 
 allPair-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
-    (p : pair Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → (p : pair Φ ⊢ A ⊑ B) → ∀ w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allPair d n p w δ Vl Vr → allPair d n′ p w δ Vl Vr
-allPair-down d le p w f e le₁ np =
-  map₂ (ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    ) (f e le₂ np)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
-
-allOnly-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
-    (p : only Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allOnly d n p w δ Vl Vr → allOnly d n′ p w δ Vl Vr
-allOnly-down d le p w f e le₁ no =
-  map₂ (ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    ) (f e le₂ no)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
-
-allLink-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B} {Y}
-    (p : link Y Φ ⊢ A ⊑ B) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allLink d n Y p w δ Vl Vr → allLink d n′ Y p w δ Vl Vr
-allLink-down d le p w f e le₁ nl =
-  map₂ (ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    ) (f e le₂ nl)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
-
-allOnlyG-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
-    (p : only Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allOnlyG d n p w δ Vl Vr → allOnlyG d n′ p w δ Vl Vr
-allOnlyG-down d z≤n p w f = tt
-allOnlyG-down d (s≤s le) p w f e le₁ no =
-  map₂ (ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      Gᵇ≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    ) (f e le₂ no)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ (s≤s le))
+allPair-down d le p w f =
+  from (pair⇔ d _ p w) λ e lt →
+    to (pair⇔ d _ p w) f e (≤-trans lt le)
 
 allDead-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
-    (p : dead Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → (p : dead Φ ⊢ A ⊑ ★) → ∀ w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
   → allDead d n p w δ Vl Vr → allDead d n′ p w δ Vl Vr
-allDead-down d le p w f e le₁ np =
-  map₂ (ℰᵍ-map d _ _
-    (λ le′ w″ e′ V V′ →
-      𝒱≤-cast d (≤′-trans le′ le₂) (≤′-trans le′ le₁) p w″)
-    ) (f e le₂ np)
-  where le₂ = ≤′-trans le₁ (≤⇒≤′ le)
+allDead-down d le p w f =
+  from (dead⇔ d _ p w) λ e lt →
+    to (dead⇔ d _ p w) f e (≤-trans lt le)
+
+allOnly-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
+  → NonVar A → zero ∈ᵗ A
+  → (p : only Φ ⊢ A ⊑ B) → ∀ w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allOnly d n p w δ Vl Vr → allOnly d n′ p w δ Vl Vr
+allOnly-down d le a z p w f =
+  from (only⇔ d _ a z p w) λ e lt →
+    to (only⇔ d _ a z p w) f e (≤-trans lt le)
+
+allLink-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B Y}
+  → NonVar A → zero ∈ᵗ A
+  → (p : link Y Φ ⊢ A ⊑ B) → ∀ w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → allLink d n Y p w δ Vl Vr → allLink d n′ Y p w δ Vl Vr
+allLink-down d le a z p w f =
+  from (link⇔ d _ a z p w) λ e lt →
+    to (link⇔ d _ a z p w) f e (≤-trans lt le)
 
 funStar-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A B}
     (p : Φ ⊢ A ⊑ ★) (q : Φ ⊢ B ⊑ ★) w
@@ -512,109 +368,54 @@ allDeadStar-down d le p w {Vr = $ κ₀} ()
 allDeadStar-down d le p w {Vr = L₀ ⊕[ op₀ ] M₀} ()
 allDeadStar-down d le p w {Vr = blame} ()
 
-Gᵇ-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A}
-    (p : Φ ⊢ A ⊑ ★) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → Gᵇ d n p w δ Vl Vr → Gᵇ d n′ p w δ Vl Vr
-Gᵇ-down d z≤n p w r = tt
-Gᵇ-down d (s≤s le) (⇒⊑★ p q) w r = funStar-down d le p q w r
-Gᵇ-down d (s≤s le) (∀⊑ Anv z p) w (i , r) =
-  i , allOnlyG-down d (s≤s le) p w r
-Gᵇ-down d (s≤s le) (∀⊑★ p) w r = allDeadStar-down d le p w r
-Gᵇ-down d (s≤s le) ★⊑★ w ()
-Gᵇ-down d (s≤s le) ι⊑★ w ()
-Gᵇ-down d (s≤s le) (X⊑★ x) w ()
-Gᵇ-down d (s≤s le) bot⊑★ w ()
-Gᵇ-down d (s≤s le) (∀⊑ᴸ y Anv z p) w ()
+𝒮-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′}
+    (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
+  → 𝒮 d n p w δ Vl Vr → 𝒮 d n′ p w δ Vl Vr
+𝒮-down d le (⇒⊑⇒ p q) w r = funRel-down d le p q w r
+𝒮-down d le (⇒⊑★ p q) w r = funStar-down d le p q w r
+𝒮-down d le (∀⊑∀ p) w r = allPair-down d le p w r
+𝒮-down d le (∀⊑★ p) w r = allDeadStar-down d le p w r
+𝒮-down d le (∀⊑ {B = ★} a z p) w (i , r) = i , allOnly-down d le a z p w r
+𝒮-down d le (∀⊑ {B = ＇ Y} a z p) w r = allOnly-down d le a z p w r
+𝒮-down d le (∀⊑ {B = ‵ ι} a z p) w r = allOnly-down d le a z p w r
+𝒮-down d le (∀⊑ {B = B ⇒ C} a z p) w r = allOnly-down d le a z p w r
+𝒮-down d le (∀⊑ {B = `∀ B} a z p) w r = allOnly-down d le a z p w r
+𝒮-down d le (∀⊑ᴸ y a z p) w r = allLink-down d le a z p w r
+𝒮-down d le ι⊑ι w ()
+𝒮-down d le ι⊑★ w ()
+𝒮-down d le (X⊑Y x) w ()
+𝒮-down d le (X⊑★ x) w ()
+𝒮-down d le ★⊑★ w ()
+𝒮-down d le bot-elim w ()
+𝒮-down d le bot⊑★ w ()
 
 ------------------------------------------------------------------------
--- Downward closure: induction on the stage and the left term
+-- Downward closure: induction on the left term and the interpretation
 ------------------------------------------------------------------------
 
 mutual
   𝒱-down : ∀ d {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′}
       (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
     → 𝒱 d n p w δ Vl Vr → 𝒱 d n′ p w δ Vl Vr
-  𝒱-down ≺ le ★⊑★ w {Vl = Vl} {Vr} r = star-down ≺ le w {Vl} {Vr} r
-  𝒱-down ≻ le ★⊑★ w r = G-down le ★⊑★ w r
-  𝒱-down ≺ le ι⊑ι w r = r
-  𝒱-down ≻ le ι⊑ι w r = r
-  𝒱-down ≺ le (X⊑Y {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≺ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≺ le w (leaf δ X) {Vl} {Vr}
-        (from (𝒱-XY ≺ _ x w {V = Vl} {Vr}) r))
-  𝒱-down ≻ le (X⊑Y {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≻ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≻ le w (leaf δ X) {Vl} {Vr}
-        (from (𝒱-XY ≻ _ x w {V = Vl} {Vr}) r))
-  𝒱-down ≺ le (⇒⊑⇒ p q) w r = funRel-down ≺ le p q w r
-  𝒱-down ≻ le (⇒⊑⇒ p q) w r = funRel-down ≻ le p q w r
-  𝒱-down ≺ le (∀⊑∀ p) w r = allPair-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑∀ p) w r = allPair-down ≻ le p w r
-  𝒱-down ≺ le (⇒⊑★ p q) w r = funStar-down ≺ le p q w r
-  𝒱-down ≻ le (⇒⊑★ p q) w r = G-down le (⇒⊑★ p q) w r
-  𝒱-down ≺ le ι⊑★ w r = r
-  𝒱-down ≻ le ι⊑★ w r = G-down le ι⊑★ w r
-  𝒱-down ≺ le (X⊑★ {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-X★ ≺ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≺ le w (leaf δ X) {Vl} {Vr}
-        (from (𝒱-X★ ≺ _ x w {V = Vl} {Vr}) r))
-  𝒱-down ≻ le (X⊑★ {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-X★ ≻ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≻ le w (leaf δ X) {Vl} {Vr}
-        (from (𝒱-X★ ≻ _ x w {V = Vl} {Vr}) r))
-  𝒱-down ≺ le (∀⊑ {B = ★} Anv z p) w (i , r) =
-    i , allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = ＇ Y} Anv z p) w r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = ‵ ι} Anv z p) w r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = B ⇒ C} Anv z p) w r = allOnly-down ≺ le p w r
-  𝒱-down ≺ le (∀⊑ {B = `∀ B} Anv z p) w r = allOnly-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑ {B = ★} Anv z p) w r = G-down le (∀⊑ Anv z p) w r
-  𝒱-down ≻ le (∀⊑ {B = ＇ Y} Anv z p) w r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = ‵ ι} Anv z p) w r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = B ⇒ C} Anv z p) w r = allOnly-down ≻ le p w r
-  𝒱-down ≻ le (∀⊑ {B = `∀ B} Anv z p) w r = allOnly-down ≻ le p w r
-  𝒱-down ≺ le (∀⊑★ p) w r = allDeadStar-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑★ p) w r = G-down le (∀⊑★ p) w r
-  𝒱-down ≺ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≺ le p w r
-  𝒱-down ≻ le (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
-  𝒱-down ≺ le bot-elim w ()
-  𝒱-down ≻ le bot-elim w ()
-  𝒱-down ≺ le bot⊑★ w ()
-  𝒱-down ≻ le bot⊑★ w ()
-
-  G-down : ∀ {n n′} (le : n′ ≤ n) {Φ : Corr Δ Δ′} {A A′}
-      (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-    → G n p w δ Vl Vr → G n′ p w δ Vl Vr
-  G-down z≤n p w r = tt
-  G-down (s≤s le) ★⊑★ w {Vl = Vl} {Vr} r =
-    star-down ≻ (s≤s le) w {Vl} {Vr} r
-  G-down (s≤s le) ι⊑ι w r = r
-  G-down (s≤s le) (X⊑Y {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (𝒱-XY ≻ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≻ le w (leaf δ X) {Vl} {Vr}
-        (from (𝒱-XY ≻ _ x w {V = Vl} {Vr}) r))
-  G-down (s≤s le) (⇒⊑⇒ p q) w r = funRel-down ≻ le p q w r
-  G-down (s≤s le) (∀⊑∀ p) w r = allPair-down ≻ le p w r
-  G-down (s≤s le) (⇒⊑★ p q) w r = funStar-down ≻ le p q w r
-  G-down (s≤s le) ι⊑★ w r = r
-  G-down (s≤s le) (X⊑★ {X = X} x) w {δ} {Vl = Vl} {Vr} r =
-    to (G-X★ _ x w {V = Vl} {Vr})
-      (sealedAt-down ≻ (s≤s le) w (leaf δ X) {Vl} {Vr}
-        (from (G-X★ _ x w {V = Vl} {Vr}) r))
-  G-down (s≤s le) (∀⊑ {B = ★} Anv z p) w (i , r) =
-    i , allOnlyG-down ≻ (s≤s le) p w r
-  G-down (s≤s le) (∀⊑ {B = ＇ Y} Anv z p) w {Vl = Vl} {Vr} r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
-  G-down (s≤s le) (∀⊑ {B = ‵ ι} Anv z p) w {Vl = Vl} {Vr} r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
-  G-down (s≤s le) (∀⊑ {B = B ⇒ C} Anv z p) w {Vl = Vl} {Vr} r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
-  G-down (s≤s le) (∀⊑ {B = `∀ B} Anv z p) w {Vl = Vl} {Vr} r =
-    𝒱-down ≻ le (∀⊑ Anv z p) w {Vl = Vl} {Vr} r
-  G-down (s≤s le) (∀⊑★ p) w r = allDeadStar-down ≻ le p w r
-  G-down (s≤s le) (∀⊑ᴸ y Anv z p) w r = allLink-down ≻ le p w r
-  G-down (s≤s le) bot-elim w ()
-  G-down (s≤s le) bot⊑★ w ()
+  𝒱-down d le ★⊑★ w {Vl = Vl} {Vr} r = star-down d le w {Vl} {Vr} r
+  𝒱-down d le ι⊑ι w r = r
+  𝒱-down d le ι⊑★ w r = r
+  𝒱-down d le (X⊑Y {X = X} x) w {δ} {Vl = Vl} {Vr} r =
+    to (𝒱-XY d _ x w {V = Vl} {Vr})
+      (sealedAt-down d le w (leaf δ X) {Vl} {Vr}
+        (from (𝒱-XY d _ x w {V = Vl} {Vr}) r))
+  𝒱-down d le (X⊑★ {X = X} x) w {δ} {Vl = Vl} {Vr} r =
+    to (𝒱-X★ d _ x w {V = Vl} {Vr})
+      (sealedAt-down d le w (leaf δ X) {Vl} {Vr}
+        (from (𝒱-X★ d _ x w {V = Vl} {Vr}) r))
+  𝒱-down d le p@(⇒⊑⇒ p₁ q) w r = 𝒮-down d le p w r
+  𝒱-down d le p@(⇒⊑★ p₁ q) w r = 𝒮-down d le p w r
+  𝒱-down d le p@(∀⊑∀ p₁) w r = 𝒮-down d le p w r
+  𝒱-down d le p@(∀⊑★ p₁) w r = 𝒮-down d le p w r
+  𝒱-down d le p@(∀⊑ a z p₁) w r = 𝒮-down d le p w r
+  𝒱-down d le p@(∀⊑ᴸ y a z p₁) w r = 𝒮-down d le p w r
+  𝒱-down d le bot-elim w ()
+  𝒱-down d le bot⊑★ w ()
 
   sealedAt-down : ∀ d {n n′} (le : n′ ≤ n) w (en : Entry (ΔL w) (ΔR w))
       {Vl Vr}
@@ -655,11 +456,8 @@ mutual
   𝒱ᴿ-down d le w (tagᴿ D β) {Vr = $ κ₀} ()
   𝒱ᴿ-down d le w (tagᴿ D β) {Vr = L₀ ⊕[ op₀ ] M₀} ()
   𝒱ᴿ-down d le w (tagᴿ D β) {Vr = blame} ()
-  𝒱ᴿ-down d z≤n w (atom A A′ R ρl ρr) r = tt
-  𝒱ᴿ-down d (s≤s le) w (atom A A′ R ρl ρr) (lift r) = lift (atomDown* R le r)
-  𝒱ᴿ-down ≺ z≤n w (clo p δ) r = tt
-  𝒱ᴿ-down ≺ (s≤s le) w (clo p δ) r = 𝒱-down ≺ le p w r
-  𝒱ᴿ-down ≻ le w (clo p δ) r = G-down le p w r
+  𝒱ᴿ-down d le w (atom A A′ R ρl ρr) (lift r) = lift (atomDown* R le r)
+  𝒱ᴿ-down d le w (clo p δ) r = 𝒱-down d le p w r
 
   star-down : ∀ d {n n′} (le : n′ ≤ n) w {Vl Vr}
     → star d n w Vl Vr → star d n′ w Vl Vr
@@ -692,8 +490,5 @@ mutual
       (sealedAt-down d le w (tag w X) {W} {Vr}
         (from (star-X d _ w X {W} {Vr}) r))
   starGround-down d le w (‵ ι) r = r
-  starGround-down d z≤n w ★⇒★ r = tt
-  starGround-down d (s≤s le) w ★⇒★ r = funStar-down d le ★⊑★ ★⊑★ w r
-  starGround-down d z≤n w ∀★ r = tt
-  starGround-down d (s≤s le) w ∀★ r = allDeadStar-down d le ★⊑★ w r
-
+  starGround-down d le w ★⇒★ r = funStar-down d le ★⊑★ ★⊑★ w r
+  starGround-down d le w ∀★ r = allDeadStar-down d le ★⊑★ w r

@@ -7,8 +7,7 @@ module experimental.RuntimeImprecision.Extrinsic.CaseBFun where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (_≤_; suc; zero)
-open import Data.Nat.Properties using (n≤1+n; ≤-refl)
+open import Data.Nat using (_≤_)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≢_; refl; sym)
@@ -24,13 +23,11 @@ open import proof.LR.Precision
 open import proof.TypeSafety.Progress using (from-ground; other; same;
   to-ground)
 open import proof.LR.Desc using (tt)
-open import proof.LR.Relation using (≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (ℰᵍ-≡)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
-  ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-stepR; ℰ-value)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
+  ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; preB)
 open import proof.LR.CastLemma using (castˢ)
@@ -41,11 +38,12 @@ open import proof.LR.CastCases2 using (castRen)
 open import experimental.RuntimeImprecision.Extrinsic.CastCases2 using (
   typedCast)
 open import proof.LR.CastCases3 using (collapse!⇒; collapse？⇒)
-open import experimental.RuntimeImprecision.Extrinsic.CastCases4 using (injR⇒)
 open import proof.LR.CaseBFun using (projC)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
+  ℰ-stepR≤)
 
 ------------------------------------------------------------------------
 -- The right alone injects or projects at `★ ⇒ ★`
@@ -60,13 +58,13 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → ℰ d n (⇒⊑★ q₁ q₂) w δ Ml
         (Mr ⟨ ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
                 ⦃ Ans = nonstar-⇒ ⦄ ⌉ ⟩)
-  injAfter⇒ d n q₁ q₂ w {μ′ = μ′} r =
+  injAfter⇒ d n q₁ q₂ w {δ} {μ′ = μ′} r =
     ℰ-bind₂ d n (⇒⊑⇒ q₁ q₂) (⇒⊑★ q₁ q₂) w nothing
       (just (cast ⌈ _! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ (idᵍ {μ = μ′} ★⇒★)
         ⦃ Ans = nonstar-⇒ ⦄ ⌉))
       r
-      (λ e k≤ ql qr a →
-        ℰ-value d _ (⇒⊑★ q₁ q₂) _ ql (qr 《 inj 》) (injR⇒ d _ _ a))
+      (λ {w′} e {k} k≤ {Ql} {Qr} ql qr a →
+        ℰ-value d k (⇒⊑★ q₁ q₂) w′ {δ ↑ᴵ e} ql (qr 《 inj 》) (tt , a))
 
   -- the right's `ground` step at `★ ⇒ ★`, then its injection
   groundR⇒ : ∀ d n {A B} (q₁ : Φ ⊢ A ⊑ ★) (q₂ : Φ ⊢ B ⊑ ★) w
@@ -76,17 +74,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → (∀ {s} → s ≤ n → ℰ d s (⇒⊑⇒ q₁ q₂) w δ Ml (Vr ⟨ c′ ⟩))
     → ℰ d n (⇒⊑★ q₁ q₂) w δ Ml
         (Vr ⟨ C._! ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ c′ ⦃ Ans = Cns ⦄ ⟩)
-  groundR⇒ ≺ n q₁ q₂ w vr ne k =
-    ℰ-stepR ≺ n (⇒⊑★ q₁ q₂) w
+  groundR⇒ d n q₁ q₂ w vr ne k =
+    ℰ-stepR≤ d n (⇒⊑★ q₁ q₂) w
       (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
         vr ne)
-      (injAfter⇒ ≺ n q₁ q₂ w (k ≤-refl))
-  groundR⇒ ≻ zero q₁ q₂ w vr ne k = ℰ-zero ≻ (⇒⊑★ q₁ q₂) w
-  groundR⇒ ≻ (suc m) q₁ q₂ w vr ne k =
-    ℰ-stepR ≻ m (⇒⊑★ q₁ q₂) w
-      (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-        vr ne)
-      (injAfter⇒ ≻ m q₁ q₂ w (k (n≤1+n m)))
+      (λ s≤ → injAfter⇒ d _ q₁ q₂ w (k s≤))
 
   -- the right's projection of a value related at `⇒⊑★`: it untags
   projR⇒ : ∀ d n {A B} {q₁ : Φ ⊢ A ⊑ ★} {q₂ : Φ ⊢ B ⊑ ★} w
@@ -96,41 +88,24 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → ℰ d n (⇒⊑⇒ q₁ q₂) w δ Vl
         (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
                 ⦃ Bns = bns ⦄ ⌉ ⟩)
-  projR⇒ ≺ n w {bns = nonstar-⇒} vl
+  projR⇒ d n {q₁ = q₁} {q₂} w {bns = nonstar-⇒} vl
       (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Gns = nonstar-⇒ ⦄ 》)
       (tt , f) =
-    ℰ-stepR ≺ n (⇒⊑⇒ _ _) w
+    ℰ-stepR≤ d n (⇒⊑⇒ _ _) w
       (tag-untag ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄
         ⦃ Gns = nonstar-⇒ ⦄ wr)
-      (ℰ-value ≺ n (⇒⊑⇒ _ _) w vl wr f)
-  projR⇒ ≺ n w vl (wr 《 inj ⦃ Gᵍ = ＇ X ⦄ 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 inj ⦃ Gᵍ = ‵ ι ⦄ 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 fun 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 all 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 νᵥ A≢★ gs 》) (() , f)
-  projR⇒ ≺ n w vl (wr 《 seal 》) ()
-  projR⇒ ≺ n w vl (ƛ N) ()
-  projR⇒ ≺ n w vl (Λ v) ()
-  projR⇒ ≺ n w vl ($ κ) ()
-  projR⇒ ≻ zero w vl vr a = ℰ-zero ≻ (⇒⊑⇒ _ _) w
-  projR⇒ ≻ (suc k) w {bns = nonstar-⇒} vl
-      (wr 《 inj ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Gns = nonstar-⇒ ⦄ 》)
-      (tt , f) =
-    ℰ-stepR ≻ k (⇒⊑⇒ _ _) w
-      (tag-untag ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄
-        ⦃ Gns = nonstar-⇒ ⦄ wr)
-      (ℰ-value ≻ k (⇒⊑⇒ _ _) w vl wr f)
-  projR⇒ ≻ (suc k) w vl (wr 《 inj ⦃ Gᵍ = ＇ X ⦄ 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 inj ⦃ Gᵍ = ‵ ι ⦄ 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 fun 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 all 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 νᵥ A≢★ gs 》) (() , f)
-  projR⇒ ≻ (suc k) w vl (wr 《 seal 》) ()
-  projR⇒ ≻ (suc k) w vl (ƛ N) ()
-  projR⇒ ≻ (suc k) w vl (Λ v) ()
-  projR⇒ ≻ (suc k) w vl ($ κ) ()
+      (λ s≤ → ℰ-value d _ (⇒⊑⇒ _ _) w vl wr
+        (𝒱-down d s≤ (⇒⊑⇒ q₁ q₂) w f))
+  projR⇒ d n w vl (wr 《 inj ⦃ Gᵍ = ＇ X ⦄ 》) (() , f)
+  projR⇒ d n w vl (wr 《 inj ⦃ Gᵍ = ‵ ι ⦄ 》) (() , f)
+  projR⇒ d n w vl (wr 《 inj ⦃ Gᵍ = ∀★ ⦄ 》) (() , f)
+  projR⇒ d n w vl (wr 《 fun 》) (() , f)
+  projR⇒ d n w vl (wr 《 all 》) (() , f)
+  projR⇒ d n w vl (wr 《 νᵥ A≢★ gs 》) (() , f)
+  projR⇒ d n w vl (wr 《 seal 》) ()
+  projR⇒ d n w vl (ƛ N) ()
+  projR⇒ d n w vl (Λ v) ()
+  projR⇒ d n w vl ($ κ) ()
 
 ------------------------------------------------------------------------
 -- Any left cast into a function type against a right `c′ !` at `★ ⇒ ★`
@@ -248,21 +223,13 @@ case↦？⇒ {D′ = D′} c d c′ ih L dr n p₁ p₂ r w h pA vl vr hyp
 case↦？⇒ {D′ = D′} c d c′ ih L dr n p₁ p₂ r w h pA vl vr hyp
     | other D≢ | yes eq =
   ⊥-elim (collapse？⇒ (starFreeR h) c′ D≢ (sym eq))
-case↦？⇒ {D′ = D′} c d c′ ih L ≺ n p₁ p₂ r w h pA vl vr (t , a)
+case↦？⇒ {D′ = D′} c d c′ ih L dr n p₁ p₂ r w h pA vl vr (t , a)
     | other D≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
       vr (λ eq → ne (sym eq)))
-    (projThen c d c′ ih ≺ n p₁ p₂ r w h pA vl vr t a)
-case↦？⇒ {D′ = D′} c d c′ ih L ≻ zero p₁ p₂ r w h pA vl vr hyp
-    | other D≢ | no ne = ℰ-zero ≻ r w
-case↦？⇒ {D′ = D′} c d c′ ih L ≻ (suc m) p₁ p₂ r w h pA vl vr (t , a)
-    | other D≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-      vr (λ eq → ne (sym eq)))
-    (projThen c d c′ ih ≻ m p₁ p₂ r w h pA vl vr t
-      (𝒱-down ≻ (n≤1+n m) (⇒⊑★ p₁ p₂) w a))
+    (λ s≤ → projThen c d c′ ih dr _ p₁ p₂ r w h pA vl vr t
+      (𝒱-down dr s≤ (⇒⊑★ p₁ p₂) w a))
 
 -- by precision the ground is `★ ⇒ ★`
 case↦？ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}

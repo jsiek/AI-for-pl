@@ -7,10 +7,9 @@ module experimental.RuntimeImprecision.Extrinsic.CaseLGen where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (_≟_; suc; zero)
-open import Data.Nat using (_≤_; _≤′_; suc; zero)
-open import Data.Nat.Properties using (≤-trans; ≤′⇒≤)
+open import Data.Nat using (_≤_; suc; zero)
+open import Data.Nat.Properties using (≤-trans)
 open import Data.Product using (_,_; proj₂; Σ-syntax)
-open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
   subst; sym; trans)
 open import Relation.Nullary using (no; yes)
@@ -26,7 +25,7 @@ open import proof.TypeInTermSubst using (renameᵗ-id; renameᵗᵐ-preserves-Va
 open import proof.LR.Precision
 open import proof.LR.CastLemma using (EnvAt; atE; castˢ; evC; keepC; nv⊑var;
   ren≡★; sealE)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (castRel;
   CastCaseL; CastHyp; CastHyp-↑; CastRel; VarI-ext; eL; eR; igR; okR; only→𝒱;
   rvN-only; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR)
 open import proof.LR.Case7Body using (wkAt)
@@ -34,21 +33,17 @@ open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
   PreB-only; Typedᴿ-only; δS; δT)
 open import proof.LR.EagerCast using (Eager; NotInst)
 open import proof.LR.PrecisionSubst using (renᵖ; wk-onlyᴿ; wk-onlyᵖ)
-open import proof.LR.Desc using (tt)
-open import proof.LR.World using (stay)
-open import proof.LR.Relation using (Dir; injOf; ≤′-trans; ≺; ≻)
+open import proof.LR.Relation using (Dir; injOf)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; ℰᵍ-≡; 𝒱-X★; SealedAt; star-X)
+  Typedᴿ-≡; entry-≡; ℰᵍ-≡; 𝒱-X★; star-X)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
   𝒱-mono)
-open import proof.LR.Expression using (tickR)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-value)
 open import proof.LR.ConvBase using (stay; step)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?;
-  ℰ-zero)
+open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; selfO-id; ℰ-stepL≤)
+  selfO-id; ℰ-stepL≤)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   rleaf; rr≡; 𝒱-ren; 𝒱-substR)
@@ -66,8 +61,6 @@ open import experimental.RuntimeImprecision.Extrinsic.CaseBRows using (
 open import proof.LR.CaseLInst using (⊑ι-closed)
 open import experimental.RuntimeImprecision.Extrinsic.CaseLInst using (
   module Fut)
-open import experimental.RuntimeImprecision.Extrinsic.RevealSubst using (
-  allOnly→G)
 open import proof.LR.GroundAgree using (injOf-sa; injOf-sf; sa; sb; sf;
   shapeOf; sn; sv)
 open import proof.LR.CaseLGen using (NoGround; genAgree; genEnvAt; genValueL;
@@ -75,13 +68,14 @@ open import proof.LR.CaseLGen using (NoGround; genAgree; genEnvAt; genValueL;
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 -- a source and a target below `★` of the same shape predict the same
 -- ground
 injSame : ∀ d n {Δ Δ′} {Ψ Ψ′ : Corr Δ Δ′} {A B} (p : Ψ ⊢ A ⊑ ★)
     (r : Ψ′ ⊢ B ⊑ ★) → shapeOf A ≡ shapeOf B → ∀ w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → Value Vr → 𝒱 d (tickR d n) p w δ Vl Vr → injOf r Vr
+  → Value Vr → 𝒱 d n p w δ Vl Vr → injOf r Vr
 injSame d n {A = A} p r eq w vr a = go (shapeOf A) refl eq
   where
   go : ∀ s → shapeOf A ≡ s → s ≡ _ → injOf r _
@@ -98,12 +92,9 @@ toAll : ∀ d n {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A B C′} (p : Φs ⊢ A �
     (b : NonVar B) (z : zero ∈ᵗ B) (r₁ : only Φt ⊢ B ⊑ C′) w
     {δs δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vl′ Vr}
   → shapeOf A ≡ shapeOf (`∀ B) → Value Vr → 𝒱 d n p w δs Vl Vr
-  → allOnly d n r₁ w δ Vl′ Vr → 𝒱 d n (∀⊑ b z r₁) w δ Vl′ Vr
-toAll ≺ n {C′ = ★} p b z r₁ w sh vr a f =
-  injSame ≺ n p (∀⊑ b z r₁) sh w vr a , f
-toAll ≻ zero {C′ = ★} p b z r₁ w sh vr a f = tt
-toAll ≻ (suc k) {C′ = ★} p b z r₁ w sh vr a f =
-  injSame ≻ k p (∀⊑ b z r₁) sh w vr a , allOnly→G b z r₁ k w f
+  → Only d n r₁ w δ Vl′ Vr → 𝒱 d n (∀⊑ b z r₁) w δ Vl′ Vr
+toAll d n {C′ = ★} p b z r₁ w sh vr a f =
+  injSame d n p (∀⊑ b z r₁) sh w vr a , from (only⇔ d n b z r₁ w) f
 toAll d n {C′ = ＇ Y} p b z r₁ w sh vr a f = ⊥-elim (nv⊑var r₁ b)
 toAll d n {C′ = ‵ ι} p b z r₁ w sh vr a f = ⊥-elim (⊑ι-closed r₁ z)
 toAll d n {C′ = C₁ ⇒ C₂} p b z r₁ w sh vr a f =
@@ -114,22 +105,6 @@ toAll d n {C′ = `∀ C₁} p b z r₁ w sh vr a f = only→𝒱 d n b z r₁ (
 -- The new name, kept
 ------------------------------------------------------------------------
 
--- a `★` value tagged at α, read through α's tag
-tagStar : ∀ d k w {Δ Δ′} {Φ : Corr Δ Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {α} {μ : Env∼ (ΔL w)} {g : μ ⊢ ＇ α ∼★} {W Vr}
-  → SealedAt d k w (tag w α) W Vr
-  → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
-      (W ⟨ C._! ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩) Vr
-tagStar ≺ k w {α = α} r = to (star-X ≺ k w α) r
-tagStar ≻ zero w r = tt
-tagStar ≻ (suc j) w {α = α} r = to (star-X ≻ (suc j) w α) r
-
-star★ : ∀ d j w {Δ Δ′} {Φ : Corr Δ Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {V V′}
-  → 𝒱 d (suc j) (★⊑★ {Φ = Φ}) w δ V V′ → star d (suc j) w V V′
-star★ ≺ j w r = r
-star★ ≻ j w r = r
-
 -- the tag at the new name, kept: a value related at `★` through α's
 -- tag, which is the source's leaf
 toKept : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
@@ -139,44 +114,48 @@ toKept : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
     (eq : u ≡ X∼★) (νX : ν ‼ α ≡ v) → v ≡ X∼★ → ∀ {Ans}
   → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
       (λ V → V ⟨ tagVar {X = α} s x eq νX (id (＇ α)) Ans ⟩) (λ V → V)
-toKept d k w o {α} eqT s kept refl νX vX {nonstar-X} vl vr a =
-  ℰ-value d k ★⊑★ w
-    (vl 《 inj ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = X∼★ᵍ (trans νX refl) ⦄
-      ⦃ Gns = nonstar-X ⦄ 》) vr
-    (tagStar d k w (entry-≡ d k w (sym eqT)
-      (from (𝒱-X★ d k o w) a)))
-toKept d k w o eqT s sealed⁺ refl νX () vl vr a
-toKept d k w o eqT s sealed⁻ () νX vX vl vr a
+toKept d k w {Φt = Φt} {δs} {δt} o {α} eqT s kept refl νX vX {nonstar-X} =
+  castRel λ {Vl} {Vr} vl vr a →
+    ℰ-value d k (★⊑★ {Φ = Φt}) w {δt}
+      (vl 《 inj ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = X∼★ᵍ (trans νX refl) ⦄
+        ⦃ Gns = nonstar-X ⦄ 》) vr
+      (to (star-X d k w α {Vl} {Vr})
+        (entry-≡ d k w {Vl = Vl} {Vr} (sym eqT)
+          (from (𝒱-X★ d k o w {δs} {Vl} {Vr}) a)))
+toKept d k w o eqT s sealed⁺ refl νX ()
+toKept d k w o eqT s sealed⁻ () νX vX
 
 -- the left's untag at α, or blame at another ground
-untagAt : ∀ d j w {Δ Δ′} {Φt : Corr Δ Δ′}
+untagAt : ∀ d k w {Δ Δ′} {Φt : Corr Δ Δ′}
     {δt : Interp Δ Δ′ (ΔL w) (ΔR w)} {X₀} (o : Φt ∋ X₀ only) {α}
   → tag w α ≡ leaf δt X₀
   → ∀ {μ : Env∼ (ΔL w)} {g : μ ⊢★∼ ＇ α} {Vl Vr}
-  → Value Vr → StarView d (suc j) w Vl Vr
-  → ℰ d (suc j) (X⊑★ o) w δt
+  → Value Vr → StarView d k w Vl Vr
+  → ℰ d k (X⊑★ o) w δt
       (Vl ⟨ C.？_ ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩) Vr
-untagAt d j w o {α} eqT vr
+untagAt d k w o {α} eqT vr
     (tagged {Hᵍ = ＇ γ} {H∼★ = g′} {Hns = nonstar-X} wv a)
     with γ ≟ α
-untagAt d j w o {α} eqT vr
+untagAt d k w o {α} eqT vr
     (tagged {Hᵍ = ＇ γ} {H∼★ = g′} {Hns = nonstar-X} wv a) | no ne =
-  ℰ-blameStep d (suc j) (X⊑★ o) w
+  ℰ-blameStep d k (X⊑★ o) w
     (untagBad wv (λ { refl → ne refl }))
-untagAt d j w o {α} eqT {g = g} vr
-    (tagged {Hᵍ = ＇ .α} {H∼★ = g′} {Hns = nonstar-X} wv a) | yes refl =
-  ℰ-steps? d (suc j) (X⊑★ o) w
+untagAt d k w {δt = δt} o {α} eqT {g = g} {Vr = Vr} vr
+    (tagged {Hᵍ = ＇ .α} {H∼★ = g′} {Hns = nonstar-X} {W = W} wv a)
+    | yes refl =
+  ℰ-steps? d k (X⊑★ o) w {δt}
     (step (tag-untag ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = g′ ⦄ ⦃ ★∼G = g ⦄
       ⦃ Gns = nonstar-X ⦄ wv))
     stay wv vr
-    (to (𝒱-X★ d (suc j) o w)
-      (entry-≡ d (suc j) w eqT (from (star-X d (suc j) w α) a)))
-untagAt d j w o eqT vr (tagged {Hᵍ = ‵ ι} wv a) =
-  ℰ-blameStep d (suc j) (X⊑★ o) w (untagBad wv (λ ()))
-untagAt d j w o eqT vr (tagged {Hᵍ = ★⇒★} wv a) =
-  ℰ-blameStep d (suc j) (X⊑★ o) w (untagBad wv (λ ()))
-untagAt d j w o eqT vr (tagged {Hᵍ = ∀★} wv a) =
-  ℰ-blameStep d (suc j) (X⊑★ o) w (untagBad wv (λ ()))
+    (to (𝒱-X★ d k o w {δt} {W} {Vr})
+      (entry-≡ d k w {Vl = W} {Vr} eqT
+        (from (star-X d k w α {W} {Vr}) a)))
+untagAt d k w o eqT vr (tagged {Hᵍ = ‵ ι} wv a) =
+  ℰ-blameStep d k (X⊑★ o) w (untagBad wv (λ ()))
+untagAt d k w o eqT vr (tagged {Hᵍ = ★⇒★} wv a) =
+  ℰ-blameStep d k (X⊑★ o) w (untagBad wv (λ ()))
+untagAt d k w o eqT vr (tagged {Hᵍ = ∀★} wv a) =
+  ℰ-blameStep d k (X⊑★ o) w (untagBad wv (λ ()))
 
 -- the projection at the new name, kept
 fromKept : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
@@ -186,11 +165,10 @@ fromKept : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
     (eq : u ≡ ★∼X) (νX : ν ‼ α ≡ v) → v ≡ ★∼X → ∀ {Bns}
   → CastRel d k (★⊑★ {Φ = Φs}) (X⊑★ o) w δs δt
       (λ V → V ⟨ projVar {X = α} s x eq νX (id (＇ α)) Bns ⟩) (λ V → V)
-fromKept d zero w o eqT s x eq νX vX vl vr a = ℰ-zero d (X⊑★ o) w
-fromKept d (suc j) w o eqT s kept refl νX vX {nonstar-X} vl vr a =
-  untagAt d j w o eqT vr (starView d (suc j) w vl (star★ d j w a))
-fromKept d (suc j) w o eqT s sealed⁻ refl νX () vl vr a
-fromKept d (suc j) w o eqT s sealed⁺ () νX vX vl vr a
+fromKept d k w o eqT s kept refl νX vX {nonstar-X} = castRel λ vl vr a →
+  untagAt d k w o eqT vr (starView d k w vl a)
+fromKept d k w o eqT s sealed⁻ refl νX ()
+fromKept d k w o eqT s sealed⁺ () νX vX
 
 -- the new name's tag: its own leaf
 tG : (w : World) → NewOnly w → Entry (suc (ΔL w)) (ΔR w)
@@ -271,7 +249,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
   Lg = castˢ (eL h) (subst∼ (sL h) cG) Vl
 
   module Clause {n} (a : 𝒱 d n p w (srcI h) Vl Vr) {w′} (e : w′ ⊒ w)
-      {n′} (le : n′ ≤′ n) (nw : NewOnly w′) where
+      {n′} (le : n′ ≤ n) (nw : NewOnly w′) where
 
     h′ = CastHyp-↑ h e
     Vl′ = renameᵗᵐ (ρL e) Vl
@@ -296,7 +274,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
               (renameᵗᵐ-id Vr′)
               (𝒱-mono d s p (leftW⊒ w′ t)
                 (𝒱-mono d s p e
-                  (𝒱-down d (≤-trans s≤ (≤′⇒≤ le)) p w a))))))
+                  (𝒱-down d (≤-trans s≤ le) p w a))))))
 
     typedH : Typedᴿ W₀ (substᵗ (δr (srcI h₂)) C′) Vr′
     typedH = Typedᴿ-only h′ nw t {B = C′}
@@ -318,14 +296,14 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
         (λ s≤ → (K s≤))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (entryᴼ nw) ((δ ↑ᴵ e) ↑ᴼ nw) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Lg •) (renameᵗᵐ (ρS e) Vr)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) cG Vl′)))
-      refl (fromℰ d le r₁ W₀ body)
+      refl body
 
-  allG : ∀ {n} → 𝒱 d n p w (srcI h) Vl Vr → allOnly d n r₁ w δ Lg Vr
+  allG : ∀ {n} → 𝒱 d n p w (srcI h) Vl Vr → Only d n r₁ w δ Lg Vr
   allG a e le nw = Clause.out a e le nw
 
 -- case 5: a left `gen` alone, into a target `∀⊑` (X left-only)

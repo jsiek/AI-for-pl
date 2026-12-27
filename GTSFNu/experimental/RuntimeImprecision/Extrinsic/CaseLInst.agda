@@ -8,11 +8,9 @@ module experimental.RuntimeImprecision.Extrinsic.CaseLInst where
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (_≤′_; suc; zero; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (n≤1+n)
+open import Data.Nat using (_≤_; suc; zero)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
 open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
 open import Data.Vec using ()
   renaming ([] to []ᵛ)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
@@ -30,27 +28,24 @@ open import proof.LR.Precision
 open import proof.TypeInTermSubst using (renameᵗ-id; toRename-id-eq)
 open import proof.TermRename using (toRenameᵗ-∘′)
 open import proof.LR.CastLemma using (EnvAt; atE; castˢ; envAt; evC; evE;
-  keepC; keepE; nv⊑var; ren≡★; sealE)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
-  CastCaseL; CastHyp; CastHyp-↑; CastRel; VarI-ext; _⟪_⟫; agree-id; eL; eR; es;
-  igR; okR; rvN-only; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR;
-  ℰ-conv)
+  keepC; keepE; ren≡★; sealE)
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱→only;
+  castRel; CastCaseL; CastHyp; CastHyp-↑; CastRel; VarI-ext; _⟪_⟫; agree-id;
+  eL; eR; es; igR; okR; rvN-only; sL; sR; srcI; starFree; starFreeR; var; varF;
+  σL; σR; ℰ-conv)
 open import proof.LR.Case7Body using (wkAt)
 open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
-  PreB-only; Typedᴿ-only; δS; δT; 𝒱→only)
+  PreB-only; Typedᴿ-only; δS; δT)
 open import proof.LR.PrecisionSubst using (renᵖ; wk-onlyᴿ; wk-onlyᵖ)
-open import proof.LR.Desc using (tt)
 open import proof.LR.Relation using (Dir; ≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   entry-≡; ℰ-resp; ℰᵍ-≡; 𝒱-X★; SealedAt)
-open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-bind₂ᵀ; ℰ-stepL; ℰ-value)
-open import proof.LR.ConvBase using (sealedL-inv)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
+open import proof.LR.ConvBase using (sealedL-inv; stay; step)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  selfO-id; toℰ)
+  selfO-id)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   RenI-↑; rleaf; rr≡; 𝒱-ren; 𝒱-substR)
@@ -62,28 +57,13 @@ open import experimental.RuntimeImprecision.Extrinsic.CompatLamOnly using (
   core★; no₀)
 open import experimental.RuntimeImprecision.Extrinsic.TyAppReveal using (
   νOnly≺; νOnly≻)
-open import experimental.RuntimeImprecision.Extrinsic.RevealSubst using (
-  G→allOnly)
 open import proof.LR.CaseLInst using (castSR; inner; instAgree; instB★;
-  instEnvAt; seal-value; unseal-at; ⊑ι-closed)
+  instEnvAt; seal-value; unseal-at)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
-
--- the source's left-only clause, or stage 0 (`≻` into `★`)
-onlyOr0 : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A C′} (a : NonVar A)
-    (z : zero ∈ᵗ A) (p : only Φ ⊢ A ⊑ C′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d n (∀⊑ a z p) w δ Vl Vr → allOnly d n p w δ Vl Vr ⊎ n ≡ zero
-onlyOr0 ≺ n {C′ = ★} a z p w (i , f) = inj₁ f
-onlyOr0 ≻ zero {C′ = ★} a z p w g = inj₂ refl
-onlyOr0 ≻ (suc k) {C′ = ★} a z p w (i , g) =
-  inj₁ (G→allOnly a z p k w g)
-onlyOr0 d n {C′ = ＇ Y} a z p w v = ⊥-elim (nv⊑var p a)
-onlyOr0 d n {C′ = ‵ ι} a z p w v = ⊥-elim (⊑ι-closed p z)
-onlyOr0 d n {C′ = C₁ ⇒ C₂} a z p w v =
-  inj₁ (𝒱→only d n a z p (λ ()) w v)
-onlyOr0 d n {C′ = `∀ C₁} a z p w v = inj₁ (𝒱→only d n a z p (λ ()) w v)
+open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?)
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- The new name
@@ -98,29 +78,14 @@ seal-entry d k w s kept refl νX () r
 seal-entry d k w s sealed⁻ refl νX refl r = (refl , refl) , r
 seal-entry d k w s sealed⁺ () νX vX r
 
--- related `★` values are the contents
-toContents : ∀ d k (w : World) {Δ Δ′} {Φ : Corr Δ Δ′}
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V Vr}
-  → 𝒱 d k (★⊑★ {Φ = Φ}) w δ V Vr
-  → 𝒱ᴿ d k w core★ V Vr
-toContents ≺ zero w r = tt
-toContents ≺ (suc k) w {Φ = Φ} {δ} {V} {Vr} r =
-  𝒱-down ≺ (n≤1+n k) (★⊑★ {Φ = Φ}) w {δ} {V} {Vr} r
-toContents ≻ zero w r = tt
-toContents ≻ (suc k) w r = r
-
 -- one left step to the contents
 unsealℰ : ∀ d k (w : World) {Δ Δ′} {Φ : Corr Δ Δ′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml W Vr}
   → Ml —→ W → Value W → Value Vr
   → 𝒱ᴿ d k w core★ W Vr
   → ℰ d k (★⊑★ {Φ = Φ}) w δ Ml Vr
-unsealℰ ≺ zero w st vW vr r = ℰ-zero ≺ ★⊑★ w
-unsealℰ ≺ (suc k) w st vW vr r =
-  ℰ-stepL ≺ k ★⊑★ w st (ℰ-value ≺ k ★⊑★ w vW vr r)
-unsealℰ ≻ zero w st vW vr r = ℰ-zero ≻ ★⊑★ w
-unsealℰ ≻ (suc k) w st vW vr r =
-  ℰ-stepL ≻ (suc k) ★⊑★ w st (ℰ-value ≻ (suc k) ★⊑★ w vW vr r)
+unsealℰ d k w {Φ = Φ} {δ} st vW vr r =
+  ℰ-steps? d k (★⊑★ {Φ = Φ}) w {δ} (step st) stay vW vr r
 
 -- the tag at the new name, alone
 toNew : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
@@ -130,11 +95,17 @@ toNew : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
     (eq : u ≡ X∼★) (νX : ν ‼ α ≡ v) → v ≡ X♯ → ∀ {Ans}
   → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
       (λ V → V ⟨ tagVar {X = α} s x eq νX (id (＇ α)) Ans ⟩) (λ V → V)
-toNew d k w o {α} lq s x eq νX vX vl vr a
-    with sealedL-inv (entry-≡ d k w lq (from (𝒱-X★ d k o w) a))
-toNew d k w o {α} lq s x eq νX vX vl vr a
-    | W , (μ , m , refl) , r =
-  unsealℰ d k w (unseal-at s x eq νX vX ⦃ m ⦄ (inner vl)) (inner vl) vr r
+toNew d k w {Φt = Φt} {δs} {δt} o {α} lq s x eq νX vX = castRel go
+  where
+  go : ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱 d k (X⊑★ o) w δs Vl Vr
+    → ℰ d k (★⊑★ {Φ = Φt}) w δt
+        (Vl ⟨ tagVar {X = α} s x eq νX (id (＇ α)) _ ⟩) Vr
+  go {Vl} {Vr} vl vr a
+      with sealedL-inv {Vl = Vl}
+          (entry-≡ d k w {Vl = Vl} {Vr} lq (from (𝒱-X★ d k o w {δs}) a))
+  go vl vr a | W , (μ , m , refl) , r =
+    unsealℰ d k w {Φ = Φt} {δt} (unseal-at s x eq νX vX ⦃ m ⦄ (inner vl))
+        (inner vl) vr r
 
 -- the projection at the new name, alone
 fromNew : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
@@ -144,11 +115,10 @@ fromNew : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
     (eq : u ≡ ★∼X) (νX : ν ‼ α ≡ v) → v ≡ X♯ → ∀ {Bns}
   → CastRel d k (★⊑★ {Φ = Φs}) (X⊑★ o) w δs δt
       (λ V → V ⟨ projVar {X = α} s x eq νX (id (＇ α)) Bns ⟩) (λ V → V)
-fromNew d k w {Φs = Φs} {δs = δs} o lq s x eq νX vX vl vr a =
-  ℰ-value d k (X⊑★ o) w (seal-value s x eq νX vX vl) vr
-    (to (𝒱-X★ d k o w) (entry-≡ d k w (sym lq)
-      (seal-entry d k w s x eq νX vX
-        (toContents d k w {Φ = Φs} {δ = δs} a))))
+fromNew d k w {δt = δt} o lq s x eq νX vX = castRel λ {Vl} {Vr} vl vr a →
+  ℰ-value d k (X⊑★ o) w {δt} (seal-value s x eq νX vX vl) vr
+    (to (𝒱-X★ d k o w {δt}) (entry-≡ d k w (sym lq)
+      (seal-entry d k w s x eq νX vX {V = Vl} {Vr} a)))
 
 ------------------------------------------------------------------------
 -- The hypotheses under the `inst` binder
@@ -266,7 +236,7 @@ allocInst : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {C C′} (r : Φ ⊢ C ⊑ C
     {Al : Ty (suc (ΔL w))} {Bl : Ty (ΔL w)} {c₁ : ν̅ᵐ μ ⊢ Al ⇝ ⇑ᵗ Bl}
     {Anv : NonVar Al} {zA : zero ∈ᵗ Al} (ne : Bl ≢ ★) {Vl Vr}
   → Value Vl
-  → (∀ {m} → m ≤′ n → Σ[ t ∈ Entry (suc (ΔL w)) (ΔR w) ]
+  → (∀ {m} → m ≤ n → Σ[ t ∈ Entry (suc (ΔL w)) (ΔR w) ]
        ℰ d m r (leftW w t) (δ ↑ᴼ no₀ w) ((Vl •) ⟨ c₁ ⟩) Vr)
   → ℰ d n r w δ (Vl ⟨ (ν̅ᶜ_ ⦃ Anv ⦄ ⦃ zA ⦄ c₁) ne ⟩) Vr
 allocInst ≺ zero r w {Anv = Anv} {zA} ne vl f = ℰ-zero ≺ r w
@@ -275,11 +245,11 @@ allocInst ≺ (suc zero) r w {Anv = Anv} {zA} ne vl f =
 allocInst ≺ (suc (suc m)) r w {Anv = Anv} {zA} ne vl f =
   ℰ-stepL ≺ (suc m) r w (β-ν̅ ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ vl ne)
     (νOnly≺ m r w (no₀ w) (proj₁ b) vl (proj₂ b))
-  where b = f (≤′-step (≤′-step ≤′-refl))
+  where b = f (≤-trans (n≤1+n m) (n≤1+n (suc m)))
 allocInst ≻ n r w {Anv = Anv} {zA} ne vl f =
   ℰ-stepL ≻ n r w (β-ν̅ ⦃ Anv = Anv ⦄ ⦃ z∈A = zA ⦄ vl ne)
     (νOnly≻ n r w (no₀ w) (proj₁ b) vl (proj₂ b))
-  where b = f ≤′-refl
+  where b = f ≤-refl
 
 ------------------------------------------------------------------------
 -- The body
@@ -313,7 +283,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
     conv e″ {m} w′ e a =
       from (𝒱-ren d m wk-onlyᴿ r w′ (RenI-↑ (RenI-↑ RI e″) e))
         (from (𝒱-substR d m (renameᵗ-id C′) (renᵖ wk-onlyᴿ r) w′)
-          (a))
+          a)
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} {Ql Qr} → Value Ql → Value Qr
       → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -334,7 +304,7 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
         (λ e″ k≤ → K e″)
 
   -- the source clause at the new name, its tag, and the body
-  body : ∀ {N m} (le : m ≤′ N) → allOnly d N p₁ w (srcI h) Vl Vr
+  body : ∀ {N m} (le : m ≤ N) → Only d N p₁ w (srcI h) Vl Vr
     → Σ[ t ∈ Entry (suc (ΔL w)) (ΔR w) ]
         ℰ d m r (leftW w t) (δ ↑ᴼ nw)
           ((Vl •) ⟨ ⌈ subst-right-∼ (substᵗ-shift (σL h) B)
@@ -351,8 +321,8 @@ module Main {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)}
     hs : extOnlyI (entryᴼ nw) ((srcI h ↑ᴵ ⊒-refl w) ↑ᴼ nw)
       ≡ srcI (hypInst h t)
     hs = (cong (extOnlyI _) (cong (_↑ᴼ nw) (↑ᴵ-refl {w = w} (srcI h))))
-    cl = ℰ-resp d m p₁ (leftW w t) hs (toℰ d le p₁ (leftW w t)
-        (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr)))
+    cl = ℰ-resp d m p₁ (leftW w t) hs
+      (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr))
 
 ------------------------------------------------------------------------
 -- Case 4
@@ -375,10 +345,7 @@ caseLInst {B = B} c B≢★ ih d n a z p₁ r w {δ} h pC vl vr hyp
 caseLInst {B = B} c B≢★ ih d n a z p₁ r w {δ} h pC vl vr hyp
     | yes eq = ⊥-elim (instB★ a z c B≢★ (σL h) eq)
 caseLInst {B = B} c B≢★ ih d n a z p₁ r w {δ} h pC vl vr hyp
-    | no ne with onlyOr0 d n a z p₁ w (proj₂ hyp)
-caseLInst {B = B} c B≢★ ih d n a z p₁ r w {δ} h pC vl vr hyp
-    | no ne | inj₁ f =
+    | no ne =
   allocInst d n r w ne vl
-    (λ le → Main.body c ih d p₁ r w h pC (proj₁ hyp) le f)
-caseLInst {B = B} c B≢★ ih d n a z p₁ r w {δ} h pC vl vr hyp
-    | no ne | inj₂ refl = ℰ-zero d r w
+    (λ le → Main.body c ih d p₁ r w h pC (proj₁ hyp) le
+      (𝒱→only d n a z p₁ w (proj₂ hyp)))

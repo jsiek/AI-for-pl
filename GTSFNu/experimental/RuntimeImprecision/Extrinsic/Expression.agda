@@ -7,9 +7,8 @@ module experimental.RuntimeImprecision.Extrinsic.Expression where
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (_+_; _∸_; _≤?_; _≤_; _≤′_; suc; s≤s; zero; z≤n;
   ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (+-assoc; +-identityʳ; +-monoʳ-<; +-suc;
-  <⇒≤; m+[n∸m]≡n; m+n∸m≡n; m∸n≤m; m≤n+m; n≤1+n; suc-injective; ∸-monoˡ-≤;
-  ≤-reflexive; ≤-trans; ≤′⇒≤; ≤⇒≤′; ≰⇒>)
+open import Data.Nat.Properties using (+-assoc; +-monoʳ-<; <⇒≤; m+[n∸m]≡n;
+  m+n∸m≡n; m∸n≤m; m≤n+m; ∸-monoˡ-≤; ≤-reflexive; ≤-trans; ≤′⇒≤; ≤⇒≤′; ≰⇒>)
 open import Data.Product using (_,_; _×_)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl;
@@ -32,10 +31,9 @@ open import proof.LR.Frame using (Frame; plug; renameFrame)
 open import proof.LR.WorldProps using (Steps-++; Steps-keep; applyStores-++;
   coh-steps)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; renI-≡; ℰ-resp; 𝒱-resp; 𝒱≤-resp)
+  Typedᴿ-≡; renI-≡; ℰ-resp; 𝒱-resp)
 open import proof.LR.Monotone using (CohE-ty)
-open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
-  𝒱≤-cast)
+open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import proof.LR.FrameProps using (embedᶜˢ-++; frame-blame; frame-steps;
   frame-↠; steps-++; steps-snoc)
 open import proof.LR.Expression using (MFrame; applyTys-ren; keep₁;
@@ -72,13 +70,13 @@ open import experimental.RuntimeImprecision.Extrinsic.Relation
 ------------------------------------------------------------------------
 
 -- the value relation at a world with an equal right store
-𝒱≤-Σ : ∀ d {n′ n} (le : n′ ≤′ n) {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+𝒱-Σ : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
     (p : Φ ⊢ A ⊑ A′) {ΔL ΔR Θ} {tags : TyVar ΔL → Entry ΔL ΔR}
     {pr : Prefix Θ ΔR} {Σ Σ′ : TyStore Θ} → Σ ≡ Σ′
   → {δ : Interp Δ Δ′ ΔL ΔR} {Vl : Term ΔL} {Vr : Term Θ}
-  → 𝒱≤ d le p (mkWorld ΔL ΔR tags Θ pr Σ) δ Vl Vr
-  → 𝒱≤ d le p (mkWorld ΔL ΔR tags Θ pr Σ′) δ Vl Vr
-𝒱≤-Σ d le p refl r = r
+  → 𝒱 d n p (mkWorld ΔL ΔR tags Θ pr Σ) δ Vl Vr
+  → 𝒱 d n p (mkWorld ΔL ΔR tags Θ pr Σ′) δ Vl Vr
+𝒱-Σ d n p refl r = r
 
 private
   -- an arrival after the second reductions is an arrival after both
@@ -95,19 +93,18 @@ private
       {le : n′ ≤′ n₁} {Vl Vr}
     → Arrive n₁ n′ (mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w)))
         χsL′ χsR′
-        (λ le′ w′ e′ → 𝒱≤ d le′ p w′
+        (λ {m} le′ w′ e′ → 𝒱 d m p w′
           ((δ ↑ᴵ stepExt {w = w} χsL χsR st tags ok) ↑ᴵ e′))
         le Vl Vr
     → Arrive n n′ w (χsL ++χ χsL′) (χsR ++χ χsR′)
-        (λ le′ w′ e′ → 𝒱≤ d le′ p w′ (δ ↑ᴵ e′))
+        (λ {m} le′ w′ e′ → 𝒱 d m p w′ (δ ↑ᴵ e′))
         (≤′-trans le le₁) Vl Vr
   arrive-back d le₁ p {w} {δ} {ΔL₁} {ΘR₁} {Δ₁} {χsL = χsL} {χsR} {χsL′}
       {χsR′} {p₁} {ρ = ρ} st tags ok {le}
       (Δ₂ , p₂ , ρ′ , st′ , tags′ , ok′ , r) =
     Δ₂ , p₂ , ρ′ ∘↪ ρ , st₂ , tags′ , ok₂ ,
-    𝒱≤-cast d le (≤′-trans le le₁) p _
-      (𝒱≤-Σ d le p (sym (applyStores-++ χsR χsR′ (ΣR w)))
-        (𝒱≤-resp d le p _ h r))
+    𝒱-Σ d _ p (sym (applyStores-++ χsR χsR′ (ΣR w)))
+      (𝒱-resp d _ p _ h r)
     where
     st₂ = Steps-++ st st′
     e₁ = stepExt {w = w} χsL χsR st tags ok
@@ -155,7 +152,7 @@ private
     trans (+-assoc j k n′) (cong (j +_) eq) ,
     steps-++ sl sl′ , composeReduction sr sr′ , vl , vr ,
     arrive-back ≺ (≤⇒≤′ (m≤n+m n₁ j)) p
-      {χsL = χsL} {χsR} {χsL′} {χsR′} st tags ok a))
+      {χsL = χsL} {χsR} {χsL′} {χsR′} st tags ok {le} a))
 
 -- `≻`: the right takes j counted steps, the left any number
 ℰ-anti-≻ : ∀ {j n₁} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
@@ -185,7 +182,7 @@ private
     trans (+-assoc j k n′) (cong (j +_) eq) ,
     composeReduction sl sl′ , steps-++ sr sr′ , vl , vr ,
     arrive-back ≻ (≤⇒≤′ (m≤n+m n₁ j)) p
-      {χsL = χsL} {χsR} {χsL′} {χsR′} st tags ok a))
+      {χsL = χsL} {χsR} {χsL′} {χsR′} st tags ok {le} a))
 
 ------------------------------------------------------------------------
 -- Pure steps in the same world
@@ -303,31 +300,7 @@ okR w = keepOk w {χsL = []} refl
   → ℰ d n q w δ₂ (mplug Fl Ml) (mplug Fr Mr)
 ℰ-bind₂ d n p q w Fl Fr r K =
   ℰᵍ-bind₂ d n w q Fl Fr r
-    (λ e le vl vr a → K e (≤′⇒≤ le) vl vr (𝒱≤-cast d le ≤′-refl p _ a))
-
--- `≻` at stage s + 1 is `≻` at stage s with the values read one stage
--- up: a value reached with no stage left took more than s right steps
-ℰ-shift≻ : ∀ s {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr}
-  → ℰ ≻ (suc s) p w δ Ml Mr
-  → ℰᵍ ≻ s w (λ {n₁} _ w′ e → 𝒱 ≻ (suc n₁) p w′ (δ ↑ᴵ e)) Ml Mr
-ℰ-shift≻ s p w (inj₁ (Δ″ , χs , N , ss)) =
-  inj₁ (runs-prefix ss (n≤1+n s))
-ℰ-shift≻ s p w (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
-ℰ-shift≻ s p w
-    (inj₂ (inj₂ (k , zero , le , ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr ,
-      eq , sl , sr , vl , vr , a))) =
-  inj₁ (runs-prefix sr
-    (subst (s ≤_) (sym (trans (sym (+-identityʳ k)) eq)) (n≤1+n s)))
-ℰ-shift≻ s p w
-    (inj₂ (inj₂ (k , suc n₁ , le , ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr ,
-      eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r))) =
-  inj₂ (inj₂ (k , n₁ , ≤⇒≤′ (subst (n₁ ≤_) eq′ (m≤n+m n₁ k)) ,
-    ΔL₁ , χsL , Vl , ΘR₁ , χsR , Vr , eq′ , sl , sr , vl , vr ,
-    Δ₁ , p₁ , ρ , st , tags , ok , 𝒱≤-cast ≻ le ≤′-refl p _ r))
-  where
-  eq′ : k + n₁ ≡ s
-  eq′ = suc-injective (trans (sym (+-suc k n₁)) eq)
+    (λ e le vl vr a → K e (≤′⇒≤ le) vl vr a)
 
 -- a typed right term stays typed in a future
 Typedᴿ-mono : ∀ {w w′ : World} (e : w′ ⊒ w) {T M}
@@ -337,7 +310,7 @@ Typedᴿ-mono e (typedᴿ T₀ refl t) =
   typedᴿ (renameᵗ (toRenameᵗ (ρS e)) T₀) (CohE-ty (coh e) T₀)
     (typing-renameᵗ (ΣR⊒ e) t)
 
--- the right's result is typed at the arrival (preservation)
+-- the right's result is typed at the arrival preservation
 arriveTyped : ∀ (w : World) (T : Ty (ΔR w)) {ΔL′ Δ′ ΘR′}
     {tags : TyVar ΔL′ → Entry ΔL′ Δ′}
     {χsR : StoreChanges (storeR w) ΘR′} {p′ : Prefix ΘR′ Δ′} {ρ}
@@ -391,7 +364,7 @@ arriveTyped w T {χsR = χsR} {Vr = Vr} (typedᴿ T₀ refl t) sr st =
 ℰ-bind₂ᵀ d n {A′ = A′} p q w {δ₁} Fl Fr t r K =
   ℰᵍ-bind₂ d n w q Fl Fr (ℰᵍ-typed d n w (substᵗ (δr δ₁) A′) t r)
     (λ e le vl vr (a , tv) →
-      K e (≤′⇒≤ le) vl vr (𝒱≤-cast d le ≤′-refl p _ a)
+      K e (≤′⇒≤ le) vl vr a
         (Typedᴿ-≡ (ren-rights (ρR e) (rights δ₁) A′) tv))
 
 ℰ-bind : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
@@ -420,15 +393,6 @@ private
   ≰→≥ {a} {b} ¬lt with ≰⇒> ¬lt
   ≰→≥ {a} {b} ¬lt | s≤s le = le
 
-  -- the value at the arrival, at a lower stage
-  𝒱≤-down : ∀ d {m m′ n n′} (lm : m ≤′ n) (lm′ : m′ ≤′ n′) → m′ ≤ m
-    → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
-      {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱≤ d lm p w δ V V′ → 𝒱≤ d lm′ p w δ V V′
-  𝒱≤-down d lm lm′ le p w r =
-    𝒱≤-cast d ≤′-refl lm′ p w
-      (𝒱-down d le p w (𝒱≤-cast d lm ≤′-refl p w r))
-
 ℰ-down : ∀ d {n′ n} → n′ ≤ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
     (p : Φ ⊢ A ⊑ A′) w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr}
   → ℰ d n p w δ Ml Mr → ℰ d n′ p w δ Ml Mr
@@ -450,7 +414,7 @@ private
   inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
     χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
     tags , ok ,
-    𝒱≤-down ≺ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
+    𝒱-down ≺ (∸-arr eq le) p _ r))
 ℰ-down ≺ {n′} le p w
     (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))
@@ -468,7 +432,7 @@ private
   inj₂ (inj₂ (k , n′ ∸ k , ≤⇒≤′ (m∸n≤m n′ k) , ΔL′ , χsL , Vl , ΘR′ ,
     χsR , Vr , m+[n∸m]≡n k≤ , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st ,
     tags , ok ,
-    𝒱≤-down ≻ lm (≤⇒≤′ (m∸n≤m n′ k)) (∸-arr eq le) p _ r))
+    𝒱-down ≻ (∸-arr eq le) p _ r))
 ℰ-down ≻ {n′} le p w
     (inj₂ (inj₂ (k , m , lm , ΔL′ , χsL , Vl , ΘR′ , χsR , Vr ,
       eq , sl , sr , vl , vr , Δ₁ , p₁ , ρ , st , tags , ok , r)))

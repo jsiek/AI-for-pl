@@ -6,8 +6,8 @@ module experimental.RuntimeImprecision.Extrinsic.CaseGen where
 --     others are imported.
 
 open import Data.Fin using (suc; zero)
-open import Data.Nat using (_≤_; _≤′_; suc; zero)
-open import Data.Nat.Properties using (≤-trans; ≤′⇒≤)
+open import Data.Nat using (_≤_; suc; zero)
+open import Data.Nat.Properties using (≤-trans)
 open import Data.Product using (_,_; Σ-syntax)
 open import Relation.Binary.PropositionalEquality using (_≢_; cong; refl;
   subst; sym)
@@ -22,7 +22,7 @@ open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
   PreB-only; Typedᴿ-only; δS; δT)
 open import proof.LR.EagerCast using (Eager; NotInst)
 open import proof.LR.PrecisionSubst using (renᵖ; wk-onlyᴿ; wk-onlyᵖ)
-open import proof.LR.Relation using (Dir; ≤′-trans)
+open import proof.LR.Relation using (Dir)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   Typedᴿ-≡; ℰᵍ-≡)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
@@ -30,7 +30,7 @@ open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; ℰ-stepL≤)
+  ℰ-stepL≤)
 open import proof.LR.SubstLemma using (to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   rleaf; rr≡; 𝒱-ren; 𝒱-substR)
@@ -82,7 +82,7 @@ module MainGV {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
   Rr = castˢ (eR h) (subst∼ (sR h) g) Vr
 
   module Clause {n} (a : 𝒱 d n p w (srcI h) Vl Vr) {w′} (e : w′ ⊒ w)
-      {n′} (le : n′ ≤′ n) (nw : NewOnly w′) where
+      {n′} (le : n′ ≤ n) (nw : NewOnly w′) where
 
     h′ = CastHyp-↑ h e
     Vl′ = renameᵗᵐ (ρL e) Vl
@@ -107,7 +107,7 @@ module MainGV {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
               (renameᵗᵐ-id Vr′)
               (𝒱-mono d s p (leftW⊒ w′ t)
                 (𝒱-mono d s p e
-                  (𝒱-down d (≤-trans s≤ (≤′⇒≤ le)) p w a))))))
+                  (𝒱-down d (≤-trans s≤ le) p w a))))))
 
     typedH : Typedᴿ W₀ (substᵗ (δr (srcI h₂)) C′) Vr′
     typedH = Typedᴿ-only h′ nw t {B = C′}
@@ -132,13 +132,13 @@ module MainGV {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty Δ}
         (λ s≤ → (K s≤))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (entryᴼ nw) ((δ ↑ᴵ e) ↑ᴼ nw) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (renameᵗᵐ (ρS e) Rr)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) cG Vl′)))
       (sym (castRen (ρS e) (sR h) (eR h) g Vr′))
-      (fromℰ d le r₁ W₀ body)
+      body
 
 -- case 5 against a right value cast (`↦`, `∀ᶜ`, `gen`): the induction
 -- hypothesis at the body against the whole right cast

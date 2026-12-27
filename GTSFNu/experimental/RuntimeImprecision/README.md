@@ -10,8 +10,11 @@ same development in two styles.  Nothing under `proof/LR` uses either.
 - `Intrinsic/`: derivations indexed by their two types, `RImp ΔL ΔR A B`.
 
 Each has the files `Syntax`, `World`, `Relation` (`𝒱`, `ℰ`), `Monotone`
-(`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  `Extrinsic/` also has the cast
+(`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  `Extrinsic/` also has `Clauses`,
+the forms of the value relation's clauses that the proofs use, and the cast
 lemma, `castLemma` in `CastInduction`.  All check with `agda --safe`.
+`Intrinsic/` keeps an earlier value relation, with a relation `ℰnt` on
+entries, the name `𝒟` for `𝒱ᴿ`, and the current development's stages.
 
 ## The judgment
 
@@ -48,39 +51,58 @@ Example: `3⟨α♯⟩` and `3⟨β♯⟩` are related at X if X's entry is
 `sealᴸ α ℕ (sealᴿ (clo ι⊑ι closedI) β ℕ)`.  The clause removes `α♯`, `𝒱ᴿ` at
 `sealᴿ` removes `β♯`, and at `clo` the two `3`s are related by `𝒱` at `ι⊑ι`.
 
-`𝒱ᴿ` at `clo p δ` is not `𝒱` at p: except in `≻` into `★`, it is `𝒱` one
-stage lower.  The proofs state the variable clauses as one predicate,
-`SealedAt` in `InterpProps`, which is not part of the definition.  The
-intrinsic version still has its first form, with a separate relation `ℰnt`
-on entries and the name `𝒟` for `𝒱ᴿ`.
+`𝒱ᴿ` at `clo p δ` is `𝒱` at p and δ, at the same stage (`core` in `Rows`).
+The proofs state the variable clauses as one predicate, `SealedAt` in
+`InterpProps`, which is not part of the definition.
 
 ## Stages
 
-Only the closure spends a stage; a seal or a tag spends none.  The
-current relation chooses a stage for the contents by a `Mode` computed
-from the wrappers.  Here there is no mode, and Agda accepts the
-termination of `𝒱` as it stands.
+A stage is spent only where both sides eliminate a value.  The function
+clause takes arguments related at a stage k < n and gives results related
+at stage k + 1.  It is as follows, leaving out the bookkeeping for the
+termination checker, the renamings into the later world w′, and the premises
+that Wl and Wr are values and Wr is typed:
 
-The relation differs from the current one in one place: in `≻`, a core
-into `★` behind a right wrapper is read one stage higher, so it says more.
-`Rows` checks the rules this affects: `core-in` puts values into a core
-without losing a stage, `core-out★` takes them out of a core into `★`
-without losing one, `core-out` loses one stage at other types, and
-`seal-in` and `seal-out` add and remove a right seal at one stage.
+    𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr =
+      ∀ w′ ⊒ w, k < n, Wl, Wr → 𝒱 d k p w′ δ Wl Wr
+      → ℰ d (k + 1) q w′ δ (Vl · Wl) (Vr · Wr)
+
+Example: `(ƛ x. x) · 3` takes one counted step to `3`.  The arguments are
+related at stage k, the applications at stage k + 1, and after the step the
+results are related at stage k.
+
+- A `∀` instantiated on both sides has the same stages: any k < n, with the
+  results at stage k + 1.
+- A `∀` instantiated on the left only spends no stage, since the right
+  takes no step: the body is related at any n′ ≤ n.
+- Seals, tags and closures spend no stage.
+
+No clause of `𝒱` depends on the direction d.  Only the expression relation
+does: `≺` counts the left's steps and `≻` the right's.  In the current
+relation a stage is spent at the contents of a seal, at a stage chosen by
+a `Mode` computed from the wrappers, and `≻` into `★` is an exception.
+
+Three parts of `Extrinsic/Relation` are there for the termination checker.
+`𝒱<`, `ℰ<` and `𝒮≤` read the relation at a bounded stage, and `𝒮` holds the
+clauses of `𝒱` for functions and `∀`s.  `Clauses` proves that they are `𝒱`
+and `ℰ` at plain stages, and most of the proofs use the forms given there.
 
 ## Comparison
 
 | | Extrinsic | Intrinsic |
 |---|---|---|
-| `Syntax` (lines) | 284 | 322 |
-| `World` | 210 | 230 |
-| `Relation` | 317 | 321 |
-| `Monotone` | 699 | 708 |
+| `Syntax` (lines) | 283 | 322 |
+| `World` | 207 | 230 |
+| `Relation` | 269 | 321 |
+| `Monotone` | 494 | 708 |
 | Laws of renaming | `≡`, by `rewrite` | `≅`, with a congruence lemma per constructor |
 | Typing | a judgment, with a lemma that renaming keeps it | none |
 | Interpretation of Φ | two vectors, for any Φ | a type with one constructor per binder of Φ |
 | Equations inside the data | none | on `clo`, `atom` and `link` |
 | Old tags in a new world | a renaming | a renaming, then a transport on the name |
+
+The `Relation` and `Monotone` rows also differ because the two directories
+have different value relations.
 
 Where typing is used.  `Relation` and `Monotone` do not mention the
 extrinsic typing judgment.  `World` stores a typing derivation with each
@@ -144,18 +166,18 @@ the cast lemma needs, and not what `Extrinsic/` still imports.
 
 | | `proof/LR` | `Extrinsic/` |
 |---|---|---|
-| All | 13,042 | 12,542 |
-| Definitions and renaming laws (`Desc`, `World`, `WorldProps`, `Relation`; here `Syntax`, `World`, `Relation`) | 370 | 514 |
-| `InterpProps` | 297 | 150 |
-| `Monotone` | 746 | 605 |
+| All | 13,042 | 11,431 |
+| Definitions and renaming laws (`Desc`, `World`, `WorldProps`, `Relation`; here `Syntax`, `World`, `Relation`) | 370 | 472 |
+| `Clauses` | none | 295 |
+| `InterpProps` | 297 | 131 |
+| `Monotone` | 746 | 418 |
 | `Case6Var` | 182 | 76 |
-| `LinkGenRel` | 173 | 82 |
-| `Case7Gen` | 500 | 452 |
+| `LinkGenRel` | 173 | 84 |
+| `Case7Gen` | 500 | 453 |
 
-So the port is about 4% smaller, and the saving is in the files about
-entries; the cases that build evaluations and worlds are the same length.
-About 1,200 of these lines were written or edited by hand; a script
-produced the rest from `proof/LR` by renaming and local rewrites.
+So the port is about 12% smaller.  The saving is in the files about entries
+and stages; the cases that build evaluations and worlds are about the same
+length.
 
 ## Not tested
 

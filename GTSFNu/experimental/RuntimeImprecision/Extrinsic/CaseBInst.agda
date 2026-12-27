@@ -10,9 +10,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (suc; zero)
-open import Data.Nat.Properties using (n≤1+n)
 open import Data.Product using (_,_)
-open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≢_; refl)
 open import Relation.Nullary using (no; yes)
 open import Types
@@ -22,13 +20,10 @@ open import CastTerms using (Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (ground)
 open import proof.LR.Precision
 open import proof.TypeSafety.Progress using (other; same; to-ground)
-open import proof.LR.Desc using (tt)
-open import proof.LR.Relation using (≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
-  ℰ-bind₂; ℰ-stepR; ℰ-value)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
+  ℰ-bind₂; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   preB)
 open import proof.LR.CastLemma using (castˢ)
@@ -39,6 +34,8 @@ open import proof.LR.CaseBInst using (injCι; injC∀; instShape; sbOf; shape-sb
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
+  ℰ-stepR≤)
 
 ------------------------------------------------------------------------
 -- Shapes
@@ -60,19 +57,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → 𝒱 d k (ι⊑★ {Φ = Φ} {ι = ι}) w δ Ql
         (Qr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
                 ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
-  injRι ≺ k w (lift (κ , refl , refl)) = lift (refl , refl)
-  injRι ≻ zero w a = tt
-  injRι ≻ (suc k) w (lift (κ , refl , refl)) =
-    lift (refl , refl)
-
-  injBot : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)}
-      {Ql Qr}
-    → 𝒱 d k (bot-elim {Φ = Φ}) w δ Ql Qr
-    → 𝒱 d k (bot⊑★ {Φ = Φ}) w δ Ql
-        (Qr ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
-  injBot ≺ k w ()
-  injBot ≻ k w ()
+  injRι d k w (lift (κ , refl , refl)) = lift (refl , refl)
 
 ------------------------------------------------------------------------
 -- A left cast against a right `c′ !` at `ι`
@@ -117,21 +102,12 @@ bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
 bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     | other C≢ | yes eq =
   ⊥-elim (collapse!ι (starFreeR h) c′ C≢ eq)
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≺ n p r′ r f w h pC vl vr hyp
+bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr (t , a)
     | other C≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr ne)
-    (injAfterι ≺ n r′ r w f
-      (ih ≺ n p r′ w h pC (preB refl) vl vr hyp))
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≻ zero p r′ r f w h pC vl vr hyp
-    | other C≢ | no ne = ℰ-zero ≻ r w
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
-    | other C≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr ne)
-    (injAfterι ≻ m r′ r w f
-      (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
+    (λ s≤ → injAfterι dr _ r′ r w f
+      (ih dr _ p r′ w h pC (preB refl) vl vr (t , 𝒱-down dr s≤ p w a)))
 
 ------------------------------------------------------------------------
 -- A left cast against a right `c′ !` at `∀★`
@@ -176,21 +152,12 @@ bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
 bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     | other C≢ | yes eq =
   ⊥-elim (collapse!∀ (starFreeR h) c′ C≢ eq)
-bang∀ {C′ = C′} cl c′ ih L ≺ n p r′ r f w h pC vl vr hyp
+bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr (t , a)
     | other C≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr ne)
-    (injAfter∀ ≺ n r′ r w f
-      (ih ≺ n p r′ w h pC (preB refl) vl vr hyp))
-bang∀ {C′ = C′} cl c′ ih L ≻ zero p r′ r f w h pC vl vr hyp
-    | other C≢ | no ne = ℰ-zero ≻ r w
-bang∀ {C′ = C′} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
-    | other C≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr ne)
-    (injAfter∀ ≻ m r′ r w f
-      (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
+    (λ s≤ → injAfter∀ dr _ r′ r w f
+      (ih dr _ p r′ w h pC (preB refl) vl vr (t , 𝒱-down dr s≤ p w a)))
 
 -- at `ι`: the target is `ι ⊑ ★`
 instι! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)} {B : Ty Δ}
@@ -202,7 +169,8 @@ instι! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
       (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
 instι! {B = B} c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n p r
     with shape-sb B (sbOf (instShape c B≢★ (‵ _) c′ a′ p))
-instι! c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n p ι⊑★ | refl =
+instι! c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n {Φt = Φt} p ι⊑★ | refl =
   λ w h pC pA vl vr hyp →
   bangι ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄ ih L d n p ι⊑ι ι⊑★
-    (λ {k} {w₁} → injRι d k w₁) w h pC vl vr hyp
+    (λ {k} {w₁} {δ₁} {μ₁} {Ql} {Qr} →
+      injRι {Φ = Φt} d k w₁ {δ₁} {μ₁} {Ql = Ql} {Qr}) w h pC vl vr hyp

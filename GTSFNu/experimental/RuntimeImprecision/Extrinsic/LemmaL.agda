@@ -26,30 +26,30 @@ open import proof.TypeInTermSubst using (renameᵗ-pointwise-id;
 open import proof.LR.Precision
 open import proof.LR.World using (Prefix; Steps; done; more; ιᴾ)
 open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ; none)
-open import proof.LR.Relation using (Dir; ≤′-trans; ≺; ≻)
+open import proof.LR.Relation using (Dir; ≺; ≻)
 open import proof.LR.WorldProps using (Grows-id; ∘↪-idʳ)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   ℰᵍ-map; ℰᵍ-≡)
-open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-mono;
-  𝒱≤-cast)
+open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-mono)
 open import proof.LR.Replay using (Prefix-unique; grows-unique; replaySteps)
 open import experimental.RuntimeImprecision.Extrinsic.Replay using (OkL;
   release-coh; releaseArr; releaseExt; replay-⊒; replayArr; replayExt;
   replayPre; replayW; ℰ-replay≺ᵛ; ℰ-replay≻ᵛ)
 open import proof.LR.PrecisionSubst using (CRen; renᵖ; ρl; ρr)
-open import proof.LR.SubstLemma using (to)
+open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   RenI-↑; rleaf; rr≡; 𝒱-ren)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (arrE;
-  arrW; only→𝒱; 𝒱-at)
-open import proof.LR.LemmaL using (LStage; LStage-mono; Path; here; idᵖ;
-  linkAt; linkBody; pair≅link; rvar≅link; rvar≅only; takeAny; under-link;
-  under-only; varInj)
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱→only;
+  arrE; arrW; only→𝒱; 𝒱-at)
+open import proof.LR.LemmaL using (LStage; Path; here; idᵖ; linkAt; linkBody;
+  pair≅link; rvar≅link; rvar≅only; takeAny; under-link; under-only; varInj)
 open import Data.Vec as Vec using (_∷_; lookup)
 open import proof.LR.WorldProps using (map-renameTy-∘)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import Data.Nat.Properties using (+-monoʳ-≤)
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- From case 6: worlds that differ in equal tags and in their prefixes,
@@ -85,13 +85,6 @@ open import experimental.RuntimeImprecision.Extrinsic.Relation
     eq , sl , sr , vl , vr , Δ₁ , p′ , ρ , st , tags ,
     (λ X → trans (ok X) (cong (renE _ ρ) (teq X))) , a))
 
--- the pair clause of `∀⊑∀`
-allPair-of : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d n (∀⊑∀ p) w δ Vl Vr → allPair d n p w δ Vl Vr
-allPair-of ≺ n p w a = a
-allPair-of ≻ n p w a = a
-
 ------------------------------------------------------------------------
 -- The statement's parts
 ------------------------------------------------------------------------
@@ -101,13 +94,9 @@ extRI : ∀ {Δ Δ′ ΘL ΘR} → Ty ΘR → Interp Δ Δ′ ΘL ΘR
   → Interp Δ (suc Δ′) ΘL ΘR
 extRI T (interp es Bs) = interp es (T ∷ Bs)
 
--- the link clause, from its newᴸ
-link→𝒱 : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B Y} (y : Φ ∋ Y rv)
-    (a : NonVar A) (z : zero ∈ᵗ A) (p : link Y Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → allLink d n Y p w δ Vl Vr → 𝒱 d n (∀⊑ᴸ y a z p) w δ Vl Vr
-link→𝒱 ≺ n y a z p w r = r
-link→𝒱 ≻ n y a z p w r = r
+stage≤ : ∀ d {m n} K → m ≤ n → LStage d m K ≤ LStage d n K
+stage≤ ≺ K le = le
+stage≤ ≻ K le = +-monoʳ-≤ K le
 
 ------------------------------------------------------------------------
 -- The right's run, and the replay worlds of its arrival's futures
@@ -247,9 +236,9 @@ module Here {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : pair Φ ⊢ A ⊑ B)
     → 𝒱 d (LStage d n K) (∀⊑∀ q) w δ Vl Vr
     → 𝒱 d n (linkAt (here {q = q} a z)) Gw (δG δ) Vl P
   L-here d n {δ} {Vl} {Vr} {K} {P} run vP hyp =
-    link→𝒱 d n rv-here a z (linkBody q) Gw clause
+    from (link⇔ d n a z (linkBody q) Gw) clause
     where
-    clause : allLink d n zero (linkBody q) Gw (δG δ) Vl P
+    clause : Link d n zero (linkBody q) Gw (δG δ) Vl P
     clause {G′} e {n′} le nl = t , goal
       where
       open AtClause d {δ} e nl
@@ -257,7 +246,7 @@ module Here {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : pair Φ ⊢ A ⊑ B)
       s : ℕ
       s = LStage d n′ K
 
-      hypC = allPair-of d _ q w hyp E₀ (LStage-mono d K le) np
+      hypC = to (pair⇔ d _ q w) hyp E₀ (stage≤ d K le) np
 
       t : Entry (suc (ΔL G′)) (ΔR G′)
       t = proj₁ hypC
@@ -267,12 +256,9 @@ module Here {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : pair Φ ⊢ A ⊑ B)
 
       inner : ℰ d s q W₂ δS (renameᵗᵐ (ρL e) Vl •) (Vr •)
       inner =
-        ℰᵍ-map d s W₂
-          (λ le′ w″ e′ V V′ r →
-            𝒱≤-cast d (≤′-trans le′ (LStage-mono d K le)) le′ q w″ r)
-          (ℰᵍ-≡ {d = d} {n = s} {w = W₂}
-            (cong (λ π → renameᵗᵐ π Vl •) ρE) (cong _• (renameᵗᵐ-id Vr))
-            (proj₂ hypC))
+        ℰᵍ-≡ {d = d} {n = s} {w = W₂}
+          (cong (λ π → renameᵗᵐ π Vl •) ρE) (cong _• (renameᵗᵐ-id Vr))
+          (proj₂ hypC)
 
       -- the replay world of the goal's clause world over w₁'s store
       atReplay : ℰ d s q (replayW (leftW G′ t) P₁ (ΣR w₁)) δS
@@ -305,13 +291,12 @@ module Here {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : pair Φ ⊢ A ⊑ B)
           (to (𝒱-ren d m (pair≅link {Φ = Φ}) q w″ (RenI-↑ ren e′)) r)
 
       goal : ℰᵍ d n′ (leftW G′ t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) (linkBody q) w″ (δT ↑ᴵ e′))
+        (λ {m} le′ w″ e′ → 𝒱 d m (linkBody q) w″ (δT ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) P)
       goal =
         ℰᵍ-map d n′ (leftW G′ t)
           (λ le′ w″ e′ V V′ r →
-            𝒱≤-cast d ≤′-refl (≤′-trans le′ le) (linkBody q) w″
-              (conv w″ e′ (𝒱≤-cast d le′ ≤′-refl q w″ r)))
+            (conv w″ e′ r))
           replayed
 
 ------------------------------------------------------------------------
@@ -460,7 +445,7 @@ module Pre (d : Dir) {Δ Δ′} {Ψ : Corr (suc Δ) Δ′}
   p″ = idᵖ R hl hr (linkAt π)
 
   module At {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl : Term (ΔL w)}
-      {G′} (e : G′ ⊒ Gw) {n n′} (le : n′ ≤′ n)
+      {G′} (e : G′ ⊒ Gw) {n′}
       (l : Entry (suc (ΔL G′)) (ΔR G′)) (t : Entry (suc (ΔL G′)) (ΔR G′))
     where
 
@@ -551,46 +536,27 @@ module Pre (d : Dir) {Δ Δ′} {Ψ : Corr (suc Δ) Δ′}
 
     -- the goal's clause, from the hypothesis's
     goal : ℰᵍ d (LStage d n′ K) (leftW R₀ t)
-        (λ le′ w″ e′ →
-          𝒱≤ d (≤′-trans le′ (LStage-mono d K le)) q w″ (δH ↑ᴵ e′))
+        (λ {m} le′ w″ e′ →
+          𝒱 d m q w″ (δH ↑ᴵ e′))
         (renameᵗᵐ (ρL E₀) Vl •) (renameᵗᵐ (ρS E₀) Vr)
       → ℰᵍ d n′ (leftW G′ t)
-          (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p″ w″ (δT ↑ᴵ e′))
+          (λ {m} le′ w″ e′ → 𝒱 d m p″ w″ (δT ↑ᴵ e′))
           (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) P)
     goal hyp =
       ℰ-swapL d K (leftW G′ t) P₀
-        {VR = λ le′ w″ e′ → 𝒱≤ d le′ q w″ (δH ↑ᴵ e′)}
-        {VR′ = λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p″ w″ (δT ↑ᴵ e′)}
+        {VR = λ {m} le′ w″ e′ → 𝒱 d m q w″ (δH ↑ᴵ e′)}
+        {VR′ = λ {m} le′ w″ e′ → 𝒱 d m p″ w″ (δT ↑ᴵ e′)}
         vr (renameᵗᵐ-preserves-Value (ρS e) vP)
         (λ {ΔL′} {χsL} {tags} ok {m} le′ le₁ V r →
           let module X = Arr {χsL = χsL} {tags} ok in
-          𝒱≤-cast d ≤′-refl (≤′-trans le′ le) p″ X.Aw
-            (X.core m (𝒱≤-cast d le₁ ≤′-refl q X.Ra r)))
+          (X.core m r))
         (ℰ-world d _ q (tagsEq t)
-          (ℰᵍ-map d _ (leftW R₀ t)
-            (λ le′ w″ e′ V V′ r →
-              𝒱≤-cast d (≤′-trans le′ (LStage-mono d K le)) le′ q w″ r)
-            (ℰᵍ-≡ {d = d} {n = LStage d n′ K} {w = leftW R₀ t}
-              (cong (λ π → renameᵗᵐ π Vl •) ρE) (renameᵗᵐ-id Vr) hyp)))
+          (ℰᵍ-≡ {d = d} {n = LStage d n′ K} {w = leftW R₀ t}
+            (cong (λ π → renameᵗᵐ π Vl •) ρE) (renameᵗᵐ-id Vr) hyp))
 
 ------------------------------------------------------------------------
 -- Lemma L
 ------------------------------------------------------------------------
-
--- the hypothesis's `∀⊑` and `∀⊑ᴸ` clauses, at a right `∀`
-only-of : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B} {a : NonVar A}
-    {z : zero ∈ᵗ A} (q : only Φ ⊢ A ⊑ `∀ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d n (∀⊑ a z q) w δ Vl Vr → allOnly d n q w δ Vl Vr
-only-of ≺ n q w r = r
-only-of ≻ n q w r = r
-
-link-of : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B Y} {y : Φ ∋ Y rv}
-    {a : NonVar A} {z : zero ∈ᵗ A} (q : link Y Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 d n (∀⊑ᴸ y a z q) w δ Vl Vr → allLink d n Y q w δ Vl Vr
-link-of ≺ n q w r = r
-link-of ≻ n q w r = r
 
 -- L: the right's `Vr •` ran to P from w's store after allocating β₁
 -- (st, st₂); the hypothesis at p, read K stages up in `≻`, gives the
@@ -619,17 +585,17 @@ L d n (under-only {a = a} {z} {q} π) ne w st st₂ {δ} {Vl} {Vr} {K} {P}
       L d m π ne (mkWorld ΔL′ ΔR′ tg (storeR w) pr Σ′) st′ st₂′ vr run
         vP h)
 
-  clause : allOnly d n (idᵖ rvar≅only (λ X → refl) (λ Y → refl)
+  clause : Only d n (idᵖ rvar≅only (λ X → refl) (λ Y → refl)
     (linkAt π)) Gw (δG δ) Vl P
-  clause {G′} e {n′} le no = proj₁ hc , S.At.goal e le (entryᴼ no)
+  clause {G′} e {n′} le no = proj₁ hc , S.At.goal e (entryᴼ no)
     (proj₁ hc) (proj₂ hc)
     where
     open Fut e
-    hc = only-of d _ q w hyp E₀ (LStage-mono d K le) (newOnly _ _ (Dᴼ-ok no))
+    hc = 𝒱→only d _ a z q w hyp E₀ (stage≤ d K le) (newOnly _ _ (Dᴼ-ok no))
 L d n (under-link {Y = Y} {y = y} {a} {z} {q} π) ne w st st₂ {δ} {Vl}
     {Vr} {K} {P} vr run vP hyp =
-  link→𝒱 d n (rv-rvar y) a z
-    (idᵖ rvar≅link (λ X → refl) (λ Y → refl) (linkAt π)) Gw clause
+  from (link⇔ d n a z
+    (idᵖ rvar≅link (λ X → refl) (λ Y → refl) (linkAt π)) Gw) clause
   where
   open Run w st st₂
   module S = Pre d π rvar≅link (λ X → refl) (λ Y → refl) w st st₂ vr vP
@@ -637,9 +603,9 @@ L d n (under-link {Y = Y} {y = y} {a} {z} {q} π) ne w st st₂ {δ} {Vl}
       L d m π ne (mkWorld ΔL′ ΔR′ tg (storeR w) pr Σ′) st′ st₂′ vr run
         vP h)
 
-  clause : allLink d n (suc Y) (idᵖ rvar≅link (λ X → refl) (λ Y → refl)
+  clause : Link d n (suc Y) (idᵖ rvar≅link (λ X → refl) (λ Y → refl)
     (linkAt π)) Gw (δG δ) Vl P
-  clause {G′} e {n′} le nl = proj₁ hc , S.At.goal e le (entryᴸ nl)
+  clause {G′} e {n′} le nl = proj₁ hc , S.At.goal e (entryᴸ nl)
     (proj₁ hc) (proj₂ hc)
     where
     open Fut e
@@ -649,4 +615,4 @@ L d n (under-link {Y = Y} {y = y} {a} {z} {q} π) ne w st st₂ {δ} {Vl}
       (trans (cong (λ Bs → lookup Bs Y)
         (sym (map-renameTy-∘ (ρR e) (ρR EG) (rights δ)))) (isName nl))
       (newOnly _ _ (Dᴼ-ok (newᴸ nl)))
-    hc = link-of d _ q w hyp E₀ (LStage-mono d K le) nl₀
+    hc = to (link⇔ d _ a z q w) hyp E₀ (stage≤ d K le) nl₀

@@ -25,12 +25,12 @@ open import proof.LR.ConvBase using (stay; step)
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?)
 open import proof.LR.CastLemma using (castˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
-  CastCaseL; CastHyp; caseVarL; eL; sL; srcI; ι★-at; σR)
+  CastCaseL; CastHyp; caseVarL; eL; sL; srcI; σR)
 open import proof.LR.CastCases using (castVar)
 open import experimental.RuntimeImprecision.Extrinsic.CastCases using (noBotR;
   ℰ-blameStep)
 open import experimental.RuntimeImprecision.Extrinsic.CastCases3 using (case!L;
-  case？L; ★-at)
+  case？L)
 open import experimental.RuntimeImprecision.Extrinsic.DropId using (caseL↦;
   caseL↦★)
 open import experimental.RuntimeImprecision.Extrinsic.CaseLAll using (
@@ -84,14 +84,12 @@ LinkLL = ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)} (c : extᵐ ν ⊢ A ∼ 
 -- `id`: the left's identity step
 caseIdL : ∀ {Δ} {ν : Env∼ Δ} {T : Ty Δ} (a : Atom T)
   → CastCaseL (id {μ = ν} a)
-caseIdL ★ d n ★⊑★ ★⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ★⊑★ w (step (β-id vl)) stay vl vr (★-at d n w a)
-caseIdL (‵ ι) ≺ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≺ n ι⊑ι w (step (β-id vl)) stay vl vr a
-caseIdL (‵ ι) ≻ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≻ n ι⊑ι w (step (β-id vl)) stay vl vr a
-caseIdL (‵ ι) d n ι⊑★ ι⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ι⊑★ w (step (β-id vl)) stay vl vr (ι★-at d n w a)
+caseIdL ★ d n {Φt = Φt} ★⊑★ ★⊑★ w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (★⊑★ {Φ = Φt}) w {δ} (step (β-id vl)) stay vl vr a
+caseIdL (‵ ι) d n {Φt = Φt} ι⊑ι ι⊑ι w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (ι⊑ι {Φ = Φt} {ι = ι}) w {δ} (step (β-id vl)) stay vl vr a
+caseIdL (‵ ι) d n {Φt = Φt} ι⊑★ ι⊑★ w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (ι⊑★ {Φ = Φt} {ι = ι}) w {δ} (step (β-id vl)) stay vl vr a
 caseIdL (＇ X) = caseVarL
 
 -- a source `∀X.X`: the hypothesis is empty

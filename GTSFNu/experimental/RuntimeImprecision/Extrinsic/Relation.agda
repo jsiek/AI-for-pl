@@ -5,13 +5,14 @@ module experimental.RuntimeImprecision.Extrinsic.Relation where
 --     and an interpretation of its variables.  A value at a variable is
 --     sealed at the variable's name, and its contents are related by
 --     `𝒱ᴿ`, the value relation at runtime imprecision.
---   * The stage is charged where a closure's core is read (`𝒱ᴿ` at `clo`
---     and `atom`), not at the seals and tags around it.  In `≻` the core
---     is read by the guarded relation `G`: at the same stage into `★`
---     (the left seal has been removed, so the left term is smaller), one
---     stage down otherwise.  So there is no mode.
+--   * A stage is spent where both sides eliminate a value: applying a
+--     function, or instantiating a `∀` on both sides, takes a counted
+--     step in either direction.  Seals, tags and closures cost nothing,
+--     and neither does a left-only instantiation, where the right takes
+--     no step.  Only `ℰᵍ` depends on the direction.
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-step; _<_)
+open import Data.Nat using (ℕ; suc; _+_; _≤′_; ≤′-refl; ≤′-step; _<_; _<′_)
+open import Data.Nat.Properties using (s≤′s)
 import Data.Fin as Fin
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_)
@@ -27,7 +28,7 @@ open import CastTerms using (Term; $; _·_; _•; _⟨_⟩; blame; Value; rename
 open import Primitives using (Const)
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import proof.LR.Precision
-open import proof.LR.Desc using (⊤₁; ⊥₁; atomRel)
+open import proof.LR.Desc using (⊥₁; atomRel)
 open import proof.LR.Steps
 open import proof.LR.Relation using (Dir; ≺; ≻; IsSeal; IsSealᴿ; IsInjVarᴿ;
   IsInj⇒; IsInj∀; baseInj; injOf; ≤′-trans)
@@ -101,100 +102,67 @@ Arrive {ΔL′} {ΘR′} n n′ w χsL χsR VR le Vl Vr =
 
 mutual
   𝒱 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  -- `≺`, into `★` (the first clause makes `𝒱` wait for its direction)
-  𝒱 ≺ n ★⊑★ w δ Vl Vr = star ≺ n w Vl Vr
-  𝒱 ≺ n (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
-  𝒱 ≺ n (⇒⊑★ p q) w δ Vl Vr = funStar ≺ n p q w δ Vl Vr
-  𝒱 ≺ n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
-    injOf p Vr × allOnly ≺ n p w δ Vl Vr
-  𝒱 ≺ n (∀⊑★ p) w δ Vl Vr = allDeadStar ≺ n p w δ Vl Vr
-  -- both directions
-  𝒱 d n ι⊑ι w δ Vl Vr =
-    Lift _ (Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ))
+  𝒱 d n ι⊑ι w δ Vl Vr = Lift _ (Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ))
+  𝒱 d n (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
   𝒱 d n (X⊑Y {X = X} x) w δ (V ⟨ s ⟩) Vr =
     let e = leaf δ X in
     IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
-  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = ⊥₁
+  𝒱 d n (X⊑Y x) w δ Vl Vr = ⊥₁
   𝒱 d n (X⊑★ {X = X} x) w δ (V ⟨ s ⟩) Vr =
     let e = leaf δ X in
     IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
-  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = ⊥₁
-  𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
-  𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
-  𝒱 d n (∀⊑ᴸ {Y = Y} y Anv z p) w δ Vl Vr = allLink d n Y p w δ Vl Vr
-  𝒱 d n bot-elim w δ Vl Vr = ⊥₁
-  𝒱 d n bot⊑★ w δ Vl Vr = ⊥₁
-  -- `≻`, into `★`: guarded
-  𝒱 ≻ n {A′ = ★} p w δ Vl Vr = G n p w δ Vl Vr
-  -- a left-only `∀` whose right type is not `★`
-  𝒱 d n (∀⊑ Anv z p) w δ Vl Vr = allOnly d n p w δ Vl Vr
+  𝒱 d n (X⊑★ x) w δ Vl Vr = ⊥₁
+  𝒱 d n ★⊑★ w δ Vl Vr = star d n w Vl Vr
+  𝒱 d n p w δ Vl Vr = 𝒮 d n p w δ Vl Vr
 
-  -- the value relation at a lower stage
-  𝒱≤ : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+  -- functions and `∀`s: the derivations that can be under a left-only
+  -- `∀`.  They read their parts at a lower stage or a smaller derivation;
+  -- a variable reads its entry at the same stage.  So `𝒮` is apart from
+  -- `𝒱` for the termination checker, which does not know that the body of
+  -- a left-only `∀` is not a variable (`𝒮⇔𝒱`, `Clauses`).
+  𝒮 : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
+  𝒮 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
+  𝒮 d n (⇒⊑★ p q) w δ Vl Vr = funStar d n p q w δ Vl Vr
+  𝒮 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
+  𝒮 d n (∀⊑★ p) w δ Vl Vr = allDeadStar d n p w δ Vl Vr
+  𝒮 d n {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
+    injOf p Vr × allOnly d n p w δ Vl Vr
+  𝒮 d n (∀⊑ Anv z p) w δ Vl Vr = allOnly d n p w δ Vl Vr
+  𝒮 d n (∀⊑ᴸ {Y = Y} y Anv z p) w δ Vl Vr = allLink d n Y p w δ Vl Vr
+  𝒮 d n p w δ Vl Vr = ⊥₁
+
+  -- `𝒮` at a lower or equal stage, and `𝒱` at a lower one
+  𝒮≤ : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
     → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  𝒱≤ d {n′} ≤′-refl p = 𝒱 d n′ p
-  𝒱≤ d (≤′-step le) p = 𝒱≤ d le p
+  𝒮≤ d {n′} ≤′-refl p = 𝒮 d n′ p
+  𝒮≤ d (≤′-step le) p = 𝒮≤ d le p
 
-  -- the expression relation at a lower stage
-  ℰ≤ : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+  𝒱< : Dir → ∀ {k n} → k <′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
     → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  ℰ≤ d {n′} le p w δ =
-    ℰᵍ d n′ w (λ le′ w′ e → 𝒱≤ d (≤′-trans le′ le) p w′ (δ ↑ᴵ e))
+  𝒱< d {k} ≤′-refl p = 𝒱 d k p
+  𝒱< d (≤′-step lt) p = 𝒱< d lt p
 
-  -- `≻` at a precision whose right type is `★`: nothing at stage 0, and
-  -- otherwise the content read from stage n − 1, or from stage n on a
-  -- smaller left term
-  G : ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  G zero p w δ Vl Vr = ⊤₁
-  G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
-  G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
-  G (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar ≻ k p q w δ Vl Vr
-  G (suc k) (X⊑★ {X = X} x) w δ (V ⟨ s ⟩) Vr =
-    let e = leaf δ X in
-    IsSeal (name e) (conTy e) s × 𝒱ᴿ ≻ (suc k) w (content e) V Vr
-  G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = ⊥₁
-  G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
-    injOf p Vr × allOnlyG ≻ (suc k) p w δ Vl Vr
-  G (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
-  G (suc k) bot⊑★ w δ Vl Vr = ⊥₁
-  G (suc k) p w δ Vl Vr = 𝒱 ≻ k p w δ Vl Vr
+  -- an elimination on both sides, related at stage k + 1: it takes a
+  -- counted step, so a value has a stage of at most k
+  ℰ< : Dir → ∀ {k n} → k <′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
+  ℰ< d {k} lt p w δ = ℰᵍ d (suc k) w (λ le w′ e → after d le lt p w′ (δ ↑ᴵ e))
 
-  -- `G` at the body of a left-only `∀` into `★` (notes/logrel-dgg.md,
-  -- F2), used at `≻` only (the direction is a parameter so that `ℰᵍ`
-  -- does not compute in the lemmas).  A body is not a variable and its
-  -- bound variable occurs in it, so `★`, a base type and a variable are
-  -- not bodies, and `Gᵇ` is empty there.  It reads the same stage only
-  -- at a smaller body.
-  Gᵇ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
-  Gᵇ d zero p w δ Vl Vr = ⊤₁
-  Gᵇ d (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar d k p q w δ Vl Vr
-  Gᵇ d (suc k) (∀⊑ Anv z p) w δ Vl Vr =
-    injOf p Vr × allOnlyG d (suc k) p w δ Vl Vr
-  Gᵇ d (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar d k p w δ Vl Vr
-  Gᵇ d (suc k) ★⊑★ w δ Vl Vr = ⊥₁
-  Gᵇ d (suc k) ι⊑★ w δ Vl Vr = ⊥₁
-  Gᵇ d (suc k) (X⊑★ x) w δ Vl Vr = ⊥₁
-  Gᵇ d (suc k) bot⊑★ w δ Vl Vr = ⊥₁
-  Gᵇ d (suc k) (∀⊑ᴸ y Anv z p) w δ Vl Vr = ⊥₁
-
-  Gᵇ≤ : Dir → ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → Φ ⊢ A ⊑ ★ → IRel Δ Δ′
-  Gᵇ≤ d {m} ≤′-refl p = Gᵇ d m p
-  Gᵇ≤ d (≤′-step le) p = Gᵇ≤ d le p
+  after : Dir → ∀ {m k n} → m ≤′ suc k → k <′ n
+    → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
+  after d ≤′-refl lt p w δ Vl Vr = ⊥₁
+  after d (≤′-step le) lt p = 𝒱< d (≤′-trans (s≤′s le) lt) p
 
   -- the value relation at runtime imprecision: one clause for each form
   𝒱ᴿ : Dir → ℕ → (w : World) → RImp (ΔL w) (ΔR w) → Rel w
+  𝒱ᴿ d n w (clo p δ) V V′ = 𝒱 d n p w δ V V′
+  𝒱ᴿ d n w (atom A A′ R ρl ρr) V V′ =
+    Lift _ (atomRel R ρl ρr (ιʷ w) n V V′)
   𝒱ᴿ d n w (sealᴿ D β B) V (V′ ⟨ s ⟩) =
     IsSealᴿ (ιʷ w) β B s × 𝒱ᴿ d n w D V V′
   𝒱ᴿ d n w (sealᴿ D β B) V V′ = ⊥₁
   𝒱ᴿ d n w (tagᴿ D β) V (V′ ⟨ c ⟩) = IsInjVarᴿ (ιʷ w) β c × 𝒱ᴿ d n w D V V′
   𝒱ᴿ d n w (tagᴿ D β) V V′ = ⊥₁
-  𝒱ᴿ d zero w (atom A A′ R ρl ρr) V V′ = ⊤₁
-  𝒱ᴿ d (suc k) w (atom A A′ R ρl ρr) V V′ =
-    Lift _ (atomRel R ρl ρr (ιʷ w) k V V′)
-  𝒱ᴿ ≺ zero w (clo p δ) V V′ = ⊤₁
-  𝒱ᴿ ≺ (suc k) w (clo p δ) V V′ = 𝒱 ≺ k p w δ V V′
-  𝒱ᴿ ≻ n w (clo p δ) V V′ = G n p w δ V V′
 
   -- `★`: both are injections, compared by the left ground
   star : Dir → ℕ → (w : World) → Rel w
@@ -207,22 +175,18 @@ mutual
     IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
   starGround d n w (＇ X) W Vr = ⊥₁
   starGround d n w (‵ ι) W Vr = Lift _ (baseInj ι W Vr)
-  starGround d zero w ★⇒★ W Vr = ⊤₁
-  starGround d (suc k) w ★⇒★ W Vr =
-    funStar d k (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
-  starGround d zero w ∀★ W Vr = ⊤₁
-  starGround d (suc k) w ∀★ W Vr =
-    allDeadStar d k (★⊑★ {Φ = dead []}) w closedI W Vr
+  starGround d n w ★⇒★ W Vr = funStar d n (★⊑★ {Φ = []}) ★⊑★ w closedI W Vr
+  starGround d n w ∀★ W Vr = allDeadStar d n (★⊑★ {Φ = dead []}) w closedI W Vr
 
-  -- functions: related argument values in any future, the right one
-  -- typed, give related results
+  -- functions: related argument values at a lower stage in any future,
+  -- the right one typed, give related results
   funRel : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′}
     → Φ ⊢ A ⊑ A′ → Φ ⊢ B ⊑ B′ → IRel Δ Δ′
   funRel d n {A′ = A′} p q w δ Vl Vr =
-    ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) Wl Wr → Value Wl → Value Wr
-    → 𝒱≤ d le p w′ (δ ↑ᴵ e) Wl Wr
+    ∀ {w′} (e : w′ ⊒ w) {k} (lt : k <′ n) Wl Wr → Value Wl → Value Wr
+    → 𝒱< d lt p w′ (δ ↑ᴵ e) Wl Wr
     → Typedᴿ w′ (substᵗ (δr (δ ↑ᴵ e)) A′) Wr
-    → ℰ≤ d le q w′ (δ ↑ᴵ e)
+    → ℰ< d lt q w′ (δ ↑ᴵ e)
         (renameᵗᵐ (ρL e) Vl · Wl) (renameᵗᵐ (ρS e) Vr · Wr)
 
   funStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
@@ -235,10 +199,17 @@ mutual
   allPair : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
     → pair Φ ⊢ A ⊑ B → IRel Δ Δ′
   allPair d n p w δ Vl Vr =
-    ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ≤ d le p (pairW w′ np t)
+    ∀ {w′} (e : w′ ⊒ w) {k} (lt : k <′ n) (np : NewPair w′)
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ< d lt p (pairW w′ np t)
         (extPairI (entryᴺ np) (＇ βᴺ np) ((δ ↑ᴵ e) ↑ᴾ np))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
+
+  -- the body of a left-only `∀`: the right takes no step, so it is read
+  -- at the same stage
+  leftBody : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
+    → Φ ⊢ A ⊑ B → IRel Δ Δ′
+  leftBody d {n′} le p w δ =
+    ℰᵍ d n′ w (λ le′ w′ e → 𝒮≤ d (≤′-trans le′ le) p w′ (δ ↑ᴵ e))
 
   -- only the left instantiates, at a new left name, tagged as the
   -- producer chooses
@@ -246,7 +217,7 @@ mutual
     → only Φ ⊢ A ⊑ B → IRel Δ Δ′
   allOnly d n p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (no : NewOnly w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰ≤ d le p (leftW w′ t)
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] leftBody d le p (leftW w′ t)
         (extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
 
@@ -258,21 +229,8 @@ mutual
   allLink d n Y p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n)
       (nl : NewLink w′ (δr (δ ↑ᴵ e) Y))
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰ≤ d le p (leftW w′ t)
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] leftBody d le p (leftW w′ t)
         (extOnlyI (entryᴸ nl) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)))
-        (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
-
-  -- the same in `≻` into `★`, guarded (notes/logrel-dgg.md, F2), read
-  -- at positive stages only: at stage k + 1 the body is read at every
-  -- stage n′ ≤ k + 1, by `Gᵇ` (which is `𝒱` there at positive stages)
-  allOnlyG : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}
-    → only Φ ⊢ A ⊑ ★ → IRel Δ Δ′
-  allOnlyG d zero p w δ Vl Vr = ⊤₁
-  allOnlyG d (suc k) p w δ Vl Vr =
-    ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ suc k) (no : NewOnly w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t)
-        (λ le′ w″ e′ → Gᵇ≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
 
   -- left `∀`, right `∀★` payload, with a dead variable: both
@@ -282,8 +240,8 @@ mutual
   -- injection at `∀★` (Section 6.5), and `★`'s `∀★` payload.
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n p w δ Vl Wr =
-    ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ≤ d le p (pairW w′ np t)
+    ∀ {w′} (e : w′ ⊒ w) {k} (lt : k <′ n) (np : NewPair w′)
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ< d lt p (pairW w′ np t)
         (extOnlyI (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Wr •)
 
@@ -297,7 +255,7 @@ mutual
 ------------------------------------------------------------------------
 
 ℰ : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-ℰ d n p w δ = ℰᵍ d n w (λ le w′ e → 𝒱≤ d le p w′ (δ ↑ᴵ e))
+ℰ d n p w δ = ℰᵍ d n w (λ {n′} _ w′ e → 𝒱 d n′ p w′ (δ ↑ᴵ e))
 
 ------------------------------------------------------------------------
 -- Typed values

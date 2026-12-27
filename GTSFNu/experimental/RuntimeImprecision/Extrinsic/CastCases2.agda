@@ -5,30 +5,29 @@ module experimental.RuntimeImprecision.Extrinsic.CastCases2 where
 --     that depend on worlds or interpretations.  The others are imported.
 
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (_<_; _≤_; suc; zero; ≤′-refl)
-open import Data.Nat.Properties using (<⇒≤; ≤-refl; ≤-trans; ≤′⇒≤)
+open import proof.LR.SubstLemma using (from; to)
+open import Data.Nat using (s≤s; _<_; _≤_; suc; zero)
+open import Data.Nat.Properties using (<⇒≤; ≤-refl; ≤-trans)
 open import Data.Product using (_,_; _×_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl; sym)
 open import Data.Vec using (Vec; lookup)
 open import Types
 open import Consistency
-open import Coercion
-  using (_⊢_⇝_; ⌈_⌉ˢ; renameᵐ⇝; _⊢♯_)
+open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; renameᵐ⇝; _⊢♯_)
 import Coercion as C
 open import CastTerms using (Value; _·_; _⟨_⟩; _《_》; fun; renameᵗᵐ; ⊢·; ⊢⟨⟩)
 open import Reduction using (_—→_; β-⇒)
 open import proof.LR.Precision
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import proof.LR.Relation using (≤′-trans; ≺; ≻)
+open import proof.LR.Relation using (≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; ℰᵍ-map; ℰᵍ-≡)
+  Typedᴿ-≡; ℰᵍ-≡)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (
-  funRel-down; funRel-mono; 𝒱-down; 𝒱≤-cast)
+  funRel-down; funRel-mono; 𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-stepL; ℰ-stepR; ℰ-value)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (app-core;
-  ℰ-zero)
+open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (app-core)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre-typed; preB; pre≡)
 open import proof.LR.CastLemma using (castˢ)
@@ -38,6 +37,7 @@ open import proof.LR.CastCases2 using (castRen)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- Plumbing
@@ -89,18 +89,6 @@ ValidR {ν′ = ν′} c′ =
 -- A left `↦` against a right `↦`
 ------------------------------------------------------------------------
 
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′} {p : Φ ⊢ A ⊑ A′}
-    {q : Φ ⊢ B ⊑ B′} {n w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr} where
-
-  -- the value relation at `⇒⊑⇒` is `funRel`
-  to⇒ : ∀ d → funRel d n p q w δ Vl Vr → 𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr
-  to⇒ ≺ f = f
-  to⇒ ≻ f = f
-
-  from⇒ : ∀ d → 𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr → funRel d n p q w δ Vl Vr
-  from⇒ ≺ f = f
-  from⇒ ≻ f = f
-
 case↦↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}
     {C C′ D D′ : Ty Δ′}
     (c : flipᵐ ν ⊢ A′ ∼ A) (d : ν ⊢ B ∼ B′)
@@ -109,23 +97,22 @@ case↦↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B�
   → CastCase (c ↦ d) (c′ ↦ d′)
 case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂)
     (⇒⊑⇒ r₁ r₂) w {δ} h pC pA {Vl} {Vr} vl vr (t , f) =
-  ℰ-value dr n (⇒⊑⇒ r₁ r₂) w (vl 《 fun 》) (vr 《 fun 》) (to⇒ dr g)
+  ℰ-value dr n (⇒⊑⇒ r₁ r₂) w (vl 《 fun 》) (vr 《 fun 》)
+    (from (fun⇔ dr n r₁ r₂ w) g)
   where
-  f′ = from⇒ dr f
-
-  g : funRel dr n r₁ r₂ w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
+  g : Fun dr n r₁ r₂ w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
         (castˢ (eR h) (subst∼ (sR h) (c′ ↦ d′)) Vr)
-  g {w′} e {n′} le Wl Wr wl wr a tW =
+  g {w′} e {k₀} lt Wl Wr wl wr a tW =
     ℰᵍ-≡ (sym (cong (_· Wl) (castRen (ρL e) (sL h) (eL h) (c ↦ d) Vl′)))
       (sym (cong (_· Wr) (castRen (ρS e) (sR h) (eR h) (c′ ↦ d′) Vr′)))
-      (ℰᵍ-map′ (ℰ-both dr n′ r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
+      (ℰ-both dr (suc k₀) r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
           ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′}
             (just (cast (⌈ dL ⌉ˢ (eL h′)))) (just (cast (⌈ dR ⌉ˢ (eR h′))))
             tApp
             (app-core dr s p₁ p₂ w′ vl′ vr′ nothing nothing tU
               (inner s<) (funAt s<)
               (λ e″ k≤ ql qr r → ℰ-value dr _ p₂ _ ql qr r))
-            (Kd s))))
+            (Kd s)))
     where
     δ′ = δ ↑ᴵ e
     δ′s = srcI h ↑ᴵ e
@@ -138,12 +125,6 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
     cR = subst∼ (sR (flipHyp h′)) c′
     dL = subst∼ (sL h′) d
     dR = subst∼ (sR h′) d′
-
-    ℰᵍ-map′ : ∀ {Ml Mr} → ℰ dr n′ r₂ w′ δ′ Ml Mr
-      → ℰᵍ dr n′ w′
-          (λ le′ w″ e′ → 𝒱≤ dr (≤′-trans le′ le) r₂ w″ (δ′ ↑ᴵ e′)) Ml Mr
-    ℰᵍ-map′ = ℰᵍ-map dr n′ w′
-      (λ le′ w″ e′ V V′ → 𝒱≤-cast dr le′ (≤′-trans le′ le) r₂ w″)
 
     pC′ = PreB-↑ pC e
     pA′ = PreB-↑ pA e
@@ -165,16 +146,17 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
     tApp = typedᴿ (substᵗ (σR h′) D) (pre≡ pCcod)
       (⊢· (pre-typed pC′ tF) (pre-typed pCdom tU))
 
-    inner : ∀ {s} → s < n′
+    inner : ∀ {s} → s < suc k₀
       → ℰ dr s p₁ w′ δ′s (castˢ (eL (flipHyp h′)) cL Wl)
           (castˢ (eR (flipHyp h′)) cR Wr)
-    inner {s} s< =
+    inner {s} (s≤s s≤) =
       ihc dr s r₁ p₁ w′ (flipHyp h′) pAdom pCdom wl wr
-        (tW , 𝒱-down dr (<⇒≤ s<) r₁ w′ (𝒱≤-cast dr le ≤′-refl r₁ w′ a))
+        (tW , 𝒱-down dr s≤ r₁ w′ a)
 
-    funAt : ∀ {s} → s < n′ → funRel dr s p₁ p₂ w′ δ′s Vl′ Vr′
-    funAt s< = funRel-down dr (≤-trans (<⇒≤ s<) (≤′⇒≤ le)) p₁ p₂ w′
-      (funRel-mono dr n p₁ p₂ e f′)
+    funAt : ∀ {s} → s < suc k₀ → Fun dr s p₁ p₂ w′ δ′s Vl′ Vr′
+    funAt {s} s< = to (fun⇔ dr s p₁ p₂ w′)
+      (funRel-down dr (<⇒≤ (≤-trans s< lt)) p₁ p₂ w′
+        (funRel-mono dr n p₁ p₂ e f))
 
     Kd : ∀ s {w″} (e″ : w″ ⊒ w′) {k} → k ≤ s → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′s ↑ᴵ e″) Ql Qr

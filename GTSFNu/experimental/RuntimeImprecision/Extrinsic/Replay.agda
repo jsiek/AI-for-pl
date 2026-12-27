@@ -30,8 +30,7 @@ open import proof.LR.WorldProps using (Grows-id; Steps-grows; StoreRen-id;
   StoreRen-steps; _++ᴾ_; coh-steps; ιᴾ-++)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   𝒱-resp)
-open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-mono;
-  𝒱≤-cast)
+open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-mono)
 open import proof.LR.Replay using (grows-unique; replay-arrive)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
@@ -244,24 +243,23 @@ releaseExt {w′} {χsL = χsL} ok =
   → ℰ ≻ n q w′ δ Ml (renameᵗᵐ σ W)
 ℰ-replay≻ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≻ p₀ room σ
-    {VR = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)}
-    {VR′ = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)} r v
+    {VR = λ {m} le w e → 𝒱 ≻ m q w (δ ↑ᴵ e)}
+    {VR′ = λ {m} le w e → 𝒱 ≻ m q w (δ ↑ᴵ e)} r v
     (λ {ΔL′} {χsL} → mv {ΔL′} {χsL})
   where
   mv : ∀ {ΔL′} {χsL : StoreChanges (ΔL w′) ΔL′}
        (st : Steps p₀ χs₀ room id↪ᵗ) {tags} (ok : OkL w′ χsL tags)
        (le : n ≤′ k₀ + n) Vl
-    → 𝒱≤ ≻ le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
+    → 𝒱 ≻ n q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
           {χs₀} {Σ₁} st {tags} ok) Vl W
-    → 𝒱≤ ≻ ≤′-refl q (releaseArr w′ tags)
+    → 𝒱 ≻ n q (releaseArr w′ tags)
         (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL}
           {tags = tags} ok) Vl (renameᵗᵐ σ W)
   mv {χsL = χsL} st {tags} ok le Vl rel =
     𝒱-release ≻ _ q (releaseArr w′ tags) room σ c hR
       {δ = δ ↑ᴵ e′}
-      (𝒱≤-cast ≻ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
-        {δ = δ ↑ᴵ e′} rel)
+      rel
     where
     e′ = releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok
 
@@ -277,24 +275,20 @@ releaseExt {w′} {χsL = χsL} ok =
   → ℰ ≺ n q w′ δ Ml (renameᵗᵐ σ W)
 ℰ-replay≺ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≺ p₀ room σ
-    {VR = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)}
-    {VR′ = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)} r v
+    {VR = λ {m} le w e → 𝒱 ≺ m q w (δ ↑ᴵ e)}
+    {VR′ = λ {m} le w e → 𝒱 ≺ m q w (δ ↑ᴵ e)} r v
     (λ {ΔL′} {χsL} → mv {ΔL′} {χsL})
   where
   mv : ∀ {ΔL′} {χsL : StoreChanges (ΔL w′) ΔL′}
        (st : Steps p₀ χs₀ room id↪ᵗ) {tags} (ok : OkL w′ χsL tags)
        {n′} (le : n′ ≤′ n) Vl
-    → 𝒱≤ ≺ le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
+    → 𝒱 ≺ n′ q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
           {χs₀} {Σ₁} st {tags} ok) Vl W
-    → 𝒱≤ ≺ le q (releaseArr w′ tags)
+    → 𝒱 ≺ n′ q (releaseArr w′ tags)
         (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL}
           {tags = tags} ok) Vl (renameᵗᵐ σ W)
   mv {χsL = χsL} st {tags} ok {n′} le Vl rel =
-    𝒱≤-cast ≺ ≤′-refl le q (releaseArr w′ tags) {δ = δ ↑ᴵ e′}
-      (𝒱-release ≺ n′ q (releaseArr w′ tags) room σ c hR
-      {δ = δ ↑ᴵ e′}
-        (𝒱≤-cast ≺ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
-          {δ = δ ↑ᴵ e′} rel))
+    𝒱-release ≺ n′ q (releaseArr w′ tags) room σ c hR {δ = δ ↑ᴵ e′} rel
     where
     e′ = releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok

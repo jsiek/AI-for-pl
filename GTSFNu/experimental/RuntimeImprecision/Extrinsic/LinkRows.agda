@@ -53,7 +53,7 @@ open import experimental.RuntimeImprecision.Extrinsic.CaseBProj using (case？�
 open import proof.LR.CaseBInst using (allShape; instShape; saOf; sa≢sf; sbOf;
   sb≢sa; sb≢sf; sfOf; sf≢sa; shape-sb; sv≢sa; sv≢sf)
 open import experimental.RuntimeImprecision.Extrinsic.CaseBInst using (bang∀;
-  injBot; instι!)
+  instι!)
 open import proof.LR.GroundAgree using (deadShape)
 open import proof.LR.CaseBInj using (lift⇒; lift∀)
 open import proof.LR.CaseBRows using (noVarShape)
@@ -153,7 +153,7 @@ module _ (glv : GenLinkVal) where
   allBang c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
       bot⊑★ w h pC pA =
     bang∀ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄ (ih (∀ᶜ c) c′ e e′ (lt! (∀ᶜ c) c′))
-      (lemL (∀ᶜ c) e) d n p bot-elim bot⊑★ (λ {k} {w₁} → injBot d k w₁) w h
+      (lemL (∀ᶜ c) e) d n p bot-elim bot⊑★ (λ ()) w h
       pC
   allBang c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
       r@(∀⊑ x z q) w h pC pA =
@@ -387,7 +387,7 @@ module _ (glv : GenLinkVal) where
     bang∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄
       (ih ((inst c) B≢★) c′ e e′ (lt! ((inst c) B≢★) c′))
       (lemL ((inst c) B≢★) e)
-      d n p bot-elim bot⊑★ (λ {k} {w₁} → injBot d k w₁) w h pC
+      d n p bot-elim bot⊑★ (λ ()) w h pC
   instBang c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-inst e₀)
       (e-! e′) ih d n p r@(∀⊑ x z q) w h pC pA =
     bangO∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄

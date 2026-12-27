@@ -16,16 +16,15 @@ open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Vec using (Vec; lookup; []; _∷_)
 import Data.Vec as Vec
 open import Data.Vec.Properties using (lookup-map)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
+  cong; cong₂; subst; subst₂)
 
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
 open import proof.LR.Precision
 open import proof.LR.Desc using (AtomRel)
-open import proof.LR.WorldProps using (renameVar-id; renameVar-∘;
-  renameTy-id; renameTy-∘; map-renameTy-id; map-renameTy-∘; ∘↪-idˡ;
-  ∘↪-assoc)
+open import proof.LR.WorldProps using (renameVar-id; renameVar-∘; renameTy-id;
+  renameTy-∘; map-renameTy-id; map-renameTy-∘; ∘↪-idˡ; ∘↪-assoc)
 
 ------------------------------------------------------------------------
 -- Raw derivations

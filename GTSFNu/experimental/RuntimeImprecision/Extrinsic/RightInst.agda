@@ -33,14 +33,14 @@ open import proof.TypeSafety.InstValue using (inst-value)
 open import proof.LR.Precision
 import experimental.RuntimeImprecision.Extrinsic.CastLemma as CL
 open import proof.Consistency using (castSize)
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; leaf-ren≡; 𝒱-resp; 𝒱-XY; 𝒱-X★)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (mvXY;
+  mvX★; leaf-ren≡; 𝒱-resp)
 open import proof.LR.CastLemma using (EnvAt; RunB; atE; castˢ; envAt; evC; evE;
   fromW; fromW-≅; keepC; keepE; ren≡★; sealE; toW; toW-≅; ≅ᶜ-⟨⟩ˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
   CastCase; CastHyp; CastHyp-↑; CastRel-map; VarI; _⟪_⟫; agree-id; antiR₁⁺;
   arrE; arrOk; arrTags; arrW; eL; eR; es; sL; sR; srcI; νCL; νCR; νL; νR; σL;
-  σR; ℰ-conv; ℰ-runR; ★⊑★-at; 𝒱-at)
+  σR; ℰ-conv; ℰ-runR; 𝒱-at)
 open import proof.LR.World using (Prefix; Steps)
 open import proof.LR.Steps using (_—→^_[_]_)
 open import proof.LR.Relation using (Dir; ≺; ≻)
@@ -49,12 +49,12 @@ open import proof.LR.WorldProps using (steps)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-bind₂ᵀ; ℰ-stepR)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
+open import experimental.RuntimeImprecision.Extrinsic.Clauses using (ℰ-zero)
 open import proof.LR.ConvLemma using (∀-inj)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre-typed; pre≡)
 open import proof.LR.PrecisionSubst using (renᵖ)
-open import proof.LR.SubstLemma using (from; to)
+open import proof.LR.SubstLemma using (from)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   RenI-↑; rleaf; rr≡; 𝒱-ren)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren; aself;
@@ -77,25 +77,6 @@ open import experimental.RuntimeImprecision.Extrinsic.Relation
 -- VarI under one more `rvar`
 ------------------------------------------------------------------------
 
-private
-  mvXY : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Y₁ Z₂ Y₂} (x₁ : Ψ₁ ∋ Z₁ ↔ Y₁) (x₂ : Ψ₂ ∋ Z₂ ↔ Y₂)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑Y x₁) w δ₁ V V′ → 𝒱 d m (X⊑Y x₂) w δ₂ V V′
-  mvXY d m w x₁ x₂ eq a =
-    to (𝒱-XY d m x₂ w) (entry-≡ d m w eq (from (𝒱-XY d m x₁ w) a))
-
-  mvX★ : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Z₂} (o₁ : Ψ₁ ∋ Z₁ only) (o₂ : Ψ₂ ∋ Z₂ only)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑★ o₁) w δ₁ V V′ → 𝒱 d m (X⊑★ o₂) w δ₂ V V′
-  mvX★ d m w o₁ o₂ eq a =
-    to (𝒱-X★ d m o₂ w) (entry-≡ d m w eq (from (𝒱-X★ d m o₁ w) a))
-
 -- the left unchanged, one more right variable of any mode vR; the old
 -- variables are VarI before it, through agreeing environments and equal
 -- entries
@@ -116,30 +97,32 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
   where
 
   private
-    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
+    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m} V V′
       → 𝒱 d m (X⊑Y (↔-rvar x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
-    vP x = mvXY d _ w (↔-rvar x) x (sym (lvs _))
+    vP x {m} V V′ =
+      mvXY d m w (↔-rvar x) x δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑Y (↔-rvar x)) w′ (δ₂t ↑ᴵ e) V V′
-    uP x w′ e =
-      mvXY d _ w′ x (↔-rvar x) (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+    uP x {m} w′ e {V} {V′} =
+      mvXY d m w′ x (↔-rvar x) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
-    vO : ∀ {Z} (o : Φs ∋ Z only) {m V V′}
+    vO : ∀ {Z} (o : Φs ∋ Z only) {m} V V′
       → 𝒱 d m (X⊑★ (only-rvar o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
-    vO o = mvX★ d _ w (only-rvar o) o (sym (lvs _))
+    vO o {m} V V′ =
+      mvX★ d m w (only-rvar o) o δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑★ (only-rvar o)) w′ (δ₂t ↑ᴵ e) V V′
-    uO o w′ e =
-      mvX★ d _ w′ o (only-rvar o) (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+    uO o {m} w′ e {V} {V′} =
+      mvX★ d m w′ o (only-rvar o) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
-    starR : ∀ {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (★⊑★ {Φ = Φt}) w′ (δ₁t ↑ᴵ e) V V′
-      → 𝒱 d m (★⊑★ {Φ = rvar Φt}) w′ (δ₂t ↑ᴵ e) V V′
-    starR w′ e a = ★⊑★-at d _ w′ a
 
     selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
       ≡ castˢ eL₂ (SubstEnv∼.self sL₂ Z) V
@@ -180,16 +163,18 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     CastRel-map d k w (vO o) (uO o′) (selfL Z) (λ V → refl)
       (VarI.selfO v o o′ k)
   VarI.toP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (vP x) starR (toL Z eq t) (toR Y′ eq′ t′)
+    CastRel-map d k w (vP x) (λ w′ e a → a)
+      (toL Z eq t) (toR Y′ eq′ t′)
       (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
-    CastRel-map d k w (vO o) starR (toL Z eq t) (λ V → refl)
+    CastRel-map d k w (vO o) (λ w′ e a → a)
+      (toL Z eq t) (λ V → refl)
       (VarI.toO v o eq t k)
   VarI.fromP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x) (fromL Z eq t)
+    CastRel-map d k w (λ V V′ a → a) (uP x) (fromL Z eq t)
       (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o) (fromL Z eq t)
+    CastRel-map d k w (λ V V′ a → a) (uO o) (fromL Z eq t)
       (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) (only-rvar o)
       eq′ t′ k =

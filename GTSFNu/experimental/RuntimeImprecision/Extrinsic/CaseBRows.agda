@@ -7,8 +7,7 @@ module experimental.RuntimeImprecision.Extrinsic.CaseBRows where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (suc; zero)
-open import Data.Nat.Properties using (n≤1+n)
+open import Data.Nat using (suc)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
@@ -22,14 +21,12 @@ open import proof.LR.Precision
 open import proof.TypeSafety.Progress using (from-ground; other; same;
   to-ground)
 open import proof.LR.Desc using (tt)
-open import proof.LR.Relation using (injAll; injFun; ≺; ≻)
+open import proof.LR.Relation using (injAll; injFun)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (ℰᵍ-≡)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
-open import proof.LR.Expression using (tickR)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
-  ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-stepR; ℰ-value)
-open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
+  ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; preB)
 open import proof.LR.CastLemma using (castˢ)
@@ -52,6 +49,8 @@ open import proof.LR.CaseBRows using (injA; injC⇒; injF; projCA; projCF; viewA
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
+  ℰ-stepR≤)
 
 private
   variable
@@ -97,21 +96,12 @@ bangF {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
 bangF {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     | other C≢ | yes eq =
   ⊥-elim (collapse!⇒ (starFreeR h) c′ C≢ eq)
-bangF {C′ = C′} cl c′ ih L ≺ n p r′ r f w h pC vl vr hyp
+bangF {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr (t , a)
     | other C≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vr ne)
-    (injAfterF ≺ n r′ r w f
-      (ih ≺ n p r′ w h pC (preB refl) vl vr hyp))
-bangF {C′ = C′} cl c′ ih L ≻ zero p r′ r f w h pC vl vr hyp
-    | other C≢ | no ne = ℰ-zero ≻ r w
-bangF {C′ = C′} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
-    | other C≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (ground ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄ vr ne)
-    (injAfterF ≻ m r′ r w f
-      (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
+    (λ s≤ → injAfterF dr _ r′ r w f
+      (ih dr _ p r′ w h pC (preB refl) vl vr (t , 𝒱-down dr s≤ p w a)))
 
 -- a target below `★` of function shape
 bangO⇒ : ∀ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
@@ -168,15 +158,11 @@ deadStarInj d n q w ($ κ) ()
 
 injTopOf : ∀ {Φ : Corr Δ Δ′} {B} {k} {p : Φ ⊢ B ⊑ ★} {p′} → Lift k p p′
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → Value Vr → 𝒱 d (tickR d n) p w δ Vl Vr → injK k Vr
-injTopOf (l-fun {q₁ = q₁} {q₂}) ≺ n w vr a = funStarInj ≺ n q₁ q₂ w vr a
-injTopOf (l-fun {q₁ = q₁} {q₂}) ≻ n w vr a = funStarInj ≻ n q₁ q₂ w vr a
-injTopOf (l-dead q) ≺ n w vr a = deadStarInj ≺ n q w vr a
-injTopOf (l-dead q) ≻ n w vr a = deadStarInj ≻ n q w vr a
-injTopOf l-bot ≺ n w vr ()
-injTopOf l-bot ≻ n w vr ()
-injTopOf (l-all {z = z} L) ≺ n w vr a = injOfA L z (proj₁ a)
-injTopOf (l-all {z = z} L) ≻ n w vr a = injOfA L z (proj₁ a)
+  → Value Vr → 𝒱 d n p w δ Vl Vr → injK k Vr
+injTopOf (l-fun {q₁ = q₁} {q₂}) d n w vr a = funStarInj d n q₁ q₂ w vr a
+injTopOf (l-dead q) d n w vr a = deadStarInj d n q w vr a
+injTopOf l-bot d n w vr ()
+injTopOf (l-all {z = z} L) d n w vr a = injOfA L z (proj₁ a)
 
 -- the right untags at `★ ⇒ ★`
 projRF : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift kf p p′
@@ -186,21 +172,14 @@ projRF : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift kf 
   → ℰ d n p′ w δ Vl
       (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ (idᵍ {μ = μ′} ★⇒★)
               ⦃ Bns = bns ⦄ ⌉ ⟩)
-projRF {p′ = p′} L ≺ n w {bns = nonstar-⇒} vl vr a
-    with viewF vr (injTopOf L ≺ n w vr a)
-projRF {p′ = p′} L ≺ n w {bns = nonstar-⇒} vl vr a | injF wr =
-  ℰ-stepR ≺ n p′ w
+projRF {p′ = p′} L d n w {bns = nonstar-⇒} vl vr a
+    with viewF vr (injTopOf L d n w vr a)
+projRF {p′ = p′} L d n w {bns = nonstar-⇒} vl vr a | injF wr =
+  ℰ-stepR≤ d n p′ w
     (tag-untag ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄
       ⦃ Gns = nonstar-⇒ ⦄ wr)
-    (ℰ-value ≺ n p′ w vl wr (projTop L ≺ n w vr a))
-projRF {p′ = p′} L ≻ zero w vl vr a = ℰ-zero ≻ p′ w
-projRF {p′ = p′} L ≻ (suc n) w {bns = nonstar-⇒} vl vr a
-    with viewF vr (injTopOf L ≻ n w vr a)
-projRF {p′ = p′} L ≻ (suc n) w {bns = nonstar-⇒} vl vr a | injF wr =
-  ℰ-stepR ≻ n p′ w
-    (tag-untag ⦃ Gᵍ = ★⇒★ ⦄ ⦃ G∼★ = ⇒∼★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄
-      ⦃ Gns = nonstar-⇒ ⦄ wr)
-    (ℰ-value ≻ n p′ w vl wr (projTop L ≻ n w vr a))
+    (λ s≤ → ℰ-value d _ p′ w vl wr
+      (𝒱-down d s≤ p′ w (projTop L d n w vr a)))
 
 -- the right untags at `∀★`
 projRA : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift ka p p′
@@ -210,21 +189,14 @@ projRA : ∀ {Φ : Corr Δ Δ′} {B} {p : Φ ⊢ B ⊑ ★} {p′} → Lift ka 
   → ℰ d n p′ w δ Vl
       (Vr ⟨ ⌈ ？_ ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ (idᵍ {μ = μ′} ∀★)
               ⦃ Bns = bns ⦄ ⌉ ⟩)
-projRA {p′ = p′} L ≺ n w {bns = nonstar-∀} vl vr a
-    with viewA vr (injTopOf L ≺ n w vr a)
-projRA {p′ = p′} L ≺ n w {bns = nonstar-∀} vl vr a | injA wr =
-  ℰ-stepR ≺ n p′ w
+projRA {p′ = p′} L d n w {bns = nonstar-∀} vl vr a
+    with viewA vr (injTopOf L d n w vr a)
+projRA {p′ = p′} L d n w {bns = nonstar-∀} vl vr a | injA wr =
+  ℰ-stepR≤ d n p′ w
     (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
       ⦃ Gns = nonstar-∀ ⦄ wr)
-    (ℰ-value ≺ n p′ w vl wr (projTop L ≺ n w vr a))
-projRA {p′ = p′} L ≻ zero w vl vr a = ℰ-zero ≻ p′ w
-projRA {p′ = p′} L ≻ (suc n) w {bns = nonstar-∀} vl vr a
-    with viewA vr (injTopOf L ≻ n w vr a)
-projRA {p′ = p′} L ≻ (suc n) w {bns = nonstar-∀} vl vr a | injA wr =
-  ℰ-stepR ≻ n p′ w
-    (tag-untag ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ ★∼G = ★∼∀ ⦄
-      ⦃ Gns = nonstar-∀ ⦄ wr)
-    (ℰ-value ≻ n p′ w vl wr (projTop L ≻ n w vr a))
+    (λ s≤ → ℰ-value d _ p′ w vl wr
+      (𝒱-down d s≤ p′ w (projTop L d n w vr a)))
 
 module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
     (cl : ν ⊢ C ∼ B) where
@@ -281,20 +253,12 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
       with substᵗ (σR h) D′ ≟Ty ★ ⇒ ★
   proj？F c′ ih L dr n Lp r w h pA vl vr hyp | other D≢ | yes eq =
     ⊥-elim (collapse？⇒ (starFreeR h) c′ D≢ (sym eq))
-  proj？F c′ ih L ≺ n Lp r w h pA vl vr (t , a) | other D≢ | no ne =
-    ℰ-stepR ≺ n r w
-      (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
-        vr (λ eq → ne (sym eq)))
-      (thenF c′ ih ≺ n Lp r w h pA vl vr t a)
-  proj？F c′ ih L ≻ zero Lp r w h pA vl vr hyp | other D≢ | no ne =
-    ℰ-zero ≻ r w
-  proj？F c′ ih L ≻ (suc m) {p = p} Lp r w h pA vl vr (t , a)
+  proj？F c′ ih L dr n {p = p} Lp r w h pA vl vr (t , a)
       | other D≢ | no ne =
-    ℰ-stepR ≻ m r w
+    ℰ-stepR≤ dr n r w
       (expand ⦃ Gᵍ = ★⇒★ ⦄ ⦃ ★∼G = ★∼⇒ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-⇒ ⦄
         vr (λ eq → ne (sym eq)))
-      (thenF c′ ih ≻ m Lp r w h pA vl vr t
-        (𝒱-down ≻ (n≤1+n m) p w a))
+      (λ s≤ → thenF c′ ih dr _ Lp r w h pA vl vr t (𝒱-down dr s≤ p w a))
 
   thenA : (c′ : ν′ ⊢ `∀ ★ ∼ D′) → CastCase cl c′
     → ∀ dr s {Φs Φt : Corr Δ Δ′} {p : Φs ⊢ C ⊑ ★} {p′} → Lift ka p p′
@@ -347,20 +311,12 @@ module _ {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ} {D′ : Ty Δ′}
       with substᵗ (σR h) D′ ≟Ty `∀ ★
   proj？A c′ ih L dr n Lp r w h pA vl vr hyp | other D≢ | yes eq =
     ⊥-elim (collapse？∀ (starFreeR h) c′ D≢ (sym eq))
-  proj？A c′ ih L ≺ n Lp r w h pA vl vr (t , a) | other D≢ | no ne =
-    ℰ-stepR ≺ n r w
-      (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
-        vr (λ eq → ne (sym eq)))
-      (thenA c′ ih ≺ n Lp r w h pA vl vr t a)
-  proj？A c′ ih L ≻ zero Lp r w h pA vl vr hyp | other D≢ | no ne =
-    ℰ-zero ≻ r w
-  proj？A c′ ih L ≻ (suc m) {p = p} Lp r w h pA vl vr (t , a)
+  proj？A c′ ih L dr n {p = p} Lp r w h pA vl vr (t , a)
       | other D≢ | no ne =
-    ℰ-stepR ≻ m r w
+    ℰ-stepR≤ dr n r w
       (expand ⦃ Gᵍ = ∀★ ⦄ ⦃ ★∼G = ★∼∀ ⦄ ⦃ Bns = _ ⦄ ⦃ Gns = nonstar-∀ ⦄
         vr (λ eq → ne (sym eq)))
-      (thenA c′ ih ≻ m Lp r w h pA vl vr t
-        (𝒱-down ≻ (n≤1+n m) p w a))
+      (λ s≤ → thenA c′ ih dr _ Lp r w h pA vl vr t (𝒱-down dr s≤ p w a))
 
 ------------------------------------------------------------------------
 -- The ground of a right projection against a left `∀ᶜ`

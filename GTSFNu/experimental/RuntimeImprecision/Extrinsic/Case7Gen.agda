@@ -7,7 +7,7 @@ module experimental.RuntimeImprecision.Extrinsic.Case7Gen where
 open import Data.Fin using (suc; zero)
 open import Data.List using (_∷_)
 open import Data.Maybe using (just)
-open import Data.Nat using (_≤_; _≤′_; suc; zero; ℕ)
+open import Data.Nat using (_≤_; suc; zero; ℕ)
 open import Data.Nat.Properties using (<⇒≤)
 open import Data.Product using (_,_; _×_; proj₁; proj₂; Σ-syntax)
 open import Data.Sum using (inj₁; inj₂)
@@ -29,23 +29,20 @@ open import proof.TypeInTermSubst using (StoreRename-wk-bind; renameᵗ-id;
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.LR.CastLemma using (EnvAt; castˢ; evC; fromW; keepC; ren≡★;
   sealE; sealok-bind; toW)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
-  CastCase; CastHyp; CastHyp-↑; CastRel; CastRel-map; VarI; _⟪_⟫; eL; eR; es;
-  igR; okR; rvN-pair; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR;
-  ℰ-conv; ★⊑★-at; 𝒱-at)
-open import proof.LR.World using (stay)
-open import proof.LR.Relation using (Dir; ≤′-trans)
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (castRel;
+  𝒱→only; CastCase; CastHyp; CastHyp-↑; CastRel; CastRel-map; VarI; _⟪_⟫; eL;
+  eR; es; igR; okR; rvN-pair; sL; sR; srcI; starFree; starFreeR; var; varF; σL;
+  σR; ℰ-conv; 𝒱-at)
+open import proof.LR.Relation using (Dir)
 open import proof.LR.Frame using (cast)
 open import proof.LR.WorldProps using (Step1-grows; coh-step; map-renameTy-id;
   map-renameTy-∘; ∘↪-idʳ; ∘↪-idˡ)
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★; SealedAt)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (mvXY;
+  mvX★; Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★; SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
 open import proof.LR.ConvBase using (stay; step)
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?)
-open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; toℰ)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
   RenI-↑; ren-ty; rleaf; rr≡; 𝒱-ren)
@@ -57,7 +54,7 @@ open import proof.LR.CastCases2 using (castRen)
 open import experimental.RuntimeImprecision.Extrinsic.CastCases2 using (ℰ-both)
 open import proof.LR.Case7Body using (extAgree; extEnvAt; wkAt)
 open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
-  Typedᴿ-only; pair→𝒱; 𝒱→only)
+  Typedᴿ-only)
 open import experimental.RuntimeImprecision.Extrinsic.Case7Pair using (
   PreB-pair; δTP)
 open import experimental.RuntimeImprecision.Extrinsic.TagSwap using (swapW;
@@ -67,6 +64,7 @@ open import proof.LR.Case7Gen using (genAgree; genEnvAt; genStep; module Side;
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- The new name's source entry: the target's behind a right tag
@@ -147,15 +145,14 @@ genFromBase : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} (w : World)
       (X⊑Y (↔-here {Φ = Φt})) w δs δt
       (λ V → V ⟨ C.id {μ = μ} (＇ Y) ⟩)
       (λ V → V ⟨ projVar s x eq νX (id (＇ X)) nonstar-X ⟩)
-genFromBase d k w E@(sealᴸ α A D) ls≡ lt≡ s kept eq νX vX eα vl vr a =
-  ℰ-steps? d k (X⊑Y ↔-here) w (step (β-id vl))
-    (step (proj₁ (proj₂ (proj₂ u)) (★∼Xᵍ (trans νX eq)) eα)) vl
-    (proj₁ (proj₂ u))
-    (to (𝒱-XY d k ↔-here w)
-      (entry-≡ d k w (sym lt≡) (proj₂ (proj₂ (proj₂ u)))))
-  where
-  u = untagE d k w (renE _ _ E) vl vr
-    (entry-≡ d k w ls≡ (from (𝒱-X★ d k only-gonly-here w) a))
+genFromBase d k w {δs} {δt} E@(sealᴸ α A D) ls≡ lt≡ s kept eq νX vX eα =
+  castRel λ vl vr a →
+    let W , vW , ut , r = untagE d k w (renE _ _ E) vl vr
+          (entry-≡ d k w ls≡ (from (𝒱-X★ d k only-gonly-here w {δs}) a))
+    in
+    ℰ-steps? d k (X⊑Y ↔-here) w {δt} (step (β-id vl))
+      (step (ut (★∼Xᵍ (trans νX eq)) eα)) vl vW
+      (to (𝒱-XY d k ↔-here w {δt}) (entry-≡ d k w (sym lt≡) r))
 genFromBase d k w E ls≡ lt≡ s sealed⁻ eq νX () eα
 genFromBase d k w E ls≡ lt≡ s sealed⁺ () νX vX eα
 
@@ -172,14 +169,14 @@ genToBase : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} (w : World)
       (X⊑★ (only-gonly-here {Φ = Φt})) w δs δt
       (λ V → V ⟨ C.id {μ = μ} (＇ Y) ⟩)
       (λ V → V ⟨ tagVar s x eq νX (id (＇ X)) nonstar-X ⟩)
-genToBase d k w E@(sealᴸ α A D) ls≡ lt≡ s {X = X} kept eq νX vX eα vl vr
-    a =
-  ℰ-steps? d k (X⊑★ only-gonly-here) w (step (β-id vl)) stay vl
+genToBase d k w {δs} {δt} E@(sealᴸ α A D) ls≡ lt≡ s {X = X} kept eq νX vX
+    eα = castRel λ vl vr a →
+  ℰ-steps? d k (X⊑★ only-gonly-here) w {δt} (step (β-id vl)) stay vl
     (vr 《 inj ⦃ ＇ X ⦄ ⦃ X∼★ᵍ (trans νX eq) ⦄ ⦃ nonstar-X ⦄ 》)
-    (to (𝒱-X★ d k only-gonly-here w)
+    (to (𝒱-X★ d k only-gonly-here w {δt})
       (entry-≡ d k w (sym lt≡)
         (tagV d k w (renE _ _ E) (X∼★ᵍ (trans νX eq)) eα vl
-          (entry-≡ d k w ls≡ (from (𝒱-XY d k ↔-here w) a)))))
+          (entry-≡ d k w ls≡ (from (𝒱-XY d k ↔-here w {δs}) a)))))
 genToBase d k w E ls≡ lt≡ s sealed⁺ eq νX () eα
 genToBase d k w E ls≡ lt≡ s sealed⁻ () νX vX eα
 
@@ -191,34 +188,36 @@ module Old (d : Dir) (w : World) {Δ Δ′}
     (lv : ∀ Z → leaf δ₁ Z ≡ leaf δ₂ (suc Z)) where
 
   dnP : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z Y Y₂}
-      (x₁ : Ψ₁ ∋ Z ↔ Y) (x₂ : Ψ₂ ∋ suc Z ↔ Y₂) {m V V′}
+      (x₁ : Ψ₁ ∋ Z ↔ Y) (x₂ : Ψ₂ ∋ suc Z ↔ Y₂) {m} V V′
     → 𝒱 d m (X⊑Y x₂) w δ₂ V V′ → 𝒱 d m (X⊑Y x₁) w δ₁ V V′
-  dnP x₁ x₂ a = to (𝒱-XY d _ x₁ w)
-    (entry-≡ d _ w (sym (lv _)) (from (𝒱-XY d _ x₂ w) a))
+  dnP x₁ x₂ {m} V V′ =
+    mvXY d m w x₂ x₁ δ₂ δ₁ V V′
+      (sym (lv _))
 
   dnO : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z}
-      (o₁ : Ψ₁ ∋ Z only) (o₂ : Ψ₂ ∋ suc Z only) {m V V′}
+      (o₁ : Ψ₁ ∋ Z only) (o₂ : Ψ₂ ∋ suc Z only) {m} V V′
     → 𝒱 d m (X⊑★ o₂) w δ₂ V V′ → 𝒱 d m (X⊑★ o₁) w δ₁ V V′
-  dnO o₁ o₂ a = to (𝒱-X★ d _ o₁ w)
-    (entry-≡ d _ w (sym (lv _)) (from (𝒱-X★ d _ o₂ w) a))
+  dnO o₁ o₂ {m} V V′ =
+    mvX★ d m w o₂ o₁ δ₂ δ₁ V V′
+      (sym (lv _))
 
   upP : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z Y Y₂}
       (x₁ : Ψ₁ ∋ Z ↔ Y) (x₂ : Ψ₂ ∋ suc Z ↔ Y₂) {m} w′ (e : w′ ⊒ w)
       {V V′}
     → 𝒱 d m (X⊑Y x₁) w′ (δ₁ ↑ᴵ e) V V′
     → 𝒱 d m (X⊑Y x₂) w′ (δ₂ ↑ᴵ e) V V′
-  upP x₁ x₂ w′ e a = to (𝒱-XY d _ x₂ w′)
-    (entry-≡ d _ w′ (leaf-ren≡ (ρL e) (ρR e) δ₁ δ₂ (lv _))
-      (from (𝒱-XY d _ x₁ w′) a))
+  upP x₁ x₂ {m} w′ e {V} {V′} =
+    mvXY d m w′ x₁ x₂ (δ₁ ↑ᴵ e) (δ₂ ↑ᴵ e) V V′
+      (leaf-ren≡ (ρL e) (ρR e) δ₁ δ₂ (lv _))
 
   upO : ∀ {Ψ₁ : Corr Δ Δ′} {Ψ₂ : Corr (suc Δ) (suc Δ′)} {Z}
       (o₁ : Ψ₁ ∋ Z only) (o₂ : Ψ₂ ∋ suc Z only) {m} w′ (e : w′ ⊒ w)
       {V V′}
     → 𝒱 d m (X⊑★ o₁) w′ (δ₁ ↑ᴵ e) V V′
     → 𝒱 d m (X⊑★ o₂) w′ (δ₂ ↑ᴵ e) V V′
-  upO o₁ o₂ w′ e a = to (𝒱-X★ d _ o₂ w′)
-    (entry-≡ d _ w′ (leaf-ren≡ (ρL e) (ρR e) δ₁ δ₂ (lv _))
-      (from (𝒱-X★ d _ o₁ w′) a))
+  upO o₁ o₂ {m} w′ e {V} {V′} =
+    mvX★ d m w′ o₁ o₂ (δ₁ ↑ᴵ e) (δ₂ ↑ᴵ e) V V′
+      (leaf-ren≡ (ρL e) (ρR e) δ₁ δ₂ (lv _))
 
 -- X left-only in the source (`gonly`), paired in the target; the right
 -- binder is `gen`'s (mode `★∼X`)
@@ -262,19 +261,19 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     CastRel-map d k w (S.dnO o (only-gonly o)) (T.upO o′ (only-pair o′))
       (L.self≡ Z) (λ V → refl) (VarI.selfO v o o′ k)
   VarI.toP (VarI-extG v new) (↔-gonly {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (S.dnP x (↔-gonly x)) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (S.dnP x (↔-gonly x)) (λ w′ e a → a)
       (L.to≡ Z eq eq t) (R.to≡ Y′ eq′ eq′ t′) (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extG v new) only-gonly-here refl ()
   VarI.toO (VarI-extG v new) (only-gonly {X = Z} o) eq t k =
-    CastRel-map d k w (S.dnO o (only-gonly o)) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (S.dnO o (only-gonly o)) (λ w′ e a → a)
       (L.to≡ Z eq eq t) (λ V → refl) (VarI.toO v o eq t k)
   VarI.fromP (VarI-extG v new) ↔-here refl ()
   VarI.fromP (VarI-extG v new) (↔-pair {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (T.upP x (↔-pair x))
+    CastRel-map d k w (λ V V′ a → a) (T.upP x (↔-pair x))
       (L.from≡ Z eq eq t) (R.from≡ Y′ eq′ eq′ t′)
       (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extG v new) (only-pair {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (T.upO o (only-pair o))
+    CastRel-map d k w (λ V V′ a → a) (T.upO o (only-pair o))
       (L.from≡ Z eq eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extG v new) (↔-gonly {X = Z} {Y = Y′} x) (only-pair o)
       eq′ t′ k =
@@ -331,19 +330,19 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
       (L.self≡ Z) (λ V → refl) (VarI.selfO v o o′ k)
   VarI.toP (VarI-extGF v new) ↔-here refl ()
   VarI.toP (VarI-extGF v new) (↔-pair {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (S.dnP x (↔-pair x)) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (S.dnP x (↔-pair x)) (λ w′ e a → a)
       (L.to≡ Z eq eq t) (R.to≡ Y′ eq′ eq′ t′) (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extGF v new) (only-pair {X = Z} o) eq t k =
-    CastRel-map d k w (S.dnO o (only-pair o)) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (S.dnO o (only-pair o)) (λ w′ e a → a)
       (L.to≡ Z eq eq t) (λ V → refl) (VarI.toO v o eq t k)
   VarI.fromP (VarI-extGF v new) (↔-gonly {X = Z} {Y = Y′} x) eq t eq′ t′
       k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (T.upP x (↔-gonly x))
+    CastRel-map d k w (λ V V′ a → a) (T.upP x (↔-gonly x))
       (L.from≡ Z eq eq t) (R.from≡ Y′ eq′ eq′ t′)
       (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extGF v new) only-gonly-here refl ()
   VarI.fromO (VarI-extGF v new) (only-gonly {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (T.upO o (only-gonly o))
+    CastRel-map d k w (λ V V′ a → a) (T.upO o (only-gonly o))
       (L.from≡ Z eq eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extGF v new) ↔-here only-gonly-here refl to★-dynamic
       k =
@@ -496,7 +495,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
   pg = subst (λ A₀ → gonly Φs ⊢ A₀ ⊑ ⇑ᵗ C′) (renameᵗ-id A)
     (renᵖ toGonly p₁)
 
-  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
+  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤ n) (np : NewPair w′)
     where
 
     h′ = CastHyp-↑ h e
@@ -515,7 +514,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
     noH = newOnly (Aᴺ np) (tagᴿ (sealᴿ (Dᴺ np) (βᴺ np) _) (βᴺ np))
       (⊢tagᴿ (⊢sealᴿ (Dᴺ-ok np)))
 
-    tr = 𝒱→only d n Anv z p₁ C≢★ w (proj₂ hyp) e₁ le noH
+    tr = 𝒱→only d n Anv z p₁ w (proj₂ hyp) e₁ le noH
 
     t : Entry (suc (ΔL w′)) (ΔRᴺ np)
     t = proj₁ tr
@@ -572,7 +571,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         (ℰ-conv d s p₁ pg W₀ conv
           (ℰ-down d s≤ p₁ W₀
             (ℰ-swap d n′ p₁ (leftW w₁ t) tagEq
-              (toℰ d le p₁ (leftW w₁ t) (proj₂ tr)))))
+              (proj₂ tr))))
 
     preC₂ : PreB W₀ (rights (δTP h′ np t)) (extsᵗ (σR h′)) (⇑ᵗ C′)
     preC₂ = PreB-pair h′ np t (PreB-∀⇑ (PreB-↑ preC e))
@@ -611,17 +610,17 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
         (λ s< → (core (<⇒≤ s<)))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extPairI (entryᴺ np) (＇ βᴺ np) ((δ ↑ᴵ e) ↑ᴾ np)
             ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (renameᵗᵐ (ρS e) Rr •)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′)))
       (sym (cong _• (castRen (ρS e) (sR h) (eR h) ((gen c′) C≢★) Vr′)))
-      (fromℰ d le r₁ W₀ body)
+      body
 
   -- when the right's cast term is a value
   goal : Value Rr → ℰ d n (∀⊑∀ r₁) w δ Ll Rr
   goal vR =
     ℰ-value d n (∀⊑∀ r₁) w (vl 《 all 》) vR
-      (pair→𝒱 d n r₁ w (λ e le np → Clause.out e le np))
+      (from (pair⇔ d n r₁ w) (λ e le np → Clause.out e le np))

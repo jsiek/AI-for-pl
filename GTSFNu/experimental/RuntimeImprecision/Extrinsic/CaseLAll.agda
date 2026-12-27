@@ -8,7 +8,7 @@ module experimental.RuntimeImprecision.Extrinsic.CaseLAll where
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (_≤_; _≤′_; suc; zero; ℕ; ≤′-refl)
+open import Data.Nat using (_≤_; suc; zero; ℕ)
 open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -23,27 +23,24 @@ open import Reduction using (β-∀•)
 open import proof.LR.Precision
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TermRename using (toRenameᵗ-∘′)
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-map; ℰᵍ-≡; 𝒱-XY; 𝒱-X★)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (mvXY;
+  mvX★; Typedᴿ-≡; leaf-ren≡; ℰᵍ-≡)
 open import proof.LR.CastLemma using (EnvAt; agree-refl; atE; castˢ; envAt;
   evC; evE; fromW; fromW-≅; keepC; keepE; nv⊑var; renSE; ren≡★; sealE; toW;
   toW-≅; ≅ᶜ-⟨⟩ˢ)
-open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
+open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱→only;
   CastCaseL; CastHyp; CastHyp-↑; CastRel-map; VarI; _⟪_⟫; eL; eR; es; igR; okR;
-  only→𝒱; rvN; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR; ★⊑★-at)
+  only→𝒱; rvN; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR)
 open import proof.LR.Case7Body using (extAgree; extEnvAt; wkAt)
 open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
-  PreB-only; Typedᴿ-only; hypOnly; pair→𝒱; δT; 𝒱→only; 𝒱→pair)
-open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
+  PreB-only; Typedᴿ-only; hypOnly; δT)
 open import proof.LR.Desc using (tt)
-open import proof.LR.Relation using (Dir; IsInj∀; ≤′-trans; ≺; ≻)
+open import proof.LR.Relation using (Dir; IsInj∀)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
-open import experimental.RuntimeImprecision.Extrinsic.Monotone using (Gᵇ→Gᵇ≤;
-  Gᵇ≤→Gᵇ; 𝒱≤-cast)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
-  fromℰ; toℰ; ℰ-stepL≤)
+  ℰ-stepL≤)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; preB)
@@ -56,57 +53,7 @@ open import proof.LR.CaseLAllShapes using (injOf-cast; ⊑ι-closed)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
-
-------------------------------------------------------------------------
--- The guarded clause's body relation is `𝒱` at a body
-------------------------------------------------------------------------
-
--- a body is not a variable and has a variable in it, so `★`, a base
--- type, a variable and `∀X.X` are not bodies; at the others `Gᵇ` is `𝒱`
-Gᵇ→𝒱 : ∀ n {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) {X} → X ∈ᵗ A
-  → NonVar A → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → Gᵇ ≻ n p w δ Vl Vr → 𝒱 ≻ n p w δ Vl Vr
-Gᵇ→𝒱 n ★⊑★ () nv w g
-Gᵇ→𝒱 n ι⊑★ () nv w g
-Gᵇ→𝒱 n (X⊑★ x) i () w g
-Gᵇ→𝒱 n bot⊑★ (∈-all ()) nv w g
-Gᵇ→𝒱 n (∀⊑ᴸ y a z p) i nv w g = ⊥-elim (∀⊑ᴸ★⊥ z p)
-Gᵇ→𝒱 zero (⇒⊑★ p q) i nv w g = tt
-Gᵇ→𝒱 (suc k) (⇒⊑★ p q) i nv w g = g
-Gᵇ→𝒱 zero (∀⊑ a z p) i nv w g = tt
-Gᵇ→𝒱 (suc k) (∀⊑ a z p) i nv w g = g
-Gᵇ→𝒱 zero (∀⊑★ p) i nv w g = tt
-Gᵇ→𝒱 (suc k) (∀⊑★ p) i nv w g = g
-
-𝒱→Gᵇ : ∀ n {Δ Δ′} {Φ : Corr Δ Δ′} {A} (p : Φ ⊢ A ⊑ ★) {X} → X ∈ᵗ A
-  → NonVar A → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
-  → 𝒱 ≻ n p w δ Vl Vr → Gᵇ ≻ n p w δ Vl Vr
-𝒱→Gᵇ n ★⊑★ () nv w a
-𝒱→Gᵇ n ι⊑★ () nv w a
-𝒱→Gᵇ n (X⊑★ x) i () w a
-𝒱→Gᵇ n bot⊑★ (∈-all ()) nv w a
-𝒱→Gᵇ n (∀⊑ᴸ y b z p) i nv w a = ⊥-elim (∀⊑ᴸ★⊥ z p)
-𝒱→Gᵇ zero (⇒⊑★ p q) i nv w a = tt
-𝒱→Gᵇ (suc k) (⇒⊑★ p q) i nv w a = a
-𝒱→Gᵇ zero (∀⊑ b z p) i nv w a = tt
-𝒱→Gᵇ (suc k) (∀⊑ b z p) i nv w a = a
-𝒱→Gᵇ zero (∀⊑★ p) i nv w a = tt
-𝒱→Gᵇ (suc k) (∀⊑★ p) i nv w a = a
-
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} {A} (a : NonVar A) (z : zero ∈ᵗ A)
-    (p : only Φ ⊢ A ⊑ ★) where
-
-  G→V : ∀ {m n} (le : m ≤′ n) w (δ : Interp (suc Δ) Δ′ (ΔL w) (ΔR w))
-      V V′
-    → Gᵇ≤ ≻ le p w δ V V′ → 𝒱≤ ≻ le p w δ V V′
-  G→V le w δ V V′ r =
-    𝒱≤-cast ≻ ≤′-refl le p w (Gᵇ→𝒱 _ p z a w (Gᵇ≤→Gᵇ ≻ le p w r))
-
-  V→G : ∀ {m n} (le : m ≤′ n) w (δ : Interp (suc Δ) Δ′ (ΔL w) (ΔR w))
-      V V′
-    → 𝒱≤ ≻ le p w δ V V′ → Gᵇ≤ ≻ le p w δ V V′
-  V→G le w δ V V′ r =
-    Gᵇ→Gᵇ≤ ≻ le p w (𝒱→Gᵇ _ p z a w (𝒱≤-cast ≻ le ≤′-refl p w r))
+open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
 -- `∀⊑` to `∀⊑`
@@ -125,10 +72,10 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
   Ll = castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl
 
   -- a clause of the target's, from the source's at the same tag
-  module Clause {w′} (e : w′ ⊒ w) {n n′} (le : n′ ≤′ n) (no : NewOnly w′)
+  module Clause {w′} (e : w′ ⊒ w) {n n′} (le : n′ ≤ n) (no : NewOnly w′)
       (t : Entry (suc (ΔL w′)) (ΔR w′))
       (src : ℰᵍ d n′ (leftW w′ t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m p₁ w″
           (extOnlyI (entryᴼ no) ((srcI h ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr))
     where
@@ -146,7 +93,7 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ W₀ (srcI h₂) (Vl′ •) Vr′
     clauseH s≤ =
-      (ℰ-down d s≤ p₁ W₀ (toℰ d le p₁ W₀ src))
+      (ℰ-down d s≤ p₁ W₀ src)
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -173,42 +120,19 @@ module MainOL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
         (λ s≤ → (core s≤))
 
     out : ℰᵍ d n′ (leftW w′ t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) Vr′
     out = ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′))) refl
-      (fromℰ d le r₁ W₀ body)
+      body
 
   -- the clause
-  onlyCl : ∀ {n} → allOnly d n p₁ w (srcI h) Vl Vr
-    → allOnly d n r₁ w δ Ll Vr
+  onlyCl : ∀ {n} → Only d n p₁ w (srcI h) Vl Vr
+    → Only d n r₁ w δ Ll Vr
   onlyCl a e le no =
     proj₁ (a e le no) ,
     Clause.out e le no (proj₁ (a e le no)) (proj₂ (a e le no))
-
--- the guarded clause, in `≻` into `★`
-guardCl : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
-    (c : extᵐ ν ⊢ A ∼ B) (ih : CastCaseL c) {Φs Φt : Corr Δ Δ′}
-    (Anv : NonVar A) (z : zero ∈ᵗ A) (p₁ : only Φs ⊢ A ⊑ ★)
-    (Bnv : NonVar B) (zB : zero ∈ᵗ B) (r₁ : only Φt ⊢ B ⊑ ★) k w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt ≻ w δ ν ν′)
-    (preC : PreB w (rights δ) (σR h) ★)
-    {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
-    (tR : Typedᴿ w ★ Vr)
-  → allOnlyG ≻ (suc k) p₁ w (srcI h) Vl Vr
-  → allOnlyG ≻ (suc k) r₁ w δ (MainOL.Ll c ih ≻ p₁ r₁ w h preC vl tR) Vr
-guardCl c ih Anv z p₁ Bnv zB r₁ k w {δ} h preC vl tR a e le no =
-  proj₁ (a e le no) ,
-  ℰᵍ-map ≻ _ _
-    (λ le′ w″ e′ → V→G Bnv zB r₁ (≤′-trans le′ le) w″
-      (extOnlyI (entryᴼ no) ((δ ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
-    (M.Clause.out e le no (proj₁ (a e le no))
-      (ℰᵍ-map ≻ _ _
-        (λ le′ w″ e′ → G→V Anv z p₁ (≤′-trans le′ le) w″
-          (extOnlyI (entryᴼ no) ((srcI h ↑ᴵ e) ↑ᴼ no) ↑ᴵ e′))
-        (proj₂ (a e le no))))
-  where module M = MainOL c ih ≻ p₁ r₁ w h preC vl tR
 
 -- by the right type; into `★` the hypothesis's injection carries over
 caseLAllOnly : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
@@ -221,18 +145,13 @@ caseLAllOnly : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑ Bnv zB r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl) Vr
-caseLAllOnly c ih {C′ = ★} ≺ n Anv z p₁ Bnv zB r₁ w h pC {Vr = Vr} vl vr
+caseLAllOnly c ih {C′ = ★} d n Anv z p₁ Bnv zB r₁ w h pC {Vr = Vr} vl vr
     (t , i , a) =
-  ℰ-value ≺ n (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
+  ℰ-value d n (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
     (injOf-cast c p₁ r₁ z zB {V = Vr} i ,
-     MainOL.onlyCl c ih ≺ p₁ r₁ w h pC vl t a)
-caseLAllOnly c ih {C′ = ★} ≻ zero Anv z p₁ Bnv zB r₁ w h pC vl vr hyp =
-  ℰ-value ≻ zero (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr tt
-caseLAllOnly c ih {C′ = ★} ≻ (suc k) Anv z p₁ Bnv zB r₁ w h pC {Vr = Vr}
-    vl vr (t , i , a) =
-  ℰ-value ≻ (suc k) (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
-    (injOf-cast c p₁ r₁ z zB {V = Vr} i ,
-     guardCl c ih Anv z p₁ Bnv zB r₁ k w h pC vl t a)
+     from (only⇔ d n Bnv zB r₁ w)
+       (MainOL.onlyCl c ih d p₁ r₁ w h pC vl t
+         (to (only⇔ d n Anv z p₁ w) a)))
 caseLAllOnly c ih {C′ = ＇ Y} d n Anv z p₁ Bnv zB r₁ w h pC vl vr hyp =
   ⊥-elim (nv⊑var p₁ Anv)
 caseLAllOnly c ih {C′ = ‵ ι} d n Anv z p₁ Bnv zB r₁ w h pC vl vr hyp =
@@ -242,13 +161,13 @@ caseLAllOnly c ih {C′ = C₁ ⇒ C₂} d n Anv z p₁ Bnv zB r₁ w h pC vl vr
   ℰ-value d n (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
     (only→𝒱 d n Bnv zB r₁ (λ ()) w
       (MainOL.onlyCl c ih d p₁ r₁ w h pC vl t
-        (𝒱→only d n Anv z p₁ (λ ()) w a)))
+        (𝒱→only d n Anv z p₁ w a)))
 caseLAllOnly c ih {C′ = `∀ C₁} d n Anv z p₁ Bnv zB r₁ w h pC vl vr
     (t , a) =
   ℰ-value d n (∀⊑ Bnv zB r₁) w (vl 《 all 》) vr
     (only→𝒱 d n Bnv zB r₁ (λ ()) w
       (MainOL.onlyCl c ih d p₁ r₁ w h pC vl t
-        (𝒱→only d n Anv z p₁ (λ ()) w a)))
+        (𝒱→only d n Anv z p₁ w a)))
 
 ------------------------------------------------------------------------
 -- `∀⊑∀` to `∀⊑∀`
@@ -267,7 +186,7 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
   Ll : Term (ΔL w)
   Ll = castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl
 
-  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
+  module Clause {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤ n) (np : NewPair w′)
     where
 
     h′ = CastHyp-↑ h e
@@ -276,7 +195,7 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     vr′ = renameᵗᵐ-preserves-Value (ρS e) vr
 
     -- the source's clause at the same new names
-    tr = 𝒱→pair d n p₁ w (proj₂ hyp) e le np
+    tr = to (pair⇔ d n p₁ w) (proj₂ hyp) e le np
 
     t : Entry (suc (ΔL w′)) (ΔRᴺ np)
     t = proj₁ tr
@@ -291,7 +210,7 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ W₀ (srcI h₂) (Vl′ •) (Vr′ •)
     clauseH s≤ =
-      (ℰ-down d s≤ p₁ W₀ (toℰ d le p₁ W₀ (proj₂ tr)))
+      (ℰ-down d s≤ p₁ W₀ (proj₂ tr))
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -318,18 +237,18 @@ module MainPL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
         (λ s≤ → (core s≤))
 
     out : Σ[ t′ ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t′)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extPairI (entryᴺ np) (＇ βᴺ np) ((δ ↑ᴵ e) ↑ᴾ np)
             ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (Vr′ •)
     out = t , ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′))) refl
-      (fromℰ d le r₁ W₀ body)
+      body
 
   goal : ℰ d n (∀⊑∀ r₁) w δ Ll Vr
   goal =
     ℰ-value d n (∀⊑∀ r₁) w (vl 《 all 》) vr
-      (pair→𝒱 d n r₁ w (λ e le np → Clause.out e le np))
+      (from (pair⇔ d n r₁ w) (λ e le np → Clause.out e le np))
 
 caseLAllPair : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
     (c : extᵐ ν ⊢ A ∼ B) → CastCaseL c
@@ -363,29 +282,31 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
   where
 
   private
-    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
+    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m} V V′
       → 𝒱 d m (X⊑Y (↔-dead x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
-    vP x a = to (𝒱-XY d _ x w)
-      (entry-≡ d _ w (sym (lvs _)) (from (𝒱-XY d _ (↔-dead x) w) a))
+    vP x {m} V V′ =
+      mvXY d m w (↔-dead x) x δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑Y (↔-dead x)) w′ (δ₂t ↑ᴵ e) V V′
-    uP x w′ e a = to (𝒱-XY d _ (↔-dead x) w′)
-      (entry-≡ d _ w′ (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
-        (from (𝒱-XY d _ x w′) a))
+    uP x {m} w′ e {V} {V′} =
+      mvXY d m w′ x (↔-dead x) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
-    vO : ∀ {Z} (o : Φs ∋ Z only) {m V V′}
+    vO : ∀ {Z} (o : Φs ∋ Z only) {m} V V′
       → 𝒱 d m (X⊑★ (only-dead o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
-    vO o a = to (𝒱-X★ d _ o w)
-      (entry-≡ d _ w (sym (lvs _)) (from (𝒱-X★ d _ (only-dead o) w) a))
+    vO o {m} V V′ =
+      mvX★ d m w (only-dead o) o δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑★ (only-dead o)) w′ (δ₂t ↑ᴵ e) V V′
-    uO o w′ e a = to (𝒱-X★ d _ (only-dead o) w′)
-      (entry-≡ d _ w′ (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
-        (from (𝒱-X★ d _ o w′) a))
+    uO o {m} w′ e {V} {V′} =
+      mvX★ d m w′ o (only-dead o) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
     selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
       ≡ castˢ eL₂ (SubstEnv∼.self sL₂ (suc Z)) V
@@ -426,16 +347,16 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     CastRel-map d k w (vO o) (uO o′) (selfL Z) (λ V → refl)
       (VarI.selfO v o o′ k)
   VarI.toP (VarI-extD v) (↔-dead {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (vP x) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (vP x) (λ w′ e a → a)
       (toL Z eq t) (toR Y′ eq′ t′) (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-extD v) (only-dead {X = Z} o) eq t k =
-    CastRel-map d k w (vO o) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (vO o) (λ w′ e a → a)
       (toL Z eq t) (λ V → refl) (VarI.toO v o eq t k)
   VarI.fromP (VarI-extD v) (↔-dead {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x)
+    CastRel-map d k w (λ V V′ a → a) (uP x)
       (fromL Z eq t) (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-extD v) (only-dead {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o)
+    CastRel-map d k w (λ V V′ a → a) (uO o)
       (fromL Z eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-extD v) (↔-dead {X = Z} {Y = Y′} x) (only-dead o)
       eq′ t′ k =
@@ -583,10 +504,10 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
   Ll : Term (ΔL w)
   Ll = castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl
 
-  module Clause {w′} (e : w′ ⊒ w) {n n′} (le : n′ ≤′ n) (np : NewPair w′)
+  module Clause {w′} (e : w′ ⊒ w) {n n′} (le : n′ ≤ n) (np : NewPair w′)
       (t : Entry (suc (ΔL w′)) (ΔRᴺ np))
       (src : ℰᵍ d n′ (pairW w′ np t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m p₁ w″
           (extOnlyI (entryᴺ np) ((srcI h ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Wr •))
     where
@@ -603,7 +524,7 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
 
     clauseH : ∀ {s} → s ≤ n′ → ℰ d s p₁ W₀ (srcI h₂) (Vl′ •) (Wr′ •)
     clauseH s≤ =
-      (ℰ-down d s≤ p₁ W₀ (toℰ d le p₁ W₀ src))
+      (ℰ-down d s≤ p₁ W₀ src)
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -629,15 +550,15 @@ module MainDL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc 
         (λ s≤ → (core s≤))
 
     out : ℰᵍ d n′ (pairW w′ np t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) r₁ w″
+        (λ {m} le′ w″ e′ → 𝒱 d m r₁ w″
           (extOnlyI (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Ll •) (Wr′ •)
     out = ℰᵍ-≡
       (sym (cong _• (castRen (ρL e) (sL h) (eL h) (∀ᶜ c) Vl′))) refl
-      (fromℰ d le r₁ W₀ body)
+      body
 
-  goal : ∀ {n} → allDead d n p₁ w (srcI h) Vl Wr
-    → allDead d n r₁ w δ Ll Wr
+  goal : ∀ {n} → Dead d n p₁ w (srcI h) Vl Wr
+    → Dead d n r₁ w δ Ll Wr
   goal a e le np =
     proj₁ (a e le np) ,
     Clause.out e le np (proj₁ (a e le np)) (proj₂ (a e le np))
@@ -652,7 +573,9 @@ deadStep : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc
   → allDeadStar d k p₁ w (srcI h) Vl Vr
   → allDeadStar d k r₁ w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl) Vr
 deadStep c ih d k p₁ r₁ w h vl (wv 《 i 》) t (ij , a) =
-  ij , MainDL.goal c ih d p₁ r₁ w h vl wv (typed∀ i ij t) a
+  ij , from (dead⇔ d k r₁ w)
+    (MainDL.goal c ih d p₁ r₁ w h vl wv (typed∀ i ij t)
+      (to (dead⇔ d k p₁ w) a))
 deadStep c ih d k p₁ r₁ w h vl (ƛ N) t ()
 deadStep c ih d k p₁ r₁ w h vl (Λ v) t ()
 deadStep c ih d k p₁ r₁ w h vl ($ κ) t ()
@@ -666,11 +589,6 @@ caseLAllDead : ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)}
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑★ p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑★ r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl) Vr
-caseLAllDead c ih ≺ n p₁ r₁ w h vl vr (t , a) =
-  ℰ-value ≺ n (∀⊑★ r₁) w (vl 《 all 》) vr
-    (deadStep c ih ≺ n p₁ r₁ w h vl vr t a)
-caseLAllDead c ih ≻ zero p₁ r₁ w h vl vr (t , a) =
-  ℰ-value ≻ zero (∀⊑★ r₁) w (vl 《 all 》) vr tt
-caseLAllDead c ih ≻ (suc k) p₁ r₁ w h vl vr (t , a) =
-  ℰ-value ≻ (suc k) (∀⊑★ r₁) w (vl 《 all 》) vr
-    (deadStep c ih ≻ k p₁ r₁ w h vl vr t a)
+caseLAllDead c ih d n p₁ r₁ w h vl vr (t , a) =
+  ℰ-value d n (∀⊑★ r₁) w (vl 《 all 》) vr
+    (deadStep c ih d n p₁ r₁ w h vl vr t a)

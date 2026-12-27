@@ -9,17 +9,14 @@ module experimental.RuntimeImprecision.Extrinsic.World where
 
 open import Data.Fin using (zero; suc)
 open import Data.Nat using () renaming (suc to sucℕ)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; cong)
 
 open import Types
 open import TyStore using (TyStore)
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_;
-  toRenameᵗ-∘)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_; toRenameᵗ-∘)
 open import CastTerms using (Term)
 open import Reduction using (StoreChanges; bind; applyStore; applyStores)
-open import proof.TypeInTermSubst using (toRename-id-eq;
-  StoreRename-wk-bind)
+open import proof.TypeInTermSubst using (toRename-id-eq; StoreRename-wk-bind)
 open import proof.LR.Steps using (embedᶜˢ)
 open import proof.LR.World public using (Prefix; pid; pres; ιᴾ; consumeᴾ;
   Step1; fresh; stay; take; Steps; done; more; Coh; Grows; StoreRen)

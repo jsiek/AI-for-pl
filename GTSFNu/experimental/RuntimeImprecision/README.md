@@ -11,8 +11,9 @@ same development in two styles.  Nothing under `proof/LR` uses either.
 
 Each has the files `Syntax`, `World`, `Relation` (`𝒱`, `ℰ`), `Monotone`
 (`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  `Extrinsic/` also has `Clauses`,
-the forms of the value relation's clauses that the proofs use, and the cast
-lemma, `castLemma` in `CastInduction`.  All check with `agda --safe`.
+the forms of the value relation's clauses that the proofs use, the cast
+lemma, `castLemma` in `CastInduction`, and the fundamental lemma,
+`fundamental` in `Fundamental`.  All check with `agda --safe`.
 `Intrinsic/` keeps an earlier value relation, with a relation `ℰnt` on
 entries, the name `𝒟` for `𝒱ᴿ`, and the current development's stages.
 
@@ -179,8 +180,57 @@ So the port is about 12% smaller.  The saving is in the files about entries
 and stages; the cases that build evaluations and worlds are about the same
 length.
 
+## The fundamental lemma, ported
+
+`Extrinsic/Fundamental` proves `fundamental`: term precision of the cast
+calculus implies the semantic judgment, with the statement of
+`proof/LR/Fundamental` read over the new `𝒱` and `ℰ`.  There is one
+compatibility lemma per rule, as in `proof/LR`.
+
+The largest change is the lemma for the reveal that follows a type
+application (`Reveal`, `RevealSubst`).  Example: both sides instantiate
+`∀X. X → X` at ℕ, with new names α and β, and reveal the results.
+
+- At the variable, `3⟨α♯⟩` and `3⟨β♯⟩` become `3` and `3`, one step on each
+  side, and these are related at ℕ at the stage of the sealed values: a
+  seal costs no stage.
+- At `X → X`, the revealed functions are values.  Applied to `3` and `3`,
+  each side first conceals the argument, and the sealed arguments are
+  related at X, again at the same stage.
+
+So the lemma is about values: a converted value reaches, in at most one step,
+a value related at the target (`Lands`).  In `proof/LR` a seal's contents are
+one stage below the seal, so the lemma is about expressions, counts stages,
+and has four modes of conversion.  Its hypotheses here (`Good`) say that the
+conversion works at each variable, in every future.
+
+What else changed:
+
+- An interpretation of the fundamental lemma (`FundI`) has five fields: the
+  left and right types are the store names, the tag of a left name is its
+  variable's leaf (behind a right tag if the variable is paired), and the
+  interpretation is typed, `δ ⊨ Φ`.  The current one has nine, with three
+  about the shape of entries and one that excludes orphans.
+- The typing judgment is used here, to build the entry of a new name: it is
+  the closure `clo q δ` of the type arguments' derivation q.
+- `CastHyp` with `σL` is convenient to establish at a cast in a program:
+  `σL X` is X's store name and the source's entries are the target's.  The
+  current proof first replaces the interpretation by an equivalent one
+  whose types are literally store names, and transfers the result back.
+- `Λ⊑` into `★` has no case for stage 0 and no separate clause for `≻`.
+
+Size, counted as above, for what the fundamental lemma needs beyond the cast
+lemma:
+
+| | `proof/LR` | `Extrinsic/` |
+|---|---|---|
+| Beyond the cast lemma | about 4,830 | 1,886 |
+| Reveal lemma (`RevealSubst` and what it needs of `ConvLemma`; here `Reveal`, `RevealSubst`) | about 3,220 | 765 |
+| With the cast lemma | about 17,900 | 13,317 |
+
+The left column of this table is approximate: a script found the
+definitions that `fundamental` reaches by name.
+
 ## Not tested
 
-The fundamental lemma, contextual equivalence and the free theorems are not
-ported.  They would show whether `CastHyp` with `σL` is convenient to
-establish at a cast in a program.
+Contextual equivalence and the free theorems are not ported.

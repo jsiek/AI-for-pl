@@ -18,8 +18,8 @@ open import Types
 open import Consistency using (_↪ᵗ_; _∘↪_; id↪ᵗ; toRenameᵗ)
 open import CastTerms using (Term; Value; _⊢_⦂_; blame; renameᵗᵐ; ⟨_,_,_⟩)
 open import TyStore using (TyStore)
-open import Reduction using (StoreChanges; []; _—→_; _—↠[_]_; _∷_; applyStores;
-  keep; pure-step; ↠-refl; ↠-step)
+open import Reduction using (StoreChanges; []; _—→_; _—→[_]_; _—↠[_]_; _∷_;
+  applyStores; keep; pure-step; ↠-refl; ↠-step)
 open import proof.TypeInTermSubst using (typing-renameᵗ)
 open import proof.TypeSafety.Preservation using (multi-preservation)
 open import proof.Reduction using (_++χ_; composeReduction)
@@ -202,7 +202,6 @@ keep≈ : ∀ {w : World} {χsL : StoreChanges (ΔL w) (ΔL w)}
   → δ ↑ᴵ stepExt {w = w} χsL χsR st (tag w) (keepOk w {χsL} eL) ≡ δ
 keep≈ eL st δ = trans (renI-≡ eL refl δ) (renI-id δ)
 
--- one pure step on the left, and on the right
 okL : ∀ w → ∀ X → tag w (toRenameᵗ (embedᶜˢ (keep {ΔL w} ∷ [])) X)
   ≡ renE (embedᶜˢ (keep ∷ [])) id↪ᵗ (tag w X)
 okL w = keepOk w {χsL = keep ∷ []} keep₁
@@ -211,36 +210,47 @@ okR : ∀ w → ∀ X → tag w (toRenameᵗ (embedᶜˢ ([] {ΔL w})) X)
   ≡ renE (embedᶜˢ []) id↪ᵗ (tag w X)
 okR w = keepOk w {χsL = []} refl
 
-ℰ-stepL : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+-- a step that keeps the store
+ℰ-keepL : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Ml′ Mr}
-  → Ml —→ Ml′ → ℰ d n p w δ Ml′ Mr → ℰ d (tickL d n) p w δ Ml Mr
-ℰ-stepL ≺ n p w {δ} s r =
-  ℰ-anti-≺ p (more (pure-step s) none) ↠-refl (done refl) (tag w) (okL w)
+  → Ml —→[ keep ] Ml′ → ℰ d n p w δ Ml′ Mr → ℰ d (tickL d n) p w δ Ml Mr
+ℰ-keepL ≺ n p w {δ} s r =
+  ℰ-anti-≺ p (more s none) ↠-refl (done refl) (tag w) (okL w)
     (ℰ-resp ≺ n p w
       (sym (keep≈ {w = w} {χsL = keep ∷ []} {χsR = []} keep₁
         (done refl) δ)) r)
-ℰ-stepL ≻ n p w {δ} s r =
-  ℰ-anti-≻ p (↠-step (pure-step s) ↠-refl) none (done refl) (tag w)
+ℰ-keepL ≻ n p w {δ} s r =
+  ℰ-anti-≻ p (↠-step s ↠-refl) none (done refl) (tag w)
     (okL w)
     (ℰ-resp ≻ n p w
       (sym (keep≈ {w = w} {χsL = keep ∷ []} {χsR = []} keep₁
         (done refl) δ)) r)
 
-ℰ-stepR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+ℰ-keepR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr Mr′}
-  → Mr —→ Mr′ → ℰ d n p w δ Ml Mr′ → ℰ d (tickR d n) p w δ Ml Mr
-ℰ-stepR ≺ n p w {δ} s r =
-  ℰ-anti-≺ p none (↠-step (pure-step s) ↠-refl) (Steps-keep (pre w))
+  → Mr —→[ keep ] Mr′ → ℰ d n p w δ Ml Mr′ → ℰ d (tickR d n) p w δ Ml Mr
+ℰ-keepR ≺ n p w {δ} s r =
+  ℰ-anti-≺ p none (↠-step s ↠-refl) (Steps-keep (pre w))
     (tag w) (okR w)
     (ℰ-resp ≺ n p w
       (sym (keep≈ {w = w} {χsL = []} {χsR = keep ∷ []} refl
         (Steps-keep (pre w)) δ)) r)
-ℰ-stepR ≻ n p w {δ} s r =
-  ℰ-anti-≻ p ↠-refl (more (pure-step s) none) (Steps-keep (pre w))
+ℰ-keepR ≻ n p w {δ} s r =
+  ℰ-anti-≻ p ↠-refl (more s none) (Steps-keep (pre w))
     (tag w) (okR w)
     (ℰ-resp ≻ n p w
       (sym (keep≈ {w = w} {χsL = []} {χsR = keep ∷ []} refl
         (Steps-keep (pre w)) δ)) r)
+
+ℰ-stepL : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Ml′ Mr}
+  → Ml —→ Ml′ → ℰ d n p w δ Ml′ Mr → ℰ d (tickL d n) p w δ Ml Mr
+ℰ-stepL d n p w s = ℰ-keepL d n p w (pure-step s)
+
+ℰ-stepR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr Mr′}
+  → Mr —→ Mr′ → ℰ d n p w δ Ml Mr′ → ℰ d (tickR d n) p w δ Ml Mr
+ℰ-stepR d n p w s = ℰ-keepR d n p w (pure-step s)
 
 -- the inside is related by VR, and the plugs at q under δ₂
 ℰᵍ-bind₂ : ∀ d n w {VR : VRel n w} {Δ₂ Δ₂′} {Φ₂ : Corr Δ₂ Δ₂′}

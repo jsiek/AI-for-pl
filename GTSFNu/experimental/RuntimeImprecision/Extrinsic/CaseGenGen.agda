@@ -60,8 +60,8 @@ open import experimental.RuntimeImprecision.Extrinsic.Case7Pair using (
   PreB-pair; δSP; δTP)
 open import experimental.RuntimeImprecision.Extrinsic.Case6Var using (PreB-⇑)
 open import proof.LR.CaseLGen using (genAgree; genEnvAt; genValueL; stepG)
-open import experimental.RuntimeImprecision.Extrinsic.Case7Gen using (tagE;
-  tagV; untagE)
+open import experimental.RuntimeImprecision.Extrinsic.Case7Gen using (tagV;
+  untagE)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation

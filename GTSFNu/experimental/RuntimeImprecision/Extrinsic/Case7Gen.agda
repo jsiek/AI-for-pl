@@ -67,13 +67,6 @@ open import experimental.RuntimeImprecision.Extrinsic.Relation
 open import experimental.RuntimeImprecision.Extrinsic.Clauses
 
 ------------------------------------------------------------------------
--- The new name's source entry: the target's behind a right tag
-------------------------------------------------------------------------
-
-tagE : ∀ {ΘL ΘR} → Entry ΘL ΘR → TyVar ΘR → Entry ΘL ΘR
-tagE (sealᴸ α A D) β = sealᴸ α A (tagᴿ D β)
-
-------------------------------------------------------------------------
 -- Tagged right values
 ------------------------------------------------------------------------
 

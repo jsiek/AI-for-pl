@@ -4,17 +4,14 @@ module experimental.RuntimeImprecision.Extrinsic.ConvLemma where
 --   * `proof.LR.ConvLemma` over runtime imprecision: the definitions there
 --     that depend on worlds or interpretations.  The others are imported.
 
-open import Data.Fin using (suc; zero)
-open import Data.Nat using (suc; zero)
 import Data.List
 open import Data.Product using (_,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl;
-  subst; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; cong; subst; sym;
+  trans)
 open import Types
 open import Consistency
   using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; toRenameᵗ-∘)
   renaming (keep to keepᵗ)
-open import proof.TypeInTermSubst using (renameᵗ-wk-eq)
 open import proof.ImprecisionConsistency using (renameᵗ-injective;
   toRenameᵗ-injective)
 open import Coercion
@@ -23,7 +20,6 @@ open import CastTerms using (_⟨_⟩)
 import CastTerms as CT
 open import proof.LR.Precision
 open import proof.LR.ConvSyntax
-open import proof.LR.Relation using (_•ˢ_)
 open import proof.LR.Monotone using (CohE-ty)
 open import Data.Vec using (Vec; lookup; map)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
@@ -71,24 +67,16 @@ pre≡ (PreB-↑ {w′ = w′} {Bs} {σ} {B} h e) =
 -- The right's conversions keep right terms typed
 ------------------------------------------------------------------------
 
+-- a term typed at a store type's image in the scope has the store type
+un-ι : ∀ {w : World} {T U V}
+  → T ≡ renameᵗ (toRenameᵗ (ιʷ w)) U → Typedᴿ w T V
+  → CT.⟨ storeR w , ΣR w , Data.List.[] ⟩ CT.⊢ V ⦂ U
+un-ι {w = w} {V = V} eq′ (typedᴿ T₀ eq t) =
+  subst (λ A → CT.⟨ storeR w , ΣR w , Data.List.[] ⟩ CT.⊢ V ⦂ A)
+    (renameᵗ-injective (toRenameᵗ-injective (ιʷ w)) (trans (sym eq) eq′)) t
+
 -- a typed term's store type is the preimage PreB gives
 pre-typed : ∀ {Δ′} {w : World} {Bs : Vec (Ty (ΔR w)) Δ′} {σ B V}
   → PreB w Bs σ B → Typedᴿ w (substᵗ (lookup Bs) B) V
   → CT.⟨ storeR w , ΣR w , Data.List.[] ⟩ CT.⊢ V ⦂ substᵗ σ B
-pre-typed {w = w} {V = V} pb (typedᴿ T₀ eq t) =
-  subst (λ A → CT.⟨ storeR w , ΣR w , Data.List.[] ⟩ CT.⊢ V ⦂ A)
-    (sym (renameᵗ-injective (toRenameᵗ-injective (ιʷ w))
-      (trans (sym (pre≡ pb)) eq)))
-    t
-
--- a body's types, after the shift to a new left name
-open-wk : ∀ {Θ} (σ : Δ ⇒ˢ Θ) (A : Ty (suc Δ))
-  → substᵗ ((＇ zero) •ˢ (λ Z → renameᵗ (toRenameᵗ wk↪ᵗ) (σ Z))) A
-    ≡ substᵗ (extsᵗ σ) A
-
-open-wk σ A = substᵗ-cong A pw
-  where
-  pw : ∀ Z → ((＇ zero) •ˢ (λ Z′ → renameᵗ (toRenameᵗ wk↪ᵗ) (σ Z′))) Z
-    ≡ extsᵗ σ Z
-  pw zero = refl
-  pw (suc Z) = renameᵗ-wk-eq (σ Z)
+pre-typed pb = un-ι (pre≡ pb)

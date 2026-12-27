@@ -68,13 +68,13 @@ private
 
 module P1 (Σ : TyStore 1) where
 
-  leafE tagE : Entry 1 1
+  leafE tagᵍ : Entry 1 1
   leafE = sealᴸ zero ℕ′ (clo (ι⊑★ {Φ = []} {ι = `ℕ}) closedI)
-  tagE = sealᴸ zero ℕ′ (tagᴿ (sealᴿ
+  tagᵍ = sealᴸ zero ℕ′ (tagᴿ (sealᴿ
     (clo (ι⊑★ {Φ = []} {ι = `ℕ}) closedI) zero ★) zero)
 
   w : World
-  w = mkWorld 1 1 (λ { zero → tagE }) 1 pid Σ
+  w = mkWorld 1 1 (λ { zero → tagᵍ }) 1 pid Σ
 
   module _ {μ : Env∼ 1} {ν₁ ν₂ ν₃ ν₄ : Env∼ 1} (m : Seals μ zero)
       (g : ν₁ ⊢ ＇ zero ∼★) (m₁ : Seals ν₂ zero) (g₁ : ν₃ ⊢ ＇ zero ∼★)
@@ -97,14 +97,14 @@ module P1 (Σ : TyStore 1) where
 
 module C1 (Σ : TyStore 2) where
 
-  tagE : Entry 1 2
-  tagE = sealᴸ zero ℕ′
+  tagᵍ : Entry 1 2
+  tagᵍ = sealᴸ zero ℕ′
     (tagᴿ (sealᴿ (tagᴿ (sealᴿ
       (clo (ι⊑ι {Φ = []} {ι = `ℕ}) closedI) zero ℕ′) zero)
       (suc zero) ★) (suc zero))
 
   w : World
-  w = mkWorld 1 2 (λ { zero → tagE }) 2 pid Σ
+  w = mkWorld 1 2 (λ { zero → tagᵍ }) 2 pid Σ
 
   module _ {μ ν : Env∼ 1} {ν₁ ν₂ ν₃ ν₄ : Env∼ 2} (m : Seals μ zero)
       (g : ν ⊢ ＇ zero ∼★) (m₂ : Seals ν₁ zero) (g₂ : ν₂ ⊢ ＇ zero ∼★)

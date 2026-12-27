@@ -76,6 +76,10 @@ entryTy e = ＇ name e
 δl : ∀ {Δ Δ′ ΔL ΔR} → Interp Δ Δ′ ΔL ΔR → Δ ⇒ˢ ΔL
 δl δ X = entryTy (leaf δ X)
 
+-- the entry behind a right tag: the tag of a paired left name
+tagE : ∀ {ΔL ΔR} → Entry ΔL ΔR → TyVar ΔR → Entry ΔL ΔR
+tagE (sealᴸ α A D) β = sealᴸ α A (tagᴿ D β)
+
 closedI : ∀ {ΔL ΔR} → Interp zero zero ΔL ΔR
 closedI = interp [] []
 

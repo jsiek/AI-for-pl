@@ -31,7 +31,7 @@ open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
   renI-≡; ℰ-resp)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-anti-≺; ℰ-anti-≻)
-open import proof.LR.ConvBase using (SealedBy; sealedL; sealedR; sealedR-inv)
+open import proof.LR.ConvBase using (SealedBy; sealedR; sealedR-inv)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
@@ -81,24 +81,10 @@ okNew w ρ t π refl X =
 -- Reading a new name's entry
 ------------------------------------------------------------------------
 
--- the left value of an entry is sealed
-entrySealL : ∀ {d n} {w : World} {α A D Vl Vr}
-  → ℰnt d n w (sealᴸ α A D) Vl Vr → sealedL α A (𝒟 d n w D) Vl Vr
-entrySealL {Vl = V ⟨ s ⟩} r = r
-entrySealL {Vl = ` x} ()
-entrySealL {Vl = ƛ M} ()
-entrySealL {Vl = L · M} ()
-entrySealL {Vl = Λ M} ()
-entrySealL {Vl = ν:= T ∙ L ⟨ c ⟩} ()
-entrySealL {Vl = V •} ()
-entrySealL {Vl = $ κ} ()
-entrySealL {Vl = L ⊕[ op ] M} ()
-entrySealL {Vl = blame} ()
-
 -- the right value under a right seal is sealed at the store variable
 sealSealR : ∀ {d n} {w : World} {D β B α B₀ Vl Vr}
   → toRenameᵗ (ιʷ w) α ≡ β → renameᵗ (toRenameᵗ (ιʷ w)) B₀ ≡ B
-  → 𝒟 d n w (sealᴿ D β B) Vl Vr → sealedR α B₀ (𝒟 d n w D) Vl Vr
+  → 𝒱ᴿ d n w (sealᴿ D β B) Vl Vr → sealedR α B₀ (𝒱ᴿ d n w D) Vl Vr
 sealSealR {w = w} {Vr = W ⟨ _♯_ Y′ R′ ⟩} eα eR ((eY , eR′) , r) =
   (toRenameᵗ-injective (ιʷ w) (trans eY (sym eα)) ,
    renameᵗ-injective (toRenameᵗ-injective (ιʷ w)) (trans eR′ (sym eR))) , r
@@ -125,8 +111,8 @@ sealSealR {Vr = blame} eα eR ()
 -- the right value of a right seal, unsealed
 sealᴿ-inv : ∀ d n (w : World) {D β B α B₀ Vl Vr}
   → toRenameᵗ (ιʷ w) α ≡ β → renameᵗ (toRenameᵗ (ιʷ w)) B₀ ≡ B
-  → Value Vr → 𝒟 d n w (sealᴿ D β B) Vl Vr
-  → Σ[ W ∈ Term (storeR w) ] (SealedBy α B₀ Vr W × 𝒟 d n w D Vl W)
+  → Value Vr → 𝒱ᴿ d n w (sealᴿ D β B) Vl Vr
+  → Σ[ W ∈ Term (storeR w) ] (SealedBy α B₀ Vr W × 𝒱ᴿ d n w D Vl W)
 sealᴿ-inv d n w {D} {α = α} {B₀} {Vl} {Vr} eα eR vr r =
-  sealedR-inv {α = α} {B₀} {𝒟 d n w D} {Vl} {Vr}
+  sealedR-inv {α = α} {B₀} {𝒱ᴿ d n w D} {Vl} {Vr}
     (sealSealR {d} {n} {w} {D} {α = α} {B₀} {Vl} {Vr} eα eR r)

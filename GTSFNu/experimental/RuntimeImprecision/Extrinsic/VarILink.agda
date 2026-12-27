@@ -13,11 +13,9 @@ open import Consistency
 open import Coercion using (SealEnv)
 open import proof.LR.Precision
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; leaf-ren≡)
+  entry-≡; leaf-ren≡; 𝒱-XY; 𝒱-X★)
 open import proof.LR.Relation using (Dir)
 open import proof.LR.SubstLemma using (from; to)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import proof.LR.CastSubst using (Agree; aself; ≅-sym)
 open import proof.LR.CastLemma using (castˢ; fromW; fromW-≅; toW; toW-≅;
   ≅ᶜ-⟨⟩ˢ)

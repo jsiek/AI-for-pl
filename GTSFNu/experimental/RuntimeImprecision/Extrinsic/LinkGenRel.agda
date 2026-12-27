@@ -20,12 +20,11 @@ open import Reduction using (tag-untag)
 open import proof.LR.Precision
 open import proof.LR.World using (stay)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡)
+  entry-≡; 𝒱-XY; SealedAt; star-X)
 open import proof.LR.ConvBase using (stay; step)
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?;
   ℰ-zero)
 open import proof.LR.SubstLemma using (from; to)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (CastRel)
 open import experimental.RuntimeImprecision.Extrinsic.CastCases using (
   ℰ-blameStep)
@@ -83,8 +82,8 @@ private
       {δt : Interp Δ Δ′ (ΔL w) (ΔR w)} {X₀ Y₀} (x : Φt ∋ X₀ ↔ Y₀) {α}
     → ∀ {μ : Env∼ (ΔL w)} {g : μ ⊢★∼ ＇ α} {Vl Vr Vr′}
     → Value Vr′
-    → (∀ {U} → ℰnt d (suc j) w (tag w α) U Vr
-         → ℰnt d (suc j) w (leaf δt X₀) U Vr′)
+    → (∀ {U} → SealedAt d (suc j) w (tag w α) U Vr
+         → SealedAt d (suc j) w (leaf δt X₀) U Vr′)
     → StarView d (suc j) w Vl Vr
     → ℰ d (suc j) (X⊑Y x) w δt
         (Vl ⟨ C.？_ ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩) Vr′
@@ -101,7 +100,7 @@ private
     ℰ-steps? d (suc j) (X⊑Y x) w
       (step (tag-untag ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = g′ ⦄ ⦃ ★∼G = g ⦄
         ⦃ Gns = nonstar-X ⦄ wv))
-      stay wv vr′ (to (𝒱-XY d (suc j) x w) (f a))
+      stay wv vr′ (to (𝒱-XY d (suc j) x w) (f (from (star-X d (suc j) w α) a)))
   untagLink d j w x vr′ f (tagged {Hᵍ = ‵ ι} wv a) =
     ℰ-blameStep d (suc j) (X⊑Y x) w (untagBad wv (λ ()))
   untagLink d j w x vr′ f (tagged {Hᵍ = ★⇒★} wv a) =

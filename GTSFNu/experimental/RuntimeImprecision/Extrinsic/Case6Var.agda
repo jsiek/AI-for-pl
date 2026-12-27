@@ -24,14 +24,12 @@ open import proof.LR.ConvBase using (sealedL-inv; stay; step)
 open import proof.LR.SubstLemma using (to)
 open import proof.LR.CaseLInst using (inner; seal-value; unseal-at)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡)
+  entry-≡; 𝒱-XY; 𝒱-X★; SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-steps?)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   pre≡)
 open import experimental.RuntimeImprecision.Extrinsic.TyAppReveal using (
-  entrySealL; sealᴿ-inv)
+  sealᴿ-inv)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
@@ -45,14 +43,14 @@ linkE β (sealᴸ α A D) = sealᴸ α A (sealᴿ D β ★)
 
 -- the right's unseal, in one step
 unsealE : ∀ d k w E {β Y} → toRenameᵗ (ιʷ w) Y ≡ β
-  → ∀ {Vl : Term (ΔL w)} {Vr} → Value Vr → ℰnt d k w (linkE β E) Vl Vr
+  → ∀ {Vl : Term (ΔL w)} {Vr} → Value Vr → SealedAt d k w (linkE β E) Vl Vr
   → ∀ {μ ν : Env∼ (storeR w)} (s : SealEnv μ ν) {u v} (x : Sealed u v)
     (eq : u ≡ X∼★) (νY : ν ‼ Y ≡ v) → v ≡ X♯ → ∀ {Ans}
   → Σ[ W ∈ Term (storeR w) ] (Value W
       × (Vr ⟨ tagVar s x eq νY (id (＇ Y)) Ans ⟩ —→ W)
-      × ℰnt d k w E Vl W)
+      × SealedAt d k w E Vl W)
 unsealE d k w (sealᴸ α A D) eY vr a s x eq νY vX
-    with sealedL-inv (entrySealL {d} {k} {w} a)
+    with sealedL-inv a
 unsealE d k w (sealᴸ α A D) eY vr a s x eq νY vX
     | V , (μ₀ , m , refl) , q
     with sealᴿ-inv d k w {D} eY refl vr q
@@ -65,12 +63,12 @@ unsealE d k w (sealᴸ α A D) eY vr a s x eq νY vX
 sealE : ∀ d k w E {β Y} → toRenameᵗ (ιʷ w) Y ≡ β
   → ∀ {μ ν : Env∼ (storeR w)} (s : SealEnv μ ν) {u v} (x : Sealed u v)
     (eq : u ≡ ★∼X) (νY : ν ‼ Y ≡ v) → v ≡ X♯ → ∀ {Bns}
-  → ∀ {Vl : Term (ΔL w)} {Vr} → ℰnt d k w E Vl Vr
-  → ℰnt d k w (linkE β E) Vl (Vr ⟨ projVar s x eq νY (id (＇ Y)) Bns ⟩)
+  → ∀ {Vl : Term (ΔL w)} {Vr} → SealedAt d k w E Vl Vr
+  → SealedAt d k w (linkE β E) Vl (Vr ⟨ projVar s x eq νY (id (＇ Y)) Bns ⟩)
 sealE d k w E eY s kept refl νY ()
 sealE d k w E eY s sealed⁺ () νY vX
 sealE d k w (sealᴸ α A D) eY s sealed⁻ refl νY refl a
-    with sealedL-inv (entrySealL {d} {k} {w} a)
+    with sealedL-inv a
 sealE d k w (sealᴸ α A D) eY s sealed⁻ refl νY refl a
     | V , (μ₀ , m , refl) , r = (refl , refl) , (eY , refl) , r
 
@@ -81,7 +79,7 @@ unsealRel : ∀ d k w {Δ Δ′} {Ψ : Corr Δ Δ′} {Z} (o : Ψ ∋ Z only)
   → ∀ {μ ν : Env∼ (storeR w)} (s : SealEnv μ ν) {u v} (x : Sealed u v)
     (eq : u ≡ X∼★) (νY : ν ‼ Y ≡ v) → v ≡ X♯
   → ∀ {Ans} {μL : Env∼ (ΔL w)} {Z′} {Vl Vr} → Value Vl → Value Vr
-  → ℰnt d k w (linkE β E) Vl Vr
+  → SealedAt d k w (linkE β E) Vl Vr
   → ℰ d k (X⊑★ o) w δ (Vl ⟨ C.id {μ = μL} (＇ Z′) ⟩)
       (Vr ⟨ tagVar s x eq νY (id (＇ Y)) Ans ⟩)
 unsealRel d k w o E lt eY s x eq νY vX vl vr a
@@ -97,7 +95,7 @@ sealRel : ∀ d k w {Δ Δ′} {Ψ : Corr Δ Δ′} {Z Y₀} (x₀ : Ψ ∋ Z �
   → ∀ {μ ν : Env∼ (storeR w)} (s : SealEnv μ ν) {u v} (x : Sealed u v)
     (eq : u ≡ ★∼X) (νY : ν ‼ Y ≡ v) → v ≡ X♯
   → ∀ {Bns} {μL : Env∼ (ΔL w)} {Z′} {Vl Vr} → Value Vl → Value Vr
-  → ℰnt d k w E Vl Vr
+  → SealedAt d k w E Vl Vr
   → ℰ d k (X⊑Y x₀) w δ (Vl ⟨ C.id {μ = μL} (＇ Z′) ⟩)
       (Vr ⟨ projVar s x eq νY (id (＇ Y)) Bns ⟩)
 sealRel d k w x₀ E lt eY s x eq νY vX vl vr a =

@@ -25,7 +25,7 @@ open import Reduction using (tag-untag)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.LR.Precision
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡)
+  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★; star-X)
 open import proof.LR.CastLemma using (EnvAt; castˢ; evC; fromW; fromW-≅; keepC;
   ren≡★; sealE; sealok-bind; toW; toW-≅; ≅ᶜ-⟨⟩ˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
@@ -46,7 +46,7 @@ open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
   fromℰ; selfP-id; selfPL-id)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  rleaf; rr≡; 𝒱-XY; 𝒱-X★; 𝒱-ren)
+  rleaf; rr≡; 𝒱-ren)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑)
 open import proof.LR.CastSubst using (Agree; agree-flip; aself; ig-gen; ≅-sym)
@@ -120,7 +120,8 @@ untagP d j w x {α} eqT eα vr
   ℰ-blameStep d (suc j) (X⊑Y x) w (untagBad wv (λ { refl → ne refl }))
 untagP d j w x {α} eqT eα {g = g} {g′ = g′} vr
     (tagged {Hᵍ = ＇ .α} {H∼★ = h₀} {Hns = nonstar-X} wv a) | yes refl
-    with untagE d (suc j) w _ wv vr (entry-≡ d (suc j) w eqT a)
+    with untagE d (suc j) w _ wv vr
+           (entry-≡ d (suc j) w eqT (from (star-X d (suc j) w α) a))
 untagP d j w x {α} eqT eα {g = g} {g′ = g′} vr
     (tagged {Hᵍ = ＇ .α} {H∼★ = h₀} {Hns = nonstar-X} wv a) | yes refl
     | Wr , vW , ut , r =

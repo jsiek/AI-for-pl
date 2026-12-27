@@ -45,8 +45,14 @@ mutual
     tagᴿ : RImp ΔL ΔR → TyVar ΔR → RImp ΔL ΔR
 
   -- the left value is sealed at α, its contents of type A
-  data Entry (ΔL ΔR : TyCtx) : Set₁ where
-    sealᴸ : TyVar ΔL → Ty ΔL → RImp ΔL ΔR → Entry ΔL ΔR
+  record Entry (ΔL ΔR : TyCtx) : Set₁ where
+    inductive
+    eta-equality
+    constructor sealᴸ
+    field
+      name : TyVar ΔL
+      conTy : Ty ΔL
+      content : RImp ΔL ΔR
 
   record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
     inductive
@@ -56,6 +62,7 @@ mutual
       entries : Vec (Entry ΔL ΔR) Δ
       rights : Vec (Ty ΔR) Δ′
 
+open Entry public
 open Interp public
 
 leaf : ∀ {Δ Δ′ ΔL ΔR} → Interp Δ Δ′ ΔL ΔR → TyVar Δ → Entry ΔL ΔR
@@ -65,7 +72,7 @@ leaf δ = lookup (entries δ)
 δr δ = lookup (rights δ)
 
 entryTy : ∀ {ΔL ΔR} → Entry ΔL ΔR → Ty ΔL
-entryTy (sealᴸ α A D) = ＇ α
+entryTy e = ＇ name e
 
 δl : ∀ {Δ Δ′ ΔL ΔR} → Interp Δ Δ′ ΔL ΔR → Δ ⇒ˢ ΔL
 δl δ X = entryTy (leaf δ X)

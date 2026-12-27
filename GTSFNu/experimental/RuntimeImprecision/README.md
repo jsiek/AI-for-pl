@@ -33,6 +33,27 @@ and in the intrinsic version the names and types move to the indices:
 `c1` in `Rows` proves the two values related, and `c1-other` that
 `3⟨β₂♯⟩⟨β₂!⟩` is not related to the left value.
 
+## The value relation
+
+`Extrinsic/Relation` has the value relation at two kinds of index: `𝒱` at a
+compile-time derivation p with an interpretation δ, and `𝒱ᴿ` at a runtime
+derivation, with one clause for each of its forms.  A value at a variable X
+is sealed at the name of X's entry, and the contents are related by `𝒱ᴿ`:
+
+    𝒱 d n (X⊑Y {X = X} x) w δ (V ⟨ s ⟩) Vr =
+      let e = leaf δ X in
+      IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
+
+Example: `3⟨α♯⟩` and `3⟨β♯⟩` are related at X if X's entry is
+`sealᴸ α ℕ (sealᴿ (clo ι⊑ι closedI) β ℕ)`.  The clause removes `α♯`, `𝒱ᴿ` at
+`sealᴿ` removes `β♯`, and at `clo` the two `3`s are related by `𝒱` at `ι⊑ι`.
+
+`𝒱ᴿ` at `clo p δ` is not `𝒱` at p: except in `≻` into `★`, it is `𝒱` one
+stage lower.  The proofs state the variable clauses as one predicate,
+`SealedAt` in `InterpProps`, which is not part of the definition.  The
+intrinsic version still has its first form, with a separate relation `ℰnt`
+on entries and the name `𝒟` for `𝒱ᴿ`.
+
 ## Stages
 
 Only the closure spends a stage; a seal or a tag spends none.  The
@@ -51,10 +72,10 @@ without losing one, `core-out` loses one stage at other types, and
 
 | | Extrinsic | Intrinsic |
 |---|---|---|
-| `Syntax` (lines) | 277 | 322 |
+| `Syntax` (lines) | 284 | 322 |
 | `World` | 210 | 230 |
-| `Relation` | 311 | 321 |
-| `Monotone` | 663 | 708 |
+| `Relation` | 317 | 321 |
+| `Monotone` | 699 | 708 |
 | Laws of renaming | `≡`, by `rewrite` | `≅`, with a congruence lemma per constructor |
 | Typing | a judgment, with a lemma that renaming keeps it | none |
 | Interpretation of Φ | two vectors, for any Φ | a type with one constructor per binder of Φ |
@@ -123,17 +144,17 @@ the cast lemma needs, and not what `Extrinsic/` still imports.
 
 | | `proof/LR` | `Extrinsic/` |
 |---|---|---|
-| All | 13,042 | 12,422 |
-| Definitions and renaming laws (`Desc`, `World`, `WorldProps`, `Relation`; here `Syntax`, `World`, `Relation`) | 370 | 498 |
-| `InterpProps` | 297 | 77 |
-| `Monotone` | 746 | 567 |
+| All | 13,042 | 12,542 |
+| Definitions and renaming laws (`Desc`, `World`, `WorldProps`, `Relation`; here `Syntax`, `World`, `Relation`) | 370 | 514 |
+| `InterpProps` | 297 | 150 |
+| `Monotone` | 746 | 605 |
 | `Case6Var` | 182 | 76 |
 | `LinkGenRel` | 173 | 82 |
 | `Case7Gen` | 500 | 452 |
 
-So the port is about 5% smaller, and the saving is in the files about
+So the port is about 4% smaller, and the saving is in the files about
 entries; the cases that build evaluations and worlds are the same length.
-Of the 12,422 lines, about 1,100 were written or edited by hand; a script
+About 1,200 of these lines were written or edited by hand; a script
 produced the rest from `proof/LR` by renaming and local rewrites.
 
 ## Not tested

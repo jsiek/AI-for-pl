@@ -39,7 +39,7 @@ open import proof.LR.PrecisionSubst using (renᵖ; wk-onlyᴿ; wk-onlyᵖ)
 open import proof.LR.Relation using (Dir; ≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; ℰ-resp; ℰᵍ-≡)
+  entry-≡; ℰ-resp; ℰᵍ-≡; 𝒱-XY; SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-bind₂ᵀ; ℰ-value)
@@ -48,7 +48,7 @@ open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (toℰ)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  RenI-↑; rleaf; rr≡; 𝒱-XY; 𝒱-ren; 𝒱-substR)
+  RenI-↑; rleaf; rr≡; 𝒱-ren; 𝒱-substR)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑)
 open import proof.LR.CastCases2 using (castRen)
@@ -56,7 +56,7 @@ open import experimental.RuntimeImprecision.Extrinsic.CastCases2 using (ℰ-both
 open import experimental.RuntimeImprecision.Extrinsic.CompatLamOnly using (
   core★; no₀)
 open import experimental.RuntimeImprecision.Extrinsic.TyAppReveal using (
-  entrySealL; sealᴿ-inv)
+  sealᴿ-inv)
 open import proof.LR.CaseLInst using (castSR; inner; instB★; seal-value;
   unseal-at)
 open import experimental.RuntimeImprecision.Extrinsic.CaseLInst using (
@@ -73,7 +73,7 @@ open import experimental.RuntimeImprecision.Extrinsic.Relation
 stepsStar : ∀ d k w {Δ Δ′} {Φ : Corr Δ Δ′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml W Mr Wr}
   → Ml —→ W → Mr —→ Wr → Value W → Value Wr
-  → 𝒟 d k w core★ W Wr
+  → 𝒱ᴿ d k w core★ W Wr
   → ℰ d k (★⊑★ {Φ = Φ}) w δ Ml Mr
 stepsStar d zero w sl sr vW vWr c₀ = ℰ-zero d ★⊑★ w
 stepsStar ≺ (suc j) w {W = W} {Wr = Wr} sl sr vW vWr c₀ =
@@ -105,8 +105,7 @@ toNewP : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
       (λ V → V ⟨ tagVar {X = β′} s′ xr eq′ νX′ (id (＇ β′)) Ans′ ⟩)
 toNewP d k w x {α} {β} {β′} lq eβ s xs eq νX vX s′ xr eq′ νX′ vX′ vl vr
     a
-    with sealedL-inv (entrySealL {d} {k} {w}
-           (entry-≡ d k w lq (from (𝒱-XY d k x w) a)))
+    with sealedL-inv (entry-≡ d k w lq (from (𝒱-XY d k x w) a))
 toNewP d k w x {α} {β} {β′} lq eβ s xs eq νX vX s′ xr eq′ νX′ vX′ vl vr
     a | W , (μ₀ , m , refl) , q with sealᴿ-inv d k w {core★} eβ refl vr q
 toNewP d k w x {α} {β} {β′} lq eβ s xs eq νX vX s′ xr eq′ νX′ vX′ vl vr
@@ -121,8 +120,8 @@ seal-entryP : ∀ d k (w : World) {μ ν : Env∼ (ΔL w)} (s : SealEnv μ ν)
   → ∀ {Bns} {μ′ ν′ : Env∼ (storeR w)} (s′ : SealEnv μ′ ν′) {β′ u′ v′}
     (xr : Sealed u′ v′) (eq′ : u′ ≡ ★∼X) (νX′ : ν′ ‼ β′ ≡ v′) → v′ ≡ X♯
   → ∀ {Bns′} {β} → toRenameᵗ (ιʷ w) β′ ≡ β
-  → ∀ {V Vr} → 𝒟 d k w core★ V Vr
-  → ℰnt d k w (sealᴸ X ★ (sealᴿ core★ β ★))
+  → ∀ {V Vr} → 𝒱ᴿ d k w core★ V Vr
+  → SealedAt d k w (sealᴸ X ★ (sealᴿ core★ β ★))
       (V ⟨ projVar {X = X} s xs eq νX (id (＇ X)) Bns ⟩)
       (Vr ⟨ projVar {X = β′} s′ xr eq′ νX′ (id (＇ β′)) Bns′ ⟩)
 seal-entryP d k w s kept refl νX () s′ xr eq′ νX′ vX′ eβ c₀

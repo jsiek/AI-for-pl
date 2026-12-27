@@ -101,7 +101,7 @@ extRI : ∀ {Δ Δ′ ΘL ΘR} → Ty ΘR → Interp Δ Δ′ ΘL ΘR
   → Interp Δ (suc Δ′) ΘL ΘR
 extRI T (interp es Bs) = interp es (T ∷ Bs)
 
--- the link clause, from its content
+-- the link clause, from its newᴸ
 link→𝒱 : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A B Y} (y : Φ ∋ Y rv)
     (a : NonVar A) (z : zero ∈ᵗ A) (p : link Y Φ ⊢ A ⊑ B) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -218,7 +218,7 @@ module Here {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (q : pair Φ ⊢ A ⊑ B)
     -- the reservation, at the link entry
     np : NewPair R₀
     np = newPair ★ P₁ id↪ᵗ (takeAny P₀ P₁) (Aᴼ no) (Dᴼ no) (Dᴼ-ok no)
-      where no = content nl
+      where no = newᴸ nl
 
     δS : Interp (suc Δ) (suc Δ′) (suc (ΔL G′)) (ΔR G′)
     δS = extPairI (entryᴺ np) (＇ βᴺ np) ((δ ↑ᴵ E₀) ↑ᴾ np)
@@ -648,5 +648,5 @@ L d n (under-link {Y = Y} {y = y} {a} {z} {q} π) ne w st st₂ {δ} {Vl}
     nl₀ = newLink (βᴸ nl)
       (trans (cong (λ Bs → lookup Bs Y)
         (sym (map-renameTy-∘ (ρR e) (ρR EG) (rights δ)))) (isName nl))
-      (newOnly _ _ (Dᴼ-ok (content nl)))
+      (newOnly _ _ (Dᴼ-ok (newᴸ nl)))
     hc = link-of d _ q w hyp E₀ (LStage-mono d K le) nl₀

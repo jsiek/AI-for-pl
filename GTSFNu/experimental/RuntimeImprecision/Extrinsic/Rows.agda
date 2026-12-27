@@ -37,8 +37,12 @@ open import Reduction using (bind; applyStore)
 open import proof.LR.Precision
 open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
 open import proof.LR.Desc using (⊥₁; tt)
+open import proof.LR.SubstLemma using (from; to)
 open import proof.LR.WorldProps using (∘↪-idˡ; ∘↪-idʳ)
 open import proof.LR.Relation using (Dir; ≺; ≻; IsSealᴿ)
+open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱≻★-G)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
+  SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
@@ -88,7 +92,7 @@ module P1 (Σ : TyStore 1) where
     3! : Term 1
     3! = three ⟨ C._! ⦃ ‵ `ℕ ⦄ ⦃ gℕ ⦄ (C.id {μ = ν₄} (‵ `ℕ)) ⦃ nonstar-ι ⦄ ⟩
 
-    p1-leaf : ∀ d n → ℰnt d n w leafE (three ⟨ zero ♯ ℕ′ at m ⟩) 3!
+    p1-leaf : ∀ d n → SealedAt d n w leafE (three ⟨ zero ♯ ℕ′ at m ⟩) 3!
     p1-leaf ≺ zero = (refl , refl) , tt
     p1-leaf ≺ (suc n) = (refl , refl) , lift (refl , refl)
     p1-leaf ≻ zero = (refl , refl) , tt
@@ -154,7 +158,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   -- into the entry: no step on either side
   core-in : ∀ d k w {A B} (q : Φ ⊢ A ⊑ B)
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒱 d k q w δ V V′ → 𝒟 d k w (clo q δ) V V′
+    → 𝒱 d k q w δ V V′ → 𝒱ᴿ d k w (clo q δ) V V′
   core-in ≺ zero w q r = tt
   core-in ≺ (suc k) w q r = 𝒱-down ≺ (n≤1+n k) q w r
   core-in ≻ zero w q r = tt
@@ -165,11 +169,12 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
       → 𝒱 ≻ (suc k) q w δ V V′ → G (suc k) q w δ V V′
     into ★⊑★ r = r
     into ι⊑ι r = r
-    into (X⊑Y x) {δ} r = 𝒱-down ≻ (n≤1+n k) (X⊑Y x) w {δ = δ} r
+    into (X⊑Y x) {V = V} {V′} r =
+      𝒱-down ≻ (n≤1+n k) (X⊑Y x) w {Vl = V} {V′} r
     into (⇒⊑⇒ p q) r = 𝒱-down ≻ (n≤1+n k) (⇒⊑⇒ p q) w r
     into (∀⊑∀ p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑∀ p) w r
     into ι⊑★ r = r
-    into (X⊑★ x) r = r
+    into (X⊑★ x) {V = V} {V′} r = to (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r
     into (⇒⊑★ p q) r = r
     into (∀⊑★ p) r = r
     into (∀⊑ {B = ★} a z p) r = r
@@ -184,10 +189,11 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   -- out of it into `★`, in `≻`: no step
   core-out★ : ∀ k w {A} (q : Φ ⊢ A ⊑ ★)
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒟 ≻ (suc k) w (clo q δ) V V′ → 𝒱 ≻ (suc k) q w δ V V′
+    → 𝒱ᴿ ≻ (suc k) w (clo q δ) V V′ → 𝒱 ≻ (suc k) q w δ V V′
   core-out★ k w ★⊑★ r = r
   core-out★ k w ι⊑★ r = r
-  core-out★ k w (X⊑★ x) r = r
+  core-out★ k w (X⊑★ x) {V = V} {V′} r =
+    from (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r
   core-out★ k w (⇒⊑★ p q) r = r
   core-out★ k w (∀⊑★ p) r = r
   core-out★ k w (∀⊑ a z p) r = r
@@ -197,7 +203,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
   -- out of it: the counted side's unsealing step
   core-out : ∀ d k w {A B} (q : Φ ⊢ A ⊑ B)
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-    → 𝒟 d (suc k) w (clo q δ) V V′ → 𝒱 d k q w δ V V′
+    → 𝒱ᴿ d (suc k) w (clo q δ) V V′ → 𝒱 d k q w δ V V′
   core-out ≺ k w q r = r
   core-out ≻ k w q {V = V} {V′} r =
     out q {V = V} {V′ = V′} r
@@ -210,7 +216,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     out (⇒⊑⇒ p q) r = r
     out (∀⊑∀ p) r = r
     out ι⊑★ r = 𝒱-down ≻ (n≤1+n k) ι⊑★ w r
-    out (X⊑★ x) {δ} r = 𝒱-down ≻ (n≤1+n k) (X⊑★ x) w {δ = δ} r
+    out (X⊑★ x) {V = V} {V′} r = 𝒱-down ≻ (n≤1+n k) (X⊑★ x) w {Vl = V} {V′}
+      (from (𝒱≻★-G k (X⊑★ x) w {Vl = V} {V′}) r)
     out (⇒⊑★ p q) r = 𝒱-down ≻ (n≤1+n k) (⇒⊑★ p q) w r
     out (∀⊑★ p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑★ p) w r
     out (∀⊑ {B = ★} a z p) r = 𝒱-down ≻ (n≤1+n k) (∀⊑ a z p) w r
@@ -229,8 +236,8 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
 seal-in : ∀ d k w {α A B β} (D : RImp (ΔL w) (ΔR w))
     {V V′} {ν : Env∼ (storeR w)}
     {A₀ B₀} {s : ν C.⊢ A₀ ⇝ B₀}
-  → IsSealᴿ (ιʷ w) β B s → ℰnt d k w (sealᴸ α A D) V V′
-  → ℰnt d k w (sealᴸ α A (sealᴿ D β B)) V (V′ ⟨ s ⟩)
+  → IsSealᴿ (ιʷ w) β B s → SealedAt d k w (sealᴸ α A D) V V′
+  → SealedAt d k w (sealᴸ α A (sealᴿ D β B)) V (V′ ⟨ s ⟩)
 seal-in d k w D {V = V ⟨ c ⟩} i (is , r) = is , i , r
 seal-in d k w D {V = CT.` x} i ()
 seal-in d k w D {V = CT.ƛ M} i ()
@@ -245,8 +252,8 @@ seal-in d k w D {V = CT.blame} i ()
 seal-out : ∀ d k w {α A B β} (D : RImp (ΔL w) (ΔR w))
     {V V′} {ν : Env∼ (storeR w)}
     {A₀ B₀} {s : ν C.⊢ A₀ ⇝ B₀}
-  → ℰnt d k w (sealᴸ α A (sealᴿ D β B)) V (V′ ⟨ s ⟩)
-  → ℰnt d k w (sealᴸ α A D) V V′
+  → SealedAt d k w (sealᴸ α A (sealᴿ D β B)) V (V′ ⟨ s ⟩)
+  → SealedAt d k w (sealᴸ α A D) V V′
 seal-out d k w D {V = V ⟨ c ⟩} (is , i , r) = is , r
 seal-out d k w D {V = CT.` x} ()
 seal-out d k w D {V = CT.ƛ M} ()

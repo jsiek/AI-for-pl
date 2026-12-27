@@ -35,7 +35,7 @@ open import experimental.RuntimeImprecision.Extrinsic.Case7Body using (
 open import proof.LR.Relation using (Dir; ≤′-trans; ≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; ℰᵍ-≡)
+  Typedᴿ-≡; entry-≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
@@ -43,8 +43,6 @@ open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑)
 open import proof.LR.SubstLemma using (from)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren)
 open import proof.LR.CastCases2 using (castRen)
 open import experimental.RuntimeImprecision.Extrinsic.Case6Var using (linkE;

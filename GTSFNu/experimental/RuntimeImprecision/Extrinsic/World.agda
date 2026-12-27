@@ -111,10 +111,10 @@ record NewLink (w : World) (T : Ty (ΔR w)) : Set₁ where
   field
     βᴸ : TyVar (ΔR w)
     isName : T ≡ ＇ βᴸ
-    content : NewOnly w
+    newᴸ : NewOnly w
 
   entryᴸ : Entry (sucℕ (ΔL w)) (ΔR w)
-  entryᴸ = sealᴸ zero (Aᴼ content) (sealᴿ (Dᴼ content) βᴸ ★)
+  entryᴸ = sealᴸ zero (Aᴼ newᴸ) (sealᴿ (Dᴼ newᴸ) βᴸ ★)
 
 open NewLink public
 
@@ -177,7 +177,7 @@ leftW⊒ w t =
 
 NewLink-≡ : ∀ {w : World} {T T′ : Ty (ΔR w)}
   → T ≡ T′ → NewLink w T → NewLink w T′
-NewLink-≡ eq nl = newLink (βᴸ nl) (trans (sym eq) (isName nl)) (content nl)
+NewLink-≡ eq nl = newLink (βᴸ nl) (trans (sym eq) (isName nl)) (newᴸ nl)
 
 ------------------------------------------------------------------------
 -- Interpretations along extensions

@@ -8,18 +8,22 @@ module experimental.RuntimeImprecision.Extrinsic.InterpProps where
 --   * The expression closure is monotone in its value relation
 --     (`ℰᵍ-map`).
 
-open import Data.Fin using (zero; suc)
-open import Data.Nat using (ℕ; _≤′_)
+open import Data.Fin as Fin using (zero)
+open import Data.Nat using (ℕ; suc; _≤′_)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Vec using (Vec; []; _∷_; lookup)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym;
-  trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
+  cong; cong₂)
 
 open import Types
 open import Consistency using (_↪ᵗ_)
+open import CastTerms using (`_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; _•; $; _⊕[_]_; _⟨_⟩;
+  blame)
 open import Reduction using (StoreChanges)
+open import proof.LR.ConvBase using (sealedL)
 open import proof.LR.Precision
+open import proof.LR.SubstLemma using (_⇔_; ⇔-id)
 open import proof.LR.Relation using (Dir; ≺; ≻)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
@@ -37,7 +41,7 @@ lookup-≡ : ∀ {a} {A : Set a} {n} {xs ys : Vec A n}
   → (∀ i → lookup xs i ≡ lookup ys i) → xs ≡ ys
 lookup-≡ {xs = []} {[]} h = refl
 lookup-≡ {xs = x ∷ xs} {y ∷ ys} h =
-  cong₂ _∷_ (h zero) (lookup-≡ (λ i → h (suc i)))
+  cong₂ _∷_ (h zero) (lookup-≡ (λ i → h (Fin.suc i)))
 
 interp-≡ : {δ δ′ : Interp Δ Δ′ ΘL ΘR}
   → (∀ X → leaf δ X ≡ leaf δ′ X) → (∀ Y → δr δ Y ≡ δr δ′ Y) → δ ≡ δ′
@@ -67,6 +71,94 @@ renI-≡ : ∀ {ΘL′ ΘR′} {σL σL′ : ΘL ↪ᵗ ΘL′} {σR σR′ : Θ
 renI-≡ refl refl δ = refl
 
 ------------------------------------------------------------------------
+-- The variable clauses, as one predicate
+------------------------------------------------------------------------
+
+-- the left value is sealed at e's name, and the contents are related.
+-- The clauses of `𝒱`, `G` and `star` at a variable say this; they match
+-- on the left term, so each lemma goes by its shape.
+SealedAt : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
+SealedAt d n w e = sealedL (name e) (conTy e) (𝒱ᴿ d n w (content e))
+
+-- a paired variable
+𝒱-XY : ∀ d n {Ψ : Corr Δ Δ′} {X Y} (x : Ψ ∋ X ↔ Y) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+  → SealedAt d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
+𝒱-XY ≺ n x w {V = V ⟨ s ⟩} = ⇔-id
+𝒱-XY ≺ n x w {V = ` z} = ⇔-id
+𝒱-XY ≺ n x w {V = ƛ M} = ⇔-id
+𝒱-XY ≺ n x w {V = L · M} = ⇔-id
+𝒱-XY ≺ n x w {V = Λ M} = ⇔-id
+𝒱-XY ≺ n x w {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+𝒱-XY ≺ n x w {V = V •} = ⇔-id
+𝒱-XY ≺ n x w {V = $ κ} = ⇔-id
+𝒱-XY ≺ n x w {V = L ⊕[ op ] M} = ⇔-id
+𝒱-XY ≺ n x w {V = blame} = ⇔-id
+𝒱-XY ≻ n x w {V = V ⟨ s ⟩} = ⇔-id
+𝒱-XY ≻ n x w {V = ` z} = ⇔-id
+𝒱-XY ≻ n x w {V = ƛ M} = ⇔-id
+𝒱-XY ≻ n x w {V = L · M} = ⇔-id
+𝒱-XY ≻ n x w {V = Λ M} = ⇔-id
+𝒱-XY ≻ n x w {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+𝒱-XY ≻ n x w {V = V •} = ⇔-id
+𝒱-XY ≻ n x w {V = $ κ} = ⇔-id
+𝒱-XY ≻ n x w {V = L ⊕[ op ] M} = ⇔-id
+𝒱-XY ≻ n x w {V = blame} = ⇔-id
+
+-- a left-only variable
+𝒱-X★ : ∀ d n {Ψ : Corr Δ Δ′} {X} (o : Ψ ∋ X only) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+  → SealedAt d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
+𝒱-X★ ≺ n o w {V = V ⟨ s ⟩} = ⇔-id
+𝒱-X★ ≺ n o w {V = ` z} = ⇔-id
+𝒱-X★ ≺ n o w {V = ƛ M} = ⇔-id
+𝒱-X★ ≺ n o w {V = L · M} = ⇔-id
+𝒱-X★ ≺ n o w {V = Λ M} = ⇔-id
+𝒱-X★ ≺ n o w {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+𝒱-X★ ≺ n o w {V = V •} = ⇔-id
+𝒱-X★ ≺ n o w {V = $ κ} = ⇔-id
+𝒱-X★ ≺ n o w {V = L ⊕[ op ] M} = ⇔-id
+𝒱-X★ ≺ n o w {V = blame} = ⇔-id
+𝒱-X★ ≻ n o w {V = V ⟨ s ⟩} = ⇔-id
+𝒱-X★ ≻ n o w {V = ` z} = ⇔-id
+𝒱-X★ ≻ n o w {V = ƛ M} = ⇔-id
+𝒱-X★ ≻ n o w {V = L · M} = ⇔-id
+𝒱-X★ ≻ n o w {V = Λ M} = ⇔-id
+𝒱-X★ ≻ n o w {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+𝒱-X★ ≻ n o w {V = V •} = ⇔-id
+𝒱-X★ ≻ n o w {V = $ κ} = ⇔-id
+𝒱-X★ ≻ n o w {V = L ⊕[ op ] M} = ⇔-id
+𝒱-X★ ≻ n o w {V = blame} = ⇔-id
+
+G-X★ : ∀ k {Ψ : Corr Δ Δ′} {X} (o : Ψ ∋ X only) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+  → SealedAt ≻ (suc k) w (leaf δ X) V V′ ⇔ G (suc k) (X⊑★ o) w δ V V′
+G-X★ k o w {V = V ⟨ s ⟩} = ⇔-id
+G-X★ k o w {V = ` z} = ⇔-id
+G-X★ k o w {V = ƛ M} = ⇔-id
+G-X★ k o w {V = L · M} = ⇔-id
+G-X★ k o w {V = Λ M} = ⇔-id
+G-X★ k o w {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+G-X★ k o w {V = V •} = ⇔-id
+G-X★ k o w {V = $ κ} = ⇔-id
+G-X★ k o w {V = L ⊕[ op ] M} = ⇔-id
+G-X★ k o w {V = blame} = ⇔-id
+
+-- a value tagged at the left name X
+star-X : ∀ d n w X {V V′}
+  → SealedAt d n w (tag w X) V V′ ⇔ starGround d n w (＇ X) V V′
+star-X d n w X {V = V ⟨ s ⟩} = ⇔-id
+star-X d n w X {V = ` z} = ⇔-id
+star-X d n w X {V = ƛ M} = ⇔-id
+star-X d n w X {V = L · M} = ⇔-id
+star-X d n w X {V = Λ M} = ⇔-id
+star-X d n w X {V = ν:= T ∙ L ⟨ c ⟩} = ⇔-id
+star-X d n w X {V = V •} = ⇔-id
+star-X d n w X {V = $ κ} = ⇔-id
+star-X d n w X {V = L ⊕[ op ] M} = ⇔-id
+star-X d n w X {V = blame} = ⇔-id
+
+------------------------------------------------------------------------
 -- The relations at equal interpretations, entries, types and terms
 ------------------------------------------------------------------------
 
@@ -86,7 +178,7 @@ renI-≡ refl refl δ = refl
 ℰ-resp d n p w refl r = r
 
 entry-≡ : ∀ d n w {l l′ : Entry (ΔL w) (ΔR w)} {Vl Vr}
-  → l ≡ l′ → ℰnt d n w l Vl Vr → ℰnt d n w l′ Vl Vr
+  → l ≡ l′ → SealedAt d n w l Vl Vr → SealedAt d n w l′ Vl Vr
 entry-≡ d n w refl r = r
 
 Typedᴿ-≡ : ∀ {w : World} {T T′ : Ty (ΔR w)} {V}

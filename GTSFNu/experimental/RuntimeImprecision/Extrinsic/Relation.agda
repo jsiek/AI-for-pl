@@ -1,18 +1,17 @@
 module experimental.RuntimeImprecision.Extrinsic.Relation where
 
 -- File Charter:
---   * The value relation over runtime imprecision.  `𝒱` is indexed by an
---     imprecision derivation and an interpretation of its variables, `𝒟`
---     by a runtime derivation, `ℰnt` by an entry; the three are one
---     relation on the grammar `RImp` / `Entry`.
---   * The stage is charged where a closure's core is read (`𝒟` at `clo`
+--   * The value relation.  `𝒱` is indexed by an imprecision derivation
+--     and an interpretation of its variables.  A value at a variable is
+--     sealed at the variable's name, and its contents are related by
+--     `𝒱ᴿ`, the value relation at runtime imprecision.
+--   * The stage is charged where a closure's core is read (`𝒱ᴿ` at `clo`
 --     and `atom`), not at the seals and tags around it.  In `≻` the core
 --     is read by the guarded relation `G`: at the same stage into `★`
 --     (the left seal has been removed, so the left term is smaller), one
 --     stage down otherwise.  So there is no mode.
 
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-step;
-  _<_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl; ≤′-step; _<_)
 import Data.Fin as Fin
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_)
@@ -23,15 +22,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ)
 open import Coercion using (_!)
-open import CastTerms using (Term; $; _·_; _•; _⟨_⟩; blame;
-  Value; renameᵗᵐ; ⟨_,_,_⟩; _⊢_⦂_)
+open import CastTerms using (Term; $; _·_; _•; _⟨_⟩; blame; Value; renameᵗᵐ;
+  ⟨_,_,_⟩; _⊢_⦂_)
 open import Primitives using (Const)
 open import Reduction using (StoreChanges; _—↠[_]_)
 open import proof.LR.Precision
-open import proof.LR.Desc using (⊤₁; tt; ⊥₁; AtomRel; atomRel)
+open import proof.LR.Desc using (⊤₁; ⊥₁; atomRel)
 open import proof.LR.Steps
-open import proof.LR.Relation using (Dir; ≺; ≻; IsSeal; IsSealᴿ;
-  IsInjVarᴿ; IsInj⇒; IsInj∀; baseInj; injOf; ≤′-trans)
+open import proof.LR.Relation using (Dir; ≺; ≻; IsSeal; IsSealᴿ; IsInjVarᴿ;
+  IsInj⇒; IsInj∀; baseInj; injOf; ≤′-trans)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 
@@ -112,8 +111,14 @@ mutual
   -- both directions
   𝒱 d n ι⊑ι w δ Vl Vr =
     Lift _ (Σ[ κ ∈ Const ] (Vl ≡ $ κ × Vr ≡ $ κ))
-  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = ℰnt d n w (leaf δ X) Vl Vr
-  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = ℰnt d n w (leaf δ X) Vl Vr
+  𝒱 d n (X⊑Y {X = X} x) w δ (V ⟨ s ⟩) Vr =
+    let e = leaf δ X in
+    IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
+  𝒱 d n (X⊑Y {X = X} x) w δ Vl Vr = ⊥₁
+  𝒱 d n (X⊑★ {X = X} x) w δ (V ⟨ s ⟩) Vr =
+    let e = leaf δ X in
+    IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
+  𝒱 d n (X⊑★ {X = X} x) w δ Vl Vr = ⊥₁
   𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr = funRel d n p q w δ Vl Vr
   𝒱 d n (∀⊑∀ p) w δ Vl Vr = allPair d n p w δ Vl Vr
   𝒱 d n (∀⊑ᴸ {Y = Y} y Anv z p) w δ Vl Vr = allLink d n Y p w δ Vl Vr
@@ -138,7 +143,10 @@ mutual
   G (suc k) ★⊑★ w δ Vl Vr = star ≻ (suc k) w Vl Vr
   G (suc k) (ι⊑★ {ι = ι}) w δ Vl Vr = Lift _ (baseInj ι Vl Vr)
   G (suc k) (⇒⊑★ p q) w δ Vl Vr = funStar ≻ k p q w δ Vl Vr
-  G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = ℰnt ≻ (suc k) w (leaf δ X) Vl Vr
+  G (suc k) (X⊑★ {X = X} x) w δ (V ⟨ s ⟩) Vr =
+    let e = leaf δ X in
+    IsSeal (name e) (conTy e) s × 𝒱ᴿ ≻ (suc k) w (content e) V Vr
+  G (suc k) (X⊑★ {X = X} x) w δ Vl Vr = ⊥₁
   G (suc k) {A′ = ★} (∀⊑ Anv z p) w δ Vl Vr =
     injOf p Vr × allOnlyG ≻ (suc k) p w δ Vl Vr
   G (suc k) (∀⊑★ p) w δ Vl Vr = allDeadStar ≻ k p w δ Vl Vr
@@ -173,24 +181,19 @@ mutual
   G≤ {m} ≤′-refl p = G m p
   G≤ (≤′-step le) p = G≤ le p
 
-  -- an entry: the left value is sealed at α
-  ℰnt : Dir → ℕ → (w : World) → Entry (ΔL w) (ΔR w) → Rel w
-  ℰnt d n w (sealᴸ α A D) (V ⟨ s ⟩) Vr = IsSeal α A s × 𝒟 d n w D V Vr
-  ℰnt d n w (sealᴸ α A D) Vl Vr = ⊥₁
-
-  -- a runtime derivation
-  𝒟 : Dir → ℕ → (w : World) → RImp (ΔL w) (ΔR w) → Rel w
-  𝒟 d n w (sealᴿ D β B) V (V′ ⟨ s ⟩) =
-    IsSealᴿ (ιʷ w) β B s × 𝒟 d n w D V V′
-  𝒟 d n w (sealᴿ D β B) V V′ = ⊥₁
-  𝒟 d n w (tagᴿ D β) V (V′ ⟨ c ⟩) = IsInjVarᴿ (ιʷ w) β c × 𝒟 d n w D V V′
-  𝒟 d n w (tagᴿ D β) V V′ = ⊥₁
-  𝒟 d zero w (atom A A′ R ρl ρr) V V′ = ⊤₁
-  𝒟 d (suc k) w (atom A A′ R ρl ρr) V V′ =
+  -- the value relation at runtime imprecision: one clause for each form
+  𝒱ᴿ : Dir → ℕ → (w : World) → RImp (ΔL w) (ΔR w) → Rel w
+  𝒱ᴿ d n w (sealᴿ D β B) V (V′ ⟨ s ⟩) =
+    IsSealᴿ (ιʷ w) β B s × 𝒱ᴿ d n w D V V′
+  𝒱ᴿ d n w (sealᴿ D β B) V V′ = ⊥₁
+  𝒱ᴿ d n w (tagᴿ D β) V (V′ ⟨ c ⟩) = IsInjVarᴿ (ιʷ w) β c × 𝒱ᴿ d n w D V V′
+  𝒱ᴿ d n w (tagᴿ D β) V V′ = ⊥₁
+  𝒱ᴿ d zero w (atom A A′ R ρl ρr) V V′ = ⊤₁
+  𝒱ᴿ d (suc k) w (atom A A′ R ρl ρr) V V′ =
     Lift _ (atomRel R ρl ρr (ιʷ w) k V V′)
-  𝒟 ≺ zero w (clo p δ) V V′ = ⊤₁
-  𝒟 ≺ (suc k) w (clo p δ) V V′ = 𝒱 ≺ k p w δ V V′
-  𝒟 ≻ n w (clo p δ) V V′ = G n p w δ V V′
+  𝒱ᴿ ≺ zero w (clo p δ) V V′ = ⊤₁
+  𝒱ᴿ ≺ (suc k) w (clo p δ) V V′ = 𝒱 ≺ k p w δ V V′
+  𝒱ᴿ ≻ n w (clo p δ) V V′ = G n p w δ V V′
 
   -- `★`: both are injections, compared by the left ground
   star : Dir → ℕ → (w : World) → Rel w
@@ -198,7 +201,10 @@ mutual
   star d n w Vl Vr = ⊥₁
 
   starGround : Dir → ℕ → (w : World) → ∀ {G} → Ground G → Rel w
-  starGround d n w (＇ X) W Vr = ℰnt d n w (tag w X) W Vr
+  starGround d n w (＇ X) (V ⟨ s ⟩) Vr =
+    let e = tag w X in
+    IsSeal (name e) (conTy e) s × 𝒱ᴿ d n w (content e) V Vr
+  starGround d n w (＇ X) W Vr = ⊥₁
   starGround d n w (‵ ι) W Vr = Lift _ (baseInj ι W Vr)
   starGround d zero w ★⇒★ W Vr = ⊤₁
   starGround d (suc k) w ★⇒★ W Vr =

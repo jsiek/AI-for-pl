@@ -34,7 +34,7 @@ open import proof.LR.Precision
 import experimental.RuntimeImprecision.Extrinsic.CastLemma as CL
 open import proof.Consistency using (castSize)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; leaf-ren≡; 𝒱-resp)
+  entry-≡; leaf-ren≡; 𝒱-resp; 𝒱-XY; 𝒱-X★)
 open import proof.LR.CastLemma using (EnvAt; RunB; atE; castˢ; envAt; evC; evE;
   fromW; fromW-≅; keepC; keepE; ren≡★; sealE; toW; toW-≅; ≅ᶜ-⟨⟩ˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
@@ -56,7 +56,7 @@ open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
 open import proof.LR.PrecisionSubst using (renᵖ)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  RenI-↑; rleaf; rr≡; 𝒱-XY; 𝒱-X★; 𝒱-ren)
+  RenI-↑; rleaf; rr≡; 𝒱-ren)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren; aself;
   ig-inst; sr-≅; ≅-sym)
 open import proof.LR.CastCases2 using (castRen)

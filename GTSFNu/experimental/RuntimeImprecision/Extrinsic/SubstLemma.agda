@@ -24,7 +24,7 @@ open import proof.TypeInTermSubst using (renameᵗ-id)
 open import proof.LR.Relation using (Dir; ≤′-trans; ≺; ≻)
 open import proof.LR.Steps using (_—→^_[_]_; none)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf≡; ℰᵍ-map; 𝒱-resp)
+  Typedᴿ-≡; entry-≡; leaf≡; ℰᵍ-map; 𝒱-resp; SealedAt; 𝒱-XY; 𝒱-X★; G-X★)
 open import proof.LR.PrecisionSubst using (CRen; PSub; ext-deadᴿ; ext-linkᴿ;
   ext-onlyᴿ; ext-pairᴿ; exts-deadˢ; exts-linkˢ; exts-onlyˢ; exts-pairˢ; renᵖ;
   substᵖ; substᵖᴸ; wk-deadᴿ; wk-linkᴿ; wk-onlyᴿ; wk-pairᴿ; ρl; ρr; σo; σr; σrv;
@@ -40,8 +40,15 @@ private
     Δ Δ′ Δ₁ Δ₁′ Δ₂ Δ₂′ ΘL ΘR : TyCtx
 
 entry-⇔ : ∀ d n w {l l′ : Entry (ΔL w) (ΔR w)} → l ≡ l′
-  → ∀ {Vl Vr} → ℰnt d n w l Vl Vr ⇔ ℰnt d n w l′ Vl Vr
+  → ∀ {Vl Vr} → SealedAt d n w l Vl Vr ⇔ SealedAt d n w l′ Vl Vr
 entry-⇔ d n w eq = iff (entry-≡ d n w eq) (entry-≡ d n w (sym eq))
+
+⇔-sym : ∀ {P Q : Set₁} → P ⇔ Q → Q ⇔ P
+⇔-sym f = iff (from f) (to f)
+
+-- entries that agree, read through each side's clause
+via : ∀ {P P′ Q Q′ : Set₁} → P ⇔ P′ → Q ⇔ Q′ → P ⇔ Q → P′ ⇔ Q′
+via f g h = ⇔-trans (⇔-sym f) (⇔-trans h g)
 
 ------------------------------------------------------------------------
 -- Stage zero
@@ -96,20 +103,6 @@ entry-⇔ d n w eq = iff (entry-≡ d n w eq) (entry-≡ d n w (sym eq))
   → 𝒱 d n s w δ V V′ ⇔ 𝒱 d n (subst (λ C → Ψ ⊢ A ⊑ C) eq s) w δ V V′
 𝒱-substR d n refl s w = ⇔-id
 
--- a paired variable
-𝒱-XY : ∀ d n {Ψ : Corr Δ Δ′} {X Y} (x : Ψ ∋ X ↔ Y) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → ℰnt d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑Y x) w δ V V′
-𝒱-XY ≺ n x w = ⇔-id
-𝒱-XY ≻ n x w = ⇔-id
-
--- a left-only variable
-𝒱-X★ : ∀ d n {Ψ : Corr Δ Δ′} {X} (o : Ψ ∋ X only) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → ℰnt d n w (leaf δ X) V V′ ⇔ 𝒱 d n (X⊑★ o) w δ V V′
-𝒱-X★ ≺ n o w = ⇔-id
-𝒱-X★ ≻ n o w = ⇔-id
-
 ------------------------------------------------------------------------
 -- `≻` into `★` and `G`
 ------------------------------------------------------------------------
@@ -121,7 +114,8 @@ entry-⇔ d n w eq = iff (entry-≡ d n w eq) (entry-≡ d n w (sym eq))
 𝒱≻★-G k ★⊑★ w = ⇔-id
 𝒱≻★-G k (⇒⊑★ p₁ p₂) w = ⇔-id
 𝒱≻★-G k ι⊑★ w = ⇔-id
-𝒱≻★-G k (X⊑★ x) w = ⇔-id
+𝒱≻★-G k (X⊑★ x) w {Vl = Vl} {Vr} =
+  via (𝒱-X★ ≻ (suc k) x w {V = Vl} {Vr}) (G-X★ k x w) ⇔-id
 𝒱≻★-G k (∀⊑ a z p) w = ⇔-id
 𝒱≻★-G k (∀⊑★ p) w = ⇔-id
 𝒱≻★-G k bot⊑★ w = ⇔-id
@@ -233,8 +227,10 @@ mutual
   𝒱-ren ≻ n R ★⊑★ w h = G-ren n R ★⊑★ w h
   𝒱-ren ≺ n R ι⊑ι w h = ⇔-id
   𝒱-ren ≻ n R ι⊑ι w h = ⇔-id
-  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h = entry-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h = entry-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑Y {X = X} x) w h {Vl} {Vr} =
+    via (𝒱-XY ≺ n x w {V = Vl} {Vr}) (𝒱-XY ≺ n _ w) (entry-⇔ ≺ n w (rleaf h X))
+  𝒱-ren ≻ n R (X⊑Y {X = X} x) w h {Vl} {Vr} =
+    via (𝒱-XY ≻ n x w {V = Vl} {Vr}) (𝒱-XY ≻ n _ w) (entry-⇔ ≻ n w (rleaf h X))
   𝒱-ren ≺ n R (⇒⊑⇒ p q) w h = funRel-ren ≺ n R p q w h
   𝒱-ren ≻ n R (⇒⊑⇒ p q) w h = funRel-ren ≻ n R p q w h
   𝒱-ren ≺ n R (∀⊑∀ p) w h = allPair-ren ≺ n R p w h
@@ -243,8 +239,10 @@ mutual
   𝒱-ren ≻ n R (⇒⊑★ p q) w h = G-ren n R (⇒⊑★ p q) w h
   𝒱-ren ≺ n R ι⊑★ w h = ⇔-id
   𝒱-ren ≻ n R ι⊑★ w h = G-ren n R ι⊑★ w h
-  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h = entry-⇔ ≺ n w (rleaf h X)
-  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h = entry-⇔ ≻ n w (rleaf h X)
+  𝒱-ren ≺ n R (X⊑★ {X = X} x) w h {Vl} {Vr} =
+    via (𝒱-X★ ≺ n x w {V = Vl} {Vr}) (𝒱-X★ ≺ n _ w) (entry-⇔ ≺ n w (rleaf h X))
+  𝒱-ren ≻ n R (X⊑★ {X = X} x) w h {Vl} {Vr} =
+    via (𝒱-X★ ≻ n x w {V = Vl} {Vr}) (𝒱-X★ ≻ n _ w) (entry-⇔ ≻ n w (rleaf h X))
   𝒱-ren ≺ n R (∀⊑ {B = ★} a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnly-ren ≺ n R p w h)
   𝒱-ren ≺ n R (∀⊑ {B = ＇ Y} a z p) w h = allOnly-ren ≺ n R p w h
@@ -283,7 +281,9 @@ mutual
   G-ren (suc k) R ★⊑★ w h = ⇔-id
   G-ren (suc k) R (⇒⊑★ p q) w h = funStar-ren ≻ k R p q w h
   G-ren (suc k) R ι⊑★ w h = ⇔-id
-  G-ren (suc k) R (X⊑★ {X = X} x) w h = entry-⇔ ≻ (suc k) w (rleaf h X)
+  G-ren (suc k) R (X⊑★ {X = X} x) w h {Vl} {Vr} =
+    via (G-X★ k x w {V = Vl} {Vr}) (G-X★ k _ w)
+      (entry-⇔ ≻ (suc k) w (rleaf h X))
   G-ren (suc k) R (∀⊑ a z p) w h =
     ×-⇔ (injOf-ren (ext-onlyᴿ R) p) (allOnlyG-ren ≻ (suc k) R p w h)
   G-ren (suc k) R (∀⊑★ p) w h = allDeadStar-ren ≻ k R p w h
@@ -511,10 +511,10 @@ record SubI {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} (S : PSub �
   field
     sr≡ : ∀ Y → δr δ₁ Y ≡ substᵗ (δr δ₂) (σr S Y)
     sonly : ∀ {X} (x : Ψ ∋ X only) {w′} (e : w′ ⊒ w) {k} → 0 < k → k < N
-      → ∀ {Vl Vr} → ℰnt d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → SealedAt d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σo S x) w′ (δ₂ ↑ᴵ e) Vl Vr
     spair : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {w′} (e : w′ ⊒ w) {k} → k < N
-      → ∀ {Vl Vr} → ℰnt d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
+      → ∀ {Vl Vr} → SealedAt d k w′ (leaf (δ₁ ↑ᴵ e) X) Vl Vr
           ⇔ 𝒱 d k (σ↔ S x) w′ (δ₂ ↑ᴵ e) Vl Vr
 
 open SubI public
@@ -620,7 +620,7 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
 
   -- a paired variable, read now
   var-⇔ : ∀ {X Y} (x : Ψ ∋ X ↔ Y) {n} → SubI S d N w δ₁ δ₂ → n < N
-    → ∀ {Vl Vr} → ℰnt d n w (leaf δ₁ X) Vl Vr
+    → ∀ {Vl Vr} → SealedAt d n w (leaf δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σ↔ S x) w δ₂ Vl Vr
   var-⇔ {X = X} x {n} h lt =
     iff (λ r →
@@ -634,7 +634,7 @@ module _ {Ψ : Corr Δ₁ Δ₁′} {Ψ′ : Corr Δ₂ Δ₂′} {S : PSub Ψ �
 
   -- a left-only variable, read now
   only-⇔ : ∀ {X} (x : Ψ ∋ X only) {n} → SubI S d N w δ₁ δ₂ → 0 < n
-    → n < N → ∀ {Vl Vr} → ℰnt d n w (leaf δ₁ X) Vl Vr
+    → n < N → ∀ {Vl Vr} → SealedAt d n w (leaf δ₁ X) Vl Vr
         ⇔ 𝒱 d n (σo S x) w δ₂ Vl Vr
   only-⇔ {X = X} x {n} h pos lt =
     iff (λ r →
@@ -656,8 +656,10 @@ mutual
   𝒱-subst ≻ n S ★⊑★ w h pos lt = G-subst n S ★⊑★ w h lt
   𝒱-subst ≺ n S ι⊑ι w h pos lt = ⇔-id
   𝒱-subst ≻ n S ι⊑ι w h pos lt = ⇔-id
-  𝒱-subst ≺ n S (X⊑Y x) w h pos lt = var-⇔ x h lt
-  𝒱-subst ≻ n S (X⊑Y x) w h pos lt = var-⇔ x h lt
+  𝒱-subst ≺ n S (X⊑Y x) w h pos lt {Vl} {Vr} =
+    ⇔-trans (⇔-sym (𝒱-XY ≺ n x w {V = Vl} {Vr})) (var-⇔ x h lt)
+  𝒱-subst ≻ n S (X⊑Y x) w h pos lt {Vl} {Vr} =
+    ⇔-trans (⇔-sym (𝒱-XY ≻ n x w {V = Vl} {Vr})) (var-⇔ x h lt)
   𝒱-subst ≺ n S (⇒⊑⇒ p q) w h pos lt = funRel-subst ≺ n S p q w h lt
   𝒱-subst ≻ n S (⇒⊑⇒ p q) w h pos lt = funRel-subst ≻ n S p q w h lt
   𝒱-subst ≺ n S (∀⊑∀ p) w h pos lt = allPair-subst ≺ n S p w h lt
@@ -666,8 +668,10 @@ mutual
   𝒱-subst ≻ n S (⇒⊑★ p q) w h pos lt = G-subst n S (⇒⊑★ p q) w h lt
   𝒱-subst ≺ n S ι⊑★ w h pos lt = ⇔-id
   𝒱-subst ≻ n S ι⊑★ w h pos lt = G-subst n S ι⊑★ w h lt
-  𝒱-subst ≺ n S (X⊑★ x) w h pos lt = only-⇔ x h pos lt
-  𝒱-subst ≻ n S (X⊑★ x) w h pos lt = only-⇔ x h pos lt
+  𝒱-subst ≺ n S (X⊑★ x) w h pos lt {Vl} {Vr} =
+    ⇔-trans (⇔-sym (𝒱-X★ ≺ n x w {V = Vl} {Vr})) (only-⇔ x h pos lt)
+  𝒱-subst ≻ n S (X⊑★ x) w h pos lt {Vl} {Vr} =
+    ⇔-trans (⇔-sym (𝒱-X★ ≻ n x w {V = Vl} {Vr})) (only-⇔ x h pos lt)
   𝒱-subst ≺ n S (∀⊑ {B = ★} a z p) w h pos lt =
     ×-⇔ (injOf-subst (exts-onlyˢ S) a p) (allOnly-subst ≺ n S p w h lt)
   𝒱-subst ≺ n S (∀⊑ {B = ＇ Y} a z p) w h pos lt = ⊥-elim (∀⊑-var⊥ a z p)
@@ -715,8 +719,9 @@ mutual
   G-subst (suc k) S (⇒⊑★ p q) w h lt =
     funStar-subst ≻ k S p q w h (pred< lt)
   G-subst (suc k) S ι⊑★ w h lt = ⇔-id
-  G-subst (suc k) S (X⊑★ x) w h lt =
-    ⇔-trans (only-⇔ x h (s≤s z≤n) lt) (𝒱≻★-G k (σo S x) w)
+  G-subst (suc k) S (X⊑★ x) w h lt {Vl} {Vr} =
+    via (G-X★ k x w {V = Vl} {Vr}) (𝒱≻★-G k (σo S x) w)
+      (only-⇔ x h (s≤s z≤n) lt)
   G-subst (suc k) S (∀⊑ a z p) w h lt =
     ×-⇔ (injOf-subst (exts-onlyˢ S) a p)
       (allOnlyG-subst ≻ (suc k) S a p w h (<⇒≤ lt))

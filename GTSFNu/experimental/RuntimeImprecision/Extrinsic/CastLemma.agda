@@ -6,19 +6,20 @@ module experimental.RuntimeImprecision.Extrinsic.CastLemma where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (suc; zero)
-open import Data.Vec using ([]) renaming (_∷_ to _∷ᵛ_)
+open import Data.Vec using ([])
+  renaming (_∷_ to _∷ᵛ_)
 open import Data.Nat using (_∸_; _≤?_; _≤_; suc; zero; ℕ; ≤′-refl)
 open import Data.Nat.Properties using (<⇒≤; m+[n∸m]≡n; n≤1+n; ≤-refl;
   ≤-reflexive; ≰⇒>)
 open import Data.Product using (_,_; _×_; Σ-syntax)
-open import Data.Sum using (_⊎_; inj₁; inj₂) renaming (swap to swap⊎)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+  renaming (swap to swap⊎)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
   subst; sym; trans)
 open import Relation.Nullary using (no; yes)
 open import Types
 open import Consistency
-open import Coercion
-  using (⌈_⌉ˢ; SealEnv; flipˢ; _⊢♯_)
+open import Coercion using (⌈_⌉ˢ; SealEnv; flipˢ; _⊢♯_)
 import Coercion as C
 open import proof.Coercion using (SealOK; sealok-flip; ⌈⌉ˢ-valid)
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ)
@@ -28,7 +29,7 @@ open import proof.LR.Precision
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.TermRename using (toRenameᵗ-∘′)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; leaf-ren≡; ℰ-resp; ℰᵍ-map; ℰᵍ-≡; 𝒱-resp)
+  entry-≡; leaf-ren≡; ℰ-resp; ℰᵍ-map; ℰᵍ-≡; 𝒱-resp; 𝒱-XY; 𝒱-X★)
 open import proof.LR.EagerCast using (Eager)
 open import proof.LR.World using (Prefix; Steps; StoreRen; more)
 open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ; more; none; steps→↠)
@@ -46,8 +47,6 @@ open import experimental.RuntimeImprecision.Extrinsic.Expression using (
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (ℰ-zero)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB)
 open import proof.LR.SubstLemma using (from; to)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import experimental.RuntimeImprecision.Extrinsic.Replay using (
   release-coh; replayPre; replayW; ℰ-replay≺ᵛ; ℰ-replay≻ᵛ)

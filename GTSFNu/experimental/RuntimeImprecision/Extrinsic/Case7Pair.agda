@@ -21,7 +21,7 @@ open import proof.LR.Precision
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value;
   toRename-wk-eq)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡)
+  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★)
 open import proof.LR.CastLemma using (EnvAt; castˢ; fromW; fromW-≅; ren≡★;
   sealok-bind; toW; toW-≅; ≅ᶜ-⟨⟩ˢ)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (
@@ -35,8 +35,6 @@ open import experimental.RuntimeImprecision.Extrinsic.Expression using (
 open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
   fromℰ; selfP-id; selfPL-id; toℰ)
 open import proof.LR.SubstLemma using (from; to)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import proof.LR.ConvLemma using (∀-inj)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre-typed; pre≡)

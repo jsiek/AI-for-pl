@@ -38,7 +38,7 @@ open import proof.LR.Desc using (tt)
 open import proof.LR.World using (stay)
 open import proof.LR.Relation using (Dir; injOf; ≤′-trans; ≺; ≻)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; ℰᵍ-≡)
+  Typedᴿ-≡; entry-≡; ℰᵍ-≡; 𝒱-X★; SealedAt; star-X)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
   𝒱-mono)
 open import proof.LR.Expression using (tickR)
@@ -51,7 +51,7 @@ open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
   fromℰ; selfO-id; ℰ-stepL≤)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  rleaf; rr≡; 𝒱-X★; 𝒱-ren; 𝒱-substR)
+  rleaf; rr≡; 𝒱-ren; 𝒱-substR)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑)
 open import proof.LR.CastSubst using (Agree; agree-flip)
@@ -117,12 +117,12 @@ toAll d n {C′ = `∀ C₁} p b z r₁ w sh vr a f = only→𝒱 d n b z r₁ (
 -- a `★` value tagged at α, read through α's tag
 tagStar : ∀ d k w {Δ Δ′} {Φ : Corr Δ Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {α} {μ : Env∼ (ΔL w)} {g : μ ⊢ ＇ α ∼★} {W Vr}
-  → ℰnt d k w (tag w α) W Vr
+  → SealedAt d k w (tag w α) W Vr
   → 𝒱 d k (★⊑★ {Φ = Φ}) w δ
       (W ⟨ C._! ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩) Vr
-tagStar ≺ k w r = r
+tagStar ≺ k w {α = α} r = to (star-X ≺ k w α) r
 tagStar ≻ zero w r = tt
-tagStar ≻ (suc j) w r = r
+tagStar ≻ (suc j) w {α = α} r = to (star-X ≻ (suc j) w α) r
 
 star★ : ∀ d j w {Δ Δ′} {Φ : Corr Δ Δ′} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {V V′}
@@ -143,7 +143,7 @@ toKept d k w o {α} eqT s kept refl νX vX {nonstar-X} vl vr a =
   ℰ-value d k ★⊑★ w
     (vl 《 inj ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = X∼★ᵍ (trans νX refl) ⦄
       ⦃ Gns = nonstar-X ⦄ 》) vr
-    (tagStar d k w (subst (λ t → ℰnt d k w t _ _) (sym eqT)
+    (tagStar d k w (entry-≡ d k w (sym eqT)
       (from (𝒱-X★ d k o w) a)))
 toKept d k w o eqT s sealed⁺ refl νX () vl vr a
 toKept d k w o eqT s sealed⁻ () νX vX vl vr a
@@ -170,7 +170,7 @@ untagAt d j w o {α} eqT {g = g} vr
       ⦃ Gns = nonstar-X ⦄ wv))
     stay wv vr
     (to (𝒱-X★ d (suc j) o w)
-      (subst (λ t → ℰnt d (suc j) w t _ _) eqT a))
+      (entry-≡ d (suc j) w eqT (from (star-X d (suc j) w α) a)))
 untagAt d j w o eqT vr (tagged {Hᵍ = ‵ ι} wv a) =
   ℰ-blameStep d (suc j) (X⊑★ o) w (untagBad wv (λ ()))
 untagAt d j w o eqT vr (tagged {Hᵍ = ★⇒★} wv a) =

@@ -43,7 +43,7 @@ open import proof.LR.Desc using (tt)
 open import proof.LR.Relation using (Dir; ≺; ≻)
 open import proof.LR.Frame using (cast)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; ℰ-resp; ℰᵍ-≡)
+  entry-≡; ℰ-resp; ℰᵍ-≡; 𝒱-X★; SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   ℰ-bind₂ᵀ; ℰ-stepL; ℰ-value)
@@ -53,7 +53,7 @@ open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
   selfO-id; toℰ)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  RenI-↑; rleaf; rr≡; 𝒱-X★; 𝒱-ren; 𝒱-substR)
+  RenI-↑; rleaf; rr≡; 𝒱-ren; 𝒱-substR)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑)
 open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren)
@@ -61,7 +61,7 @@ open import proof.LR.CastCases2 using (castRen)
 open import experimental.RuntimeImprecision.Extrinsic.CompatLamOnly using (
   core★; no₀)
 open import experimental.RuntimeImprecision.Extrinsic.TyAppReveal using (
-  entrySealL; νOnly≺; νOnly≻)
+  νOnly≺; νOnly≻)
 open import experimental.RuntimeImprecision.Extrinsic.RevealSubst using (
   G→allOnly)
 open import proof.LR.CaseLInst using (castSR; inner; instAgree; instB★;
@@ -91,8 +91,8 @@ onlyOr0 d n {C′ = `∀ C₁} a z p w v = inj₁ (𝒱→only d n a z p (λ ())
 
 seal-entry : ∀ d k (w : World) {μ ν : Env∼ (ΔL w)} (s : SealEnv μ ν)
     {X u v} (x : Sealed u v) (eq : u ≡ ★∼X) (νX : ν ‼ X ≡ v) → v ≡ X♯
-  → ∀ {Bns V Vr} → 𝒟 d k w core★ V Vr
-  → ℰnt d k w (sealᴸ X ★ core★)
+  → ∀ {Bns V Vr} → 𝒱ᴿ d k w core★ V Vr
+  → SealedAt d k w (sealᴸ X ★ core★)
       (V ⟨ projVar {X = X} s x eq νX (id (＇ X)) Bns ⟩) Vr
 seal-entry d k w s kept refl νX () r
 seal-entry d k w s sealed⁻ refl νX refl r = (refl , refl) , r
@@ -102,7 +102,7 @@ seal-entry d k w s sealed⁺ () νX vX r
 toContents : ∀ d k (w : World) {Δ Δ′} {Φ : Corr Δ Δ′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V Vr}
   → 𝒱 d k (★⊑★ {Φ = Φ}) w δ V Vr
-  → 𝒟 d k w core★ V Vr
+  → 𝒱ᴿ d k w core★ V Vr
 toContents ≺ zero w r = tt
 toContents ≺ (suc k) w {Φ = Φ} {δ} {V} {Vr} r =
   𝒱-down ≺ (n≤1+n k) (★⊑★ {Φ = Φ}) w {δ} {V} {Vr} r
@@ -113,7 +113,7 @@ toContents ≻ (suc k) w r = r
 unsealℰ : ∀ d k (w : World) {Δ Δ′} {Φ : Corr Δ Δ′}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml W Vr}
   → Ml —→ W → Value W → Value Vr
-  → 𝒟 d k w core★ W Vr
+  → 𝒱ᴿ d k w core★ W Vr
   → ℰ d k (★⊑★ {Φ = Φ}) w δ Ml Vr
 unsealℰ ≺ zero w st vW vr r = ℰ-zero ≺ ★⊑★ w
 unsealℰ ≺ (suc k) w st vW vr r =
@@ -131,8 +131,7 @@ toNew : ∀ d k w {Δ Δ′} {Φs Φt : Corr Δ Δ′}
   → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
       (λ V → V ⟨ tagVar {X = α} s x eq νX (id (＇ α)) Ans ⟩) (λ V → V)
 toNew d k w o {α} lq s x eq νX vX vl vr a
-    with sealedL-inv (entrySealL {d} {k} {w}
-           (entry-≡ d k w lq (from (𝒱-X★ d k o w) a)))
+    with sealedL-inv (entry-≡ d k w lq (from (𝒱-X★ d k o w) a))
 toNew d k w o {α} lq s x eq νX vX vl vr a
     | W , (μ , m , refl) , r =
   unsealℰ d k w (unseal-at s x eq νX vX ⦃ m ⦄ (inner vl)) (inner vl) vr r

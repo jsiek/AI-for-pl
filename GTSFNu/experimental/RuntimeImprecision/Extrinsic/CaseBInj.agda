@@ -28,13 +28,15 @@ open import proof.LR.Steps using (more; none)
 open import proof.LR.Relation using (≤′-trans; ≺; ≻)
 open import proof.LR.Frame using (cast)
 open import proof.LR.PrecisionSubst using (substᵖ)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (𝒱-XY;
+  𝒱-X★)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (Gᵇ→Gᵇ≤;
   Gᵇ≤→Gᵇ; allPair-down; funRel-down; 𝒱≤-cast)
 open import proof.LR.Expression using (MFrame; mframe-steps; mframe-↠; mplug;
   renameMFrame; tickR)
 open import proof.LR.SubstLemma using (_⇔_; from; iff; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (SubI;
-  SubI-↑; sonly; spair; sr≡; ℰᵍ-map⁺; 𝒱-XY; 𝒱-X★; 𝒱-subst)
+  SubI-↑; sonly; spair; sr≡; ℰᵍ-map⁺; 𝒱-subst)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (𝒱-at)
 open import proof.LR.CaseBInj using (IsInjK; Lift; deadPairˢ; dp; inertRen;
   injOfK; isInjRen; ka; kf; l-all; l-bot; l-dead; l-fun)

@@ -18,14 +18,12 @@ open import proof.LR.Precision
 open import proof.LR.World using (stay)
 open import proof.LR.Relation using (_•ˢ_; ≤′-trans)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  entry-≡; ℰᵍ-map)
+  entry-≡; ℰᵍ-map; 𝒱-XY; 𝒱-X★)
 open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱≤-cast)
 open import proof.LR.ConvBase using (stay; step)
 open import experimental.RuntimeImprecision.Extrinsic.ConvBase using (
   ℰ-app-steps; ℰ-steps?)
 open import proof.LR.SubstLemma using (from; substᵗ-∘; to)
-open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (𝒱-XY;
-  𝒱-X★)
 open import experimental.RuntimeImprecision.Extrinsic.CastLemma using (CastRel)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World

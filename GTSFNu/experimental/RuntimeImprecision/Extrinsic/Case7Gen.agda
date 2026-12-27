@@ -39,7 +39,7 @@ open import proof.LR.Frame using (cast)
 open import proof.LR.WorldProps using (Step1-grows; coh-step; map-renameTy-id;
   map-renameTy-∘; ∘↪-idʳ; ∘↪-idˡ)
 open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡)
+  Typedᴿ-≡; entry-≡; leaf-ren≡; ℰᵍ-≡; 𝒱-XY; 𝒱-X★; SealedAt)
 open import experimental.RuntimeImprecision.Extrinsic.Expression using (
   Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-down; ℰ-value)
 open import proof.LR.ConvBase using (stay; step)
@@ -48,7 +48,7 @@ open import experimental.RuntimeImprecision.Extrinsic.IdentityCast using (
   fromℰ; toℰ)
 open import proof.LR.SubstLemma using (from; to)
 open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (RenI;
-  RenI-↑; ren-ty; rleaf; rr≡; 𝒱-XY; 𝒱-X★; 𝒱-ren)
+  RenI-↑; ren-ty; rleaf; rr≡; 𝒱-ren)
 open import proof.LR.PrecisionSubst using (renᵖ)
 open import experimental.RuntimeImprecision.Extrinsic.ConvLemma using (PreB;
   PreB-↑; pre≡)
@@ -88,8 +88,8 @@ Untag w β Vr W = ∀ {ν : Env∼ (storeR w)} {X} (s : ν ⊢★∼ ＇ X)
 
 -- a right value under a tag
 untagW : ∀ d n (w : World) {D} {β : TyVar (ΔR w)} {V Vr}
-  → Value Vr → 𝒟 d n w (tagᴿ D β) V Vr
-  → Σ[ W ∈ Term (storeR w) ] (Value W × Untag w β Vr W × 𝒟 d n w D V W)
+  → Value Vr → 𝒱ᴿ d n w (tagᴿ D β) V Vr
+  → Σ[ W ∈ Term (storeR w) ] (Value W × Untag w β Vr W × 𝒱ᴿ d n w D V W)
 untagW d n w (ƛ N) ()
 untagW d n w (Λ v) ()
 untagW d n w ($ κ) ()
@@ -109,9 +109,9 @@ untagW d n w (vW 《 seal 》) (() , r)
 
 -- the same under the left's seal
 untagE : ∀ d n (w : World) E {β} {Vl : Term (ΔL w)} {Vr}
-  → Value Vl → Value Vr → ℰnt d n w (tagE E β) Vl Vr
+  → Value Vl → Value Vr → SealedAt d n w (tagE E β) Vl Vr
   → Σ[ W ∈ Term (storeR w) ]
-      (Value W × Untag w β Vr W × ℰnt d n w E Vl W)
+      (Value W × Untag w β Vr W × SealedAt d n w E Vl W)
 untagE d n w (sealᴸ α A D) (ƛ N) vr ()
 untagE d n w (sealᴸ α A D) (Λ v) vr ()
 untagE d n w (sealᴸ α A D) ($ κ) vr ()
@@ -122,8 +122,8 @@ untagE d n w (sealᴸ α A D) (v 《 i 》) vr (is , r) =
 tagV : ∀ d n (w : World) E {β} {μ : Env∼ (storeR w)} {Y}
     (g′ : μ ⊢ ＇ Y ∼★) → toRenameᵗ (ιʷ w) Y ≡ β
   → ∀ {Vl : Term (ΔL w)} {Vr}
-  → Value Vl → ℰnt d n w E Vl Vr
-  → ℰnt d n w (tagE E β) Vl
+  → Value Vl → SealedAt d n w E Vl Vr
+  → SealedAt d n w (tagE E β) Vl
       (Vr ⟨ C._! ⦃ ＇ Y ⦄ ⦃ g′ ⦄ (C.id (＇ Y)) ⦃ nonstar-X ⦄ ⟩)
 tagV d n w (sealᴸ α A D) g′ eY (ƛ N) ()
 tagV d n w (sealᴸ α A D) g′ eY (Λ v) ()

@@ -48,14 +48,21 @@ mutual
   data Entry (ΔL ΔR : TyCtx) : Set₁ where
     sealᴸ : TyVar ΔL → Ty ΔL → RImp ΔL ΔR → Entry ΔL ΔR
 
-  data Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
-    interp : Vec (Entry ΔL ΔR) Δ → Vec (Ty ΔR) Δ′ → Interp Δ Δ′ ΔL ΔR
+  record Interp (Δ Δ′ ΔL ΔR : TyCtx) : Set₁ where
+    inductive
+    eta-equality
+    constructor interp
+    field
+      entries : Vec (Entry ΔL ΔR) Δ
+      rights : Vec (Ty ΔR) Δ′
+
+open Interp public
 
 leaf : ∀ {Δ Δ′ ΔL ΔR} → Interp Δ Δ′ ΔL ΔR → TyVar Δ → Entry ΔL ΔR
-leaf (interp es Bs) = lookup es
+leaf δ = lookup (entries δ)
 
 δr : ∀ {Δ Δ′ ΔL ΔR} → Interp Δ Δ′ ΔL ΔR → Δ′ ⇒ˢ ΔR
-δr (interp es Bs) = lookup Bs
+δr δ = lookup (rights δ)
 
 entryTy : ∀ {ΔL ΔR} → Entry ΔL ΔR → Ty ΔL
 entryTy (sealᴸ α A D) = ＇ α
@@ -152,6 +159,19 @@ module _ {ΔL₁ ΔL₂ ΔL₃ ΔR₁ ΔR₂ ΔR₃}
       → renI πL πR (renI ηL ηR δ) ≡ renI (πL ∘↪ ηL) (πR ∘↪ ηR) δ
     renI-∘ (interp es Bs) =
       cong₂ interp (renEs-∘ es) (map-renameTy-∘ πR ηR Bs)
+
+    leaf-∘ : ∀ {Δ Δ′} (δ : Interp Δ Δ′ ΔL₁ ΔR₁) X
+      → leaf (renI (πL ∘↪ ηL) (πR ∘↪ ηR) δ) X
+        ≡ leaf (renI πL πR (renI ηL ηR δ)) X
+    leaf-∘ δ X = cong (λ δ′ → leaf δ′ X) (sym (renI-∘ δ))
+
+-- a type read at renamed right types
+ren-rights : ∀ {Δ′ ΔR ΔR′} (σR : ΔR ↪ᵗ ΔR′) (Bs : Vec (Ty ΔR) Δ′) A
+  → renameᵗ (toRenameᵗ σR) (substᵗ (lookup Bs) A)
+    ≡ substᵗ (lookup (Vec.map (renameᵗ (toRenameᵗ σR)) Bs)) A
+ren-rights σR Bs A =
+  trans (renameᵗ-subst (toRenameᵗ σR) (lookup Bs) A)
+    (substᵗ-cong A (λ Y → sym (lookup-map Y _ Bs)))
 
 -- lookups commute with renaming
 module _ {ΔL ΔL′ ΔR ΔR′} (σL : ΔL ↪ᵗ ΔL′) (σR : ΔR ↪ᵗ ΔR′) where

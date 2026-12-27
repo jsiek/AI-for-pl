@@ -233,7 +233,7 @@ mutual
     → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extPairI (entryᴺ np) (＇ βᴺ np)
-            (renI wk↪ᵗ (ρᴺ np) (δ ↑ᴵ e)) ↑ᴵ e′))
+            ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
 
   -- only the left instantiates, at a new left name, tagged as the
@@ -284,7 +284,7 @@ mutual
     → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
         (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
           (extOnlyI (entryᴺ np)
-            (renI wk↪ᵗ (ρᴺ np) (δ ↑ᴵ e)) ↑ᴵ e′))
+            ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Wr •)
 
   allDeadStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}

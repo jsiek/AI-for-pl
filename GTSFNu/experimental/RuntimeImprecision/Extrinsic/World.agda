@@ -189,6 +189,17 @@ _↑ᴵ_ : ∀ {Δ Δ′} {w w′ : World}
   → Interp Δ Δ′ (ΔL w) (ΔR w) → w′ ⊒ w → Interp Δ Δ′ (ΔL w′) (ΔR w′)
 δ ↑ᴵ e = renI (ρL e) (ρR e) δ
 
+-- to the worlds with new names
+infixl 20 _↑ᴾ_ _↑ᴼ_
+
+_↑ᴾ_ : ∀ {Δ Δ′} {w : World} → Interp Δ Δ′ (ΔL w) (ΔR w) → (np : NewPair w)
+  → Interp Δ Δ′ (sucℕ (ΔL w)) (ΔRᴺ np)
+δ ↑ᴾ np = renI wk↪ᵗ (ρᴺ np) δ
+
+_↑ᴼ_ : ∀ {Δ Δ′} {w : World} → Interp Δ Δ′ (ΔL w) (ΔR w) → NewOnly w
+  → Interp Δ Δ′ (sucℕ (ΔL w)) (ΔR w)
+δ ↑ᴼ no = renI wk↪ᵗ id↪ᵗ δ
+
 ↑ᴵ-refl : ∀ {Δ Δ′} {w : World} (δ : Interp Δ Δ′ (ΔL w) (ΔR w))
   → δ ↑ᴵ ⊒-refl w ≡ δ
 ↑ᴵ-refl δ = renI-id δ

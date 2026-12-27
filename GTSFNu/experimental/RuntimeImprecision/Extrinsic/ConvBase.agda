@@ -1,0 +1,162 @@
+module experimental.RuntimeImprecision.Extrinsic.ConvBase where
+
+-- File Charter:
+--   * `proof.LR.ConvBase` over runtime imprecision: the definitions there
+--     that depend on worlds or interpretations.  The others are imported.
+
+open import Data.Fin using (suc; zero)
+open import Data.Maybe using (just; nothing)
+open import Data.Nat using (_≤_; suc; zero; ≤′-refl)
+open import Data.Nat.Properties using (n≤1+n; ≤-refl; ≤⇒≤′)
+open import Data.Product using (_,_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Types
+open import Coercion
+open import CastTerms using ($; Value; _·_; ƛ_; Λ_)
+import CastTerms as CT
+open import Reduction using (_—→_)
+open import proof.LR.Precision
+open import proof.LR.Frame using (app₂)
+open import proof.LR.World using (stay)
+open import proof.LR.Relation using (≤′-trans; ≺; ≻)
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
+  ℰᵍ-map)
+open import experimental.RuntimeImprecision.Extrinsic.Monotone using (𝒱-down;
+  𝒱≤-cast)
+open import proof.LR.Expression using (MFrame; mplug; renameMFrame)
+open import experimental.RuntimeImprecision.Extrinsic.Expression using (
+  ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-stepL; ℰ-stepR; ℰ-value)
+open import experimental.RuntimeImprecision.Extrinsic.SubstLemma using (
+  ℰᵍ-zero)
+open import proof.LR.ConvBase using (ConB; RConv; RStep; _—→?_; stay; step)
+open import experimental.RuntimeImprecision.Extrinsic.Syntax
+open import experimental.RuntimeImprecision.Extrinsic.World
+open import experimental.RuntimeImprecision.Extrinsic.Relation
+
+private
+  variable
+    Δ Δ′ ΘL ΘR : TyCtx
+
+------------------------------------------------------------------------
+-- At most one pure step on each side
+------------------------------------------------------------------------
+
+ℰ-≡ : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {Ml Ml′ Mr Mr′}
+  → Ml ≡ Ml′ → Mr ≡ Mr′ → ℰ d n p w δ Ml Mr → ℰ d n p w δ Ml′ Mr′
+ℰ-≡ d n p w δ refl refl r = r
+
+-- the expression relation at stage zero
+ℰ-zero : ∀ d {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Ml Mr} → ℰ d zero p w δ Ml Mr
+ℰ-zero d p w {δ} = ℰᵍ-zero d w {VR = λ le w′ e → 𝒱≤ d le p w′ (δ ↑ᴵ e)}
+
+-- the left is already a value
+ℰ-stepR? : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+  → ∀ {Vl Mr Vr} → Mr —→? Vr → Value Vl → Value Vr
+  → 𝒱 d n p w δ Vl Vr → ℰ d n p w δ Vl Mr
+ℰ-stepR? d n p w stay vl vr r = ℰ-value d n p w vl vr r
+ℰ-stepR? ≺ n p w (step s) vl vr r =
+  ℰ-stepR ≺ n p w s (ℰ-value ≺ n p w vl vr r)
+ℰ-stepR? ≻ zero p w (step s) vl vr r = ℰ-zero ≻ p w
+ℰ-stepR? ≻ (suc k) p w (step s) vl vr r =
+  ℰ-stepR ≻ k p w s (ℰ-value ≻ k p w vl vr (𝒱-down ≻ (n≤1+n k) p w r))
+
+ℰ-steps? : ∀ d n {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+  → ∀ {Ml Mr Vl Vr} → Ml —→? Vl → Mr —→? Vr → Value Vl → Value Vr
+  → 𝒱 d n p w δ Vl Vr → ℰ d n p w δ Ml Mr
+ℰ-steps? d n p w stay sr vl vr r = ℰ-stepR? d n p w sr vl vr r
+ℰ-steps? ≺ zero p w (step s) sr vl vr r = ℰ-zero ≺ p w
+ℰ-steps? ≺ (suc k) p w (step s) sr vl vr r =
+  ℰ-stepL ≺ k p w s
+    (ℰ-stepR? ≺ k p w sr vl vr (𝒱-down ≺ (n≤1+n k) p w r))
+ℰ-steps? ≻ n p w (step s) sr vl vr r =
+  ℰ-stepL ≻ n p w s (ℰ-stepR? ≻ n p w sr vl vr r)
+
+------------------------------------------------------------------------
+-- Applications of converted functions
+------------------------------------------------------------------------
+
+-- the argument, the application, and the conversion of the result
+app-core : ∀ d s {Φ : Corr Δ Δ′} {A A′ B B′} (p : Φ ⊢ A ⊑ A′)
+    (q : Φ ⊢ B ⊑ B′) w {δ₁ δ₂ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {Vl Vr Ul Ur} (vl : Value Vl) (vr : Value Vr)
+    (FL : MFrame (ΔL w)) (FR : MFrame (storeR w))
+  → Typedᴿ w (substᵗ (δr δ₁) A′) Ur
+  → ℰ d s p w δ₁ Ul Ur
+  → funRel d s p q w δ₁ Vl Vr
+  → (∀ {w′} (e : w′ ⊒ w) {k} → k ≤ s → ∀ {Ql Qr} → Value Ql → Value Qr
+       → 𝒱 d k q w′ (δ₁ ↑ᴵ e) Ql Qr
+       → ℰ d k q w′ (δ₂ ↑ᴵ e) (mplug (renameMFrame (ρL e) FL) Ql)
+           (mplug (renameMFrame (ρS e) FR) Qr))
+  → ℰ d s q w δ₂ (mplug FL (Vl · Ul)) (mplug FR (Vr · Ur))
+app-core d s {A′ = A′} p q w {δ₁} {δ₂} vl vr FL FR tU inner f K =
+  ℰ-bind₂ d s q q w {δ₁ = δ₁} {δ₂ = δ₂} FL FR
+    (ℰ-bind₂ᵀ d s p q w {δ₁ = δ₁} {δ₂ = δ₁}
+      (just (app₂ _ vl)) (just (app₂ _ vr)) tU inner K₁)
+    K
+  where
+  K₁ : ∀ {w′} (e : w′ ⊒ w) {k} → k ≤ s → ∀ {Pl Pr} → Value Pl → Value Pr
+    → 𝒱 d k p w′ (δ₁ ↑ᴵ e) Pl Pr
+    → Typedᴿ w′ (substᵗ (δr (δ₁ ↑ᴵ e)) A′) Pr → _
+  K₁ e {k} k≤s {Pl} {Pr} pl pr r tP =
+    ℰᵍ-map d k _
+      (λ le′ w″ e′ V V′ → 𝒱≤-cast d (≤′-trans le′ (≤⇒≤′ k≤s)) le′ q w″)
+      (f e (≤⇒≤′ k≤s) Pl Pr pl pr (𝒱≤-cast d ≤′-refl (≤⇒≤′ k≤s) p _ r)
+        tP)
+
+-- the stages of an application's step: the counted side steps, unless
+-- in `≻` the right does not convert
+ℰ-app-steps : ∀ d {n N} {Φ : Corr Δ Δ′} {B B′} (q : Φ ⊢ B ⊑ B′) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (rc : RConv (storeR w))
+    {Ml Ml′ Mr Mr′}
+  → n ≤ N → Ml —→ Ml′ → RStep rc Mr Mr′
+  → (∀ {s} → s ≤ n → ConB d rc s N → ℰ d s q w δ Ml′ Mr′)
+  → ℰ d n q w δ Ml Mr
+ℰ-app-steps ≺ {zero} q w rc le sl sr k = ℰ-zero ≺ q w
+ℰ-app-steps ≺ {suc n} q w nothing le sl refl k =
+  ℰ-stepL ≺ n q w sl (k (n≤1+n n) le)
+ℰ-app-steps ≺ {suc n} q w (just c) le sl sr k =
+  ℰ-stepL ≺ n q w sl (ℰ-stepR ≺ n q w sr (k (n≤1+n n) le))
+ℰ-app-steps ≻ {n} q w nothing le sl refl k =
+  ℰ-stepL ≻ n q w sl (k ≤-refl le)
+ℰ-app-steps ≻ {zero} q w (just c) le sl sr k = ℰ-zero ≻ q w
+ℰ-app-steps ≻ {suc n} q w (just c) le sl sr k =
+  ℰ-stepL ≻ (suc n) q w sl (ℰ-stepR ≻ n q w sr (k (n≤1+n n) le))
+
+------------------------------------------------------------------------
+-- Relations that do not read the interpretation
+------------------------------------------------------------------------
+
+module _ {Φ : Corr Δ Δ′} {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {Vl Vr} where
+
+  ★★-δ : ∀ d n → 𝒱 d n (★⊑★ {Φ = Φ}) w δ Vl Vr
+    → 𝒱 d n (★⊑★ {Φ = Φ}) w δ′ Vl Vr
+  ★★-δ ≺ n r = r
+  ★★-δ ≻ zero r = r
+  ★★-δ ≻ (suc k) r = r
+
+  ι★-δ : ∀ d n {ι} → 𝒱 d n (ι⊑★ {Φ = Φ} {ι = ι}) w δ Vl Vr
+    → 𝒱 d n (ι⊑★ {Φ = Φ} {ι = ι}) w δ′ Vl Vr
+  ι★-δ ≺ n r = r
+  ι★-δ ≻ zero r = r
+  ι★-δ ≻ (suc k) r = r
+
+  ιι-δ : ∀ d n {ι} → 𝒱 d n (ι⊑ι {Φ = Φ} {ι = ι}) w δ Vl Vr
+    → 𝒱 d n (ι⊑ι {Φ = Φ} {ι = ι}) w δ′ Vl Vr
+  ιι-δ ≺ n r = r
+  ιι-δ ≻ n r = r
+
+-- the right side of `⇒⊑★`: a function injected into `★`
+funStar-map : ∀ {d n} {Φ : Corr Δ Δ′} {A B} {p : Φ ⊢ A ⊑ ★} {q : Φ ⊢ B ⊑ ★}
+    {w} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vl′ Vr}
+  → (∀ {Wr} → Value Wr → funRel d n p q w δ Vl Wr
+       → funRel d n p q w δ′ Vl′ Wr)
+  → Value Vr → funStar d n p q w δ Vl Vr → funStar d n p q w δ′ Vl′ Vr
+funStar-map f (v CT.《 i 》) (inj , r) = inj , f v r
+funStar-map f (CT.ƛ N) ()
+funStar-map f (CT.Λ v) ()
+funStar-map f (CT.$ k) ()

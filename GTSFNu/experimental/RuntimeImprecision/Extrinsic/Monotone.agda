@@ -3,8 +3,6 @@ module experimental.RuntimeImprecision.Extrinsic.Monotone where
 -- File Charter:
 --   * Monotonicity (`𝒱-mono`) and downward closure (`𝒱-down`) of the
 --     value relation over runtime imprecision, as `proof.LR.Monotone`.
---   * Interpretations are data, so interpretations that agree are equal,
---     and no lemma says that the relation respects equivalent ones.
 
 open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s; _≤′_; ≤′-refl;
   ≤′-step)
@@ -32,6 +30,7 @@ open import proof.LR.Monotone using (IsSeal-rename; IsSealᴿ-rename;
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
 open import experimental.RuntimeImprecision.Extrinsic.World
 open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import experimental.RuntimeImprecision.Extrinsic.InterpProps
 
 private
   variable
@@ -41,51 +40,10 @@ private
 -- Equal interpretations and terms
 ------------------------------------------------------------------------
 
-𝒱≤-≡ : ∀ d {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A A′}
-    (p : Φ ⊢ A ⊑ A′) w {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → δ ≡ δ′ → 𝒱≤ d le p w δ V V′ → 𝒱≤ d le p w δ′ V V′
-𝒱≤-≡ d le p w refl r = r
-
 Gᵇ≤-≡ : ∀ d {m n} (le : m ≤′ n) {Φ : Corr Δ Δ′} {A}
     (p : Φ ⊢ A ⊑ ★) w {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
   → δ ≡ δ′ → Gᵇ≤ d le p w δ V V′ → Gᵇ≤ d le p w δ′ V V′
 Gᵇ≤-≡ d le p w refl r = r
-
-Typedᴿ-≡ : ∀ {w : World} {δ δ′ : Interp Δ Δ′ (ΔL w) (ΔR w)} (A′ : Ty Δ′)
-    {V} → δ ≡ δ′
-  → Typedᴿ w (substᵗ (δr δ) A′) V → Typedᴿ w (substᵗ (δr δ′) A′) V
-Typedᴿ-≡ A′ refl t = t
-
-Arrive-map : ∀ {ΔL′ ΔR′} {n n′ : ℕ} {w : World}
-    {χsL : StoreChanges (ΔL w) ΔL′} {χsR : StoreChanges (storeR w) ΔR′}
-    {VR VR′ : VRel n w} {le : n′ ≤′ n} {Vl Vr}
-  → (∀ {n″} (le′ : n″ ≤′ n) w′ (e : w′ ⊒ w) V V′
-       → VR le′ w′ e V V′ → VR′ le′ w′ e V V′)
-  → Arrive n n′ w χsL χsR VR le Vl Vr
-  → Arrive n n′ w χsL χsR VR′ le Vl Vr
-Arrive-map f (Δ′ , p′ , ρ , st , tags , ok , v) =
-  Δ′ , p′ , ρ , st , tags , ok , f _ _ _ _ _ v
-
-ℰᵍ-map : ∀ d n w {VR VR′ : VRel n w}
-  → (∀ {n′} (le : n′ ≤′ n) w′ (e : w′ ⊒ w) V V′
-       → VR le w′ e V V′ → VR′ le w′ e V V′)
-  → ∀ {Ml Mr} → ℰᵍ d n w VR Ml Mr → ℰᵍ d n w VR′ Ml Mr
-ℰᵍ-map ≺ n w f (inj₁ r) = inj₁ r
-ℰᵍ-map ≺ n w f (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
-ℰᵍ-map ≺ n w f (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΔR′ , χsR , Vr ,
-    eq , sl , sr , vl , vr , a))) =
-  inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΔR′ , χsR , Vr ,
-    eq , sl , sr , vl , vr , Arrive-map {χsL = χsL} {χsR = χsR} f a))
-ℰᵍ-map ≻ n w f (inj₁ r) = inj₁ r
-ℰᵍ-map ≻ n w f (inj₂ (inj₁ b)) = inj₂ (inj₁ b)
-ℰᵍ-map ≻ n w f (inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΔR′ , χsR , Vr ,
-    eq , sl , sr , vl , vr , a))) =
-  inj₂ (inj₂ (k , n′ , le , ΔL′ , χsL , Vl , ΔR′ , χsR , Vr ,
-    eq , sl , sr , vl , vr , Arrive-map {χsL = χsL} {χsR = χsR} f a))
-
-ℰᵍ-≡ : ∀ {d n w} {VR : VRel n w} {Ml Ml′ Mr Mr′}
-  → Ml ≡ Ml′ → Mr ≡ Mr′ → ℰᵍ d n w VR Ml Mr → ℰᵍ d n w VR Ml′ Mr′
-ℰᵍ-≡ refl refl r = r
 
 ------------------------------------------------------------------------
 -- Stage-bounded helpers depend only on the stage
@@ -129,11 +87,11 @@ funRel-mono d n {A′ = A′} p q e {δ} {Vl} {Vr} f e′ le Wl Wr vl vr a t =
     (cong (_· Wr) (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
-        𝒱≤-≡ d (≤′-trans le′ le) q w″
+        𝒱≤-resp d (≤′-trans le′ le) q w″
           (cong (_↑ᴵ e″) (sym (↑ᴵ-trans δ e′ e))))
       (f (⊒-trans e′ e) le Wl Wr vl vr
-        (𝒱≤-≡ d le p _ (↑ᴵ-trans δ e′ e) a)
-        (Typedᴿ-≡ A′ (↑ᴵ-trans δ e′ e) t)))
+        (𝒱≤-resp d le p _ (↑ᴵ-trans δ e′ e) a)
+        (Typedᴿ-resp A′ (↑ᴵ-trans δ e′ e) t)))
 
 allPair-mono : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -144,7 +102,7 @@ allPair-mono d n p e {δ} {Vl} {Vr} f e′ le np =
     (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
-        𝒱≤-≡ d (≤′-trans le′ le) p w″
+        𝒱≤-resp d (≤′-trans le′ le) p w″
           (cong (λ η → extPairI (entryᴺ np) (＇ βᴺ np)
             (renI wk↪ᵗ (ρᴺ np) η) ↑ᴵ e″) (sym (↑ᴵ-trans δ e′ e))))
       h))
@@ -159,7 +117,7 @@ allOnly-mono d n p e {δ} {Vl} {Vr} f e′ le no =
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
-        𝒱≤-≡ d (≤′-trans le′ le) p w″
+        𝒱≤-resp d (≤′-trans le′ le) p w″
           (cong (λ η → extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ η) ↑ᴵ e″)
             (sym (↑ᴵ-trans δ e′ e))))
       h))
@@ -174,11 +132,12 @@ allLink-mono d n {Y = Y} p e {δ} {Vl} {Vr} f e′ le nl =
     (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
-        𝒱≤-≡ d (≤′-trans le′ le) p w″
+        𝒱≤-resp d (≤′-trans le′ le) p w″
           (cong (λ η → extOnlyI (entryᴸ nl) (renI wk↪ᵗ id↪ᵗ η) ↑ᴵ e″)
             (sym (↑ᴵ-trans δ e′ e))))
       h))
-    (f (⊒-trans e′ e) le (NewLink-≡ (cong (λ η → δr η Y) (↑ᴵ-trans δ e′ e)) nl))
+    (f (⊒-trans e′ e) le
+        (NewLink-≡ (cong (λ η → δr η Y) (↑ᴵ-trans δ e′ e)) nl))
 
 allOnlyG-mono : ∀ d n {Φ : Corr Δ Δ′} {A} (p : only Φ ⊢ A ⊑ ★)
     {w w′} (e : w′ ⊒ w) {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr}
@@ -205,7 +164,7 @@ allDead-mono d n p e {δ} {Vl} {Vr} f e′ le np =
     (cong _• (sym (renameᵗᵐ-∘ (ρS e′) (ρS e) Vr)))
     (ℰᵍ-map d _ _
       (λ le′ w″ e″ V V′ →
-        𝒱≤-≡ d (≤′-trans le′ le) p w″
+        𝒱≤-resp d (≤′-trans le′ le) p w″
           (cong (λ η → extOnlyI (entryᴺ np) (renI wk↪ᵗ (ρᴺ np) η) ↑ᴵ e″)
             (sym (↑ᴵ-trans δ e′ e))))
       h))

@@ -1,0 +1,8 @@
+// Bug C3: concatenate's `int length = a->length + b->length;` overflows
+// (signed overflow, undefined behaviour) when the result reaches 2^31
+// characters: 31 doublings of a one-character string.
+var s = "a";
+for (var i = 0; i < 31; i = i + 1) {
+  s = s + s;
+}
+print "unreachable";

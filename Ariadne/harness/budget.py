@@ -29,9 +29,17 @@ next reset is a week later.  `resets_at` comes from `/usage` (read with
 `claude -p /usage`, a local command with no model call) when it can be
 read, else a week after the ledger was started.
 
+`book` charges an agent that ran outside the ledger (a Claude Code
+subagent): its JSONL transcript is priced with PRICES, each message id
+counted once, with no reservation.  The booking (label, transcript
+path, cost) is kept in `bookings`, and a transcript is booked once.
+
     python3 budget.py show
     python3 budget.py usage            # read /usage (no tokens)
     python3 budget.py calibrate --percent P --since YYYY-MM-DD
+    python3 budget.py book --role ROLE --transcript FILE [--label TEXT]
+    python3 budget.py snapshot [--to PATH]   # commit copy, ../ledger/
+    python3 budget.py restore [--from PATH]  # only if no live ledger
 """
 import argparse
 import contextlib
@@ -42,11 +50,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARIADNE = os.path.dirname(HERE)
 PATH = os.path.join(ARIADNE, "runs", "budget.json")
+# The committed copy of the ledger (`snapshot`, `restore`).
+SNAPSHOT = os.path.join(ARIADNE, "ledger", "budget.json")
 
 CAP_PCT = 20.0
 WARN_PCT = 15.0
@@ -68,6 +79,13 @@ MODEL_FIELDS = {"inputTokens": "input_tokens",
                 "cacheCreationInputTokens": "cache_creation_input_tokens",
                 "cacheReadInputTokens": "cache_read_input_tokens"}
 ROLES = ("prover", "annotator")
+# Opus 5.5 list prices, $ per million tokens (fitted exactly to the 2026-11
+# picol runs' costs; raw input assumed write/2).  Other models are priced
+# with them too, marked estimated.
+PRICED_MODEL = "claude-opus-5-5"
+PRICES = {"input_tokens": 4.0, "output_tokens": 20.0,
+          "cache_read_input_tokens": 0.2, "ephemeral_1h_input_tokens": 8.0,
+          "ephemeral_5m_input_tokens": 5.0}
 
 
 def now_utc():
@@ -89,11 +107,49 @@ def new_ledger(now):
         "week_started": iso(now),
         "week": {r: {} for r in ROLES}, "free": {},
         "usage_readings": [], "past_weeks": [], "refusals": [],
-        "pending": {}}
+        "pending": {}, "bookings": []}
 
 
 def tokens_of(usage):
     return sum(int(usage.get(k) or 0) for k in TOKEN_FIELDS)
+
+
+def usage_usd(u):
+    """The cost of one response's usage."""
+    cc = u.get("cache_creation") or {}
+    w1h = cc.get("ephemeral_1h_input_tokens")
+    w5m = cc.get("ephemeral_5m_input_tokens", 0)
+    if w1h is None:  # no breakdown: count every cache write as 1h
+        w1h, w5m = u.get("cache_creation_input_tokens") or 0, 0
+    n = dict(u, ephemeral_1h_input_tokens=w1h, ephemeral_5m_input_tokens=w5m)
+    return sum(int(n.get(k) or 0) * p for k, p in PRICES.items()) / 1e6
+
+
+def transcript_usage(path):
+    """{model: {the four token fields, cost_usd}} of a Claude Code JSONL
+    transcript, each message id counted once (its usage with the most
+    output tokens); a model other than PRICED_MODEL is marked estimated."""
+    msgs = {}
+    for line in open(path):
+        m = json.loads(line).get("message")
+        if not isinstance(m, dict) or not (m.get("id") and m.get("usage")):
+            continue
+        old = msgs.get(m["id"])
+        if old is None or (m["usage"].get("output_tokens") or 0) > (
+                old["usage"].get("output_tokens") or 0):
+            msgs[m["id"]] = m
+    out = {}
+    for m in msgs.values():
+        e = out.setdefault(m.get("model"), {
+            **{k: 0 for k in TOKEN_FIELDS}, "cost_usd": 0.0})
+        for k in TOKEN_FIELDS:
+            e[k] += int(m["usage"].get(k) or 0)
+        e["cost_usd"] += usage_usd(m["usage"])
+    for model, e in out.items():
+        e["cost_usd"] = round(e["cost_usd"], 6)
+        if model != PRICED_MODEL:
+            e["estimated"] = True
+    return out
 
 
 def by_model(result, model):
@@ -180,6 +236,34 @@ class Ledger:
         with self._open() as d:
             return copy.deepcopy(d)
 
+    def save(self, to=SNAPSHOT):
+        """Write the ledger to `to` (the copy that is committed); refused
+        if there is no ledger or a reservation is pending (a run is in
+        progress)."""
+        if not os.path.exists(self.path):
+            raise ValueError("no ledger at " + self.path)
+        d = self.snapshot()
+        if d["pending"]:
+            raise ValueError(f"{len(d['pending'])} reservation(s) pending: "
+                             "a run is in progress; snapshot after it")
+        os.makedirs(os.path.dirname(os.path.abspath(to)), exist_ok=True)
+        with open(to, "w") as f:
+            json.dump(d, f, indent=1)
+            f.write("\n")
+
+    def restore(self, src=SNAPSHOT):
+        """Write the snapshot `src` to the ledger's path; refused if the
+        ledger exists."""
+        d = json.load(open(src))
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if os.path.exists(self.path):
+                raise ValueError("ledger exists, not overwritten: "
+                                 + self.path)
+            with open(self.path, "w") as f:
+                json.dump(d, f, indent=1)
+
     def summary(self):
         d = self.snapshot()
         return {"usd": round(self._usd(d), 4),
@@ -238,25 +322,44 @@ class Ledger:
                 "cost_usd": est_usd or 0.0, "estimated": True}}
         with self._open() as d:
             d["pending"].pop(reservation, None)
-            usd = tokens = 0
-            for m, u in model_usage.items():
-                e = d["week"][role].setdefault(m, {
-                    "calls": 0, "tokens": 0, "cost_usd": 0.0,
-                    **{k: 0 for k in TOKEN_FIELDS}})
-                e["calls"] += 1
-                n = tokens_of(u)
-                e["tokens"] += n
-                tokens += n
-                for k in TOKEN_FIELDS:
-                    e[k] += int(u.get(k) or 0)
-                c = float(u.get("cost_usd") or 0)
-                e["cost_usd"] = round(e["cost_usd"] + c, 6)
-                usd += c
-                if u.get("estimated"):
-                    e["estimated_calls"] = e.get("estimated_calls", 0) + 1
-            pct = self._pct(d)
-            return {"usd": round(usd, 6), "tokens": tokens,
-                    "pct": round(pct, 3), "warning": pct >= d["warn_pct"]}
+            return self._add(d, role, model_usage)
+
+    def book(self, role, transcript, label=""):
+        """Charge a Claude Code transcript (an agent that ran outside the
+        ledger), with no reservation; refused if already booked."""
+        assert role in ROLES, role
+        path = os.path.abspath(transcript)
+        mu = transcript_usage(path)
+        with self._open() as d:
+            books = d.setdefault("bookings", [])
+            if any(b["transcript"] == path for b in books):
+                raise ValueError("already booked: " + path)
+            c = self._add(d, role, mu)
+            books.append({"at": iso(self.now()), "role": role,
+                          "label": label, "transcript": path,
+                          "usd": c["usd"], "models": mu})
+            return c
+
+    def _add(self, d, role, model_usage):
+        usd = tokens = 0
+        for m, u in model_usage.items():
+            e = d["week"][role].setdefault(m, {
+                "calls": 0, "tokens": 0, "cost_usd": 0.0,
+                **{k: 0 for k in TOKEN_FIELDS}})
+            e["calls"] += 1
+            n = tokens_of(u)
+            e["tokens"] += n
+            tokens += n
+            for k in TOKEN_FIELDS:
+                e[k] += int(u.get(k) or 0)
+            c = float(u.get("cost_usd") or 0)
+            e["cost_usd"] = round(e["cost_usd"] + c, 6)
+            usd += c
+            if u.get("estimated"):
+                e["estimated_calls"] = e.get("estimated_calls", 0) + 1
+        pct = self._pct(d)
+        return {"usd": round(usd, 6), "tokens": tokens,
+                "pct": round(pct, 3), "warning": pct >= d["warn_pct"]}
 
     def log_free(self, model, usage):
         """Log a free model's tokens ({prompt_tokens, completion_tokens});
@@ -431,14 +534,36 @@ def main():
                    help="the day of the last weekly reset, YYYY-MM-DD")
     c.add_argument("--usd", type=float,
                    help="the cost, instead of running ccusage")
+    b = sub.add_parser("book", help="charge a Claude Code JSONL transcript")
+    b.add_argument("--role", choices=ROLES, required=True)
+    b.add_argument("--transcript", required=True)
+    b.add_argument("--label", default="")
+    s = sub.add_parser("snapshot", help="copy the ledger to a file to "
+                       "commit; refused while a run is in progress")
+    s.add_argument("--to", default=SNAPSHOT)
+    r = sub.add_parser("restore", help="copy a snapshot to the ledger; "
+                       "refused if the ledger exists")
+    r.add_argument("--from", dest="src", default=SNAPSHOT)
     a = ap.parse_args()
     L = Ledger(a.ledger)
-    if a.cmd == "show":
+    if a.cmd in ("snapshot", "restore"):
+        try:
+            if a.cmd == "snapshot":
+                L.save(a.to)
+                print("wrote " + a.to)
+            else:
+                L.restore(a.src)
+                print("wrote " + a.ledger)
+        except ValueError as e:
+            sys.exit(f"budget.py {a.cmd}: {e}")
+    elif a.cmd == "show":
         print(json.dumps(L.summary(), indent=1))
     elif a.cmd == "usage":
         u = weekly_usage()
         print(json.dumps(u))
         L.record_reading(u, "budget.py usage")
+    elif a.cmd == "book":
+        print(json.dumps(L.book(a.role, a.transcript, a.label), indent=1))
     else:
         if a.usd is None:
             usd, src = ccusage_cost(run_ccusage(a.since)), " ".join(CCUSAGE)

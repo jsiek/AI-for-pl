@@ -1,0 +1,14 @@
+# The open VM bodies after the initString invariant change (135 of 164
+# proved; ../proofs/status.out).  Owner-approved 2026-12-12 ("Go ahead
+# with the next runs on the 30 open bodies"); runs beside split5
+# (compiler, objects), merged by hand afterwards.  Launched with
+# ARIADNE_TIMEOUT=3600: grpB.v takes about 1800 s with other builds
+# running.
+usd = 50.0
+seconds = 72000
+
+[[group]]
+name = "vm"
+file = "grp_run.v"
+functions = ["errorTrace", "captureUpvalue", "concatenate", "run",
+             "clox_main"]

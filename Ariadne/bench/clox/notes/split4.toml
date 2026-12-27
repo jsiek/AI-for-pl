@@ -1,0 +1,55 @@
+# The four split runs after the redesign (DESIGN_WORLD.md), $50 each
+# (owner, 2026-12-09).  python3 Ariadne/ariadne/cli.py split clox
+# Ariadne/bench/clox/notes/split4.toml --from Ariadne/bench/clox/proofs
+usd = 50.0
+seconds = 72000
+
+# (1) objects, tables, strings, value arrays and chunks
+[[group]]
+name = "objects"
+file = "grp_objects.v"
+functions = ["copyValue", "writeValueArray", "writeChunk", "addConstant",
+             "allocateString", "takeString", "copyString", "printObject",
+             "printValue", "freeObject", "freeObjects",
+             "newFunction", "newNative", "newClass", "newInstance",
+             "newUpvalue", "newBoundMethod", "newClosure",
+             "findEntry", "tableGet", "tableDelete", "adjustCapacity",
+             "tableSet", "tableAddAll", "tableFindString"]
+
+# (2) the compiler, and the scanner functions whose specs now give the token
+[[group]]
+name = "compiler"
+file = "grp_compiler.v"
+functions = ["identifier", "scanNumber", "scanString", "scanToken",
+             "errorAt", "error", "errorAtCurrent", "advance",
+             "consume", "check", "match", "emitByte", "emitBytes", "emitLoop",
+             "emitJump", "emitReturn", "makeConstant", "emitConstant",
+             "patchJump", "initCompiler", "endCompiler", "endScope",
+             "identifierConstant", "resolveLocal", "addUpvalue",
+             "resolveUpvalue", "addLocal", "declareVariable", "parseVariable",
+             "markInitialized", "defineVariable", "argumentList", "and_",
+             "binary", "call_", "dot", "literal", "grouping", "number", "or_",
+             "string", "namedVariable", "variable", "syntheticToken", "super_",
+             "this_", "unary", "parsePrecedence", "expression", "block",
+             "function", "method", "classDeclaration", "funDeclaration",
+             "varDeclaration", "expressionStatement", "forStatement",
+             "ifStatement", "printStatement", "returnStatement",
+             "whileStatement", "synchronize", "declaration", "statement",
+             "compile"]
+
+# (3) the VM's helpers
+[[group]]
+name = "vmhelp"
+file = "grp_vmhelp.v"
+functions = ["errorTrace", "runtimeError", "nameError", "arityError",
+             "defineNative", "initVM", "freeVM", "push", "pop", "call",
+             "callValue", "invokeFromClass", "invoke", "bindMethod",
+             "captureUpvalue", "closeUpvalues", "defineMethod", "concatenate",
+             "readShort", "readConstant", "readString", "readUpvalue"]
+
+# (4) run and the driver
+[[group]]
+name = "run"
+file = "grp_run.v"
+functions = ["run", "interpret", "repl", "fileError", "readFile", "runFile",
+             "clox_main"]

@@ -1,0 +1,123 @@
+# clox: semax_prog for clox_vst.c, every internal funspec the agent's;
+# the frozen specs pinned in Gprog.  See ../../ariadne/targets.py.
+
+[[target]]
+name = "clox"
+lib = "Clox"
+c = "clox_full.c"
+proof = "verif_clox.v"
+task = "bench/clox/TASK.md"
+cap_usd = 50.0
+lint = ["spec_clox"]
+preamble = ["#[local] Existing Instance NullExtension.Espec."]
+goals = { prog_correct = "semax_prog Clox.clox_full.prog tt Clox.spec_clox.Vprog Gprog" }
+extra = [
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._realloc Gprog = Some (snd Clox.spec_clox.realloc_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fopen Gprog = Some (snd Clox.spec_clox.fopen_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fclose Gprog = Some (snd Clox.spec_clox.fclose_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fputs Gprog = Some (snd Clox.spec_clox.fputs_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fread Gprog = Some (snd Clox.spec_clox.fread_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fwrite Gprog = Some (snd Clox.spec_clox.fwrite_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fgets Gprog = Some (snd Clox.spec_clox.fgets_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._strtod Gprog = Some (snd Clox.spec_clox.strtod_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._fmt_number Gprog = Some (snd Clox.spec_clox.fmt_number_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._clock_seconds Gprog = Some (snd Clox.spec_clox.clock_seconds_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._memcpy Gprog = Some (snd Clox.spec_clox.memcpy_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._memcmp Gprog = Some (snd Clox.spec_clox.memcmp_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._strlen Gprog = Some (snd Clox.spec_clox.strlen_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._clox_main Gprog = Some (snd Clox.spec_clox.clox_main_spec). Proof. reflexivity. Qed.",
+  "Goal VST.veric.initial_world.find_id Clox.clox_full._main Gprog = Some (snd Clox.spec_clox.main_spec). Proof. reflexivity. Qed.",
+]
+
+[target.files."clox_full.c"]
+preprocess = ["bench/clox/clox_vst.c"]
+includes = ["bench/clox/c", "libc/musl-1.2.6/obj/shim", "libc/musl-1.2.6/arch/x86_64",
+            "libc/musl-1.2.6/arch/generic", "libc/musl-1.2.6/obj/include",
+            "libc/musl-1.2.6/include"]
+
+[target.files."spec_clox.v"]
+copy = "bench/clox/spec_clox.v"
+libc = true
+
+[target.files."clox_vst.c"]
+copy = "bench/clox/clox_vst.c"
+check = false
+
+[target.files."trusted.c"]
+copy = "bench/clox/trusted.c"
+check = false
+
+[target.files."chunk.c"]
+copy = "bench/clox/c/chunk.c"
+check = false
+
+[target.files."chunk.h"]
+copy = "bench/clox/c/chunk.h"
+check = false
+
+[target.files."common.h"]
+copy = "bench/clox/c/common.h"
+check = false
+
+[target.files."compiler.c"]
+copy = "bench/clox/c/compiler.c"
+check = false
+
+[target.files."compiler.h"]
+copy = "bench/clox/c/compiler.h"
+check = false
+
+[target.files."main.c"]
+copy = "bench/clox/c/main.c"
+check = false
+
+[target.files."memory.c"]
+copy = "bench/clox/c/memory.c"
+check = false
+
+[target.files."memory.h"]
+copy = "bench/clox/c/memory.h"
+check = false
+
+[target.files."object.c"]
+copy = "bench/clox/c/object.c"
+check = false
+
+[target.files."object.h"]
+copy = "bench/clox/c/object.h"
+check = false
+
+[target.files."scanner.c"]
+copy = "bench/clox/c/scanner.c"
+check = false
+
+[target.files."scanner.h"]
+copy = "bench/clox/c/scanner.h"
+check = false
+
+[target.files."table.c"]
+copy = "bench/clox/c/table.c"
+check = false
+
+[target.files."table.h"]
+copy = "bench/clox/c/table.h"
+check = false
+
+[target.files."value.c"]
+copy = "bench/clox/c/value.c"
+check = false
+
+[target.files."value.h"]
+copy = "bench/clox/c/value.h"
+check = false
+
+[target.files."vm.c"]
+copy = "bench/clox/c/vm.c"
+check = false
+
+[target.files."vm.h"]
+copy = "bench/clox/c/vm.h"
+check = false
+
+[target.dirs]
+libc_proofs = ["libc/proofs/*.v"]

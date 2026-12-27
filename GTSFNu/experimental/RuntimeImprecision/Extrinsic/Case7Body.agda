@@ -97,7 +97,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
   δT = extOnlyI (entryᴼ no) (δ ↑ᴼ no)
   δS = extOnlyI (entryᴼ no) (srcI h ↑ᴼ no)
 
-  -- the hypotheses under the binder, at `onlyW w no t`
+  -- the hypotheses under the binder, at `leftW w t`
   hypOnly : CastHyp (only Φs) (only Φt) d W₀ δT (extᵐ ν) ν′
   hypOnly = record
     { σL = extsᵗ (σL h)
@@ -168,7 +168,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
         (λ k → selfO-id d k only-here only-here w‴ refl)
         (λ k → λ { refl () }) (λ k → λ { refl () })
 
-  -- a right type's preimage, and a typed right term, at `onlyW w no t`
+  -- a right type's preimage, and a typed right term, at `leftW w t`
   PreB-only : ∀ {B} → PreB w (rights δ) (σR h) B → PreB W₀ (rights δT) (σR h) B
   pre≡ (PreB-only {B} pb) =
     trans (sym (ren-rights id↪ᵗ (rights δ) B))

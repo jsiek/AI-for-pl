@@ -505,7 +505,7 @@ module MainG {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
     vr′ = renameᵗᵐ-preserves-Value (ρS e) vr
 
     -- the hypothesis's clause: in w′ with β, at the new name α whose
-    -- ℰnt is the target's behind a tag at β
+    -- entry is the target's behind a tag at β
     w₁ = midW w′ np
 
     e₁ : w₁ ⊒ w

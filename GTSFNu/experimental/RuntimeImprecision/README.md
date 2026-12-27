@@ -10,7 +10,8 @@ same development in two styles.  Nothing under `proof/LR` uses either.
 - `Intrinsic/`: derivations indexed by their two types, `RImp ΔL ΔR A B`.
 
 Each has the files `Syntax`, `World`, `Relation` (`𝒱`, `ℰ`), `Monotone`
-(`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  All check with `agda --safe`.
+(`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  `Extrinsic/` also has the cast
+lemma, `castLemma` in `CastInduction`.  All check with `agda --safe`.
 
 ## The judgment
 
@@ -50,10 +51,10 @@ without losing one, `core-out` loses one stage at other types, and
 
 | | Extrinsic | Intrinsic |
 |---|---|---|
-| `Syntax` (lines) | 257 | 322 |
-| `World` | 199 | 230 |
+| `Syntax` (lines) | 277 | 322 |
+| `World` | 210 | 230 |
 | `Relation` | 311 | 321 |
-| `Monotone` | 704 | 708 |
+| `Monotone` | 663 | 708 |
 | Laws of renaming | `≡`, by `rewrite` | `≅`, with a congruence lemma per constructor |
 | Typing | a judgment, with a lemma that renaming keeps it | none |
 | Interpretation of Φ | two vectors, for any Φ | a type with one constructor per binder of Φ |
@@ -83,9 +84,60 @@ relation and its monotonicity never use, and pays for that with
 heterogeneous equality in the renaming laws and with the equations of
 `Shared` in the cast lemma.
 
+## The cast lemma, ported
+
+`Extrinsic/CastInduction` proves `castLemma`, with the statement of
+`proof/LR/CastLemma` read over the new `𝒱` and `ℰ`: every eager left cast
+against every eager right cast, at any source and target precision, in both
+directions.  Definitions that do not depend on worlds are imported from
+`proof/LR`; the others are ported, one file per file of `proof/LR`.
+
+Example (the right unseals a linked name).  The left value `V⟨α♯⟩` is
+related to `W⟨β♯⟩` by the entry `sealᴸ α A (sealᴿ D β ★)`.  The right's
+cast `β♭` steps to W, and the case needs `V⟨α♯⟩` related to W by
+`sealᴸ α A D`.
+
+- Current proof: the wrapper lists are peeled and rebuilt, in `≻` the
+  contents move from one `Mode` to the other, and the case needs the
+  premise `RightStar`, that the entry's right type is `★`.
+- Here: one lemma, `unsealE` in `Case6Var`, takes the seal off.  Nothing
+  changes stage, and there is no premise.
+
+What changed in the proof:
+
+- `peelL`, `peelR`, `modeOf`, `RightStar`, `WFDesc` and the lemmas about
+  them have no counterpart.
+- The interpretations are vectors, and no proof had to tabulate a
+  function: a new source interpretation is the target with its entries
+  replaced, `δ ⟪ es ⟫`.  Equality of interpretations is `≡`, where the
+  current proof has a pointwise relation `≈ᴵ`.
+- `CastHyp` has one more field, `σL`, the left types that the casts read.
+  The current one uses `δl δ` there and changes δ under each `gen` and
+  `inst`.
+- No case uses the typing judgment to relate values.  It is only passed
+  along, inside `NewPair`, `NewOnly` and `NewLink`.
+
+Size, in lines of code without comments, headers and imports.  Both columns
+count the definitions that depend on worlds or interpretations and that
+the cast lemma needs, and not what `Extrinsic/` still imports.
+
+| | `proof/LR` | `Extrinsic/` |
+|---|---|---|
+| All | 13,042 | 12,422 |
+| Definitions and renaming laws (`Desc`, `World`, `WorldProps`, `Relation`; here `Syntax`, `World`, `Relation`) | 370 | 498 |
+| `InterpProps` | 297 | 77 |
+| `Monotone` | 746 | 567 |
+| `Case6Var` | 182 | 76 |
+| `LinkGenRel` | 173 | 82 |
+| `Case7Gen` | 500 | 452 |
+
+So the port is about 5% smaller, and the saving is in the files about
+entries; the cases that build evaluations and worlds are the same length.
+Of the 12,422 lines, about 1,100 were written or edited by hand; a script
+produced the rest from `proof/LR` by renaming and local rewrites.
+
 ## Not tested
 
-The cast lemma, the fundamental lemma and the free theorems are not
-ported.  The current proofs build interpretations from functions; here
-they are vectors, so these proofs would have to tabulate the functions.
-How much that costs is not measured.
+The fundamental lemma, contextual equivalence and the free theorems are not
+ported.  They would show whether `CastHyp` with `σL` is convenient to
+establish at a cast in a program.

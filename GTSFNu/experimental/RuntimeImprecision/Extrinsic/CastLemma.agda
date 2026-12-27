@@ -177,7 +177,7 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
              × νCR ‼ β₀ ≡ X♯)
       -- the lemma at the variables, in every future (the casts renamed
       -- into it, read at environments that keep the store's modes): an
-      -- ℰnt may relate values that exist only there
+      -- entry may relate values that exist only there
       var : ∀ {w″} (e″ : w″ ⊒ w) (kL : EnvAt (ρL e″) νL νCL)
           (kR : EnvAt (ρS e″) νR νCR)
         → VarI Φs Φt d w″ ((δ ⟪ es ⟫) ↑ᴵ e″) (δ ↑ᴵ e″)

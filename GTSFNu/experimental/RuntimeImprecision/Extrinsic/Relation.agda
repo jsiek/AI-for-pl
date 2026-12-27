@@ -135,6 +135,12 @@ mutual
   𝒱≤ d {n′} ≤′-refl p = 𝒱 d n′ p
   𝒱≤ d (≤′-step le) p = 𝒱≤ d le p
 
+  -- the expression relation at a lower stage
+  ℰ≤ : Dir → ∀ {n′ n} → n′ ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
+    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
+  ℰ≤ d {n′} le p w δ =
+    ℰᵍ d n′ w (λ le′ w′ e → 𝒱≤ d (≤′-trans le′ le) p w′ (δ ↑ᴵ e))
+
   -- `≻` at a precision whose right type is `★`: nothing at stage 0, and
   -- otherwise the content read from stage n − 1, or from stage n on a
   -- smaller left term
@@ -176,11 +182,6 @@ mutual
   Gᵇ≤ d {m} ≤′-refl p = Gᵇ d m p
   Gᵇ≤ d (≤′-step le) p = Gᵇ≤ d le p
 
-  G≤ : ∀ {m n} → m ≤′ n → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′}
-    → Φ ⊢ A ⊑ A′ → IRel Δ Δ′
-  G≤ {m} ≤′-refl p = G m p
-  G≤ (≤′-step le) p = G≤ le p
-
   -- the value relation at runtime imprecision: one clause for each form
   𝒱ᴿ : Dir → ℕ → (w : World) → RImp (ΔL w) (ΔR w) → Rel w
   𝒱ᴿ d n w (sealᴿ D β B) V (V′ ⟨ s ⟩) =
@@ -221,8 +222,7 @@ mutual
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) Wl Wr → Value Wl → Value Wr
     → 𝒱≤ d le p w′ (δ ↑ᴵ e) Wl Wr
     → Typedᴿ w′ (substᵗ (δr (δ ↑ᴵ e)) A′) Wr
-    → ℰᵍ d n′ w′
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) q w″ ((δ ↑ᴵ e) ↑ᴵ e′))
+    → ℰ≤ d le q w′ (δ ↑ᴵ e)
         (renameᵗᵐ (ρL e) Vl · Wl) (renameᵗᵐ (ρS e) Vr · Wr)
 
   funStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A B}
@@ -236,10 +236,8 @@ mutual
     → pair Φ ⊢ A ⊑ B → IRel Δ Δ′
   allPair d n p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extPairI (entryᴺ np) (＇ βᴺ np)
-            ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ≤ d le p (pairW w′ np t)
+        (extPairI (entryᴺ np) (＇ βᴺ np) ((δ ↑ᴵ e) ↑ᴾ np))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr •)
 
   -- only the left instantiates, at a new left name, tagged as the
@@ -248,9 +246,8 @@ mutual
     → only Φ ⊢ A ⊑ B → IRel Δ Δ′
   allOnly d n p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (no : NewOnly w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)) ↑ᴵ e′))
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰ≤ d le p (leftW w′ t)
+        (extOnlyI (entryᴼ no) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
 
   -- only the left instantiates, at a new left name linked to the
@@ -261,9 +258,8 @@ mutual
   allLink d n Y p w δ Vl Vr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n)
       (nl : NewLink w′ (δr (δ ↑ᴵ e) Y))
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰᵍ d n′ (leftW w′ t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (entryᴸ nl) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)) ↑ᴵ e′))
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔR w′) ] ℰ≤ d le p (leftW w′ t)
+        (extOnlyI (entryᴸ nl) (renI wk↪ᵗ id↪ᵗ (δ ↑ᴵ e)))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Vr)
 
   -- the same in `≻` into `★`, guarded (notes/logrel-dgg.md, F2), read
@@ -287,10 +283,8 @@ mutual
   allDead : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A} → dead Φ ⊢ A ⊑ ★ → IRel Δ Δ′
   allDead d n p w δ Vl Wr =
     ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ n) (np : NewPair w′)
-    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰᵍ d n′ (pairW w′ np t)
-        (λ le′ w″ e′ → 𝒱≤ d (≤′-trans le′ le) p w″
-          (extOnlyI (entryᴺ np)
-            ((δ ↑ᴵ e) ↑ᴾ np) ↑ᴵ e′))
+    → Σ[ t ∈ Entry (suc (ΔL w′)) (ΔRᴺ np) ] ℰ≤ d le p (pairW w′ np t)
+        (extOnlyI (entryᴺ np) ((δ ↑ᴵ e) ↑ᴾ np))
         (renameᵗᵐ (ρL e) Vl •) (renameᵗᵐ (ρS e) Wr •)
 
   allDeadStar : Dir → ℕ → ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A}

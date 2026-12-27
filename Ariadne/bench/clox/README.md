@@ -370,3 +370,23 @@ Specs: `../../libc/specs/`; `exit`, `free` are VST's.
 | `run` first attempt (2026-12-22, owner-approved, capped at $50) | $27.69 | Lost: the checkout was re-cloned during its final check. |
 | `run` second run (2026-12-23/24, owner-approved, capped at $50) | $47.96 | 15 of the 16 open opcode cases proved; `OP_CLOSURE` (`case_31`) still `Admitted`, partial proof in `notes/run_partial/`.  Internal spec changes: `push_spec`, `newUpvalue_spec`, `captureUpvalue_spec`.  163 of 164 bodies fully proved; `body_run` rests on one case. |
 | `OP_CLOSURE` run (2026-12-26, owner-approved, capped at $15) | $2.49 | `case_31` proved from the partial proof; no spec change.  **All 164 bodies and `prog_correct` proved.** |
+
+## Total cost
+
+API-equivalent prices from `budget.py`; the runs were billed to a
+Claude Code plan, not per token.  Claude's own work is counted from the
+owner's request to start the proof (2026-12-06); earlier exploration is
+not.
+
+| Part | Cost |
+|---|---|
+| Runs in the table above (with the booked spec subagent and the lost first `run` attempt) | $626.96 |
+| `libc-memcmp` run (`memcmp` is verified inside the program) | $1.18 |
+| Claude Code subagents not booked in the ledger (merges, the redesign, tool building) | $191.91 |
+| The main Claude Code session (designs, fixes, merges, GitHub) | $68.67 |
+| **Total** | **$888.72** |
+
+Per line of C (`c/`, the VST-ready sources): $0.36 over 2,442 lines
+without blanks and comments ($0.20 over all 4,394 lines); the runs
+alone, $0.26.  The proof (`proofs/proof_files.txt`) is 25,809 lines,
+about 10.6 per line of C.

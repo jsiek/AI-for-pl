@@ -36,6 +36,7 @@ open import proof.LR.CastPrecision
 open import proof.LR.Relation using (Dir; ≺; ≻)
 open import proof.LR.Steps using (_—→^_[_]_; none; more)
 open import proof.LR.Meta using (elaboration-preserves-precision)
+open import proof.LR.Refl using (reflᵖ; refl⊑)
 open import proof.LR.Guarantee using (↠→^; prefix≤; valBlame; close₀; noExtend;
   nextStep; longer; ⊑-base; ∀≢base; fromBaseInj)
 open import experimental.RuntimeImprecision.Extrinsic.Syntax
@@ -72,6 +73,12 @@ closed⊨ {M} {M′} {q = q} h d n =
 closedℰ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
   → [] ∣ [] ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
 closedℰ M⊑ = closed⊨ (fundamental M⊑)
+
+-- parametricity: a closed compiled program is related to itself
+reflℰ : ∀ {M : GTerm zero} {A : Ty zero}
+  → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (d : Dir) (n : ℕ)
+  → ℰ d n (reflᵖ A) w₀ closedI (compileᴱ M⊢) (compileᴱ M⊢)
+reflℰ M⊢ = closedℰ (refl⊑ M⊢)
 
 ------------------------------------------------------------------------
 -- Observing constants

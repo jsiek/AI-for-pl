@@ -12,8 +12,10 @@ same development in two styles.  Nothing under `proof/LR` uses either.
 Each has the files `Syntax`, `World`, `Relation` (`𝒱`, `ℰ`), `Monotone`
 (`𝒱-mono`, `𝒱-down`) and `Rows` (tests).  `Extrinsic/` also has `Clauses`,
 the forms of the value relation's clauses that the proofs use, the cast
-lemma, `castLemma` in `CastInduction`, and the fundamental lemma,
-`fundamental` in `Fundamental`.  All check with `agda --safe`.
+lemma, `castLemma` in `CastInduction`, the fundamental lemma,
+`fundamental` in `Fundamental`, the dynamic gradual guarantee, `dgg` in
+`Guarantee`, and soundness for contextual equivalence, `⊨-≃` in
+`Approximation`.  All check with `agda --safe`.
 `Intrinsic/` keeps an earlier value relation, with a relation `ℰnt` on
 entries, the name `𝒟` for `𝒱ᴿ`, and the current development's stages.
 
@@ -231,6 +233,44 @@ lemma:
 The left column of this table is approximate: a script found the
 definitions that `fundamental` reaches by name.
 
+## The guarantee, ported
+
+`Extrinsic/Guarantee` proves `dgg`, with the statement of
+`proof/LR/Guarantee`, which does not mention the relation.  The proof is the
+current one.  One step is shorter: `ℰ` gives its values related by `𝒱` at
+their stage, so `𝒱≤-cast` is not needed.
+
+## Contextual equivalence, ported
+
+`Extrinsic/Approximation` proves that related terms are contextually
+equivalent, for the definitions in `ContextualEquivalence.agda`:
+
+- `⊨-≲`: if M and M′ are related at `A ⊑ A`, then `Γ ⊢ M ≲ M′ ⦂ A`
+- `⊨-≃`: if they are related both ways, then `Γ ⊢ M ≃ M′ ⦂ A`
+- `closed-⊨`: related closed programs are related under any binders
+- `⊑ᴳ-≲`: if closed source programs of one type are related by precision,
+  then their compiled forms are related by `≲ᶜ`
+
+`Extrinsic/Running` proves `⇝-≃`: if a closed typed M runs to a compiled
+program N, then `M ≃ᶜ N ⦂ A`.  Example: `(λx:ℕ. x) 3 ≃ᶜ 3`.
+
+The proofs are the current ones, over the new relation.  They use it only
+through the compatibility lemmas, `𝒱-ren`, backward reduction and the
+guarantee's adequacy lemmas, so the simplifications of the relation neither
+help nor get in the way.  The definitions of contexts and the lemmas about
+runs and renaming are imported.
+
+The other form, `Q ≈ᶜᵗˣ Q′`, in every context of the cast calculus, is
+proved by a simulation that does not use the relation
+(`proof/Contextual/Simulation`), so there is nothing to port.
+
+Size, counted as above, for the definitions that depend on the relation:
+382 lines in `Guarantee`, `Approximation` and `Running`, against 390.
+With the two lemmas above, `Extrinsic/` has 13,699 lines and `proof/LR`
+and `proof/Contextual` about 18,300.
+
 ## Not tested
 
-Contextual equivalence and the free theorems are not ported.
+The free theorems are not ported, nor are their forms as contextual
+equivalences, `free-id-≃`, `free-const-≃` and `free-choice-≃`, and
+`free-comp`.

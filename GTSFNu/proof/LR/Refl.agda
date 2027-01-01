@@ -7,13 +7,11 @@ module proof.LR.Refl where
 --     reflexive precision derivation of A.
 --   * `refl⊑`: the compiled form of a source term is more precise than
 --     itself, by induction on its typing derivation.
---   * `reflℰ`: a closed compiled program is related to itself in the
---     empty world, in both directions, at every stage.
+--   * `Guarantee.reflℰ` reads it in the relation.
 
 open import Data.Fin using (zero; suc)
 open import Data.List using ([]; _∷_; map)
-open import Data.Nat using (ℕ; zero; suc)
-
+open import Data.Nat using (zero; suc)
 open import Types
 open import Primitives using (κℕ; κ𝔹; addℕ; and𝔹)
 open import Consistency using (symᶜ)
@@ -24,8 +22,6 @@ open import proof.CompileTyping using (compileᴱ-value)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.EagerCast using (eager-eager)
-open import proof.LR.Relation using (Dir; ℰ; closedI)
-open import proof.LR.Guarantee using (w₀; closedℰ)
 
 private
   variable
@@ -83,8 +79,3 @@ refl⊑ (⊢⊕ and𝔹 L⊢ e M⊢ e′) =
   ⊕⊑⊕ and𝔹
     (⟨⟩⊑⟨⟩ (refl⊑ L⊢) _ _ (eager-eager e) (eager-eager e) ι⊑ι)
     (⟨⟩⊑⟨⟩ (refl⊑ M⊢) _ _ (eager-eager e′) (eager-eager e′) ι⊑ι)
-
-reflℰ : ∀ {M : GTerm zero} {A : Ty zero}
-  → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (d : Dir) (n : ℕ)
-  → ℰ d n (reflᵖ A) w₀ closedI (compileᴱ M⊢) (compileᴱ M⊢)
-reflℰ M⊢ = closedℰ (refl⊑ M⊢)

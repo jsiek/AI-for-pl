@@ -255,10 +255,6 @@ renₛ ρ {α} s = spot {spotᵐ = renameEnv∼ ρ (spotᵐ s)}
 sealₛ : (X : TyVar Δ) → Spot X
 sealₛ X = spot {spotᵐ = sealᵐ} (sealᵐ-‼ X)
 
--- a spot along an equation of variables
-moveₛ : ∀ {α α′ : TyVar Δ} → α ≡ α′ → Spot α → Spot α′
-moveₛ refl s = s
-
 -- the generated coercions at their own variable
 rev-self : ∀ {α : TyVar Δ} (s : Spot α) R {T} → T ≡ ＇ α
   → rev s R T ≈ᶜ unsealᶜ s R

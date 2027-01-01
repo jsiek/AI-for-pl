@@ -28,17 +28,18 @@ import Imprecision as I
 open import CastTerms using (Term)
 open import Elaborate using (compileᴱ)
 open import ContextualEquivalence using (_⊢_≲_⦂_; _⊢_≃_⦂_; _≲ᶜ_⦂_)
-open import proof.LR.Relation using (Dir; ℰ; closedI)
-open import proof.LR.Guarantee using (w₀)
-import proof.LR.Refl as Refl
-open Refl using (reflᵖ)
+open import proof.LR.Relation using (Dir; ℰ)
+open import proof.LR.RuntimeImprecision using (closedI)
+import proof.LR.Guarantee as Guarantee
+open Guarantee using (w₀)
+open import proof.LR.Refl using (reflᵖ)
 import proof.Contextual.Approximation as Approx
 open Approx using (_⊨_⊑_⦂_)
 
 parametricity : ∀ {M : GTerm 0} {A : Ty 0}
   → (M⊢ : 0 ∣ [] ⊢ M ⦂ A) (d : Dir) (n : ℕ)
   → ℰ d n (reflᵖ A) w₀ closedI (compileᴱ M⊢) (compileᴱ M⊢)
-parametricity = Refl.reflℰ
+parametricity = Guarantee.reflℰ
 
 parametricity-open : ∀ {Δ : TyCtx} {Γ : TermCtx Δ} {M : GTerm Δ} {A : Ty Δ}
   → (M⊢ : Δ ∣ Γ ⊢ M ⦂ A)

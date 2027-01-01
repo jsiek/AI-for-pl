@@ -18,18 +18,18 @@ module proof.LR.CastLemmaR where
 
 open import Data.Product using (proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (subst)
-
 open import Types
 open import Consistency
 open import Coercion using (⌈_⌉)
 open import CastTerms using (Value; _⟨_⟩)
 open import proof.LR.Precision
-open import proof.LR.World
-open import proof.LR.Relation
 open import proof.LR.PrecisionUnique using (⊑-unique)
 open import proof.LR.GroundAgree using (shape-prec)
 open import proof.LR.CaseBInst using (sfOf)
 open import proof.LR.CaseBInj using (lift⇒)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Relation
 open import proof.LR.CaseBRows using (projRF)
 
 castLemmaR : ∀ d n {Δ Δ′} {Φ : Corr Δ Δ′} {A}

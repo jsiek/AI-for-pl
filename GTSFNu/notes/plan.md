@@ -5,7 +5,10 @@ off; Step 3 (parametricity) done, with free theorems up to `free-k`;
 on 2026-12-21 the reflexive-proxy lemma and the composition free
 theorem (`free-comp`) were mechanized (draft PR #274).  Step 3's own
 relation was later retired: the guarantee's relation gives parametricity
-(draft PR #276, [one-relation.md](one-relation.md)).
+(draft PR #276, [one-relation.md](one-relation.md)).  The relation's
+entries and descriptors, as this plan describes them, were later replaced
+by runtime imprecision (PR #278,
+[runtime-imprecision.md](runtime-imprecision.md)).
 
 Sources:
 

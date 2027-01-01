@@ -15,87 +15,56 @@ module proof.LR.FreeComp where
 
 open import Data.Fin using (zero; suc)
 open import Data.List using ([]; _∷_)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (just)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n; _≤_; _≤′_; ≤′-refl; ≤′-step)
-open import Data.Nat.Properties using (n≤1+n; ≤-trans)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
+open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n; _≤_; _≤′_)
+open import Data.Nat.Properties using (≤-refl; n≤1+n; ≤-trans)
+open import Data.Product using (_,_; proj₁; proj₂; _×_)
 open import Data.Vec using () renaming ([] to []ᵛ)
 open import Level using (Lift; lift)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; subst; cong; cong₂)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong;
+  cong₂)
 open import Types
 open import TyStore using (TyStore)
-open import Consistency using (Env∼; X♯; _‼_; _↪ᵗ_; toRenameᵗ; flipᵐ;
-  id↪ᵗ; wk↪ᵗ; ε↪ᵗ; _∘↪_)
+open import Consistency using (Env∼; X♯; _‼_; _↪ᵗ_; toRenameᵗ; flipᵐ; id↪ᵗ;
+  wk↪ᵗ; ε↪ᵗ; _∘↪_)
 open import Coercion using (_⊢_⇝_; id; _♯_; _♭_; _↦_; replaceTy; 〖_,_↑_〗♯;
   ♯-id; ♯-↦; ♯-seal; ♯-unseal)
 open import CastTerms hiding (subst)
 open import Reduction
-open import Elaborate using (tyApp; compileᴱ)
+open import Elaborate using (compileᴱ; tyApp)
 import GradualTerms as G
-open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 open import Primitives using (Const; κℕ)
 open import proof.TermRename using (renameᵗᵐ-id; renameᵗᵐ-∘)
 open import proof.ReflexiveProxy
-open import proof.LR.Precision
-open import proof.LR.Desc using (Tag; seals; desc)
-open import proof.LR.World
-open import proof.LR.Steps
-open import proof.LR.Relation
-open import proof.LR.Frame
-open import proof.LR.WorldProps
-open import proof.LR.InterpProps
-open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
-open import proof.LR.Expression
-open import proof.LR.TyAppReveal using (okNew)
-open import proof.LR.Semantic using (liftsᵗ)
 open import proof.TypeSafety.Progress using (progress; done; step; crash)
 open import proof.TypeSafety.Preservation using (preservation)
-open import proof.LR.Guarantee using (w₀)
-open import proof.LR.Refl using (reflℰ)
+open import proof.LR.Precision
+open import proof.LR.Steps
+open import proof.LR.Frame
+open import proof.LR.Semantic using (liftsᵗ)
+open import proof.LR.Relation
+open import proof.LR.Iff using (to; from)
 open import proof.LR.Observe
 open import proof.LR.FreeTheorems
-open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.FreeIter using (ℰ-pure)
 open import proof.LR.FreeK using (Proxied; bare; proxied-typed; Proxies;
-  settle; isTy-fresh)
-
-open At
+  isTy-fresh; settle)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.StoreSteps using (done; more; Steps-keep; ∘↪-idˡ)
+open import proof.LR.Clauses using (Fun; fun⇔; pair⇔; ℰ-zero)
+open import proof.LR.InterpProps
+open import proof.LR.Monotone using (𝒱-down)
+open import proof.LR.Expression
+open import proof.LR.Guarantee using (w₀; reflℰ)
+open import proof.LR.TyAppReveal using (okNew)
+open import proof.LR.FreeIter using (ℰ-pure)
 
 private
   variable
-    m n : TyCtx
+    m : TyCtx
 
-------------------------------------------------------------------------
--- A typed left program against a constant
-------------------------------------------------------------------------
-
--- the tag of a name the left allocates alone: nothing asks for it
-free : ∀ {ΔL ΔR} → Tag (suc ΔL) ΔR
-free = nothing , seals zero [] [] (desc {Φ = []} (ι⊑ι {ι = `ℕ}) []ᵛ []ᵛ)
-
-leftRun : ∀ n (w : World) P (κ : Const) {M : Term (ΔL w)}
-    {Σ : TyStore (ΔL w)} {T}
-  → ⟨ ΔL w , Σ , [] ⟩ ⊢ M ⦂ T
-  → (∀ {m Θ} {χs : StoreChanges (ΔL w) m} {V : Term m}
-       → M —↠[ χs ] V → Value V → ∀ k → rel P k V ($ {Θ} κ))
-  → 𝒪 ≺ n w P M ($ κ)
-leftRun zero w P κ t K = 𝒪-zero ≺ w P
-leftRun (suc n) w P κ t K with progress t
-leftRun (suc n) w P κ t K | done v =
-  𝒪-value ≺ (suc n) w P v ($ κ) (K ↠-refl v (suc n))
-leftRun (suc n) w P κ t K | crash refl =
-  inj₂ (inj₁ (zero , _ , [] , s≤s z≤n , none))
-leftRun (suc n) w P κ t K | step {χ = keep} s =
-  𝒪-anti-≺ P {w = w} (done refl) (tag w) (okL w) (more s none) ↠-refl
-    (leftRun n w P κ (preservation t s) (λ r → K (↠-step s r)))
-leftRun (suc n) w P κ t K | step {χ = bind A} s =
-  𝒪-anti-≺ P {w = w} (done refl) (newTags w id↪ᵗ free)
-    (okNew w id↪ᵗ free (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ)) (more s none) ↠-refl
-    (leftRun n (leftW w free) P κ (preservation t s)
-      (λ r → K (↠-step s r)))
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 ------------------------------------------------------------------------
 -- What f returns from a
@@ -137,6 +106,41 @@ CInst T = (⇑ᵗ T ⇒ ＇ zero) ⇒ ⇑ᵗ T ⇒ ＇ zero
 -- F [ T ] [ S ]
 cApp₂ : Term 0 → Ty 0 → Ty 0 → Term 0
 cApp₂ F T S = tyApp (tyApp F (`∀ CBody) T) (CInst T) S
+
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
+
+------------------------------------------------------------------------
+-- A typed left program against a constant
+------------------------------------------------------------------------
+
+-- the entry of a name the left allocates alone: nothing asks for it
+free : ∀ {ΔL ΔR} → Entry (suc ΔL) ΔR
+free = sealᴸ zero (‵ `ℕ) (clo (ι⊑ι {Φ = []} {ι = `ℕ}) closedI)
+
+leftRun : ∀ n (w : World) P (κ : Const) {M : Term (ΔL w)}
+    {Σ : TyStore (ΔL w)} {T}
+  → ⟨ ΔL w , Σ , [] ⟩ ⊢ M ⦂ T
+  → (∀ {m Θ} {χs : StoreChanges (ΔL w) m} {V : Term m}
+       → M —↠[ χs ] V → Value V → ∀ k → rel P k V ($ {Θ} κ))
+  → 𝒪 ≺ n w P M ($ κ)
+leftRun zero w P κ t K = 𝒪-zero ≺ w P
+leftRun (suc n) w P κ t K with progress t
+leftRun (suc n) w P κ t K | done v =
+  𝒪-value ≺ (suc n) w P v ($ κ) (K ↠-refl v (suc n))
+leftRun (suc n) w P κ t K | crash refl =
+  inj₂ (inj₁ (zero , _ , [] , s≤s z≤n , none))
+leftRun (suc n) w P κ t K | step {χ = keep} s =
+  𝒪-anti-≺ P {w = w} (done refl) (tag w) (okL w) (more s none) ↠-refl
+    (leftRun n w P κ (preservation t s) (λ r → K (↠-step s r)))
+leftRun (suc n) w P κ t K | step {χ = bind A} s =
+  𝒪-anti-≺ P {w = w} (done refl) (newTags w id↪ᵗ free)
+    (okNew w id↪ᵗ free (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ)) (more s none) ↠-refl
+    (leftRun n (leftW w free) P κ (preservation t s)
+      (λ r → K (↠-step s r)))
+
+------------------------------------------------------------------------
+-- ∀X. ∀Y. (X ⇒ Y) ⇒ X ⇒ Y
+------------------------------------------------------------------------
 
 module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
     (vf : Value f) (va : Value a)
@@ -203,7 +207,8 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
           ⟨ _♭_ {μ = flipᵐ ν} αR RR ⦃ oR ⦄ ↦ id {μ = ν} (＇ γR) ⟩)
   fun𝒱 {d} eq k {w} {δ} hX hY {Fl} {Fr} i i′ {μ} {μ₁} {ν} {ν₁}
       {γL} {γR} {RL} {RR} {SL} {SR} {oL = oL} {oR} {sL} {sR} {gL} {gR}
-      rg t₁ t₂ rg′ t₁′ t₂′ tR tR′ tS tS′ = split d (body eq)
+      rg t₁ t₂ rg′ t₁′ t₂′ tR tR′ tS tS′ =
+    from (fun⇔ d k X¹ Yᵖ w {δ} {L} {L′}) (body eq)
    where
    L : Term (ΔL w)
    L = Fl ⟨ gL ↦ _♯_ {μ = μ₁} _ SL ⦃ sL ⦄ ⟩
@@ -213,67 +218,54 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
    L′ = Fr ⟨ gR ↦ _♯_ {μ = ν₁} _ SR ⦃ sR ⦄ ⟩
           ⟨ _♭_ {μ = flipᵐ ν} _ RR ⦃ oR ⦄ ↦ id {μ = ν} (＇ γR) ⟩
 
-   split : ∀ d → funRel d k X¹ Yᵖ w δ L L′ → 𝒱 d k gᵖ w δ L L′
-   split ≺ r = r
-   split ≻ r = r
-
-   body : ∀ {d} → d ≡ ≺ → funRel d k X¹ Yᵖ w δ L L′
-   body {d} eq {w′} e {n′} le Wl Wr vl vr rv tv =
-    ℰᵍ-map d n′ w′
-      (λ le′ w″ e′ V V′ → 𝒱≤-cast d le′ (≤′-trans le′ le) Yᵖ w″)
-      (go n′ (𝒱≤-cast d le ≤′-refl X¹ w′ rv))
+   body : ∀ {d} → d ≡ ≺ → Fun d k X¹ Yᵖ w δ L L′
+   body {d} eq {w′} e {j} j<k Wl Wr vl vr rv tv =
+      ℰ-pure d j Yᵖ w′ {δ ↑ᴵ e} (β-⇒ (vfl 《 fun 》) vl) (β-⇒ (vfr 《 fun 》) vr)
+        (ℰ-bind d j Yᵖ Yᵖ w′ {δ ↑ᴵ e} (cast _) (cast _)
+          (ℰᵍ-bind₂ d j w′ Yᵖ {δ ↑ᴵ e} (just (app₂ _ (vfl 《 fun 》)))
+            (just (app₂ _ (vfr 《 fun 》)))
+            (unseal d j x¹ ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e hX) (isTy-ren _ tR)
+              (isTy-ren _ tR′) vl vr rv)
+            call)
+          leave)
     where
     il = isTm-ren (ρL e) i
     ir = isTm-ren (ρS e) i′
     vfl = isTm-value il vf
     vfr = isTm-value ir (ƛ _)
 
-    go : ∀ j → 𝒱 d j X¹ w′ (δ ↑ᴵ e) Wl Wr
-      → ℰ d j Yᵖ w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) L · Wl)
-          (renameᵗᵐ (ρS e) L′ · Wr)
-    go zero r = ℰ-zero d Yᵖ w′
-    go (suc j) r =
-      ℰ-pure d j Yᵖ w′ (β-⇒ (vfl 《 fun 》) vl) (β-⇒ (vfr 《 fun 》) vr)
-        (ℰ-bind d j Yᵖ Yᵖ w′ (cast _) (cast _)
-          (ℰᵍ-bind₂ d j w′ Yᵖ (just (app₂ _ (vfl 《 fun 》)))
-            (just (app₂ _ (vfr 《 fun 》)))
-            (unseal d j x¹ ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e hX) (isTy-ren _ tR)
-              (isTy-ren _ tR′) vl vr (𝒱-down d (n≤1+n j) X¹ w′ r))
-            call)
-          leave)
-      where
-      leave : ∀ {w″} (e₁ : w″ ⊒ w′) {n₁} → n₁ ≤ j → ∀ {V V′}
-        → Value V → Value V′ → 𝒱 d n₁ Yᵖ w″ ((δ ↑ᴵ e) ↑ᴵ e₁) V V′ → _
-      leave {w″} e₁ {zero} le₁ v v′ q = ℰ-zero d Yᵖ w″
-      leave {w″} e₁ {suc n₁} le₁ v v′ q =
-        ℰ-pure d n₁ Yᵖ w″ (β-id v) (β-id v′)
-          (ℰ-value d n₁ Yᵖ w″ v v′ (𝒱-down d (n≤1+n n₁) Yᵖ w″ q))
+    leave : ∀ {w″} (e₁ : w″ ⊒ w′) {n₁} → n₁ ≤ j → ∀ {V V′}
+      → Value V → Value V′ → 𝒱 d n₁ Yᵖ w″ ((δ ↑ᴵ e) ↑ᴵ e₁) V V′ → _
+    leave {w″} e₁ {zero} le₁ v v′ q = ℰ-zero d Yᵖ w″
+    leave {w″} e₁ {suc n₁} le₁ {V} {V′} v v′ q =
+      ℰ-pure d n₁ Yᵖ w″ (β-id v) (β-id v′)
+        (ℰ-value d n₁ Yᵖ w″ v v′
+          (𝒱-down d (n≤1+n n₁) Yᵖ w″ {(δ ↑ᴵ e) ↑ᴵ e₁} {V} {V′} q))
 
-      call : ∀ {w″} (e₁ : w″ ⊒ w′) {n₁} (le₁ : n₁ ≤′ j) → ∀ {V V′}
-        → Value V → Value V′ → Lift _ (rel RX n₁ V V′) → _
-      call {w″} e₁ {zero} le₁ v v′ q = ℰ-zero d Yᵖ w″
-      call {w″} e₁ {suc n₁} le₁ v v′ (lift (q , q′)) =
-        ℰ-pure d n₁ Yᵖ w″ (β-⇒ (isTm-value il₁ vf) v)
-          (β-⇒ (isTm-value ir₁ (ƛ _)) v′)
-          (ℰᵍ-bind₂ d n₁ w″ Yᵖ (just (cast _)) (just (cast _))
-            (settle d n₁ w″ RY {C = λ M → _ · M} {C′ = λ M → _ · M}
-              (λ s → ξ-·₂ (isTm-value il₁ vf) (pure-step s) refl)
-              (λ s → ξ-·₂ (isTm-value ir₁ (ƛ _)) (pure-step s) refl)
-              (Refl-ren _ _ (Refl-ren _ _ rg)) (ty₂ t₁) (ty₂ t₂)
-              (Refl-ren _ _ (Refl-ren _ _ rg′)) (ty₂ t₁′) (ty₂ t₂′)
-              v v′ q q′
-              (λ l _ x x′ y y′ → answers eq l w″ il₁ ir₁ y x x′))
-            (λ { {w₃} e₂ {n₂} le₂ u u′ (lift y) →
-              ℰ-value d n₂ Yᵖ w₃ (u 《 seal ⦃ _ ⦄ 》) (u′ 《 seal ⦃ _ ⦄ 》)
-                (sealed-in d n₂ ↔-here ⦃ _ ⦄ ⦃ _ ⦄
-                  (At-↑ e₂ (At-↑ e₁ (At-↑ e hY)))
-                  (isTy-ren _ (ty₂ tS)) (isTy-ren _ (ty₂ tS′)) y) }))
-        where
-        il₁ = isTm-ren (ρL e₁) il
-        ir₁ = isTm-ren (ρS e₁) ir
-        ty₂ : ∀ {S m₁ m₂ m₃} {ρ₁ : m₁ ⇒ʳ m₂} {ρ₂ : m₂ ⇒ʳ m₃} {R}
-          → IsTy S R → IsTy S (renameᵗ ρ₂ (renameᵗ ρ₁ R))
-        ty₂ t = isTy-ren _ (isTy-ren _ t)
+    call : ∀ {w″} (e₁ : w″ ⊒ w′) {n₁} (le₁ : n₁ ≤′ j) → ∀ {V V′}
+      → Value V → Value V′ → Lift _ (rel RX n₁ V V′) → _
+    call {w″} e₁ {zero} le₁ v v′ q = ℰ-zero d Yᵖ w″
+    call {w″} e₁ {suc n₁} le₁ v v′ (lift (q , q′)) =
+      ℰ-pure d n₁ Yᵖ w″ (β-⇒ (isTm-value il₁ vf) v)
+        (β-⇒ (isTm-value ir₁ (ƛ _)) v′)
+        (ℰᵍ-bind₂ d n₁ w″ Yᵖ (just (cast _)) (just (cast _))
+          (settle d n₁ w″ RY {C = λ M → _ · M} {C′ = λ M → _ · M}
+            (λ s → ξ-·₂ (isTm-value il₁ vf) (pure-step s) refl)
+            (λ s → ξ-·₂ (isTm-value ir₁ (ƛ _)) (pure-step s) refl)
+            (Refl-ren _ _ (Refl-ren _ _ rg)) (ty₂ t₁) (ty₂ t₂)
+            (Refl-ren _ _ (Refl-ren _ _ rg′)) (ty₂ t₁′) (ty₂ t₂′)
+            v v′ q q′
+            (λ l _ x x′ y y′ → answers eq l w″ il₁ ir₁ y x x′))
+          (λ { {w₃} e₂ {n₂} le₂ u u′ (lift y) →
+            ℰ-sealed d n₂ ↔-here ⦃ _ ⦄ ⦃ _ ⦄
+              (At-↑ e₂ (At-↑ e₁ (At-↑ e hY)))
+              (isTy-ren _ (ty₂ tS)) (isTy-ren _ (ty₂ tS′)) u u′ y }))
+      where
+      il₁ = isTm-ren (ρL e₁) il
+      ir₁ = isTm-ren (ρS e₁) ir
+      ty₂ : ∀ {S m₁ m₂ m₃} {ρ₁ : m₁ ⇒ʳ m₂} {ρ₂ : m₂ ⇒ʳ m₃} {R}
+        → IsTy S R → IsTy S (renameᵗ ρ₂ (renameᵗ ρ₁ R))
+      ty₂ t = isTy-ren _ (isTy-ren _ t)
 
   -- the right function argument is typed at X ⇒ Y
   fun-typed : ∀
@@ -322,7 +314,7 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
             ⟨ kR ↦ _♭_ {μ = ν₁} βR SR ⦃ uR ⦄ ⟩) · V′)
   second {d} eq zero {w} hX hY u u′ r i i′ rk t₁ t₂ rk′ t₁′ t₂′ tR tR′ tS tS′ =
     𝒪-zero d w RY
-  second {d} eq (suc j) {w} {δ} hX hY u u′ r i i′
+  second {d} eq (suc j) {w} {δ} hX hY {U} {U′} u u′ r i i′
       rk t₁ t₂ rk′ t₁′ t₂′ tR tR′ tS tS′ =
     𝒪-pure d j w RY (β-⇒ (u 《 fun 》) (isTm-value i va))
       (β-⇒ (u′ 《 fun 》) (isTm-value i′ ($ _)))
@@ -335,11 +327,12 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
     leave : ∀ {w′} (e : w′ ⊒ w) {n′} → ∀ {V V′}
       → Value V → Value V′ → 𝒱 d n′ Yᵖ w′ (δ ↑ᴵ e) V V′ → _
     leave {w′} e {zero} v v′ q = 𝒪-zero d w′ RY
-    leave {w′} e {suc n′} v v′ q =
+    leave {w′} e {suc n′} {V} {V′} v v′ q =
       𝒪-keep d n′ w′ RY (ξ-⟨⟩ (pure-step (β-id v)) refl)
         (ξ-⟨⟩ (pure-step (β-id v′)) refl)
         (unseal d n′ ↔-here ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e hY) (isTy-ren _ tS)
-          (isTy-ren _ tS′) v v′ (𝒱-down d (n≤1+n n′) Yᵖ w′ q))
+          (isTy-ren _ tS′) v v′
+            (𝒱-down d (n≤1+n n′) Yᵖ w′ {δ ↑ᴵ e} {V} {V′} q))
 
     sealing : ∀ l → l ≤ j → ∀ {W W′} → Value W → Value W′
       → Proxied A a W → Proxied N₀ a₀ W′ → _
@@ -348,11 +341,10 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
       𝒪-keep d l w RY (ξ-⟨⟩ (pure-step (β-⇒ u v)) refl)
         (ξ-⟨⟩ (pure-step (β-⇒ u′ v′)) refl)
         (𝒪-bind d l w RY (cast _ ∷ cast _ ∷ []) (cast _ ∷ cast _ ∷ [])
-          (apply d l X¹ Yᵖ w (𝒱-down d (≤-trans le (n≤1+n j)) gᵖ w r)
-            (v 《 seal ⦃ _ ⦄ 》) (v′ 《 seal ⦃ _ ⦄ 》)
-            (sealed-in d l x¹ ⦃ _ ⦄ ⦃ _ ⦄ hX tR tR′ (y , y′))
-            (seal-typed ⦃ _ ⦄ hX tR′ (proxied-typed y′ tR′ ta₀)))
-          (λ e le′ g g′ s → leave e g g′ (result d le′ Yᵖ e s)))
+          (apply-sealed d l x¹ Yᵖ ⦃ _ ⦄ ⦃ _ ⦄
+            (𝒱-down d (≤-trans le (n≤1+n j)) gᵖ w {δ} {U} {U′} r)
+            hX tR tR′ v v′ (y , y′) (proxied-typed y′ tR′ ta₀))
+          (λ e le′ g g′ s → leave e g g′ s))
 
   -- the first application: F receives f under both binders' coercions
   first : ∀ {d} → d ≡ ≺ → ∀ j
@@ -393,8 +385,8 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
       (ξ-·₁ (pure-step (β-⇒ (u 《 fun 》) (isTm-value k vf))) refl)
       (ξ-·₁ (pure-step (β-⇒ (u′ 《 fun 》) (isTm-value k′ (ƛ _)))) refl)
       (𝒪-zero d w RY)
-  first {d} eq (suc (suc j)) {w} {δ} hX hY {V = V} {V′} u u′ r k k′ i i′
-      rg g₁ g₂ rg′ g₁′ g₂′ rk t₁ t₂ rk′ t₁′ t₂′ tR tR′ tS tS′ =
+  first {d} eq (suc (suc j)) {w} {δ} hX hY {U} {U′} {V = V} {V′} u u′ r k k′ i
+      i′ rg g₁ g₂ rg′ g₁′ g₂′ rk t₁ t₂ rk′ t₁′ t₂′ tR tR′ tS tS′ =
     𝒪-keep d (suc j) w RY
       (ξ-·₁ (pure-step (β-⇒ (u 《 fun 》) (isTm-value k vf))) refl)
       (ξ-·₁ (pure-step (β-⇒ (u′ 《 fun 》) (isTm-value k′ (ƛ _)))) refl)
@@ -404,13 +396,14 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
           refl)
         (𝒪-bind d j w RY (cast _ ∷ cast _ ∷ app₁ V ∷ [])
           (cast _ ∷ cast _ ∷ app₁ V′ ∷ [])
-          (apply d j gᵖ gᵖ w (𝒱-down d (n≤1+n (suc j)) p w r)
+          (apply d j gᵖ gᵖ w {δ} {U} {U′}
+            (𝒱-down d (n≤1+n (suc j)) p w {δ} {U} {U′} r)
             (isTm-value k vf 《 fun 》 《 fun 》)
             (isTm-value k′ (ƛ _) 《 fun 》 《 fun 》)
             (fun𝒱 eq j hX hY k k′ rg g₁ g₂ rg′ g₁′ g₂′ tR tR′ tS tS′)
             (fun-typed hX hY k′ rg′ g₁′ g₂′ tR′ tS′))
           (λ {w′} e {n′} le g g′ s →
-            second eq n′ (At-↑ e hX) (At-↑ e hY) g g′ (result d le gᵖ e s)
+            second eq n′ (At-↑ e hX) (At-↑ e hY) g g′ s
               (isTm-ren _ i) (isTm-ren _ i′)
               (Refl-ren _ _ rk) (isTy-ren _ t₁) (isTy-ren _ t₂)
               (Refl-ren _ _ rk′) (isTy-ren _ t₁′) (isTy-ren _ t₂′)
@@ -436,82 +429,66 @@ module Compᴾ {F : Term 0} {A B : Ty 0} {f a : Term 0}
     -- the outer binder's reveal, then the inner binder
     K : ∀ {d} → d ≡ ≺ → Reveals A N₀ RX RY (∀⊑∀ p) Fl Fr (cX A) (cX N₀) d
     K {d} eq {w = w} {zero} ρ ρ′ π π′ h u u′ r = 𝒪-zero d w RY
-    K {d} eq {w = w} {suc k} ρ ρ′ π π′ {δ} h {U} {U′} u u′ r = go k refl
+    K {d} eq {w = w} {suc k} ρ ρ′ π π′ {δ} h {U} {U′} u u′ r =
+      𝒪-pair d k w RY np t
+        (plugs-steps (app₁ _ ∷ app₁ _ ∷ []) (more (ν-step (u 《 all 》)) none))
+        (plugs-steps (app₁ _ ∷ app₁ _ ∷ []) (more (ν-step (u′ 《 all 》)) none))
+        (inner k ≤-refl)
       where
       open Fresh B N₀ RY w
         {renameᵗ (toRenameᵗ π′)
           (renameᵗ (toRenameᵗ (id↪ᵗ ∘↪ wk↪ᵗ)) (renameᵗ (toRenameᵗ ρ′) N₀))}
         (isTy-ren _ (isTy-ren _ (isTy-ren _ isTy₀)))
 
-      clause : ∀ d → 𝒱 d (suc k) (∀⊑∀ p) w δ U U′
-        → allPair d (suc k) p w δ U U′
-      clause ≺ r₁ = r₁
-      clause ≻ r₁ = r₁
+      body = to (pair⇔ d (suc k) p w {δ} {U} {U′}) r (⊒-refl w) (n≤1+n k) np
+      t = proj₁ body
 
-      -- the clause's body is read at the stage left after the
-      -- allocation and `β-∀•`; the new left name's tag depends on it
-      go : ∀ j → j ≡ k → 𝒪 d (suc j) w RY _ _
-      go zero refl =
-        𝒪-pair d zero w RY np (proj₁
-            (clause d r (⊒-refl w) (≤′-step ≤′-refl) np))
-          (plugs-steps (app₁ _ ∷ app₁ _ ∷ []) (more (ν-step (u 《 all 》)) none))
-          (plugs-steps (app₁ _ ∷ app₁ _ ∷ [])
-            (more (ν-step (u′ 《 all 》)) none))
-          (𝒪-zero d (pairW w np _) RY)
-      go (suc l) refl =
-        𝒪-pair d (suc l) w RY np t
-          (plugs-steps (app₁ _ ∷ app₁ _ ∷ []) (more (ν-step (u 《 all 》)) none))
-          (plugs-steps (app₁ _ ∷ app₁ _ ∷ [])
-            (more (ν-step (u′ 《 all 》)) none))
-          inner
+      -- `β-∀•`, then the body, at the stage left
+      inner : ∀ j → j ≤ k → 𝒪 d j (pairW w np t) RY _ _
+      inner zero le = 𝒪-zero d (pairW w np t) RY
+      inner (suc l) le =
+        𝒪-keep d l (pairW w np t) RY
+         (ξ-·₁ (ξ-·₁ (ξ-⟨⟩ (pure-step (β-∀• u)) refl) refl) refl)
+         (ξ-·₁ (ξ-·₁ (ξ-⟨⟩ (pure-step (β-∀• u′)) refl) refl) refl)
+         (𝒪-bind d l (pairW w np t) RY
+           (cast _ ∷ cast _ ∷ app₁ _ ∷ app₁ _ ∷ [])
+           (cast _ ∷ cast _ ∷ app₁ _ ∷ app₁ _ ∷ [])
+           (ℰ-down d (≤-trans (n≤1+n l) le) p (pairW w np t)
+             (ℰᵍ-≡ (cong _• (renameᵗᵐ-id U)) (cong _• (renameᵗᵐ-id U′))
+               (proj₂ body)))
+           (λ e le v v′ s →
+             first eq _ (At-↑ e (At-old np _ h)) (At-↑ e (at-new _ _)) v v′
+               s
+               (tm (tmArg ρ π)) (ε↪ᵗ , refl)
+               (tm (tmArg ρ π)) (ε↪ᵗ , refl)
+               (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
+                 (refl-gen zero (⇑ᵗ B) suc A ⦃ _ ⦄ (λ Y ()))))))
+               (ty (isTy-ren suc isTy₀)) (ty (isTy-fresh A _))
+               (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
+                 (refl-gen zero (⇑ᵗ N₀) suc N₀ ⦃ _ ⦄ (λ Y ()))))))
+               (ty (isTy-ren suc isTy₀)) (ty (isTy-fresh N₀ _))
+               (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
+                 (refl-con zero (⇑ᵗ B) suc A ⦃ _ ⦄ (λ Y ()))))))
+               (ty (isTy-fresh A _)) (ty (isTy-ren suc isTy₀))
+               (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
+                 (refl-con zero (⇑ᵗ N₀) suc N₀ ⦃ _ ⦄ (λ Y ()))))))
+               (ty (isTy-fresh N₀ _)) (ty (isTy-ren suc isTy₀))
+               (isTy-ren _ (isTy-ren _ (isTy-ren _
+                 (isTy-ren suc (isTy-ren suc isTy₀)))))
+               (isTy-ren _ (isTy-ren _ (isTy-ren _
+                 (isTy-ren suc (isTy-ren suc isTy₀)))))
+               (ty (isTy-ren suc isTy₀)) (ty (isTy-ren suc isTy₀))))
         where
-        bodies = clause d r (⊒-refl w) (≤′-step (≤′-step ≤′-refl)) np
-        t = proj₁ bodies
+        -- the frames are renamed four times, the arguments five
+        tm : ∀ {c m₁ m₂ m₃} {ρ₁ : m₁ ↪ᵗ m₂} {ρ₂ : m₂ ↪ᵗ m₃} {M}
+          → IsTm c M → IsTm c (renameᵗᵐ ρ₂ (renameᵗᵐ ρ₁ M))
+        tm i = isTm-ren _ (isTm-ren _ i)
 
-        inner : 𝒪 d (suc l) (pairW w np t) RY _ _
-        inner =
-         𝒪-keep d l (pairW w np t) RY
-          (ξ-·₁ (ξ-·₁ (ξ-⟨⟩ (pure-step (β-∀• u)) refl) refl) refl)
-          (ξ-·₁ (ξ-·₁ (ξ-⟨⟩ (pure-step (β-∀• u′)) refl) refl) refl)
-          (𝒪-bind d l (pairW w np t) RY
-            (cast _ ∷ cast _ ∷ app₁ _ ∷ app₁ _ ∷ [])
-            (cast _ ∷ cast _ ∷ app₁ _ ∷ app₁ _ ∷ [])
-            (ℰᵍ-≡ (cong _• (renameᵗᵐ-id U)) (cong _• (renameᵗᵐ-id U′))
-              (proj₂ bodies))
-            (λ e le v v′ s →
-              first eq _ (At-↑ e (At-old np _ h)) (At-↑ e (at-new _ _)) v v′
-                (𝒱≤-cast d (≤′-trans le (≤′-step (≤′-step ≤′-refl))) ≤′-refl
-                  p _ s)
-                (tm (tmArg ρ π)) (ε↪ᵗ , refl)
-                (tm (tmArg ρ π)) (ε↪ᵗ , refl)
-                (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
-                  (refl-gen zero (⇑ᵗ B) suc A ⦃ _ ⦄ (λ Y ()))))))
-                (ty (isTy-ren suc isTy₀)) (ty (isTy-fresh A _))
-                (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
-                  (refl-gen zero (⇑ᵗ N₀) suc N₀ ⦃ _ ⦄ (λ Y ()))))))
-                (ty (isTy-ren suc isTy₀)) (ty (isTy-fresh N₀ _))
-                (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
-                  (refl-con zero (⇑ᵗ B) suc A ⦃ _ ⦄ (λ Y ()))))))
-                (ty (isTy-fresh A _)) (ty (isTy-ren suc isTy₀))
-                (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _ (Refl-ren _ _
-                  (refl-con zero (⇑ᵗ N₀) suc N₀ ⦃ _ ⦄ (λ Y ()))))))
-                (ty (isTy-fresh N₀ _)) (ty (isTy-ren suc isTy₀))
-                (isTy-ren _ (isTy-ren _ (isTy-ren _
-                  (isTy-ren suc (isTy-ren suc isTy₀)))))
-                (isTy-ren _ (isTy-ren _ (isTy-ren _
-                  (isTy-ren suc (isTy-ren suc isTy₀)))))
-                (ty (isTy-ren suc isTy₀)) (ty (isTy-ren suc isTy₀))))
-          where
-          -- the frames are renamed four times, the arguments five
-          tm : ∀ {c m₁ m₂ m₃} {ρ₁ : m₁ ↪ᵗ m₂} {ρ₂ : m₂ ↪ᵗ m₃} {M}
-            → IsTm c M → IsTm c (renameᵗᵐ ρ₂ (renameᵗᵐ ρ₁ M))
-          tm i = isTm-ren _ (isTm-ren _ i)
-
-          ty : ∀ {S m₁ m₂ m₃ m₄ m₅} {f₁ : m₁ ⇒ʳ m₂} {f₂ : m₂ ⇒ʳ m₃}
-              {f₃ : m₃ ⇒ʳ m₄} {f₄ : m₄ ⇒ʳ m₅} {R}
-            → IsTy S R
-            → IsTy S (renameᵗ f₄ (renameᵗ f₃ (renameᵗ f₂ (renameᵗ f₁ R))))
-          ty i = isTy-ren _ (isTy-ren _ (isTy-ren _ (isTy-ren _ i)))
+        ty : ∀ {S m₁ m₂ m₃ m₄ m₅} {f₁ : m₁ ⇒ʳ m₂} {f₂ : m₂ ⇒ʳ m₃}
+            {f₃ : m₃ ⇒ʳ m₄} {f₄ : m₄ ⇒ʳ m₅} {R}
+          → IsTy S R
+          → IsTy S (renameᵗ f₄ (renameᵗ f₃ (renameᵗ f₂ (renameᵗ f₁ R))))
+        ty i = isTy-ren _ (isTy-ren _ (isTy-ren _ (isTy-ren _ i)))
 
 ------------------------------------------------------------------------
 -- The theorem, for compiled programs
@@ -525,6 +502,6 @@ comp : ∀ {M : G.GTerm zero} (M⊢ : zero ∣ᴳ [] ⊢ M ⦂ `∀ (`∀ CBody)
   → Answer A f a W
 comp M⊢ {A} {B} {f} {a} vf va tf ta r v
     with observe≺ (Answers A f a)
-           (Compᴾ.c𝒪 {B = B} vf va tf ta (⊢ƛ (⊢$ (κℕ 0))) (⊢$ (κℕ 0))
-             (reflℰ M⊢ ≺)) r v 0
+         (Compᴾ.c𝒪 {B = B} vf va tf ta (⊢ƛ (⊢$ (κℕ 0))) (⊢$ (κℕ 0))
+           (reflℰ M⊢ ≺)) r v 0
 comp M⊢ vf va tf ta r v | n , χs′ , W′ , r′ , v′ , i , i′ = i

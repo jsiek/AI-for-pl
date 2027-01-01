@@ -20,47 +20,47 @@ module proof.LR.CastCases2 where
 --     `rns`), `PreB` at a function type's parts, a right value cast by
 --     a valid coercion typed (`typedCast`).
 
-open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _<_; s≤s; ≤′-refl)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; <⇒≤; ≤′⇒≤;
-  n≤1+n; m≤m+n; m≤n+m; +-mono-≤)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; cong₂)
-
+open import Data.Nat using (s≤s; _<_; _≤_; suc; zero; _+_)
+open import Data.Nat.Properties using (<⇒≤; ≤-refl; ≤-trans; n≤1+n; m≤m+n;
+  m≤n+m; +-mono-≤)
+open import Data.Product using (_,_; _×_; proj₁; proj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl; sym;
+  trans; cong₂)
+open import Data.Vec using (Vec; lookup)
 open import Types
 open import Consistency
-open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; tagVar; projVar; Sealed;
-  kept; sealed⁺; sealed⁻; SealEnv; _‼ˢ_; flipˢ; keepˢ; renameᵐ⇝;
-  rename⇝; _⊢♯_; ν̅ᵐ-rename; ev-var-target; ev-var-source)
-  renaming (_∷_ to _∷ˢ_)
+open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; renameᵐ⇝; _⊢♯_; tagVar; projVar;
+  Sealed; kept; sealed⁺; sealed⁻; SealEnv; _‼ˢ_; flipˢ; keepˢ; rename⇝;
+  ν̅ᵐ-rename; ev-var-target; ev-var-source) renaming (_∷_ to _∷ˢ_)
 import Coercion as C
-open import CastTerms using (Term; Value; _⟨_⟩; _·_; renameᵗᵐ; _《_》;
-  fun; ⊢⟨⟩; ⊢·)
+open import CastTerms using (Value; _·_; _⟨_⟩; _《_》; fun; renameᵗᵐ; ⊢·; ⊢⟨⟩;
+  Term)
 open import Reduction using (_—→_; β-⇒)
+open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
+open import Data.Empty using (⊥-elim)
+open import proof.LR.Iff using (from; to)
 open import proof.LR.Precision
-open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
-open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; Typedᴿ-≡)
-open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down; funRel-mono;
-  funRel-down)
-open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR;
-  ℰ-bind₂ᵀ; Typedᴿ-mono)
-open import proof.LR.ConvBase using (ℰ-zero; app-core)
-open import proof.LR.ConvLemma using (PreB; preB; pre≡; PreB-↑;
-  pre-typed)
+open import proof.LR.InterpProps using (Typedᴿ-≡; ℰᵍ-≡)
+open import proof.LR.Monotone using (funRel-down; funRel-mono; 𝒱-down)
+open import proof.LR.Expression using (Typedᴿ-mono; ℰ-bind₂ᵀ; ℰ-stepL; ℰ-stepR;
+  ℰ-value)
+open import proof.LR.ConvBase using (app-core)
+open import proof.LR.ConvLemma using (PreB; PreB-↑; pre-typed; preB; pre≡)
+open import proof.LR.CastLemma using (castˢ; CastCase; CastHyp; CastHyp-↑; eL;
+  eR; flipHyp; sL; sR; srcI; σR; renSE; renameˢ; ≅ᶜ-⟨⟩ˢ)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Clauses
 open import proof.LR.CastSubst using (rns; ren-after; uip)
-open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR;
-  eL; eR; renSE; renameˢ; castˢ; ≅ᶜ-⟨⟩ˢ; flipHyp; CastHyp-↑; srcI)
 
+private
 ------------------------------------------------------------------------
 -- Embedding and renaming
 ------------------------------------------------------------------------
 
-private
   ⌈⌉ˢ-sr : ∀ {Δ} {μ ν : Env∼ Δ} {A B B′} (e : B ≡ B′) (c : μ ⊢ A ∼ B)
       (s : SealEnv μ ν)
     → ⌈ subst-right-∼ e c ⌉ˢ s ≡ C.subst-right-⇝ e (⌈ c ⌉ˢ s)
@@ -186,6 +186,30 @@ mutual
   projVar-ren ρ eμ eν s s′ sealed⁻ sealed⁺ ev eq () νX νX′ c Bns
   projVar-ren ρ eμ eν s s′ sealed⁺ x′ ev () eq′ νX νX′ c Bns
 
+-- a cast term at a substituted cast, renamed: the cast at the renamed
+-- environments
+castRen : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν νC : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
+    (ρ : Θ ↪ᵗ Θ′) (s : SubstEnv∼ μ ν σ) (e : SealEnv ν νC) {A B}
+    (c : μ ⊢ A ∼ B) (Q : Term Θ′)
+  → Q ⟨ renameᵐ⇝ ρ (⌈ subst∼ s c ⌉ˢ e) ⟩
+    ≡ castˢ (renameˢ ρ e) (subst∼ (renSE ρ s) c) Q
+castRen {ν = ν} {νC} ρ s e c Q =
+  trans (cong (λ k → Q ⟨ k ⟩)
+      (⌈⌉ˢ-ren (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
+        (renameEnv∼-preserves ρ νC) (subst∼ s c) e (renameˢ ρ e)))
+    (≅ᶜ-⟨⟩ˢ Q (renameˢ ρ e) (renameˢ ρ e) refl
+      (rns (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
+        (ren-after (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s) c))
+
+-- the measure at the two halves
+↦-lt₁ : ∀ a b a′ b′ → a + a′ < suc (a + b) + suc (a′ + b′)
+↦-lt₁ a b a′ b′ =
+  s≤s (+-mono-≤ (m≤m+n a b) (≤-trans (m≤m+n a′ b′) (n≤1+n _)))
+
+↦-lt₂ : ∀ a b a′ b′ → b + b′ < suc (a + b) + suc (a′ + b′)
+↦-lt₂ a b a′ b′ =
+  s≤s (+-mono-≤ (m≤n+m b a) (≤-trans (m≤n+m b′ a′) (n≤1+n _)))
+
 ------------------------------------------------------------------------
 -- Plumbing
 ------------------------------------------------------------------------
@@ -202,40 +226,25 @@ mutual
 ℰ-both ≻ (suc m) p w sl sr k =
   ℰ-stepR ≻ m p w sr (ℰ-stepL ≻ m p w sl (k ≤-refl))
 
--- a cast term at a substituted cast, renamed: the cast at the renamed
--- environments
-castRen : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν νC : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
-    (ρ : Θ ↪ᵗ Θ′) (s : SubstEnv∼ μ ν σ) (e : SealEnv ν νC) {A B}
-    (c : μ ⊢ A ∼ B) (Q : Term Θ′)
-  → Q ⟨ renameᵐ⇝ ρ (⌈ subst∼ s c ⌉ˢ e) ⟩
-    ≡ castˢ (renameˢ ρ e) (subst∼ (renSE ρ s) c) Q
-castRen {ν = ν} {νC} ρ s e c Q =
-  trans (cong (λ k → Q ⟨ k ⟩)
-      (⌈⌉ˢ-ren (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
-        (renameEnv∼-preserves ρ νC) (subst∼ s c) e (renameˢ ρ e)))
-    (≅ᶜ-⟨⟩ˢ Q (renameˢ ρ e) (renameˢ ρ e) refl
-      (rns (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν)
-        (ren-after (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s) c))
-
 private
   ⇒-inj : ∀ {Δ} {A B A′ B′ : Ty Δ} → A ⇒ B ≡ A′ ⇒ B′
     → (A ≡ A′) × (B ≡ B′)
   ⇒-inj refl = refl , refl
 
-PreB-dom : ∀ {Δ′} {w : World} {ρ : Δ′ ⇒ˢ ΔR w} {σ A B}
-  → PreB w ρ σ (A ⇒ B) → PreB w ρ σ A
+PreB-dom : ∀ {Δ′} {w : World} {Bs : Vec (Ty (ΔR w)) Δ′} {σ A B}
+  → PreB w Bs σ (A ⇒ B) → PreB w Bs σ A
 PreB-dom pb = preB (proj₁ (⇒-inj (pre≡ pb)))
 
-PreB-cod : ∀ {Δ′} {w : World} {ρ : Δ′ ⇒ˢ ΔR w} {σ A B}
-  → PreB w ρ σ (A ⇒ B) → PreB w ρ σ B
+PreB-cod : ∀ {Δ′} {w : World} {Bs : Vec (Ty (ΔR w)) Δ′} {σ A B}
+  → PreB w Bs σ (A ⇒ B) → PreB w Bs σ B
 PreB-cod pb = preB (proj₂ (⇒-inj (pre≡ pb)))
 
 -- a right value cast between preimages by a valid coercion, typed
-typedCast : ∀ {Δ′} {w : World} {ρ : Δ′ ⇒ˢ ΔR w} {σ A B} {V}
+typedCast : ∀ {Δ′} {w : World} {Bs : Vec (Ty (ΔR w)) Δ′} {σ A B} {V}
     {μ : Env∼ (storeR w)}
-  → PreB w ρ σ A → PreB w ρ σ B → Typedᴿ w (substᵗ ρ A) V
+  → PreB w Bs σ A → PreB w Bs σ B → Typedᴿ w (substᵗ (lookup Bs) A) V
   → (c : μ ⊢ substᵗ σ A ⇝ substᵗ σ B) → ΣR w ⊢♯ c
-  → Typedᴿ w (substᵗ ρ B) (V ⟨ c ⟩)
+  → Typedᴿ w (substᵗ (lookup Bs) B) (V ⟨ c ⟩)
 typedCast {σ = σ} {B = B} pa pb t c ok =
   typedᴿ (substᵗ σ B) (pre≡ pb) (⊢⟨⟩ (pre-typed pa t) c ok)
 
@@ -251,18 +260,6 @@ ValidR {ν′ = ν′} c′ =
 -- A left `↦` against a right `↦`
 ------------------------------------------------------------------------
 
-module _ {Δ Δ′} {Φ : Corr Δ Δ′} {A A′ B B′} {p : Φ ⊢ A ⊑ A′}
-    {q : Φ ⊢ B ⊑ B′} {n w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {Vl Vr} where
-
-  -- the value relation at `⇒⊑⇒` is `funRel`
-  to⇒ : ∀ d → funRel d n p q w δ Vl Vr → 𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr
-  to⇒ ≺ f = f
-  to⇒ ≻ f = f
-
-  from⇒ : ∀ d → 𝒱 d n (⇒⊑⇒ p q) w δ Vl Vr → funRel d n p q w δ Vl Vr
-  from⇒ ≺ f = f
-  from⇒ ≻ f = f
-
 case↦↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B′ : Ty Δ}
     {C C′ D D′ : Ty Δ′}
     (c : flipᵐ ν ⊢ A′ ∼ A) (d : ν ⊢ B ∼ B′)
@@ -271,23 +268,22 @@ case↦↦ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A A′ B B�
   → CastCase (c ↦ d) (c′ ↦ d′)
 case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂)
     (⇒⊑⇒ r₁ r₂) w {δ} h pC pA {Vl} {Vr} vl vr (t , f) =
-  ℰ-value dr n (⇒⊑⇒ r₁ r₂) w (vl 《 fun 》) (vr 《 fun 》) (to⇒ dr g)
+  ℰ-value dr n (⇒⊑⇒ r₁ r₂) w (vl 《 fun 》) (vr 《 fun 》)
+    (from (fun⇔ dr n r₁ r₂ w) g)
   where
-  f′ = from⇒ dr f
-
-  g : funRel dr n r₁ r₂ w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
+  g : Fun dr n r₁ r₂ w δ (castˢ (eL h) (subst∼ (sL h) (c ↦ d)) Vl)
         (castˢ (eR h) (subst∼ (sR h) (c′ ↦ d′)) Vr)
-  g {w′} e {n′} le Wl Wr wl wr a tW =
+  g {w′} e {k₀} lt Wl Wr wl wr a tW =
     ℰᵍ-≡ (sym (cong (_· Wl) (castRen (ρL e) (sL h) (eL h) (c ↦ d) Vl′)))
       (sym (cong (_· Wr) (castRen (ρS e) (sR h) (eR h) (c′ ↦ d′) Vr′)))
-      (ℰᵍ-map′ (ℰ-both dr n′ r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
+      (ℰ-both dr (suc k₀) r₂ w′ (β-⇒ vl′ wl) (β-⇒ vr′ wr) (λ {s} s< →
           ℰ-bind₂ᵀ dr s p₂ r₂ w′ {δ₁ = δ′s} {δ₂ = δ′}
             (just (cast (⌈ dL ⌉ˢ (eL h′)))) (just (cast (⌈ dR ⌉ˢ (eR h′))))
             tApp
             (app-core dr s p₁ p₂ w′ vl′ vr′ nothing nothing tU
               (inner s<) (funAt s<)
               (λ e″ k≤ ql qr r → ℰ-value dr _ p₂ _ ql qr r))
-            (Kd s))))
+            (Kd s)))
     where
     δ′ = δ ↑ᴵ e
     δ′s = srcI h ↑ᴵ e
@@ -301,12 +297,6 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
     dL = subst∼ (sL h′) d
     dR = subst∼ (sR h′) d′
 
-    ℰᵍ-map′ : ∀ {Ml Mr} → ℰ dr n′ r₂ w′ δ′ Ml Mr
-      → ℰᵍ dr n′ w′
-          (λ le′ w″ e′ → 𝒱≤ dr (≤′-trans le′ le) r₂ w″ (δ′ ↑ᴵ e′)) Ml Mr
-    ℰᵍ-map′ = ℰᵍ-map dr n′ w′
-      (λ le′ w″ e′ V V′ → 𝒱≤-cast dr le′ (≤′-trans le′ le) r₂ w″)
-
     pC′ = PreB-↑ pC e
     pA′ = PreB-↑ pA e
     pCdom = PreB-dom pC′
@@ -319,7 +309,7 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
       (vc (flipHyp h′))
 
     tF : Typedᴿ w′ (substᵗ (δr δ′) (C ⇒ D)) Vr′
-    tF = Typedᴿ-≡ (renameᵗ-subst (toRenameᵗ (ρR e)) (δr δ) (C ⇒ D))
+    tF = Typedᴿ-≡ (ren-rights (ρR e) (rights δ) (C ⇒ D))
       (Typedᴿ-mono e t)
 
     tApp : Typedᴿ w′ (substᵗ (δr δ′) D)
@@ -327,16 +317,17 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
     tApp = typedᴿ (substᵗ (σR h′) D) (pre≡ pCcod)
       (⊢· (pre-typed pC′ tF) (pre-typed pCdom tU))
 
-    inner : ∀ {s} → s < n′
+    inner : ∀ {s} → s < suc k₀
       → ℰ dr s p₁ w′ δ′s (castˢ (eL (flipHyp h′)) cL Wl)
           (castˢ (eR (flipHyp h′)) cR Wr)
-    inner {s} s< =
+    inner {s} (s≤s s≤) =
       ihc dr s r₁ p₁ w′ (flipHyp h′) pAdom pCdom wl wr
-        (tW , 𝒱-down dr (<⇒≤ s<) r₁ w′ (𝒱≤-cast dr le ≤′-refl r₁ w′ a))
+        (tW , 𝒱-down dr s≤ r₁ w′ a)
 
-    funAt : ∀ {s} → s < n′ → funRel dr s p₁ p₂ w′ δ′s Vl′ Vr′
-    funAt s< = funRel-down dr (≤-trans (<⇒≤ s<) (≤′⇒≤ le)) p₁ p₂ w′
-      (funRel-mono dr n p₁ p₂ e f′)
+    funAt : ∀ {s} → s < suc k₀ → Fun dr s p₁ p₂ w′ δ′s Vl′ Vr′
+    funAt {s} s< = to (fun⇔ dr s p₁ p₂ w′)
+      (funRel-down dr (<⇒≤ (≤-trans s< lt)) p₁ p₂ w′
+        (funRel-mono dr n p₁ p₂ e f))
 
     Kd : ∀ s {w″} (e″ : w″ ⊒ w′) {k} → k ≤ s → ∀ {Ql Qr}
       → Value Ql → Value Qr → 𝒱 dr k p₂ w″ (δ′s ↑ᴵ e″) Ql Qr
@@ -349,12 +340,3 @@ case↦↦ {C = C} {C′} {D} c d c′ d′ vc ihc ihd dr n (⇒⊑⇒ p₁ p₂
         (sym (castRen (ρS e″) (sR h′) (eR h′) d′ Qr))
         (ihd dr k p₂ r₂ _ (CastHyp-↑ h′ e″) (PreB-↑ pCcod e″)
           (PreB-↑ pAcod e″) ql qr (tq , r))
-
--- the measure at the two halves
-↦-lt₁ : ∀ a b a′ b′ → a + a′ < suc (a + b) + suc (a′ + b′)
-↦-lt₁ a b a′ b′ =
-  s≤s (+-mono-≤ (m≤m+n a b) (≤-trans (m≤m+n a′ b′) (n≤1+n _)))
-
-↦-lt₂ : ∀ a b a′ b′ → b + b′ < suc (a + b) + suc (a′ + b′)
-↦-lt₂ a b a′ b′ =
-  s≤s (+-mono-≤ (m≤n+m b a) (≤-trans (m≤n+m b′ a′) (n≤1+n _)))

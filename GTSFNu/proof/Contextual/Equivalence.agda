@@ -18,17 +18,16 @@ open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)
 open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ-syntax; _,_)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Function using (mk⇔)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
+  cong; subst)
 open import Types
 open import Consistency
 open import CastTerms hiding (subst)
-open import ContextualEquivalence using (Cxt; _⟪_⟫; _⇓_; _≈ᶜᵗˣ_; □; ƛ_;
-  _·ˡ_; _·ʳ_; Λ_; ν:=_∙_⟨_⟩; _⊕ˡ[_]_; _⊕ʳ[_]_; _⟨_⟩)
+open import ContextualEquivalence using (Cxt; _⟪_⟫; _⇓_; _≈ᶜᵗˣ_; □; ƛ_; _·ˡ_;
+  _·ʳ_; Λ_; ν:=_∙_⟨_⟩; _⊕ˡ[_]_; _⊕ʳ[_]_; _⟨_⟩)
 open import Reduction hiding (keep)
 import Reduction as R
 open import proof.Reduction.Determinism using (blame-no-step; det-steps)
@@ -37,7 +36,7 @@ open import proof.TypeSafety.Preservation using (multi-preservation)
 open import proof.TypeSafety.Progress using (canonical-ℕ; canonical-𝔹;
   nv-const; bv-const)
 open import proof.TypeInTermSubst using (toRename-id-eq)
-open import proof.LR.WorldProps using (∘↪-idˡ; ∘↪-idʳ; ∘↪-assoc)
+open import proof.LR.StoreSteps using (∘↪-idˡ; ∘↪-idʳ; ∘↪-assoc)
 open import proof.LR.FreeTheorems using (∅⊢_⦂_)
 open import proof.LR.Guarantee using (↠→^)
 open import proof.LR.Semantic using (liftsᵗ)

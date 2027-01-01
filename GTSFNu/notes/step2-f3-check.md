@@ -1,5 +1,9 @@
 # Step 2, finding F3: the two open rows (paper check)
 
+> Written for an earlier form of the relation, with `seals`, `desc`,
+> `rseal` and the guard `G` (`proof/LR` at commit `fa4717d7`).  The
+> current form is in [overview.md](overview.md), Section 10.
+
 Status: done on paper (2026-12-16).  Nothing here is machine-checked.
 Each claim is marked **[hand]** (checked by hand against the rules and
 the definitions in `proof/LR/{Relation,World,WorldProps,Desc}.agda` on

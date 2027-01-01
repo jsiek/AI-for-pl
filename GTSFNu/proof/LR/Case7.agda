@@ -21,19 +21,19 @@ module proof.LR.Case7 where
 open import Data.Fin using (zero)
 open import Data.Nat using (suc)
 open import Relation.Binary.PropositionalEquality using (_≢_)
-
 open import Types
 open import Consistency
 open import CastTerms using (Value)
 open import proof.LR.Precision
+open import proof.LR.ConvLemma using (PreB)
+open import proof.LR.CastLemma using (castˢ; CastCase; CastHyp; eL; eR; sL; sR;
+  srcI; σR)
+open import proof.LR.CastCases2 using (ValidR)
+open import proof.LR.Case7Body using (genValue; module MainO)
+open import proof.LR.Case7Gen using (module MainG)
+open import proof.LR.RuntimeImprecision
 open import proof.LR.World
 open import proof.LR.Relation
-open import proof.LR.ConvLemma using (PreB)
-open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
-  eR; srcI; castˢ)
-open import proof.LR.CastCases2 using (ValidR)
-open import proof.LR.Case7Body using (module MainO; genValue)
-open import proof.LR.Case7Gen using (module MainG)
 
 -- case 7 with X left-only in the target, from the induction hypothesis
 -- at the left's body against the whole right cast
@@ -46,7 +46,7 @@ case7o : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc �
       (p₁ : only Φs ⊢ A ⊑ C′) (Bnv : NonVar B) (zB : zero ∈ᵗ B)
       (r₁ : only Φt ⊢ B ⊑ `∀ D) d n w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) (`∀ D)
+  → PreB w (rights δ) (σR h) C′ → PreB w (rights δ) (σR h) (`∀ D)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑ Bnv zB r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)
@@ -65,7 +65,7 @@ case7 : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ
   → ∀ {Φs Φt : Corr Δ Δ′} (Anv : NonVar A) (z : zero ∈ᵗ A)
       (p₁ : only Φs ⊢ A ⊑ C′) (r₁ : pair Φt ⊢ B ⊑ D) d n w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) (`∀ D)
+  → PreB w (rights δ) (σR h) C′ → PreB w (rights δ) (σR h) (`∀ D)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑∀ r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)

@@ -17,25 +17,25 @@ module proof.LR.CaseAll where
 
 open import Data.Fin using (zero)
 open import Data.Nat using (suc)
-
 open import Types
 open import Consistency
 open import CastTerms using (Value; _《_》; all; fun)
 open import proof.LR.Precision
-open import proof.LR.World
-open import proof.LR.Relation
 open import proof.LR.ConvLemma using (PreB)
-open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
-  eR; srcI; castˢ)
+open import proof.LR.CastLemma using (castˢ; CastCase; CastHyp; eL; eR; sL; sR;
+  srcI; σR)
 open import proof.LR.Case7Body using (module MainO)
 open import proof.LR.Case7Pair using (module MainP)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Relation
 
 caseAllPair : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (suc Δ)}
       {C D : Ty (suc Δ′)} (c : extᵐ ν ⊢ A ∼ B) (c′ : extᵐ ν′ ⊢ C ∼ D)
   → CastCase c c′
   → ∀ {Φs Φt : Corr Δ Δ′} (p₁ : pair Φs ⊢ A ⊑ C) (r₁ : pair Φt ⊢ B ⊑ D)
       d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) (`∀ C) → PreB w (δr δ) (σR h) (`∀ D)
+  → PreB w (rights δ) (σR h) (`∀ C) → PreB w (rights δ) (σR h) (`∀ D)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑∀ p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑∀ r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)
@@ -50,7 +50,7 @@ caseAllOnly : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (
       (p₁ : only Φs ⊢ A ⊑ `∀ C) (Bnv : NonVar B) (zB : zero ∈ᵗ B)
       (r₁ : only Φt ⊢ B ⊑ `∀ D) d n w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) (`∀ C) → PreB w (δr δ) (σR h) (`∀ D)
+  → PreB w (rights δ) (σR h) (`∀ C) → PreB w (rights δ) (σR h) (`∀ D)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑ Bnv zB r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)
@@ -67,7 +67,7 @@ caseAllFun : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A B : Ty (s
       (p₁ : only Φs ⊢ A ⊑ C₁ ⇒ C₂) (Bnv : NonVar B) (zB : zero ∈ᵗ B)
       (r₁ : only Φt ⊢ B ⊑ D₁ ⇒ D₂) d n w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) (C₁ ⇒ C₂) → PreB w (δr δ) (σR h) (D₁ ⇒ D₂)
+  → PreB w (rights δ) (σR h) (C₁ ⇒ C₂) → PreB w (rights δ) (σR h) (D₁ ⇒ D₂)
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑ Bnv zB r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)

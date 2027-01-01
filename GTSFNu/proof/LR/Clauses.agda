@@ -1,4 +1,4 @@
-module experimental.RuntimeImprecision.Extrinsic.Clauses where
+module proof.LR.Clauses where
 
 -- File Charter:
 --   * The clauses of `𝒱` that eliminate a value, stated with `𝒱` and `ℰ`
@@ -21,20 +21,18 @@ open import Reduction using ([])
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
 open import Relation.Nullary using (¬_)
-
 open import Types
 open import Consistency using (wk↪ᵗ; id↪ᵗ)
 open import CastTerms using (Value; `_; ƛ_; _·_; Λ_; ν:=_∙_⟨_⟩; _•; $; _⊕[_]_;
   _⟨_⟩; blame; renameᵗᵐ)
 open import proof.LR.Precision
 open import proof.LR.Steps using (none; more)
-open import proof.LR.SubstLemma using (_⇔_; iff; to; from; ⇔-id; ×-⇔)
-open import proof.LR.Relation using (Dir; ≺; ≻; ≤′-trans)
-open import experimental.RuntimeImprecision.Extrinsic.Syntax
-open import experimental.RuntimeImprecision.Extrinsic.World
-open import experimental.RuntimeImprecision.Extrinsic.Relation
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  ℰᵍ-map; 𝒱-resp; Typedᴿ-≡)
+open import proof.LR.Iff using (_⇔_; iff; to; from; ⇔-id; ×-⇔)
+open import proof.LR.Relation
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.StoreSteps using (more)
+open import proof.LR.InterpProps using (ℰᵍ-map; 𝒱-resp; Typedᴿ-≡)
 
 private
   variable

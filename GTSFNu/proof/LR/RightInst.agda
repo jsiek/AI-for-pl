@@ -22,195 +22,62 @@ module proof.LR.RightInst where
 --     on both sides, from VarI before it; no membership names the new
 --     variable, so every field is the old one moved.
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Fin using (zero; suc)
+open import Data.Empty using (⊥-elim; ⊥)
+open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _+_)
-open import Data.Nat.Properties using (≤-trans; n≤1+n; n<1+n;
-  +-monoʳ-<)
+open import Data.Nat using (_+_; _≤_; suc; zero; ℕ)
+open import Data.Nat.Properties using (+-monoʳ-<; n<1+n; n≤1+n; ≤-trans)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Vec using () renaming (_∷_ to _∷ᵛ_)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
-open import Relation.Nullary using (yes; no)
-
+open import Relation.Binary.PropositionalEquality using (cong₂; _≡_; _≢_; cong;
+  refl; subst; subst₂; sym; trans)
+open import Relation.Nullary using (no; yes)
 open import Types
 open import Consistency
-open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; SealEnv; sealed⁺; ν̅ᵐ; ν̅ᶜ_;
-  renameᵐ⇝; flipˢ) renaming (_∷_ to _∷ˢ_)
-open import CastTerms using (Term; Value; _⟨_⟩; _•; ν:=_∙_⟨_⟩; blame;
-  ⊢•)
-open import Reduction using (StoreChanges; bind; []; _∷_; _—→_; _—→[_]_;
-  β-ν̅; ν-step)
+open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; SealEnv; sealed⁺; ν̅ᵐ; ν̅ᶜ_; renameᵐ⇝;
+  flipˢ) renaming (_∷_ to _∷ˢ_)
+open import CastTerms using (Term; Value; _•; _⟨_⟩; blame; ν:=_∙_⟨_⟩; ⊢•)
+open import Reduction using (StoreChanges; []; _—→[_]_; _—→_; _∷_; bind; β-ν̅;
+  ν-step)
 open import proof.Coercion using (sealok-inst)
 open import proof.TypeInTermSubst using (renameᵗ-id; toRename-id-eq;
   toRename-wk-eq)
-open import proof.TermRename using (_≈ᶜ_; castPacked; rename⇝-≈;
-  toRenameᵗ-∘′)
+open import proof.TermRename using (_≈ᶜ_; castPacked; rename⇝-≈; toRenameᵗ-∘′)
 open import proof.TypeSafety.InstValue using (inst-value)
+open import proof.Consistency using (castSize)
+import proof.LR.CastLemma as CL
 open import proof.LR.Precision
-open import proof.LR.Desc
-open import proof.LR.World
+open import proof.LR.InterpProps using (mvXY; mvX★; leaf-ren≡; 𝒱-resp)
+open import proof.LR.CastLemma using (EnvAt; RunB; atE; castˢ; envAt; evC; evE;
+  fromW; fromW-≅; keepC; keepE; ren≡★; sealE; toW; toW-≅; ≅ᶜ-⟨⟩ˢ; CastCase;
+  CastHyp; CastHyp-↑; CastRel-map; VarI; _⟪_⟫; agree-id; antiR₁⁺; arrE; arrOk;
+  arrTags; arrW; eL; eR; es; sL; sR; srcI; νCL; νCR; νL; νR; σL; σR; ℰ-conv;
+  ℰ-runR; 𝒱-at)
+open import proof.LR.StoreSteps using (Prefix; Steps; steps)
 open import proof.LR.Steps using (_—→^_[_]_)
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
-open import proof.LR.WorldProps using (⊒-trans; steps; renameTy-∘;
-  renameTy-id; renameEntry-∘)
-open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≡; 𝒱-resp;
-  entry-≡)
 open import proof.LR.Monotone using (𝒱-down)
-open import proof.LR.Expression using (ℰ-stepR; ℰ-bind₂ᵀ)
-open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.ConvLemma using (PreB; pre≡; pre-typed; PreB-↑; ∀-inj)
-open import proof.LR.PrecisionSubst using (CRen; ρl; ρr; ren↔; renOnly;
-  renRv; renᵖ)
-open import proof.LR.SubstLemma using (to; from; 𝒱-ren; RenI; rl≡; rr≡;
-  rleaf; RenI-↑; 𝒱-XY; 𝒱-X★)
-open import proof.LR.CastSubst using (Agree; aself; agree-ren; agree-flip;
-  ≅-sym; sr-≅; ig-inst)
-open import proof.LR.CastLemma using (CastCase; CastHyp; CastHyp-↑; sL;
-  eL; sR; eR; σR; νL; νCL; νR; νCR; ls; srcI; castˢ; EnvAt; envAt; evE;
-  evC; keepE; keepC; sealE; atE; VarI; CastRel; CastRel-map; ★⊑★-at;
-  toW; fromW; toW-≅; fromW-≅; ≅ᶜ-⟨⟩ˢ; ren≡★; agree-id; ℰ-runR; RunB;
-  arrW; arrE; arrTags; arrOk; antiR₁⁺; ℰ-conv; 𝒱-at; _⟪_⟫)
-import proof.LR.CastLemma as CL
+open import proof.LR.Expression using (ℰ-bind₂ᵀ; ℰ-stepR)
+open import proof.LR.Clauses using (ℰ-zero)
+open import proof.LR.ConvLemma using (∀-inj; PreB; PreB-↑; pre-typed; pre≡)
+open import proof.LR.PrecisionSubst using (renᵖ; CRen; ρl; ρr; ren↔; renOnly;
+  renRv)
+open import proof.LR.Iff using (from)
+open import proof.LR.SubstLemma using (RenI; RenI-↑; rleaf; rr≡; 𝒱-ren)
+open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren; aself;
+  ig-inst; sr-≅; ≅-sym)
 open import proof.LR.CastCases2 using (castRen)
 open import proof.LR.CastRows using (Below; CaseAt)
 open import proof.LR.EagerCast using (Eager; e-inst)
-open import proof.Consistency using (castSize)
 open import proof.LR.CaseLInst using (instB★)
-open import proof.LR.Case6Var using (sucEnvAt; instAgree)
+open import proof.LR.Case6Var using (instAgree; sucEnvAt)
+open import proof.LR.LemmaL using (Path; linkAt; L; extRI; module Run; here;
+  under-only; under-link; LStage)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
 open import proof.LR.GroundAgree using (pair←; sole-here)
-open import proof.LR.LemmaL using (Path; here; under-only; under-link;
-  linkAt; LStage; L; module Run)
-
-------------------------------------------------------------------------
--- VarI under one more `rvar`
-------------------------------------------------------------------------
-
-private
-  mvXY : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Y₁ Z₂ Y₂} (x₁ : Ψ₁ ∋ Z₁ ↔ Y₁) (x₂ : Ψ₂ ∋ Z₂ ↔ Y₂)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑Y x₁) w δ₁ V V′ → 𝒱 d m (X⊑Y x₂) w δ₂ V V′
-  mvXY d m w x₁ x₂ eq a =
-    to (𝒱-XY d m x₂ w) (entry-≡ d m w eq (from (𝒱-XY d m x₁ w) a))
-
-  mvX★ : ∀ d m {Δ₁ Δ₁′ Δ₂ Δ₂′} {Ψ₁ : Corr Δ₁ Δ₁′} {Ψ₂ : Corr Δ₂ Δ₂′} w
-      {Z₁ Z₂} (o₁ : Ψ₁ ∋ Z₁ only) (o₂ : Ψ₂ ∋ Z₂ only)
-      {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)} {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
-      {V V′}
-    → leaf δ₁ Z₁ ≡ leaf δ₂ Z₂
-    → 𝒱 d m (X⊑★ o₁) w δ₁ V V′ → 𝒱 d m (X⊑★ o₂) w δ₂ V V′
-  mvX★ d m w o₁ o₂ eq a =
-    to (𝒱-X★ d m o₂ w) (entry-≡ d m w eq (from (𝒱-X★ d m o₁ w) a))
-
--- the left unchanged, one more right variable of any mode vR; the old
--- variables are VarI before it, through agreeing environments and equal
--- entries
-module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
-    {δ₁s δ₁t : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {δ₂s δ₂t : Interp Δ (suc Δ′) (ΔL w) (ΔR w)} {ν : Env∼ Δ}
-    {ν′ : Env∼ Δ′} {vR : Var∼} {νL₁ νL₂ νCL : Env∼ (ΔL w)}
-    {νR₁ νR₂ νCR : Env∼ (storeR w)}
-    {σL₁ σL₂ : Δ ⇒ˢ ΔL w} {σR₁ : Δ′ ⇒ˢ storeR w}
-    {σR₂ : suc Δ′ ⇒ˢ storeR w}
-    {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
-    {sL₂ : SubstEnv∼ ν νL₂ σL₂} {sR₂ : SubstEnv∼ (vR ∷ᵛ ν′) νR₂ σR₂}
-    {eL₁ : SealEnv νL₁ νCL} {eL₂ : SealEnv νL₂ νCL}
-    {eR₁ : SealEnv νR₁ νCR} {eR₂ : SealEnv νR₂ νCR}
-    (lvs : ∀ Z → leaf δ₁s Z ≡ leaf δ₂s Z)
-    (lvt : ∀ Z → leaf δ₁t Z ≡ leaf δ₂t Z)
-    (aL : Agree (λ X → X) sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
-  where
-
-  private
-    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
-      → 𝒱 d m (X⊑Y (↔-rvar x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
-    vP x = mvXY d _ w (↔-rvar x) x (sym (lvs _))
-
-    uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
-      → 𝒱 d m (X⊑Y (↔-rvar x)) w′ (δ₂t ↑ᴵ e) V V′
-    uP x w′ e =
-      mvXY d _ w′ x (↔-rvar x) (cong (renameEntry (ρL e) (ρR e)) (lvt _))
-
-    vO : ∀ {Z} (o : Φs ∋ Z only) {m V V′}
-      → 𝒱 d m (X⊑★ (only-rvar o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
-    vO o = mvX★ d _ w (only-rvar o) o (sym (lvs _))
-
-    uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
-      → 𝒱 d m (X⊑★ (only-rvar o)) w′ (δ₂t ↑ᴵ e) V V′
-    uO o w′ e =
-      mvX★ d _ w′ o (only-rvar o) (cong (renameEntry (ρL e) (ρR e)) (lvt _))
-
-    starR : ∀ {m} w′ (e : w′ ⊒ w) {V V′}
-      → 𝒱 d m (★⊑★ {Φ = Φt}) w′ (δ₁t ↑ᴵ e) V V′
-      → 𝒱 d m (★⊑★ {Φ = rvar Φt}) w′ (δ₂t ↑ᴵ e) V V′
-    starR w′ e a = ★⊑★-at d _ w′ a
-
-    selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
-      ≡ castˢ eL₂ (SubstEnv∼.self sL₂ Z) V
-    selfL Z V = ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (aself aL Z))
-
-    selfR : ∀ Y V → castˢ eR₁ (SubstEnv∼.self sR₁ Y) V
-      ≡ castˢ eR₂ (SubstEnv∼.self sR₂ (suc Y)) V
-    selfR Y V = ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (aself aR Y))
-
-    toL : ∀ Z {u} (eq : ν ‼ Z ≡ u) (t : VarTo★ u) V
-      → castˢ eL₁ (toW sL₁ Z eq t) V ≡ castˢ eL₂ (toW sL₂ Z eq t) V
-    toL Z eq t V = ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (toW-≅ aL Z eq eq t))
-
-    toR : ∀ Y {u} (eq : ν′ ‼ Y ≡ u) (t : VarTo★ u) V
-      → castˢ eR₁ (toW sR₁ Y eq t) V ≡ castˢ eR₂ (toW sR₂ (suc Y) eq t) V
-    toR Y eq t V = ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (toW-≅ aR Y eq eq t))
-
-    fromL : ∀ Z {u} (eq : ν ‼ Z ≡ u) (t : ★ToVar u) V
-      → castˢ eL₁ (fromW sL₁ Z eq t) V ≡ castˢ eL₂ (fromW sL₂ Z eq t) V
-    fromL Z eq t V =
-      ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (fromW-≅ aL Z eq eq t))
-
-    fromR : ∀ Y {u} (eq : ν′ ‼ Y ≡ u) (t : ★ToVar u) V
-      → castˢ eR₁ (fromW sR₁ Y eq t) V
-        ≡ castˢ eR₂ (fromW sR₂ (suc Y) eq t) V
-    fromR Y eq t V =
-      ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (fromW-≅ aR Y eq eq t))
-
-  VarI-extRv : VarI Φs Φt d w δ₁s δ₁t sL₁ eL₁ sR₁ eR₁
-    → VarI (rvar Φs) (rvar Φt) d w δ₂s δ₂t sL₂ eL₂ sR₂ eR₂
-  VarI.selfP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) (↔-rvar x′) k =
-    CastRel-map d k w (vP x) (uP x′) (selfL Z) (selfR Y′)
-      (VarI.selfP v x x′ k)
-  VarI.selfPL (VarI-extRv v) (↔-rvar {X = Z} x) (↔-rvar x′) k =
-    CastRel-map d k w (vP x) (uP x′) (selfL Z) (λ V → refl)
-      (VarI.selfPL v x x′ k)
-  VarI.selfO (VarI-extRv v) (only-rvar {X = Z} o) (only-rvar o′) k =
-    CastRel-map d k w (vO o) (uO o′) (selfL Z) (λ V → refl)
-      (VarI.selfO v o o′ k)
-  VarI.toP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (vP x) starR (toL Z eq t) (toR Y′ eq′ t′)
-      (VarI.toP v x eq t eq′ t′ k)
-  VarI.toO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
-    CastRel-map d k w (vO o) starR (toL Z eq t) (λ V → refl)
-      (VarI.toO v o eq t k)
-  VarI.fromP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x) (fromL Z eq t)
-      (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
-  VarI.fromO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o) (fromL Z eq t)
-      (λ V → refl) (VarI.fromO v o eq t k)
-  VarI.genTo (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) (only-rvar o)
-      eq′ t′ k =
-    CastRel-map d k w (vP x) (uO o) (selfL Z) (toR Y′ eq′ t′)
-      (VarI.genTo v x o eq′ t′ k)
-  VarI.genFrom (VarI-extRv v) (only-rvar {X = Z} o) (↔-rvar {Y = Y′} x)
-      eq′ t′ k =
-    CastRel-map d k w (vO o) (uP x) (selfL Z) (fromR Y′ eq′ t′)
-      (VarI.genFrom v o x eq′ t′ k)
 
 ------------------------------------------------------------------------
 -- Small pieces
@@ -256,6 +123,122 @@ path (∀⊑ a z q) z′ b = under-only (path q z′ b)
 path (∀⊑ᴸ y a z q) z′ b = under-link (path q z′ b)
 path bot-elim () b
 
+-- the stage lemma L needs, within the run's budget
+lstage≤ : ∀ d {K m s n} → RunB d K m s → s ≤ n → LStage d m K ≤ n
+lstage≤ ≺ b le = ≤-trans b le
+lstage≤ ≻ b le = ≤-trans b le
+
+------------------------------------------------------------------------
+-- VarI under one more `rvar`
+------------------------------------------------------------------------
+
+-- the left unchanged, one more right variable of any mode vR; the old
+-- variables are VarI before it, through agreeing environments and equal
+-- entries
+module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
+    {δ₁s δ₁t : Interp Δ Δ′ (ΔL w) (ΔR w)}
+    {δ₂s δ₂t : Interp Δ (suc Δ′) (ΔL w) (ΔR w)} {ν : Env∼ Δ}
+    {ν′ : Env∼ Δ′} {vR : Var∼} {νL₁ νL₂ νCL : Env∼ (ΔL w)}
+    {νR₁ νR₂ νCR : Env∼ (storeR w)}
+    {σL₁ σL₂ : Δ ⇒ˢ ΔL w} {σR₁ : Δ′ ⇒ˢ storeR w}
+    {σR₂ : suc Δ′ ⇒ˢ storeR w}
+    {sL₁ : SubstEnv∼ ν νL₁ σL₁} {sR₁ : SubstEnv∼ ν′ νR₁ σR₁}
+    {sL₂ : SubstEnv∼ ν νL₂ σL₂} {sR₂ : SubstEnv∼ (vR ∷ᵛ ν′) νR₂ σR₂}
+    {eL₁ : SealEnv νL₁ νCL} {eL₂ : SealEnv νL₂ νCL}
+    {eR₁ : SealEnv νR₁ νCR} {eR₂ : SealEnv νR₂ νCR}
+    (lvs : ∀ Z → leaf δ₁s Z ≡ leaf δ₂s Z)
+    (lvt : ∀ Z → leaf δ₁t Z ≡ leaf δ₂t Z)
+    (aL : Agree (λ X → X) sL₁ sL₂) (aR : Agree suc sR₁ sR₂)
+  where
+
+  private
+    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m} V V′
+      → 𝒱 d m (X⊑Y (↔-rvar x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
+    vP x {m} V V′ =
+      mvXY d m w (↔-rvar x) x δ₂s δ₁s V V′
+        (sym (lvs _))
+
+    uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
+      → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
+      → 𝒱 d m (X⊑Y (↔-rvar x)) w′ (δ₂t ↑ᴵ e) V V′
+    uP x {m} w′ e {V} {V′} =
+      mvXY d m w′ x (↔-rvar x) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+
+    vO : ∀ {Z} (o : Φs ∋ Z only) {m} V V′
+      → 𝒱 d m (X⊑★ (only-rvar o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
+    vO o {m} V V′ =
+      mvX★ d m w (only-rvar o) o δ₂s δ₁s V V′
+        (sym (lvs _))
+
+    uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
+      → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
+      → 𝒱 d m (X⊑★ (only-rvar o)) w′ (δ₂t ↑ᴵ e) V V′
+    uO o {m} w′ e {V} {V′} =
+      mvX★ d m w′ o (only-rvar o) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
+
+    selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
+      ≡ castˢ eL₂ (SubstEnv∼.self sL₂ Z) V
+    selfL Z V = ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (aself aL Z))
+
+    selfR : ∀ Y V → castˢ eR₁ (SubstEnv∼.self sR₁ Y) V
+      ≡ castˢ eR₂ (SubstEnv∼.self sR₂ (suc Y)) V
+    selfR Y V = ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (aself aR Y))
+
+    toL : ∀ Z {u} (eq : ν ‼ Z ≡ u) (t : VarTo★ u) V
+      → castˢ eL₁ (toW sL₁ Z eq t) V ≡ castˢ eL₂ (toW sL₂ Z eq t) V
+    toL Z eq t V = ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (toW-≅ aL Z eq eq t))
+
+    toR : ∀ Y {u} (eq : ν′ ‼ Y ≡ u) (t : VarTo★ u) V
+      → castˢ eR₁ (toW sR₁ Y eq t) V ≡ castˢ eR₂ (toW sR₂ (suc Y) eq t) V
+    toR Y eq t V = ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (toW-≅ aR Y eq eq t))
+
+    fromL : ∀ Z {u} (eq : ν ‼ Z ≡ u) (t : ★ToVar u) V
+      → castˢ eL₁ (fromW sL₁ Z eq t) V ≡ castˢ eL₂ (fromW sL₂ Z eq t) V
+    fromL Z eq t V =
+      ≅ᶜ-⟨⟩ˢ V eL₁ eL₂ refl (≅-sym (fromW-≅ aL Z eq eq t))
+
+    fromR : ∀ Y {u} (eq : ν′ ‼ Y ≡ u) (t : ★ToVar u) V
+      → castˢ eR₁ (fromW sR₁ Y eq t) V
+        ≡ castˢ eR₂ (fromW sR₂ (suc Y) eq t) V
+    fromR Y eq t V =
+      ≅ᶜ-⟨⟩ˢ V eR₁ eR₂ refl (≅-sym (fromW-≅ aR Y eq eq t))
+
+  VarI-extRv : VarI Φs Φt d w δ₁s δ₁t sL₁ eL₁ sR₁ eR₁
+    → VarI (rvar Φs) (rvar Φt) d w δ₂s δ₂t sL₂ eL₂ sR₂ eR₂
+  VarI.selfP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) (↔-rvar x′) k =
+    CastRel-map d k w (vP x) (uP x′) (selfL Z) (selfR Y′)
+      (VarI.selfP v x x′ k)
+  VarI.selfPL (VarI-extRv v) (↔-rvar {X = Z} x) (↔-rvar x′) k =
+    CastRel-map d k w (vP x) (uP x′) (selfL Z) (λ V → refl)
+      (VarI.selfPL v x x′ k)
+  VarI.selfO (VarI-extRv v) (only-rvar {X = Z} o) (only-rvar o′) k =
+    CastRel-map d k w (vO o) (uO o′) (selfL Z) (λ V → refl)
+      (VarI.selfO v o o′ k)
+  VarI.toP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
+    CastRel-map d k w (vP x) (λ w′ e a → a)
+      (toL Z eq t) (toR Y′ eq′ t′)
+      (VarI.toP v x eq t eq′ t′ k)
+  VarI.toO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
+    CastRel-map d k w (vO o) (λ w′ e a → a)
+      (toL Z eq t) (λ V → refl)
+      (VarI.toO v o eq t k)
+  VarI.fromP (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) eq t eq′ t′ k =
+    CastRel-map d k w (λ V V′ a → a) (uP x) (fromL Z eq t)
+      (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
+  VarI.fromO (VarI-extRv v) (only-rvar {X = Z} o) eq t k =
+    CastRel-map d k w (λ V V′ a → a) (uO o) (fromL Z eq t)
+      (λ V → refl) (VarI.fromO v o eq t k)
+  VarI.genTo (VarI-extRv v) (↔-rvar {X = Z} {Y = Y′} x) (only-rvar o)
+      eq′ t′ k =
+    CastRel-map d k w (vP x) (uO o) (selfL Z) (toR Y′ eq′ t′)
+      (VarI.genTo v x o eq′ t′ k)
+  VarI.genFrom (VarI-extRv v) (only-rvar {X = Z} o) (↔-rvar {Y = Y′} x)
+      eq′ t′ k =
+    CastRel-map d k w (vO o) (uP x) (selfL Z) (fromR Y′ eq′ t′)
+      (VarI.genFrom v o x eq′ t′ k)
+
 -- casts under one term are equal
 private
   inj : ∀ {Θ} {μ : Env∼ Θ} {A B A′ B′} {M M′ : Term Θ}
@@ -282,11 +265,6 @@ alloc2 ≻ (suc n) q w s₁ s₂ st k =
     (antiR₁⁺ ≻ q s₂ st (arrTags w _) (arrOk w _)
       (λ le _ → k (≤-trans le (n≤1+n n))))
 
--- the stage lemma L needs, within the run's budget
-lstage≤ : ∀ d {K m s n} → RunB d K m s → s ≤ n → LStage d m K ≤ n
-lstage≤ ≺ b le = ≤-trans b le
-lstage≤ ≻ b le = ≤-trans b le
-
 ------------------------------------------------------------------------
 -- The row
 ------------------------------------------------------------------------
@@ -300,8 +278,8 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
     (d : Dir) (n : ℕ) {Φs Φt : Corr Δ Δ′}
     (p : Φs ⊢ C ⊑ `∀ C₁′) (r : Φt ⊢ A ⊑ B′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-    (preC : PreB w (δr δ) (σR h) (`∀ C₁′))
-    (preA : PreB w (δr δ) (σR h) B′)
+    (preC : PreB w (rights δ) (σR h) (`∀ C₁′))
+    (preA : PreB w (rights δ) (σR h) B′)
     {Vl : Term (ΔL w)} {Vr : Term (storeR w)} (vl : Value Vl)
     (vr : Value Vr)
     (hyp : 𝒱ᵀ d n p w (srcI h) Vl Vr)
@@ -322,7 +300,7 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
   r′ = subst (λ T → rvar Φt ⊢ T ⊑ ⇑ᵗ B′) (renameᵗ-id A) (renᵖ wkRv r)
 
   -- the left's cast
-  cL : _ ⊢ substᵗ (δl δ) C ⇝ substᵗ (δl δ) A
+  cL : _ ⊢ substᵗ (σL h) C ⇝ substᵗ (σL h) A
   cL = ⌈ subst∼ (sL h) c ⌉ˢ (eL h)
 
   -- the right's body type and its `ν̅` cast
@@ -385,13 +363,10 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
       -- the target at the bodies: the left as the cast's, the new
       -- `rvar` as β₁
       δ₁ : Interp Δ (suc Δ′) (ΔL w₁) (ΔR w₁)
-      δ₁ = interp (δl δ)
-        ((＇ β₁) •ˢ (λ Y → renameᵗ (toRenameᵗ (ρR e₁)) (δr δ Y)))
-        (λ X → renameEntry id↪ᵗ (ρR e₁) (leaf δ X))
+      δ₁ = extRI (＇ β₁) (δ ↑ᴵ e₁)
 
       -- the target, read back
       tgt : RenI (wkRv {Φ = Φt}) (δ ↑ᴵ e₁) δ₁
-      rl≡ tgt X = renameTy-id (δl δ X)
       rr≡ tgt Y = refl
       rleaf tgt X = refl
 
@@ -406,13 +381,15 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
 
       eπ : ∀ Y → δr δ₁ Y ≡ renameᵗ π (extsᵗ (δr δ) Y)
       eπ zero = refl
-      eπ (suc Y) = sym (renameᵗ-comp suc π (δr δ Y))
+      eπ (suc Y) =
+        trans (δr-ren (ρL e₁) (ρR e₁) δ Y)
+          (sym (renameᵗ-comp suc π (δr δ Y)))
 
       eι : ∀ Y → π (extᵗ (toRenameᵗ (ιʷ w)) Y) ≡ toRenameᵗ (ιʷ w₁) Y
       eι zero = refl
       eι (suc Y) = trans (coh e₁ Y) (cong (toRenameᵗ (ιʷ w₁)) (hS Y))
 
-      preC₁ : PreB w₁ (δr δ₁) (extsᵗ (σR h)) C₁′
+      preC₁ : PreB w₁ (rights δ₁) (extsᵗ (σR h)) C₁′
       pre≡ preC₁ =
         trans (substᵗ-cong C₁′ eπ)
           (trans (sym (renameᵗ-subst π (extsᵗ (δr δ)) C₁′))
@@ -421,10 +398,10 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
                        (substᵗ (extsᵗ (σR h)) C₁′))
                 (renameᵗ-cong (substᵗ (extsᵗ (σR h)) C₁′) eι))))
 
-      preA₁ : PreB w₁ (δr δ₁) (extsᵗ (σR h)) (⇑ᵗ B′)
+      preA₁ : PreB w₁ (rights δ₁) (extsᵗ (σR h)) (⇑ᵗ B′)
       pre≡ preA₁ =
         trans (substᵗ-rename _ suc B′)
-          (trans (sym (renameᵗ-subst (toRenameᵗ (ρR e₁)) (δr δ) B′))
+          (trans (sym (ren-rights (ρR e₁) (rights δ) B′))
             (trans (cong (renameᵗ (toRenameᵗ (ρR e₁))) (pre≡ preA))
               (trans (renameᵗ-comp (toRenameᵗ (ιʷ w)) (toRenameᵗ (ρR e₁))
                        (substᵗ (σR h) B′))
@@ -436,11 +413,12 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
                       (sym (substᵗ-shift (σR h) B′))))))))
 
       -- an old `rvar`'s store name β₀, read in w₁ as `suc β₀`
-      rvOld : ∀ {T U} → CL.RvAt w T U (νCR h)
-        → CL.RvAt w₁ (renameᵗ suc T) (renameᵗ (toRenameᵗ (ρR e₁)) U)
-            (ν̅ᵐ (νCR h))
-      rvOld = CL.rvN-at e₁ {νC = νCR h} {νC′ = ν̅ᵐ (νCR h)} suc hS
-        (λ β eq → cong (renameᵗ suc) eq) (λ X eq → cong (renameᵗ _) eq)
+      rvOld : ∀ Y {T} → CL.RvAt w T (δr δ Y) (νCR h)
+        → CL.RvAt w₁ (renameᵗ suc T) (δr (δ ↑ᴵ e₁) Y) (ν̅ᵐ (νCR h))
+      rvOld Y = CL.rvN-at e₁ {νC = νCR h} {νC′ = ν̅ᵐ (νCR h)} suc hS
+        (λ β eq → cong (renameᵗ suc) eq)
+        (λ X eq → trans (δr-ren (ρL e₁) (ρR e₁) δ Y)
+          (cong (renameᵗ _) eq))
         (λ β → refl)
 
       -- the old variables in a future of w₁, from the hypotheses there
@@ -477,34 +455,35 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
 
         aR = instAgree (ρS E₂) hR kR (sR h)
 
-        lv : ∀ l → renameEntry (ρL E₂) (ρR E₂) l
-          ≡ renameEntry (ρL e″) (ρR e″) (renameEntry id↪ᵗ (ρR e₁) l)
-        lv l = sym (renameEntry-∘ (ρL e″) id↪ᵗ (ρR e″) (ρR e₁) l)
+        lv : ∀ (δ₀ : Interp Δ Δ′ (ΔL w) (ΔR w)) Z
+          → leaf (δ₀ ↑ᴵ E₂) Z ≡ leaf ((δ₀ ↑ᴵ e₁) ↑ᴵ e″) Z
+        lv = leaf-∘ (ρL e″) (ρL e₁) (ρR e″) (ρR e₁)
 
         var₁ : VarI (rvar Φs) (rvar Φt) d w″
-          ((δ₁ ⟪ (λ Z → renameEntry id↪ᵗ (ρR e₁) (ls h Z)) ⟫) ↑ᴵ e″)
+          ((δ₁ ⟪ entries (srcI h ↑ᴵ e₁) ⟫) ↑ᴵ e″)
           (δ₁ ↑ᴵ e″) (atE kL (sL h)) (sealE kL)
           (atE kR (inst-SubstEnv∼ (sR h))) (sealE kR)
-        var₁ = VarI-extRv d w″ (λ Z → lv (ls h Z)) (λ Z → lv (leaf δ Z))
+        var₁ = VarI-extRv d w″ (lv (srcI h)) (lv δ)
           aL aR (CL.var h E₂ kL₁ kR₁)
 
         varF₁ : VarI (rvar Φt) (rvar Φs) d w″ (δ₁ ↑ᴵ e″)
-          ((δ₁ ⟪ (λ Z → renameEntry id↪ᵗ (ρR e₁) (ls h Z)) ⟫) ↑ᴵ e″)
+          ((δ₁ ⟪ entries (srcI h ↑ᴵ e₁) ⟫) ↑ᴵ e″)
           (flip-SubstEnv∼ (atE kL (sL h))) (flipˢ (sealE kL))
           (flip-SubstEnv∼ (atE kR (inst-SubstEnv∼ (sR h))))
           (flipˢ (sealE kR))
-        varF₁ = VarI-extRv d w″ (λ Z → lv (leaf δ Z)) (λ Z → lv (ls h Z))
+        varF₁ = VarI-extRv d w″ (lv δ) (lv (srcI h))
           (agree-flip aL) (agree-flip aR) (CL.varF h E₂ kL₁ kR₁)
 
       -- the hypotheses at the bodies
       h₁ : CastHyp (rvar Φs) (rvar Φt) d w₁ δ₁ ν (instᵐ ν′)
       h₁ = record
-        { sL = sL h
+        { σL = σL h
+        ; sL = sL h
         ; eL = eL h
         ; σR = extsᵗ (σR h)
         ; sR = inst-SubstEnv∼ (sR h)
         ; eR = eR₁
-        ; ls = λ Z → renameEntry id↪ᵗ (ρR e₁) (ls h Z)
+        ; es = entries (srcI h ↑ᴵ e₁)
         ; starFree = CL.starFree h
         ; starFreeR = λ
             { zero ne₀ ()
@@ -514,8 +493,8 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
         ; rvN = λ
             { (inj₁ rv-here) → zero , refl , refl , refl
             ; (inj₂ rv-here) → zero , refl , refl , refl
-            ; (inj₁ (rv-rvar y)) → rvOld (CL.rvN h (inj₁ y))
-            ; (inj₂ (rv-rvar y)) → rvOld (CL.rvN h (inj₂ y)) }
+            ; (inj₁ (rv-rvar y)) → rvOld _ (CL.rvN h (inj₁ y))
+            ; (inj₂ (rv-rvar y)) → rvOld _ (CL.rvN h (inj₂ y)) }
         ; var = λ e″ kL kR → V.var₁ e″ kL kR
         ; varF = λ e″ kL kR → V.varF₁ e″ kL kR
         }
@@ -530,19 +509,15 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
 
         open Run w st st₂ using (Gw; e₂; δG)
 
-        eqv : δG (srcI h) ≈ᴵ (srcI h₁ ↑ᴵ e₂)
-        δl≡ eqv X =
-          trans (sym (renameTy-∘ (ρL e₂) id↪ᵗ (δl δ X)))
-            (cong (renameᵗ (toRenameᵗ (ρL e₂))) (renameTy-id (δl δ X)))
-        δr≡ eqv zero = cong ＇_ (sym (coh e₂ zero))
-        δr≡ eqv (suc Y) = sym (renameTy-∘ (ρR e₂) (ρR e₁) (δr δ Y))
-        leaf≡ eqv X = sym (renameEntry-∘ (ρL e₂) id↪ᵗ (ρR e₂) (ρR e₁) (ls h X))
+        eqv : δG (srcI h) ≡ (srcI h₁ ↑ᴵ e₂)
+        eqv =
+          cong₂ extRI (cong ＇_ (sym (coh e₂ zero)))
+            (sym (renI-∘ (ρL e₂) (ρL e₁) (ρR e₂) (ρR e₁) (srcI h)))
 
         atRun : ∀ {m s} → RunB d K m s → s ≤ n
           → 𝒱 d m pL Gw (srcI h₁ ↑ᴵ e₂) Vl P
         atRun {m} b s≤n =
-          𝒱-resp d m pL Gw eqv
-            (L d m π₀ C₁′≢★ w st st₂ vr run vP
+          𝒱-resp d m pL Gw eqv (L d m π₀ C₁′≢★ w st st₂ vr run vP
               (𝒱-down d (lstage≤ d b s≤n) p w (proj₂ hyp)))
 
       -- the left value and `Vr •` at the bodies' source
@@ -598,6 +573,7 @@ module Row {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C : Ty Δ} {A : T
     main with steps (pre w) (bind ★ ∷ [])
     main | Δ₁ , p₁ , ρ₁ , st =
       alloc2 d n r w stepν̅ stepν st (Alloc.body st)
+
 -- The row for a right `ν̅`: any left cast c against the right's
 -- `inst c′`, from any source p into the right's `∀` (the right binder's
 -- partner found by `path`) to any target r, from the induction
@@ -609,7 +585,7 @@ rightInstAll : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty 
   → CastCase c c′
   → ∀ {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ `∀ C₁′) (r : Φt ⊢ A ⊑ B′)
   → ∀ d n w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) (`∀ C₁′) → PreB w (δr δ) (σR h) B′
+  → PreB w (rights δ) (σR h) (`∀ C₁′) → PreB w (rights δ) (σR h) B′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → ℰ d n r w δ (castˢ (eL h) (subst∼ (sL h) c) Vl)
       (castˢ (eR h) (subst∼ (sR h) ((inst c′) B≢★)) Vr)

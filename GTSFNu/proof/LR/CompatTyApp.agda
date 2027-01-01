@@ -14,7 +14,6 @@ module proof.LR.CompatTyApp where
 open import Data.Fin using (zero)
 open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality using (refl; sym)
-
 open import Types
 open import Consistency using (toRenameᵗ) renaming (keep to keepᵗ)
 open import Coercion using (renameᵐ⇝; 〖_,_↑_〗♯)
@@ -22,26 +21,19 @@ open import Elaborate using (tyApp)
 open import proof.CompileTyping using (⊢tyApp)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
-open import proof.LR.World
-open import proof.LR.Relation
 open import proof.LR.Frame using (bodyν)
-open import proof.LR.Expression using (ℰ-bind₂)
 open import proof.LR.ConvSyntax using (renₛ; sealₛ)
-open import proof.LR.ConvBase using (ℰ-≡)
-open import proof.LR.Semantic
-open import proof.LR.CompatBase using (FundI-↑)
 open import proof.LR.TyAppReveal using (ν-ren; tyAppPair; tyAppOnly)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Semantic
+open import proof.LR.Expression using (ℰ-bind₂)
+open import proof.LR.ConvBase using (ℰ-≡)
+open import proof.LR.CompatBase using (FundI-↑)
 
 private
   variable
     Δ Δ′ : TyCtx
-
--- values related at `∀⊑∀` are related by the pair clause
-𝒱∀ : ∀ d n {Φ : Corr Δ Δ′} {A B} (p : pair Φ ⊢ A ⊑ B) w
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d n (∀⊑∀ p) w δ V V′ → allPair d n p w δ V V′
-𝒱∀ ≺ n p w r = r
-𝒱∀ ≻ n p w r = r
 
 ------------------------------------------------------------------------
 -- •⊑•
@@ -66,7 +58,7 @@ run (compat-•⊑• {T = T} {T′} {A} {B} {p} h q r) d n w ηL ηR δ f σL �
         (tyAppPair d n′ q p r (FundI-↑ f e)
           (renₛ (keepᵗ (ρL e)) (renₛ (keepᵗ ηL) (sealₛ zero)))
           (renₛ (keepᵗ (ρS e)) (renₛ (keepᵗ ηR) (sealₛ zero)))
-          vl vr (𝒱∀ d n′ p _ v)))
+          vl vr v))
 
 ------------------------------------------------------------------------
 -- •⊑

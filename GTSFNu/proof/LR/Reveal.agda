@@ -1,4 +1,4 @@
-module experimental.RuntimeImprecision.Extrinsic.Reveal where
+module proof.LR.Reveal where
 
 -- File Charter:
 --   * The generated reveal and conceal, applied to related values, reach
@@ -9,50 +9,60 @@ module experimental.RuntimeImprecision.Extrinsic.Reveal where
 --     every future, and `Both` of a reveal and its conceal.
 --   * How `Goes` passes through functions (`funG`) and the `∀` clauses
 --     (`pairG`, `onlyG`, `deadG`).  The induction on the derivation is
---     `RevealSubst`.
+--     `proof.LR.RevealSubst`.
 
 open import Data.Fin using (zero; suc)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat using (ℕ; suc; zero)
 open import Data.Nat.Properties using (n≤1+n)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong;
   cong₂)
-
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; _∘↪_; renameEnv∼-preserves)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; _∘↪_; renameEnv∼-preserves;
+  Env∼; id↪ᵗ; wk↪ᵗ) renaming (keep to keepᵗ)
 open import proof.ImprecisionConsistency using (toRenameᵗ-injective)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
 open import proof.TypeSafety.Preservation using (preservation)
 open import proof.TermRename using (_≈ᶜ_)
 open import Coercion
-open import CastTerms using (Term; Value; _·_; _•; _⟨_⟩; renameᵗᵐ)
+open import CastTerms using (Term; Value; _·_; _•; _⟨_⟩; renameᵗᵐ; `_)
 import CastTerms as CT
 open import Reduction using (_—→_; _—→[_]_; keep; pure-step; ξ-·₂; β-id; β-⇒;
   β-∀•)
+import Data.Vec as Vec
 open import proof.LR.Precision
-open import proof.LR.Relation using (Dir; ≺; ≻)
-open import proof.LR.WorldProps using (renameVar-∘; renameTy-∘)
-open import proof.LR.Expression using (MFrame; mplug; renameMFrame)
+open import proof.LR.Relation
+open import proof.LR.StoreSteps using (renameVar-∘; renameTy-∘; stay)
+open import proof.LR.Expression using (MFrame; mplug; renameMFrame; ℰ-bind₂;
+  ℰ-down; ℰ-keepL; ℰ-keepR; ℰ-value)
 open import proof.LR.ConvSyntax using (Spot; spotᵐ; spot‼; ⟨⟩-pk; con; renₛ;
-  makeConceal-rename)
+  makeConceal-rename; rev; 〖〗-rename)
 open import proof.LR.ConvBase using (RConv; RSpot; renRConv; renRS; flipRS;
   revFrame; conFrame; _—→?_; stay; step)
 open import proof.LR.ConvLemma using (RId; rstep; cstep; sucRC; sucRS)
-open import proof.LR.TyAppReveal using (ren-rev)
-open import experimental.RuntimeImprecision.Extrinsic.Syntax
-open import experimental.RuntimeImprecision.Extrinsic.World
-open import experimental.RuntimeImprecision.Extrinsic.Relation
-open import proof.LR.SubstLemma using (from; to)
-open import experimental.RuntimeImprecision.Extrinsic.Clauses
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (ℰᵍ-≡)
-open import experimental.RuntimeImprecision.Extrinsic.Expression using (
-  ℰ-bind₂; ℰ-down; ℰ-keepL; ℰ-keepR; ℰ-value)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Iff using (from; to)
+open import proof.LR.Clauses
+open import proof.LR.InterpProps using (ℰᵍ-≡)
+open import proof.LR.Steps using (none)
 
 private
   variable
     Δ Δ′ Θ Θ′ : TyCtx
+
+------------------------------------------------------------------------
+-- Generated reveals under renamings
+------------------------------------------------------------------------
+
+ren-rev : ∀ (ρ : Θ ↪ᵗ Θ′) {α : TyVar Θ} (s : Spot α) R B
+  → renameᵐ⇝ ρ (rev s R B)
+    ≈ᶜ rev (renₛ ρ s) (renameᵗ (toRenameᵗ ρ) R) (renameᵗ (toRenameᵗ ρ) B)
+ren-rev ρ {α} s R B =
+  〖〗-rename (toRenameᵗ ρ) (toRenameᵗ-injective ρ)
+    (renameEnv∼-preserves ρ (spotᵐ s)) α R B (spot‼ s)
 
 ------------------------------------------------------------------------
 -- The conversions

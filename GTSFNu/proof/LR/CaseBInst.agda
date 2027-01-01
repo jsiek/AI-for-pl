@@ -5,53 +5,51 @@ module proof.LR.CaseBInst where
 --     `ι` or `∀★`, generic in the left cast (`bangι`, `bang∀`; `★ ⇒ ★`
 --     is `proof.LR.CaseBFun`, `bang⇒`): if c′ is the identity at the
 --     ground, the right is already an injection: the left cast alone,
---     then the right's injection (`Inj`); otherwise the right's `ground`
+--     then the right's injection; otherwise the right's `ground`
 --     step, the hypothesis at the left against c′, the injection.  A
 --     collapse (c′ the identity only after σR) is refuted by
 --     `starFreeR`.
 --   * Used for a left `inst` against a right `!` (notes/logrel-dgg.md,
---     "The cast lemma: the case table", `rowInst!`): the target's shape
+--     "The cast lemma: the case table"): the target's shape
 --     is the right ground's (`instShape`, ground agreement), so at `ι`
 --     the target is `ι ⊑ ★` (`shape-sb`), at `∀★` it is `∀X.X ⊑ ★` or
 --     a `∀` over a left-only or dead variable into `★` (the last two by
 --     `proof.LR.CaseBRows`, `bangO∀`).  `allShape` is
 --     the same for a left `∀ᶜ` (`proof.LR.CastInduction`, `stepAll!`).
---   * The injections: `injRι` (`ι ⊑ ι` to `ι ⊑ ★`), `injBot`
---     (`∀X.X ⊑ ∀★` is empty).
+--   * The injection `injRι`: from `ι ⊑ ι` to `ι ⊑ ★`.
 
 open import Level using (lift)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Fin using (zero; suc)
+open import Data.Empty using (⊥-elim)
+open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-refl)
-open import Data.Nat.Properties using (n≤1+n; ≤-refl)
+open import Data.Nat using (suc; zero; _≤_)
 open import Data.Product using (_,_)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans)
-open import Relation.Nullary using (yes; no)
-
+open import Relation.Binary.PropositionalEquality using (_≢_; refl; _≡_)
+open import Relation.Nullary using (no; yes)
 open import Types
 open import Consistency
 open import Coercion using (⌈_⌉)
-open import CastTerms using (Term; Value; _⟨_⟩; _《_》; inj)
+open import CastTerms using (Value; _⟨_⟩; _《_》; inj)
 open import Reduction using (ground)
-open import proof.LR.Desc using (tt)
+open import proof.TypeSafety.Progress using (other; same; to-ground)
 open import proof.LR.Precision
+open import proof.LR.Frame using (cast)
+open import proof.LR.Monotone using (𝒱-down)
+open import proof.LR.Expression using (ℰ-bind₂; ℰ-value)
+open import proof.LR.ConvLemma using (PreB; preB)
+open import proof.LR.CastLemma using (castˢ; CastCase; CastCaseL; CastHyp; eL;
+  eR; sL; sR; srcI; starFreeR; σR)
+open import proof.LR.CastCases3 using (collapse!ι; collapse!∀)
+open import proof.LR.RuntimeImprecision
 open import proof.LR.World
 open import proof.LR.Relation
-open import proof.LR.Frame using (cast)
-open import proof.TypeSafety.Progress using (to-ground; same; other)
-open import proof.LR.InterpProps using (ℰᵍ-map)
-open import proof.LR.Monotone using (𝒱-down)
-open import proof.LR.Expression using (ℰ-value; ℰ-stepR; ℰ-bind₂)
-open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.ConvLemma using (PreB; preB)
-open import proof.LR.GroundAgree using (Shape; ShapeRel; shapeOf; sb; sv;
-  sf; sa; sn; down; shape-in; groundAgree; rb; rf; ra)
-open import proof.LR.CastLemma using (CastCase; CastCaseL; CastHyp; sL;
-  sR; σR; eL; eR; castˢ; starFreeR; srcI)
-open import proof.LR.CastCases3 using (★-at; collapse!ι; collapse!∀)
+open import proof.LR.IdentityCast using (ℰ-stepR≤)
+open import proof.LR.GroundAgree using (Shape; ShapeRel; shapeOf; sb; sv; sf;
+  sa; sn; down; groundAgree; rb; rf; ra)
+
+private
+  variable
+    Δ Δ′ : TyCtx
 
 -- the right's injections at `ι` and `∀★`
 injCι : ∀ {Θ} (μ : Env∼ Θ) ι → μ ⊢ ‵ ι ∼ ★
@@ -60,14 +58,6 @@ injCι μ ι = _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = 
 
 injC∀ : ∀ {Θ} (μ : Env∼ Θ) → μ ⊢ `∀ ★ ∼ ★
 injC∀ μ = _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ} ∀★) ⦃ Ans = nonstar-∀ ⦄
-
-------------------------------------------------------------------------
--- Shapes
-------------------------------------------------------------------------
-
-private
-  variable
-    Δ Δ′ : TyCtx
 
 down≡sb : ∀ (s : Shape (suc Δ)) {ι} → down s ≡ sb ι → s ≡ sb ι
 down≡sb (sb ι) refl = refl
@@ -115,6 +105,28 @@ allShape c g′ c′ Cns p =
   groundAgree p (nonStar≢★ Cns) (∀ᶜ c) (λ ()) c′ (ground≢★ g′)
 
 ------------------------------------------------------------------------
+-- A left `inst` against a right `!`, by the ground and the target
+------------------------------------------------------------------------
+
+sb≢sf : ∀ {ι} → sb {Δ} ι ≢ sf
+sb≢sf ()
+
+sv≢sf : ∀ {X : TyVar Δ} → sv X ≢ sf
+sv≢sf ()
+
+sa≢sf : sa {Δ} ≢ sf
+sa≢sf ()
+
+sb≢sa : ∀ {ι} → sb {Δ} ι ≢ sa
+sb≢sa ()
+
+sv≢sa : ∀ {X : TyVar Δ} → sv X ≢ sa
+sv≢sa ()
+
+sf≢sa : sf {Δ} ≢ sa
+sf≢sa ()
+
+------------------------------------------------------------------------
 -- The right's injections
 ------------------------------------------------------------------------
 
@@ -126,19 +138,7 @@ module _ {Δ Δ′} {Φ : Corr Δ Δ′} where
     → 𝒱 d k (ι⊑★ {Φ = Φ} {ι = ι}) w δ Ql
         (Qr ⟨ ⌈ _! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ (idᵍ {μ = μ′} (‵ ι))
                 ⦃ Ans = nonstar-ι ⦄ ⌉ ⟩)
-  injRι ≺ k w (lift (κ , refl , refl)) = lift (refl , refl)
-  injRι ≻ zero w a = tt
-  injRι ≻ (suc k) w (lift (κ , refl , refl)) =
-    lift (refl , refl)
-
-  injBot : ∀ d k w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {μ′ : Env∼ (storeR w)}
-      {Ql Qr}
-    → 𝒱 d k (bot-elim {Φ = Φ}) w δ Ql Qr
-    → 𝒱 d k (bot⊑★ {Φ = Φ}) w δ Ql
-        (Qr ⟨ ⌈ _! ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ (idᵍ {μ = μ′} ∀★)
-                ⦃ Ans = nonstar-∀ ⦄ ⌉ ⟩)
-  injBot ≺ k w ()
-  injBot ≻ k w ()
+  injRι d k w (lift (κ , refl , refl)) = lift (refl , refl)
 
 ------------------------------------------------------------------------
 -- A left cast against a right `c′ !` at `ι`
@@ -168,7 +168,7 @@ bangι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
        {Ql Qr} → 𝒱 dr k r′ w₁ δ₁ Ql Qr
      → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ ⌈ injCι μ₁ ι ⌉ ⟩))
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′
+  → PreB w (rights δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
   → ℰ dr n r w δ (castˢ (eL h) (subst∼ (sL h) cl) Vl)
       (castˢ (eR h)
@@ -183,21 +183,12 @@ bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
 bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     | other C≢ | yes eq =
   ⊥-elim (collapse!ι (starFreeR h) c′ C≢ eq)
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≺ n p r′ r f w h pC vl vr hyp
+bangι {C′ = C′} {ι = ι} cl c′ ih L dr n p r′ r f w h pC vl vr (t , a)
     | other C≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr ne)
-    (injAfterι ≺ n r′ r w f
-      (ih ≺ n p r′ w h pC (preB refl) vl vr hyp))
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≻ zero p r′ r f w h pC vl vr hyp
-    | other C≢ | no ne = ℰ-zero ≻ r w
-bangι {C′ = C′} {ι = ι} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
-    | other C≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (ground ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-ι ⦄ vr ne)
-    (injAfterι ≻ m r′ r w f
-      (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
+    (λ s≤ → injAfterι dr _ r′ r w f
+      (ih dr _ p r′ w h pC (preB refl) vl vr (t , 𝒱-down dr s≤ p w a)))
 
 ------------------------------------------------------------------------
 -- A left cast against a right `c′ !` at `∀★`
@@ -227,7 +218,7 @@ bang∀ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C B : Ty Δ}
        {Ql Qr} → 𝒱 dr k r′ w₁ δ₁ Ql Qr
      → 𝒱 dr k r w₁ δ₁ Ql (Qr ⟨ ⌈ injC∀ μ₁ ⌉ ⟩))
   → ∀ w {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt dr w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′
+  → PreB w (rights δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ dr n p w (srcI h) Vl Vr
   → ℰ dr n r w δ (castˢ (eL h) (subst∼ (sL h) cl) Vl)
       (castˢ (eR h)
@@ -242,43 +233,12 @@ bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
 bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr hyp
     | other C≢ | yes eq =
   ⊥-elim (collapse!∀ (starFreeR h) c′ C≢ eq)
-bang∀ {C′ = C′} cl c′ ih L ≺ n p r′ r f w h pC vl vr hyp
+bang∀ {C′ = C′} cl c′ ih L dr n p r′ r f w h pC vl vr (t , a)
     | other C≢ | no ne =
-  ℰ-stepR ≺ n r w
+  ℰ-stepR≤ dr n r w
     (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr ne)
-    (injAfter∀ ≺ n r′ r w f
-      (ih ≺ n p r′ w h pC (preB refl) vl vr hyp))
-bang∀ {C′ = C′} cl c′ ih L ≻ zero p r′ r f w h pC vl vr hyp
-    | other C≢ | no ne = ℰ-zero ≻ r w
-bang∀ {C′ = C′} cl c′ ih L ≻ (suc m) p r′ r f w h pC vl vr (t , a)
-    | other C≢ | no ne =
-  ℰ-stepR ≻ m r w
-    (ground ⦃ Gᵍ = ∀★ ⦄ ⦃ G∼★ = ∀∼★ ⦄ ⦃ Ans = _ ⦄ ⦃ Gns = nonstar-∀ ⦄ vr ne)
-    (injAfter∀ ≻ m r′ r w f
-      (ih ≻ m p r′ w h pC (preB refl) vl vr
-        (t , 𝒱-down ≻ (n≤1+n m) p w a)))
-
-------------------------------------------------------------------------
--- A left `inst` against a right `!`, by the ground and the target
-------------------------------------------------------------------------
-
-sb≢sf : ∀ {ι} → sb {Δ} ι ≢ sf
-sb≢sf ()
-
-sv≢sf : ∀ {X : TyVar Δ} → sv X ≢ sf
-sv≢sf ()
-
-sa≢sf : sa {Δ} ≢ sf
-sa≢sf ()
-
-sb≢sa : ∀ {ι} → sb {Δ} ι ≢ sa
-sb≢sa ()
-
-sv≢sa : ∀ {X : TyVar Δ} → sv X ≢ sa
-sv≢sa ()
-
-sf≢sa : sf {Δ} ≢ sa
-sf≢sa ()
+    (λ s≤ → injAfter∀ dr _ r′ r w f
+      (ih dr _ p r′ w h pC (preB refl) vl vr (t , 𝒱-down dr s≤ p w a)))
 
 -- at `ι`: the target is `ι ⊑ ★`
 instι! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ)} {B : Ty Δ}
@@ -290,7 +250,8 @@ instι! : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
       (_! ⦃ Gᵍ = ‵ ι ⦄ ⦃ G∼★ = ι∼★ ⦄ c′ ⦃ Ans = Cns ⦄)
 instι! {B = B} c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n p r
     with shape-sb B (sbOf (instShape c B≢★ (‵ _) c′ a′ p))
-instι! c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n p ι⊑★ | refl =
+instι! c B≢★ c′ ⦃ Cns = a′ ⦄ ih L d n {Φt = Φt} p ι⊑★ | refl =
   λ w h pC pA vl vr hyp →
   bangι ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄ ih L d n p ι⊑ι ι⊑★
-    (λ {k} {w₁} → injRι d k w₁) w h pC vl vr hyp
+    (λ {k} {w₁} {δ₁} {μ₁} {Ql} {Qr} →
+      injRι {Φ = Φt} d k w₁ {δ₁} {μ₁} {Ql = Ql} {Qr}) w h pC vl vr hyp

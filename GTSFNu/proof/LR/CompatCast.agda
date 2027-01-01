@@ -18,98 +18,63 @@ module proof.LR.CompatCast where
 --     vacuous.
 --   * The base cases at the variables (`varFund`, every future world,
 --     both environments and their flips).  Example: Z left-only, read as
---     the store variable α with `tag w α ≡ (nothing , leaf δ Z)`; the
+--     the store variable α with `tag w α ≡ leaf δ Z`; the
 --     world cast `Z!` at mode `X∼★` is `α!` (`Shape`), which a seal
 --     environment that keeps α's mode embeds as the tag `α!` (`tagForm`),
 --     so `V ⟨α!⟩` is related at `★` through α's tag (`tagO*`).  Every world
 --     cast at Z is `id α`, `α!` or `？α`, at either mode (`X∼★ᵍ` or the
---     cross mode `X∼★ᶜ`), and α's tag is Z's leaf, tagged by Z's right
---     partner if it has one (`VarFacts`).  `genTo`/`genFrom` ask for Z
+--     cross mode `X∼★ᶜ`), and α's tag is Z's leaf, behind a right tag if
+--     Z is paired (`VarFacts`).  `genTo`/`genFrom` ask for Z
 --     paired and left-only in one Φ, which is impossible.
---   * The interpretation is first put in a canonical form (`storeI`),
---     whose types are literally the store variables, so that the casts
---     `subst∼` reads are the renamings of the program's casts; the
---     relations transfer back by `ℰ-resp`.
 
 open import Data.Empty using (⊥-elim)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (zero; suc; _≤_)
-open import Data.Product using (Σ-syntax; _,_)
+open import Data.Nat using (_≤_)
+open import Data.Product using (_,_; Σ-syntax)
 open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
+  cong)
 open import Types
 open import Consistency
-open import Coercion using (_⊢_⇝_; ⌈_⌉; ⌈_⌉ˢ; renameᵐ⇝; SealEnv; Sealed;
-  kept; sealed⁺; sealed⁻; tagVar; projVar; _‼ˢ_; flipˢ)
-  renaming (none to noneˢ)
+open import Coercion using (_⊢_⇝_; ⌈_⌉; renameᵐ⇝; SealEnv; flipˢ; ⌈_⌉ˢ; Sealed;
+  kept; sealed⁺; sealed⁻; tagVar; projVar; _‼ˢ_) renaming (none to noneˢ)
 import Coercion as C
 open import proof.Coercion using (⌈⌉-valid)
 open import CastTerms using (Term; Value; _⟨_⟩; ⊢⟨⟩; _《_》; inj)
 open import Elaborate using (dynamic-function-cast)
 open import proof.CompileTyping using (dynamic-function-cast-eager)
-open import proof.LR.EagerCast using (Eager)
 open import proof.TermRename using (renameEnv∼-∘; toRenameᵗ-∘′)
+open import proof.LR.EagerCast using (Eager)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
-open import proof.LR.Desc using (Entry; renameEntry; renameTag)
-open import proof.LR.World
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
+open import proof.LR.ConvBase using (↔-only-⊥)
+open import proof.LR.Iff using (to; from)
+open import proof.LR.CastSubst using (_≅ᶜ_; ≅-sym; ≅ᶜ-⟨⟩; renAfter; idE;
+  subst-ren; ig-ren; ig-idE; hrefl; ren-ren′)
+open import proof.LR.CastLemma using (sealok-none; castˢ; ≅ᶜ-⟨⟩ˢ; evE; keepE;
+  sealE; CastHyp; VarI; CastRel; CastLemma; toW; fromW; EnvAt; evC; keepC)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
 open import proof.LR.Semantic
-open import proof.LR.InterpProps using (_≈ᴵ_; δl≡; δr≡; leaf≡; ≈ᴵ-sym;
-  𝒱-resp; ℰ-resp; Typedᴿ-resp; ℰᵍ-≡)
+open import proof.LR.InterpProps using (ℰᵍ-≡; 𝒱-XY; 𝒱-X★; star-X; entry-≡)
 open import proof.LR.Expression using (ℰ-bind₂; ℰ-bind₂ᵀ; ℰ-value)
-open import proof.LR.ConvBase using (↔-only-⊥; ℰ-zero)
 open import proof.LR.ConvLemma using (PreB; preB)
-open import proof.LR.SubstLemma using (from; 𝒱-X★; 𝒱-XY)
-open import proof.LR.CastSubst using (_≅ᶜ_; hrefl; ≅-sym; ≅ᶜ-⟨⟩; renAfter;
-  idE; subst-ren; ren-ren′)
-open import proof.LR.CastSubst using (ig-ren; ig-idE)
-open import proof.LR.CastLemma using (sealok-none)
-open import proof.LR.CastLemma using (CastHyp; VarI; CastRel; CastLemma;
-  toW; fromW; castˢ; ≅ᶜ-⟨⟩ˢ; EnvAt; evE; evC; keepE; keepC; sealE)
+open import proof.LR.CastLemma
+  hiding (run; σL; σR)
 open import proof.LR.CastLemmaR using (castLemmaR)
-open import proof.LR.CastCases2 using (⌈⌉ˢ-ren)
 open import proof.LR.CastCases3 using (starView)
 open import proof.LR.IdentityCast using (selfO-id; selfP-id; selfPL-id)
-open import proof.LR.CaseLGen using (tagStar; untagAt; star★)
-open import proof.LR.CaseGenGen using (tagStarP; untagP)
+open import proof.LR.CaseLGen using (untagAt)
+open import proof.LR.Case7Gen using (tagV)
+open import proof.LR.CaseGenGen using (untagP)
 open import proof.LR.CompatBase
+open import proof.LR.CastCases2 using (⌈⌉ˢ-ren)
 
 private
   variable
     Δ Δ′ : TyCtx
-
-------------------------------------------------------------------------
--- The canonical interpretation
-------------------------------------------------------------------------
-
-storeI : (w : World) → Δ ↪ᵗ ΔL w → Δ′ ↪ᵗ storeR w
-  → (TyVar Δ → Entry (ΔL w) (ΔR w)) → Interp Δ Δ′ (ΔL w) (ΔR w)
-storeI w ηL ηR ls =
-  interp (λ X → ＇ toRenameᵗ ηL X)
-    (λ Y → ＇ toRenameᵗ (ιʷ w) (toRenameᵗ ηR Y)) ls
-
-module _ {Φ : Corr Δ Δ′} {w : World} {ηL ηR}
-    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ) where
-
-  storeI≈ : δ ≈ᴵ storeI w ηL ηR (leaf δ)
-  δl≡ storeI≈ = δl≡ f
-  δr≡ storeI≈ = δr≡ f
-  leaf≡ storeI≈ X = refl
-
-  storeF : FundI Φ w ηL ηR (storeI w ηL ηR (leaf δ))
-  ent storeF = ent f
-  δl≡ storeF X = refl
-  δr≡ storeF Y = refl
-  leaf≡ storeF = leaf≡ f
-  tagP storeF = tagP f
-  tagO storeF = tagO f
-  entL storeF = entL f
-  rsealP storeF = rsealP f
-  noOrphan storeF = noOrphan f
 
 ------------------------------------------------------------------------
 -- The world casts at the variables
@@ -190,6 +155,56 @@ projForm s m (★∼Xᶜ q) = _ , refl
 projForm s {α} m (★∼Xᵍ q) = projVarForm s (s ‼ˢ α) q refl (trans m q)
 
 ------------------------------------------------------------------------
+-- The cast lemma's hypotheses
+------------------------------------------------------------------------
+
+-- the modes an environment in a future keeps, at a renamed variable
+keptM : ∀ {Θ Θ′} {ρ : Θ ↪ᵗ Θ′} {νE : Env∼ Θ} (k : EnvAt ρ νE νE) X
+  → evC k ‼ toRenameᵗ ρ X ≡ evE k ‼ toRenameᵗ ρ X
+keptM k X = trans (keepC k X) (sym (keepE k X))
+
+-- and flipped
+keptF : ∀ {Θ Θ′} {ρ : Θ ↪ᵗ Θ′} {νE : Env∼ Θ} (k : EnvAt ρ νE νE) X
+  → flipᵐ (evC k) ‼ toRenameᵗ ρ X ≡ flipᵐ (evE k) ‼ toRenameᵗ ρ X
+keptF k X =
+  trans (flipᵐ-‼ (evC k) _)
+    (trans (cong flipVar∼ (keptM k X)) (sym (flipᵐ-‼ (evE k) _)))
+
+------------------------------------------------------------------------
+-- The cast lemma at the fundamental lemma's interpretations
+------------------------------------------------------------------------
+
+-- the embedding commutes with renaming
+⌈⌉-renameᵐ : ∀ {Θ₁ Θ₂} {μ : Env∼ Θ₁} {A B} (η : Θ₁ ↪ᵗ Θ₂)
+    (c : μ ⊢ A ∼ B)
+  → renameᵐ⇝ η ⌈ c ⌉ ≡ ⌈ renameᵐᶜ η c ⌉
+⌈⌉-renameᵐ {μ = μ} η c =
+  ⌈⌉ˢ-ren (toRenameᵗ η) (renameEnv∼-preserves η μ)
+    (renameEnv∼-preserves η μ) c noneˢ noneˢ
+
+-- renaming a cast twice
+cast-comp : ∀ {Θ₁ Θ₂} {μ : Env∼ Δ} {A B} (π : Θ₁ ↪ᵗ Θ₂) (η : Δ ↪ᵗ Θ₁)
+    (c : μ ⊢ A ∼ B)
+  → renameᵐᶜ π (renameᵐᶜ η c) ≅ᶜ renameᵐᶜ (π ∘↪ η) c
+cast-comp {μ = μ} π η c =
+  ren-ren′ (renameEnv∼-preserves η μ)
+    (renameEnv∼-preserves π (renameEnv∼ η μ))
+    (renameEnv∼-preserves (π ∘↪ η) μ) (renameEnv∼-∘ π η μ)
+    (toRenameᵗ-∘′ π η) c
+
+-- a cast of a program, renamed twice
+ren-twice : ∀ {Θ₁ Θ₂} {μ : Env∼ Δ} {A B} (π : Θ₁ ↪ᵗ Θ₂) (η : Δ ↪ᵗ Θ₁)
+    (c : μ ⊢ A ∼ B) (V : Term Θ₂)
+  → V ⟨ renameᵐ⇝ π (renameᵐ⇝ η ⌈ c ⌉) ⟩
+    ≡ V ⟨ ⌈ renameᵐᶜ π (renameᵐᶜ η c) ⌉ ⟩
+ren-twice π η c V =
+  cong (λ c′ → V ⟨ c′ ⟩)
+    (trans (cong (renameᵐ⇝ π) (⌈⌉-renameᵐ η c))
+      (⌈⌉-renameᵐ π (renameᵐᶜ η c)))
+
+open Shape
+
+------------------------------------------------------------------------
 -- Tags and projections at a store variable
 ------------------------------------------------------------------------
 
@@ -197,61 +212,53 @@ module _ (d : Dir) (w : World) {Φs Φt : Corr Δ Δ′}
     {δs δt : Interp Δ Δ′ (ΔL w) (ΔR w)} where
 
   -- `α!` alone: related at `★` through α's tag, the source's leaf
-  tagO* : ∀ k {X₀} (o : Φs ∋ X₀ only) {α}
-    → tag w α ≡ (nothing , leaf δs X₀)
+  tagO* : ∀ k {X₀} (o : Φs ∋ X₀ only) {α} → tag w α ≡ leaf δs X₀
     → ∀ {μ : Env∼ (ΔL w)} (g : μ ⊢ ＇ α ∼★)
     → CastRel d k (X⊑★ o) (★⊑★ {Φ = Φt}) w δs δt
         (λ V → V ⟨ C._! ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩)
         (λ V → V)
-  tagO* k o {α} eqT g vl vr a =
-    ℰ-value d k ★⊑★ w
+  tagO* k o {α} eqT g = castRel λ {Vl} {Vr} vl vr a →
+    ℰ-value d k (★⊑★ {Φ = Φt}) w {δt}
       (vl 《 inj ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = g ⦄ ⦃ Gns = nonstar-X ⦄ 》) vr
-      (tagStar d k w (substTag (sym eqT) (from (𝒱-X★ d k o w) a)))
-    where
-    substTag : ∀ {t t′ W W′} → t ≡ t′ → tagRel d k w t W W′
-      → tagRel d k w t′ W W′
-    substTag refl r = r
+      (to (star-X d k w α {Vl} {Vr})
+        (entry-≡ d k w {Vl = Vl} {Vr} (sym eqT)
+          (from (𝒱-X★ d k o w {δs} {Vl} {Vr}) a)))
 
-  -- `α!` against `β′!`, α tagged by β′
+  -- `α!` against `β′!`, α's tag behind the right tag at β′
   tagP* : ∀ k {X₀ Y₀} (x : Φs ∋ X₀ ↔ Y₀) {α β′}
-    → tag w α ≡ (just (toRenameᵗ (ιʷ w) β′) , leaf δs X₀)
+    → tag w α ≡ tagE (leaf δs X₀) (toRenameᵗ (ιʷ w) β′)
     → ∀ {μ : Env∼ (ΔL w)} (g : μ ⊢ ＇ α ∼★) {μ′ : Env∼ (storeR w)}
       (g′ : μ′ ⊢ ＇ β′ ∼★)
     → CastRel d k (X⊑Y x) (★⊑★ {Φ = Φt}) w δs δt
         (λ V → V ⟨ C._! ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩)
         (λ V → V ⟨ C._! ⦃ ＇ β′ ⦄ ⦃ g′ ⦄ (C.id (＇ β′)) ⦃ nonstar-X ⦄ ⟩)
-  tagP* k x {α} {β′} eqT g g′ vl vr a =
-    ℰ-value d k ★⊑★ w
+  tagP* k x {α} {β′} eqT g g′ = castRel λ {Vl} {Vr} vl vr a →
+    ℰ-value d k (★⊑★ {Φ = Φt}) w {δt}
       (vl 《 inj ⦃ Gᵍ = ＇ α ⦄ ⦃ G∼★ = g ⦄ ⦃ Gns = nonstar-X ⦄ 》)
       (vr 《 inj ⦃ Gᵍ = ＇ β′ ⦄ ⦃ G∼★ = g′ ⦄ ⦃ Gns = nonstar-X ⦄ 》)
-      (tagStarP d k w (substTag (sym eqT) (refl , from (𝒱-XY d k x w) a)))
-    where
-    substTag : ∀ {t t′ W W′} → t ≡ t′ → tagRel d k w t W W′
-      → tagRel d k w t′ W W′
-    substTag refl r = r
+      (to (star-X d k w α {Vl})
+        (entry-≡ d k w {Vl = Vl} (sym eqT)
+          (tagV d k w _ g′ refl vl (from (𝒱-XY d k x w {δs}) a))))
 
   -- `？α` alone
-  projO* : ∀ k {X₀} (o : Φt ∋ X₀ only) {α}
-    → tag w α ≡ (nothing , leaf δt X₀)
+  projO* : ∀ k {X₀} (o : Φt ∋ X₀ only) {α} → tag w α ≡ leaf δt X₀
     → ∀ {μ : Env∼ (ΔL w)} (g : μ ⊢★∼ ＇ α)
     → CastRel d k (★⊑★ {Φ = Φs}) (X⊑★ o) w δs δt
         (λ V → V ⟨ C.？_ ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩)
         (λ V → V)
-  projO* zero o eqT g vl vr a = ℰ-zero d (X⊑★ o) w
-  projO* (suc j) o eqT g vl vr a =
-    untagAt d j w o eqT vr (starView d (suc j) w vl (star★ d j w a))
+  projO* k o eqT g = castRel λ vl vr a →
+    untagAt d k w o eqT vr (starView d k w vl a)
 
   -- `？α` against `？β′`
   projP* : ∀ k {X₀ Y₀} (x : Φt ∋ X₀ ↔ Y₀) {α β′}
-    → tag w α ≡ (just (toRenameᵗ (ιʷ w) β′) , leaf δt X₀)
+    → tag w α ≡ tagE (leaf δt X₀) (toRenameᵗ (ιʷ w) β′)
     → ∀ {μ : Env∼ (ΔL w)} (g : μ ⊢★∼ ＇ α) {μ′ : Env∼ (storeR w)}
       (g′ : μ′ ⊢★∼ ＇ β′)
     → CastRel d k (★⊑★ {Φ = Φs}) (X⊑Y x) w δs δt
         (λ V → V ⟨ C.？_ ⦃ ＇ α ⦄ ⦃ g ⦄ (C.id (＇ α)) ⦃ nonstar-X ⦄ ⟩)
         (λ V → V ⟨ C.？_ ⦃ ＇ β′ ⦄ ⦃ g′ ⦄ (C.id (＇ β′)) ⦃ nonstar-X ⦄ ⟩)
-  projP* zero x eqT g g′ vl vr a = ℰ-zero d (X⊑Y x) w
-  projP* (suc j) x eqT g g′ vl vr a =
-    untagP d j w x eqT refl vr (starView d (suc j) w vl (star★ d j w a))
+  projP* k x eqT g g′ = castRel λ vl vr a →
+    untagP d k w x eqT refl vr (starView d k w vl a)
 
 ------------------------------------------------------------------------
 -- The base cases at the variables
@@ -263,17 +270,15 @@ record VarFacts (Φ : Corr Δ Δ′) (w : World)
     (βR : TyVar Δ′ → TyVar (storeR w)) : Set₁ where
   field
     tagPV : ∀ {Z Y} → Φ ∋ Z ↔ Y
-      → tag w (βL Z) ≡ (just (toRenameᵗ (ιʷ w) (βR Y)) , leaf δ Z)
-    tagOV : ∀ {Z} → Φ ∋ Z only → tag w (βL Z) ≡ (nothing , leaf δ Z)
+      → tag w (βL Z) ≡ tagE (leaf δ Z) (toRenameᵗ (ιʷ w) (βR Y))
+    tagOV : ∀ {Z} → Φ ∋ Z only → tag w (βL Z) ≡ leaf δ Z
 
 open VarFacts
 
 factsF : ∀ {Φ : Corr Δ Δ′} {w ηL ηR} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
   → FundI Φ w ηL ηR δ → VarFacts Φ w δ (toRenameᵗ ηL) (toRenameᵗ ηR)
-tagPV (factsF f) {Z} x =
-  trans (tagP f x) (cong (λ E → just _ , E) (sym (leaf≡ f Z)))
-tagOV (factsF f) {Z} o =
-  trans (tagO f o) (cong (λ E → nothing , E) (sym (leaf≡ f Z)))
+tagPV (factsF f) = tagP f
+tagOV (factsF f) = tagO f
 
 VarFacts-↑ : ∀ {Φ : Corr Δ Δ′} {w w′ : World} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {βL βR} → VarFacts Φ w δ βL βR → (e : w′ ⊒ w)
@@ -281,11 +286,13 @@ VarFacts-↑ : ∀ {Φ : Corr Δ Δ′} {w w′ : World} {δ : Interp Δ Δ′ (
       (λ Y → toRenameᵗ (ρS e) (βR Y))
 tagPV (VarFacts-↑ {δ = δ} {βL = βL} {βR} v e) {Z} {Y} x =
   trans (tags≡ e (βL Z))
-    (trans (cong (renameTag (ρL e) (ρR e)) (tagPV v x))
-      (cong (λ U → just U , renameEntry (ρL e) (ρR e) (leaf δ Z))
-        (coh e (βR Y))))
-tagOV (VarFacts-↑ {βL = βL} v e) {Z} o =
-  trans (tags≡ e (βL Z)) (cong (renameTag (ρL e) (ρR e)) (tagOV v o))
+    (trans (cong (renE (ρL e) (ρR e)) (tagPV v x))
+      (trans (cong (λ E → tagE E _) (sym (leaf-ren (ρL e) (ρR e) δ Z)))
+        (cong (tagE (leaf (δ ↑ᴵ e) Z)) (coh e (βR Y)))))
+tagOV (VarFacts-↑ {δ = δ} {βL = βL} v e) {Z} o =
+  trans (tags≡ e (βL Z))
+    (trans (cong (renE (ρL e) (ρR e)) (tagOV v o))
+      (sym (leaf-ren (ρL e) (ρR e) δ Z)))
 
 -- moving a cast relation along equal casts
 CastRel-≡ : ∀ d k {Φs Φt : Corr Δ Δ′} {A A′ B B′} {p : Φs ⊢ A ⊑ A′}
@@ -294,7 +301,8 @@ CastRel-≡ : ∀ d k {Φs Φt : Corr Δ Δ′} {A A′ B B′} {p : Φs ⊢ A �
     {fr fr′ : Term (storeR w) → Term (storeR w)}
   → (∀ V → fl V ≡ fl′ V) → (∀ V → fr V ≡ fr′ V)
   → CastRel d k p r w δs δt fl fr → CastRel d k p r w δs δt fl′ fr′
-CastRel-≡ d k el er c vl vr a = ℰᵍ-≡ (el _) (er _) (c vl vr a)
+CastRel-≡ d k el er c =
+  castRel λ vl vr a → ℰᵍ-≡ (el _) (er _) (CastRel.run c vl vr a)
 
 module _ (d : Dir) {Φ : Corr Δ Δ′} (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {βL βR}
@@ -367,34 +375,20 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} (w : World)
 -- The cast lemma's hypotheses
 ------------------------------------------------------------------------
 
--- the modes an environment in a future keeps, at a renamed variable
-keptM : ∀ {Θ Θ′} {ρ : Θ ↪ᵗ Θ′} {νE : Env∼ Θ} (k : EnvAt ρ νE νE) X
-  → evC k ‼ toRenameᵗ ρ X ≡ evE k ‼ toRenameᵗ ρ X
-keptM k X = trans (keepC k X) (sym (keepE k X))
+module _ (d : Dir) {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {w : World} {ηL ηR}
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (f : FundI Φ w ηL ηR δ) where
 
--- and flipped
-keptF : ∀ {Θ Θ′} {ρ : Θ ↪ᵗ Θ′} {νE : Env∼ Θ} (k : EnvAt ρ νE νE) X
-  → flipᵐ (evC k) ‼ toRenameᵗ ρ X ≡ flipᵐ (evE k) ‼ toRenameᵗ ρ X
-keptF k X =
-  trans (flipᵐ-‼ (evC k) _)
-    (trans (cong flipVar∼ (keptM k X)) (sym (flipᵐ-‼ (evE k) _)))
-
-module _ (d : Dir) {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {w : World} {ηL ηR} {ls}
-    (f : FundI Φ w ηL ηR (storeI w ηL ηR ls)) where
-
-  private
-    δ⁰ = storeI w ηL ηR ls
-
-  hypF : ∀ {ν ν′} → CastHyp Φ Φ d w δ⁰ ν ν′
+  hypF : ∀ {ν ν′} → CastHyp Φ Φ d w δ ν ν′
   hypF {ν} {ν′} = record
-    { sL = renAfter {ν′ = renameEnv∼ ηL ν} (toRenameᵗ ηL)
+    { σL = λ X → ＇ toRenameᵗ ηL X
+    ; sL = renAfter {ν′ = renameEnv∼ ηL ν} (toRenameᵗ ηL)
         (renameEnv∼-preserves ηL ν) idE
     ; eL = noneˢ
     ; σR = λ Y → ＇ toRenameᵗ ηR Y
     ; sR = renAfter {ν′ = renameEnv∼ ηR ν′} (toRenameᵗ ηR)
         (renameEnv∼-preserves ηR ν′) idE
     ; eR = noneˢ
-    ; ls = ls
+    ; es = entries δ
     ; starFree = λ Z ne ()
     ; starFreeR = λ Y ne ()
     ; okR = sealok-none
@@ -423,41 +417,13 @@ module _ (d : Dir) {Φ : Corr Δ Δ′} ⦃ _ : NoRv Φ ⦄ {w : World} {ηL ηR
     }
 
   -- every right type's preimage in the store
-  preF : ∀ B → PreB w (δr δ⁰) (λ Y → ＇ toRenameᵗ ηR Y) B
-  preF B = preB (sym (renameᵗ-subst (toRenameᵗ (ιʷ w))
-    (λ Y → ＇ toRenameᵗ ηR Y) B))
+  preF : ∀ B → PreB w (rights δ) (λ Y → ＇ toRenameᵗ ηR Y) B
+  preF B = preB (trans (substᵗ-cong B (δr≡ f))
+    (sym (renameᵗ-subst (toRenameᵗ (ιʷ w)) (λ Y → ＇ toRenameᵗ ηR Y) B)))
 
 ------------------------------------------------------------------------
 -- The cast lemma at the fundamental lemma's interpretations
 ------------------------------------------------------------------------
-
--- the embedding commutes with renaming
-⌈⌉-renameᵐ : ∀ {Θ₁ Θ₂} {μ : Env∼ Θ₁} {A B} (η : Θ₁ ↪ᵗ Θ₂)
-    (c : μ ⊢ A ∼ B)
-  → renameᵐ⇝ η ⌈ c ⌉ ≡ ⌈ renameᵐᶜ η c ⌉
-⌈⌉-renameᵐ {μ = μ} η c =
-  ⌈⌉ˢ-ren (toRenameᵗ η) (renameEnv∼-preserves η μ)
-    (renameEnv∼-preserves η μ) c noneˢ noneˢ
-
--- renaming a cast twice
-cast-comp : ∀ {Θ₁ Θ₂} {μ : Env∼ Δ} {A B} (π : Θ₁ ↪ᵗ Θ₂) (η : Δ ↪ᵗ Θ₁)
-    (c : μ ⊢ A ∼ B)
-  → renameᵐᶜ π (renameᵐᶜ η c) ≅ᶜ renameᵐᶜ (π ∘↪ η) c
-cast-comp {μ = μ} π η c =
-  ren-ren′ (renameEnv∼-preserves η μ)
-    (renameEnv∼-preserves π (renameEnv∼ η μ))
-    (renameEnv∼-preserves (π ∘↪ η) μ) (renameEnv∼-∘ π η μ)
-    (toRenameᵗ-∘′ π η) c
-
--- a cast of a program, renamed twice
-ren-twice : ∀ {Θ₁ Θ₂} {μ : Env∼ Δ} {A B} (π : Θ₁ ↪ᵗ Θ₂) (η : Δ ↪ᵗ Θ₁)
-    (c : μ ⊢ A ∼ B) (V : Term Θ₂)
-  → V ⟨ renameᵐ⇝ π (renameᵐ⇝ η ⌈ c ⌉) ⟩
-    ≡ V ⟨ ⌈ renameᵐᶜ π (renameᵐᶜ η c) ⌉ ⟩
-ren-twice π η c V =
-  cong (λ c′ → V ⟨ c′ ⟩)
-    (trans (cong (renameᵐ⇝ π) (⌈⌉-renameᵐ η c))
-      (⌈⌉-renameᵐ π (renameᵐᶜ η c)))
 
 module _ (castLemma : CastLemma) where
 
@@ -470,16 +436,12 @@ module _ (castLemma : CastLemma) where
     → ℰ d n r w δ (Vl ⟨ ⌈ renameᵐᶜ ηL c ⌉ ⟩) (Vr ⟨ ⌈ renameᵐᶜ ηR c′ ⌉ ⟩)
   castAt d n {w = w} {ηL} {ηR} {δ} {ν} {ν′} {C′ = C′} {A′ = A′} c c′ ec ec′
       p r f {Vl} {Vr} vl vr a t =
-    ℰ-resp d n r w (≈ᴵ-sym (storeI≈ f))
-      (ℰᵍ-≡
-        (≅ᶜ-⟨⟩ Vl (subst-ren (toRenameᵗ ηL) (renameEnv∼-preserves ηL ν) c))
-        (≅ᶜ-⟨⟩ Vr
-          (subst-ren (toRenameᵗ ηR) (renameEnv∼-preserves ηR ν′) c′))
-        (castLemma c c′ ec ec′ d n p r w (hypF d f⁰)
-          (preF d f⁰ C′) (preF d f⁰ A′) vl vr
-          (Typedᴿ-resp C′ (storeI≈ f) t , 𝒱-resp d n p w (storeI≈ f) a)))
-    where
-    f⁰ = storeF f
+    ℰᵍ-≡
+      (≅ᶜ-⟨⟩ Vl (subst-ren (toRenameᵗ ηL) (renameEnv∼-preserves ηL ν) c))
+      (≅ᶜ-⟨⟩ Vr
+        (subst-ren (toRenameᵗ ηR) (renameEnv∼-preserves ηR ν′) c′))
+      (castLemma c c′ ec ec′ d n p r w (hypF d f) (preF d f C′)
+        (preF d f A′) vl vr (t , a))
 
   ----------------------------------------------------------------------
   -- ⟨⟩ ⊑ ⟨⟩

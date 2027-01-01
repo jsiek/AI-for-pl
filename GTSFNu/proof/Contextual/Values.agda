@@ -20,8 +20,7 @@ module proof.Contextual.Values (H : Holes) (tyᴴ : Typedᴴ H)
 --     left (`open•`), and at a cast that is not a value (`castStep`).
 
 open import Data.List using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (yes; no)
 
 open import TyStore hiding (_∋_⦂_)

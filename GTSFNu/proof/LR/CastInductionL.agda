@@ -22,36 +22,35 @@ module proof.LR.CastInductionL where
 open import Data.Empty using (⊥-elim)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Fin using (zero)
-open import Data.Nat using (ℕ; zero; suc; _<_; s≤s)
-open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; n<1+n)
+open import Data.Nat using (_<_; suc; s≤s; zero; ℕ)
+open import Data.Nat.Properties using (m≤m+n; m≤n+m; n<1+n; ≤-trans)
 open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality using (refl)
-
 open import Types
 open import Consistency
-open import Reduction using (β-id; blame-bot-intro)
-open import proof.LR.Precision
-open import proof.LR.World
-open import proof.LR.Relation
-open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
-  e-inst; e-gen)
+open import Reduction using (blame-bot-intro; β-id)
 open import proof.Consistency using (castSize)
-open import proof.LR.ConvBase using (ℰ-steps?; stay; step)
-open import proof.LR.CastLemma using (CastCaseL; caseVarL; ι★-at)
-open import proof.LR.CastCases using (ℰ-blameStep; noBotR; castVar)
-open import proof.LR.CastCases3 using (★-at; case!L; case？L)
-open import proof.LR.DropId using (caseL↦; caseL↦★)
-open import proof.LR.CaseLAll using (caseLAllPair; caseLAllOnly;
-  caseLAllDead)
-open import proof.LR.CaseLAllShapes using (crossPOL; crossOPL; onlyToDead;
-  onlyFromDead; deadZ; instPairL; genPairL; crossPLL; crossLPL; crossOLL;
-  crossLOL; instLinkL; genLinkL)
-open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
-open import proof.LR.CastLemma using (CastHyp; srcI; sL; eL; σR; castˢ)
-open import proof.LR.ConvLemma using (PreB)
 open import CastTerms using (Value)
+open import proof.LR.Precision
+open import proof.LR.StoreSteps using (stay)
+open import proof.LR.Relation
+open import proof.LR.EagerCast using (Eager; e-!; e-gen; e-inst; e-↦; e-∀; e-？)
+open import proof.LR.ConvBase using (stay; step; ℰ-steps?)
+open import proof.LR.CastLemma using (castˢ; CastCaseL; CastHyp; caseVarL; eL;
+  sL; srcI; σR)
+open import proof.LR.CastCases using (castVar; noBotR; ℰ-blameStep)
+open import proof.LR.CastCases3 using (case!L; case？L)
+open import proof.LR.DropId using (caseL↦; caseL↦★)
+open import proof.LR.CaseLAll using (caseLAllDead; caseLAllOnly; caseLAllPair)
+open import proof.LR.CaseLAllShapes using (crossLOL; crossLPL; crossOLL;
+  crossOPL; crossPLL; crossPOL; deadZ; genLinkL; genPairL; instLinkL;
+  instPairL; onlyFromDead; onlyToDead)
+open import proof.LR.PrecisionSubst using (∀⊑ᴸ★⊥)
+open import proof.LR.ConvLemma using (PreB)
 open import proof.LR.CaseLInst using (caseLInst)
 open import proof.LR.CaseLGen using (caseLGen)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
 
 ------------------------------------------------------------------------
 -- The shapes of the obligations
@@ -77,7 +76,7 @@ LinkLL = ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)} (c : extᵐ ν ⊢ A ∼ 
       (p₁ : link Y Φs ⊢ A ⊑ C′) (yt : Φt ∋ Y′ rv) (Bnv : NonVar B)
       (zB : zero ∈ᵗ B) (r₁ : link Y′ Φt ⊢ B ⊑ C′) w
       {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′
+  → PreB w (rights δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr
   → 𝒱ᵀ d n (∀⊑ᴸ ys Anv z p₁) w (srcI h) Vl Vr
   → ℰ d n (∀⊑ᴸ yt Bnv zB r₁) w δ (castˢ (eL h) (subst∼ (sL h) (∀ᶜ c)) Vl)
@@ -90,14 +89,12 @@ LinkLL = ∀ {Δ} {ν : Env∼ Δ} {A B : Ty (suc Δ)} (c : extᵐ ν ⊢ A ∼ 
 -- `id`: the left's identity step
 caseIdL : ∀ {Δ} {ν : Env∼ Δ} {T : Ty Δ} (a : Atom T)
   → CastCaseL (id {μ = ν} a)
-caseIdL ★ d n ★⊑★ ★⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ★⊑★ w (step (β-id vl)) stay vl vr (★-at d n w a)
-caseIdL (‵ ι) ≺ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≺ n ι⊑ι w (step (β-id vl)) stay vl vr a
-caseIdL (‵ ι) ≻ n ι⊑ι ι⊑ι w h pC vl vr (t , a) =
-  ℰ-steps? ≻ n ι⊑ι w (step (β-id vl)) stay vl vr a
-caseIdL (‵ ι) d n ι⊑★ ι⊑★ w h pC vl vr (t , a) =
-  ℰ-steps? d n ι⊑★ w (step (β-id vl)) stay vl vr (ι★-at d n w a)
+caseIdL ★ d n {Φt = Φt} ★⊑★ ★⊑★ w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (★⊑★ {Φ = Φt}) w {δ} (step (β-id vl)) stay vl vr a
+caseIdL (‵ ι) d n {Φt = Φt} ι⊑ι ι⊑ι w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (ι⊑ι {Φ = Φt} {ι = ι}) w {δ} (step (β-id vl)) stay vl vr a
+caseIdL (‵ ι) d n {Φt = Φt} ι⊑★ ι⊑★ w {δ} h pC vl vr (t , a) =
+  ℰ-steps? d n (ι⊑★ {Φ = Φt} {ι = ι}) w {δ} (step (β-id vl)) stay vl vr a
 caseIdL (＇ X) = caseVarL
 
 -- a source `∀X.X`: the hypothesis is empty

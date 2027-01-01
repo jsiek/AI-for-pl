@@ -10,9 +10,8 @@ module proof.Contextual.RenameRun where
 
 open import Data.Fin using (zero; suc)
 open import Data.Nat using (zero; suc; _+_)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst; subst₂)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym;
+  trans; cong; cong₂; subst; subst₂)
 open import Types
 open import Consistency
 open import Coercion
@@ -23,10 +22,10 @@ open import proof.ImprecisionConsistency using (renameᵗ-injective;
   toRenameᵗ-injective)
 open import proof.TermRename
 open import proof.Coercion using (⌈idᵍ⌉-rename)
-open import proof.LR.CastSubst using (renameEnv-flip)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
+open import proof.LR.CastSubst using (renameEnv-flip)
 open import proof.LR.CompatSubst using (renᵗ-subst; renᵗ-⇑; keep-wk)
-open import proof.LR.WorldProps using (∘↪-idˡ; ∘↪-idʳ)
+open import proof.LR.StoreSteps using (∘↪-idˡ; ∘↪-idʳ)
 open import proof.LR.Steps
 open import proof.LR.Frame
 open import proof.LR.FrameProps
@@ -71,7 +70,8 @@ module _ (Θ : TyCtx) where
   pure-up (β-id {a = ‵ ι} v) = β-id (val v)
   pure-up (β-id {a = ★} v) = β-id (val v)
   pure-up {Δ} (β-⇒ {V = V} {W} {μ} {c = c} {d} v w) =
-    subst (λ T → ren ((V ⟨ c ↦ d ⟩) · W) —→ (ren V · T) ⟨ renameᵐ⇝ (up Δ Θ) d ⟩)
+    subst (λ T → ren ((V ⟨ c ↦ d ⟩) · W) —→ (ren V · T) ⟨ renameᵐ⇝ (up Δ Θ) d
+        ⟩)
       (cast-cong ρ ρ _ _ refl (sym (renameEnv-flip (up Δ Θ) μ)) (λ X → refl) c)
       (β-⇒ (val v) (val w))
     where

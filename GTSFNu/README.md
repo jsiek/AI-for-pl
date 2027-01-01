@@ -18,8 +18,10 @@ added relational parametricity and free theorems, first with a relation of
 their own, which is now retired: the guarantee's relation gives them for
 compiled programs.  `make check` passes, and no theorem takes the resizing
 hypothesis that the retired relation needed.  `notes/overview.md` describes the
-development, and `notes/one-relation.md` how one relation gives the
-guarantee, parametricity and contextual equivalence.
+development, `notes/one-relation.md` how one relation gives the
+guarantee, parametricity and contextual equivalence, and
+`notes/runtime-imprecision.md` how the relation describes the values of a
+type name.
 The top level holds the language definitions and the statements of the
 main theorems; everything under `proof/` is checked by Agda with
 `--safe` and need not be read to trust the results, except for the
@@ -192,5 +194,5 @@ make check    # agda --safe All.agda, plus a scan for postulates,
 `All.agda` imports every top-level module.  `make check` passes
 (`--safe`, no postulates, no holes).  The runs in `notes/ParamNuRuns.agda`,
 `notes/IdWrapRuns.agda`, `notes/FreeTheoremRuns.agda`,
-`notes/OneRelationRuns.agda`, `notes/FreeCompRuns.agda` and
-`notes/ContextualRuns.agda` are checked separately (`agda --safe`).
+`notes/OneRelationRuns.agda`, `notes/FreeCompRuns.agda`,
+`notes/ContextualRuns.agda` and `notes/RuntimeImprecisionRuns.agda` are checked separately (`agda --safe`).

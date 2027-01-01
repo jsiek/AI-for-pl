@@ -2,7 +2,7 @@ module proof.LR.LinkInst where
 
 -- File Charter:
 --   * The cast lemma's row `instLink` (option Q, notes/step2-q-check.md,
---     "The new rows: a source ∀⊑ᴸ", `caseInstLink`): a left `inst c`
+--     "The new rows: a source ∀⊑ᴸ"): a left `inst c`
 --     from a source `∀⊑ᴸ` (the left's bound variable linked to an
 --     `rvar` Y), against any right cast c′, from the induction
 --     hypothesis at the body c against the whole right cast.  Example:
@@ -12,11 +12,11 @@ module proof.LR.LinkInst where
 --   * As `CaseInstInst.caseInstOnly` (case 4): the left runs `β-ν̅` and
 --     allocates α := `★` (`CaseLInst.allocInst`), the right does not
 --     move.  The source's link clause is read at α with the link entry
---     `seals α [] [rseal β] (★⊑★)` (`pairEntryOf` of `no₀`'s entry) and
---     its tag is α's tag (fix A+).
+--     `sealᴸ α ★ (sealᴿ D β ★)`, D the closure of `★⊑★`, and its tag is
+--     α's tag (fix A+).
 --   * `hypInstLink`: the hypotheses under the binder; α has mode `X∼★`,
 --     sealed (`sealed⁺`), linked to Y in the source and left-only
---     (entry `seals α [] [] (★⊑★)`) in the target.  The new variable's
+--     (entry `sealᴸ α ★ D`) in the target.  The new variable's
 --     rows (`LinkInstVar.VarI-extLinkV`): `toP` is `α ♭` against Y's
 --     cast `β ♭` (`tagAt`), which undo the link entry's two seals
 --     (`CaseInstInst.toNewP`); flipped, `fromP` is `α ♯` against `β ♯`
@@ -24,55 +24,50 @@ module proof.LR.LinkInst where
 --     / `β ♯` (`LinkToOnly.genToLink`, `genFromLink`).
 
 open import Data.Empty using (⊥-elim)
-open import Data.Fin using (zero; suc)
+open import Data.Fin using (suc; zero)
 open import Data.Maybe using (just)
-open import Data.Nat using (suc; _≤′_)
-open import Data.Product using (Σ-syntax; _,_; proj₁; proj₂)
+open import Data.Nat using (_≤_; suc)
+open import Data.Product using (_,_; proj₁; proj₂; Σ-syntax)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong)
-open import Relation.Nullary using (yes; no)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
+  sym; trans)
+open import Relation.Nullary using (no; yes)
 open import Types
 open import Consistency
 open import Coercion using (⌈_⌉ˢ; sealed⁺; _‼ˢ_; flipˢ; renameᵐ⇝; ν̅ᵐ)
   renaming (_∷_ to _∷ˢ_)
-open import CastTerms using (Term; Value; _⟨_⟩; _•; renameᵗᵐ)
+open import CastTerms using (Term; Value; _•; _⟨_⟩)
 open import proof.TermRename using (renameᵗᵐ-id; toRenameᵗ-∘′)
 open import proof.TypeInTermSubst using (renameᵗ-id; toRename-id-eq)
 open import proof.LR.Precision
-open import proof.LR.PrecisionSubst using (wk-onlyᴿ; renᵖ; wk-onlyᵖ)
-open import proof.LR.Desc
-open import proof.LR.World
+open import proof.LR.CastLemma using (EnvAt; atE; castˢ; envAt; evC; evE;
+  fromW; keepC; keepE; ren≡★; sealE; toW; CastCase; CastHyp; CastHyp-↑;
+  CastRel; CastRel-map; RvAt; _⟪_⟫; agree-id; eL; eR; es; igR; okR; rvN;
+  rvN-id; sL; sR; srcI; starFree; starFreeR; var; varF; σL; σR; ℰ-conv)
+open import proof.LR.Case7Body using (wkAt; PreB-only; Typedᴿ-only; δT)
+open import proof.LR.PrecisionSubst using (renᵖ; wk-onlyᴿ; wk-onlyᵖ)
 open import proof.LR.Relation
 open import proof.LR.Frame using (cast)
-open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; onlyW⊒;
-  renameEntry-∘)
-open import proof.LR.InterpProps using (ℰᵍ-≡; _≈ᴵ_; δl≡; δr≡; leaf≡;
-  ≈ᴵ-trans; ℰ-resp; ↑ᴵ-refl; ↑ᴵ-resp; ↑ᴼ-resp; extOnlyI-resp; 𝒱-resp)
+open import proof.LR.InterpProps using (ℰ-resp; ℰᵍ-≡)
 open import proof.LR.Expression using (ℰ-bind₂ᵀ)
-open import proof.LR.IdentityCast using (toℰ)
-open import proof.LR.SubstLemma using (from; 𝒱-ren; 𝒱-substR; RenI; rl≡;
-  rr≡; rleaf; RenI-↑)
+open import proof.LR.Iff using (to; from)
+open import proof.LR.SubstLemma using (RenI; RenI-↑; rleaf; rr≡; 𝒱-ren;
+  𝒱-substR)
 open import proof.LR.ConvLemma using (PreB; PreB-↑)
-open import proof.LR.CastSubst using (Agree; agree-ren; agree-flip)
-open import proof.LR.CastLemma using (CastCase; CastHyp; sL; sR; σR; eL;
-  eR; ls; starFree; starFreeR; okR; igR; rvN; var; varF; srcI; castˢ;
-  EnvAt; envAt; evE; evC; keepE; keepC; sealE; atE; CastHyp-↑; ren≡★;
-  _⟪_⟫; agree-id; CastRel; CastRel-map; toW; fromW; RvAt; rvN-id; ℰ-conv)
+open import proof.LR.CastSubst using (Agree; agree-flip; agree-ren)
 open import proof.LR.CastCases2 using (castRen)
-open import proof.LR.Case7Body using (δT; δB; δB≈; PreB-only;
-  Typedᴿ-only; wkAt)
 open import proof.LR.CompatLamOnly using (no₀)
-open import proof.LR.CaseLInst using (instB★; castSR; allocInst;
-  instEnvAt; instAgree)
-open import proof.LR.CaseInstInst using (toNewP; fromNewP)
-open import proof.LR.VarILink using (tagAt; projAt)
-open import proof.LR.LinkToOnly using (genToLink; genFromLink; link-of;
-  linkName)
-open import proof.LR.LemmaL using (pairEntryOf; pairEntryOf-ok)
-open import proof.LR.LinkInstVar using (VarI-extLinkV; VarI-extLinkFV)
+open import proof.LR.CaseLInst using (castSR; instAgree; instB★; instEnvAt;
+  allocInst)
+open import proof.LR.CaseInstInst using (fromNewP; toNewP)
+open import proof.LR.VarILink using (projAt; tagAt)
+open import proof.LR.LinkToOnly using (genFromLink; genToLink; linkName)
+open import proof.LR.LinkInstVar using (VarI-extLinkFV; VarI-extLinkV)
 open import proof.LR.CastRows using (CaseAt)
+open import proof.LR.Case6Var using (linkE)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Clauses
 
 ------------------------------------------------------------------------
 -- The hypotheses under the `inst` binder, linked in the source
@@ -84,16 +79,16 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
     (h : CastHyp Φs Φt d w δ ν ν′) {Y} (y : Φs ∋ Y rv)
     (β : TyVar (ΔR w)) (βeq : linkName h y ≡ β)
-    (t : Tag (suc (ΔL w)) (ΔR w)) where
+    (t : Entry (suc (ΔL w)) (ΔR w)) where
 
   private
     nw = no₀ w
 
     W₀ : World
-    W₀ = onlyW w nw t
+    W₀ = leftW w t
 
     eO : W₀ ⊒ w
-    eO = onlyW⊒ w nw t
+    eO = leftW⊒ w t
 
     rv = rvN h (inj₁ y)
 
@@ -101,29 +96,32 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
     β₀ = proj₁ rv
 
   -- the source's interpretation of the body: the link clause's, at the
-  -- link entry `seals α [] [rseal β] (★⊑★)`
+  -- link entry of `★⊑★`, sealed at α and β
   δIL : Interp (suc Δ) Δ′ (suc (ΔL w)) (ΔR w)
-  δIL = extOnlyI (＇ zero) (pairEntryOf β (only-ok nw)) (srcI h ↑ᴼ nw)
+  δIL = extOnlyI (linkE β (entryᴼ nw)) (srcI h ↑ᴼ nw)
 
   private
     -- the `rvar`s under the binder
     rvL : ∀ {Y′} → link Y Φs ∋ Y′ rv ⊎ only Φt ∋ Y′ rv
-      → RvAt W₀ (σR h Y′) (δr (δB h nw t) Y′) (CastHyp.νCR h)
+      → RvAt W₀ (σR h Y′) (δr (δT h nw t) Y′) (CastHyp.νCR h)
     rvL (inj₁ (rv-link y′)) =
-      rvN-id {w = w} {νC = CastHyp.νCR h} (rvN h (inj₁ y′))
+      rvN-id {w = w} {νC = CastHyp.νCR h} (rights δ)
+        (rvN h (inj₁ y′))
     rvL (inj₂ (rv-only y′)) =
-      rvN-id {w = w} {νC = CastHyp.νCR h} (rvN h (inj₂ y′))
+      rvN-id {w = w} {νC = CastHyp.νCR h} (rights δ)
+        (rvN h (inj₂ y′))
 
-  -- the hypotheses under the binder, at `onlyW w no₀ t`
-  hypInstLink : CastHyp (link Y Φs) (only Φt) d W₀ (δB h nw t) (instᵐ ν)
+  -- the hypotheses under the binder, at `leftW w t`
+  hypInstLink : CastHyp (link Y Φs) (only Φt) d W₀ (δT h nw t) (instᵐ ν)
     ν′
   hypInstLink = record
-    { sL = inst-SubstEnv∼ (sL h)
+    { σL = extsᵗ (σL h)
+    ; sL = inst-SubstEnv∼ (sL h)
     ; eL = sealed⁺ ∷ˢ eL h
     ; σR = σR h
     ; sR = sR h
     ; eR = eR h
-    ; ls = leaf δIL
+    ; es = entries δIL
     ; starFree = λ
         { zero ne ()
         ; (suc Z) ne eq → starFree h Z ne (ren≡★ suc eq) }
@@ -173,11 +171,11 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
         refl hR (agree-id (sR h) kid)
 
       lvs : ∀ Z → leaf (srcI h ↑ᴵ E) Z
-        ≡ leaf ((δB h nw t ⟪ leaf δIL ⟫) ↑ᴵ e‴) (suc Z)
-      lvs Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (ls h Z))
+        ≡ leaf ((δT h nw t ⟪ entries δIL ⟫) ↑ᴵ e‴) (suc Z)
+      lvs Z = leaf-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (srcI h) Z
 
-      lvt : ∀ Z → leaf (δ ↑ᴵ E) Z ≡ leaf (δB h nw t ↑ᴵ e‴) (suc Z)
-      lvt Z = sym (renameEntry-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ (leaf δ Z))
+      lvt : ∀ Z → leaf (δ ↑ᴵ E) Z ≡ leaf (δT h nw t ↑ᴵ e‴) (suc Z)
+      lvt Z = leaf-∘ (ρL e‴) wk↪ᵗ (ρR e‴) id↪ᵗ δ Z
 
       -- the new left name
       α : TyVar (ΔL w‴)
@@ -206,15 +204,15 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
       nT : ∀ k {v′} (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′)
         → CastRel d k (X⊑Y (↔-link-here {Φ = Φs} {Y = Y}))
             (X⊑★ (only-here {Φ = Φt})) w‴
-            ((δB h nw t ⟪ leaf δIL ⟫) ↑ᴵ e‴) (δB h nw t ↑ᴵ e‴)
+            ((δT h nw t ⟪ entries δIL ⟫) ↑ᴵ e‴) (δT h nw t ↑ᴵ e‴)
             (castˢ (sealE kL)
               (SubstEnv∼.self (atE kL (inst-SubstEnv∼ (sL h))) zero))
             (castˢ (sealE kR) (toW (atE kR (sR h)) Y eq′ t′))
       nT k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ ta) V))
           (genToLink d k w‴ ↔-link-here only-here (ρL e‴) (ρR e‴) β
-            (only-ok nw) refl refl αeq (sealE kR) (sealE kR ‼ˢ β′)
+            (entryᴼ nw) refl refl αeq (sealE kR) (sealE kR ‼ˢ β′)
             (proj₁ ta) refl mX)
         where
         ta = tagAt (sealE kR) (toW (atE kR (sR h)) Y eq′ t′) Tσ mX
@@ -224,15 +222,15 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
           (eq′ : ν′ ‼ Y ≡ v′) (t′ : VarTo★ v′)
         → CastRel d k (X⊑Y (↔-link-here {Φ = Φs} {Y = Y}))
             (★⊑★ {Φ = only Φt}) w‴
-            ((δB h nw t ⟪ leaf δIL ⟫) ↑ᴵ e‴) (δB h nw t ↑ᴵ e‴)
+            ((δT h nw t ⟪ entries δIL ⟫) ↑ᴵ e‴) (δT h nw t ↑ᴵ e‴)
             (castˢ (sealE kL)
               (toW (atE kL (inst-SubstEnv∼ (sL h))) zero eq tu))
             (castˢ (sealE kR) (toW (atE kR (sR h)) Y eq′ t′))
       nTP k refl to★-dynamic eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ ta) V))
-          (toNewP d k w‴ ↔-link-here refl αeq (sealE kL)
-            (sealE kL ‼ˢ α) _ refl (keepC kL zero) (sealE kR)
+          (toNewP d k w‴ {Φt = only Φt} {δt = δT h nw t ↑ᴵ e‴} ↔-link-here refl
+            αeq (sealE kL) (sealE kL ‼ˢ α) _ refl (keepC kL zero) (sealE kR)
             (sealE kR ‼ˢ β′) (proj₁ ta) refl mX)
         where
         ta = tagAt (sealE kR) (toW (atE kR (sR h)) Y eq′ t′) Tσ mX
@@ -241,17 +239,17 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
       nF : ∀ k {v′} (eq′ : flipᵐ ν′ ‼ Y ≡ v′) (t′ : ★ToVar v′)
         → CastRel d k (X⊑★ (only-here {Φ = Φt}))
             (X⊑Y (↔-link-here {Φ = Φs} {Y = Y})) w‴
-            (δB h nw t ↑ᴵ e‴) ((δB h nw t ⟪ leaf δIL ⟫) ↑ᴵ e‴)
+            (δT h nw t ↑ᴵ e‴) ((δT h nw t ⟪ entries δIL ⟫) ↑ᴵ e‴)
             (castˢ (flipˢ (sealE kL))
               (SubstEnv∼.self
                 (flip-SubstEnv∼ (atE kL (inst-SubstEnv∼ (sL h)))) zero))
             (castˢ (flipˢ (sealE kR))
               (fromW (flip-SubstEnv∼ (atE kR (sR h))) Y eq′ t′))
       nF k eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ pa) V))
           (genFromLink d k w‴ only-here ↔-link-here (ρL e‴) (ρR e‴) β
-            (only-ok nw) refl refl αeq (flipˢ (sealE kR))
+            (entryᴼ nw) refl refl αeq (flipˢ (sealE kR))
             (flipˢ (sealE kR) ‼ˢ β′) (proj₁ pa) refl mXF)
         where
         pa = projAt (flipˢ (sealE kR))
@@ -261,17 +259,18 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
           (eq′ : flipᵐ ν′ ‼ Y ≡ v′) (t′ : ★ToVar v′)
         → CastRel d k (★⊑★ {Φ = only Φt})
             (X⊑Y (↔-link-here {Φ = Φs} {Y = Y})) w‴
-            (δB h nw t ↑ᴵ e‴) ((δB h nw t ⟪ leaf δIL ⟫) ↑ᴵ e‴)
+            (δT h nw t ↑ᴵ e‴) ((δT h nw t ⟪ entries δIL ⟫) ↑ᴵ e‴)
             (castˢ (flipˢ (sealE kL))
               (fromW (flip-SubstEnv∼ (atE kL (inst-SubstEnv∼ (sL h))))
                 zero eq tu))
             (castˢ (flipˢ (sealE kR))
               (fromW (flip-SubstEnv∼ (atE kR (sR h))) Y eq′ t′))
       nFP k refl from★-dynamic eq′ t′ =
-        CastRel-map d k w‴ (λ a → a) (λ w₄ e₄ a → a) (λ V → refl)
+        CastRel-map d k w‴ (λ V V′ a → a) (λ w₄ e₄ a → a) (λ V → refl)
           (λ V → sym (proj₂ (proj₂ pa) V))
-          (fromNewP d k w‴ ↔-link-here refl αeq (flipˢ (sealE kL))
-            (flipˢ (sealE kL) ‼ˢ α) _ refl vF (flipˢ (sealE kR))
+          (fromNewP d k w‴ {Φs = only Φt} {δs = δT h nw t ↑ᴵ e‴} ↔-link-here
+            refl αeq (flipˢ (sealE kL)) (flipˢ (sealE kL) ‼ˢ α) _ refl vF
+                (flipˢ (sealE kR))
             (flipˢ (sealE kR) ‼ˢ β′) (proj₁ pa) refl mXF)
         where
         pa = projAt (flipˢ (sealE kR))
@@ -283,12 +282,6 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d} {w : World}
       varF₂ = VarI-extLinkFV Y d w‴ lvt lvs (agree-flip aL)
         (agree-flip aR) (varF h E kL₁ kR₁) nF nFP (λ k → λ { refl () })
 
-  -- the source's interpretation of the hypotheses is the link clause's
-  srcInstLink≈ : δIL ≈ᴵ srcI hypInstLink
-  δl≡ srcInstLink≈ X = sym (δl≡ (δB≈ h nw t) X)
-  δr≡ srcInstLink≈ Y′ = refl
-  leaf≡ srcInstLink≈ X = refl
-
 ------------------------------------------------------------------------
 -- The row
 ------------------------------------------------------------------------
@@ -299,7 +292,7 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
     (d : Dir) {Φs Φt : Corr Δ Δ′} {Y} (y : Φs ∋ Y rv)
     (p₁ : link Y Φs ⊢ A ⊑ C′) (r : Φt ⊢ B ⊑ D′) (w : World)
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-    (preC : PreB w (δr δ) (σR h) C′) (preA : PreB w (δr δ) (σR h) D′)
+    (preC : PreB w (rights δ) (σR h) C′) (preA : PreB w (rights δ) (σR h) D′)
     {Vl : Term (ΔL w)} {Vr : Term (storeR w)}
     (tyR : Typedᴿ w (substᵗ (δr δ) C′) Vr)
   where
@@ -315,26 +308,24 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
   βeq : linkName h y ≡ β₁
   βeq = sym (toRename-id-eq (linkName h y))
 
-  module Body (t : Tag (suc (ΔL w)) (ΔR w)) where
+  module Body (t : Entry (suc (ΔL w)) (ΔR w)) where
 
-    W₀ = onlyW w nw t
+    W₀ = leftW w t
     h₂ = hypInstLink h y β₁ βeq t
     cB = ⌈ subst∼ (sL h₂) c ⌉ˢ (eL h₂)
 
     RI : RenI (wk-onlyᴿ {Ψ = Φt}) (δ ↑ᴼ nw) (δT h nw t)
-    rl≡ RI X = refl
     rr≡ RI Y′ = refl
     rleaf RI X = refl
 
     -- the target `⇑ B` under `only Φt` is B under Φt
     conv : ∀ {w″} (e″ : w″ ⊒ W₀) {m} w′ (e : w′ ⊒ w″) {V V′}
-      → 𝒱 d m (wk-onlyᵖ r) w′ ((δB h nw t ↑ᴵ e″) ↑ᴵ e) V V′
+      → 𝒱 d m (wk-onlyᵖ r) w′ ((δT h nw t ↑ᴵ e″) ↑ᴵ e) V V′
       → 𝒱 d m r w′ (((δ ↑ᴼ nw) ↑ᴵ e″) ↑ᴵ e) V V′
     conv e″ {m} w′ e a =
       from (𝒱-ren d m wk-onlyᴿ r w′ (RenI-↑ (RenI-↑ RI e″) e))
         (from (𝒱-substR d m (renameᵗ-id D′) (renᵖ wk-onlyᴿ r) w′)
-          (𝒱-resp d m (wk-onlyᵖ r) w′
-            (↑ᴵ-resp (↑ᴵ-resp (δB≈ h nw t) e″) e) a))
+          a)
 
     K : ∀ {w″} (e″ : w″ ⊒ W₀) {k} {Ql Qr} → Value Ql → Value Qr
       → 𝒱 d k p₁ w″ (srcI h₂ ↑ᴵ e″) Ql Qr
@@ -358,33 +349,31 @@ module MainIL {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc Δ
         (λ e″ k≤ → K e″)
 
   -- the source's link clause at the new name, its tag, and the body
-  body : ∀ {N m} (le : m ≤′ N) → allLink d N Y p₁ w (srcI h) Vl Vr
-    → Σ[ t ∈ Tag (suc (ΔL w)) (ΔR w) ]
-        ℰ d m r (onlyW w nw t) (δ ↑ᴼ nw)
-          ((Vl •) ⟨ ⌈ subst-right-∼ (substᵗ-shift (δl δ) B)
+  body : ∀ {N m} (le : m ≤ N) → Link d N Y p₁ w (srcI h) Vl Vr
+    → Σ[ t ∈ Entry (suc (ΔL w)) (ΔR w) ]
+        ℰ d m r (leftW w t) (δ ↑ᴼ nw)
+          ((Vl •) ⟨ ⌈ subst-right-∼ (substᵗ-shift (σL h) B)
                        (subst∼ (inst-SubstEnv∼ (sL h)) c) ⌉ˢ
                      (sealed⁺ ∷ˢ eL h) ⟩) (Vr ⟨ cR ⟩)
   body {m = m} le f =
-    t , ℰᵍ-≡ (sym (castSR (substᵗ-shift (δl δ) B)
+    t , ℰᵍ-≡ (sym (castSR (substᵗ-shift (σL h) B)
                  (subst∼ (inst-SubstEnv∼ (sL h)) c) (sealed⁺ ∷ˢ eL h)
                  (Vl •)))
           refl (Body.core t cl)
     where
     nl : NewLink w (δr (srcI h ↑ᴵ ⊒-refl w) Y)
     nl = newLink β₁
-      (cong (renameᵗ (toRenameᵗ id↪ᵗ))
-        (proj₁ (proj₂ (proj₂ (rvN h (inj₁ y))))))
-      (pairEntryOf β₁ (only-ok nw)) (pairEntryOf-ok β₁ (only-ok nw))
+      (trans (δr-ren (ρL (⊒-refl w)) (ρR (⊒-refl w)) δ Y)
+        (cong (renameᵗ (toRenameᵗ id↪ᵗ))
+          (proj₁ (proj₂ (proj₂ (rvN h (inj₁ y))))))) nw
     tr = f (⊒-refl w) le nl
     t = proj₁ tr
-    hs : extOnlyI (＇ zero) (entryᴸ nl)
-           (transportI wk↪ᵗ id↪ᵗ (srcI h ↑ᴵ ⊒-refl w))
-      ≈ᴵ srcI (hypInstLink h y β₁ βeq t)
-    hs = ≈ᴵ-trans (extOnlyI-resp (↑ᴼ-resp (↑ᴵ-refl {w = w} (srcI h)) nw))
-      (srcInstLink≈ h y β₁ βeq t)
-    cl = ℰ-resp d m p₁ (onlyW w nw t) hs
-      (toℰ d le p₁ (onlyW w nw t)
-        (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr)))
+    hs : extOnlyI (entryᴸ nl)
+           (renI wk↪ᵗ id↪ᵗ (srcI h ↑ᴵ ⊒-refl w))
+      ≡ srcI (hypInstLink h y β₁ βeq t)
+    hs = (cong (extOnlyI _) (cong (_↑ᴼ nw) (↑ᴵ-refl {w = w} (srcI h))))
+    cl = ℰ-resp d m p₁ (leftW w t) hs
+      (ℰᵍ-≡ (cong _• (renameᵗᵐ-id Vl)) (renameᵗᵐ-id Vr) (proj₂ tr))
 
 -- a left `inst` from a source `∀⊑ᴸ` (X linked to Y), the hypothesis at
 -- its body against the whole right cast
@@ -396,11 +385,11 @@ instLink : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {A : Ty (suc �
     (z : zero ∈ᵗ A) (p₁ : link Y Φs ⊢ A ⊑ C′) (r : Φt ⊢ B ⊑ D′)
   → CaseAt ((inst c) B≢★) c′ (∀⊑ᴸ y a z p₁) r
 instLink {B = B} c B≢★ c′ ih y a z p₁ r d n w {δ} h pC pD vl vr hyp
-    with substᵗ (δl δ) B ≟Ty ★
+    with substᵗ (σL h) B ≟Ty ★
 instLink {B = B} c B≢★ c′ ih y a z p₁ r d n w {δ} h pC pD vl vr hyp
-    | yes eq = ⊥-elim (instB★ a z c B≢★ (δl δ) eq)
+    | yes eq = ⊥-elim (instB★ a z c B≢★ (σL h) eq)
 instLink {B = B} c B≢★ c′ ih y a z p₁ r d n w {δ} h pC pD vl vr hyp
     | no ne =
   allocInst d n r w ne vl
     (λ le → MainIL.body c c′ ih d y p₁ r w h pC pD (proj₁ hyp) le
-      (link-of d n y a z p₁ w (proj₂ hyp)))
+      (to (link⇔ d n a z p₁ w) (proj₂ hyp)))

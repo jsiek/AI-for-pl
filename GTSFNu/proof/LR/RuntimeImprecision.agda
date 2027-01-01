@@ -1,30 +1,70 @@
-module experimental.RuntimeImprecision.Extrinsic.Syntax where
+module proof.LR.RuntimeImprecision where
 
 -- File Charter:
---   * Runtime imprecision, extrinsic version: raw derivations (`RImp`,
---     `Entry`) with type annotations on seals, and a separate typing
---     judgment `D ⦂ A ⊑ᴿ B`.
+--   * Runtime imprecision: imprecision with rules for runtime names.  Raw
+--     derivations (`RImp`, `Entry`) carry the types of their seals, and a
+--     separate judgment `D ⦂ A ⊑ᴿ B` types them.
+--   * A derivation is a closure `clo p δ` (an imprecision derivation p
+--     with an interpretation δ of its variables), a chosen relation
+--     `atom`, or one of these behind right seals (`sealᴿ`) and right tags
+--     (`tagᴿ`).  An entry is a derivation behind one left seal (`sealᴸ`).
 --   * An interpretation (`Interp`) is data: an entry for each left
---     variable and a type for each right variable.  The value relation
---     and the closures `clo p δ` use this same type.
+--     variable and a type for each right variable.
 --   * Example: `sealᴸ α ℕ (sealᴿ (clo ι⊑ι closedI) β ℕ)` relates
 --     `3 ⟨ α ♯ ℕ ⟩` to `3 ⟨ β ♯ ℕ ⟩`.
+--   * An atom (`AtomRel`) is any `Set`-valued relation that does not read
+--     the world; free theorems use it.  So derivations and the relation
+--     are in `Set₁`, with no impredicative universe
+--     (notes/one-relation.md).
 
 import Data.Fin as Fin
-open import Data.Nat using (zero; suc)
+open import Data.Nat using (zero; suc; ℕ)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Vec using (Vec; lookup; []; _∷_)
 import Data.Vec as Vec
 open import Data.Vec.Properties using (lookup-map)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
   cong; cong₂; subst; subst₂)
-
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; _∘↪_)
+open import Data.Fin using () renaming (zero to fzero)
+open import Data.List using ([]; _∷_; map)
+open import Data.Vec using (Vec; lookup) renaming ([] to []ᵛ; _∷_ to _∷ᵛ_)
+open import CastTerms using (Term; renameᵗᵐ)
 open import proof.LR.Precision
-open import proof.LR.Desc using (AtomRel)
-open import proof.LR.WorldProps using (renameVar-id; renameVar-∘; renameTy-id;
+open import proof.LR.StoreSteps using (renameVar-id; renameVar-∘; renameTy-id;
   renameTy-∘; map-renameTy-id; map-renameTy-∘; ∘↪-idˡ; ∘↪-assoc)
+
+------------------------------------------------------------------------
+-- Derivations and entries
+------------------------------------------------------------------------
+
+-- the empty type one level up: the relation is `Set₁`-valued, since it
+-- quantifies over entries, which hold `Set`-valued relations
+data ⊥₁ : Set₁ where
+
+-- a relation chosen for a new name's payloads: any `Set`-valued relation
+-- between left and right terms, at every future of the stores Θ and Θ′
+-- it was chosen at (ρl, ρr embed them; ι is the right store in the right
+-- scope), kept by extension and closed downward in the stage.  It does
+-- not read the world's tags, so a world can store it.
+record AtomRel (Θ Θ′ : TyCtx) : Set₁ where
+  field
+    atomRel : ∀ {ΔL ΘR ΔR} → Θ ↪ᵗ ΔL → Θ′ ↪ᵗ ΔR → ΘR ↪ᵗ ΔR
+      → ℕ → Term ΔL → Term ΘR → Set
+    atomMono : ∀ {ΔL ΘR ΔR ΔL′ ΘR′ ΔR′}
+        {ρl : Θ ↪ᵗ ΔL} {ρr : Θ′ ↪ᵗ ΔR} {ι : ΘR ↪ᵗ ΔR}
+        (πL : ΔL ↪ᵗ ΔL′) (πR : ΔR ↪ᵗ ΔR′) (πS : ΘR ↪ᵗ ΘR′)
+        {ι′ : ΘR′ ↪ᵗ ΔR′}
+      → (∀ X → toRenameᵗ πR (toRenameᵗ ι X)
+                ≡ toRenameᵗ ι′ (toRenameᵗ πS X))
+      → ∀ {k V V′} → atomRel ρl ρr ι k V V′
+      → atomRel (πL ∘↪ ρl) (πR ∘↪ ρr) ι′ k (renameᵗᵐ πL V) (renameᵗᵐ πS V′)
+    atomDown : ∀ {ΔL ΘR ΔR} {ρl : Θ ↪ᵗ ΔL} {ρr : Θ′ ↪ᵗ ΔR}
+        {ι : ΘR ↪ᵗ ΔR} {k V V′}
+      → atomRel ρl ρr ι (suc k) V V′ → atomRel ρl ρr ι k V V′
+
+open AtomRel public
 
 ------------------------------------------------------------------------
 -- Raw derivations

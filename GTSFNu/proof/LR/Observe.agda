@@ -4,8 +4,8 @@ module proof.LR.Observe where
 --   * Reading free theorems off the relation of the dynamic gradual
 --     guarantee (notes/one-relation.md).
 --   * `PRel`: a stage-indexed relation between terms of any two stores,
---     kept by renaming and closed downward; `atomOf` stores one in a new
---     name's entry.
+--     kept by renaming and closed downward; `atomOf` makes it an atom of
+--     a new name's entry.
 --   * `𝒪 d n w P M M′`: the expression closure whose results are related
 --     by P.  The two sides may have unrelated types (ℕ against 𝔹), so
 --     `ℰ`, whose results are related at one precision, does not state
@@ -17,36 +17,33 @@ module proof.LR.Observe where
 --     If the right blames, so does the left (`blames≻`).
 
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; map)
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; s≤s; z≤n; _≤′_;
-  ≤′-refl)
-open import Data.Nat.Properties using (≤⇒≤′; ≤′⇒≤; +-assoc; m≤n+m;
-  +-monoʳ-<; +-cancelˡ-≡)
-open import Data.Product using (Σ-syntax; _×_; _,_)
+open import Data.List using ([]; _∷_; List; map)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _≤′_; ≤′-refl; s≤s)
+open import Data.Nat.Properties using (≤⇒≤′; +-assoc; m≤n+m; +-monoʳ-<;
+  +-cancelˡ-≡; ≤′⇒≤)
+open import Data.Product using (Σ-syntax; _,_; _×_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans;
+  cong; subst)
 open import Types
 open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_)
 open import CastTerms using (Term; Value; blame; renameᵗᵐ)
-open import Reduction using (StoreChanges; []; _∷_; keep; bind; _—→_;
-  _—→[_]_; _—↠[_]_; ↠-refl; ↠-step; pure-step; applyStores)
+open import Reduction using (StoreChanges; []; _∷_; keep; bind; _—→_; _—→[_]_;
+  _—↠[_]_; ↠-refl; ↠-step; pure-step; applyStores)
 open import proof.Reduction using (_++χ_; composeReduction)
-open import proof.Reduction.Determinism using (det-value-run;
-  value-run-stops)
-open import proof.LR.Desc
-open import proof.LR.World
+open import proof.Reduction.Determinism using (det-value-run; value-run-stops)
+open import Level using (Lift; lift)
 open import proof.LR.Steps
-open import proof.LR.Relation
-open import proof.LR.Frame
 open import proof.LR.FrameProps
-open import proof.LR.WorldProps
+open import proof.LR.Relation
+open import proof.LR.Guarantee using (valBlame; longer; noExtend; ↠→^; w₀)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.StoreSteps using (Prefix; Steps; done; more; ∘↪-idˡ;
+  Steps-keep; Steps-++)
 open import proof.LR.Expression using (okL)
 open import proof.LR.TyAppReveal using (okNew)
-open import proof.LR.Guarantee using (w₀; valBlame; longer; noExtend; ↠→^)
-
-open import Level using (Lift; lift)
+open import proof.LR.Frame
 
 ------------------------------------------------------------------------
 -- Relations between results
@@ -66,6 +63,75 @@ atomOf : ∀ {Θ Θ′} → PRel → AtomRel Θ Θ′
 atomRel (atomOf P) ρl ρr ι k V V′ = rel P k V V′
 atomMono (atomOf P) πL πR πS h r = relRen P πL πS r
 atomDown (atomOf P) r = relDown P r
+
+------------------------------------------------------------------------
+-- Several frames, innermost first
+------------------------------------------------------------------------
+
+Frames : TyCtx → Set
+Frames Δ = List (Frame Δ)
+
+plugs : ∀ {Δ} → Frames Δ → Term Δ → Term Δ
+plugs [] M = M
+plugs (F ∷ Fs) M = plugs Fs (plug F M)
+
+renFs : ∀ {Δ Δ′} → Δ ↪ᵗ Δ′ → Frames Δ → Frames Δ′
+renFs ρ = map (renameFrame ρ)
+
+plugs-steps : ∀ {Δ Δ′ k} (Fs : Frames Δ) {M : Term Δ} {N : Term Δ′}
+    {χs : StoreChanges Δ Δ′}
+  → M —→^ k [ χs ] N → plugs Fs M —→^ k [ χs ] plugs (renFs (embedᶜˢ χs) Fs) N
+plugs-steps [] ss = ss
+plugs-steps (F ∷ Fs) ss = plugs-steps Fs (frame-steps F ss)
+
+plugs-↠ : ∀ {Δ Δ′} (Fs : Frames Δ) {M : Term Δ} {N : Term Δ′}
+    {χs : StoreChanges Δ Δ′}
+  → M —↠[ χs ] N → plugs Fs M —↠[ χs ] plugs (renFs (embedᶜˢ χs) Fs) N
+plugs-↠ [] ss = ss
+plugs-↠ (F ∷ Fs) ss = plugs-↠ Fs (frame-↠ F ss)
+
+-- blame passes through the frames, or the steps run out
+Blames : ∀ {Δ} → ℕ → Term Δ → Set
+Blames {Δ} n M = Runs M n
+  ⊎ (Σ[ k ∈ ℕ ] Σ[ Δ′ ∈ TyCtx ] Σ[ χs ∈ StoreChanges Δ Δ′ ]
+       (k < n × (M —→^ k [ χs ] blame)))
+
+blames-plugs : ∀ {Δ n} (Fs : Frames Δ) {M : Term Δ}
+  → Blames n M → Blames n (plugs Fs M)
+blames-plugs [] b = b
+blames-plugs (F ∷ Fs) (inj₁ (Δ″ , χs , N , ss)) =
+  blames-plugs Fs (inj₁ (Δ″ , χs , _ , frame-steps F ss))
+blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) with ≤⇒≤′ lt
+blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) | ≤′-refl =
+  blames-plugs Fs
+    (inj₁ (Δ″ , _ , _ , steps-snoc (frame-steps F ss) (frame-blame _)))
+blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) | _≤′_.≤′-step lt′ =
+  blames-plugs Fs (inj₂ (suc k , Δ″ , _ , s≤s (≤′⇒≤ lt′) ,
+    steps-snoc (frame-steps F ss) (frame-blame _)))
+
+blame-↠ : ∀ {Δ Δ′} (Fs : Frames Δ) {M : Term Δ} {χs : StoreChanges Δ Δ′}
+  → M —↠[ χs ] blame
+  → Σ[ χs′ ∈ StoreChanges Δ Δ′ ] (plugs Fs M —↠[ χs′ ] blame)
+blame-↠ [] b = _ , b
+blame-↠ (F ∷ Fs) b =
+  blame-↠ Fs (composeReduction (frame-↠ F b)
+    (↠-step (frame-blame _) ↠-refl))
+
+------------------------------------------------------------------------
+-- Adequacy
+------------------------------------------------------------------------
+
+-- the right returns a value related to W at stage n
+Returnsᴿ : PRel → ℕ → ∀ {m} → Term m → Term 0 → Set
+Returnsᴿ P n W M′ =
+  Σ[ m′ ∈ ℕ ] Σ[ χs′ ∈ StoreChanges 0 m′ ] Σ[ W′ ∈ Term m′ ]
+    ((M′ —↠[ χs′ ] W′) × Value W′ × rel P n W W′)
+
+-- the left returns a value related to W′ at stage n
+Returnsᴸ : PRel → ℕ → ∀ {m} → Term m → Term 0 → Set
+Returnsᴸ P n W′ M =
+  Σ[ m′ ∈ ℕ ] Σ[ χs ∈ StoreChanges 0 m′ ] Σ[ W ∈ Term m′ ]
+    ((M —↠[ χs ] W) × Value W × rel P n W W′)
 
 ------------------------------------------------------------------------
 -- The closure
@@ -96,25 +162,25 @@ atomDown (atomOf P) r = relDown P r
 module _ (P : PRel) {w : World} {ΔL₁ ΘR₁ Δ₁}
     {χsL : StoreChanges (ΔL w) ΔL₁} {χsR : StoreChanges (storeR w) ΘR₁}
     {p₁ : Prefix ΘR₁ Δ₁} {ρ : ΔR w ↪ᵗ Δ₁}
-    (st : Steps (pre w) χsR p₁ ρ) (tags : TyVar ΔL₁ → Tag ΔL₁ Δ₁)
+    (st : Steps (pre w) χsR p₁ ρ) (tags : TyVar ΔL₁ → Entry ΔL₁ Δ₁)
     (ok : ∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
-              ≡ renameTag (embedᶜˢ χsL) ρ (tag w X)) where
+              ≡ renE (embedᶜˢ χsL) ρ (tag w X)) where
 
   private
     w₁ : World
     w₁ = mkWorld ΔL₁ Δ₁ tags ΘR₁ p₁ (applyStores χsR (ΣR w))
 
     ok₂ : ∀ {ΔL₂ Δ₂} (χsL′ : StoreChanges ΔL₁ ΔL₂) {ρ′ : Δ₁ ↪ᵗ Δ₂}
-        {tags′ : TyVar ΔL₂ → Tag ΔL₂ Δ₂} {ΘR₂}
+        {tags′ : TyVar ΔL₂ → Entry ΔL₂ Δ₂} {ΘR₂}
         {χsR′ : StoreChanges ΘR₁ ΘR₂} {p₂}
       → Steps p₁ χsR′ p₂ ρ′
       → (∀ X → tags′ (toRenameᵗ (embedᶜˢ χsL′) X)
-               ≡ renameTag (embedᶜˢ χsL′) ρ′ (tags X))
+               ≡ renE (embedᶜˢ χsL′) ρ′ (tags X))
       → ∀ X → tags′ (toRenameᵗ (embedᶜˢ (χsL ++χ χsL′)) X)
-              ≡ renameTag (embedᶜˢ (χsL ++χ χsL′)) (ρ′ ∘↪ ρ) (tag w X)
+              ≡ renE (embedᶜˢ (χsL ++χ χsL′)) (ρ′ ∘↪ ρ) (tag w X)
     ok₂ χsL′ {ρ′} {tags′} {χsR′ = χsR′} st′ ok′ X =
       subst (λ a → tags′ (toRenameᵗ a X)
-               ≡ renameTag a (ρ′ ∘↪ ρ) (tag w X))
+               ≡ renE a (ρ′ ∘↪ ρ) (tag w X))
         (sym (embedᶜˢ-++ χsL χsL′))
         (tags≡ (⊒-trans (stepExt {w = w₁} χsL′ χsR′ st′ tags′ ok′)
           (stepExt {w = w} χsL χsR st tags ok)) X)
@@ -176,7 +242,7 @@ module _ (P : PRel) {w : World} {ΔL₁ ΘR₁ Δ₁}
     (more (pure-step sl) none) ↠-refl r
 
 -- both sides allocate, at a new pair of names
-𝒪-pair : ∀ d n w P (np : NewPair w) (t : Tag (suc (ΔL w)) (ΔRᴺ np))
+𝒪-pair : ∀ d n w P (np : NewPair w) (t : Entry (suc (ΔL w)) (ΔRᴺ np))
     {T Ml Ml′ Mr Mr′}
   → Ml —→^ 1 [ bind T ∷ [] ] Ml′ → Mr —→^ 1 [ bind (Ar np) ∷ [] ] Mr′
   → 𝒪 d n (pairW w np t) P Ml′ Mr′ → 𝒪 d (suc n) w P Ml Mr
@@ -192,66 +258,13 @@ module _ (P : PRel) {w : World} {ΔL₁ ΘR₁ Δ₁}
     (steps→↠ sl) sr r
 
 -- only the left allocates, counted
-𝒪-only : ∀ n w P (no : NewOnly w) (t : Tag (suc (ΔL w)) (ΔR w))
+𝒪-only : ∀ n w P (t : Entry (suc (ΔL w)) (ΔR w))
     {T Ml Ml′ Mr}
   → Ml —→^ 1 [ bind T ∷ [] ] Ml′
-  → 𝒪 ≺ n (onlyW w no t) P Ml′ Mr → 𝒪 ≺ (suc n) w P Ml Mr
-𝒪-only n w P no t sl r =
+  → 𝒪 ≺ n (leftW w t) P Ml′ Mr → 𝒪 ≺ (suc n) w P Ml Mr
+𝒪-only n w P t sl r =
   𝒪-anti-≺ P {w = w} (done refl) (newTags w id↪ᵗ t)
     (okNew w id↪ᵗ t (id↪ᵗ ∘↪ wk↪ᵗ) (∘↪-idˡ wk↪ᵗ)) sl ↠-refl r
-
-------------------------------------------------------------------------
--- Several frames, innermost first
-------------------------------------------------------------------------
-
-Frames : TyCtx → Set
-Frames Δ = List (Frame Δ)
-
-plugs : ∀ {Δ} → Frames Δ → Term Δ → Term Δ
-plugs [] M = M
-plugs (F ∷ Fs) M = plugs Fs (plug F M)
-
-renFs : ∀ {Δ Δ′} → Δ ↪ᵗ Δ′ → Frames Δ → Frames Δ′
-renFs ρ = map (renameFrame ρ)
-
-plugs-steps : ∀ {Δ Δ′ k} (Fs : Frames Δ) {M : Term Δ} {N : Term Δ′}
-    {χs : StoreChanges Δ Δ′}
-  → M —→^ k [ χs ] N → plugs Fs M —→^ k [ χs ] plugs (renFs (embedᶜˢ χs) Fs) N
-plugs-steps [] ss = ss
-plugs-steps (F ∷ Fs) ss = plugs-steps Fs (frame-steps F ss)
-
-plugs-↠ : ∀ {Δ Δ′} (Fs : Frames Δ) {M : Term Δ} {N : Term Δ′}
-    {χs : StoreChanges Δ Δ′}
-  → M —↠[ χs ] N → plugs Fs M —↠[ χs ] plugs (renFs (embedᶜˢ χs) Fs) N
-plugs-↠ [] ss = ss
-plugs-↠ (F ∷ Fs) ss = plugs-↠ Fs (frame-↠ F ss)
-
--- blame passes through the frames, or the steps run out
-Blames : ∀ {Δ} → ℕ → Term Δ → Set
-Blames {Δ} n M = Runs M n
-  ⊎ (Σ[ k ∈ ℕ ] Σ[ Δ′ ∈ TyCtx ] Σ[ χs ∈ StoreChanges Δ Δ′ ]
-       (k < n × (M —→^ k [ χs ] blame)))
-
-blames-plugs : ∀ {Δ n} (Fs : Frames Δ) {M : Term Δ}
-  → Blames n M → Blames n (plugs Fs M)
-blames-plugs [] b = b
-blames-plugs (F ∷ Fs) (inj₁ (Δ″ , χs , N , ss)) =
-  blames-plugs Fs (inj₁ (Δ″ , χs , _ , frame-steps F ss))
-blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) with ≤⇒≤′ lt
-blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) | ≤′-refl =
-  blames-plugs Fs
-    (inj₁ (Δ″ , _ , _ , steps-snoc (frame-steps F ss) (frame-blame _)))
-blames-plugs (F ∷ Fs) (inj₂ (k , Δ″ , χs , lt , ss)) | _≤′_.≤′-step lt′ =
-  blames-plugs Fs (inj₂ (suc k , Δ″ , _ , s≤s (≤′⇒≤ lt′) ,
-    steps-snoc (frame-steps F ss) (frame-blame _)))
-
-blame-↠ : ∀ {Δ Δ′} (Fs : Frames Δ) {M : Term Δ} {χs : StoreChanges Δ Δ′}
-  → M —↠[ χs ] blame
-  → Σ[ χs′ ∈ StoreChanges Δ Δ′ ] (plugs Fs M —↠[ χs′ ] blame)
-blame-↠ [] b = _ , b
-blame-↠ (F ∷ Fs) b =
-  blame-↠ Fs (composeReduction (frame-↠ F b)
-    (↠-step (frame-blame _) ↠-refl))
 
 ------------------------------------------------------------------------
 -- The bind lemma
@@ -292,18 +305,6 @@ blame-↠ (F ∷ Fs) b =
 ------------------------------------------------------------------------
 -- Adequacy
 ------------------------------------------------------------------------
-
--- the right returns a value related to W at stage n
-Returnsᴿ : PRel → ℕ → ∀ {m} → Term m → Term 0 → Set
-Returnsᴿ P n W M′ =
-  Σ[ m′ ∈ ℕ ] Σ[ χs′ ∈ StoreChanges 0 m′ ] Σ[ W′ ∈ Term m′ ]
-    ((M′ —↠[ χs′ ] W′) × Value W′ × rel P n W W′)
-
--- the left returns a value related to W′ at stage n
-Returnsᴸ : PRel → ℕ → ∀ {m} → Term m → Term 0 → Set
-Returnsᴸ P n W′ M =
-  Σ[ m′ ∈ ℕ ] Σ[ χs ∈ StoreChanges 0 m′ ] Σ[ W ∈ Term m′ ]
-    ((M —↠[ χs ] W) × Value W × rel P n W W′)
 
 observe≺ : ∀ P {M M′ : Term 0} → (∀ n → 𝒪 ≺ n w₀ P M M′)
   → ∀ {m} {χs : StoreChanges 0 m} {W : Term m}

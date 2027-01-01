@@ -14,14 +14,13 @@ module proof.LR.FreeIter where
 open import Data.Fin using (zero; suc)
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_; ≤′-refl)
-open import Data.Nat.Properties using (n≤1+n; +-commutativeSemigroup)
+open import Data.Nat using (ℕ; zero; suc; _+_; _≤′_)
+open import Data.Nat.Properties using (+-commutativeSemigroup)
 open import Algebra.Properties.CommutativeSemigroup +-commutativeSemigroup
   using (interchange)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Level using (lift)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym)
-
 open import Types
 open import Primitives using (κℕ; addℕ; δ-add)
 open import Consistency using (Env∼; X♯; _‼_; toRenameᵗ; flipᵐ)
@@ -31,28 +30,28 @@ open import TermCtx using (Z)
 open import Reduction
 open import Elaborate using (tyApp; compileᴱ)
 import GradualTerms as G
-open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 open import proof.LR.Precision
-open import proof.LR.World
-open import proof.LR.Relation
 open import proof.LR.Frame
-open import proof.LR.InterpProps
-open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
-open import proof.LR.ConvBase using (ℰ-zero)
-open import proof.LR.Expression using (ℰ-value; ℰ-stepL; ℰ-stepR; ℰᵍ-bind₂)
-open import proof.LR.Guarantee using (w₀)
-open import proof.LR.Refl using (reflℰ)
+open import proof.LR.Relation
+open import proof.LR.Iff using (to; from)
 open import proof.LR.Observe
 open import proof.LR.FreeTheorems
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Clauses using (Fun; fun⇔)
+open import proof.LR.Expression
+open import proof.LR.Guarantee using (w₀; reflℰ)
 
 private
   variable
     Δ Δ′ : TyCtx
 
-open At
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 IterTy : Ty 1
 IterTy = (X ⇒ X) ⇒ X ⇒ X
+
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 -- s and s′ take R-related values to R-related results
 Preserves : PRel → Term 0 → Term 0 → Set₁
@@ -94,7 +93,8 @@ module Iterᴾ (R : PRel) {F : Term 0} {T T′ : Ty 0} {s s′ z z′ : Term 0}
         (S′ ⟨ _♭_ {μ = flipᵐ ν} α′ T₁′ ⦃ n₁ ⦄
               ↦ _♯_ {μ = ν} α′ T₂′ ⦃ n₂ ⦄ ⟩)
   step𝒱 d k {w} {δ} {α} {α′} {S} {S′} {T₁} {T₂} {T₁′} {T₂′} {μ} {ν} {m₁} {m₂}
-      {n₁} {n₂} h t₁ t₂ t₁′ t₂′ is is′ = go d
+      {n₁} {n₂} h t₁ t₂ t₁′ t₂′ is is′ =
+    from (fun⇔ d k Xᵖ Xᵖ w {δ} {L} {L′}) body
     where
     L : Term (ΔL w)
     L = S ⟨ _♭_ {μ = flipᵐ μ} α T₁ ⦃ m₁ ⦄ ↦ _♯_ {μ = μ} α T₂ ⦃ m₂ ⦄ ⟩
@@ -103,49 +103,35 @@ module Iterᴾ (R : PRel) {F : Term 0} {T T′ : Ty 0} {s s′ z z′ : Term 0}
     L′ = S′ ⟨ _♭_ {μ = flipᵐ ν} α′ T₁′ ⦃ n₁ ⦄
                 ↦ _♯_ {μ = ν} α′ T₂′ ⦃ n₂ ⦄ ⟩
 
-    body : ∀ d → funRel d k Xᵖ Xᵖ w δ L L′
-    body d {w′} e {n′} le Wl Wr vl vr rv tv =
-      ℰᵍ-map d n′ w′
-        (λ le′ w″ e′ V V′ → 𝒱≤-cast d le′ (≤′-trans le′ le) Xᵖ w″)
-        (go′ n′ (𝒱≤-cast d le ≤′-refl Xᵖ w′ rv))
+    body : Fun d k Xᵖ Xᵖ w δ L L′
+    body {w′} e {j} j<k Wl Wr vl vr rv tv =
+      ℰ-pure d j Xᵖ w′ {δ ↑ᴵ e}
+        (β-⇒ (isTm-value (isTm-ren (ρL e) is) vs) vl)
+        (β-⇒ (isTm-value (isTm-ren (ρS e) is′) vs′) vr)
+        (ℰᵍ-bind₂ d j w′ Xᵖ {δ ↑ᴵ e} (just (cast _)) (just (cast _)) applied
+          (λ { {w″} e₁ {n₁} le₁ v v′ (lift q) →
+            ℰ-sealed d n₁ ↔-here ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e₁ (At-↑ e h))
+              (isTy-ren _ (isTy-ren _ t₂)) (isTy-ren _ (isTy-ren _ t₂′))
+              v v′ q }))
       where
-      go′ : ∀ j → 𝒱 d j Xᵖ w′ (δ ↑ᴵ e) Wl Wr
-        → ℰ d j Xᵖ w′ (δ ↑ᴵ e) (renameᵗᵐ (ρL e) L · Wl)
-            (renameᵗᵐ (ρS e) L′ · Wr)
-      go′ zero r = ℰ-zero d Xᵖ w′
-      go′ (suc j) r =
-        ℰ-pure d j Xᵖ w′
-          (β-⇒ (isTm-value (isTm-ren (ρL e) is) vs) vl)
-          (β-⇒ (isTm-value (isTm-ren (ρS e) is′) vs′) vr)
-          (ℰᵍ-bind₂ d j w′ Xᵖ (just (cast _)) (just (cast _)) applied
-            (λ { {w″} e₁ {n₁} le₁ v v′ (lift q) →
-              ℰ-value d n₁ Xᵖ w″ (v 《 seal ⦃ _ ⦄ 》) (v′ 《 seal ⦃ _ ⦄ 》)
-                (sealed-in d n₁ ↔-here ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e₁ (At-↑ e h))
-                  (isTy-ren _ (isTy-ren _ t₂)) (isTy-ren _ (isTy-ren _ t₂′))
-                  q) }))
-        where
-        applied : ∀ {μ₁ : Env∼ (ΔL w′)} {ν₁ : Env∼ (storeR w′)}
-              {o : μ₁ ‼ toRenameᵗ (ρL e) α ≡ X♯}
-              {o′ : ν₁ ‼ toRenameᵗ (ρS e) α′ ≡ X♯}
-          → 𝒪 d j w′ R
-              (renameᵗᵐ (ρL e) S
-                · (Wl ⟨ _♭_ {μ = μ₁} _ (renameᵗ (toRenameᵗ (ρL e)) T₁)
-                          ⦃ o ⦄ ⟩))
-              (renameᵗᵐ (ρS e) S′
-                · (Wr ⟨ _♭_ {μ = ν₁} _ (renameᵗ (toRenameᵗ (ρS e)) T₁′)
-                          ⦃ o′ ⦄ ⟩))
-        applied =
-          𝒪-bind d j w′ R (app₂ _ (isTm-value (isTm-ren (ρL e) is) vs) ∷ [])
-            (app₂ _ (isTm-value (isTm-ren (ρS e) is′) vs′) ∷ [])
-            (unseal d j ↔-here ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e h) (isTy-ren _ t₁)
-              (isTy-ren _ t₁′) vl vr (𝒱-down d (n≤1+n j) Xᵖ w′ r))
-            (λ { {w″} e₁ {n₁} le₁ v v′ (lift q) →
-              hs d n₁ w″ (isTm-ren (ρL e₁) (isTm-ren (ρL e) is))
-                (isTm-ren (ρS e₁) (isTm-ren (ρS e) is′)) v v′ q })
-
-    go : ∀ d → 𝒱 d k fᵖ w δ L L′
-    go ≺ = body ≺
-    go ≻ = body ≻
+      applied : ∀ {μ₁ : Env∼ (ΔL w′)} {ν₁ : Env∼ (storeR w′)}
+            {o : μ₁ ‼ toRenameᵗ (ρL e) α ≡ X♯}
+            {o′ : ν₁ ‼ toRenameᵗ (ρS e) α′ ≡ X♯}
+        → 𝒪 d j w′ R
+            (renameᵗᵐ (ρL e) S
+              · (Wl ⟨ _♭_ {μ = μ₁} _ (renameᵗ (toRenameᵗ (ρL e)) T₁)
+                        ⦃ o ⦄ ⟩))
+            (renameᵗᵐ (ρS e) S′
+              · (Wr ⟨ _♭_ {μ = ν₁} _ (renameᵗ (toRenameᵗ (ρS e)) T₁′)
+                        ⦃ o′ ⦄ ⟩))
+      applied =
+        𝒪-bind d j w′ R (app₂ _ (isTm-value (isTm-ren (ρL e) is) vs) ∷ [])
+          (app₂ _ (isTm-value (isTm-ren (ρS e) is′) vs′) ∷ [])
+          (unseal d j ↔-here ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e h) (isTy-ren _ t₁)
+            (isTy-ren _ t₁′) vl vr rv)
+          (λ { {w″} e₁ {n₁} le₁ v v′ (lift q) →
+            hs d n₁ w″ (isTm-ren (ρL e₁) (isTm-ren (ρL e) is))
+              (isTm-ren (ρS e₁) (isTm-ren (ρS e) is′)) v v′ q })
 
   -- the right step function is typed at X ⇒ X
   step-typed : ∀ {w : World} {δ : Interp 1 1 (ΔL w) (ΔR w)} {α α′ S′ T₁ T₂}
@@ -170,11 +156,11 @@ module Iterᴾ (R : PRel) {F : Term 0} {T T′ : Ty 0} {s s′ z z′ : Term 0}
     K : Reveals T T′ R R p (app₁ s ∷ app₁ z ∷ []) (app₁ s′ ∷ app₁ z′ ∷ [])
       〖 zero , ⇑ᵗ T ↑ IterTy 〗♯ 〖 zero , ⇑ᵗ T′ ↑ IterTy 〗♯ d
     K {w = w} {zero} ρ ρ′ π π′ h u u′ r = 𝒪-zero d w R
-    K {w = w} {suc k} ρ ρ′ π π′ h u u′ r =
+    K {w = w} {suc k} ρ ρ′ π π′ {δ} h {U} {U′} u u′ r =
       𝒪-keep d k w R (ξ-·₁ (pure-step (β-⇒ u (isTm-value is vs))) refl)
         (ξ-·₁ (pure-step (β-⇒ u′ (isTm-value is′ vs′))) refl)
         (𝒪-bind d k w R (cast _ ∷ app₁ _ ∷ []) (cast _ ∷ app₁ _ ∷ [])
-          (apply d k fᵖ fᵖ w r (isTm-value is vs 《 fun 》)
+          (apply d k fᵖ fᵖ w {δ} {U} {U′} r (isTm-value is vs 《 fun 》)
             (isTm-value is′ vs′ 《 fun 》)
             (step𝒱 d k h (tyArg ρ π) (tyArg ρ π) (tyArg ρ′ π′) (tyArg ρ′ π′)
               is is′)
@@ -185,7 +171,7 @@ module Iterᴾ (R : PRel) {F : Term 0} {T T′ : Ty 0} {s s′ z z′ : Term 0}
       is′ = tmArg ρ′ π′
 
       second : ∀ {w′} (e : w′ ⊒ w) {n′} (le : n′ ≤′ k) → ∀ {V V′}
-        → Value V → Value V′ → _ → _
+        → Value V → Value V′ → 𝒱 d n′ fᵖ w′ (δ ↑ᴵ e) V V′ → _
       second {w′} e {zero} le g g′ q = 𝒪-zero d w′ R
       second {w′} e {suc n′} le g g′ q =
         𝒪-pure d n′ w′ R (β-⇒ g (isTm-value iz vz))
@@ -193,7 +179,7 @@ module Iterᴾ (R : PRel) {F : Term 0} {T T′ : Ty 0} {s s′ z z′ : Term 0}
           (revealId d n′ ↔-here ⦃ _ ⦄ ⦃ _ ⦄ ⦃ _ ⦄ ⦃ _ ⦄ (At-↑ e h)
             (isTy-ren _ (tyArg ρ π)) (isTy-ren _ (tyArg ρ′ π′))
             (isTy-ren _ (tyArg ρ π)) (isTy-ren _ (tyArg ρ′ π′))
-            g g′ (result d le fᵖ e q) iz iz′ vz vz′ tz′ rz)
+            g g′ q iz iz′ vz vz′ tz′ rz)
         where
         iz = isTm-ren (ρL e) (tmArg ρ π)
         iz′ = isTm-ren (ρS e) (tmArg ρ′ π′)

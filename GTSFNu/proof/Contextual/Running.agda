@@ -17,52 +17,49 @@ module proof.Contextual.Running where
 --     instance that returns a value is contextually equivalent to its
 --     argument, to a constant, or to one of its two arguments.
 
-open import Data.Fin using (zero; suc)
 open import Data.List using ([])
-open import Data.Maybe using (nothing)
 open import Data.Nat.Properties using (m≤n+m)
-open import Data.Product using (Σ-syntax; _×_; _,_)
+open import Data.Product using (_,_; Σ-syntax)
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; cong;
+  subst₂; refl; subst)
+open import Types
+open import Consistency using (_↪ᵗ_; ε↪ᵗ; empty; keep; skip; toRenameᵗ)
+open import CastTerms using (Term; Subst; renameᵗᵐ; Value; _·_; `_; $; ⟨_,_,_⟩;
+  _⊢_⦂_; ⊢·; ⊢$)
+import GradualTerms as G
+open import Elaborate using (compileᴱ; tyApp)
+open import ContextualEquivalence
+open import proof.TermRename using (renameᵗᵐ-id)
+open import Data.Fin using (zero; suc)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Vec using () renaming ([] to []ᵛ)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst; subst₂)
-
-open import Types
-open import Consistency using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; ε↪ᵗ)
-open import CastTerms using (Term; Subst; Value; renameᵗᵐ; _·_; `_; $;
-  ⟨_,_,_⟩; _⊢_⦂_; ⊢·; ⊢$)
 import CastTerms as CT
 open import Primitives using (Const; κℕ; κ𝔹; constTy)
 open import TyStore using (TyStore)
-import GradualTerms as G
-open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
-open import Elaborate using (compileᴱ; tyApp)
 open import Reduction using (StoreChanges; []; _—↠[_]_; ↠-refl)
-open import proof.TermRename using (renameᵗᵐ-id)
-open import proof.CompileTyping using (⊢tyApp; compileᴱ-typing;
-  compileᴱ-value)
+open import proof.CompileTyping using (⊢tyApp; compileᴱ-typing; compileᴱ-value)
+open import proof.TypeSafety.Preservation using (multi-preservation)
 open import proof.LR.Precision
-open import proof.LR.Desc
-open import proof.LR.World
-open import proof.LR.WorldProps
 open import proof.LR.Relation
 open import proof.LR.Steps
-open import proof.LR.Expression using (ℰ-anti-≺; ℰ-anti-≻; ℰ-down)
 open import proof.LR.Semantic
 open import proof.LR.Guarantee using (↠→^)
-open import proof.LR.FreeTheorems using (∅⊢_⦂_; IsTm; X; ident;
-  const; choice)
-open import proof.Contextual.Related using (ε-unique; ren-ε)
-open import proof.Contextual.RenameRun using (up; upχs; run-in)
-open import proof.Contextual.Equivalence using (base-stays)
-open import ContextualEquivalence
-open import proof.Contextual.Approximation
+open import proof.LR.FreeTheorems using (∅⊢_⦂_; IsTm; X; ident; const; choice)
 open import proof.LR.Refl using (reflᵖ)
-open import proof.TypeSafety.Preservation using (multi-preservation)
+open import proof.Contextual.RenameRun using (upχs; up; run-in)
+open import proof.Contextual.Approximation
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.StoreSteps using (steps)
+open import proof.LR.Expression using (ℰ-anti-≺; ℰ-anti-≻; ℰ-down)
+open import proof.Contextual.Related using (ε-unique; ren-ε)
+open import proof.Contextual.Equivalence using (base-stays)
 
 private
   variable
     Δ Δ′ : TyCtx
+
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 ------------------------------------------------------------------------
 -- Running to a term, up to renaming
@@ -108,13 +105,15 @@ along-old (keep η) t d zero = refl
 along-old (keep η) t d (suc X) = along-old η _ _ X
 along-old (skip η) t d X = along-old η t _ X
 
--- a tag for a name that no value mentions
-unused : TyVar Δ → Tag Δ Δ′
-unused X = nothing , seals X [] [] (desc (ι⊑ι {Φ = []} {ι = `ℕ}) []ᵛ []ᵛ)
+compiled⊢ : ∀ {N : G.GTerm 0} {A : Ty 0} (N⊢ : 0 ∣ᴳ [] ⊢ N ⦂ A)
+  → ∅⊢ compileᴱ N⊢ ⦂ A
+compiled⊢ N⊢ = compileᴱ-typing N⊢
 
-------------------------------------------------------------------------
--- Closed programs in a world
-------------------------------------------------------------------------
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
+
+-- a tag for a name that no value mentions
+unused : TyVar Δ → Entry Δ Δ′
+unused X = sealᴸ X (‵ `ℕ) (clo (ι⊑ι {Φ = []} {ι = `ℕ}) closedI)
 
 -- what a run arrives at, in the world with the run's names
 module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
@@ -133,7 +132,7 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
         (along-old (embedᶜˢ (upχs (ΔL w) χs)) old unused)
         (at-world h ≺ n _ _))
     where
-    old = λ X → renameTag (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
+    old = λ X → renE (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
   back ≻ n w δ (_ , χs , r) (_ , χs′ , r′) | j , s | k , s′
       | _ , _ , ρ , st =
     ℰ-down ≻ (m≤n+m n k) (reflᵖ A) w
@@ -143,7 +142,7 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
         (along-old (embedᶜˢ (upχs (ΔL w) χs)) old unused)
         (at-world h ≻ n _ _))
     where
-    old = λ X → renameTag (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
+    old = λ X → renE (embedᶜˢ (upχs (ΔL w) χs)) ρ (tag w X)
 
   ⇝-⊨ : ∀ {M M′} → ∅⊢ M ⦂ A → ∅⊢ M′ ⦂ A → M ⇝ N → M′ ⇝ N′
     → [] ⊨ M ⊑ M′ ⦂ A
@@ -156,10 +155,6 @@ module _ {A} {N N′ : Term 0} (h : [] ⊨ N ⊑ N′ ⦂ A) where
       → close η σ N ≡ renameᵗᵐ ε↪ᵗ N
     close₀ {N = N} η σ t =
       trans (cong (close η σ) (sym (renameᵗᵐ-id N))) (close-closed η σ t)
-
-compiled⊢ : ∀ {N : G.GTerm 0} {A : Ty 0} (N⊢ : 0 ∣ᴳ [] ⊢ N ⦂ A)
-  → ∅⊢ compileᴱ N⊢ ⦂ A
-compiled⊢ N⊢ = compileᴱ-typing N⊢
 
 -- a program that runs to a compiled one is equivalent to it
 ⇝-≃ : ∀ {M : Term 0} {N : G.GTerm 0} {A : Ty 0}

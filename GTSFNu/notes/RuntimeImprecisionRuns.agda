@@ -1,8 +1,8 @@
-module experimental.RuntimeImprecision.Extrinsic.Rows where
+module notes.RuntimeImprecisionRuns where
 
 -- File Charter:
---   * Tests of the extrinsic version against what the proof of the
---     guarantee asks of entries.
+--   * Tests of runtime imprecision (`proof.LR.RuntimeImprecision`)
+--     against what the proof of the guarantee asks of entries.
 --   * Programs P1 and C1 of notes/step2-f2-options.md: one left name
 --     whose leaf and tag differ (`p1-leaf`, `p1-tag`), a tag through two
 --     right names (`c1`), and a value with another path is not related
@@ -31,13 +31,12 @@ open import CastTerms using (Term; $; _⟨_⟩)
 open import Primitives using (κℕ)
 open import Reduction using (bind; applyStore)
 open import proof.LR.Precision
-open import proof.LR.WorldProps using (∘↪-idˡ; ∘↪-idʳ)
+open import proof.LR.StoreSteps using (pid; ∘↪-idˡ; ∘↪-idʳ)
 open import proof.LR.Relation using (IsSealᴿ)
-open import experimental.RuntimeImprecision.Extrinsic.InterpProps using (
-  SealedAt)
-open import experimental.RuntimeImprecision.Extrinsic.Syntax
-open import experimental.RuntimeImprecision.Extrinsic.World
-open import experimental.RuntimeImprecision.Extrinsic.Relation
+open import proof.LR.InterpProps using (SealedAt)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Relation
 
 private
   ℕ′ : ∀ {Δ} → Ty Δ

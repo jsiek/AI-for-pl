@@ -14,20 +14,19 @@ open import Data.List using ([])
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; trans; subst)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans;
+  subst)
 open import Types
 open import Consistency
 open import CastTerms hiding (subst)
 open import Reduction hiding (keep)
 open import Elaborate using (compileᴱ)
 import GradualTerms as G
-open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 open import proof.CompileTyping using (⊢tyApp; compileᴱ-typing)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.TypeInTermSubst using (toRename-id-eq)
 open import proof.Reduction.Determinism using (det-steps)
+open import ContextualEquivalence using (_≈ᶜᵗˣ_)
 open import proof.LR.FreeK using (Proxied; bare; proxy; proxied-typed)
 open import proof.LR.FreeTheorems using (∅⊢_⦂_; IsTm; isTm-typed)
 open import proof.LR.FreeComp using (CBody; cApp₂; Answer; answer; comp)
@@ -36,9 +35,10 @@ open import proof.LR.Semantic using (liftsᵗ)
 open import proof.LR.Steps
 open import proof.Contextual.Related
 open import proof.Contextual.Advance
-open import ContextualEquivalence using (_≈ᶜᵗˣ_)
 open import proof.Contextual.Equivalence
 import proof.Contextual.Simulation as Sim
+
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 private
   variable

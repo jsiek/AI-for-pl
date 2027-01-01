@@ -1,5 +1,9 @@
 # Step 2 paper check: do the `∀` clauses still need replay?
 
+> Written for an earlier form of the relation, with `seals`, `desc`,
+> `rseal` and the guard `G` (`proof/LR` at commit `fa4717d7`).  The
+> current form is in [overview.md](overview.md), Section 10.
+
 Status: done on paper (2026-12-14).  Nothing here is machine-checked;
 each claim is marked **[hand]** (checked by hand against the cited
 rules) or **[not checked]**.

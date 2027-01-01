@@ -27,7 +27,7 @@ open import proof.Reduction using (_++χ_)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq;
   renameᵗ-wk-eq)
 open import proof.TermRename
-open import proof.LR.WorldProps using (renameTy-id; renameTy-∘; ∘↪-idʳ;
+open import proof.LR.StoreSteps using (renameTy-id; renameTy-∘; ∘↪-idʳ;
   ∘↪-assoc)
 open import proof.LR.Steps
 open import proof.LR.Frame

@@ -34,7 +34,7 @@ import GradualTerms as G
 import Imprecision as I
 import TermCtx as TC
 open import GradualTermImprecision
-open import proof.LR.FreeTheorems
+open import proof.LR.FreeTheorems using (IsTm; ident-⊑)
 open import proof.LR.FreeIter using (IterTy)
 open import proof.LR.FreeK using (kApp₂)
 

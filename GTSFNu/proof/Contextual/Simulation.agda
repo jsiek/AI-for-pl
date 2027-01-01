@@ -28,12 +28,10 @@ module proof.Contextual.Simulation (H : Holes) (tyᴴ : Typedᴴ H)
 open import Data.List using ([]; _∷_)
 open import Data.Nat using (ℕ; suc; _+_; _≤_; s≤s)
 open import Data.Nat.Properties using (m≤n+m; ≤-trans; ≤-refl)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import TyStore hiding (_∋_⦂_)
-open import Primitives using (Const; δ-add; δ-and; addℕ; and𝔹;
-  primArgTy)
+open import Primitives using (Const; δ-add; δ-and; addℕ; and𝔹; primArgTy)
 open import Reduction hiding (keep)
 import Reduction as R
 open import proof.ReflexiveProxy using (Refl-ren; reflStep)

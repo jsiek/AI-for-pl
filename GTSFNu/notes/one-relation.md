@@ -23,32 +23,32 @@ which sealed values are related there.  The guarantee needs the pair
 
 ## The change: an entry may hold any relation
 
-A new name's entry lists its seals and ends in a core.
+A new name's entry describes the seals and what is under them
+([overview.md](overview.md), Section 10, "Runtime imprecision").
 
 ```text
-desc p env envR       payloads related at a precision derivation (before)
+clo p δ               payloads related at a precision derivation (before)
 atom A A′ R ρl ρr     payloads related by any relation R (new)
 ```
 
-`seals α [] [rseal β] (atom ℕ 𝔹 {(3, true)} …)` relates
-`3 ⟨ α♯ ⟩` to `true ⟨ β♯ ⟩`.  No `desc` core can, because `ℕ ⊑ 𝔹` has no
+`sealᴸ α ℕ (sealᴿ (atom ℕ 𝔹 {(3, true)} …) β 𝔹)` relates
+`3 ⟨ α♯ ⟩` to `true ⟨ β♯ ⟩`.  No closure `clo` can, because `ℕ ⊑ 𝔹` has no
 derivation.
 
-`R` (`AtomRel`, `proof/LR/Desc.agda`) is `Set`-valued, may depend on the
+`R` (`AtomRel`, `proof/LR/RuntimeImprecision.agda`) is `Set`-valued, may depend on the
 stage and the stores, is kept when the stores grow, and is closed
 downward in the stage.  It does not read the world.
 
 The `∀` clauses already quantified over entries, so they now quantify
 over all such `R`, both for a new pair of names and for a new left name
 alone.  The fundamental theorem's type application still supplies a
-`desc` core.
+closure.
 
 ## Why the proof of the guarantee survives
 
-The cast lemma peels seals and passes the core on, so no row of it
-needed a new argument.  The lemmas about cores got a new case: renaming,
-monotonicity, downward closure, cores into `★`, and the change between
-the two ways a core is read (`later→guarded`).  The statement in `GradualGuarantee.agda`
+The cast lemma takes seals off and passes the contents on, so no row of it
+needed a new argument.  The lemmas about derivations got a new case:
+renaming, monotonicity and downward closure.  The statement in `GradualGuarantee.agda`
 is unchanged.
 
 ## Why PR #250's obstacle does not arise
@@ -56,18 +56,18 @@ is unchanged.
 There, a relation chosen for a name was stored in the world and itself
 took a world, so it had to be read one stage down.  For a left-only name
 in the direction `≻` that lost a stage the proof could not pay for.
-Here `atom` takes no world, and `desc` is syntax, interpreted at whatever
+Here `atom` takes no world, and `clo` is syntax, interpreted at whatever
 stage it is met.
 
 ## Universes
 
-An entry holds a relation, so `Desc`, `Entry`, `World` and `𝒱` move from
+An entry holds a relation, so `RImp`, `Entry`, `World` and `𝒱` move from
 `Set` to `Set₁`.  `R` stays in `Set`, so there is no circle and nothing
 to resize.  The price: `R` cannot be defined from `𝒱` itself.
 
 ## Parametricity
 
-`reflℰ` (`proof/LR/Refl.agda`): a closed compiled program is related to
+`reflℰ` (`proof/LR/Guarantee.agda`): a closed compiled program is related to
 itself in the empty world, at every stage and in both directions.  Its
 proof is that a compiled program is more precise than itself, followed by
 the guarantee's fundamental theorem.
@@ -256,7 +256,7 @@ For the `F` and `G` above: `F [ℕ] 3` returns `3`, so `G` applied to
 (`notes/OneRelationRuns.agda`, checked).
 
 The proof instantiates the left alone, at the entry
-`seals α [] [] (atom ℕ ★ {(3, true injected)} …)`.  The guarantee's old
+`sealᴸ α ℕ (atom ℕ ★ {(3, true injected)} …)`.  The guarantee's old
 entries could not hold that relation, and the parametricity relation
 relates terms of one type, so neither old relation yields this directly.
 
@@ -297,17 +297,20 @@ the step index, since worlds contain relations.  What he uses it for:
   `atom` gets the same from its store embeddings `ρl`, `ρr`.
 - **Known type variables `X ≅ A` (Figure 10.28).**  The relation for `X`
   is the value relation at `A`, which does read the world.  Here that is
-  a `desc` entry, which holds the precision derivation and is interpreted
+  a `clo` entry, which holds the precision derivation and is interpreted
   in the current world.
 
 So both of his uses are covered: relations that do not read the world by
-`atom`, and the value relation at a type by `desc`.  What is missing is a
+`atom`, and the value relation at a type by `clo`.  What is missing is a
 relation that is neither, such as "related at `B` to the result of
 `f · a`", which the retired proof of `free-comp` used.
 
 ## Size
 
-Lines of code in GTSFNu, without comments, blank lines and `notes/`.
+Lines of code in GTSFNu, without comments, blank lines and `notes/`, when
+the two relations were merged.  The relation has since been restated
+([runtime-imprecision.md](runtime-imprecision.md)), which brings the total to
+42,696.
 
 | | Lines |
 |---|---:|
@@ -321,7 +324,7 @@ Lines of code in GTSFNu, without comments, blank lines and `notes/`.
 | Added: proofs about contextual equivalence | +2,113 |
 | Added: reflexive proxies, moved out of `proof/Param/` | +88 |
 | Added: new statements and `All.agda` | +337 |
-| **Now, with one relation** | **48,516** |
+| **With one relation** | **48,516** |
 
 So the total is 622 lines smaller, 1.3%.  Without contextual equivalence,
 which `main` does not have, it would be about 5% smaller.

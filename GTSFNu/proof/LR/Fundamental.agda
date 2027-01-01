@@ -14,8 +14,8 @@ open import proof.LR.Precision
 open import proof.LR.CastPrecision
 open import proof.LR.Semantic
 open import proof.LR.CastInduction using (castLemma)
-open import proof.LR.CompatTerm using (compat-x; compat-κ; compat-ƛ;
-  compat-·; compat-⊕)
+open import proof.LR.CompatTerm using (compat-x; compat-κ; compat-ƛ; compat-·;
+  compat-⊕)
 open import proof.LR.CompatCast using (compat-⟨⟩; compat-⊑⟨⟩)
 open import proof.LR.CompatLam using (compat-Λ⊑Λ)
 open import proof.LR.CompatLamOnly using (compat-Λ⊑)

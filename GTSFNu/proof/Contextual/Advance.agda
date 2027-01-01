@@ -8,25 +8,22 @@ module proof.Contextual.Advance where
 --     frames (`under`), and in sequence (`andThen`).
 
 open import Data.List using ([])
-open import Data.Fin using (zero; suc)
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ-syntax; _,_)
+open import Data.Fin using (suc)
+open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Product using (Σ-syntax)
 open import Data.Sum using (_⊎_)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; sym; trans; cong; subst; subst₂)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; cong;
+  subst; subst₂)
 open import Types
-open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_;
-  toRenameᵗ-∘)
+open import Consistency using (_↪ᵗ_; toRenameᵗ; id↪ᵗ; wk↪ᵗ; _∘↪_; toRenameᵗ-∘)
 open import CastTerms using (Term; Value; blame)
 open import Reduction
 open import proof.Reduction using (_++χ_; composeReduction)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.LR.Steps
 open import proof.LR.FrameProps using (embedᶜˢ-++; steps-++)
-open import proof.LR.WorldProps using (∘↪-idʳ)
-open import proof.LR.Observe using (Frames; plugs; renFs; plugs-steps;
-  plugs-↠)
+open import proof.LR.StoreSteps using (∘↪-idʳ)
+open import proof.LR.Observe using (Frames; plugs; renFs; plugs-steps; plugs-↠)
 open import proof.Contextual.Related
 
 private

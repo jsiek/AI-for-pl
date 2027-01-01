@@ -26,41 +26,39 @@ module proof.LR.Replay where
 --     needs the later world's store to contain the replay's arrival
 --     store (`StoreRen`), which holds when the later world is a future
 --     of the original run's arrival.
---   * Why extensions must grow (`NoGrowth`): a scope embedding that
---     inserts a variable below the newest one makes the replay take
---     that variable.
+--   * Extensions must grow: a scope embedding that inserts a variable
+--     below the newest one would make the replay take that variable.
 
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.Fin as Fin
-open import Data.Nat using (zero; suc; _+_; _≤_; s≤s; _≤′_; ≤′-refl)
-open import Data.Nat.Properties using (suc-injective)
-open import Data.Sum using (inj₁; inj₂)
-open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n;
+open import Data.Nat using (_+_; _≤_; _≤′_; suc; s≤s; zero; ≤′-refl)
+open import Data.Nat.Properties using (suc-injective; ≤-refl; ≤-trans; n≤1+n;
   m≤n⇒m≤1+n; 1+n≰n)
-open import Data.Product using (Σ-syntax; _×_; _,_; proj₁)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst)
-
+open import Data.Sum using (inj₁; inj₂)
+open import Data.Product using (_,_; proj₁; Σ-syntax; _×_)
+open import Relation.Binary.PropositionalEquality using (_≡_; cong; refl;
+  subst; sym; trans)
 open import Types
-open import Consistency
-  using (_↪ᵗ_; empty; keep; skip; toRenameᵗ; id↪ᵗ; _∘↪_;
-         toRenameᵗ-∘)
+open import Consistency using (_↪ᵗ_; id↪ᵗ; toRenameᵗ; toRenameᵗ-∘; keep; _∘↪_)
 open import CastTerms using (Term; Value; renameᵗᵐ)
 open import TyStore using (TyStore)
-open import Reduction using (StoreChange; StoreChanges; keep; bind; [];
-  _∷_; ↠-refl; applyStores)
-open import proof.LR.Desc using (Tag; renameTag)
-open import proof.LR.Steps using (_—→^_[_]_; none; embedᶜˢ)
+open import Reduction using (StoreChanges; []; applyStores; ↠-refl;
+  StoreChange; keep; bind; _∷_)
 open import proof.TypeInTermSubst using (renameᵗᵐ-preserves-Value)
-open import proof.Reduction.Determinism using (value-run-stops;
-  det-value-run; det-value-↠)
+open import proof.Reduction.Determinism using (det-value-run; det-value-↠;
+  value-run-stops)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.Precision
-open import proof.LR.World
+open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ; none)
+open import proof.LR.StoreSteps using (Coh; Grows; Prefix; Steps; StoreRen;
+  done; ιᴾ; Grows-id; Steps-grows; StoreRen-id; StoreRen-steps; _++ᴾ_;
+  coh-steps; ιᴾ-++; pid; pres; consumeᴾ; Step1; fresh; stay; take; more;
+  ∘↪-idʳ; step1-keep)
 open import proof.LR.Relation
-open import proof.LR.WorldProps
-open import proof.LR.InterpProps using (𝒱-resp; transportI-id)
-open import proof.LR.Monotone using (𝒱-mono; 𝒱≤-cast)
+open import proof.LR.InterpProps using (𝒱-resp)
+open import proof.LR.Monotone using (𝒱-mono)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
 
 ------------------------------------------------------------------------
 -- Prefixes
@@ -90,15 +88,6 @@ grows-unique p p′ (q , refl) X =
   trans (sym (toRenameᵗ-∘ (ιᴾ q) (ιᴾ p) X))
     (cong (λ r → toRenameᵗ r X)
       (trans (sym (ιᴾ-++ p q)) (cong ιᴾ (Prefix-unique (p ++ᴾ q) p′))))
-
--- coherence holds for growing embeddings
-coh-grows : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {p′ : Prefix Θ′ Δ′}
-    {ρS : Θ ↪ᵗ Θ′} {ρR : Δ ↪ᵗ Δ′}
-  → Grows ρS → Grows ρR → Coh p p′ ρS ρR
-coh-grows {p = p} {p′} (qS , refl) gR X =
-  trans (grows-unique p (qS ++ᴾ p′) gR X)
-    (trans (cong (λ r → toRenameᵗ r X) (ιᴾ-++ qS p′))
-      (toRenameᵗ-∘ (ιᴾ p′) (ιᴾ qS) X))
 
 ------------------------------------------------------------------------
 -- Runs
@@ -152,6 +141,15 @@ replay-arrive {p = p} {χs} st room | p₀ , st₀
 replay-arrive {p = p} {χs} st room | p₀ , st₀ | refl
   rewrite Prefix-unique p₀ room = refl
 
+-- coherence holds for growing embeddings
+coh-grows : ∀ {Θ Θ′ Δ Δ′} {p : Prefix Θ Δ} {p′ : Prefix Θ′ Δ′}
+    {ρS : Θ ↪ᵗ Θ′} {ρR : Δ ↪ᵗ Δ′}
+  → Grows ρS → Grows ρR → Coh p p′ ρS ρR
+coh-grows {p = p} {p′} (qS , refl) gR X =
+  trans (grows-unique p (qS ++ᴾ p′) gR X)
+    (trans (cong (λ r → toRenameᵗ r X) (ιᴾ-++ qS p′))
+      (toRenameᵗ-∘ (ιᴾ p′) (ιᴾ qS) X))
+
 ------------------------------------------------------------------------
 -- Replay worlds and release
 ------------------------------------------------------------------------
@@ -198,7 +196,7 @@ release-coh {w₂} {w′} e p X =
   → 𝒱 d n q w δ Vl (renameᵗᵐ σ Vr)
 𝒱-release d n q w p σ c h {δ} {Vl} r =
   subst (λ V → 𝒱 d n q w δ V _) (renameᵗᵐ-id Vl)
-    (𝒱-resp d n q w (transportI-id δ)
+    (𝒱-resp d n q w (renI-id δ)
       (𝒱-mono d n q (release w p σ c h) r))
 
 ------------------------------------------------------------------------
@@ -223,19 +221,19 @@ private
 
 -- the replay's arrival world, and the world it releases into
 replayArr : ∀ (w′ : World) {ΔL′ Θ₂} (room : Prefix Θ₂ (ΔR w′))
-  → (TyVar ΔL′ → Tag ΔL′ (ΔR w′)) → TyStore Θ₂ → World
+  → (TyVar ΔL′ → Entry ΔL′ (ΔR w′)) → TyStore Θ₂ → World
 replayArr w′ {ΔL′} {Θ₂} room tags Σ = mkWorld ΔL′ (ΔR w′) tags Θ₂ room Σ
 
-releaseArr : ∀ (w′ : World) {ΔL′} → (TyVar ΔL′ → Tag ΔL′ (ΔR w′))
+releaseArr : ∀ (w′ : World) {ΔL′} → (TyVar ΔL′ → Entry ΔL′ (ΔR w′))
   → World
 releaseArr w′ {ΔL′} tags =
   mkWorld ΔL′ (ΔR w′) tags (storeR w′) (pre w′) (ΣR w′)
 
 -- the ok condition of an arrival whose right scope does not change
 OkL : ∀ (w′ : World) {ΔL′} (χsL : StoreChanges (ΔL w′) ΔL′)
-  → (TyVar ΔL′ → Tag ΔL′ (ΔR w′)) → Set₁
+  → (TyVar ΔL′ → Entry ΔL′ (ΔR w′)) → Set₁
 OkL w′ χsL tags = ∀ X → tags (toRenameᵗ (embedᶜˢ χsL) X)
-  ≡ renameTag (embedᶜˢ χsL) id↪ᵗ (tag w′ X)
+  ≡ renE (embedᶜˢ χsL) id↪ᵗ (tag w′ X)
 
 -- the arrival's extensions: in the replay, and in w′
 replayExt : ∀ {w′ : World} {Θ₁ Θ₂ ΔL′} {p₀ : Prefix Θ₁ (ΔR w′)}
@@ -350,24 +348,23 @@ releaseExt {w′} {χsL = χsL} ok =
   → ℰ ≻ n q w′ δ Ml (renameᵗᵐ σ W)
 ℰ-replay≻ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≻ p₀ room σ
-    {VR = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)}
-    {VR′ = λ le w e → 𝒱≤ ≻ le q w (δ ↑ᴵ e)} r v
+    {VR = λ {m} le w e → 𝒱 ≻ m q w (δ ↑ᴵ e)}
+    {VR′ = λ {m} le w e → 𝒱 ≻ m q w (δ ↑ᴵ e)} r v
     (λ {ΔL′} {χsL} → mv {ΔL′} {χsL})
   where
   mv : ∀ {ΔL′} {χsL : StoreChanges (ΔL w′) ΔL′}
        (st : Steps p₀ χs₀ room id↪ᵗ) {tags} (ok : OkL w′ χsL tags)
        (le : n ≤′ k₀ + n) Vl
-    → 𝒱≤ ≻ le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
+    → 𝒱 ≻ n q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
           {χs₀} {Σ₁} st {tags} ok) Vl W
-    → 𝒱≤ ≻ ≤′-refl q (releaseArr w′ tags)
+    → 𝒱 ≻ n q (releaseArr w′ tags)
         (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL}
           {tags = tags} ok) Vl (renameᵗᵐ σ W)
   mv {χsL = χsL} st {tags} ok le Vl rel =
     𝒱-release ≻ _ q (releaseArr w′ tags) room σ c hR
       {δ = δ ↑ᴵ e′}
-      (𝒱≤-cast ≻ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
-        {δ = δ ↑ᴵ e′} rel)
+      rel
     where
     e′ = releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok
 
@@ -383,58 +380,20 @@ releaseExt {w′} {χsL = χsL} ok =
   → ℰ ≺ n q w′ δ Ml (renameᵗᵐ σ W)
 ℰ-replay≺ᵛ {w′} p₀ room {k₀} {n} {χs₀} {Σ₁} {W = W} σ q {δ} c hR r v =
   ℰ-replay≺ p₀ room σ
-    {VR = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)}
-    {VR′ = λ le w e → 𝒱≤ ≺ le q w (δ ↑ᴵ e)} r v
+    {VR = λ {m} le w e → 𝒱 ≺ m q w (δ ↑ᴵ e)}
+    {VR′ = λ {m} le w e → 𝒱 ≺ m q w (δ ↑ᴵ e)} r v
     (λ {ΔL′} {χsL} → mv {ΔL′} {χsL})
   where
   mv : ∀ {ΔL′} {χsL : StoreChanges (ΔL w′) ΔL′}
        (st : Steps p₀ χs₀ room id↪ᵗ) {tags} (ok : OkL w′ χsL tags)
        {n′} (le : n′ ≤′ n) Vl
-    → 𝒱≤ ≺ le q (replayArr w′ room tags (applyStores χs₀ Σ₁))
+    → 𝒱 ≺ n′ q (replayArr w′ room tags (applyStores χs₀ Σ₁))
         (δ ↑ᴵ replayExt {w′ = w′} {p₀ = p₀} {room = room} {χsL = χsL}
           {χs₀} {Σ₁} st {tags} ok) Vl W
-    → 𝒱≤ ≺ le q (releaseArr w′ tags)
+    → 𝒱 ≺ n′ q (releaseArr w′ tags)
         (δ ↑ᴵ releaseExt {w′ = w′} {χsL = χsL}
           {tags = tags} ok) Vl (renameᵗᵐ σ W)
   mv {χsL = χsL} st {tags} ok {n′} le Vl rel =
-    𝒱≤-cast ≺ ≤′-refl le q (releaseArr w′ tags) {δ = δ ↑ᴵ e′}
-      (𝒱-release ≺ n′ q (releaseArr w′ tags) room σ c hR
-      {δ = δ ↑ᴵ e′}
-        (𝒱≤-cast ≺ le ≤′-refl q (replayArr w′ room tags (applyStores χs₀ Σ₁))
-          {δ = δ ↑ᴵ e′} rel))
+    𝒱-release ≺ n′ q (releaseArr w′ tags) room σ c hR {δ = δ ↑ᴵ e′} rel
     where
     e′ = releaseExt {w′ = w′} {χsL = χsL} {tags = tags} ok
-
-------------------------------------------------------------------------
--- Why extensions grow: a scope embedding that inserts a variable below
--- the newest one (notes/logrel-dgg.md, Gap G1)
-------------------------------------------------------------------------
-
--- Right scope and store [α′ β′] (index 1 is α′, the oldest), the run
--- from the store [α′] having allocated β′.  The embedding `ins` inserts
--- γ between them: [α′ γ β′], β′ ↦ 0, α′ ↦ 2.  It is coherent for
--- ordinary worlds, so before `grows` it was an extension.  Over the
--- store [α′] the reserved variables are γ and β′, and replaying the
--- allocation of β′ takes γ, so the replay's store cannot be released
--- along `ins`.
-module NoGrowth where
-  ins : 2 ↪ᵗ 3
-  ins = keep (skip (keep empty))
-
-  coh-ins : Coh (pid {2}) (pid {3}) ins ins
-  coh-ins Fin.zero = refl
-  coh-ins (Fin.suc Fin.zero) = refl
-
-  no-growth : Grows ins → ⊥
-  no-growth (pres pid , ())
-
-  -- the replay over [α′] allocates γ (index 1), not β′ (index 0)
-  replay-takes-γ :
-    proj₁ (replaySteps (pres (pres (pid {1}))) (bind ★ ∷ [])
-      (pres (pid {2})))
-      ≡ pres pid
-  replay-takes-γ = refl
-
-  no-release : Coh (pres (pid {2})) (pid {3}) ins id↪ᵗ → ⊥
-  no-release c with c Fin.zero
-  no-release c | ()

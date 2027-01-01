@@ -20,55 +20,53 @@ module proof.LR.Guarantee where
 --     over the two final stores, by `𝒱` in both directions' sense
 --     (`part1`, `part3`).  The statement (`dgg`, the proof of
 --     `GradualGuarantee.dynamic-gradual-guarantee`) observes only
---     constants (`obs1`, `obs3`): at a base type, `𝒱` at stage 0 relates
---     a constant to itself (`ι⊑ι`) or to its injection (`ι⊑★`, `≺`),
---     and only `ι⊑ι` relates into a base type (`⊑-base`).
+--     constants: at a base type, `𝒱` at stage 0 relates a constant to
+--     itself (`ι⊑ι`) or to its injection (`ι⊑★`), and only `ι⊑ι` relates
+--     into a base type (`⊑-base`).
+--   * Parametricity (`reflℰ`): a closed compiled program is related to
+--     itself.
 
 open import Level using (lift)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim; ⊥)
 open import Data.List using ([])
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n;
-  _≤′_; ≤′-refl)
-open import Data.Nat.Properties using (+-cancelˡ-≡; +-suc; ≤-trans;
-  n≤1+n; m≤m+n; m+[n∸m]≡n; ≤⇒≤′; ≤′⇒≤; +-identityʳ; +-cancelˡ-≤;
-  1+n≰n; ≤-pred)
-open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁;
-  proj₂)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_)
+open import Data.Nat.Properties using (+-cancelˡ-≡; n≤1+n; ≤-pred; m+[n∸m]≡n;
+  +-identityʳ; +-cancelˡ-≤)
+open import Data.Product using (Σ-syntax; ∃-syntax; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Vec using () renaming ([] to []ᵛ)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; sym; trans; cong; subst; subst₂)
-open import Relation.Nullary using (¬_)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst;
+  subst₂; sym; trans)
 open import Types
-open import TyStore using (TyStore; store-empty)
+open import TyStore using (store-empty)
 open import Consistency using (empty; Env∼)
-open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_;
-  bot-elim; bot-intro; _♯_; _♭_)
 import Imprecision as I
 open import GradualTerms using (GTerm; _∣_⊢_⦂_)
 open import GradualTermImprecision using (_∣_⊢ᴳ_⊑_⦂_⊑_∶_)
-open import CastTerms using (Term; Value; blame; renameᵗᵐ; `_)
+open import CastTerms using (Term; Value; blame; `_; renameᵗᵐ)
 import CastTerms as CT
-open import Reduction using (StoreChange; StoreChanges; _—→[_]_;
-  _—↠[_]_; ↠-refl; ↠-step; applyStores; Divergesᶜ; DivergeOrBlameᶜ;
-  ConstOrInj; same-const; injected-const)
-open import proof.Reduction.Determinism using (det; det-value-run;
-  det-value-↠; value-run-stops; blame-no-step; notValue-blame)
+open import Elaborate using (compileᴱ)
+open import Reduction using (StoreChange; StoreChanges; _—→[_]_; _—↠[_]_;
+  applyStores; Divergesᶜ; DivergeOrBlameᶜ; ConstOrInj; same-const; ↠-refl;
+  ↠-step; injected-const)
+open import proof.Reduction.Determinism using (det-value-run; det-value-↠;
+  value-run-stops; blame-no-step; det; notValue-blame)
+open import Data.Vec using () renaming ([] to []ᵛ)
+open import Coercion using (_⊢_⇝_; id; _↦_; ∀ᶜ_; _!; ？_; ν̅ᶜ_; νᶜ_; bot-elim;
+  bot-intro; _♯_; _♭_)
 open import proof.TermRename using (renameᵗᵐ-id)
 open import proof.LR.Precision
 open import proof.LR.CastPrecision
-open import proof.LR.Desc using (Tag)
-open import proof.LR.World
 open import proof.LR.Relation
-open import proof.LR.Steps using (_—→^_[_]_; none; more; steps→↠)
-open import proof.LR.Semantic
-open import Elaborate using (compileᴱ)
+open import proof.LR.Steps using (_—→^_[_]_; none; more)
 open import proof.LR.Meta using (elaboration-preserves-precision)
-open import proof.LR.Monotone using (𝒱-down; 𝒱≤-cast)
-open import proof.LR.WorldProps using (stepExt)
-open import proof.LR.CompatSubst using (subst-id)
+open import proof.LR.Refl using (reflᵖ; refl⊑)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.StoreSteps using (Prefix; pid; more)
+open import proof.LR.Semantic
+open import proof.LR.Monotone using (𝒱-down)
 open import proof.LR.Fundamental using (fundamental)
+open import proof.LR.CompatSubst using (subst-id)
 
 ------------------------------------------------------------------------
 -- Runs
@@ -98,12 +96,6 @@ prefix≤ {a = a} {c} r le r′ =
   c ∸ a , prefix r (subst (λ i → _ —→^ i [ _ ] _)
     (sym (m+[n∸m]≡n le)) r′)
 
--- blame does not step
-blame-stops : ∀ {Θ Θ′ b} {χs : StoreChanges Θ Θ′} {N : Term Θ′}
-  → blame —→^ b [ χs ] N → b ≡ zero
-blame-stops none = refl
-blame-stops (more s ss) = ⊥-elim (blame-no-step s)
-
 -- a term does not run both to a value and to blame
 valBlame : ∀ {Θ Θ₁ Θ₂ j k} {M : Term Θ} {χs₁ : StoreChanges Θ Θ₁}
     {V : Term Θ₁} {χs₂ : StoreChanges Θ Θ₂}
@@ -112,42 +104,9 @@ valBlame rv v rb with prefix≤ rb (value-run-stops rv v rb) rv
 valBlame rv v rb | zero , χs , none = notValue-blame v
 valBlame rv v rb | suc b , χs , more s ss = blame-no-step s
 
-------------------------------------------------------------------------
--- The closed instance
-------------------------------------------------------------------------
-
--- the initial world: both stores empty
-w₀ : World
-w₀ = mkWorld zero zero (λ ()) zero pid store-empty
-
-fund₀ : FundI [] w₀ empty empty closedI
-ent fund₀ ()
-δl≡ fund₀ ()
-δr≡ fund₀ ()
-leaf≡ fund₀ ()
-tagP fund₀ ()
-tagO fund₀ ()
-entL fund₀ ()
-rsealP fund₀ ()
-noOrphan fund₀ ()
-
-𝒢₀ : ∀ d n → 𝒢 d n ([] {A = PrecEntry []}) w₀ closedI `_ `_
-𝒢₀ d n ()
-
 close₀ : (M : Term zero) → close empty `_ M ≡ M
 close₀ M = trans (subst-id `_ (λ x → refl) (renameᵗᵐ empty M))
   (renameᵗᵐ-id M)
-
--- semantically related closed programs are related in the initial world
-closed⊨ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
-  → [] ∣ [] ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
-closed⊨ {M} {M′} {q = q} h d n =
-  subst₂ (ℰ d n q w₀ closedI) (close₀ M) (close₀ M′)
-    (run h d n w₀ empty empty closedI fund₀ `_ `_ (𝒢₀ d n))
-
-closedℰ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
-  → [] ∣ [] ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
-closedℰ M⊑ = closed⊨ (fundamental M⊑)
 
 ------------------------------------------------------------------------
 -- Related final values
@@ -175,12 +134,12 @@ longer k n le with +-cancelˡ-≤ k (suc n) zero
   (subst (k + suc n ≤_) (sym (+-identityʳ k)) le)
 longer k n le | ()
 
+private
 ------------------------------------------------------------------------
 -- Observing constants
 ------------------------------------------------------------------------
 
 -- a precision into a base type is the base type's own
-private
   base-occ : ∀ {Δ} {X : TyVar Δ} {ι} → X ∈ᵗ ‵ ι → ⊥
   base-occ ()
 
@@ -224,6 +183,43 @@ fromBaseInj (CT.$ κ) (CT.$ k) ()
 fromBaseInj (CT.$ κ) (CT._《_》 {c = c} v i) (inj , refl) =
   κ , refl , injBase c inj
 
+------------------------------------------------------------------------
+-- The closed instance
+------------------------------------------------------------------------
+
+-- the initial world: both stores empty
+w₀ : World
+w₀ = mkWorld zero zero (λ ()) zero pid store-empty
+
+fund₀ : FundI [] w₀ empty empty closedI
+δl≡ fund₀ ()
+δr≡ fund₀ ()
+tagP fund₀ ()
+tagO fund₀ ()
+pairs (ok fund₀) ()
+onlys (ok fund₀) ()
+
+-- semantically related closed programs are related in the initial world
+closed⊨ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
+  → [] ∣ [] ⊨ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
+closed⊨ {M} {M′} {q = q} h d n =
+  subst₂ (ℰ d n q w₀ closedI) (close₀ M) (close₀ M′)
+    (run h d n w₀ empty empty closedI fund₀ `_ `_ (λ ()))
+
+closedℰ : ∀ {M M′ A B} {q : [] ⊢ A ⊑ B}
+  → [] ∣ [] ⊢ M ⊑ M′ ⦂ A ⊑ B ∶ q → ∀ d n → ℰ d n q w₀ closedI M M′
+closedℰ M⊑ = closed⊨ (fundamental M⊑)
+
+-- parametricity: a closed compiled program is related to itself
+reflℰ : ∀ {M : GTerm zero} {A : Ty zero}
+  → (M⊢ : zero ∣ [] ⊢ M ⦂ A) (d : Dir) (n : ℕ)
+  → ℰ d n (reflᵖ A) w₀ closedI (compileᴱ M⊢) (compileᴱ M⊢)
+reflℰ M⊢ = closedℰ (refl⊑ M⊢)
+
+------------------------------------------------------------------------
+-- Observing constants
+------------------------------------------------------------------------
+
 -- `≺` from a base type: a constant against itself or its injection
 obsBase≺ : ∀ {ι B} (q : [] ⊢ ‵ ι ⊑ B) {n w δ} {V : Term (ΔL w)}
     {V′ : Term (storeR w)}
@@ -243,14 +239,14 @@ obsBase≻ q@(∀⊑ Anv z p) r = ⊥-elim (∀≢base (⊑-base q))
 -- Adequacy
 ------------------------------------------------------------------------
 
-module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
+module _ {A B} (q : [] ⊢ A ⊑ B) {L R : Term zero}
     (E : ∀ d n → ℰ d n q w₀ closedI L R) where
 
   -- related at stage n, in a world over the two final stores
   RelAt : Dir → ℕ → ∀ {Δᴸ Δᴿ} → StoreChanges zero Δᴿ → Term Δᴸ
     → Term Δᴿ → Set₁
   RelAt d n {Δᴸ} {Δᴿ} χs′ V V′ =
-    Σ[ Δ₁ ∈ TyCtx ] Σ[ tags ∈ (TyVar Δᴸ → Tag Δᴸ Δ₁) ]
+    Σ[ Δ₁ ∈ TyCtx ] Σ[ tags ∈ (TyVar Δᴸ → Entry Δᴸ Δ₁) ]
     Σ[ pr ∈ Prefix Δᴿ Δ₁ ] Σ[ δ ∈ Interp zero zero Δᴸ Δ₁ ]
       𝒱 d n q (mkWorld Δᴸ Δ₁ tags Δᴿ pr (applyStores χs′ store-empty)) δ
         V V′
@@ -283,8 +279,7 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
         | refl , refl =
       ΘR′ , χsR , Vr , sr , vr , Δ₁ , tags , p₁ , δa ,
       𝒱-down ≺ (n≤1+n n) q _
-        (subst (λ i → 𝒱 ≺ i q _ _ Vl Vr) (+-cancelˡ-≡ k _ _ eq)
-          (𝒱≤-cast ≺ le ≤′-refl q _ a))
+        (subst (λ i → 𝒱 ≺ i q _ δa Vl Vr) (+-cancelˡ-≡ k _ _ eq) a)
       where
       δa = closedI ↑ᴵ stepExt {w = w₀} χsL χsR st tags ok
 
@@ -306,8 +301,7 @@ module _ {A B} {q : [] ⊢ A ⊑ B} {L R : Term zero}
         | refl , refl =
       inj₁ (ΔL′ , χsL , Vl , sl , vl , Δ₁ , tags , p₁ , δa ,
         𝒱-down ≻ (n≤1+n n) q _
-          (subst (λ i → 𝒱 ≻ i q _ _ Vl Vr) (+-cancelˡ-≡ k _ _ eq)
-            (𝒱≤-cast ≻ le ≤′-refl q _ a)))
+          (subst (λ i → 𝒱 ≻ i q _ δa Vl Vr) (+-cancelˡ-≡ k _ _ eq) a))
       where
       δa = closedI ↑ᴵ stepExt {w = w₀} χsL χsR st tags ok
 
@@ -455,6 +449,6 @@ dgg : ∀ {μ : I.ImpEnv zero} {M M′ : GTerm zero} {A B : Ty zero}
             (compileᴱ M⊢ —↠[ χs ] blame)))
   × (Divergesᶜ (compileᴱ M′⊢) → DivergeOrBlameᶜ (compileᴱ M⊢))
 dgg M⊑ M⊢ M′⊢ with elaboration-preserves-precision M⊑ M⊢ M′⊢
-dgg M⊑ M⊢ M′⊢ | q , L⊑ = obs1 E , part2 E , obs3 E , part4 E
+dgg M⊑ M⊢ M′⊢ | q , L⊑ = obs1 q E , part2 q E , obs3 q E , part4 q E
   where
   E = closedℰ L⊑

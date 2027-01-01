@@ -56,29 +56,25 @@ module proof.LR.CastInduction where
 --         `c′ !`, `？ c′` by `bangO⇒`, `bangO∀`, `proj？F`, `proj？A`;
 --         against `∀ᶜ` into `∀⊑∀` impossible (`genAllPairR`).
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim; ⊥)
 open import Data.Fin using (zero)
-open import Data.Nat using (ℕ; zero; suc; _+_; _<_; s≤s)
-open import Data.Nat.Properties using (≤-trans; ≤-refl; +-monoʳ-≤;
-  +-monoʳ-<; n≤1+n; n<1+n)
+open import Data.Nat using (_+_; suc; s≤s; zero)
+open import Data.Nat.Properties using (≤-refl; ≤-trans)
 open import Data.Product using (proj₂)
-open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans)
-
+open import Data.Unit using (tt; ⊤)
+open import Relation.Binary.PropositionalEquality using (_≢_; refl; sym; trans)
 open import Types
 open import Consistency
-open import CastTerms using (_《_》; fun; all)
-open import proof.LR.Desc using (tt)
-open import proof.LR.Precision
-open import proof.LR.EagerCast using (Eager; e-↦; e-∀; e-!; e-？;
-  e-inst; e-gen)
+open import CastTerms using (_《_》; all; fun)
 open import proof.Consistency using (castSize)
-open import proof.LR.CastLemma using (CastCase; CastLemma; CastCaseL;
-  dropIdR; validAt; nv⊑var)
 open import Data.Sum using (inj₁; inj₂)
-open import proof.LR.CastRows using (Below; CaseAt; isLink; Step;
-  lt-bodies; lt!; lt？; noZero★; pairNotOnly)
+open import proof.LR.Precision
+open import proof.LR.RuntimeImprecision
+open import proof.LR.EagerCast using (Eager; e-!; e-gen; e-inst; e-↦; e-∀; e-？)
+open import proof.LR.CastLemma using (nv⊑var; CastCaseL; CastLemma; dropIdR;
+  validAt)
+open import proof.LR.CastRows using (isLink; lt!; lt-bodies; lt？; noZero★;
+  pairNotOnly; Below; CaseAt; Step)
 open import proof.LR.LinkGen using (genLinkVal)
 open import proof.LR.LinkRows using (LinkRow; linkRows)
 open import proof.LR.LinkLL using (linkLL)
@@ -86,30 +82,30 @@ open import proof.LR.CastInductionL using (castLemmaL)
 open import proof.LR.RightInst using (rightInstRow)
 open import proof.LR.LinkToOnly using (linkToOnly↦; linkToOnly∀)
 open import proof.LR.Case7 using (case7; case7o)
-open import proof.LR.CastCases using (rowId; caseBotL; caseBotR;
-  caseBotIntroL; caseAllVar; caseAllBotIntro; onlyNotIn; onlyNotInι;
-  belowBot)
-open import proof.LR.CastCases2 using (case↦↦; ↦-lt₁; ↦-lt₂)
+open import proof.LR.CastCases using (belowBot; onlyNotIn; onlyNotInι;
+  caseAllBotIntro; caseAllVar; caseBotIntroL; caseBotL; caseBotR; rowId)
+open import proof.LR.CastCases2 using (↦-lt₁; ↦-lt₂; case↦↦)
 open import proof.LR.CastCases4 using (case!!)
-open import proof.LR.Positions using (genAllPair; genAllOnly;
-  crossPO; crossOP; instPair; nvVar)
+open import proof.LR.Positions using (crossOP; crossPO; genAllOnly; genAllPair;
+  instPair; nvVar)
 open import proof.LR.CaseLAllShapes using (deadZ)
-open import proof.LR.CaseAll using (caseAllPair; caseAllOnly; caseAllFun)
-open import proof.LR.CaseBFun using (case↦!; case↦？; bang⇒)
+open import proof.LR.CaseAll using (caseAllFun; caseAllOnly; caseAllPair)
+open import proof.LR.CaseBFun using (bang⇒; case↦!; case↦？)
 open import proof.LR.CaseBProj using (case？？)
-open import proof.LR.CaseBInst using (instι!; bang∀; injBot;
-  instShape; allShape; shape-sb; sbOf; sfOf; saOf; sb≢sf; sv≢sf; sa≢sf;
-  sb≢sa; sv≢sa; sf≢sa)
+open import proof.LR.CaseBInst using (allShape; instShape; saOf; sa≢sf; sbOf;
+  sb≢sa; sb≢sf; sfOf; sf≢sa; shape-sb; sv≢sa; sv≢sf; bang∀; instι!)
 open import proof.LR.GroundAgree using (deadShape)
 open import proof.LR.PrecisionSubst using (only★)
 open import proof.LR.CaseBInj using (lift⇒; lift∀)
-open import proof.LR.CaseBRows using (bangO⇒; bangO∀; proj？F; proj？A;
-  allProjShape; noVarShape)
+open import proof.LR.CaseBRows using (noVarShape; allProjShape; bangO⇒; bangO∀;
+  proj？A; proj？F)
 open import proof.LR.CaseInstInst using (caseInstOnly)
-open import proof.LR.CaseLGen using (shapeG; genValueL)
-open import proof.LR.CaseGen using (genShape; projShape; genAllPairR;
-  caseGenVal)
+open import proof.LR.CaseLGen using (genValueL; shapeG)
+open import proof.LR.CaseGen using (genAllPairR; genShape; caseGenVal;
+  projShape)
 open import proof.LR.CaseGenGen using (caseGenGen)
+open import proof.LR.World
+open import proof.LR.Relation
 
 ------------------------------------------------------------------------
 -- Impossible shapes
@@ -213,7 +209,7 @@ stepAll! c ★⇒★ c′ ⦃ Cns = a′ ⦄ e e′ ih d n p bot⊑★ =
 stepAll! c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
     bot⊑★ w h pC pA =
   bang∀ (∀ᶜ c) c′ ⦃ Cns = a′ ⦄ (ih (∀ᶜ c) c′ e e′ (lt! (∀ᶜ c) c′))
-    (lemL (∀ᶜ c) e) d n p bot-elim bot⊑★ (λ {k} {w₁} → injBot d k w₁) w h
+    (lemL (∀ᶜ c) e) d n p bot-elim bot⊑★ (λ ()) w h
     pC
 stepAll! c ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-∀ e₀) (e-! e′) ih d n p
     r@(∀⊑ x z q) w h pC pA =
@@ -443,7 +439,7 @@ stepInst! c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e
   bang∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄
     (ih ((inst c) B≢★) c′ e e′ (lt! ((inst c) B≢★) c′))
     (lemL ((inst c) B≢★) e)
-    d n p bot-elim bot⊑★ (λ {k} {w₁} → injBot d k w₁) w h pC
+    d n p bot-elim bot⊑★ (λ ()) w h pC
 stepInst! c B≢★ ∀★ ⦃ H∼★ = ∀∼★ ⦄ c′ ⦃ Cns = a′ ⦄ e@(e-inst e₀)
     (e-! e′) ih d n p r@(∀⊑ x z q) w h pC pA =
   bangO∀ ((inst c) B≢★) c′ ⦃ Cns = a′ ⦄

@@ -17,9 +17,8 @@ open import Data.Fin using (zero; suc)
 open import Data.List using ([]; _∷_)
 open import Data.Nat using (zero; suc)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₂)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; cong₂)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym;
+  trans; cong; cong₂)
 open import Types
 open import TyStore hiding (_∋_⦂_)
 open import Consistency
@@ -28,10 +27,10 @@ open import TermCtx using (TermCtx; _∋_⦂_; Z; S; ⇑ᶜ)
 open import CastTerms
 open import proof.TermRename using (renameᵗᵐ-∘)
 open import proof.TypeInTermSubst using (toRename-wk-eq)
+open import proof.ReflexiveProxy using (Refl⇝; Refl-ren)
 open import proof.LR.CompatSubst using (renᵗ-rename)
 open import proof.LR.Semantic using (liftsᵗ)
 open import proof.LR.FreeTheorems using (∅⊢_⦂_; isTm-typed; none₀)
-open import proof.ReflexiveProxy using (Refl⇝; Refl-ren)
 
 private
   variable

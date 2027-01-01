@@ -22,7 +22,7 @@ open import Types
 open import Consistency using (_↪ᵗ_; keep; skip; wk↪ᵗ; id↪ᵗ; _∘↪_)
 open import CastTerms
 open import proof.TermRename using (renameᵗᵐ-∘)
-open import proof.LR.WorldProps using (∘↪-idʳ;
+open import proof.LR.StoreSteps using (∘↪-idʳ;
   ∘↪-idˡ; skip-∘)
 open import proof.LR.Semantic using (close)
 

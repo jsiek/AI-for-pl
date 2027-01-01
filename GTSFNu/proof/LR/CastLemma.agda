@@ -63,59 +63,55 @@ module proof.LR.CastLemma where
 --     `ν̅`; the right's
 --     allocation `antiR₁⁺`, the stages `RStage`, `AllocB`).
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Fin using (zero; suc)
-open import Data.Vec using ([]) renaming (_∷_ to _∷ᵛ_)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _≤?_; s≤s;
-  _<_; _≤′_; ≤′-refl)
-open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans;
-  <⇒≤; ≤′⇒≤; ≰⇒>; n≤1+n; +-monoʳ-≤; ≤⇒≤′; m+[n∸m]≡n; ∸-monoˡ-≤;
-  m+n∸m≡n; m∸n≤m)
-open import Data.Product using (_×_; _,_; Σ-syntax)
+open import Data.Empty using (⊥-elim; ⊥)
+open import Data.Fin using (suc; zero)
+open import Data.Vec using ([]; Vec; lookup) renaming (_∷_ to _∷ᵛ_)
+open import Data.Nat using (_∸_; _≤?_; _≤_; suc; zero; ℕ; _+_; _<_)
+open import Data.Nat.Properties using (<⇒≤; m+[n∸m]≡n; n≤1+n; ≤-refl;
+  ≤-reflexive; ≰⇒>)
+open import Data.Product using (_,_; _×_; Σ-syntax)
 open import Data.Sum using (_⊎_; inj₁; inj₂) renaming (swap to swap⊎)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
-open import Relation.Nullary using (yes; no; ¬_)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; cong; refl;
+  subst; sym; trans; cong₂)
+open import Relation.Nullary using (no; yes)
 open import Types
 open import Consistency
-open import Coercion using (_⊢_⇝_; ⌈_⌉ˢ; tagVar; projVar; Sealed; kept;
-  sealed⁺; sealed⁻; SealEnv; _‼ˢ_; flipˢ; keepˢ; _⊢♯_)
-  renaming (none to noneˢ; _∷_ to _∷ˢ_)
+open import Coercion using (⌈_⌉ˢ; SealEnv; flipˢ; _⊢♯_; _⊢_⇝_; tagVar; projVar;
+  Sealed; kept; sealed⁺; sealed⁻; _‼ˢ_; keepˢ) renaming (none to noneˢ; _∷_ to
+  _∷ˢ_)
 import Coercion as C
-open import TyStore using (TyStore; store-bind; S-bind∋)
-open import proof.Coercion using (SealOK; IsSealed; sealok-flip;
-  ⌈⌉ˢ-valid)
+open import proof.Coercion using (SealOK; sealok-flip; ⌈⌉ˢ-valid; IsSealed)
 open import CastTerms using (Term; Value; _⟨_⟩; renameᵗᵐ)
-open import Reduction using (StoreChanges; []; _∷_; applyStores; _—→_;
-  _—→[_]_; β-id; ↠-refl; ↠-step; StoreChange)
-open import proof.LR.Precision
-open import proof.LR.EagerCast using (Eager)
-open import proof.LR.Desc
-open import proof.LR.World
-open import proof.LR.Steps using (_—→^_[_]_; Runs; none; more; steps→↠;
-  embedᶜˢ)
-open import proof.LR.Relation
+open import Reduction using (StoreChange; StoreChanges; []; _—→[_]_; _—→_; _∷_;
+  applyStores; β-id; ↠-refl; ↠-step)
 open import proof.TypeInTermSubst using (toRename-id-eq; toRename-wk-eq)
 open import proof.TermRename using (toRenameᵗ-∘′)
-open import proof.LR.WorldProps using (⊒-refl; ⊒-trans; stepExt; steps;
-  pairW⊒)
-open import proof.LR.InterpProps using (ℰᵍ-≡; ℰᵍ-map; _≈ᴵ_; ≈ᴵ-sym;
-  ≈ᴵ-refl; ↑ᴵ-refl; ↑ᴵ-trans; 𝒱-resp; ℰ-resp; entry-≡)
-open import proof.LR.CastSubst using (renAfter; Agree; aself; ato; afrom;
-  acto; acfrom; _≅ᶜ_; hrefl; ≅-sym; _⟫_; flip-flip; agree-FLg; agree-FFg;
-  agree-ren; agree-flip; irr; uip; ren-ext; subst-ren; subst-id; IdS;
-  iself; ito; ifrom; icto; icfrom; idE; !-≅; ？-≅; NoIGEnv; ig-flip; ig-ren;
-  subst-eager)
-open import proof.LR.Monotone using (𝒱≤-cast; 𝒱-down)
-open import proof.LR.Expression using (runs-prefix; ℰ-value;
-  ℰ-anti-≺; ℰ-anti-≻; ℰ-stepL; ℰ-stepR; ℰ-down)
-open import proof.LR.ConvBase using (ℰ-zero)
+import Data.Vec as Vec
+open import Data.Vec.Properties using (lookup-map)
+open import TyStore using (TyStore; store-bind; S-bind∋)
+open import proof.LR.Precision
+open import proof.LR.InterpProps using (mvXY; mvX★; leaf-ren≡; ℰ-resp; ℰᵍ-map;
+  ℰᵍ-≡; 𝒱-resp)
+open import proof.LR.EagerCast using (Eager)
+open import proof.LR.StoreSteps using (Prefix; Steps; StoreRen; more; steps;
+  renameTy-id)
+open import proof.LR.Steps using (_—→^_[_]_; embedᶜˢ; more; none; steps→↠)
+open import proof.LR.Relation
+open import proof.LR.CastSubst using (!-≅; Agree; IdS; NoIGEnv; _≅ᶜ_; _⟫_;
+  acfrom; acto; afrom; agree-FFg; agree-FLg; agree-flip; agree-ren; aself; ato;
+  flip-flip; hrefl; icfrom; icto; idE; ifrom; ig-flip; ig-ren; irr; iself; ito;
+  ren-ext; renAfter; subst-eager; subst-id; subst-ren; ≅-sym; ？-≅; uip)
+open import proof.LR.Monotone using (𝒱-down)
+open import proof.LR.Expression using (runs-prefix; ℰ-anti-≺; ℰ-anti-≻;
+  ℰ-stepL; ℰ-stepR; ℰ-value)
 open import proof.LR.ConvLemma using (PreB)
-open import proof.LR.SubstLemma using (to; from; 𝒱-XY; 𝒱-X★)
+open import proof.LR.Iff using (from; to)
 open import proof.LR.PrecisionUnique using (⊑-unique)
-open import proof.LR.Replay using (replayW; replayPre; release-coh;
-  ℰ-replay≻ᵛ; ℰ-replay≺ᵛ)
+open import proof.LR.Replay using (release-coh; replayPre; replayW; ℰ-replay≺ᵛ;
+  ℰ-replay≻ᵛ)
+open import proof.LR.RuntimeImprecision
+open import proof.LR.World
+open import proof.LR.Clauses
 
 ------------------------------------------------------------------------
 -- Seal environments
@@ -285,21 +281,111 @@ fromW : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
 fromW s X eq from★-dynamic = SubstEnv∼.from-★ s X eq
 fromW s X eq from★-cross = SubstEnv∼.cross-from-★ s X eq
 
+-- an environment renamed along an embedding (into a future world)
+renSE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (ρ : Θ ↪ᵗ Θ′)
+  → SubstEnv∼ μ ν σ
+  → SubstEnv∼ μ (renameEnv∼ ρ ν) (λ X → renameᵗ (toRenameᵗ ρ) (σ X))
+renSE {ν = ν} ρ s =
+  renAfter {ν′ = renameEnv∼ ρ ν} (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s
+
+-- an environment read in a future, at environments that keep the modes
+atE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν νC : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
+    {ρ : Θ ↪ᵗ Θ′} (k : EnvAt ρ ν νC)
+  → SubstEnv∼ μ ν σ
+  → SubstEnv∼ μ (evE k) (λ X → renameᵗ (toRenameᵗ ρ) (σ X))
+atE {ρ = ρ} k s = renAfter {ν′ = evE k} (toRenameᵗ ρ) (keepE k) s
+
+-- the casts a substitution gives a variable, in agreeing environments
+toW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}
+    {ρ : Δ ⇒ʳ Δ′} {σ : Δ ⇒ˢ Θ} {σ′ : Δ′ ⇒ˢ Θ} {s : SubstEnv∼ μ ν σ}
+    {s′ : SubstEnv∼ μ′ ν′ σ′} → Agree ρ s s′
+  → ∀ X {v} (eq′ : μ′ ‼ ρ X ≡ v) (eq : μ ‼ X ≡ v) (t : VarTo★ v)
+  → toW s′ (ρ X) eq′ t ≅ᶜ toW s X eq t
+toW-≅ a X eq′ eq to★-dynamic = ato a X eq′ eq
+toW-≅ a X eq′ eq to★-cross = acto a X eq′ eq
+
+fromW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}
+    {ρ : Δ ⇒ʳ Δ′} {σ : Δ ⇒ˢ Θ} {σ′ : Δ′ ⇒ˢ Θ} {s : SubstEnv∼ μ ν σ}
+    {s′ : SubstEnv∼ μ′ ν′ σ′} → Agree ρ s s′
+  → ∀ X {v} (eq′ : μ′ ‼ ρ X ≡ v) (eq : μ ‼ X ≡ v) (t : ★ToVar v)
+  → fromW s′ (ρ X) eq′ t ≅ᶜ fromW s X eq t
+fromW-≅ a X eq′ eq from★-dynamic = afrom a X eq′ eq
+fromW-≅ a X eq′ eq from★-cross = acfrom a X eq′ eq
+
+-- an environment agrees with itself
+agree-refl : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
+    (s : SubstEnv∼ μ ν σ) → Agree (λ X → X) s s
+aself (agree-refl s) X = hrefl
+ato (agree-refl s) X e e′ = irr (SubstEnv∼.to-★ s X) e e′
+afrom (agree-refl s) X e e′ = irr (SubstEnv∼.from-★ s X) e e′
+acto (agree-refl s) X e e′ = irr (SubstEnv∼.cross-to-★ s X) e e′
+acfrom (agree-refl s) X e e′ = irr (SubstEnv∼.cross-from-★ s X) e e′
+
+-- a renamed type is `★` only if it was
+ren≡★ : ∀ {Θ Θ′} (ρ : Θ ⇒ʳ Θ′) {T : Ty Θ} → renameᵗ ρ T ≡ ★ → T ≡ ★
+ren≡★ ρ {★} eq = refl
+ren≡★ ρ {＇ X} ()
+ren≡★ ρ {‵ ι} ()
+ren≡★ ρ {A ⇒ B} ()
+ren≡★ ρ {`∀ A} ()
+
+-- the stages at which a run's arrival is read: any up to s in `≺`; in
+-- `≻` the run's k steps are counted first
+RunB : Dir → ℕ → ℕ → ℕ → Set
+RunB ≺ k m s = m ≤ s
+RunB ≻ k m s = k + m ≤ s
+
+------------------------------------------------------------------------
+-- Replaying the right's run after a left step (case 6)
+------------------------------------------------------------------------
+
+-- the stage s at which a replay is read, for a clause at stage n′: in
+-- `≺` the left's step is counted, in `≻` the right's run
+data RStage : Dir → ℕ → ℕ → ℕ → Set where
+  r≺ : ∀ {k s} → RStage ≺ k (suc s) s
+  r≻ : ∀ {k n′} → RStage ≻ k n′ (k + n′)
+
+-- the stage after the right's allocation at the cast, against the
+-- cast's: in `≻` the allocation is counted
+AllocB : Dir → ℕ → ℕ → Set
+AllocB ≺ s n = n ≤ s
+AllocB ≻ s n = s < n
+
+-- a derivation into a variable has a variable on the left
+nv⊑var : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A Y} → Φ ⊢ A ⊑ ＇ Y → NonVar A → ⊥
+nv⊑var (X⊑Y x) ()
+nv⊑var (∀⊑ Anv z p) nv = nv⊑var p Anv
+nv⊑var (∀⊑ᴸ y Anv z p) nv = nv⊑var p Anv
+
+-- the right type of a left-only binder's body, when not `★`, has no
+-- instance `★`
+only≢★ : ∀ {Δ Δ′ Θ} {Φ : Corr Δ Δ′} {A B} (σ : Δ′ ⇒ˢ Θ)
+  → only Φ ⊢ A ⊑ B → NonVar A → B ≢ ★ → substᵗ σ B ≢ ★
+only≢★ {B = ★} σ q nv ne eq = ne refl
+only≢★ {B = ＇ Y} σ q nv ne eq = nv⊑var q nv
+only≢★ {B = ‵ ι} σ q nv ne ()
+only≢★ {B = B₁ ⇒ B₂} σ q nv ne ()
+only≢★ {B = `∀ B₁} σ q nv ne ()
+
 -- the casts at hand take values related at p (source: Φs, δs) to
 -- expressions related at r (target: Φt, δt), at every stage
-CastRel : Dir → ℕ → ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B′}
-  → Φs ⊢ A ⊑ A′ → Φt ⊢ B ⊑ B′ → (w : World)
-  → (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
-  → (Term (ΔL w) → Term (ΔL w)) → (Term (storeR w) → Term (storeR w))
-  → Set₁
-CastRel d k p r w δs δt fl fr = ∀ {Vl Vr} → Value Vl → Value Vr
-  → 𝒱 d k p w δs Vl Vr → ℰ d k r w δt (fl Vl) (fr Vr)
+record CastRel (d : Dir) (k : ℕ) {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B′}
+    (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′) (w : World)
+    (δs δt : Interp Δ Δ′ (ΔL w) (ΔR w))
+    (fl : Term (ΔL w) → Term (ΔL w)) (fr : Term (storeR w) → Term (storeR w))
+    : Set₁ where
+  constructor castRel
+  field
+    run : ∀ {Vl Vr} → Value Vl → Value Vr
+      → 𝒱 d k p w δs Vl Vr → ℰ d k r w δt (fl Vl) (fr Vr)
+
+open CastRel public
 
 -- the source interpretation: the target's types, with other entries
 -- (notes/logrel-dgg.md, "The cast lemma over two correspondences")
-_⟪_⟫ : ∀ {Δ Δ′ ΘL ΘR} → Interp Δ Δ′ ΘL ΘR → (TyVar Δ → Entry ΘL ΘR)
+_⟪_⟫ : ∀ {Δ Δ′ ΘL ΘR} → Interp Δ Δ′ ΘL ΘR → Vec (Entry ΘL ΘR) Δ
   → Interp Δ Δ′ ΘL ΘR
-δ ⟪ ls ⟫ = interp (δl δ) (δr δ) ls
+δ ⟪ es ⟫ = interp es (rights δ)
 
 ------------------------------------------------------------------------
 -- The hypotheses
@@ -362,40 +448,27 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
             (castˢ eL (SubstEnv∼.self sL Z))
             (castˢ eR (fromW sR Y′ eq′ t′))
 
--- an environment renamed along an embedding (into a future world)
-renSE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ} (ρ : Θ ↪ᵗ Θ′)
-  → SubstEnv∼ μ ν σ
-  → SubstEnv∼ μ (renameEnv∼ ρ ν) (λ X → renameᵗ (toRenameᵗ ρ) (σ X))
-renSE {ν = ν} ρ s =
-  renAfter {ν′ = renameEnv∼ ρ ν} (toRenameᵗ ρ) (renameEnv∼-preserves ρ ν) s
-
--- an environment read in a future, at environments that keep the modes
-atE : ∀ {Δ Θ Θ′} {μ : Env∼ Δ} {ν νC : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
-    {ρ : Θ ↪ᵗ Θ′} (k : EnvAt ρ ν νC)
-  → SubstEnv∼ μ ν σ
-  → SubstEnv∼ μ (evE k) (λ X → renameᵗ (toRenameᵗ ρ) (σ X))
-atE {ρ = ρ} k s = renAfter {ν′ = evE k} (toRenameᵗ ρ) (keepE k) s
-
 module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
     (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) where
 
   -- how the casts are read at w, and what the cases need of the two
-  -- interpretations: the target δ, and the source `δ ⟪ ls ⟫`, which
+  -- interpretations: the target δ, and the source `δ ⟪ es ⟫`, which
   -- reads the same types with other entries
   record CastHyp (ν : Env∼ Δ) (ν′ : Env∼ Δ′) : Set₁ where
     field
       {νL νCL} : Env∼ (ΔL w)
-      sL : SubstEnv∼ ν νL (δl δ)
+      σL : Δ ⇒ˢ ΔL w
+      sL : SubstEnv∼ ν νL σL
       eL : SealEnv νL νCL
       {νR νCR} : Env∼ (storeR w)
       σR : Δ′ ⇒ˢ storeR w
       sR : SubstEnv∼ ν′ νR σR
       eR : SealEnv νR νCR
       -- the source's entries
-      ls : TyVar Δ → Entry (ΔL w) (ΔR w)
+      es : Vec (Entry (ΔL w) (ΔR w)) Δ
       -- a variable at which `Z!` or `？Z` can occur is not read as `★`
       -- (notes/logrel-dgg.md, "The ★ field of VarI")
-      starFree : ∀ Z → ν ‼ Z ≢ X∼X → δl δ Z ≢ ★
+      starFree : ∀ Z → ν ‼ Z ≢ X∼X → σL Z ≢ ★
       -- the same on the right (notes/logrel-dgg.md, "Right starFree")
       starFreeR : ∀ Y → ν′ ‼ Y ≢ X∼X → σR Y ≢ ★
       -- the right seal environment seals only store names bound to `★`,
@@ -416,14 +489,14 @@ module _ {Δ Δ′} (Φs Φt : Corr Δ Δ′) (d : Dir) (w : World)
       -- entry may relate values that exist only there
       var : ∀ {w″} (e″ : w″ ⊒ w) (kL : EnvAt (ρL e″) νL νCL)
           (kR : EnvAt (ρS e″) νR νCR)
-        → VarI Φs Φt d w″ ((δ ⟪ ls ⟫) ↑ᴵ e″) (δ ↑ᴵ e″)
+        → VarI Φs Φt d w″ ((δ ⟪ es ⟫) ↑ᴵ e″) (δ ↑ᴵ e″)
             (atE kL sL) (sealE kL) (atE kR sR) (sealE kR)
       -- the same at the flipped environments, from the target to the
       -- source, for a function's domain (notes/logrel-dgg.md, "The cast
       -- lemma: the case table")
       varF : ∀ {w″} (e″ : w″ ⊒ w) (kL : EnvAt (ρL e″) νL νCL)
           (kR : EnvAt (ρS e″) νR νCR)
-        → VarI Φt Φs d w″ (δ ↑ᴵ e″) ((δ ⟪ ls ⟫) ↑ᴵ e″)
+        → VarI Φt Φs d w″ (δ ↑ᴵ e″) ((δ ⟪ es ⟫) ↑ᴵ e″)
             (flip-SubstEnv∼ (atE kL sL)) (flipˢ (sealE kL))
             (flip-SubstEnv∼ (atE kR sR)) (flipˢ (sealE kR))
 
@@ -451,19 +524,23 @@ rvN-at {w′ = w′} e f hf hT hU hm (β₀ , eσ , eδ , m) =
   , trans (hm β₀) m
 
 -- an `rvN` witness in a future
-rvN-↑ : ∀ {w w′} (e : w′ ⊒ w) {T U} (νC : Env∼ (storeR w))
-  → RvAt w T U νC
-  → RvAt w′ (renameᵗ (toRenameᵗ (ρS e)) T) (renameᵗ (toRenameᵗ (ρR e)) U)
+rvN-↑ : ∀ {w w′} (e : w′ ⊒ w) {T} {Δ Δ′}
+    (δ : Interp Δ Δ′ (ΔL w) (ΔR w)) {Y} (νC : Env∼ (storeR w))
+  → RvAt w T (δr δ Y) νC
+  → RvAt w′ (renameᵗ (toRenameᵗ (ρS e)) T) (δr (δ ↑ᴵ e) Y)
       (renameEnv∼ (ρS e) νC)
-rvN-↑ e νC = rvN-at e {νC = νC} {νC′ = renameEnv∼ (ρS e) νC}
+rvN-↑ e δ νC = rvN-at e {νC = νC} {νC′ = renameEnv∼ (ρS e) νC}
   (toRenameᵗ (ρS e)) (λ β → refl)
-  (λ β eq → cong (renameᵗ _) eq) (λ X eq → cong (renameᵗ _) eq)
+  (λ β eq → cong (renameᵗ _) eq)
+  (λ X eq → trans (δr-ren (ρL e) (ρR e) δ _) (cong (renameᵗ _) eq))
   (renameEnv∼-preserves (ρS e) νC)
 
 -- an `rvN` witness with the right's reading renamed along the identity
-rvN-id : ∀ {w T U νC} → RvAt w T U νC
-  → RvAt w T (renameᵗ (toRenameᵗ id↪ᵗ) U) νC
-rvN-id (β₀ , eσ , refl , m) = β₀ , eσ , cong ＇_ (toRename-id-eq _) , m
+rvN-id : ∀ {w T νC Δ′} (Bs : Vec (Ty (ΔR w)) Δ′) {Y}
+  → RvAt w T (lookup Bs Y) νC
+  → RvAt w T (lookup (Vec.map (renameᵗ (toRenameᵗ id↪ᵗ)) Bs) Y) νC
+rvN-id Bs {Y} (β₀ , eσ , eδ , m) =
+  β₀ , eσ , trans (lookup-map Y _ Bs) (trans (renameTy-id _) eδ) , m
 
 -- `rvN` under a new pair, v the new store name's mode: the old store
 -- name β₀ is `suc β₀`
@@ -472,11 +549,12 @@ rvN-pair : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
     (h : CastHyp Φs Φt d w δ ν ν′) (np : NewPair w) t v {Y}
   → Φs ∋ Y rv ⊎ Φt ∋ Y rv
   → RvAt (pairW w np t) (renameᵗ suc (σR h Y))
-      (renameᵗ (toRenameᵗ (ρᴺ np)) (δr δ Y)) (v ∷ᵛ νCR h)
-rvN-pair {w = w} h np t v y =
+      (δr (δ ↑ᴾ np) Y) (v ∷ᵛ νCR h)
+rvN-pair {w = w} {δ} h np t v y =
   rvN-at (pairW⊒ w np t) {νC = νCR h} {νC′ = v ∷ᵛ νCR h} suc
     toRename-wk-eq (λ β eq → cong (renameᵗ suc) eq)
-    (λ X eq → cong (renameᵗ _) eq) (λ β → refl) (rvN h y)
+    (λ X eq → trans (δr-ren wk↪ᵗ (ρᴺ np) δ _) (cong (renameᵗ _) eq))
+    (λ β → refl) (rvN h y)
 
 -- `rvN` under a new left name only: the right unchanged, its reading
 -- renamed along the identity (`↑ᴼ`)
@@ -484,37 +562,20 @@ rvN-only : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {ν ν′}
     (h : CastHyp Φs Φt d w δ ν ν′) {Y}
   → only Φs ∋ Y rv ⊎ only Φt ∋ Y rv
-  → RvAt w (σR h Y) (renameᵗ (toRenameᵗ id↪ᵗ) (δr δ Y)) (νCR h)
-rvN-only {w = w} h (inj₁ (rv-only y)) =
-  rvN-id {w = w} {νC = νCR h} (rvN h (inj₁ y))
-rvN-only {w = w} h (inj₂ (rv-only y)) =
-  rvN-id {w = w} {νC = νCR h} (rvN h (inj₂ y))
+  → RvAt w (σR h Y) (δr (renI wk↪ᵗ id↪ᵗ δ) Y) (νCR h)
+rvN-only {w = w} {δ} h (inj₁ (rv-only y)) =
+  rvN-id {w = w} {νC = νCR h} (rights δ) (rvN h (inj₁ y))
+rvN-only {w = w} {δ} h (inj₂ (rv-only y)) =
+  rvN-id {w = w} {νC = νCR h} (rights δ) (rvN h (inj₂ y))
 
 -- the source interpretation of the hypotheses
 srcI : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {ν ν′} → CastHyp Φs Φt d w δ ν ν′ → Interp Δ Δ′ (ΔL w) (ΔR w)
-srcI {δ = δ} h = δ ⟪ ls h ⟫
-
--- the lemma at the variables, at the store's own environments
-varR : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w} {δ : Interp Δ Δ′ (ΔL w) (ΔR w)}
-    {ν ν′} (h : CastHyp Φs Φt d w δ ν ν′) {w″} (e″ : w″ ⊒ w)
-  → VarI Φs Φt d w″ (srcI h ↑ᴵ e″) (δ ↑ᴵ e″)
-      (renSE (ρL e″) (sL h)) (renameˢ (ρL e″) (eL h))
-      (renSE (ρS e″) (sR h)) (renameˢ (ρS e″) (eR h))
-varR h e″ = var h e″ (ren-envAt (ρL e″) (eL h)) (ren-envAt (ρS e″) (eR h))
+srcI {δ = δ} h = δ ⟪ es h ⟫
 
 ------------------------------------------------------------------------
 -- Moving the casts at the variables between interpretations
 ------------------------------------------------------------------------
-
--- `★⊑★` does not read the interpretation
-★⊑★-at : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′}
-    {Φ₂ : Corr Δ₂ Δ₂′} w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
-    {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d k (★⊑★ {Φ = Φ₁}) w δ₁ V V′ → 𝒱 d k (★⊑★ {Φ = Φ₂}) w δ₂ V V′
-★⊑★-at ≺ k w r = r
-★⊑★-at ≻ zero w r = r
-★⊑★-at ≻ (suc k) w r = r
 
 -- the expression relation along a map of the value relations in the
 -- futures
@@ -526,7 +587,7 @@ varR h e″ = var h e″ (ren-envAt (ρL e″) (eL h)) (ren-envAt (ρS e″) (eR
   → ∀ {Ml Mr} → ℰ d k r₁ w δ₁ Ml Mr → ℰ d k r₂ w δ₂ Ml Mr
 ℰ-conv d k r₁ r₂ w f =
   ℰᵍ-map d k w (λ le w′ e V V′ a →
-    𝒱≤-cast d ≤′-refl le r₂ w′ (f w′ e (𝒱≤-cast d le ≤′-refl r₁ w′ a)))
+    (f w′ e a))
 
 -- the casts at hand, moved to other derivations, interpretations and
 -- equal casts
@@ -537,44 +598,27 @@ CastRel-map : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁s Φ₁t : Corr Δ�
     {δ₂s δ₂t : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)}
     {fl₁ fl₂ : Term (ΔL w) → Term (ΔL w)}
     {fr₁ fr₂ : Term (storeR w) → Term (storeR w)}
-  → (∀ {V V′} → 𝒱 d k p₂ w δ₂s V V′ → 𝒱 d k p₁ w δ₁s V V′)
+  → (∀ V V′ → 𝒱 d k p₂ w δ₂s V V′ → 𝒱 d k p₁ w δ₁s V V′)
   → (∀ {m} w′ (e : w′ ⊒ w) {V V′} → 𝒱 d m r₁ w′ (δ₁t ↑ᴵ e) V V′
        → 𝒱 d m r₂ w′ (δ₂t ↑ᴵ e) V V′)
   → (∀ V → fl₁ V ≡ fl₂ V) → (∀ V → fr₁ V ≡ fr₂ V)
   → CastRel d k p₁ r₁ w δ₁s δ₁t fl₁ fr₁ → CastRel d k p₂ r₂ w δ₂s δ₂t fl₂ fr₂
-CastRel-map d k {r₁ = r₁} {r₂ = r₂} w fv fe el er c vl vr a =
-  ℰᵍ-≡ (el _) (er _) (ℰ-conv d k r₁ r₂ w fe (c vl vr (fv a)))
+CastRel-map d k {r₁ = r₁} {r₂ = r₂} w fv fe el er c = castRel λ vl vr a →
+  ℰᵍ-≡ (el _) (er _) (ℰ-conv d k r₁ r₂ w fe (run c vl vr (fv _ _ a)))
 
 -- the casts at hand, at equivalent interpretations
 CastRel-resp : ∀ d k {Δ Δ′} {Φs Φt : Corr Δ Δ′} {A A′ B B′}
     (p : Φs ⊢ A ⊑ A′) (r : Φt ⊢ B ⊑ B′) w
     {δs δs′ δt δt′ : Interp Δ Δ′ (ΔL w) (ΔR w)} {fl fr}
-  → δs ≈ᴵ δs′ → δt ≈ᴵ δt′ → CastRel d k p r w δs δt fl fr
+  → δs ≡ δs′ → δt ≡ δt′ → CastRel d k p r w δs δt fl fr
   → CastRel d k p r w δs′ δt′ fl fr
-CastRel-resp d k p r w hs ht c vl vr a =
-  ℰ-resp d k r w ht (c vl vr (𝒱-resp d k p w (≈ᴵ-sym hs) a))
-
--- the casts a substitution gives a variable, in agreeing environments
-toW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}
-    {ρ : Δ ⇒ʳ Δ′} {σ : Δ ⇒ˢ Θ} {σ′ : Δ′ ⇒ˢ Θ} {s : SubstEnv∼ μ ν σ}
-    {s′ : SubstEnv∼ μ′ ν′ σ′} → Agree ρ s s′
-  → ∀ X {v} (eq′ : μ′ ‼ ρ X ≡ v) (eq : μ ‼ X ≡ v) (t : VarTo★ v)
-  → toW s′ (ρ X) eq′ t ≅ᶜ toW s X eq t
-toW-≅ a X eq′ eq to★-dynamic = ato a X eq′ eq
-toW-≅ a X eq′ eq to★-cross = acto a X eq′ eq
-
-fromW-≅ : ∀ {Δ Δ′ Θ} {μ : Env∼ Δ} {μ′ : Env∼ Δ′} {ν ν′ : Env∼ Θ}
-    {ρ : Δ ⇒ʳ Δ′} {σ : Δ ⇒ˢ Θ} {σ′ : Δ′ ⇒ˢ Θ} {s : SubstEnv∼ μ ν σ}
-    {s′ : SubstEnv∼ μ′ ν′ σ′} → Agree ρ s s′
-  → ∀ X {v} (eq′ : μ′ ‼ ρ X ≡ v) (eq : μ ‼ X ≡ v) (t : ★ToVar v)
-  → fromW s′ (ρ X) eq′ t ≅ᶜ fromW s X eq t
-fromW-≅ a X eq′ eq from★-dynamic = afrom a X eq′ eq
-fromW-≅ a X eq′ eq from★-cross = acfrom a X eq′ eq
+CastRel-resp d k p r w hs ht c = castRel λ vl vr a →
+  ℰ-resp d k r w ht (run c vl vr (𝒱-resp d k p w (sym hs) a))
 
 -- VarI under one more left-only variable on both sides, of any mode v:
 -- at the old variables it is VarI before the variable, through
--- agreeing environments and equal entries; at the new one it is `new`,
--- `newTo`, `newFrom`
+-- agreeing environments and equal entries; at the new one it is a
+-- premise
 module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {δ₁s δ₁t : Interp Δ Δ′ (ΔL w) (ΔR w)}
     {δ₂s δ₂t : Interp (suc Δ) Δ′ (ΔL w) (ΔR w)} {ν : Env∼ Δ} {v : Var∼}
@@ -591,29 +635,31 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
   where
 
   private
-    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m V V′}
+    vP : ∀ {Z Y′} (x : Φs ∋ Z ↔ Y′) {m} V V′
       → 𝒱 d m (X⊑Y (↔-only x)) w δ₂s V V′ → 𝒱 d m (X⊑Y x) w δ₁s V V′
-    vP x a = to (𝒱-XY d _ x w)
-      (entry-≡ d _ w (sym (lvs _)) (from (𝒱-XY d _ (↔-only x) w) a))
+    vP x {m} V V′ =
+      mvXY d m w (↔-only x) x δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uP : ∀ {Z Y′} (x : Φt ∋ Z ↔ Y′) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑Y x) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑Y (↔-only x)) w′ (δ₂t ↑ᴵ e) V V′
-    uP x w′ e a = to (𝒱-XY d _ (↔-only x) w′)
-      (entry-≡ d _ w′ (cong (renameEntry (ρL e) (ρR e)) (lvt _))
-        (from (𝒱-XY d _ x w′) a))
+    uP x {m} w′ e {V} {V′} =
+      mvXY d m w′ x (↔-only x) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
-    vO : ∀ {Z} (o : Φs ∋ Z only) {m V V′}
+    vO : ∀ {Z} (o : Φs ∋ Z only) {m} V V′
       → 𝒱 d m (X⊑★ (only-only o)) w δ₂s V V′ → 𝒱 d m (X⊑★ o) w δ₁s V V′
-    vO o a = to (𝒱-X★ d _ o w)
-      (entry-≡ d _ w (sym (lvs _)) (from (𝒱-X★ d _ (only-only o) w) a))
+    vO o {m} V V′ =
+      mvX★ d m w (only-only o) o δ₂s δ₁s V V′
+        (sym (lvs _))
 
     uO : ∀ {Z} (o : Φt ∋ Z only) {m} w′ (e : w′ ⊒ w) {V V′}
       → 𝒱 d m (X⊑★ o) w′ (δ₁t ↑ᴵ e) V V′
       → 𝒱 d m (X⊑★ (only-only o)) w′ (δ₂t ↑ᴵ e) V V′
-    uO o w′ e a = to (𝒱-X★ d _ (only-only o) w′)
-      (entry-≡ d _ w′ (cong (renameEntry (ρL e) (ρR e)) (lvt _))
-        (from (𝒱-X★ d _ o w′) a))
+    uO o {m} w′ e {V} {V′} =
+      mvX★ d m w′ o (only-only o) (δ₁t ↑ᴵ e) (δ₂t ↑ᴵ e) V V′
+        (leaf-ren≡ (ρL e) (ρR e) δ₁t δ₂t (lvt _))
 
     selfL : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
       ≡ castˢ eL₂ (SubstEnv∼.self sL₂ (suc Z)) V
@@ -666,19 +712,19 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
       (VarI.selfO v o o′ k)
   VarI.toP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′
       k =
-    CastRel-map d k w (vP x) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (vP x) (λ w′ e a → a)
       (toL Z eq t) (toR Y′ eq′ t′) (VarI.toP v x eq t eq′ t′ k)
   VarI.toO (VarI-ext v new nT nF) only-here eq t k = nT k eq t
   VarI.toO (VarI-ext v new nT nF) (only-only {X = Z} o) eq t k =
-    CastRel-map d k w (vO o) (λ w′ e a → ★⊑★-at d _ w′ a)
+    CastRel-map d k w (vO o) (λ w′ e a → a)
       (toL Z eq t) (λ V → refl) (VarI.toO v o eq t k)
   VarI.fromP (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x) eq t eq′ t′
       k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uP x)
+    CastRel-map d k w (λ V V′ a → a) (uP x)
       (fromL Z eq t) (fromR Y′ eq′ t′) (VarI.fromP v x eq t eq′ t′ k)
   VarI.fromO (VarI-ext v new nT nF) only-here eq t k = nF k eq t
   VarI.fromO (VarI-ext v new nT nF) (only-only {X = Z} o) eq t k =
-    CastRel-map d k w (λ a → ★⊑★-at d k w a) (uO o)
+    CastRel-map d k w (λ V V′ a → a) (uO o)
       (fromL Z eq t) (λ V → refl) (VarI.fromO v o eq t k)
   VarI.genTo (VarI-ext v new nT nF) (↔-only {X = Z} {Y = Y′} x)
       (only-only o) eq′ t′ k =
@@ -700,7 +746,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
     {sL₂ : SubstEnv∼ ν₂ νL₂ σL₂} {sR₂ : SubstEnv∼ ν₂′ νR₂ σR₂}
     {eL₁ : SealEnv νL₁ νCL₁} {eL₂ : SealEnv νL₂ νCL₂}
     {eR₁ : SealEnv νR₁ νCR₁} {eR₂ : SealEnv νR₂ νCR₂}
-    (hs : δ₁s ≈ᴵ δ₂s) (ht : δ₁t ≈ᴵ δ₂t)
+    (hs : δ₁s ≡ δ₂s) (ht : δ₁t ≡ δ₂t)
     (mL : ∀ Z → ν₂ ‼ Z ≡ ν₁ ‼ Z) (mR : ∀ Y → ν₂′ ‼ Y ≡ ν₁′ ‼ Y)
     (aL : Agree (λ X → X) sL₁ sL₂) (aR : Agree (λ Y → Y) sR₁ sR₂)
     (cL : νCL₁ ≡ νCL₂) (cR : νCR₁ ≡ νCR₂)
@@ -720,7 +766,7 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
       → CastRel d k p r w δ₁s δ₁t fl₁ fr₁ → CastRel d k p r w δ₂s δ₂t fl₂ fr₂
     mv {k} p r el er c =
       CastRel-resp d k p r w hs ht
-        (CastRel-map d k w (λ a → a) (λ w′ e a → a) el er c)
+        (CastRel-map d k w (λ V V′ a → a) (λ w′ e a → a) el er c)
 
     sl : ∀ Z V → castˢ eL₁ (SubstEnv∼.self sL₁ Z) V
       ≡ castˢ eL₂ (SubstEnv∼.self sL₂ Z) V
@@ -771,15 +817,6 @@ module _ {Δ Δ′} {Φs Φt : Corr Δ Δ′} (d : Dir) (w : World)
         (≅-sym (fromW-≅ aR Y′ eq′ (e₁′ Y′ eq′) t′)))
       (VarI.genFrom v o x (e₁′ Y′ eq′) t′ k)
 
--- an environment agrees with itself
-agree-refl : ∀ {Δ Θ} {μ : Env∼ Δ} {ν : Env∼ Θ} {σ : Δ ⇒ˢ Θ}
-    (s : SubstEnv∼ μ ν σ) → Agree (λ X → X) s s
-aself (agree-refl s) X = hrefl
-ato (agree-refl s) X e e′ = irr (SubstEnv∼.to-★ s X) e e′
-afrom (agree-refl s) X e e′ = irr (SubstEnv∼.from-★ s X) e e′
-acto (agree-refl s) X e e′ = irr (SubstEnv∼.cross-to-★ s X) e e′
-acfrom (agree-refl s) X e e′ = irr (SubstEnv∼.cross-from-★ s X) e e′
-
 -- renaming at the identity
 ren-id : ∀ {Θ} {μ : Env∼ Θ} {A B} (e : ∀ X → μ ‼ X ≡ μ ‼ X)
     (c : μ ⊢ A ∼ B)
@@ -829,14 +866,6 @@ varW {d = d} {w} {δ} h =
   kE : ∀ {Θ} (μ : Env∼ Θ) → ∀ X → μ ‼ toRenameᵗ id↪ᵗ X ≡ μ ‼ X
   kE μ X = cong (μ ‼_) (toRename-id-eq X)
 
--- a renamed type is `★` only if it was
-ren≡★ : ∀ {Θ Θ′} (ρ : Θ ⇒ʳ Θ′) {T : Ty Θ} → renameᵗ ρ T ≡ ★ → T ≡ ★
-ren≡★ ρ {★} eq = refl
-ren≡★ ρ {＇ X} ()
-ren≡★ ρ {‵ ι} ()
-ren≡★ ρ {A ⇒ B} ()
-ren≡★ ρ {`∀ A} ()
-
 -- the flipped environment keeps the unflipped modes
 private
   eF : ∀ {Θ Θ′} (ρ : Θ ⇒ʳ Θ′) (ν₀ : Env∼ Θ) (ν₁ : Env∼ Θ′)
@@ -859,12 +888,13 @@ flipHyp : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w}
   → (h : CastHyp Φs Φt d w δ ν ν′)
   → CastHyp Φt Φs d w (srcI h) (flipᵐ ν) (flipᵐ ν′)
 flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
-  { sL = flip-SubstEnv∼ (sL h)
+  { σL = σL h
+  ; sL = flip-SubstEnv∼ (sL h)
   ; eL = flipˢ (eL h)
   ; σR = σR h
   ; sR = flip-SubstEnv∼ (sR h)
   ; eR = flipˢ (eR h)
-  ; ls = leaf δ
+  ; es = entries δ
   ; starFree = λ Z ne → starFree h Z (λ eq →
       ne (trans (flipᵐ-‼ ν Z) (cong flipVar∼ eq)))
   ; starFreeR = λ Y ne → starFreeR h Y (λ eq →
@@ -872,7 +902,7 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
   ; okR = sealok-flip (okR h)
   ; igR = ig-flip (igR h)
   ; rvN = λ y → rvF (rvN h (swap⊎ y))
-  ; var = λ {w″} e″ kL kR → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
+  ; var = λ {w″} e″ kL kR → VarI-≅ d w″ refl refl
       (λ Z → refl) (λ Y → refl)
       (agree-FLg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ (evE kL)}
         {evE kL} (keepE (flipAt kL)) (keepE kL) (flip-flip (evE kL)))
@@ -880,7 +910,7 @@ flipHyp {d = d} {w = w} {δ = δ} {ν = ν} {ν′} h = record
         {evE kR} (keepE (flipAt kR)) (keepE kR) (flip-flip (evE kR)))
       (flip-flip (evC kL)) (flip-flip (evC kR))
       (varF h e″ (flipAt kL) (flipAt kR))
-  ; varF = λ {w″} e″ kL kR → VarI-≅ d w″ ≈ᴵ-refl ≈ᴵ-refl
+  ; varF = λ {w″} e″ kL kR → VarI-≅ d w″ refl refl
       (λ Z → cong (_‼ Z) (flip-flip ν))
       (λ Y → cong (_‼ Y) (flip-flip ν′))
       (agree-FFg (toRenameᵗ (ρL e″)) (sL h) {ν₀ = flipᵐ (evE kL)}
@@ -901,30 +931,31 @@ CastHyp-↑ : ∀ {Δ Δ′} {Φs Φt : Corr Δ Δ′} {d w w′}
   → (h : CastHyp Φs Φt d w δ ν ν′) → (e : w′ ⊒ w)
   → CastHyp Φs Φt d w′ (δ ↑ᴵ e) ν ν′
 CastHyp-↑ {d = d} {w′ = w′} {δ = δ} h e = record
-  { sL = renSE (ρL e) (sL h)
+  { σL = λ Z → renameᵗ (toRenameᵗ (ρL e)) (σL h Z)
+  ; sL = renSE (ρL e) (sL h)
   ; eL = renameˢ (ρL e) (eL h)
   ; σR = λ Y → renameᵗ (toRenameᵗ (ρS e)) (σR h Y)
   ; sR = renSE (ρS e) (sR h)
   ; eR = renameˢ (ρS e) (eR h)
-  ; ls = λ Z → renameEntry (ρL e) (ρR e) (ls h Z)
+  ; es = renEs (ρL e) (ρR e) (es h)
   ; starFree = λ Z ne eq → starFree h Z ne (ren≡★ (toRenameᵗ (ρL e)) eq)
   ; starFreeR = λ Y ne eq →
       starFreeR h Y ne (ren≡★ (toRenameᵗ (ρS e)) eq)
   ; okR = sealok-ren (ρS e) (ΣR⊒ e) (okR h)
   ; igR = ig-ren (toRenameᵗ (ρS e)) (renameEnv∼-preserves (ρS e) (νR h))
       (igR h)
-  ; rvN = λ y → rvN-↑ e (νCR h) (rvN h y)
+  ; rvN = λ y → rvN-↑ e δ (νCR h) (rvN h y)
   ; var = λ {w″} e″ kL kR → VarI-≅ d w″
-      (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
-      (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
+      (sym (↑ᴵ-trans (srcI h) e″ e))
+      (sym (↑ᴵ-trans δ e″ e))
       (λ Z → refl) (λ Y → refl)
       (aT (ρL e″) (ρL e) (sL h) kL)
       (aT (ρS e″) (ρS e) (sR h) kR)
       refl refl
       (var h (⊒-trans e″ e) (cT (ρL e″) (ρL e) kL) (cT (ρS e″) (ρS e) kR))
   ; varF = λ {w″} e″ kL kR → VarI-≅ d w″
-      (≈ᴵ-sym (↑ᴵ-trans δ e″ e))
-      (≈ᴵ-sym (↑ᴵ-trans (srcI h) e″ e))
+      (sym (↑ᴵ-trans δ e″ e))
+      (sym (↑ᴵ-trans (srcI h) e″ e))
       (λ Z → refl) (λ Y → refl)
       (agree-flip (aT (ρL e″) (ρL e) (sL h) kL))
       (agree-flip (aT (ρS e″) (ρS e) (sR h) kR))
@@ -978,7 +1009,7 @@ CastCase : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {C A : Ty Δ}
 CastCase {Δ} {Δ′} {ν} {ν′} {C} {A} {C′} {A′} c c′ =
   ∀ d n {Φs Φt : Corr Δ Δ′} (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ A′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′ → PreB w (δr δ) (σR h) A′
+  → PreB w (rights δ) (σR h) C′ → PreB w (rights δ) (σR h) A′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → ℰ d n r w δ (castˢ (eL h) (subst∼ (sL h) c) Vl)
       (castˢ (eR h) (subst∼ (sR h) c′) Vr)
@@ -996,7 +1027,7 @@ CastCaseL {Δ} {ν} {C} {A} c =
   ∀ {Δ′} {ν′ : Env∼ Δ′} {C′ : Ty Δ′} d n {Φs Φt : Corr Δ Δ′}
     (p : Φs ⊢ C ⊑ C′) (r : Φt ⊢ A ⊑ C′) w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} (h : CastHyp Φs Φt d w δ ν ν′)
-  → PreB w (δr δ) (σR h) C′
+  → PreB w (rights δ) (σR h) C′
   → ∀ {Vl Vr} → Value Vl → Value Vr → 𝒱ᵀ d n p w (srcI h) Vl Vr
   → ℰ d n r w δ (castˢ (eL h) (subst∼ (sL h) c) Vl) Vr
 
@@ -1032,42 +1063,30 @@ dropIdR c L ≻ (suc m) p r w h pC pA vl vr (t , a) =
     (ℰ-stepL ≻ m p w (β-id vl)
       (ℰ-value ≻ m p w vl vr (𝒱-down ≻ (n≤1+n m) p w r)))
 
--- `ι ⊑ ★` does not read the correspondence or the interpretation
-ι★-at : ∀ d k {Δ₁ Δ₁′ Δ₂ Δ₂′} {Φ₁ : Corr Δ₁ Δ₁′}
-    {Φ₂ : Corr Δ₂ Δ₂′} {ι} w {δ₁ : Interp Δ₁ Δ₁′ (ΔL w) (ΔR w)}
-    {δ₂ : Interp Δ₂ Δ₂′ (ΔL w) (ΔR w)} {V V′}
-  → 𝒱 d k (ι⊑★ {Φ = Φ₁} {ι = ι}) w δ₁ V V′
-  → 𝒱 d k (ι⊑★ {Φ = Φ₂} {ι = ι}) w δ₂ V V′
-ι★-at ≺ k w r = r
-ι★-at ≻ zero w r = r
-ι★-at ≻ (suc k) w r = r
-
 -- `id ★` against `id ★`
 caseId★ : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′}
   → CastCase (id {μ = ν} ★) (id {μ = ν′} ★)
-caseId★ d n ★⊑★ ★⊑★ w h pC pA vl vr (t , r) =
-  ℰ-ids d n ★⊑★ w ★ ★ vl vr (★⊑★-at d n w r)
+caseId★ d n {Φt = Φt} ★⊑★ ★⊑★ w {δ} h pC pA vl vr (t , r) =
+  ℰ-ids d n (★⊑★ {Φ = Φt}) w {δ} ★ ★ vl vr r
 
 -- `id ι` against `id ι`
 caseIdι : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {ι}
   → CastCase (id {μ = ν} (‵ ι)) (id {μ = ν′} (‵ ι))
-caseIdι {ι = ι} ≺ n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
-  ℰ-ids ≺ n ι⊑ι w (‵ ι) (‵ ι) vl vr r
-caseIdι {ι = ι} ≻ n ι⊑ι ι⊑ι w h pC pA vl vr (t , r) =
-  ℰ-ids ≻ n ι⊑ι w (‵ ι) (‵ ι) vl vr r
+caseIdι {ι = ι} d n {Φt = Φt} ι⊑ι ι⊑ι w {δ} h pC pA vl vr (t , r) =
+  ℰ-ids d n (ι⊑ι {Φ = Φt} {ι = ι}) w {δ} (‵ ι) (‵ ι) vl vr r
 
 -- `id Z` against `id Y′` at a paired variable: a base case (`VarI`)
 caseVarP : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Z Y′}
   → CastCase (id {μ = ν} (＇ Z)) (id {μ = ν′} (＇ Y′))
 caseVarP d n (X⊑Y x) (X⊑Y x′) w h pC pA vl vr (t , r) =
-  VarI.selfP (varW h) x x′ n vl vr r
+  run (VarI.selfP (varW h) x x′ n) vl vr r
 
 -- `id Z` alone, at a paired or a left-only variable: base cases
 caseVarL : ∀ {Δ} {ν : Env∼ Δ} {Z} → CastCaseL (id {μ = ν} (＇ Z))
 caseVarL d n (X⊑Y x) (X⊑Y x′) w h pC vl vr (t , r) =
-  VarI.selfPL (varW h) x x′ n vl vr r
+  run (VarI.selfPL (varW h) x x′ n) vl vr r
 caseVarL d n (X⊑★ o) (X⊑★ o′) w h pC vl vr (t , r) =
-  VarI.selfO (varW h) o o′ n vl vr r
+  run (VarI.selfO (varW h) o o′ n) vl vr r
 
 -- `id Z` against `id ★` at a left-only variable
 caseVarO : ∀ {Δ Δ′} {ν : Env∼ Δ} {ν′ : Env∼ Δ′} {Z}
@@ -1080,12 +1099,12 @@ caseVarO = dropIdR (id (＇ _)) caseVarL
 
 -- the world a right run from w arrives at, the left unchanged
 arrTags : (w : World) {Δ₁ : TyCtx} → ΔR w ↪ᵗ Δ₁ → TyVar (ΔL w)
-  → Tag (ΔL w) Δ₁
-arrTags w ρ X = renameTag id↪ᵗ ρ (tag w X)
+  → Entry (ΔL w) Δ₁
+arrTags w ρ X = renE id↪ᵗ ρ (tag w X)
 
 arrOk : ∀ (w : World) {Δ₁} (ρ : ΔR w ↪ᵗ Δ₁) X
   → arrTags w ρ (toRenameᵗ (embedᶜˢ ([] {ΔL w})) X)
-    ≡ renameTag (embedᶜˢ ([] {ΔL w})) ρ (tag w X)
+    ≡ renE (embedᶜˢ ([] {ΔL w})) ρ (tag w X)
 arrOk w ρ X = cong (arrTags w ρ) (toRename-id-eq X)
 
 arrW : (w : World) {Θ′ Δ₁ : TyCtx} {χs : StoreChanges (storeR w) Θ′}
@@ -1099,12 +1118,6 @@ arrE : ∀ (w : World) {Θ′ Δ₁} {χs : StoreChanges (storeR w) Θ′}
   → arrW w st ⊒ w
 arrE w {χs = χs} {ρ = ρ} st =
   stepExt {w = w} [] χs st (arrTags w ρ) (arrOk w ρ)
-
--- the stages at which a run's arrival is read: any up to s in `≺`; in
--- `≻` the run's k steps are counted first
-RunB : Dir → ℕ → ℕ → ℕ → Set
-RunB ≺ k m s = m ≤ s
-RunB ≻ k m s = k + m ≤ s
 
 -- the left is a value and the right runs to one
 ℰ-runR : ∀ d {s} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (q : Φ ⊢ A ⊑ A′)
@@ -1131,22 +1144,6 @@ RunB ≻ k m s = k + m ≤ s
       (ℰ-value ≻ (s ∸ k) q _ vl vW
         (H st (≤-reflexive (m+[n∸m]≡n k≤s)))))
 
-------------------------------------------------------------------------
--- Replaying the right's run after a left step (case 6)
-------------------------------------------------------------------------
-
--- the stage s at which a replay is read, for a clause at stage n′: in
--- `≺` the left's step is counted, in `≻` the right's run
-data RStage : Dir → ℕ → ℕ → ℕ → Set where
-  r≺ : ∀ {k s} → RStage ≺ k (suc s) s
-  r≻ : ∀ {k n′} → RStage ≻ k n′ (k + n′)
-
--- the stage after the right's allocation at the cast, against the
--- cast's: in `≻` the allocation is counted
-AllocB : Dir → ℕ → ℕ → Set
-AllocB ≺ s n = n ≤ s
-AllocB ≻ s n = s < n
-
 -- the right's allocation step at the cast (as `antiR₁`, keeping the
 -- count in `≻`)
 antiR₁⁺ : ∀ d {n} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A ⊑ A′)
@@ -1155,9 +1152,9 @@ antiR₁⁺ : ∀ d {n} {Δ Δ′} {Φ : Corr Δ Δ′} {A A′} (p : Φ ⊢ A �
     {p₁ : Prefix ΘR Δ₁} {ρ : ΔR w ↪ᵗ Δ₁}
   → Mr —→[ χR ] Mr′
   → (st : Steps (pre w) (χR ∷ []) p₁ ρ)
-  → (tags : TyVar (ΔL w) → Tag (ΔL w) Δ₁)
+  → (tags : TyVar (ΔL w) → Entry (ΔL w) Δ₁)
   → (ok : ∀ X → tags (toRenameᵗ (embedᶜˢ ([] {ΔL w})) X)
-            ≡ renameTag (embedᶜˢ ([] {ΔL w})) ρ (tag w X))
+            ≡ renE (embedᶜˢ ([] {ΔL w})) ρ (tag w X))
   → (∀ {s} → s ≤ n → AllocB d s n
        → ℰ d s p
            (mkWorld (ΔL w) Δ₁ tags ΘR p₁ (applyStores (χR ∷ []) (ΣR w)))
@@ -1206,33 +1203,24 @@ antiR₁⁺ ≻ {suc s} p sr st tags ok k =
 𝒱-at d n refl refl s₁ s₂ w {δ} {V} {V′} r =
   subst (λ s → 𝒱 d n s w δ V V′) (⊑-unique s₁ s₂) r
 
--- a derivation into a variable has a variable on the left
-nv⊑var : ∀ {Δ Δ′} {Φ : Corr Δ Δ′} {A Y} → Φ ⊢ A ⊑ ＇ Y → NonVar A → ⊥
-nv⊑var (X⊑Y x) ()
-nv⊑var (∀⊑ Anv z p) nv = nv⊑var p Anv
-nv⊑var (∀⊑ᴸ y Anv z p) nv = nv⊑var p Anv
-
--- the right type of a left-only binder's body, when not `★`, has no
--- instance `★`
-only≢★ : ∀ {Δ Δ′ Θ} {Φ : Corr Δ Δ′} {A B} (σ : Δ′ ⇒ˢ Θ)
-  → only Φ ⊢ A ⊑ B → NonVar A → B ≢ ★ → substᵗ σ B ≢ ★
-only≢★ {B = ★} σ q nv ne eq = ne refl
-only≢★ {B = ＇ Y} σ q nv ne eq = nv⊑var q nv
-only≢★ {B = ‵ ι} σ q nv ne ()
-only≢★ {B = B₁ ⇒ B₂} σ q nv ne ()
-only≢★ {B = `∀ B₁} σ q nv ne ()
-
 -- the `∀⊑` clause, at a right type that is not `★`
 only→𝒱 : ∀ d m {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (Anv : NonVar A)
     (z : zero ∈ᵗ A) (q : only Φ ⊢ A ⊑ B) → B ≢ ★ → ∀ w
     {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
-  → allOnly d m q w δ V V′ → 𝒱 d m (∀⊑ Anv z q) w δ V V′
+  → Only d m q w δ V V′ → 𝒱 d m (∀⊑ Anv z q) w δ V V′
 only→𝒱 d m {B = ★} Anv z q ne w a = ⊥-elim (ne refl)
-only→𝒱 ≺ m {B = ＇ Y} Anv z q ne w a = a
-only→𝒱 ≻ m {B = ＇ Y} Anv z q ne w a = a
-only→𝒱 ≺ m {B = ‵ ι} Anv z q ne w a = a
-only→𝒱 ≻ m {B = ‵ ι} Anv z q ne w a = a
-only→𝒱 ≺ m {B = B₁ ⇒ B₂} Anv z q ne w a = a
-only→𝒱 ≻ m {B = B₁ ⇒ B₂} Anv z q ne w a = a
-only→𝒱 ≺ m {B = `∀ B₁} Anv z q ne w a = a
-only→𝒱 ≻ m {B = `∀ B₁} Anv z q ne w a = a
+only→𝒱 d m {B = ＇ Y} Anv z q ne w = from (only⇔ d m Anv z q w)
+only→𝒱 d m {B = ‵ ι} Anv z q ne w = from (only⇔ d m Anv z q w)
+only→𝒱 d m {B = B₁ ⇒ B₂} Anv z q ne w = from (only⇔ d m Anv z q w)
+only→𝒱 d m {B = `∀ B₁} Anv z q ne w = from (only⇔ d m Anv z q w)
+
+-- ... and, at any right type, what it says of a clause
+𝒱→only : ∀ d m {Δ Δ′} {Φ : Corr Δ Δ′} {A B} (Anv : NonVar A)
+    (z : zero ∈ᵗ A) (q : only Φ ⊢ A ⊑ B) w
+    {δ : Interp Δ Δ′ (ΔL w) (ΔR w)} {V V′}
+  → 𝒱 d m (∀⊑ Anv z q) w δ V V′ → Only d m q w δ V V′
+𝒱→only d m {B = ★} Anv z q w (i , f) = to (only⇔ d m Anv z q w) f
+𝒱→only d m {B = ＇ Y} Anv z q w = to (only⇔ d m Anv z q w)
+𝒱→only d m {B = ‵ ι} Anv z q w = to (only⇔ d m Anv z q w)
+𝒱→only d m {B = B₁ ⇒ B₂} Anv z q w = to (only⇔ d m Anv z q w)
+𝒱→only d m {B = `∀ B₁} Anv z q w = to (only⇔ d m Anv z q w)

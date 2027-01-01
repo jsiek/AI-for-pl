@@ -17,9 +17,8 @@ open import Data.Nat using (zero)
 open import Data.Product using (Σ-syntax; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Function using (mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality
-  using (_≡_; refl; cong; subst; subst₂; sym)
-
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong;
+  subst; subst₂; sym)
 open import Types
 open import TyStore using (TyStore)
 open import TermCtx using (TermCtx)
@@ -27,11 +26,10 @@ open import Primitives using (Const)
 open import Consistency using (symᶜ; ε↪ᵗ)
 open import Coercion using (⌈_⌉; 〖_,_↑_〗♯)
 import GradualTerms as G
-open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 open import Elaborate using (compileᴱ; tyApp; dynamic-function-cast)
 open import EagerCast using (eager)
-open import CastTerms using (Term; Value; $; blame; renameᵗᵐ; ⟨_,_,_⟩;
-  _⊢_⦂_; ⊢ƛ; ⊢·; ⊢Λ; ⊢⊕; _·_; _⟨_⟩)
+open import CastTerms using (Term; Value; $; blame; renameᵗᵐ; ⟨_,_,_⟩; _⊢_⦂_;
+  ⊢ƛ; ⊢·; ⊢Λ; ⊢⊕; _·_; _⟨_⟩)
 import CastTerms as CT
 open import Reduction using (StoreChanges; _—↠[_]_; Divergesᶜ)
 open import ContextualEquivalence
@@ -47,6 +45,8 @@ open import proof.LR.FreeComp using (CBody; cApp₂)
 open import proof.Contextual.Approximation using (∅⊢-weaken)
 open import proof.Contextual.Equivalence using (base-stays)
 open import proof.Contextual.FreeComp using (free-comp; instance-typed)
+
+open G using () renaming (_∣_⊢_⦂_ to _∣ᴳ_⊢_⦂_)
 
 private
   variable

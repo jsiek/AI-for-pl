@@ -32,8 +32,8 @@ open import GradualTermImprecision
 open import proof.LR.FreeTheorems using (X)
 open import proof.LR.Guarantee using (valBlame; ↠→^)
 open import ContextualEquivalence
-open import proof.Contextual.Approximation
-open import proof.Contextual.Running
+open import proof.Contextual.Approximation using (⊑ᴳ-≲)
+open import proof.Contextual.Running using (compiled⊢; ⇝-≃; free-id-≃)
 open import notes.OneRelationRuns using (outcome)
 
 ------------------------------------------------------------------------
